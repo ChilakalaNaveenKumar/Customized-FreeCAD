@@ -52,14 +52,23 @@ def _fresh_zoom():
         pass
 
 
+def _busy():
+    # any task dialog, Draft/BIM command, or object in edit (e.g. double-clicked sketch) needs the panel
+    try:
+        gdoc = Gui.ActiveDocument
+        return finish.active() or bool(Gui.Control.activeDialog()) or (gdoc is not None and gdoc.getInEdit() is not None)
+    except Exception:
+        return True
+
+
 def tick(mw):
-    busy = finish.active()
+    # only ever SHOW Tasks when busy; hide it only on the busy->idle edge, so we never fight FreeCAD
+    busy = _busy()
+    was = _s.get("busy")
+    _s["busy"] = busy
     for d in _docks(mw, "Tasks"):
-        if d.isVisible() != busy:
-            d.setVisible(busy)
-    for tb in mw.findChildren(QtWidgets.QToolBar):
-        if tb.objectName() in HIDE_TOOLBARS and tb.isVisible():
-            tb.setVisible(False)
-            if tb not in _s["hidden"]:
-                _s["hidden"].append(tb)
+        if busy and not d.isVisible():
+            d.setVisible(True)
+        elif was and not busy and d.isVisible():
+            d.setVisible(False)
     _fresh_zoom()

@@ -6,6 +6,10 @@ DRAW = ("Draw", AMBER, [["Draft_Line|Line", "Draft_Wire|Polyline", "Draft_Rectan
                         ["Draft_Circle|Circle", ("G", "Draft_ArcTools|Arc")]])
 
 
+LAYERS_BIM = ("Layers", BLUE, ["BIM_Layers|Layers", ["Draft_Layer|New Layer", "Draft_AddToLayer|Add to Layer"]])
+LAYERS_DRAFT = ("Layers", BLUE, ["Draft_LayerManager|Layers", ["Draft_Layer|New Layer", "Draft_AddToLayer|Add to Layer"]])
+
+
 def _modify(copy):
     return ("Modify", BLUE, [[ "Draft_Move|Move", copy, "Draft_Rotate|Rotate"],
                              ["Draft_Offset|Offset", "Draft_Trimex|Trim", "Draft_Mirror|Mirror"],
@@ -27,7 +31,7 @@ DIM_BIM = ("M", "Dimensions", "BIM_DimensionAligned", ["BIM_DimensionAligned|Ali
            "BIM_DimensionHorizontal|Horizontal", "BIM_DimensionVertical|Vertical"])
 
 BIM = [
-    ("Home", AMBER, [DRAW, _modify("BIM_Copy|Copy")]),
+    ("Home", AMBER, [DRAW, _modify("BIM_Copy|Copy"), LAYERS_BIM]),
     ("Build", AMBER, [
         ("Walls", AMBER, ["Arch_Wall|Wall", "Arch_CurtainWall|Curtain Wall", "BIM_Column|Column", "BIM_Beam|Beam"]),
         ("Openings", AMBER, ["BIM_Door|Door", "Arch_Window|Window"]),
@@ -60,7 +64,7 @@ CAM = [
 ]
 
 DRAFT = [
-    ("Home", AMBER, [DRAW, _modify("Draft_Clone|Clone")]),
+    ("Home", AMBER, [DRAW, _modify("Draft_Clone|Clone"), LAYERS_DRAFT]),
     ("Annotate", AMBER, [("Annotate", AMBER, [["Draft_Text|Text", "Draft_Label|Label", "Draft_ShapeString|Shape Text"],
                                               "Draft_Dimension|Dimension", "Draft_Hatch|Hatch",
                                               "Draft_AnnotationStyleEditor|Styles"])]),
