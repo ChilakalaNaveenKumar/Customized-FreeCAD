@@ -85,7 +85,11 @@ def _adopt(mw):
         area, was_visible = mw.toolBarArea(tb), tb.isVisible()
         mw.removeToolBar(tb)
         tb.setMovable(False)
-        sb.insertPermanentWidget(0 if name == "Workbench" else 1, tb)
+        if name == "Workbench":
+            tb.setMaximumWidth(170)
+            sb.addPermanentWidget(tb)
+        else:
+            sb.insertWidget(0, tb)
         tb.setVisible(was_visible)
         _s["moved"].append((tb, area, was_visible))
 
@@ -119,9 +123,15 @@ def sync():
     text = prompts.LAST["text"]
     _s["echo"].setText(text)
     _s["echo"].setToolTip(text)
+    _s["box"].setMinimumWidth(_s["box"].sizeHint().width())
     if _ribbon_present(mw):
         _adopt(mw)
-        _pin_widths(mw)
+        # narrow windows: the drafting tray gives way so SNAP/GRID/... stay readable
+        for tb, _a, _v in _s["moved"]:
+            if tb.objectName() != "Workbench":
+                tb.setVisible(mw.width() >= 1200)
+            else:
+                tb.setMaximumWidth(170 if mw.width() >= 1200 else 64)
     elif _s["moved"]:
         _release(mw)
 

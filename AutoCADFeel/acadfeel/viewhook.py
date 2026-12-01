@@ -154,12 +154,26 @@ class ViewHook:
         self._want = None
         self.overlay = overlay.Overlay(view)
         self.filter = _Filter(self)
-        self.widgets = _active_widgets()
-        for w in self.widgets:
-            w.installEventFilter(self.filter)
+        self.widgets = []
+        self.attach_widgets()
         self._cb = self.on_event
         view.addEventCallbackPivy(coin.SoMouseButtonEvent.getClassTypeId(), self._cb)
         view.addEventCallbackPivy(coin.SoLocation2Event.getClassTypeId(), self._cb)
+
+    def attach_widgets(self):
+        # the view's Qt widgets may not exist yet (e.g. Start page in front at install time)
+        alive = []
+        for w in self.widgets:
+            try:
+                w.objectName()
+                alive.append(w)
+            except RuntimeError:
+                pass
+        self.widgets = alive
+        for w in _active_widgets():
+            if all(w is not x for x in self.widgets):
+                w.installEventFilter(self.filter)
+                self.widgets.append(w)
 
     def remove(self):
         c = self.coin
@@ -295,6 +309,7 @@ def install_active():
     if old is not None:
         try:
             old.view.getSize()
+            old.attach_widgets()
             return
         except Exception:
             pass

@@ -336,10 +336,11 @@ def finish():
     if dlg is not None and hasattr(dlg, "accept"):
         dlg.accept()
         return True
-    if cmd is not None:
+    if cmd is not None and hasattr(cmd, "finish"):
         cmd.finish()
         return True
-    if bar is not None and getattr(bar, "pointcallback", None):
+    # BIM tools (Arch_Wall…) build each segment on click and have no finish(); Enter just ends the tool
+    if bar is not None and (cmd is not None or getattr(bar, "pointcallback", None)):
         bar.escape()
         return True
     return False
