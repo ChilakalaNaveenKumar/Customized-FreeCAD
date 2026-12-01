@@ -6,8 +6,9 @@ import FreeCADGui as Gui
 from . import commands, state, viewhook
 
 _ui = {"cmdline": None}
-MENU_ORDER = ["ACADFeel_Apply", "ACADFeel_Restore", "ACADFeel_ToggleSelect", None, "ACADFeel_FocusCommandLine",
-              "ACADFeel_Search", "ACADFeel_Pan", None, "ACADFeel_Osnap", "ACADFeel_Grid", "ACADFeel_Ortho"]
+MENU_ORDER = ["ACADFeel_Apply", "ACADFeel_Restore", "ACADFeel_ToggleRibbon", "ACADFeel_ToggleSelect", None,
+              "ACADFeel_FocusCommandLine", "ACADFeel_Search", "ACADFeel_Pan", "ACADFeel_Orbit", "ACADFeel_Cycle",
+              "ACADFeel_SelectPrevious", None, "ACADFeel_Osnap", "ACADFeel_Grid", "ACADFeel_Ortho"]
 MENU_ORDER_TOOLS = [c for c in MENU_ORDER if c]
 
 
@@ -58,6 +59,11 @@ def start():
     viewhook.watch_views()
     if state.get("WindowSelect"):
         viewhook.set_enabled(True)
+    from . import ribbon, prefs, keys, statusbar
+    ribbon.restore(mw)
+    if prefs.is_active():
+        keys.install(mw)
+        statusbar.install(mw)
 
 
 def register():

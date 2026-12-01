@@ -3,7 +3,7 @@ from PySide import QtCore, QtGui, QtWidgets
 
 import FreeCADGui as Gui
 
-from . import catalog, fuzzy, runner
+from . import catalog
 
 
 class SearchDialog(QtWidgets.QDialog):
@@ -32,9 +32,9 @@ class SearchDialog(QtWidgets.QDialog):
 
     def refill(self, text=""):
         self.list.clear()
-        found = fuzzy.rank(text, catalog.entries(), limit=30) if text.strip() else []
-        for name, menu, tip, sc in found:
-            item = QtWidgets.QListWidgetItem("%s    [%s]%s" % (menu or name, name, "   " + sc if sc else ""))
+        found = catalog.complete(text, limit=30) if text.strip() else []
+        for name, menu, tip, sc, al in found:
+            item = QtWidgets.QListWidgetItem(catalog.label(name, menu, sc, al))
             item.setData(QtCore.Qt.UserRole, name)
             item.setToolTip(tip)
             self.list.addItem(item)
@@ -47,7 +47,7 @@ class SearchDialog(QtWidgets.QDialog):
             return
         name = item.data(QtCore.Qt.UserRole)
         self.close()
-        QtCore.QTimer.singleShot(0, lambda: runner.run_command(name))
+        QtCore.QTimer.singleShot(0, lambda: catalog.run(name))
 
     def popup(self):
         mw = Gui.getMainWindow()

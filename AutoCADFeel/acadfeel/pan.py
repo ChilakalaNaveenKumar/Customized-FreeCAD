@@ -33,3 +33,11 @@ def pan_camera(view, dx, dy):
     up = rot.multVec(coin.SbVec3f(0, 1, 0))
     pos = cam.position.getValue()
     cam.position.setValue(pos - right * (dx * upp) - up * (dy * upp))
+
+
+def exit_on_escape():
+    """Esc leaves the hand tool; returns True when it was on."""
+    if _state["on"]:
+        set_on(False)
+        return True
+    return False

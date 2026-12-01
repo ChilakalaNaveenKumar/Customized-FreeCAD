@@ -12,11 +12,25 @@ def _wb():
         return ""
 
 
+WB_BY_PREFIX = (("Draft_", "DraftWorkbench", ("DraftWorkbench", "BIMWorkbench")),
+                ("Arch_", "BIMWorkbench", ("BIMWorkbench",)),
+                ("BIM_", "BIMWorkbench", ("BIMWorkbench",)),
+                ("CAM_", "CAMWorkbench", ("CAMWorkbench",)),
+                ("PartDesign_", "PartDesignWorkbench", ("PartDesignWorkbench",)),
+                ("Sketcher_", "SketcherWorkbench", ("SketcherWorkbench", "PartDesignWorkbench")))
+_last = {"cmd": None}
+
+
+def last_command():
+    return _last["cmd"]
+
+
 def ensure_workbench(cmd):
-    if cmd.startswith("Draft_") and cmd not in Gui.listCommands():
-        Gui.activateWorkbench("DraftWorkbench")
-    elif cmd.startswith("Draft_") and _wb() not in ("DraftWorkbench", "BIMWorkbench"):
-        Gui.activateWorkbench("DraftWorkbench")
+    for prefix, wb, ok in WB_BY_PREFIX:
+        if cmd.startswith(prefix):
+            if cmd not in Gui.listCommands() or _wb() not in ok:
+                Gui.activateWorkbench(wb)
+            break
     Gui.updateGui()
 
 
@@ -28,6 +42,7 @@ def run_command(name, copy=None):
     ensure_workbench(name)
     if name not in Gui.listCommands():
         raise KeyError(name)
+    _last["cmd"] = name
     if copy is not None:
         set_copy(copy)
     Gui.runCommand(name)

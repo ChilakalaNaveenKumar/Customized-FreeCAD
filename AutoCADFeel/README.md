@@ -98,6 +98,26 @@ Shortcuts are defined in `acadfeel/commands.py` (`accel`).
 `Z` then `E`/`A`/`W`/`S` (or `ZE`, `ZW`, `ZS`) zooms. Draft commands switch to the Draft workbench automatically.
 Copy-mode aliases set Draft's `CopyMode` preference; `M`, `RO`, `SC`, `MI` clear it.
 
+## Command line, prompts and keys (this update)
+
+- **Alias file**: `AutoCADFeel/aliases.pgp`, one `ALIAS, *Command_Name  ; label` per line (`;` comments, last definition wins,
+  `*Draft_Move +copy` = copy mode, `*@pan` = built-in function). Built-in table is the fallback. Sets added: BIM (WA WN DR SB BM COL ST RF SE LV),
+  CAM (JOB PROF/PROFILE POCKET DRILL ADAPTIVE FACE SIM POST), PartDesign (PAD POC FIL CHA BODY SK), POLAR, SP, CY, ORBIT/3DO. CO stays Copy, DI measure, O Offset.
+  Aliases to commands of another workbench activate it first.
+- **Prompts**: while a tool runs the command line shows `Line: Specify next point [Undo/Close/Relative] <Enter=finish, Esc=cancel>` and Draft's
+  in-tool keys. Type an option word, its initial or Draft's key to use it; numbers, `x,y`, `@dx,dy` go to the point input, other values to the focused Tasks field.
+  Empty Enter or Space = finish, Esc = cancel. The same prompt is echoed in the status bar.
+- **Completer**: typing shows `L/LINE  Line  (L, I)` rows (alias, menu text, native shortcut); Ctrl+K search uses the same list.
+- **keys.install/uninstall(mw)** (Apply/Restore): Space in the 3D view repeats the last command (Toggle Visibility moves to `H, H`,
+  Toggle Wireframe off Shift+Space to `T, W`), F3 snap, F7 grid, F8 ortho (via commands.py when present), F10 polar (Step Over moves to Alt+F10),
+  F12 cursor input (stub message), Ctrl+1 property view, Ctrl+0 clean screen (BIM Toggle Panels moves to Ctrl+Shift+0), Esc leaves the pan tool.
+  Original shortcuts are saved in `Mod/AutoCADFeel/KeysSaved` and put back exactly.
+- **statusbar.install/uninstall(mw)**: SNAP GRID ORTHO POLAR toggles, SELECT (window/crossing) and "N selected" on the right, prompt echo on the left.
+  With the ribbon on, the Workbench selector and Draft tray move into the status bar.
+- **Apply also sets** (all saved and restored): Tasks overlay Width 380 (`MainWindow/DockWindows/OverlayRight`), TaskShow, Combo view enabled
+  (Tree/Property separate docks off), task watchers off (`Preferences/DockWindows/TaskWatcher/Enabled`) plus `Gui.Control.clearTaskWatcher()` in BIM,
+  DefaultShapeLineColor #E0E0E0FF, pick radius 8. Overlay width and dock settings apply after a restart.
+
 ## Notes
 
 Window selection projects each visible object's vertices and discretised edges to the screen, so

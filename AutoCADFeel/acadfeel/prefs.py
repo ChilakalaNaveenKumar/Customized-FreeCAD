@@ -15,6 +15,16 @@ PRESET = [
     ("Mod/Draft", "snapRange", "Int", 12),
     ("Mod/Draft", "maxSnapEdges", "Int", 0),
 ]
+# Tasks as right overlay in Auto-task mode (OverlayRight: Width, TaskShow), combo view, task watchers off, colours
+EXTRA = [
+    ("@MainWindow/DockWindows/OverlayRight", "Width", "Int", 380),
+    ("@MainWindow/DockWindows/OverlayRight", "TaskShow", "Bool", True),
+    ("DockWindows/ComboView", "Enabled", "Bool", True),
+    ("DockWindows/TreeView", "Enabled", "Bool", False),
+    ("DockWindows/PropertyView", "Enabled", "Bool", False),
+    ("DockWindows/TaskWatcher", "Enabled", "Bool", False),
+    ("View", "DefaultShapeLineColor", "Unsigned", 3772834047),
+]
 # indices follow Snapper.snaps: Lock, Near, Extension, Parallel, Grid, Endpoint, Midpoint,
 # Perpendicular, Angle, Center, Ortho, Intersection, Special, Dimensions, WorkingPlane
 SNAP_ON = (0, 5, 6, 9, 11)
@@ -25,8 +35,12 @@ def snap_string():
     return "".join("1" if i in SNAP_ON else "0" for i in range(SNAP_LEN))
 
 
+def _path(group):
+    return "User parameter:BaseApp/" + group[1:] if group.startswith("@") else BASE + group
+
+
 def _get(group, name, kind):
-    g = FreeCAD.ParamGet(BASE + group)
+    g = FreeCAD.ParamGet(_path(group))
     present = any(c[1] == name for c in g.GetContents() or [])
     if not present:
         return None
@@ -34,18 +48,21 @@ def _get(group, name, kind):
 
 
 def _set(group, name, kind, value):
-    getattr(FreeCAD.ParamGet(BASE + group), "Set" + kind)(name, value)
+    getattr(FreeCAD.ParamGet(_path(group)), "Set" + kind)(name, value)
 
 
 def apply():
     own = FreeCAD.ParamGet(OWN)
-    if not own.GetString("Saved"):
-        saved = [[g, n, k, _get(g, n, k)] for g, n, k, _ in PRESET]
-        own.SetString("Saved", json.dumps(saved))
-    for g, n, k, v in PRESET:
+    raw = own.GetString("Saved")
+    saved = json.loads(raw) if raw else []
+    have = {(g, n) for g, n, _k, _v in saved}
+    saved += [[g, n, k, _get(g, n, k)] for g, n, k, _ in PRESET + EXTRA if (g, n) not in have]
+    own.SetString("Saved", json.dumps(saved))
+    for g, n, k, v in PRESET + EXTRA:
         _set(g, n, k, snap_string() if v == "SNAPMODES" else v)
     own.SetBool("Active", True)
     _refresh_snapper()
+    suppress_watchers()
 
 
 def restore():
@@ -65,7 +82,7 @@ def restore():
 
 
 def _remove(group, name, kind):
-    getattr(FreeCAD.ParamGet(BASE + group), "Rem" + kind)(name)
+    getattr(FreeCAD.ParamGet(_path(group)), "Rem" + kind)(name)
 
 
 def _refresh_snapper():
@@ -75,6 +92,18 @@ def _refresh_snapper():
             Gui.Snapper.init_active_snaps()
     except Exception:
         pass
+
+
+def suppress_watchers():
+    """BIM adds idle task watchers on activation and has no parameter; drop them when idle."""
+    try:
+        import FreeCADGui as Gui
+        if is_active() and Gui.activeWorkbench().name() == "BIMWorkbench" and not Gui.Control.activeDialog():
+            Gui.Control.clearTaskWatcher()
+            return True
+    except Exception:
+        pass
+    return False
 
 
 def is_active():

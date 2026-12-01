@@ -1,0 +1,85 @@
+{
+ "act_states0": [
+  [
+   "Toggle transparent mode",
+   true,
+   true
+  ],
+  [
+   "Auto show task view for any current task",
+   false,
+   false
+  ],
+  [
+   "Toggle overlay",
+   false,
+   false
+  ],
+  [
+   "<p style='white-space:pre; margin-bottom",
+   false,
+   false
+  ]
+ ],
+ "act_states1": [
+  [
+   "Toggle transparent mode",
+   true,
+   true
+  ],
+  [
+   "Auto show task view for any current task",
+   false,
+   false
+  ],
+  [
+   "Toggle overlay",
+   false,
+   false
+  ],
+  [
+   "<p style='white-space:pre; margin-bottom",
+   false,
+   false
+  ]
+ ],
+ "diff": [
+  "--- ",
+  "+++ ",
+  "@@ -253 +253 @@",
+  "-            <FCInt Name=\"Height\" Value=\"552\"/>",
+  "+            <FCInt Name=\"Height\" Value=\"499\"/>",
+  "@@ -259 +259 @@",
+  "-            <FCInt Name=\"Height\" Value=\"410\"/>",
+  "+            <FCInt Name=\"Height\" Value=\"357\"/>",
+  "@@ -264 +264 @@",
+  "-            <FCInt Name=\"Width\" Value=\"1086\"/>",
+  "+            <FCInt Name=\"Width\" Value=\"794\"/>"
+ ],
+ "vis_after2": [
+  true,
+  434
+ ],
+ "wexp": [
+  [
+   "Std_DockOverlayAll",
+   false,
+   434
+  ],
+  [
+   "Std_DockOverlayAll",
+   true,
+   224
+  ]
+ ],
+ "boxes_default": 3,
+ "boxes_off": 0,
+ "gen_contents": [
+  [
+   "Boolean",
+   "ShowTaskWatcher",
+   false
+  ]
+ ],
+ "wb_signal_test": "ok"
+}

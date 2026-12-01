@@ -1,4 +1,6 @@
 """FreeCAD commands registered by the add-on (shortcuts are editable in Customize)."""
+import os
+
 import FreeCADGui as Gui
 
 from . import prefs, runner, state, viewhook
@@ -8,11 +10,16 @@ def _active():
     return True
 
 
+_ICONS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "icons")
+
+
 class _Cmd:
-    menu, tip, accel = "", "", ""
+    menu, tip, accel, icon = "", "", "", ""
 
     def GetResources(self):
         r = {"MenuText": self.menu, "ToolTip": self.tip}
+        if self.icon:
+            r["Pixmap"] = os.path.join(_ICONS, self.icon)
         if self.accel:
             r["Accel"] = self.accel
         return r
@@ -29,6 +36,11 @@ class Apply(_Cmd):
         prefs.apply()
         state.put("WindowSelect", True)
         viewhook.set_enabled(True)
+        from . import ribbon, keys, statusbar
+        mw = Gui.getMainWindow()
+        ribbon.install(mw)
+        keys.install(mw)
+        statusbar.install(mw)
 
 
 class Restore(_Cmd):
@@ -39,6 +51,21 @@ class Restore(_Cmd):
         prefs.restore()
         state.put("WindowSelect", False)
         viewhook.set_enabled(False)
+        from . import ribbon, keys, statusbar
+        mw = Gui.getMainWindow()
+        statusbar.uninstall(mw)
+        keys.uninstall(mw)
+        ribbon.uninstall(mw)
+
+
+class ToggleRibbon(_Cmd):
+    menu = "Ribbon on/off"
+    tip = "Switch between the AutoCAD-style ribbon and FreeCAD's normal toolbars"
+
+    def Activated(self):
+        from . import ribbon
+        mw = Gui.getMainWindow()
+        ribbon.uninstall(mw) if ribbon.enabled() else ribbon.install(mw)
 
 
 class ToggleSelect(_Cmd):
@@ -74,10 +101,46 @@ class Focus(_Cmd):
 class Pan(_Cmd):
     menu = "Pan (hand)"
     tip = "Left-drag pans the view until toggled off"
+    icon = "acadfeel_pan.svg"
 
     def Activated(self):
         from . import pan
         pan.toggle()
+
+
+class Orbit(_Cmd):
+    menu = "Orbit"
+    tip = "Left-drag orbits around the selection or view centre; Esc or O again exits"
+    icon = "acadfeel_orbit.svg"
+
+    def Activated(self):
+        from . import orbit
+        orbit.toggle()
+
+
+class Cycle(_Cmd):
+    menu = "Cycle selection"
+    tip = "Clarify Selection at the cursor (Shift+Space in the 3D view)"
+
+    def Activated(self):
+        viewhook.cycle()
+
+
+class SelectPrevious(_Cmd):
+    menu = "Select previous"
+    tip = "Reselect the last non-empty selection set"
+
+    def Activated(self):
+        from . import selhistory
+        selhistory.restore()
+
+
+class PickAdd(_Cmd):
+    menu = "Plain clicks add to selection"
+    tip = "PickAdd: plain clicks and boxes add instead of replace (Shift still removes)"
+
+    def Activated(self):
+        state.put("PickAdd", not state.get("PickAdd", False))
 
 
 def _wrap(cmd, menu, accel):
@@ -92,9 +155,14 @@ COMMANDS = {
     "ACADFeel_Apply": Apply,
     "ACADFeel_Restore": Restore,
     "ACADFeel_ToggleSelect": ToggleSelect,
+    "ACADFeel_ToggleRibbon": ToggleRibbon,
     "ACADFeel_Search": Search,
     "ACADFeel_FocusCommandLine": Focus,
     "ACADFeel_Pan": Pan,
+    "ACADFeel_Orbit": Orbit,
+    "ACADFeel_Cycle": Cycle,
+    "ACADFeel_SelectPrevious": SelectPrevious,
+    "ACADFeel_PickAdd": PickAdd,
     "ACADFeel_Osnap": _wrap("Draft_Snap_Lock", "Object snap on/off (F3)", "F3"),
     "ACADFeel_Grid": _wrap("Draft_ToggleGrid", "Grid on/off (F7)", "F7"),
     "ACADFeel_Ortho": _wrap("Draft_Snap_Ortho", "Ortho on/off (F8)", "F8"),

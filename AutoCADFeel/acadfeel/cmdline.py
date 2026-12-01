@@ -3,7 +3,7 @@ from PySide import QtCore, QtGui, QtWidgets
 
 import FreeCADGui as Gui
 
-from . import aliases, catalog, coords, fuzzy, runner
+from . import aliases, catalog, coords, fuzzy, pan, prompts, runner
 
 
 class Controller:
@@ -21,6 +21,9 @@ class Controller:
     def submit(self, text):
         t = (text or "").strip()
         if not t:
+            if prompts.active():
+                self.say("*Finish*")
+                return "finish" if prompts.finish() else None
             return self._repeat()
         self.history.append(t)
         return self._dispatch(t)
@@ -43,7 +46,17 @@ class Controller:
             name = self.suggest[int(t) - 1][0]
             self.suggest = []
             return self._run(name, "cmd", t, remember=False)
-        done = coords.send(t)
+        opt = prompts.run_option(t)
+        if opt:
+            self.say("Option: " + t)
+            return opt
+        try:
+            done = coords.send(t)
+            if not done and (coords.looks_numeric(t) or t.startswith("@")):
+                done = prompts.send_value(t)
+        except Exception as ex:
+            self.say("Input rejected: %s" % ex)
+            return None
         if done:
             self.say("Input: " + done)
             return done
@@ -57,6 +70,9 @@ class Controller:
         if len(parts) == 1 and len(key) == 2 and key[0] == "Z" and key[1] in aliases.ZOOM_OPTIONS:
             runner.zoom(key[1])
             return "zoom"
+        names = {e[0] for e in catalog.entries()}
+        if t in names:
+            return self._run(t, "cmd", t, remember=True)
         return self._fuzzy(t)
 
     def _run(self, target, kind, key, label="", remember=True):
@@ -104,6 +120,8 @@ COPY_AWARE = {"Draft_Move", "Draft_Rotate", "Draft_Scale", "Draft_Mirror"}
 
 
 class CommandLine(QtWidgets.QDockWidget):
+    DEFAULT_PLACEHOLDER = "Command: type an alias (L, PL, C, REC, M, CO, RO, TR, E ...) and press Enter"
+
     def __init__(self, parent):
         super().__init__("Command", parent)
         self.setObjectName("AutoCADFeelCommandLine")
@@ -112,7 +130,7 @@ class CommandLine(QtWidgets.QDockWidget):
         self.log.setMaximumBlockCount(300)
         self.log.setFixedHeight(64)
         self.edit = QtWidgets.QLineEdit()
-        self.edit.setPlaceholderText("Command: type an alias (L, PL, C, REC, M, CO, RO, TR, E ...) and press Enter")
+        self.edit.setPlaceholderText(self.DEFAULT_PLACEHOLDER)
         box = QtWidgets.QWidget()
         lay = QtWidgets.QVBoxLayout(box)
         lay.setContentsMargins(4, 2, 4, 2)
@@ -120,12 +138,66 @@ class CommandLine(QtWidgets.QDockWidget):
         lay.addWidget(self.log)
         lay.addWidget(self.edit)
         self.setWidget(box)
-        from . import pan, search
+        from . import search
         self.ctrl = Controller(self.say, on_pan=pan.toggle, on_search=search.show)
         self._hist_pos = None
         self.edit.returnPressed.connect(self._enter)
         self.edit.installEventFilter(self)
+        self._setup_completer()
+        self._sig = None
+        self._timer = QtCore.QTimer(self)
+        self._timer.timeout.connect(self.poll_prompt)
+        self._timer.start(200)
+        prompts.start_tracking()
         self.say("AutoCAD feel command line ready. Type HELP for aliases, Ctrl+K to search all commands.")
+
+    def _setup_completer(self):
+        self._rows = {}
+        self._model = QtCore.QStringListModel(self)
+        self.comp = QtWidgets.QCompleter(self._model, self)
+        self.comp.setCompletionMode(QtWidgets.QCompleter.UnfilteredPopupCompletion)
+        self.comp.setCaseSensitivity(QtCore.Qt.CaseInsensitive)
+        self.comp.setMaxVisibleItems(10)
+        self.edit.setCompleter(self.comp)
+        self.edit.textEdited.connect(self._update_completer)
+        self.comp.activated[str].connect(self._picked)
+
+    def _update_completer(self, text):
+        t = text.strip()
+        rows = []
+        if t and not (coords.looks_numeric(t) or t[0] in "@0123456789-.") and not self.ctrl.pending:
+            rows = catalog.complete(t, limit=10)
+        self._rows = {catalog.label(n, m, sc, al): (n, al) for n, m, _t, sc, al in rows}
+        self._model.setStringList(list(self._rows))
+        if rows:
+            self.comp.complete()
+
+    def _picked(self, label):
+        name, al = self._rows.get(label, (None, []))
+        if name is None:
+            return
+        QtCore.QTimer.singleShot(0, lambda: self.edit.setText(al[0] if al else name))
+
+    def prompt_text(self):
+        return prompts.LAST["text"]
+
+    def poll_prompt(self):
+        try:
+            cur = prompts.current()
+        except Exception:
+            cur = None
+        sig = None if cur is None else (cur["title"], cur["text"], cur["options"])
+        if sig == self._sig:
+            return
+        self._sig = sig
+        text = prompts.format_prompt(cur) if cur else ""
+        prompts.LAST["text"] = text
+        self.edit.setPlaceholderText(text or self.DEFAULT_PLACEHOLDER)
+        if cur:
+            self.say(text)
+            hint = prompts.keys_hint(cur)
+            if hint:
+                self.say("  " + hint)
 
     def say(self, text):
         self.log.appendPlainText(text)
@@ -154,6 +226,7 @@ class CommandLine(QtWidgets.QDockWidget):
             if k == QtCore.Qt.Key_Escape:
                 self.edit.clear()
                 self.ctrl.pending = None
+                pan.set_on(False)
                 runner.cancel_active()
                 self.say("*Cancel*")
                 return True

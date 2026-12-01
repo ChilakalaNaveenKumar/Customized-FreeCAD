@@ -1,0 +1,564 @@
+{
+ "ncmds": 738,
+ "want": {
+  "Arch_Wall": true,
+  "Arch_Window": true,
+  "BIM_Door": true,
+  "Arch_Door": false,
+  "BIM_Slab": true,
+  "BIM_Beam": true,
+  "BIM_Column": true,
+  "Arch_Stairs": true,
+  "Arch_Roof": true,
+  "Arch_SectionPlane": true,
+  "Arch_Level": true,
+  "BIM_Level": false,
+  "CAM_Job": true,
+  "CAM_Profile": true,
+  "CAM_Pocket_Shape": true,
+  "CAM_Pocket": false,
+  "CAM_Drilling": true,
+  "CAM_Adaptive": true,
+  "CAM_MillFace": true,
+  "CAM_Simulator": true,
+  "CAM_SimulatorGL": true,
+  "CAM_Post": true,
+  "PartDesign_Pad": true,
+  "PartDesign_Pocket": true,
+  "PartDesign_Fillet": true,
+  "PartDesign_Chamfer": true,
+  "PartDesign_Body": true,
+  "Sketcher_NewSketch": true,
+  "Draft_Snap_Lock": true,
+  "Draft_Snap_Grid": true,
+  "Draft_ToggleGrid": true,
+  "Draft_Snap_Ortho": true,
+  "Draft_Snap_Angle": true,
+  "Draft_Snap_Dimensions": true,
+  "Std_ToggleVisibility": true,
+  "Std_Measure": true,
+  "BIM_TogglePanels": true,
+  "Std_PropertyView": false,
+  "Std_SelectionView": false,
+  "Std_ComboView": false,
+  "Std_TreeView": false,
+  "Std_TaskView": false,
+  "Std_DockOverlayToggleRight": true,
+  "Std_DockOverlayAll": true,
+  "Arch_Space": true,
+  "Std_DlgMacroExecute": true,
+  "Std_MacroStepOver": true,
+  "Std_MacroStepInto": true,
+  "Std_MacroStopDebug": true,
+  "Draft_Snap_Near": true
+ },
+ "shortcuts": {
+  "Arch_Wall": "W, A",
+  "Arch_Window": "W, N",
+  "BIM_Door": "D, O",
+  "BIM_Slab": "S, B",
+  "BIM_Beam": "B, M",
+  "BIM_Column": "C, O",
+  "Arch_Stairs": "S, R",
+  "Arch_Roof": "R, F",
+  "Arch_SectionPlane": "S, E",
+  "Arch_Level": "L, V",
+  "CAM_Job": "P, J",
+  "CAM_Profile": "",
+  "CAM_Pocket_Shape": "",
+  "CAM_Drilling": "",
+  "CAM_Adaptive": "",
+  "CAM_MillFace": "",
+  "CAM_Simulator": "P, M",
+  "CAM_SimulatorGL": "P, N",
+  "CAM_Post": "P, P",
+  "PartDesign_Pad": "",
+  "PartDesign_Pocket": "",
+  "PartDesign_Fillet": "",
+  "PartDesign_Chamfer": "",
+  "PartDesign_Body": "",
+  "Sketcher_NewSketch": "",
+  "Draft_Snap_Lock": "Shift+S",
+  "Draft_Snap_Grid": "",
+  "Draft_ToggleGrid": "G, R",
+  "Draft_Snap_Ortho": "",
+  "Draft_Snap_Angle": "",
+  "Draft_Snap_Dimensions": "",
+  "Std_ToggleVisibility": "Space",
+  "Std_Measure": "",
+  "BIM_TogglePanels": "Ctrl+0",
+  "Std_DockOverlayToggleRight": "Ctrl+Right",
+  "Std_DockOverlayAll": "",
+  "Arch_Space": "S, A",
+  "Std_DlgMacroExecute": "",
+  "Std_MacroStepOver": "F10",
+  "Std_MacroStepInto": "F11",
+  "Std_MacroStopDebug": "Shift+F6",
+  "Draft_Snap_Near": ""
+ },
+ "f": {
+  "Draft_ToggleDisplayMode": "Shift+Space",
+  "Std_MacroStepOver": "F10",
+  "BIM_TogglePanels": "Ctrl+0",
+  "Arch_ToggleSubs": "Ctrl+Space",
+  "Std_ToggleVisibility": "Space"
+ },
+ "docks": [
+  [
+   "Tasks",
+   false,
+   216
+  ],
+  [
+   "Selection view",
+   false,
+   100
+  ],
+  [
+   "Model",
+   true,
+   260
+  ],
+  [
+   "Python console",
+   false,
+   100
+  ],
+  [
+   "Report view",
+   false,
+   100
+  ],
+  [
+   "AutoCADFeelCommandLine",
+   true,
+   1496
+  ],
+  [
+   "BIM Views Manager",
+   false,
+   278
+  ]
+ ],
+ "sb": [
+  [
+   "QSizeGrip",
+   ""
+  ],
+  [
+   "Gui::StatusBarLabel",
+   ""
+  ],
+  [
+   "Gui::DimensionWidget",
+   ""
+  ],
+  [
+   "Gui::ProgressBar",
+   ""
+  ],
+  [
+   "Gui::InputHintWidget",
+   "hintLabel"
+  ],
+  [
+   "Gui::StatusBarLabel",
+   "rightSideLabel"
+  ],
+  [
+   "QPushButton",
+   "notificationArea"
+  ],
+  [
+   "QMenu",
+   ""
+  ],
+  [
+   "IndicatorButton",
+   "NavigationIndicator"
+  ],
+  [
+   "Gui::ToolBarAreaWidget",
+   "StatusBarArea"
+  ],
+  [
+   "Gui::ToolBar",
+   "BIMStatusWidget"
+  ],
+  [
+   "QToolBar",
+   "draft_scale_widget"
+  ],
+  [
+   "QToolBar",
+   "draft_snap_widget"
+  ]
+ ],
+ "sigs": [
+  "workbenchActivated"
+ ],
+ "shortcutparams": [],
+ "P_View": [
+  [
+   "String",
+   "GestureRollFwdCommand",
+   "Std_SelForward"
+  ],
+  [
+   "String",
+   "GestureRollBackCommand",
+   "Std_SelBack"
+  ],
+  [
+   "String",
+   "NavigationStyle",
+   "Gui::CADNavigationStyle"
+  ],
+  [
+   "Boolean",
+   "Gradient",
+   false
+  ],
+  [
+   "Boolean",
+   "RadialGradient",
+   false
+  ],
+  [
+   "Boolean",
+   "Simple",
+   true
+  ],
+  [
+   "Boolean",
+   "UseBackgroundColorMid",
+   false
+  ],
+  [
+   "Unsigned Long",
+   "AnnotationTextColor",
+   2914369023
+  ],
+  [
+   "Unsigned Long",
+   "AxisLetterColor",
+   3301229823
+  ],
+  [
+   "Unsigned Long",
+   "BackgroundColor",
+   522133503
+  ],
+  [
+   "Unsigned Long",
+   "BoundingBoxColor",
+   4059297279
+  ],
+  [
+   "Unsigned Long",
+   "CbLabelColor",
+   2914369023
+  ],
+  [
+   "Unsigned Long",
+   "ConstrainedDimColor",
+   4199699199
+  ],
+  [
+   "Unsigned Long",
+   "ConstrainedIcoColor",
+   4199699199
+  ],
+  [
+   "Unsigned Long",
+   "ConstructionColor",
+   865792255
+  ],
+  [
+   "Unsigned Long",
+   "CreateLineColor",
+   4059297279
+  ],
+  [
+   "Unsigned Long",
+   "CursorCrosshairColor",
+   4059297279
+  ],
+  [
+   "Unsigned Long",
+   "CursorTextColor",
+   2914369023
+  ],
+  [
+   "Unsigned Long",
+   "DeactivatedConstrDimColor",
+   2257491711
+  ],
+  [
+   "Unsigned Long",
+   "DefaultShapeColor",
+   1920565503
+  ],
+  [
+   "Unsigned Long",
+   "EditedEdgeColor",
+   4059297279
+  ],
+  [
+   "Unsigned Long",
+   "EditedVertexColor",
+   4199699199
+  ],
+  [
+   "Unsigned Long",
+   "ExprBasedConstrDimColor",
+   4252898559
+  ],
+  [
+   "Unsigned Long",
+   "ExternalColor",
+   3428706559
+  ],
+  [
+   "Unsigned Long",
+   "FullyConstrainedColor",
+   1958221567
+  ],
+  [
+   "Unsigned Long",
+   "FullyConstraintConstructionElementColor",
+   2462511359
+  ],
+  [
+   "Unsigned Long",
+   "FullyConstraintConstructionPointColor",
+   4205291519
+  ],
+  [
+   "Unsigned Long",
+   "FullyConstraintElementColor",
+   11173887
+  ],
+  [
+   "Unsigned Long",
+   "FullyConstraintInternalAlignmentColor",
+   2462511359
+  ],
+  [
+   "Unsigned Long",
+   "HighlightColor",
+   611232767
+  ],
+  [
+   "Unsigned Long",
+   "InternalAlignedGeoColor",
+   865792255
+  ],
+  [
+   "Unsigned Long",
+   "InvalidSketchColor",
+   4252898559
+  ],
+  [
+   "Unsigned Long",
+   "NonDrivingConstrDimColor",
+   865792255
+  ],
+  [
+   "Unsigned Long",
+   "SelectionColor",
+   899696639
+  ],
+  [
+   "Unsigned Long",
+   "SketchEdgeColor",
+   4059297279
+  ],
+  [
+   "Unsigned Long",
+   "SketchVertexColor",
+   4059297279
+  ]
+ ],
+ "P_DockWindows": [],
+ "P_MainWindow": [
+  [
+   "String",
+   "OverlayActiveStyleSheet",
+   "Freecad Overlay.qss"
+  ],
+  [
+   "String",
+   "QtStyle",
+   "FreeCAD"
+  ],
+  [
+   "String",
+   "StyleSheet",
+   "FreeCAD.qss"
+  ],
+  [
+   "String",
+   "Theme",
+   "FreeCAD Dark"
+  ],
+  [
+   "String",
+   "MainWindowState",
+   "AAAA/wAAAAD9AAAAAwAAAAAAAAEGAAACvvwCAAAAAvsAAAAcAFMAZQBsAGUAYwB0AGkAbwBuACAAdgBpAGUAdwAAAAAA/////wAAAIMA////+wAAAAoATQBvAGQAZQBsAQAAAGwAAAK+AAAAwgD///8AAAABAAAA2AAAAr78AgAAAAH7AAAACgBUAGEAcwBrAHMBAAAAbAAAAr4AAAAAAAAAAAAAAAMAAAAAAAAAAPwBAAAAAfwAAAAA/////wAAAAAA////+v////8BAAAAAvsAAAAWAFIAZQBwAG8AcgB0ACAAdgBpAGUAdwAAAAAA/////wAAAEYA////+wAAABwAUAB5AHQAaABvAG4AIABjAG8AbgBzAG8AbABlAAAAAAD/////AAAARgD///8AAATMAAACvgAAAAQAAAAEAAAACAAAAAj8AAAAAwAAAAIAAAAGAAAACABGAGkAbABlAQAAAAD/////AAAAAAAAAAAAAAAIAEUAZABpAHQBAAAAe/////8AAAAAAAAAAAAAABIAQwBsAGkAcABiAG8AYQByAGQAAAAAAP////8AAAAAAAAAAAAAABIAVwBvAHIAawBiAGUAbgBjAGgBAAABEv////8AAAAAAAAAAAAAAAoATQBhAGMAcgBvAAAAAAD/////AAAAAAAAAAAAAAAIAFYAaQBlAHcBAAAB4/////8AAAAAAAAAAAAAAAIAAAAEAAAAIABJAG4AZABpAHYAaQBkAHUAYQBsACAAVgBpAGUAdwBzAAAAAAD/////AAAAAAAAAAAAAAASAFMAdAByAHUAYwB0AHUAcgBlAQAAAAD/////AAAAAAAAAAAAAAAIAEgAZQBsAHABAAAA2f////8AAAAAAAAAAAAAADYAUABhAHIAdAAgAEQAZQBzAGkAZwBuACAASABlAGwAcABlAHIAIABGAGUAYQB0AHUAcgBlAHMBAAABCP////8AAAAAAAAAAAAAAAIAAAADAAAAOgBQAGEAcgB0ACAARABlAHMAaQBnAG4AIABNAG8AZABlAGwAaQBuAGcAIABGAGUAYQB0AHUAcgBlAHMBAAAAAP////8AAAAAAAAAAAAAADoAUABhAHIAdAAgAEQAZQBzAGkAZwBuACAARAByAGUAcwBzAC0AVQBwACAARgBlAGEAdAB1AHIAZQBzAQAAAkP/////AAAAAAAAAAAAAABGAFAAYQByAHQAIABEAGUAcwBpAGcAbgAgAFQAcgBhAG4AcwBmAG8AcgBtAGEAdABpAG8AbgAgAEYAZQBhAHQAdQByAGUAcwEAAALk/////wAAAAAAAAAA"
+  ],
+  [
+   "String",
+   "Geometry",
+   "0 28 1496 851"
+  ],
+  [
+   "Boolean",
+   "InputHintEnabled",
+   true
+  ],
+  [
+   "Boolean",
+   "QuickMeasureEnabled",
+   true
+  ],
+  [
+   "Boolean",
+   "Maximized",
+   true
+  ],
+  [
+   "Boolean",
+   "StatusBar",
+   true
+  ]
+ ],
+ "P_Mod/BIM": [
+  [
+   "Integer",
+   "ViewManagerColumnWidth",
+   100
+  ],
+  [
+   "Integer",
+   "BimViewsSize",
+   228
+  ],
+  [
+   "Boolean",
+   "FirstTime",
+   false
+  ],
+  [
+   "Boolean",
+   "RestoreBimViews",
+   true
+  ],
+  [
+   "Boolean",
+   "ViewManagerFloating",
+   false
+  ]
+ ],
+ "P_Mod/Draft": [
+  [
+   "String",
+   "textfont",
+   "Helvetica"
+  ],
+  [
+   "Integer",
+   "gridTransparency",
+   0
+  ],
+  [
+   "Unsigned Long",
+   "constructioncolor",
+   746455039
+  ],
+  [
+   "Unsigned Long",
+   "gridColor",
+   1230002175
+  ],
+  [
+   "Unsigned Long",
+   "snapcolor",
+   4289331455
+  ]
+ ],
+ "groups_prefs": [
+  "General",
+  "Units",
+  "Macro",
+  "Mod",
+  "HighDPI",
+  "OpenGL",
+  "Bitmaps",
+  "DockWindows",
+  "View",
+  "MainWindow",
+  "Themes",
+  "Document",
+  "OutputWindow",
+  "NotificationArea",
+  "Editor",
+  "Shortcut",
+  "PythonConsole",
+  "TreeView",
+  "Expression",
+  "PropertyView",
+  "Workbenches",
+  "Commands",
+  "RecentFiles",
+  "RecentMacros",
+  "Migration",
+  "NaviCube",
+  "CacheDirectory"
+ ],
+ "groups_dockw": [
+  "ComboView",
+  "TreeView",
+  "PropertyView",
+  "DAGView",
+  "TaskView",
+  "TaskWatcher"
+ ],
+ "groups_dockw_sub": {
+  "ComboView": null,
+  "TreeView": null,
+  "PropertyView": null,
+  "DAGView": null,
+  "TaskView": null,
+  "TaskWatcher": [
+   [
+    "Boolean",
+    "Enabled",
+    false
+   ]
+  ]
+ },
+ "incmd": {
+  "Relative": "R",
+  "Global": "G",
+  "Length": "L",
+  "RestrictX": "X",
+  "RestrictY": "Y",
+  "RestrictZ": "Z",
+  "Copy": "C",
+  "Exit": "A",
+  "Close": "O",
+  "AddHold": "Q",
+  "Recenter": "D",
+  "Snap": "S",
+  "MakeFace": "F",
+  "Continue": "N",
+  "SetWP": "U",
+  "SelectEdge": "E",
+  "SubelementMode": "B",
+  "Wipe": "W",
+  "Undo": "/",
+  "IncreaseRadius": "P",
+  "DecreaseRadius": "M"
+ }
+}
