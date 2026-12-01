@@ -14,6 +14,7 @@ PRESET = [
     ("Mod/Draft", "snapModes", "String", "SNAPMODES"),
     ("Mod/Draft", "snapRange", "Int", 12),
     ("Mod/Draft", "maxSnapEdges", "Int", 0),
+    ("Mod/Draft", "MakeFaceMode", "Bool", False),  # AutoCAD polylines are outlines, not filled faces
 ]
 # Tasks as right overlay in Auto-task mode (OverlayRight: Width, TaskShow), combo view, task watchers off, colours
 EXTRA = [

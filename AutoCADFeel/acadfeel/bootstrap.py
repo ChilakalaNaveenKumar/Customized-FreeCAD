@@ -40,11 +40,21 @@ def _build_menu(mw):
             menu.aboutToShow.connect(lambda a=act: a.setChecked(viewhook.enabled()))
         mw.addAction(act)
         menu.addAction(act)
-    help_act = [a for a in mw.menuBar().actions() if "elp" in a.text()]
+    _place_menu(mw, menu)
+    # FreeCAD rebuilds the menu bar on workbench switches and drops/blanks foreign menus
+    mw.workbenchActivated.connect(lambda _wb, m=mw, mn=menu: QtCore.QTimer.singleShot(0, lambda: _place_menu(m, mn)))
+
+
+def _place_menu(mw, menu):
+    menu.setTitle("AutoCAD")
+    bar = mw.menuBar()
+    if menu.menuAction() in bar.actions():
+        bar.removeAction(menu.menuAction())
+    help_act = [a for a in bar.actions() if "elp" in a.text()]
     if help_act:
-        mw.menuBar().insertMenu(help_act[-1], menu)
+        bar.insertMenu(help_act[-1], menu)
     else:
-        mw.menuBar().addMenu(menu)
+        bar.addMenu(menu)
 
 
 def start():

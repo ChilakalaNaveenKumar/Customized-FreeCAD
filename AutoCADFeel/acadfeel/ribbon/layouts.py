@@ -73,4 +73,4 @@ DRAFT = [
 
 BY_WB = {"BIMWorkbench": BIM, "CAMWorkbench": CAM, "DraftWorkbench": DRAFT}
 OTHER = [("View", TEAL, VIEW[2])]
-QUICK = ["Std_New", "Std_Open", "Std_Save", "Std_Undo", "Std_Redo"]
+QUICK = ["Std_New", "Std_Open", "Std_Save", "Std_Undo", "Std_Redo", "Std_Refresh"]

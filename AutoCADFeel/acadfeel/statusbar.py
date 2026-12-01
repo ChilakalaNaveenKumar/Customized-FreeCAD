@@ -89,9 +89,13 @@ def _adopt(mw):
             tb.setMaximumWidth(170)
             sb.addPermanentWidget(tb)
         else:
-            sb.insertWidget(0, tb)
+            sb.insertPermanentWidget(min(1, _perm_count(sb)), tb)
         tb.setVisible(was_visible)
         _s["moved"].append((tb, area, was_visible))
+
+
+def _perm_count(sb):
+    return len(sb.findChildren(QtWidgets.QWidget, options=QtCore.Qt.FindDirectChildrenOnly))
 
 
 def _release(mw):
@@ -185,7 +189,7 @@ def install(mw=None):
     echo.setMinimumWidth(240)
     echo.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Preferred)
     _s["echo"] = echo
-    sb.insertWidget(1, echo, 3)
+    sb.insertPermanentWidget(min(1, _perm_count(sb)), echo, 3)
     sb.addPermanentWidget(box)
     _s["box"] = box
     _s["wb"] = lambda n: _after_wb(n)
@@ -210,6 +214,7 @@ def uninstall(mw=None):
     sb = mw.statusBar()
     sb.removeWidget(_s["box"])
     sb.removeWidget(_s["echo"])
+
     _s["box"].deleteLater()
     _s["echo"].deleteLater()
     _s.update(box=None, btns={}, echo=None, count=None, timer=None, wb=None)

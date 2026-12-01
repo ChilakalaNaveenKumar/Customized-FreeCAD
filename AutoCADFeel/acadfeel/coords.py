@@ -31,11 +31,14 @@ def send(text):
         tb.xValue.setText(x)
         tb.yValue.setText(y)
         tb.zValue.setText(z)
+        # Draft only reads its fields while they have focus; the command line keeps focus, so set values directly
+        tb.x, tb.y, tb.z = float(x), float(y), float(z)
         tb.validatePoint()
         return "point %s%s,%s" % (rel, x, y)
     if _SINGLE.match(t):
         if tb.labelRadius.isVisible():
             tb.radiusValue.setText(t)
+            tb.radius = float(t)
             tb.validatePoint()
             return "radius %s" % t
         if tb.lengthValue.isVisible():

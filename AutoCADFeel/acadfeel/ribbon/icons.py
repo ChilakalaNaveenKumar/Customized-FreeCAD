@@ -17,7 +17,7 @@ def _tint_image(img, accent):
     a = np.frombuffer(img.constBits(), np.uint8, w * h * 4).reshape(h, w, 4).astype(np.float32).copy()
     rgb = a[..., :3]
     lum = (0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2])[..., None]
-    a[..., :3] = np.clip(rgb * 0.45 + lum * 0.55, 0, 255)
+    a[..., :3] = np.clip(rgb * 0.7 + lum * 0.3, 0, 255)
     out = QtGui.QImage(a.astype(np.uint8).tobytes(), w, h, w * 4, QtGui.QImage.Format_RGBA8888)
     return out.copy()
 

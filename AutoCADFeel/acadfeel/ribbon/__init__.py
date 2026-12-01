@@ -6,6 +6,7 @@ from .. import state
 
 NAME = "AcadRibbonToolBar"
 KEEP = {"Workbench", "Draft tray", "BIMStatusWidget"}
+GENERAL = {"File", "Edit", "View", "Help"}
 _s = {"tb": None, "ribbon": None, "hidden": [], "movable": {}, "slot": None}
 
 
@@ -73,6 +74,11 @@ def _on_wb(mw, wb):
                 t.setVisible(False)
     else:
         _restore(wb)
+        # other workbenches keep their own tools, but FreeCAD's general bars repeat the ribbon (quick access + View tab)
+        for t in _natives(mw):
+            if t.isVisible() and (t.objectName() in GENERAL or t.windowTitle() in GENERAL):
+                _s["hidden"].append(t)
+                t.setVisible(False)
     _lock(mw, True)
     r.set_workbench(wb)
 

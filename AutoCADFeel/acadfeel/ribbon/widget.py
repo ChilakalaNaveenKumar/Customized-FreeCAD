@@ -8,20 +8,28 @@ from . import finish, icons, layouts
 QSS = """
 #AcadRibbon {background:#2B2B30;}
 #AcadRibbon QToolButton {color:#D8D8DC;border:1px solid transparent;border-radius:3px;background:transparent;
-  font-size:11px;padding:1px 2px;}
+  font-size:13px;padding:1px 3px;}
 #AcadRibbon QToolButton:hover {background:#3A3A42;border-color:#4A4A55;}
 #AcadRibbon QToolButton:pressed,#AcadRibbon QToolButton:checked {background:#44444E;border-color:#5A5A66;}
 #AcadRibbon QToolButton:disabled {color:#77777F;}
 #AcadRibbon QToolButton::menu-indicator {image:none;}
-#AcadRibbon QToolButton[tab="true"] {font-size:13px;padding:2px 14px;border-radius:0;border-bottom:2px solid transparent;}
-#AcadRibbon QLabel[caption="true"] {color:#9A9AA4;font-size:10px;}
+#AcadRibbon QToolButton[tab="true"] {font-size:14px;padding:2px 14px;border-radius:0;border-bottom:2px solid transparent;}
+#AcadRibbon QLabel[caption="true"] {color:#A8A8B2;font-size:11px;}
 #AcadRibbon QFrame[panel="true"] {border-right:1px solid #3F3F48;}
 #AcadRibbon QScrollArea {border:none;background:transparent;}
 #AcadRibbon QMenu {background:#2B2B30;color:#D8D8DC;border:1px solid #4A4A55;}
 #AcadRibbon QMenu::item {padding:3px 18px 3px 6px;}
 #AcadRibbon QMenu::item:selected {background:#44444E;}
 """
-LARGE_H, SMALL_H, ROW_H, TAB_H = 66, 22, 66, 28
+LARGE_H, SMALL_H, ROW_H, TAB_H = 84, 30, 96, 30
+BIG, SMALL = 44, 24  # icon sizes (logical px)
+
+
+def _fm():
+    # metrics for the stylesheet's 13px button font (b.font() doesn't reflect it yet)
+    f = QtGui.QFont()
+    f.setPixelSize(13)
+    return QtGui.QFontMetrics(f)
 
 
 def _split(spec):
@@ -107,34 +115,34 @@ class Ribbon(QtWidgets.QWidget):
     def _small(self, spec, accent, _unused=None, icon_only=False):
         cmd, label = _split(spec)
         b = QtWidgets.QToolButton()
-        b.setIcon(icons.command_icon(cmd, accent, 16, label))
-        b.setIconSize(QtCore.QSize(16, 16))
+        b.setIcon(icons.command_icon(cmd, accent, SMALL, label))
+        b.setIconSize(QtCore.QSize(SMALL, SMALL))
         b.setFixedHeight(SMALL_H)
         if icon_only:
-            b.setFixedWidth(26)
+            b.setFixedWidth(SMALL + 10)
         else:
             b.setText(" " + label)
             b.setToolButtonStyle(QtCore.Qt.ToolButtonTextBesideIcon)
-            b.setMinimumWidth(QtGui.QFontMetrics(b.font()).horizontalAdvance(" " + label) + 28)
+            b.setMinimumWidth(_fm().horizontalAdvance(" " + label) + SMALL + 16)
         self._bind(b, cmd)
         return b
 
     def _large(self, spec, accent):
         cmd, label = _split(spec)
         b = QtWidgets.QToolButton()
-        b.setIcon(icons.command_icon(cmd, accent, 32, label))
-        b.setIconSize(QtCore.QSize(32, 32))
+        b.setIcon(icons.command_icon(cmd, accent, BIG, label))
+        b.setIconSize(QtCore.QSize(BIG, BIG))
         b.setText(label)
         b.setToolButtonStyle(QtCore.Qt.ToolButtonTextUnderIcon)
         b.setFixedHeight(LARGE_H)
-        b.setMinimumWidth(max(46, QtGui.QFontMetrics(b.font()).horizontalAdvance(label) + 8))
+        b.setMinimumWidth(max(BIG + 14, _fm().horizontalAdvance(label) + 12))
         self._bind(b, cmd)
         return b
 
     def _menu_button(self, label, icon, items, accent, large):
         b = QtWidgets.QToolButton()
         b.setPopupMode(QtWidgets.QToolButton.InstantPopup)
-        px = 32 if large else 16
+        px = BIG if large else SMALL
         b.setIcon(icon)
         b.setIconSize(QtCore.QSize(px, px))
         text = label + " ▾"
@@ -144,15 +152,15 @@ class Ribbon(QtWidgets.QWidget):
             a = m.addAction(ic, text_)
             a.triggered.connect(lambda _=False, f=fn: f())
         b.setMenu(m)
-        fm = QtGui.QFontMetrics(b.font())
+        fm = _fm()
         if large:
             b.setToolButtonStyle(QtCore.Qt.ToolButtonTextUnderIcon)
             b.setFixedHeight(LARGE_H)
-            b.setMinimumWidth(max(46, fm.horizontalAdvance(text) + 8))
+            b.setMinimumWidth(max(BIG + 14, fm.horizontalAdvance(text) + 12))
         else:
             b.setToolButtonStyle(QtCore.Qt.ToolButtonTextBesideIcon)
             b.setFixedHeight(SMALL_H)
-            b.setMinimumWidth(fm.horizontalAdvance(" " + text) + 28)
+            b.setMinimumWidth(fm.horizontalAdvance(" " + text) + SMALL + 16)
         return b
 
     def _group(self, spec, accent, large, allow=None):
@@ -166,12 +174,12 @@ class Ribbon(QtWidgets.QWidget):
                 return None
             items = [(icons.command_icon(k, accent, 16, k.split("_", 1)[-1]), Gui.Command.get(k).getInfo().get("menuText", k).replace("&", ""),
                       lambda n=k: Gui.runCommand(n)) for k in kids]
-            b = self._menu_button(label, icons.command_icon(kids[0], accent, 32 if large else 16, label), items, accent, large)
+            b = self._menu_button(label, icons.command_icon(kids[0], accent, BIG if large else SMALL, label), items, accent, large)
             b.setToolTip(self._tip(cmd))
             return b
         items = [(icons.tinted(a.icon(), (cmd, a.text()), accent, 16, a.text()),
                   a.text().replace("&", "").lstrip("0123456789 "), a.trigger) for a in acts]
-        icon = icons.command_icon(cmd, accent, 32 if large else 16, label)
+        icon = icons.command_icon(cmd, accent, BIG if large else SMALL, label)
         b = self._menu_button(label, icon, items, accent, large)
         b.setToolTip(self._tip(cmd))
         return b
@@ -186,7 +194,7 @@ class Ribbon(QtWidgets.QWidget):
                 items.append((icons.command_icon(cmd, accent, 16, lab), lab, lambda n=cmd: Gui.runCommand(n)))
         if not items:
             return None
-        return self._menu_button(label, icons.command_icon(icon_cmd, accent, 32 if large else 16, label),
+        return self._menu_button(label, icons.command_icon(icon_cmd, accent, BIG if large else SMALL, label),
                                  items, accent, large)
 
     def _entry(self, e, accent, have):
@@ -264,9 +272,9 @@ class Ribbon(QtWidgets.QWidget):
             b = QtWidgets.QToolButton()
             b.setText(" " + text)
             b.setIcon(self._glyph(key))
-            b.setIconSize(QtCore.QSize(16, 16))
+            b.setIconSize(QtCore.QSize(20, 20))
             b.setToolButtonStyle(QtCore.Qt.ToolButtonTextBesideIcon)
-            b.setFixedSize(74, SMALL_H)
+            b.setFixedSize(96, SMALL_H)
             b.clicked.connect(lambda _=False, f_=fn: f_(self.mw))
             b.setEnabled(False)
             self.fbtn[key] = b

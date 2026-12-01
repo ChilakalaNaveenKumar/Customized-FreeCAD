@@ -1,4 +1,5 @@
 """AutoCAD-style command line dock."""
+import FreeCAD
 from PySide import QtCore, QtGui, QtWidgets
 
 import FreeCADGui as Gui
@@ -119,6 +120,22 @@ class Controller:
 COPY_AWARE = {"Draft_Move", "Draft_Rotate", "Draft_Scale", "Draft_Mirror"}
 
 
+def _in_tasks(w):
+    while w is not None:
+        if isinstance(w, QtWidgets.QDockWidget):
+            return w.windowTitle() == "Tasks"
+        w = w.parentWidget()
+    return False
+
+
+def _is_view(w):
+    while w is not None:
+        if w.metaObject().className() == "Gui::View3DInventorViewer":
+            return True
+        w = w.parentWidget()
+    return False
+
+
 class CommandLine(QtWidgets.QDockWidget):
     DEFAULT_PLACEHOLDER = "Command: type an alias (L, PL, C, REC, M, CO, RO, TR, E ...) and press Enter"
 
@@ -149,6 +166,11 @@ class CommandLine(QtWidgets.QDockWidget):
         self._timer.timeout.connect(self.poll_prompt)
         self._timer.start(200)
         prompts.start_tracking()
+        self._sticky = False
+        self._last_press = (None, 0.0)
+        app = QtWidgets.QApplication.instance()
+        app.focusChanged.connect(self._focus_changed)
+        app.installEventFilter(self)
         self.say("AutoCAD feel command line ready. Type HELP for aliases, Ctrl+K to search all commands.")
 
     def _setup_completer(self):
@@ -165,7 +187,8 @@ class CommandLine(QtWidgets.QDockWidget):
     def _update_completer(self, text):
         t = text.strip()
         rows = []
-        if t and not (coords.looks_numeric(t) or t[0] in "@0123456789-.") and not self.ctrl.pending:
+        busy = prompts.active() in ("draft", "point", "dialog")
+        if t and not busy and not (coords.looks_numeric(t) or t[0] in "@0123456789-.") and not self.ctrl.pending:
             rows = catalog.complete(t, limit=10)
         self._rows = {catalog.label(n, m, sc, al): (n, al) for n, m, _t, sc, al in rows}
         self._model.setStringList(list(self._rows))
@@ -176,7 +199,15 @@ class CommandLine(QtWidgets.QDockWidget):
         name, al = self._rows.get(label, (None, []))
         if name is None:
             return
-        QtCore.QTimer.singleShot(0, lambda: self.edit.setText(al[0] if al else name))
+        typed = self.edit.text().strip()
+        # Enter while the popup is open must run what was typed (or the picked item) — never wait for a 2nd Enter
+        pick = typed if typed.upper() in aliases.ALIASES else (al[0] if al else name)
+
+        def go():
+            self.comp.popup().hide()
+            self.edit.setText(pick)
+            self._enter()
+        QtCore.QTimer.singleShot(0, go)
 
     def prompt_text(self):
         return prompts.LAST["text"]
@@ -204,10 +235,41 @@ class CommandLine(QtWidgets.QDockWidget):
 
     def run(self, text):
         self.say("> " + text if text else "> (repeat)")
-        return self.ctrl.submit(text)
+        try:
+            return self.ctrl.submit(text)
+        except Exception as ex:
+            import traceback
+            self.say("Error: %s" % ex)
+            FreeCAD.Console.PrintError(traceback.format_exc())
+            return None
+
+    def _focus_changed(self, old, new):
+        # AutoCAD keeps typing in the command line for the whole command; Draft's Tasks fields steal focus
+        if new is None or new is self.edit:
+            return
+        import time
+        w, t = self._last_press
+        try:
+            clicked = w is not None and (w is new or new.isAncestorOf(w) or w.isAncestorOf(new)) and time.time() - t < 0.5
+        except RuntimeError:  # the clicked widget was deleted (e.g. a closed dialog's button)
+            self._last_press = (None, 0.0)
+            clicked = False
+        if clicked:
+            self._sticky = False
+            return
+        if self._sticky and prompts.active() in ("draft", "point") and _in_tasks(new):
+            QtCore.QTimer.singleShot(0, self.edit.setFocus)
 
     def _enter(self):
+        import time
+        self._sticky = True
         text = self.edit.text()
+        last_t, last_txt = getattr(self, "_last_enter", (0.0, None))
+        # popup, completer and returnPressed can all fire for ONE key press; run it once
+        if time.time() - last_t < 0.4 and (text.strip() in ("", last_txt)):
+            self.edit.clear()
+            return
+        self._last_enter = (time.time(), text.strip())
         self.edit.clear()
         self._hist_pos = None
         self.run(text)
@@ -218,6 +280,31 @@ class CommandLine(QtWidgets.QDockWidget):
         self.edit.selectAll()
 
     def eventFilter(self, obj, ev):
+        if ev.type() == QtCore.QEvent.MouseButtonPress and isinstance(obj, QtWidgets.QWidget):
+            import time
+            self._last_press = (obj, time.time())
+            if obj is not self.edit and not _is_view(obj):
+                self._sticky = obj is self.edit
+            return False
+        if ev.type() == QtCore.QEvent.KeyPress and obj is self.comp.popup():
+            k = ev.key()
+            if k in (QtCore.Qt.Key_Up, QtCore.Qt.Key_Down):
+                self._nav = True
+                return False
+            if k in (QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter, QtCore.Qt.Key_Space):
+                # Enter runs what was typed; a suggestion only wins if the user arrowed to it
+                text = self.edit.text().strip()
+                idx = self.comp.popup().currentIndex()
+                if getattr(self, "_nav", False) and idx.isValid():
+                    name, al = self._rows.get(idx.data(), (None, []))
+                    text = (al[0] if al else name) or text
+                self._nav = False
+                self.comp.popup().hide()
+                self.edit.setText(text)
+                QtCore.QTimer.singleShot(0, self._enter)  # run after this key event, not inside it
+                return True
+        if ev.type() in (QtCore.QEvent.KeyPress, QtCore.QEvent.ShortcutOverride) and obj is not self.edit and self._type_anywhere(obj, ev):
+            return True
         if obj is self.edit and ev.type() == QtCore.QEvent.KeyPress:
             k, txt = ev.key(), self.edit.text()
             if k == QtCore.Qt.Key_Space and (not txt.strip() or self._is_alias(txt)):
@@ -234,6 +321,24 @@ class CommandLine(QtWidgets.QDockWidget):
                 self._history(-1 if k == QtCore.Qt.Key_Up else 1)
                 return True
         return super().eventFilter(obj, ev)
+
+    def _type_anywhere(self, obj, ev):
+        # AutoCAD: letters/numbers typed over the drawing go to the command line, not FreeCAD's view shortcuts
+        from . import prefs
+        t = ev.text()
+        mods = ev.modifiers() & (QtCore.Qt.ControlModifier | QtCore.Qt.AltModifier | QtCore.Qt.MetaModifier)
+        if mods or not t or not (t.isalnum() or t in "@,.-"):
+            return False
+        if not isinstance(obj, QtWidgets.QWidget) or not _is_view(obj) or not prefs.is_active():
+            return False
+        if ev.type() == QtCore.QEvent.ShortcutOverride:
+            ev.accept()
+            return True
+        self.show()
+        self.edit.setFocus()
+        self.edit.insert(t)
+        self._sticky = True
+        return True
 
     def _is_alias(self, txt):
         t = txt.strip().upper()
