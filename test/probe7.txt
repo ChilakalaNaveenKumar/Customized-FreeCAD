@@ -1,0 +1,3 @@
+mods []
+cmds []
+path ['/Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/AutoCADFeel']

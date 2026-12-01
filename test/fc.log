@@ -1,0 +1,255 @@
+﻿Msg: FreeCAD 1.1.4, Libs: 1.1.4R20260928 (Git shallow)
+(C) 2001-2026 FreeCAD contributors
+FreeCAD is free and open-source software licensed under the terms of LGPL2+ license.
+
+Log: Time = 2026-Dec-01 09:07:21
+Log: AboutImage = freecadabout
+Log: AppDataSkipVendor = true
+Log: AppHomePath = /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/
+Log: AppIcon = freecad
+Log: AppTempPath = /Users/chilakalanaveenkumar/workarea/ai-cad/addon/test/home/temp/
+Log: BOOST_VERSION = 1_86
+Log: BinPath = /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/bin/
+Log: BuildRepositoryURL = Unknown
+Log: BuildRevision = 20260928 (Git shallow)
+Log: BuildRevisionBranch = (HEAD detached at 4fd3bf320)
+Log: BuildRevisionDate = 2026/09/28 13:46:34
+Log: BuildRevisionHash = 4fd3bf320d9566a27e60069fc8387448aaa3a094
+Log: BuildVersionMajor = 1
+Log: BuildVersionMinor = 1
+Log: BuildVersionPoint = 4
+Log: BuildVersionSuffix = 
+Log: Console = 0
+Log: CopyrightInfo = (C) 2001-2026 FreeCAD contributors
+FreeCAD is free and open-source software licensed under the terms of LGPL2+ license.
+
+
+Log: Debug = 0
+Log: DesktopFileName = org.freecad.FreeCAD
+Log: DocPath = /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/doc/
+Log: EIGEN_VERSION = 3.4.0
+Log: ExeName = FreeCAD
+Log: ExeVendor = FreeCAD
+Log: ExeVersion = 1.1.4
+Log: LoggingConsole = 1
+Log: LoggingFile = 1
+Log: LoggingFileName = /Users/chilakalanaveenkumar/workarea/ai-cad/addon/test/fc.log
+Log: MaintainerUrl = https://freecad.org
+Log: OCC_VERSION = 7.8.1
+Log: OpenFile0 = /Users/chilakalanaveenkumar/workarea/ai-cad/addon/test/probe7.py
+Log: OpenFileCount = 1
+Log: PATH = /Users/chilakalanaveenkumar/.bun/bin:/opt/homebrew/opt/gnu-sed/libexec/gnubin:/Users/chilakalanaveenkumar/google-cloud-sdk/bin:/Users/chilakalanaveenkumar/.local/bin:/opt/homebrew/opt/postgresql@15/bin:/opt/homebrew/Cellar/pyenv-virtualenv/1.2.4/shims:/Users/chilakalanaveenkumar/.pyenv/shims:/Users/chilakalanaveenkumar/.pyenv/bin:/opt/anaconda3/bin:/opt/anaconda3/condabin:/opt/homebrew/bin:/opt/homebrew/sbin:/Library/Frameworks/Python.framework/Versions/2.7/bin:/Users/chilakalanaveenkumar/.nvm/versions/node/v24.22.2/bin:/Library/Frameworks/Python.framework/Versions/3.10/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/Library/Frameworks/Python.framework/Versions/3.12/bin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/pkg/env/global/bin:/opt/X11/bin:/Library/Apple/usr/bin:/usr/local/share/dotnet:~/.dotnet/tools:/Users/chilakalanaveenkumar/.cargo/bin:/Applications/Visual Studio Code.app/Contents/Resources/app/bin:/Applications/Visual Studio Code.app/Contents/Resources/app/bin:/Users/chilakalanaveenkumar/.lmstudio/bin:/Users/chilakalanaveenkumar/.turso:/Users/chilakalanaveenkumar/.nvm/versions/node/v14.21.3/bin:/Users/chilakalanaveenkumar/.nvm/versions/node/v16.20.2/bin:/Users/chilakalanaveenkumar/.nvm/versions/node/v18.20.6/bin:/Users/chilakalanaveenkumar/.nvm/versions/node/v20.16.0/bin:/Users/chilakalanaveenkumar/.nvm/versions/node/v20.18.1/bin:/Users/chilakalanaveenkumar/.nvm/versions/node/v20.19.0/bin:/Users/chilakalanaveenkumar/.nvm/versions/node/v22.13.1/bin:/Users/chilakalanaveenkumar/.nvm/versions/node/v22.16.0/bin:/Users/chilakalanaveenkumar/.nvm/versions/node/v22.22.2/bin:/Users/chilakalanaveenkumar/.nvm/versions/node/v22.22.3/bin:/Users/chilakalanaveenkumar/.nvm/versions/node/v24.18.0/bin:/Users/chilakalanaveenkumar/.nvm/versions/node/v8.9.4/bin:/Users/chilakalanaveenkumar/Library/pnpm
+Log: PYSIDE_VERSION = 6.8.3
+Log: PYTHONHOME = /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources
+Log: PYTHONPATH = 
+Log: PYTHON_VERSION = 3.11.14
+Log: PythonSearchPath = /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/lib/python311.zip:/Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/lib/python3.11:/Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/lib/python3.11/lib-dynload:/Users/chilakalanaveenkumar/.local/lib/python3.11/site-packages:/Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/lib/python3.11/site-packages
+Log: QT_VERSION = 6.8.3
+Log: RunMode = Gui
+Log: SplashAlignment = Bottom|Left
+Log: SplashInfoColor = #000000
+Log: SplashInfoPosition = 6,75
+Log: SplashScreen = freecadsplash
+Log: SplashTextColor = #418FDE
+Log: SplashWarningColor = #CA333B
+Log: StartWorkbench = PartDesignWorkbench
+Log: SystemParameter = /Users/chilakalanaveenkumar/workarea/ai-cad/addon/test/cfg/system.cfg
+Log: UserAppData = /Users/chilakalanaveenkumar/workarea/ai-cad/addon/test/home/
+Log: UserCachePath = /Users/chilakalanaveenkumar/workarea/ai-cad/addon/test/home/temp/
+Log: UserConfigPath = /Users/chilakalanaveenkumar/workarea/ai-cad/addon/test/home/
+Log: UserHomePath = /Users/chilakalanaveenkumar/workarea/ai-cad/addon/test/home
+Log: UserMacroPath = /Users/chilakalanaveenkumar/workarea/ai-cad/addon/test/home/
+Log: UserParameter = /Users/chilakalanaveenkumar/workarea/ai-cad/addon/test/cfg/user.cfg
+Log: Verbose = 
+Log: XERCESC_VERSION = 3.3.0
+Log: Create Application
+Log: Run App init script
+Log: Init: starting App::FreeCADInit.py
+Log: Init:   Searching for modules...
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Mesh... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Draft... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/ReverseEngineering... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Plot(Init.py not found)... ignore
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Test... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Fem... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Spreadsheet... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Web... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/TechDraw... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Assembly... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/MeshPart... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Show(Init.py not found)... ignore
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Sketcher... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Start... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/OpenSCAD... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Surface... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Robot... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Inspection... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Idf... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/CAM... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/AddonManager/./... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Points... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Measure... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/BIM... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/PartDesign... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Tux(Init.py not found)... ignore
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Part... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/.git(Init.py not found)... ignore
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Import... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Material... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Help(Init.py not found)... ignore
+Log: Using /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod as module path!
+Log: System path after init:
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/bin
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Mesh
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Draft
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/AutoCADFeel
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/ReverseEngineering
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Plot
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Test
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Fem
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Spreadsheet
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Web
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/TechDraw
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Assembly
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/MeshPart
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Show
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Sketcher
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Start
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/OpenSCAD
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Surface
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Robot
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Inspection
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Idf
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/CAM
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/AddonManager
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/AddonManager/./
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Points
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Measure
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/BIM
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/PartDesign
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Tux
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Part
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/.git
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Import
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Material
+Log:    /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Help
+Log:    /Users/chilakalanaveenkumar/.bun/bin
+Log:    /opt/homebrew/opt/gnu-sed/libexec/gnubin
+Log:    /Users/chilakalanaveenkumar/google-cloud-sdk/bin
+Log:    /Users/chilakalanaveenkumar/.local/bin
+Log:    /opt/homebrew/opt/postgresql@15/bin
+Log:    /opt/homebrew/Cellar/pyenv-virtualenv/1.2.4/shims
+Log:    /Users/chilakalanaveenkumar/.pyenv/shims
+Log:    /Users/chilakalanaveenkumar/.pyenv/bin
+Log:    /opt/anaconda3/bin
+Log:    /opt/anaconda3/condabin
+Log:    /opt/homebrew/bin
+Log:    /opt/homebrew/sbin
+Log:    /Library/Frameworks/Python.framework/Versions/2.7/bin
+Log:    /Users/chilakalanaveenkumar/.nvm/versions/node/v24.22.2/bin
+Log:    /Library/Frameworks/Python.framework/Versions/3.10/bin
+Log:    /opt/homebrew/bin
+Log:    /opt/homebrew/sbin
+Log:    /Library/Frameworks/Python.framework/Versions/3.12/bin
+Log:    /usr/local/bin
+Log:    /System/Cryptexes/App/usr/bin
+Log:    /usr/bin
+Log:    /bin
+Log:    /usr/sbin
+Log:    /sbin
+Log:    /var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin
+Log:    /var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin
+Log:    /var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin
+Log:    /pkg/env/global/bin
+Log:    /opt/X11/bin
+Log:    /Library/Apple/usr/bin
+Log:    /usr/local/share/dotnet
+Log:    ~/.dotnet/tools
+Log:    /Users/chilakalanaveenkumar/.cargo/bin
+Log:    /Applications/Visual Studio Code.app/Contents/Resources/app/bin
+Log:    /Applications/Visual Studio Code.app/Contents/Resources/app/bin
+Log:    /Users/chilakalanaveenkumar/.lmstudio/bin
+Log:    /Users/chilakalanaveenkumar/.turso
+Log:    /Users/chilakalanaveenkumar/.nvm/versions/node/v14.21.3/bin
+Log:    /Users/chilakalanaveenkumar/.nvm/versions/node/v16.20.2/bin
+Log:    /Users/chilakalanaveenkumar/.nvm/versions/node/v18.20.6/bin
+Log:    /Users/chilakalanaveenkumar/.nvm/versions/node/v20.16.0/bin
+Log:    /Users/chilakalanaveenkumar/.nvm/versions/node/v20.18.1/bin
+Log:    /Users/chilakalanaveenkumar/.nvm/versions/node/v20.19.0/bin
+Log:    /Users/chilakalanaveenkumar/.nvm/versions/node/v22.13.1/bin
+Log:    /Users/chilakalanaveenkumar/.nvm/versions/node/v22.16.0/bin
+Log:    /Users/chilakalanaveenkumar/.nvm/versions/node/v22.22.2/bin
+Log:    /Users/chilakalanaveenkumar/.nvm/versions/node/v22.22.3/bin
+Log:    /Users/chilakalanaveenkumar/.nvm/versions/node/v24.18.0/bin
+Log:    /Users/chilakalanaveenkumar/.nvm/versions/node/v8.9.4/bin
+Log:    /Users/chilakalanaveenkumar/Library/pnpm
+Log: Init: App::FreeCADInit.py done
+Log: Init: Creating Gui::Application and QApplication
+Log: OpenGL version is: 2.1 (2.1 Metal - 91.7)
+Log: Run Gui init script
+Log: Init: Running FreeCADGuiInit.py start script...
+Log: Init:   Searching modules
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Mesh... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Draft... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/ReverseEngineering... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Plot(InitGui.py not found)... ignore
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Test... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Fem... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Spreadsheet... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Web(InitGui.py not found)... ignore
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/TechDraw... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Assembly... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/MeshPart... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Show(InitGui.py not found)... ignore
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Sketcher... done
+Log: Loading GUI of Start module… Log: done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Start... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/OpenSCAD... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Surface... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Robot... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Inspection... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Idf(InitGui.py not found)... ignore
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/CAM... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/AddonManager/./... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Points... done
+Log: Loading Material module… done
+Log: Module: Part
+Log: Loading Part module... done
+Log: Loading Measure module… done
+Log: Loading GUI of Measure module… done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Measure... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/BIM... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/PartDesign... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Tux... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Part... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/.git(InitGui.py not found)... ignore
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Import... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Material... done
+Log: Init:      Initializing /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/Mod/Help... done
+Log: All modules with GUIs using InitGui.py are now initialized
+Log: All modules with GUIs initialized using pkgutil are now initialized
+Log: Init: Loading FreeCAD GUI
+Log: Init: Running FreeCADGuiInit.py start script... done
+Log: Init: Activating default workbench PartDesignWorkbench
+Log: Loading Sketcher module… done
+Log: Loading Part Design module… done
+Log: Loading GUI of Material module… done
+Log: Loading GUI of Part module… done
+Log: Loading GUI of Sketcher module… done
+Log: Loading GUI of Part Design module… done
+Log: Init: Showing main window
+Log: Main window restored
+Log: Show main window
+Log: Toolbars restored
+Log: Init: Entering event loop
+Log: Init: Executing event loop…
+Log: Init: Processing command line files
+Log: Init:     Processing file: /Users/chilakalanaveenkumar/workarea/ai-cad/addon/test/probe7.py
+Log: Hide main window
+Log: Finish: Event loop left
+Log: Destruct Gui::Application
+Log: FreeCAD terminating...
+Log: Saving system parameter...
+Log: Saving system parameter...done
+Log: Saving user parameter...
+Log: Saving user parameter...done

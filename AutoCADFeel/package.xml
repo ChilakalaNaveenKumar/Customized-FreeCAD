@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<package format="1" xmlns="https://wiki.freecad.org/Package_Metadata">
+  <name>AutoCADFeel</name>
+  <description>AutoCAD-style command line, aliases, window/crossing selection, hand pan and command search for FreeCAD.</description>
+  <version>0.1.0</version>
+  <date>2026-12-01</date>
+  <maintainer email="none@example.com">AutoCADFeel</maintainer>
+  <license>LGPL-2.1-or-later</license>
+  <content>
+    <workbench>
+      <classname>AutoCADFeelWorkbench</classname>
+      <subdirectory>./</subdirectory>
+    </workbench>
+  </content>
+</package>

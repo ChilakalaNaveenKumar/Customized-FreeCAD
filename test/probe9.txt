@@ -1,0 +1,5 @@
+before '' {'name': 'ACADFeel_Search', 'menuText': 'Command search', 'toolTip': 'Filter over every FreeCAD command', 'whatsThis': 'ACADFeel_Search', 'statusTip': '', 'pixmap': '', 'shortcut': ''}
+actions [] []
+after ''
+in mw actions []
+shortcut ctx []

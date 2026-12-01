@@ -1,0 +1,112 @@
+AI_AGENT=claude-code_2-1-330_agent
+ANTHROPIC_BASE_URL=https://api.anthropic.com
+API_TIMEOUT_MS=900000
+BAGGAGE=sentry-environment=production,sentry-release=Claude%406.28899.6,sentry-public_key=2f98127cbffe4740b1f767a2de77d23b,sentry-trace_id=ffa4c0bfc9d445f0be3c129358e61cea,sentry-org_id=1158394
+BUN_ENABLE_CRASH_REPORTING=0
+BUN_INSTALL=/Users/chilakalanaveenkumar/.bun
+CLAUDECODE=1
+CLAUDE_AGENT_SDK_MCP_NO_PREFIX=0
+CLAUDE_AGENT_SDK_VERSION=0.3.330
+CLAUDE_CODE_ACCOUNT_UUID=73216d74-3d9b-45eb-811c-4fd98b052a68
+CLAUDE_CODE_CHILD_NOTES_DIR=/private/tmp/claude-501/-Users-chilakalanaveenkumar-workarea-shopify/4f7585ed-5725-4363-85d1-2298c48aa775/started
+CLAUDE_CODE_CHILD_SESSION=1
+CLAUDE_CODE_DESKTOP_APP_VERSION=6.28899.6
+CLAUDE_CODE_DISABLE_CRON=
+CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1
+CLAUDE_CODE_EAGER_FLUSH=1
+CLAUDE_CODE_EMIT_STARTUP_TIMING=1
+CLAUDE_CODE_EMIT_TOOL_USE_SUMMARIES=false
+CLAUDE_CODE_ENABLE_ASK_USER_QUESTION_TOOL=true
+CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING=true
+CLAUDE_CODE_ENTRYPOINT=claude-desktop
+CLAUDE_CODE_EXECPATH=/Users/chilakalanaveenkumar/Library/Application Support/Claude/claude-code/2.1.330/4262a1273231/claude.app/Contents/MacOS/claude
+CLAUDE_CODE_HOST_SESSION_ID=local_55fc2a87-838c-4942-b533-bf8a68a9c937
+CLAUDE_CODE_HOST_SHORT_TEMP_DIRS=1
+CLAUDE_CODE_MESSAGING_SOCKET=/tmp/cc-socks/89209.sock
+CLAUDE_CODE_MESSAGING_TOKEN=7fd4b82aea4cd1cc9d710b4d35f34cf0
+CLAUDE_CODE_ORGANIZATION_UUID=35a23dc0-02ac-4d84-956f-6794795f3c37
+CLAUDE_CODE_REPORT_FINDINGS=1
+CLAUDE_CODE_SDK_HAS_HOST_AUTH_REFRESH=1
+CLAUDE_CODE_SESSION_ATTENDED=1
+CLAUDE_CODE_SESSION_ID=4f7585ed-5725-4363-85d1-2298c48aa775
+CLAUDE_CODE_SIMPLE=0
+CLAUDE_CODE_STARTUP_FAILURE_RESULTS=1
+CLAUDE_CODE_TERMINAL_MCP_TOOLS=mcp__ccd_turn__wrap_up
+CLAUDE_CODE_USER_EMAIL=adsmanager@digi-setu.com
+CLAUDE_EFFORT=medium
+CLAUDE_PID=89209
+CLAUDE_PREVIEW_CLASSIFIER_FLOOR=1
+CLOUDSDK_PYTHON=/Users/chilakalanaveenkumar/.pyenv/shims/python3
+COMMAND_MODE=unix2003
+CONDA_DEFAULT_ENV=base
+CONDA_EXE=/opt/anaconda3/bin/conda
+CONDA_PREFIX=/opt/anaconda3
+CONDA_PROMPT_MODIFIER=(base) 
+CONDA_PYTHON_EXE=/opt/anaconda3/bin/python
+CONDA_SHLVL=1
+COREPACK_ENABLE_AUTO_PIN=0
+DISABLE_AUTOUPDATER=1
+DISABLE_MICROCOMPACT=1
+DISPLAY=/var/run/com.apple.launchd.D0np8ULhAO/org.xquartz:0
+FONTCONFIG_FILE=/etc/fonts/fonts.conf
+FONTCONFIG_PATH=/etc/fonts
+FREECAD_USER_HOME=/Users/chilakalanaveenkumar/workarea/ai-cad/addon/test/home
+GIT_EDITOR=true
+GIT_SSL_CAINFO=/Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/ssl/cacert.pem
+GOOGLE_APPLICATION_CREDENTIALS=/Users/chilakalanaveenkumar/.gcp/digi-setu-credentials.json
+GSETTINGS_SCHEMA_DIR=/opt/anaconda3/share/glib-2.0/schemas
+GSETTINGS_SCHEMA_DIR_CONDA_BACKUP=
+HOME=/Users/chilakalanaveenkumar
+HOMEBREW_CELLAR=/opt/homebrew/Cellar
+HOMEBREW_PREFIX=/opt/homebrew
+HOMEBREW_REPOSITORY=/opt/homebrew
+INFOPATH=/opt/homebrew/share/info:
+LD_LIBRARY_PATH=/Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/lib
+LOGNAME=chilakalanaveenkumar
+MCP_CONNECTION_NONBLOCKING=true
+MCP_SERVER_CONNECTION_BATCH_SIZE=8
+MallocNanoZone=0
+NODE_USE_SYSTEM_CA=1
+NVM_BIN=/Users/chilakalanaveenkumar/.nvm/versions/node/v24.22.2/bin
+NVM_CD_FLAGS=-q
+NVM_DIR=/Users/chilakalanaveenkumar/.nvm
+NVM_INC=/Users/chilakalanaveenkumar/.nvm/versions/node/v24.22.2/include/node
+NoDefaultCurrentDirectoryInExePath=1
+OSLogRateLimit=64
+PATH=/Users/chilakalanaveenkumar/.bun/bin:/opt/homebrew/opt/gnu-sed/libexec/gnubin:/Users/chilakalanaveenkumar/google-cloud-sdk/bin:/Users/chilakalanaveenkumar/.local/bin:/opt/homebrew/opt/postgresql@15/bin:/opt/homebrew/Cellar/pyenv-virtualenv/1.2.4/shims:/Users/chilakalanaveenkumar/.pyenv/shims:/Users/chilakalanaveenkumar/.pyenv/bin:/opt/anaconda3/bin:/opt/anaconda3/condabin:/opt/homebrew/bin:/opt/homebrew/sbin:/Library/Frameworks/Python.framework/Versions/2.7/bin:/Users/chilakalanaveenkumar/.nvm/versions/node/v24.22.2/bin:/Library/Frameworks/Python.framework/Versions/3.10/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/Library/Frameworks/Python.framework/Versions/3.12/bin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/pkg/env/global/bin:/opt/X11/bin:/Library/Apple/usr/bin:/usr/local/share/dotnet:~/.dotnet/tools:/Users/chilakalanaveenkumar/.cargo/bin:/Applications/Visual Studio Code.app/Contents/Resources/app/bin:/Applications/Visual Studio Code.app/Contents/Resources/app/bin:/Users/chilakalanaveenkumar/.lmstudio/bin:/Users/chilakalanaveenkumar/.turso:/Users/chilakalanaveenkumar/.nvm/versions/node/v14.21.3/bin:/Users/chilakalanaveenkumar/.nvm/versions/node/v16.20.2/bin:/Users/chilakalanaveenkumar/.nvm/versions/node/v18.20.6/bin:/Users/chilakalanaveenkumar/.nvm/versions/node/v20.16.0/bin:/Users/chilakalanaveenkumar/.nvm/versions/node/v20.18.1/bin:/Users/chilakalanaveenkumar/.nvm/versions/node/v20.19.0/bin:/Users/chilakalanaveenkumar/.nvm/versions/node/v22.13.1/bin:/Users/chilakalanaveenkumar/.nvm/versions/node/v22.16.0/bin:/Users/chilakalanaveenkumar/.nvm/versions/node/v22.22.2/bin:/Users/chilakalanaveenkumar/.nvm/versions/node/v22.22.3/bin:/Users/chilakalanaveenkumar/.nvm/versions/node/v24.18.0/bin:/Users/chilakalanaveenkumar/.nvm/versions/node/v8.9.4/bin:/Users/chilakalanaveenkumar/Library/pnpm
+PREFIX=/Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources
+PWD=/Users/chilakalanaveenkumar/workarea/ai-cad
+PYENV_ROOT=/Users/chilakalanaveenkumar/.pyenv
+PYENV_SHELL=zsh
+PYENV_VIRTUALENV_INIT=1
+PYTHONDONTWRITEBYTECODE=1
+PYTHONHOME=/Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources
+PYTHONPATH=/Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources
+SHELL=/bin/zsh
+SHLVL=2
+SSH_AUTH_SOCK=/var/run/com.apple.launchd.s1UfGftzg1/Listeners
+SSL_CERT_FILE=/Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/ssl/cacert.pem
+TMPDIR=/var/folders/mv/0t6sxj_s0894bftc6hs_syh40000gn/T/
+TYPST_FONT_PATHS=/Users/chilakalanaveenkumar/DIGI-SETU/Digi Setu Ai/backend/fonts
+USER=chilakalanaveenkumar
+USE_LOCAL_OAUTH=
+USE_STAGING_OAUTH=
+XPC_FLAGS=0x0
+XPC_SERVICE_NAME=0
+_=/Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/MacOS/FreeCAD
+__CFBundleIdentifier=com.anthropic.claudefordesktop
+__CF_USER_TEXT_ENCODING=0x1F5:0x0:0x0
+Running: /Users/chilakalanaveenkumar/workarea/ai-cad/apps/FreeCAD-dev.app/Contents/Resources/bin/freecad
+Error: Failed to open library "/Library/Frameworks/3DconnexionNavlib.framework/3DconnexionNavlib"! Error: dlopen(/Library/Frameworks/3DconnexionNavlib.framework/3DconnexionNavlib, 0x0005): tried: '/Library/Frameworks/3DconnexionNavlib.framework/3DconnexionNavlib' (no such file), '/System/Volumes/Preboot/Cryptexes/OS/Library/Frameworks/3DconnexionNavlib.framework/3DconnexionNavlib' (no such file), '/Library/Frameworks/3DconnexionNavlib.framework/3DconnexionNavlib' (no such file)!
+(qt.qpa.fonts) Populating font family aliases took 101 ms. Replace uses of missing font family "Sans-serif" with one that exists to avoid this cost. 
+Fontconfig error: Cannot load default config file: No such file: (null)
+FALLBACK (log once): Fallback to SW vertex for line stipple
+FALLBACK (log once): Fallback to SW vertex processing, m_disable_code: 2000
+FALLBACK (log once): Fallback to SW vertex processing in drawCore, m_disable_code: 2000
+FreeCAD 1.1.4, Libs: 1.1.4R20260928 (Git shallow)
+(C) 2001-2026 FreeCAD contributors
+FreeCAD is free and open-source software licensed under the terms of LGPL2+ license.
+
+Migrating Start Workbench to Start command... done.
+Select an object to move
+Select an object to move

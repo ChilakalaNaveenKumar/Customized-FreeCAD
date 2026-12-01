@@ -1,0 +1,54 @@
+PASS command line dock exists at bottom | DockWidgetArea.BottomDockWidgetArea
+PASS AutoCAD menu exists
+PASS shortcut ACADFeel_Search bound in main window | Ctrl+K
+PASS shortcut ACADFeel_Osnap bound in main window | F3
+PASS shortcut ACADFeel_Grid bound in main window | F7
+PASS shortcut ACADFeel_Ortho bound in main window | F8
+PASS shortcut ACADFeel_FocusCommandLine bound in main window | Ctrl+Shift+Space
+PASS Ctrl+K key press opens command search
+PASS Ctrl+Shift+Space focuses command line | <PySide6.QtWidgets.QLineEdit(0x7678bc4ba0) at 0x13434f000>
+alias targets not yet registered (lazy Draft): 32
+PASS Apply command: Revit nav in param
+PASS Apply command: window select on
+PASS Restore command: nav param back | Gui::CADNavigationStyle
+view nav type now: Gui::RevitNavigationStyle
+PASS L activates Draft workbench + Draft_Line | ('DraftWorkbench', 'Line')
+objects after typed coords: [('Line', [(0, 0, 0), (4000, 0, 0)])]
+PASS typed coordinates created the 0,0 -> 4000,0 line
+PASS Esc/cancel ends the Draft command
+PASS Z then E prompt works
+PASS Enter on empty line repeats last command | L
+PASS CO runs Draft_Move with CopyMode on | True
+PASS M runs Draft_Move with CopyMode off
+PASS unknown text offers fuzzy matches | ['Draft_Rectangle', 'Draft_Scale', 'Sketcher_CompCreateRectangles', 'Sketcher_CreateRectangle', 'Sketcher_CreateTriangle']
+PASS typing 1 runs top suggestion | Rectangle
+PASS Esc in command line cancels active command
+PASS Up arrow walks history | ('PL', '1')
+PASS command search finds Draft_Hatch | ['Draft_Hatch']
+synthetic window  L->R ['A_inside'] window
+PASS window selects A only
+synthetic crossing R->L ['B_straddle', 'D_circle'] crossing
+synthetic crossing R->L big ['B_straddle', 'D_circle'] crossing
+PASS crossing selects touched B and circle, not A or C
+PASS add=True keeps previous selection (Shift behaviour)
+selection after add: ['A_inside', 'B_straddle', 'D_circle']
+synthetic window same rect []
+PASS same rect as window drag selects neither B nor circle
+hooks installed: ['plan']
+target viewport QOpenGLWidget events + 1
+target viewer Gui::View3DInventorViewer events + 1
+events before drag: {'events': 2, 'error': ''}
+events after: {'events': 12, 'error': ''}
+PASS REAL drag left->right = window | ['A_inside']
+PASS REAL drag right->left = crossing | ['B_straddle', 'D_circle']
+PASS click on a line still selects it | ['A_inside']
+PASS click on empty space still clears selection | []
+PASS toggle off: drag selects nothing | []
+PASS while a Draft command runs, drag does not select | []
+shift-add selection: ['B_straddle', 'D_circle']
+PASS P turns hand tool on
+camera pos before/after pan: [4500.0, 1199.9, 4657.2] [2662.8, 2118.5, 4657.2]
+PASS left-drag in pan mode moves the camera
+PASS pan does not change selection | ['A_inside']
+PASS P again turns hand tool off
+done
