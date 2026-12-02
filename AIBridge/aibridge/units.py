@@ -144,13 +144,25 @@ def _texts(v):
             yield from _texts(x)
 
 
+_LAST = {}  # document name -> True when the user last gave lengths in feet/inches
+
+
 def scope(d, args=None):
     """Set a tool call's output style: feet-inches when the doc schema is imperial or the user's args
     use only imperial units (defaults don't count). Returns the previous style for restore()."""
     old = _IMP[0]
     t = list(_texts(args or {}))
-    _IMP[0] = doc_imperial(d) or (any(_IMP_TOK.search(x) for x in t) and not any(_MET_TOK.search(x) for x in t))
+    imp, met = any(_IMP_TOK.search(x) for x in t), any(_MET_TOK.search(x) for x in t)
+    key = getattr(d, "Name", None)
+    if imp != met:
+        _LAST[key] = imp  # the user's last explicit choice; answers without lengths follow it
+    _IMP[0] = doc_imperial(d) or (imp and not met) or (not imp and not met and _LAST.get(key, False))
     return old
+
+
+def default(metric, imperial):
+    """Default size in the style of this call: a feet-inch job gets 6" walls, not 7 7/8" (200 mm)."""
+    return imperial if _IMP[0] else metric
 
 
 def restore(old):
@@ -179,7 +191,11 @@ def fmt_len(mm):
 
 
 def fmt_area(mm2):
-    return "%.2f m2" % (mm2 / 1e6)
+    return "%.1f ft2" % (mm2 / 92903.04) if _IMP[0] else "%.2f m2" % (mm2 / 1e6)
+
+
+def fmt_volume(mm3):
+    return "%.2f ft3" % (mm3 / 28316846.592) if _IMP[0] else "%.3f m3" % (mm3 / 1e9)
 
 
 def fmt_angle(deg):

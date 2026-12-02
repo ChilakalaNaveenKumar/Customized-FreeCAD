@@ -1,4 +1,5 @@
 """Core tools: documents, undo/redo, selection, delete, properties, recompute, replay."""
+import json
 import os
 
 import FreeCAD
@@ -88,7 +89,11 @@ def save_doc(path=None):
         if not p.lower().endswith(".fcstd"):
             p += ".FCStd"
         os.makedirs(os.path.dirname(os.path.abspath(p)), exist_ok=True)
+        label = d.Label
         d.saveAs(p)
+        if d.Label != label:
+            d.Label = label  # saveAs renames the document after the file; keep the user's name
+            d.save()
     elif d.FileName:
         d.save()
     else:
@@ -262,8 +267,29 @@ def replay_list(last=20):
         raise ToolFailed("last must be 1 or more, got %r" % last, "e.g. last=20")
     st = replay.steps(d)
     rows = [{"n": s["n"], "tool": s["tool"], "ok": s["result"].get("ok"),
-             "what": str(s["result"].get("summary") or s["result"].get("error"))[:80]} for s in st[-int(last):]]
-    return {"summary": "%d steps in %s" % (len(st), replay.replay_dir(d)), "steps": rows}
+             "what": str(s["result"].get("summary") or s["result"].get("error"))[:240]} for s in st[-int(last):]]
+    out = {"summary": timeline(d), "steps": rows}
+    wait = [s for s in replay.pending(d) if s["result"].get("ok") and registry.TOOLS.get(s["tool"], {}).get("mutates")]
+    if wait:
+        top = st[-1]["n"] if st else 0
+        out["waiting"] = [{"n": top + i + 1, "tool": s["tool"], "what": str(s["result"].get("summary"))[:240]}
+                          for i, s in enumerate(wait)]
+    return out
+
+
+def timeline(d):
+    """Where the model is on its step timeline, in one line (also shown by state)."""
+    st = replay.steps(d)
+    last = st[-1]["n"] if st else 0
+    wait = len([s for s in replay.pending(d) if s["result"].get("ok") and registry.TOOLS.get(s["tool"], {}).get("mutates")])
+    at = replay.rewound_at(d)
+    cur = last if at is None else at
+    total = last + wait
+    if cur == total:
+        return "at the latest step (%d of %d)" % (cur, total)
+    return ("viewing step %d of %d: steps %d-%d are not in the model now (replay_goto n=%d or replay_apply brings them back)"
+            % (cur, total, cur + 1, total, total) if at is not None and not wait else
+            "at step %d of %d; %d step(s) wait to be re-applied (replay_apply)" % (cur, total, total - cur))
 
 
 @tool("replay_goto", "Move the document to the state right after recorded step n (0 = before first); rebuild=1 re-runs the recorded steps when undo history is gone (file reopened)", mutates=False)
@@ -295,8 +321,15 @@ def _rebuild(d, n):
     replay.BUSY[0] += 1
     try:
         replay._jwrite(d, "state.json", {})
-        replay.branch(d, 0)  # archive the file; all steps become pending, in order
-        replay._jwrite(d, "pending.json", later + replay.pending(d)[len(st):])
+        # leading new_doc/open_doc steps stay, so step numbers don't shift after a rebuild
+        head = 0
+        for x in st:
+            if registry.TOOLS.get(x["tool"], {}).get("mutates") or x["n"] > n:
+                break
+            head = x["n"]
+        replay.branch(d, head)  # archive the file; the rest become pending, in order
+        moved = len([x for x in st if x["n"] > head])  # branch() put these in front of the older pending ones
+        replay._jwrite(d, "pending.json", later + replay.pending(d)[moved:])
         d.openTransaction("AI: rebuild")
         # users before what they use: deleting a wall under a roof/window first re-touches them
         left, stuck = {o.Name for o in d.Objects}, []
@@ -355,6 +388,8 @@ def _settle_ids(d, s, res, idmap):
     for k, (t, nw) in enumerate(zip(want, new_ids)):
         if t and nw and t != nw and _restore_label(d, t, nw):
             new_ids[k] = t
+            if isinstance(res.get("summary"), str):
+                res["summary"] = res["summary"].replace(nw, t)
     idmap.update({o: nw for o, nw in zip(old_ids, new_ids) if o and nw and o != nw})
     if new_ids[0] != res.get("id") or new_ids[1:] != list(res.get("ids") or []):
         res["id"] = new_ids[0]
@@ -362,7 +397,7 @@ def _settle_ids(d, s, res, idmap):
             res["ids"] = new_ids[1:]
         st = replay.steps(d)
         if st and st[-1]["tool"] == s["tool"]:
-            st[-1]["result"].update({k: res[k] for k in ("id", "ids") if k in res})
+            st[-1]["result"].update({k: res[k] for k in ("id", "ids", "summary") if k in res})
             replay._rewrite(d, st)
 
 
@@ -453,4 +488,158 @@ def _replay_apply(skip, count):
         out["dropped"] = [s["tool"] for s in dropped]
     if idmap:
         out["renamed"] = idmap
+    return out
+
+
+def _impact(st, n):
+    """Later steps that name an object step n made (they are the ones a change at n can break)."""
+    s = next(x for x in st if x["n"] == n)
+    made = {i for i in [s["result"].get("id")] + list(s["result"].get("ids") or []) if i}
+    if isinstance(s["args"].get("name"), str):
+        made.add(s["args"]["name"])
+    out = []
+    for x in st:
+        if x["n"] > n and made and any(m in json.dumps(x["args"]) for m in made):
+            out.append({"n": x["n"], "tool": x["tool"], "uses": sorted(m for m in made if m in json.dumps(x["args"])),
+                        "summary": (x["result"].get("summary") or "")[:90]})
+    return out
+
+
+def _step(d, n):
+    st = replay.steps(d)
+    s = next((x for x in st if x["n"] == int(n)), None)
+    if s is None:
+        raise ToolFailed("no step %s" % n, "replay_list shows the steps (1..%d)" % (st[-1]["n"] if st else 0))
+    if not (s["result"].get("ok") and registry.TOOLS.get(s["tool"], {}).get("mutates")):
+        raise ToolFailed("step %s (%s) did not change the model, nothing to edit" % (n, s["tool"]))
+    return st, s
+
+
+def _to_latest(d):
+    """The user may have scrubbed back (or left steps waiting): bring the model to its latest step first."""
+    st = replay.steps(d)
+    at = replay.rewound_at(d)
+    if at is not None and st:
+        r = replay.goto(d, st[-1]["n"])
+        if not r.get("ok") and r.get("code") == "history_gone":
+            _rebuild(d, st[-1]["n"])
+    if replay.pending(d):
+        r = _replay_apply(0, 0)
+        if not r.get("ok", True):
+            raise ToolFailed("could not bring the model to its latest step first: %s" % r.get("error"), r.get("hint"))
+
+
+def _back_to(d, n):
+    r = replay.goto(d, n)
+    if not r.get("ok") and r.get("code") == "history_gone":
+        r = _rebuild(d, n)
+    if not r.get("ok"):
+        raise ToolFailed("could not go back to step %d: %s" % (n, r.get("error")), r.get("hint"))
+
+
+@tool("step_edit", "Change an earlier step's arguments (n, args={...}); later steps are re-run on top and every "
+      "difference is reported. dry_run=1 only lists the later steps that depend on step n", mutates=False)
+def step_edit(n, args=None, dry_run=0):
+    from .. import server
+    d = FreeCAD.ActiveDocument
+    if d is None:
+        raise ToolFailed("no active document")
+    n = int(n)
+    if isinstance(args, str):
+        try:
+            args = json.loads(args)
+        except ValueError:
+            raise ToolFailed("args must be a JSON object", 'e.g. args=\'{"height": "9ft"}\'')
+    if not isinstance(args, dict) or not args:
+        raise ToolFailed("give the arguments to change", 'e.g. step_edit n=3 args=\'{"width": "4ft"}\'')
+    if not int(dry_run):
+        replay.BUSY[0] += 1
+        try:
+            _to_latest(d)
+        finally:
+            replay.BUSY[0] -= 1
+    st, s = _step(d, n)
+    bad = [k for k in args if k not in registry.TOOLS[s["tool"]]["args"]]
+    if bad:
+        raise ToolFailed("%s has no argument %s" % (s["tool"], ", ".join(bad)),
+                         "%s takes: %s" % (s["tool"], ", ".join(registry.TOOLS[s["tool"]]["args"])))
+    impact = _impact(st, n)
+    new_args = dict(s["args"], **args)
+    for pair in EXCLUSIVE:  # e.g. the step used at=, the edit gives offset=: the new one replaces the old
+        for k in pair:
+            if k in args:
+                for other in pair:
+                    if other != k and other not in args:
+                        new_args.pop(other, None)
+    if "at" in s["args"] and "at" not in new_args and "segment" not in new_args and s["result"].get("segment") is not None:
+        new_args["segment"] = s["result"]["segment"]  # at= also chose the wall segment; keep that choice
+    if int(dry_run):
+        later = len([x for x in st if x["n"] > n])
+        return {"summary": "step %d %s: %d of the %d later steps name something it made (they may change); all %d are "
+                           "re-run after the edit" % (n, s["tool"], len(impact), later, later),
+                "step": {"tool": s["tool"], "args": s["args"]}, "new_args": new_args, "affected": impact}
+    replay.BUSY[0] += 1
+    try:
+        _back_to(d, n - 1)
+        res = server.dispatch({"id": 0, "tool": s["tool"], "args": new_args})["result"]
+    finally:
+        replay.BUSY[0] -= 1
+    if not res.get("ok"):
+        # the edited step failed: put the model back where it was
+        replay.BUSY[0] += 1
+        try:
+            replay.branch(d, n - 1) if replay.rewound_at(d) is not None else None
+            back = _replay_apply(0, 0)
+        finally:
+            replay.BUSY[0] -= 1
+        raise ToolFailed("the edited step %d failed: %s; the model was put back (%s)" % (
+            n, res.get("error"), back.get("summary") or back.get("error")), res.get("hint"))
+    idmap = {}
+    _settle_ids(d, s, res, idmap)
+    replay._jwrite(d, "idmap.json", idmap)
+    after = replay_apply(skip=1)  # drop the old version of step n, re-run the rest
+    out = {"summary": "step %d %s changed: %s -> %s; %s" % (n, s["tool"], s["result"].get("summary") or "",
+                                                             res.get("summary") or "", after.get("summary") or after.get("error")),
+           "affected": impact}
+    for k in ("changed", "renamed"):
+        if after.get(k):
+            out[k] = after[k]
+    if not after.get("ok", True):
+        out.update(ok=False, error=after.get("error"), hint=after.get("hint"), waiting=after.get("waiting"))
+    return out
+
+
+EXCLUSIVE = (("at", "offset"), ("radius", "diameter"), ("height", "by"), ("outline", "ref"), ("polygon", "ref"))
+
+
+@tool("step_delete", "Remove an earlier step n; later steps are re-run without it and differences reported. "
+      "dry_run=1 lists the later steps that depend on it", mutates=False)
+def step_delete(n, dry_run=0):
+    d = FreeCAD.ActiveDocument
+    if d is None:
+        raise ToolFailed("no active document")
+    n = int(n)
+    if not int(dry_run):
+        replay.BUSY[0] += 1
+        try:
+            _to_latest(d)
+        finally:
+            replay.BUSY[0] -= 1
+    st, s = _step(d, n)
+    impact = _impact(st, n)
+    if int(dry_run):
+        later = len([x for x in st if x["n"] > n])
+        return {"summary": "step %d %s: %d of the %d later steps name something it made and would fail; all %d are "
+                           "re-run without it" % (n, s["tool"], len(impact), later, later),
+                "affected": impact}
+    replay.BUSY[0] += 1
+    try:
+        _back_to(d, n - 1)
+        replay.branch(d, n - 1)
+    finally:
+        replay.BUSY[0] -= 1
+    after = replay_apply(skip=1)
+    out = {"summary": "step %d %s removed; %s" % (n, s["tool"], after.get("summary") or after.get("error")), "affected": impact}
+    if not after.get("ok", True):
+        out.update(ok=False, error=after.get("error"), hint=after.get("hint"), waiting=after.get("waiting"))
     return out

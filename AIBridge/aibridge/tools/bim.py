@@ -177,7 +177,8 @@ def _make_wall(pts, thickness, h, align, closed, lv, elev, name):
 
 
 @tool("wall", "Walls from a polyline (one wall object); align left/center/right, closed, level")
-def wall(points, thickness="200mm", height=None, align="center", closed=False, level=None, name=None):
+def wall(points, thickness=None, height=None, align="center", closed=False, level=None, name=None):
+    thickness = thickness or units.default("200mm", "6in")
     pts = _points(points)
     lv, elev, lh = _level(level)
     h = units.length(height) if height is not None else (lh or 3000.0)
@@ -185,7 +186,8 @@ def wall(points, thickness="200mm", height=None, align="center", closed=False, l
 
 
 @tool("walls_from_rect", "Closed rectangular walls; align inside/outside/center of the rectangle")
-def walls_from_rect(width, depth, origin="0,0", thickness="200mm", height=None, align="center", level=None, name=None):
+def walls_from_rect(width, depth, origin="0,0", thickness=None, height=None, align="center", level=None, name=None):
+    thickness = thickness or units.default("200mm", "6in")
     o = units.point(origin)
     w, dp = units.length(width), units.length(depth)
     if w <= 0 or dp <= 0:
@@ -459,7 +461,8 @@ def _flat(pts, z):
 
 
 @tool("slab", "Floor/ceiling slab from an outline or a reference; top at the level/elevation by default")
-def slab(outline=None, ref=None, thickness="200mm", level=None, elevation=None, name=None, top=True):
+def slab(outline=None, ref=None, thickness=None, level=None, elevation=None, name=None, top=True):
+    thickness = thickness or units.default("200mm", "6in")
     d = _doc()
     t = units.length(thickness)
     top = units.boolean(top, "top")
@@ -508,7 +511,8 @@ def _inradius(wire):
 
 
 @tool("roof", "Roof rising to the ridge from an outline or reference (pitch, thickness, overhang)")
-def roof(outline=None, ref=None, pitch="30deg", thickness="200mm", overhang="0", level=None, elevation=None, name=None):
+def roof(outline=None, ref=None, pitch="30deg", thickness=None, overhang="0", level=None, elevation=None, name=None):
+    thickness = thickness or units.default("200mm", "8in")
     d = _doc()
     a = units.angle(pitch, ratio=True)
     t, ov = units.length(thickness), units.length(overhang)

@@ -22,6 +22,8 @@ def _start():
         server.start()
         from aibridge import chat
         chat.show()
+        from aibridge import guards
+        guards.install()
     except Exception as e:
         import FreeCAD
         FreeCAD.Console.PrintError("AIBridge failed to start: %s\n" % e)
@@ -33,4 +35,7 @@ def _start():
 
 from PySide import QtCore
 
+# FreeCAD hangs if Qt prints a warning while its notification popup window is being created (the warning goes back into
+# the notification area, which already holds its own lock). macOS window-creation warnings are the trigger: mute them.
+QtCore.QLoggingCategory.setFilterRules("qt.qpa.*=false\nqt.qpa.window=false")
 QtCore.QTimer.singleShot(1500, _start)

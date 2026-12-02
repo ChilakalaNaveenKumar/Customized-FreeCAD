@@ -269,6 +269,8 @@ def record(tool, args, result, mutates, undo_before_count, doc=None):
         return None
     if not (mutates or tool in ("new_doc", "open_doc")) or not result.get("ok"):
         return None  # the timeline holds model changes only; reads and failed calls stay in the chat
+    if tool == "open_doc" and steps(doc):
+        return None  # reopening a file with a timeline is not a new step
     try:
         at = rewound_at(doc)
         if at is not None:

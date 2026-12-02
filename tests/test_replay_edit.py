@@ -55,7 +55,7 @@ rpc("wall", points="0,0; 3m,0", name="Unsaved")
 check(len(replay.steps(d)) == n_saved + 1, "unsaved step on the timeline")
 FreeCAD.closeDocument(d.Name); rpc("open_doc", path=p); d = FreeCAD.ActiveDocument
 st = [s["tool"] for s in replay.steps(d)]
-check(len(st) == n_saved + 1 and st[-1] == "open_doc" and not replay.pending(d), "reopened file has the saved timeline: %s" % st[-3:])
+check(len(st) == n_saved and st[-1] != "open_doc" and not replay.pending(d), "reopened file has the saved timeline, no extra step: %s" % st[-3:])
 print("FAILED: %s" % bad if bad else "ALL OK")
 print("--- undo / redo keep the timeline in step")
 rpc("new_doc", name="UR"); d = FreeCAD.ActiveDocument
@@ -91,4 +91,16 @@ check(r["ok"] and rn != "Roof", "set_prop by internal name %s: %s" % (rn, r.get(
 rpc("replay_goto", n=2); rpc("set_prop", ref="Wall", prop="Height", value="3.2m")
 r = rpc("replay_apply")
 check(r["ok"], "re-apply resolves %s: %s" % (rn, r.get("summary", r.get("error"))))
+print("FAILED: %s" % bad if bad else "ALL OK")
+
+print("--- rebuild keeps step numbers (new_doc stays step 1)")
+rpc("new_doc", name="Num"); d = FreeCAD.ActiveDocument
+rpc("walls_from_rect", width="6m", depth="4m", height="3m"); rpc("slab", ref="Wall"); rpc("roof", ref="Wall")
+p = os.path.join(tempfile.mkdtemp(), "num.FCStd"); rpc("save_doc", path=p); FreeCAD.closeDocument(d.Name)
+rpc("open_doc", path=p); d = FreeCAD.ActiveDocument
+r = rpc("replay_goto", n=3, rebuild=1)
+st = [(s["n"], s["tool"]) for s in replay.steps(d)]
+check(r["ok"] and st[:3] == [(1, "new_doc"), (2, "walls_from_rect"), (3, "slab")], "numbers unchanged after rebuild: %s" % st)
+r = rpc("replay_apply")
+check(r["ok"] and [s["tool"] for s in replay.steps(d)][-1] == "roof" and replay.steps(d)[-1]["n"] == 4, "roof back as step 4")
 print("FAILED: %s" % bad if bad else "ALL OK")

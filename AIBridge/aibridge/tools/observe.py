@@ -34,7 +34,7 @@ def _kind(o):
     if typ in ("Site", "Building", "Wall", "Roof", "Space"):
         return typ
     if typ == "Window":
-        return "Window"
+        return "Door" if "door" in (getattr(o, "Preset", "") and str(o.Preset) or o.Label).lower() else "Window"
     if typ == "Pipe" and any(getattr(r, "Name", None) == o.Name for x in o.Document.Objects
                              if getattr(getattr(x, "Proxy", None), "Type", None) == "Stairs"
                              for r in (getattr(x, "RailingLeft", None), getattr(x, "RailingRight", None))):
@@ -42,8 +42,26 @@ def _kind(o):
     return ifc if ifc and ifc != "Undefined" else None
 
 
+def _other_kind(o):
+    """Non-BIM geometry the user made (curves, profiles, solids) - only top-level ones, not inputs of others."""
+    s = _shape(o)
+    if s is None or o.TypeId.startswith(("App::", "Sketcher::")) or any(
+            not x.TypeId.startswith("App::") for x in o.InList):
+        return None
+    if getattr(o, "ViewObject", None) is not None and not o.ViewObject.Visibility:
+        return None
+    return "Solid" if s.Solids else "Surface" if s.Faces else "Curve" if s.Edges else None
+
+
 def _bim(d):
-    return [(o, k) for o in d.Objects for k in [_kind(o)] if k]
+    out = []
+    for o in d.Objects:
+        k = _kind(o)
+        if k is None and not getattr(o, "IfcType", None):
+            k = _other_kind(o)
+        if k:
+            out.append((o, k))
+    return out
 
 
 def _shape(o):
@@ -144,7 +162,11 @@ def _item(o, k):
     bb = s.BoundBox if s else None
     if k == "Wall":
         L, W, H = _dims(o)
-        return "%s: %s x %s x %s" % (_label(o), M(L), M(W), M(H))
+        return "%s: %s long (centreline), %s thick, %s high" % (_label(o), M(L), M(W), M(H))
+    if k == "Curve" and s is not None:
+        return "%s: %s long, %s" % (_label(o), M(s.Length), "closed" if s.Wires and all(w.isClosed() for w in s.Wires) else "open")
+    if k == "Solid" and s is not None:
+        return "%s: %s x %s x %s, volume %s" % (_label(o), M(bb.XLength), M(bb.YLength), M(bb.ZLength), units.fmt_volume(s.Volume))
     if k == "Space":
         a = getattr(o, "Area", None)
         return "%s: %s" % (_label(o), units.fmt_area(a.Value) if a is not None else "no area")
@@ -217,7 +239,7 @@ def _prop_str(o, p):
     if t == "App::PropertyArea":
         return units.fmt_area(v.Value)
     if t == "App::PropertyVolume":
-        return "%.3f m3" % (v.Value / 1e9)
+        return units.fmt_volume(v.Value)
     return None
 
 
@@ -237,10 +259,11 @@ def _detail(d, o, k):
     s = _shape(o)
     if s is not None:
         bb = s.BoundBox
-        r["bbox"] = "%s x %s x %s, z %s..%s" % (M(bb.XLength), M(bb.YLength), M(bb.ZLength), M(bb.ZMin), M(bb.ZMax))
+        r["bbox"] = "%s x %s x %s, x %s..%s, y %s..%s, z %s..%s" % (
+            M(bb.XLength), M(bb.YLength), M(bb.ZLength), M(bb.XMin), M(bb.XMax), M(bb.YMin), M(bb.YMax), M(bb.ZMin), M(bb.ZMax))
         r["valid"] = bool(s.isValid())
         if s.Volume:
-            r["volume"] = "%.3f m3" % (s.Volume / 1e9)
+            r["volume"] = units.fmt_volume(s.Volume)
     else:
         r["valid"] = False
         r["note"] = "no shape"
@@ -279,6 +302,11 @@ def state(detail="summary", ref=None):
     if other:
         res["counts"]["other"] = other
     res["tree"] = _tree(d)
+    try:
+        from .core import timeline
+        res["timeline"] = timeline(d)
+    except Exception:
+        pass
     res.update(_gui_info())
     return res
 
@@ -348,9 +376,16 @@ def _frame(av, objs, aspect):
     cam.farDistance.setValue(dist + 2 * r)
 
 
-@tool("look", "Render a PNG of the model without disturbing the user's view. view, target, section_z, hide ('roofs'), size, style. GUI only.", mutates=False)
+VIEW_ALIASES = {"back": "rear", "north": "rear", "south": "front", "east": "right", "west": "left", "plan": "top",
+                "iso_front": "iso", "iso_rear": "iso_back", "axo": "iso"}
+
+
+@tool("look", "Render a PNG of the model without disturbing the user's view. view: current, iso, iso_back, front, "
+      "rear (back/north), left (west), right (east), top (plan), bottom; target, section_z (plan cut height: "
+      "everything below the cut is hidden), hide ('roofs'), size, style. GUI only.", mutates=False)
 def look(view="current", target=None, section_z=None, hide=None, size="800x500", style="as_is",
          return_path=True, path=None):
+    view = VIEW_ALIASES.get(str(view).strip().lower(), str(view).strip().lower())
     if not FreeCAD.GuiUp:
         return {"ok": False, "error": "look needs the FreeCAD GUI (running headless)",
                 "hint": "use state/analyze instead, or run inside the GUI app"}
@@ -361,7 +396,8 @@ def look(view="current", target=None, section_z=None, hide=None, size="800x500",
     if av is None or not hasattr(av, "saveImage"):
         return {"ok": False, "error": "no active 3D view", "hint": "open the document's 3D view"}
     if view != "current" and view not in _DIRS:
-        return {"ok": False, "error": "unknown view %r" % view, "hint": "one of current, " + ", ".join(_DIRS)}
+        return {"ok": False, "error": "unknown view %r" % view,
+                "hint": "one of current, " + ", ".join(list(_DIRS) + list(VIEW_ALIASES))}
     if style != "as_is" and style not in _STYLE_MODE:
         return {"ok": False, "error": "unknown style %r" % style, "hint": "as_is, wireframe, hidden, shaded"}
     w, h = _parse_size(size)
@@ -372,6 +408,7 @@ def look(view="current", target=None, section_z=None, hide=None, size="800x500",
         os.makedirs(os.path.join(tempfile.gettempdir(), "aibridge_looks"), exist_ok=True)
         path = os.path.join(tempfile.gettempdir(), "aibridge_looks", "look_%d.png" % int(time.time() * 1000))
     cam0 = av.getCamera()
+    modified0 = gd.Modified  # pictures change visibility/style for a moment; that is not an edit of the model
     anim0 = av.isAnimationEnabled() if hasattr(av, "isAnimationEnabled") else None
     vis0 = {o.Name: o.ViewObject.Visibility for o in d.Objects if o.ViewObject is not None}
     mode0 = {}
@@ -380,6 +417,10 @@ def look(view="current", target=None, section_z=None, hide=None, size="800x500",
     try:
         if anim0:
             av.setAnimationEnabled(False)
+        if z is not None:
+            # plan cut: floors and anything wholly below the cut would cover the cut walls and openings
+            hides = list(hides) + [o for o in d.Objects if o.ViewObject is not None and o.ViewObject.Visibility
+                                   and _shape(o) is not None and _shape(o).BoundBox.ZMax < z - 1]
         for o in hides:
             o.ViewObject.Visibility = False
         if view != "current":
@@ -419,6 +460,7 @@ def look(view="current", target=None, section_z=None, hide=None, size="800x500",
         av.setCamera(cam0)
         if anim0:
             av.setAnimationEnabled(True)
+        gd.Modified = modified0
     if not os.path.exists(path) or os.path.getsize(path) == 0:
         return {"ok": False, "error": "image was not written", "hint": "make sure the 3D view is visible"}
     cap = "%s view, %s" % (view, style)

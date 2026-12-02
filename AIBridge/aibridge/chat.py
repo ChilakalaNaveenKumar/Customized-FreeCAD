@@ -12,10 +12,14 @@ from . import replay
 CLIENT = os.path.expanduser("~/workarea/ai-cad/aibridge/client")
 WORKDIR = os.path.expanduser("~/workarea/ai-cad/chat")
 PROMPT = (
-    "You are building in the user's open FreeCAD model. Act only through the `fcad` command in Bash: "
-    "`fcad tools`, `fcad help <tool>`, `fcad <tool> key=value ...`. Lengths take units (12'6\", 3.5m, 900mm). "
-    "Check work with `fcad state` and `fcad analyze`; to see it run `fcad look` and Read the PNG it returns. "
-    "Reply briefly in plain words. Ask the user when a requirement is unclear.")
+    "You build in the user's open FreeCAD model, only through the `fcad` command in Bash. Start with `fcad state`; "
+    "`fcad tools` lists tools and `fcad help <tool>` shows a tool's arguments - read it before first use. Lengths take "
+    "units (12'6\", 3.5m, 900mm). A failed call changes nothing: read its hint and correct the call. Every successful "
+    "change becomes a numbered step (`fcad replay_list`). When the user wants an earlier step changed, run "
+    "`fcad step_edit n=N args='{...}' dry_run=1` to see which later steps depend on it, then run it for real and tell "
+    "the user what changed downstream; `step_delete` removes a step. Before you say anything is done run `fcad verify` "
+    "(add section_z=4ft for a floor plan), Read the PNG it returns and check every view - curves, roofs and shaped parts "
+    "from several angles - and fix what is wrong first. Ask the user when a requirement is unclear. Reply briefly.")
 INBOX = os.path.join(WORKDIR, "inbox.jsonl")
 OUTBOX = os.path.join(WORKDIR, "outbox.jsonl")
 _dock = None
@@ -93,17 +97,20 @@ class Chat(QtWidgets.QWidget):
         for b in (self.b_first, self.b_prev, self.b_play, self.b_next, self.b_last):
             ctl.addWidget(b)
         self.b_apply = QtWidgets.QPushButton("", clicked=self.apply_later)
-        for w in (self.slider, self.b_first, self.b_prev, self.b_play, self.b_next, self.b_last, self.b_apply,
+        self.b_change = QtWidgets.QPushButton("Change this step...", clicked=self.change_step)
+        self.b_change.setToolTip("Ask the AI to change the step shown above; later steps are re-run on top")
+        for w in (self.slider, self.b_first, self.b_prev, self.b_play, self.b_next, self.b_last, self.b_apply, self.b_change,
                   self.send_btn, self.stop_btn, self.new_btn):
             w.installEventFilter(self)
-        self.b_apply.hide()
+        self.b_apply.setEnabled(False)
         # long texts must not set the dock's minimum width, or the user can't drag it narrower
-        for w in (self.step_label, self.b_apply, self.status):
+        for w in (self.step_label, self.b_apply, self.b_change, self.status):
             w.setSizePolicy(QtWidgets.QSizePolicy.Ignored, w.sizePolicy().verticalPolicy())
         bl.addWidget(self.step_label)
         bl.addWidget(self.slider)
         bl.addLayout(ctl)
         bl.addWidget(self.b_apply)
+        bl.addWidget(self.b_change)
         lay.addWidget(box)
 
         # FreeCAD.qss gives every QPushButton min-width 80px + 12px padding: eight of them locked the dock at 586 px
@@ -189,6 +196,7 @@ class Chat(QtWidgets.QWidget):
         self.buf = b""
         self._busy(True)
         self.proc.start(exe, args)
+        self.proc.closeWriteChannel()  # claude otherwise waits 3 s for stdin and prints a warning
 
     def stop(self):
         if self.proc is not None:
@@ -210,7 +218,11 @@ class Chat(QtWidgets.QWidget):
             return
         err = bytes(self.proc.readAllStandardError()).decode("utf-8", "replace").strip()
         _log(err)
-        if err and "Not logged in" not in err:
+        if not err or "Not logged in" in err:
+            return
+        if err.lower().startswith(("warning", "note", "info")):
+            self.say("tool", _esc(err[-300:]))  # notices are not failures
+        else:
             self.say("error", _esc(err[-400:]))
 
     def _proc_error(self, err):
@@ -223,7 +235,7 @@ class Chat(QtWidgets.QWidget):
         self.send_btn.setEnabled(not on)
         self.stop_btn.setEnabled(on)
         self.status.setText("working..." if on else "")
-        for b in (self.b_first, self.b_prev, self.b_play, self.b_next, self.b_last, self.slider, self.b_apply):
+        for b in (self.b_first, self.b_prev, self.b_play, self.b_next, self.b_last, self.slider, self.b_apply, self.b_change):
             b.setEnabled(not on)
 
     def _read(self):
@@ -254,7 +266,11 @@ class Chat(QtWidgets.QWidget):
         elif t == "user":
             for c in ev.get("message", {}).get("content", []):
                 if isinstance(c, dict) and c.get("type") == "tool_result":
-                    self.say("tool", "&nbsp;&nbsp;" + _esc(_result_line(c.get("content")))[:300])
+                    line, failed = _result_line(c.get("content"), with_status=True)
+                    if failed:
+                        self.say("tool", "&nbsp;&nbsp;&#8634; attempt failed, the AI corrects it: " + _esc(line)[:240])
+                    else:
+                        self.say("tool", "&nbsp;&nbsp;" + _esc(line)[:300])
             self.refresh_steps()
         elif t == "result" and "Not logged in" in str(ev.get("result")):
             self.not_logged_in = True
@@ -379,13 +395,16 @@ class Chat(QtWidgets.QWidget):
         self.slider.setValue(cur)
         self.slider.blockSignals(False)
         self._label(st, waiting, cur)
+        # the row keeps its space so the buttons above never jump under the mouse
         if cur < total:
             self.b_apply.setText("Re-apply steps %d-%d" % (cur + 1, total))
             self.b_apply.setToolTip("You are viewing step %d of %d. Change anything here, then re-apply the later "
                                     "steps on top of it. Play or > re-applies them one at a time." % (cur, total))
-            self.b_apply.show()
+            self.b_apply.setEnabled(True)
         else:
-            self.b_apply.hide()
+            self.b_apply.setText("At the latest step")
+            self.b_apply.setToolTip("")
+            self.b_apply.setEnabled(False)
 
     def _label(self, st, waiting, n):
         last = st[-1]["n"] if st else 0
@@ -496,6 +515,21 @@ class Chat(QtWidgets.QWidget):
             return
         self.goto(self.slider.value() + 1)
 
+    def change_step(self):
+        d = self._doc()
+        n = self.slider.value()
+        st = replay.steps(d) if d else []
+        s = next((x for x in st if x["n"] == n), None)
+        if s is None:
+            self.say("tool", "move the slider to a step that changed the model, then click Change this step")
+            return
+        what = (s["result"].get("summary") or "")[:80]
+        self.input.setPlainText("Change step %d (%s: %s): " % (n, s["tool"], what))
+        self.input.setFocus()
+        c = self.input.textCursor()
+        c.movePosition(QtGui.QTextCursor.End)
+        self.input.setTextCursor(c)
+
     def apply_later(self):
         d = self._doc()
         if d is None or self.proc is not None:
@@ -521,15 +555,16 @@ def _html(text):
     return _esc(text).replace("\n", "<br>")
 
 
-def _result_line(content):
+def _result_line(content, with_status=False):
     if isinstance(content, list):
         content = " ".join(c.get("text", "") for c in content if isinstance(c, dict))
     s = str(content or "").strip()
     try:
         r = json.loads(s.splitlines()[0])
-        return r.get("summary") or r.get("error") or s
+        line, failed = r.get("summary") or r.get("error") or s, r.get("ok") is False
     except (ValueError, IndexError, AttributeError):
-        return s.splitlines()[0] if s else ""
+        line, failed = (s.splitlines()[0] if s else ""), False
+    return (line, failed) if with_status else line
 
 
 PARAM = "User parameter:BaseApp/Preferences/Mod/AIBridge"

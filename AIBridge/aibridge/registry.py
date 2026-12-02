@@ -59,7 +59,9 @@ def tool(name, summary, mutates=True):
         def run(**kw):
             d = doc() if mutates else FreeCAD.ActiveDocument
             t0 = time.time()
+            _seed_style(d)
             style = units.scope(d, kw)
+            bad_before = broken(d) if mutates else set()
             if mutates:
                 d.openTransaction("AI: " + name)
             try:
@@ -67,7 +69,15 @@ def tool(name, summary, mutates=True):
                 if mutates:
                     d.recompute()
                 if res.get("ok", True) is False:
-                    raise ToolFailed(res.get("error", "failed"), res.get("hint"))
+                    extra = {k: v for k, v in res.items() if k not in ("ok", "error", "hint")}
+                    raise ToolFailed(res.get("error", "failed"), res.get("hint"), extra)
+                if mutates:
+                    # never keep a change that leaves the model broken: it would be saved and replayed as a step
+                    new_bad = {k: v for k, v in broken(d).items() if k not in bad_before}
+                    if new_bad:
+                        raise ToolFailed("the change left %d object(s) broken: %s" % (len(new_bad), "; ".join(
+                            "%s (%s)" % kv for kv in list(new_bad.items())[:4])),
+                            "it was undone; adjust the input (sizes, references, closed outline) and try again")
                 if mutates:
                     d.commitTransaction()
                 res.setdefault("ok", True)
@@ -76,9 +86,14 @@ def tool(name, summary, mutates=True):
                     d.abortTransaction()
                     d.recompute()
                 hint = getattr(e, "hint", None)
-                res = {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}
+                msg = str(e)
+                res = {"ok": False, "error": msg if msg.startswith(("ToolFailed:", "LookupError:")) else "%s: %s" % (type(e).__name__, msg)}
+                res.update(getattr(e, "extra", None) or {})
                 if hint:
                     res["hint"] = hint
+                elif isinstance(e, TypeError) and "argument" in str(e):
+                    sig = inspect.signature(fn)
+                    res["hint"] = "%s takes: %s (see: fcad help %s)" % (name, ", ".join(sig.parameters), name)
                 elif isinstance(e, units.UnitError):
                     res["hint"] = "give units, e.g. '1.2m', '900mm', \"4'6\\\"\""
                 FreeCAD.Console.PrintLog("AI tool %s failed: %s\n" % (name, traceback.format_exc()))
@@ -94,10 +109,54 @@ def tool(name, summary, mutates=True):
     return deco
 
 
+def _seed_style(d):
+    """A reopened model answers in the units its steps were given in (feet stay feet after reopening)."""
+    key = getattr(d, "Name", None)
+    if key is None or key in units._LAST:
+        return
+    try:
+        from . import replay
+        for st in reversed(replay.steps(d)):
+            t = list(units._texts(st.get("args") or {}))
+            imp = any(units._IMP_TOK.search(x) for x in t)
+            met = any(units._MET_TOK.search(x) for x in t)
+            if imp != met:
+                units._LAST[key] = imp
+                return
+    except Exception:
+        pass
+    units._LAST.setdefault(key, False)
+
+
+def broken(d):
+    """{label: reason} for objects FreeCAD marks Invalid/Error or whose shape is not valid."""
+    out = {}
+    if d is None:
+        return out
+    for o in d.Objects:
+        st = o.State
+        if "Invalid" in st or "Error" in st:
+            msg = ""
+            try:
+                msg = o.getStatusString()
+            except Exception:
+                pass
+            out[o.Label] = msg or "/".join(x for x in st if x in ("Invalid", "Error"))
+            continue
+        sh = getattr(o, "Shape", None)
+        try:
+            if sh is not None and not sh.isNull() and not sh.isValid():
+                out[o.Label] = "invalid shape"
+        except Exception:
+            pass
+    return out
+
+
 class ToolFailed(Exception):
-    def __init__(self, msg, hint=None):
+    def __init__(self, msg, hint=None, extra=None):
         super().__init__(msg)
         self.hint = hint
+        self.extra = extra
 
 
 def call(name, args=None):

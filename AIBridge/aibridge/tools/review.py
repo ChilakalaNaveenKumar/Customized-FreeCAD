@@ -1,0 +1,101 @@
+"""verify: the gate the AI passes before saying a job is done (checks + pictures from several angles)."""
+import os
+import tempfile
+import time
+
+import FreeCAD
+
+from .. import registry
+from ..registry import tool
+from . import observe
+
+_report_pos = {}  # document -> Report view length already read
+ERR_WORDS = ("Error", "error:", "Traceback", "<class '", "failed", "Invalid")
+
+
+def _report_errors(d):
+    """New error lines FreeCAD printed in the Report view since the last verify of this document."""
+    if not FreeCAD.GuiUp:
+        return []
+    import FreeCADGui as G
+    from PySide import QtWidgets
+    te = G.getMainWindow().findChild(QtWidgets.QTextEdit, "Report view")
+    if te is None:
+        return []
+    text = te.toPlainText()
+    start = _report_pos.get(d.Name, 0)
+    if start > len(text):
+        start = 0  # the Report view was cleared
+    _report_pos[d.Name] = len(text)
+    lines = [ln.strip() for ln in text[start:].splitlines() if any(w in ln for w in ERR_WORDS)]
+    return lines[-12:]
+
+
+def _sheet(paths, labels, out):
+    """One PNG with the views side by side and their names, so the AI reads a single image."""
+    from PySide import QtCore, QtGui
+    imgs = [QtGui.QImage(p) for p in paths]
+    w, h = imgs[0].width(), imgs[0].height()
+    cols = 2 if len(imgs) > 1 else 1
+    rows = (len(imgs) + cols - 1) // cols
+    sheet = QtGui.QImage(w * cols, (h + 24) * rows, QtGui.QImage.Format_RGB32)
+    sheet.fill(QtGui.QColor("white"))
+    p = QtGui.QPainter(sheet)
+    p.setPen(QtGui.QColor("#202020"))
+    f = p.font()
+    f.setPixelSize(16)
+    p.setFont(f)
+    for i, (img, lab) in enumerate(zip(imgs, labels)):
+        x, y = (i % cols) * w, (i // cols) * (h + 24)
+        p.drawText(QtCore.QRect(x, y, w, 24), QtCore.Qt.AlignCenter, lab)
+        p.drawImage(x, y + 24, img)
+        p.drawRect(x, y + 24, w - 1, h - 1)
+    p.end()
+    sheet.save(out)
+    return out
+
+
+@tool("verify", "Before telling the user a job is done: recompute, broken objects, model checks, new FreeCAD errors, "
+      "and one PNG with the model from every side (views= any of iso, iso_back, front, rear, left, right, top; "
+      "default all of them), section_z=4ft adds a plan cut. "
+      "Read the PNG and fix anything wrong before replying", mutates=False)
+def verify(views="iso,iso_back,front,rear,left,right,top", target=None, section_z=None, checks="all"):
+    d = FreeCAD.ActiveDocument
+    if d is None:
+        raise registry.ToolFailed("no active document", "new_doc or open_doc first")
+    d.recompute()
+    broken = registry.broken(d)
+    found = observe.analyze(checks=checks).get("findings", []) if d.Objects else []
+    errors = _report_errors(d)
+    problems = ["broken: %s (%s)" % kv for kv in broken.items()]
+    problems += ["%s: %s at %s - fix: %s" % (f.get("level"), f.get("what"), f.get("where"), f.get("fix"))
+                 for f in found if f.get("level") in ("error", "warning")]
+    problems += ["FreeCAD said: " + e for e in errors]
+    out = {"objects": len(d.Objects), "problems": problems,
+           "ok_to_deliver": not broken and not errors and not any(f.get("level") == "error" for f in found)}
+    if FreeCAD.GuiUp and d.Objects:
+        names = [v.strip() for v in str(views).split(",") if v.strip()]
+        paths, labels, skipped = [], [], []
+        for v in names:
+            r = observe.look(view=v, target=target, size="560x360")
+            if r.get("ok", True) and r.get("path"):
+                paths.append(r["path"])
+                labels.append(v)
+            else:
+                skipped.append("%s (%s)" % (v, r.get("error")))
+        if skipped:
+            out["skipped_views"] = skipped
+            out["hint"] = "valid views: iso, iso_back, front, rear, left, right, top (back/north/south/east/west work too)"
+        if section_z is not None:
+            r = observe.look(view="top", target=target, section_z=section_z, size="560x360")
+            if r.get("ok", True) and r.get("path"):
+                paths.append(r["path"])
+                labels.append("plan cut at %s" % section_z)
+        if paths:
+            os.makedirs(os.path.join(tempfile.gettempdir(), "aibridge_looks"), exist_ok=True)
+            out["sheet"] = _sheet(paths, labels, os.path.join(
+                tempfile.gettempdir(), "aibridge_looks", "verify_%d.png" % int(time.time() * 1000)))
+            out["look_at"] = "Read %s and check every view before replying" % out["sheet"]
+    out["summary"] = ("ready: %d objects, no problems" % len(d.Objects)) if out["ok_to_deliver"] and not problems else \
+        "%d problem(s) to fix before delivering" % len(problems)
+    return out

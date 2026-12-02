@@ -52,11 +52,17 @@ def main(argv):
     if tool == "help":
         out(rpc("help", {"tool": rest[0] if rest else None}))
     args = {}
+    last = None
     for a in rest:
+        if "=" not in a and last is not None and isinstance(args[last], str):
+            args[last] += " " + a  # width=3ft 10in typed without quotes: the piece belongs to the previous value
+            continue
         if "=" not in a:
-            out({"ok": False, "error": "argument %r must be key=value" % a})
+            out({"ok": False, "error": "argument %r must be key=value" % a,
+                 "hint": "quote values with spaces: width=\"3ft 10in\""})
         k, v = a.split("=", 1)
         args[k] = parse(v)
+        last = k
     out(rpc(tool, args))
 
 

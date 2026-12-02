@@ -49,7 +49,13 @@ def dispatch(req):
         return {"id": rid, "result": {"ok": True, "tools": registry.listing()}}
     if name == "help":
         t = registry.listing().get(args.get("tool"))
-        res = {"ok": True, "tool": args.get("tool"), **t} if t else {"ok": False, "error": "unknown tool %r" % args.get("tool")}
+        if t:
+            from . import tooldocs
+            res = {"ok": True, "tool": args.get("tool"), **t}
+            if tooldocs.for_tool(args.get("tool")):
+                res["meaning"] = tooldocs.for_tool(args.get("tool"))
+        else:
+            res = {"ok": False, "error": "unknown tool %r" % args.get("tool"), "hint": "use 'tools' to list"}
         return {"id": rid, "result": res}
     if name not in registry.TOOLS:
         return {"id": rid, "result": {"ok": False, "error": "unknown tool %r" % name, "hint": "use 'tools' to list"}}

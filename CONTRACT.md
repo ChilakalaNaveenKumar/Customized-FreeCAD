@@ -29,6 +29,22 @@ while every action is visible live and recorded for frame-by-frame replay.
 6. Never print to stderr (FreeCAD shows it as red error popups). Use the module logger.
 7. Every call is appended to the replay log by the server (tool, args, result, timing, thumbnail).
 
+## Tool modules
+- `core.py`    new_doc, open_doc, save_doc, undo, redo, select, delete, set_prop, get_prop, recompute, replay_list/goto/apply
+- `bim.py`     level, wall, walls_from_rect, door, window, slab, roof, room, stairs, move, reshape
+- `copy.py`    copy, array
+- `observe.py` state, look, analyze;  `kb.py` how_to
+- `geom.py`    general modeling (every result checked: not null, valid, closed/solid when required, non-zero size):
+  - `line(start, end)` Draft line; `polyline(points, closed)` Draft wire, points "0,0; 4m,0; 4m,3m", closed makes a face
+  - `arc(center, radius, start_angle, end_angle)` CCW from start to end (0deg=+x); `circle(center, radius)` with face
+  - `curve(points, kind=bspline|bezier, closed)` B-spline through points / Bezier control points; reports length + self_intersects
+  - `rect(corner, width, height)` lower-left corner, +x/+y, with face
+  - `extrude(ref, height | by, solid=true)` Part Extrusion; height goes along the profile normal (+z for flat), open profile needs solid=false; reports volume
+  - `revolve(ref, axis_point, axis_dir=x|y|z|"dx,dy,dz", angle=360deg)` Part Revolution; reports volume
+  - `boolean(op=cut|fuse|common, base, tools)` Part Cut/MultiFuse/MultiCommon; refuses non-solids and tools that don't overlap (empty/unchanged)
+  - `fillet(ref, radius, edges=all|"1,3")` Part Fillet; pre-tested, refuses radii too big for the edges
+  All take optional `name` (unique label). Summaries echo feet-inches / ft2 / ft3 in imperial calls.
+
 ## RPC
 - Server listens on 127.0.0.1:47800 (configurable), newline-delimited JSON: `{"id":1,"tool":"wall","args":{...}}`
   → `{"id":1,"result":{...}}`. Calls are executed on the Qt main thread (QTimer/queued), one at a time.
