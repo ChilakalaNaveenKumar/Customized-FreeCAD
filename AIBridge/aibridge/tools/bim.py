@@ -40,6 +40,15 @@ def _label(o, name, default):
     if name and not registry.REPLAYING[0] and [x for x in o.Document.getObjectsByLabel(name) if x is not o]:
         _fail("an object named %r already exists" % name, "pick another name (e.g. %s-2) or edit the existing one" % name)
     o.Label = name or default
+    if name and o.Label != name and not [x for x in o.Document.getObjectsByLabel(name) if x is not o]:
+        # the GUI keeps labels of deleted objects reserved (Window -> Window002); the name is free, so take it
+        pg = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document")
+        was = pg.GetBool("DuplicateLabels", False)
+        pg.SetBool("DuplicateLabels", True)
+        try:
+            o.Label = name
+        finally:
+            pg.SetBool("DuplicateLabels", was)
     return o.Label
 
 

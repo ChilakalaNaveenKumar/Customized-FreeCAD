@@ -413,6 +413,7 @@ def look(view="current", target=None, section_z=None, hide=None, size="800x500",
     anim0 = av.isAnimationEnabled() if hasattr(av, "isAnimationEnabled") else None
     vis0 = {o.Name: o.ViewObject.Visibility for o in d.Objects if o.ViewObject is not None}
     mode0 = {}
+    width0 = {}
     clip = None
     sg = None
     try:
@@ -424,6 +425,15 @@ def look(view="current", target=None, section_z=None, hide=None, size="800x500",
                                    and _shape(o) is not None and _shape(o).BoundBox.ZMax < z - 1]
         for o in hides:
             o.ViewObject.Visibility = False
+        if z is not None:
+            # plan cut: hairline walls hide the openings; draw edges heavier for the picture only
+            for o in d.Objects:
+                vo = o.ViewObject
+                if vo is not None and vo.Visibility and hasattr(vo, "LineWidth"):
+                    width0[o.Name] = (vo.LineWidth, getattr(vo, "LineColor", None))
+                    vo.LineWidth = 3.0
+                    if hasattr(vo, "LineColor"):
+                        vo.LineColor = (0.1, 0.1, 0.1)
         if view != "current":
             _orient(av, view)
         if tgts:
@@ -452,6 +462,14 @@ def look(view="current", target=None, section_z=None, hide=None, size="800x500",
         for n, m in mode0.items():
             try:
                 d.getObject(n).ViewObject.DisplayMode = m
+            except Exception:
+                pass
+        for n, (w0, c0) in width0.items():
+            try:
+                vo = d.getObject(n).ViewObject
+                vo.LineWidth = w0
+                if c0 is not None:
+                    vo.LineColor = c0
             except Exception:
                 pass
         for n, v in vis0.items():
