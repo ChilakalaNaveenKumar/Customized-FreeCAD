@@ -70,6 +70,15 @@ def _find_layout(lay, widget):
     return None
 
 
+def _continues(new, old):
+    """True when the recognizer's new text revises/extends the old segment rather than starting a fresh one."""
+    a, b = new.lower().split(), old.lower().split()
+    if not a or not b:
+        return True
+    k = min(len(a), len(b), 2)
+    return a[:k] == b[:k]
+
+
 class Voice:
     def __init__(self, chat):
         from PySide import QtCore, QtGui, QtWidgets
@@ -132,6 +141,7 @@ class Voice:
                                    "<code>sh %s</code>" % os.path.join(os.path.dirname(HELPER), "build.sh"))
             return
         self.draft = self.chat.input.toPlainText()
+        self.committed, self.last_partial = "", ""
         self.buf = LineBuffer()
         self.result = False
         p = QtCore.QProcess(self.chat)
@@ -155,6 +165,19 @@ class Voice:
         if status is not None:
             self.chat.status.setText(status)
 
+    def _join(self, piece, final=False):
+        """Words said before a pause stay: after a pause the recognizer starts a new segment whose text holds only
+        the new words, so a partial that no longer continues the last one commits the last one first."""
+        last = getattr(self, "last_partial", "")
+        if last and not _continues(piece, last):
+            self.committed = (getattr(self, "committed", "") + " " + last).strip()
+        self.last_partial = "" if final else piece
+        said = (getattr(self, "committed", "") + " " + piece).strip()
+        if final:
+            self.committed = ""
+        draft = (self.draft or "").strip()
+        return (draft + " " + said).strip() if draft and not said.startswith(draft) else said
+
     def _set_input(self, text):
         self.chat.input.setPlainText(text)
         self.chat.input.moveCursor(self.QtGui.QTextCursor.End)
@@ -172,11 +195,11 @@ class Voice:
             self.chat.say("error", error_html(msg))
             self._ui(True, "")
         elif "partial" in msg:
-            self._set_input(msg["partial"])
+            self._set_input(self._join(msg["partial"]))
             self.chat.status.setText("Listening... pause or press Esc to stop")
         elif "final" in msg:
             self.result = True
-            text, send = split_send(msg["final"])
+            text, send = split_send(self._join(msg["final"], final=True))
             if not text:
                 self._set_input(self.draft)
                 self.chat.status.setText("Didn't catch anything." if not send else "")

@@ -183,13 +183,26 @@ def delete(refs):
     return res
 
 
+def _pval(v, t, prop):
+    """Readable property value: lengths/angles in the model's units, no 152.39999999999998."""
+    if isinstance(v, (list, tuple)) and v and all(isinstance(x, float) for x in v):
+        return "[%s]" % ", ".join(str(_pval(x, t, prop)) for x in v[:20])
+    if isinstance(v, float):
+        if "Length" in t or "Distance" in t:
+            return units.fmt_len(v)
+        if "Angle" in t or "Angle" in prop:
+            return units.fmt_angle(v)
+        return "%g" % v
+    return _fmt(v)
+
+
 @tool("set_prop", "Set a property (ref, prop, value); lengths/angles take units like '2.5m', '30deg'; returns old -> new")
 def set_prop(ref, prop, value):
     o = obj(ref)
     t = _prop_type(o, prop)
     if "ReadOnly" in o.getEditorMode(prop):
         raise ToolFailed("%s.%s is read-only" % (o.Label, prop))
-    old = _fmt(getattr(o, prop))
+    old = _pval(getattr(o, prop), t, prop)
     short = t.split("::")[-1]
     enums = None
     try:
@@ -228,7 +241,7 @@ def set_prop(ref, prop, value):
     o.Document.recompute()
     if not o.isValid():
         raise ToolFailed("%s invalid after setting %s=%r" % (o.Label, prop, value), "revert with undo or pick another value")
-    return {"summary": "%s.%s %s -> %s" % (o.Label, prop, old, _fmt(getattr(o, prop))), "id": o.Label}
+    return {"summary": "%s.%s %s -> %s" % (o.Label, prop, old, _pval(getattr(o, prop), t, prop)), "id": o.Label}
 
 
 _NOISE = ("Shape", "Proxy", "Visibility", "ExpressionEngine", "IfcData", "IfcProperties", "Label2")

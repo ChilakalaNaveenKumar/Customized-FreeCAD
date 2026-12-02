@@ -65,7 +65,7 @@ def _style(o, size):
 def _font(d):
     xs = [p for _, pts in _rooms(d) for p in pts]
     span = max((max(p.x for p in xs) - min(p.x for p in xs)), (max(p.y for p in xs) - min(p.y for p in xs))) if xs else 6000.0
-    return min(max(span / 40.0, 100.0), 500.0)
+    return min(max(span / 20.0, 150.0), 600.0)
 
 
 def _rooms(d, skip=None):

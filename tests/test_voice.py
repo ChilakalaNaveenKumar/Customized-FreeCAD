@@ -89,7 +89,7 @@ if QtCore and os.access(v.HELPER, os.X_OK):
     check("button left of Send", row.indexOf(vo.btn) == row.indexOf(chat.send_btn) - 1)
     chat.input.setPlainText("my draft")
     run_take(chat, vo, ["--dry"])
-    check("final kept in input", chat.input.toPlainText() == "hello world" and not chat.sent, chat.input.toPlainText())
+    check("final kept in input, after the typed draft", chat.input.toPlainText() == "my draft hello world" and not chat.sent, chat.input.toPlainText())
     check("button back to Speak", "Speak" in vo.btn.text())
     if st and "authorized" not in (st[0].get("speech"), st[0].get("microphone")):
         chat.input.setPlainText("draft 2")

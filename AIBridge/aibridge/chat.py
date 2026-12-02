@@ -35,6 +35,28 @@ def _log(msg):
     FreeCAD.Console.PrintLog("AIBridge chat: %s\n" % msg)
 
 
+_LOGIN_PATH = []
+
+
+def _child_env():
+    """Environment for claude and the fcad calls it makes. Opened from the Dock, FreeCAD hands down its own Python
+    (PYTHONHOME) and a bare PATH, which breaks fcad and the user's own Claude hooks (node not found)."""
+    env = QtCore.QProcessEnvironment.systemEnvironment()
+    for k in ("PYTHONHOME", "PYTHONPATH", "PYTHONEXECUTABLE", "PYTHONNOUSERSITE", "DYLD_LIBRARY_PATH",
+              "DYLD_FALLBACK_LIBRARY_PATH", "QT_PLUGIN_PATH", "QT_QPA_PLATFORM_PLUGIN_PATH", "QTWEBENGINEPROCESS_PATH"):
+        env.remove(k)
+    if not _LOGIN_PATH:
+        import subprocess
+        try:
+            out = subprocess.run(["/bin/zsh", "-lc", 'printf %s "$PATH"'], capture_output=True, text=True, timeout=5,
+                                 env={"HOME": os.path.expanduser("~"), "USER": os.environ.get("USER", "")}).stdout.strip()
+        except Exception:
+            out = ""
+        _LOGIN_PATH.append(out or "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin")
+    env.insert("PATH", CLIENT + os.pathsep + _LOGIN_PATH[0] + os.pathsep + env.value("PATH", "/usr/bin:/bin"))
+    return env
+
+
 def _claude():
     for p in (shutil.which("claude"), os.path.expanduser("~/.local/bin/claude"), "/opt/homebrew/bin/claude"):
         if p and os.path.exists(p):
@@ -103,6 +125,20 @@ class Chat(QtWidgets.QWidget):
 
         box = QtWidgets.QGroupBox("Steps")
         bl = QtWidgets.QVBoxLayout(box)
+        show_row = QtWidgets.QHBoxLayout()
+        self.show_steps = QtWidgets.QCheckBox("Show each AI step")
+        self.show_steps.setToolTip("Watch every change the AI makes: the command, its ribbon button and the drawing, "
+                                   "one step at a time")
+        prm = FreeCAD.ParamGet(PARAM)
+        self.show_steps.setChecked(prm.GetBool("ShowSteps", True))
+        self.show_steps.toggled.connect(lambda on: FreeCAD.ParamGet(PARAM).SetBool("ShowSteps", on))
+        self.show_speed = QtWidgets.QComboBox()
+        self.show_speed.addItems(["slow", "normal", "fast"])
+        self.show_speed.setCurrentText(prm.GetString("ShowSpeed", "normal"))
+        self.show_speed.currentTextChanged.connect(lambda t: FreeCAD.ParamGet(PARAM).SetString("ShowSpeed", t))
+        show_row.addWidget(self.show_steps, 1)
+        show_row.addWidget(self.show_speed)
+        bl.addLayout(show_row)
         self.step_label = QtWidgets.QLabel("no steps yet")
         self.step_label.setWordWrap(True)
         self.slider = QtWidgets.QSlider(QtCore.Qt.Horizontal)
@@ -119,7 +155,7 @@ class Chat(QtWidgets.QWidget):
         self.b_last = QtWidgets.QPushButton(">|", clicked=lambda: self.goto(self.slider.maximum()))
         for b in (self.b_first, self.b_prev, self.b_play, self.b_next, self.b_last):
             ctl.addWidget(b)
-        self.b_apply = QtWidgets.QPushButton("", clicked=self.apply_later)
+        self.b_apply = QtWidgets.QPushButton("At the latest step", clicked=self.apply_later)
         self.b_change = QtWidgets.QPushButton("Change this step...", clicked=self.change_step)
         self.b_change.setToolTip("Ask the AI to change the step shown above; later steps are re-run on top")
         for w in (self.slider, self.b_first, self.b_prev, self.b_play, self.b_next, self.b_last, self.b_apply, self.b_change,
@@ -209,8 +245,7 @@ class Chat(QtWidgets.QWidget):
         if self.session:
             args += ["--resume", self.session]
         self.proc = QtCore.QProcess(self)
-        env = QtCore.QProcessEnvironment.systemEnvironment()
-        env.insert("PATH", CLIENT + os.pathsep + env.value("PATH", "/usr/bin:/bin") + os.pathsep + "/opt/homebrew/bin")
+        env = _child_env()
         env.insert("AIBRIDGE_PORT", os.environ.get("AIBRIDGE_PORT", "47800"))  # this window's bridge, not another's
         self.proc.setProcessEnvironment(env)
         self.proc.setWorkingDirectory(WORKDIR)
@@ -291,8 +326,9 @@ class Chat(QtWidgets.QWidget):
                 elif c.get("type") == "tool_use":
                     inp = c.get("input", {})
                     cmd = inp.get("command") or inp.get("file_path") or json.dumps(inp)[:120]
-                    self.status.setText(("running: " + cmd)[:70])
-                    self.say("tool", "&#9656; " + _esc(_tool_line(c.get("name"), inp, cmd)))
+                    line = _tool_line(c.get("name"), inp, cmd)
+                    self.status.setText(line[:70])
+                    self.say("tool", "&#9656; " + _esc(line))
         elif t == "user":
             for c in ev.get("message", {}).get("content", []):
                 if isinstance(c, dict) and c.get("type") == "tool_result":

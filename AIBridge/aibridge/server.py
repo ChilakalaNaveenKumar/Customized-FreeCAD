@@ -89,8 +89,15 @@ def handle_line(line):
     if replay.BUSY[0] and isinstance(req, dict) and req.get("tool") not in ("ping", "tools", "help"):
         return {"id": req.get("id"), "result": {"ok": False, "error": "the step timeline is replaying right now",
                                                 "hint": "try again in a few seconds"}}
+    show = None
+    if isinstance(req, dict) and registry.TOOLS.get(req.get("tool"), {}).get("mutates"):
+        from . import showcase  # the user watches each AI change being made, step by step
+        show = showcase.before(req["tool"], req.get("args") or {})
     try:
-        return dispatch(req)
+        out = dispatch(req)
+        if show:
+            showcase.after(show, out.get("result") or {})
+        return out
     except Exception as e:
         log(traceback.format_exc())
         return {"id": req.get("id") if isinstance(req, dict) else None,
