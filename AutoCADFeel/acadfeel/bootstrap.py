@@ -73,6 +73,7 @@ def start():
     roofs.install()
     ribbon.restore(mw)
     if prefs.is_active():
+        prefs.top_up()
         keys.install(mw)
         statusbar.install(mw)
         from . import taskpanel

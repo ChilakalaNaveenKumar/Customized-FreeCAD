@@ -19,6 +19,10 @@ PRESET = [
     ("Mod/Draft", "DefaultTextColor", "Unsigned", 0xE6E6E6FF),
     ("Mod/Draft", "DefaultAnnoLineColor", "Unsigned", 0xE6E6E6FF),
     ("Mod/Draft", "DefaultAnnoScaleMultiplier", "Float", 50.0),
+    # floating notification popups can deadlock FreeCAD on macOS; messages still reach the Report view / status area
+    ("NotificationArea", "NonIntrusiveNotificationsEnabled", "Bool", False),
+    # 6 = Metric small parts (mm): lengths stay mm at any size; Standard switched TechDraw dims >10 m to m (#29259)
+    ("Units", "UserSchema", "Int", 6),
 ]
 # Tasks as right overlay in Auto-task mode (OverlayRight: Width, TaskShow), combo view, task watchers off, colours
 EXTRA = [
@@ -68,6 +72,22 @@ def apply():
     own.SetBool("Active", True)
     _refresh_snapper()
     suppress_watchers()
+
+
+def top_up():
+    """Preset entries added in a newer version reach profiles where the preset is already applied."""
+    own = FreeCAD.ParamGet(OWN)
+    if not own.GetBool("Active", False):
+        return 0
+    saved = json.loads(own.GetString("Saved") or "[]")
+    have = {(g, n) for g, n, _k, _v in saved}
+    new = [(g, n, k, v) for g, n, k, v in PRESET + EXTRA if (g, n) not in have]
+    for g, n, k, v in new:
+        saved.append([g, n, k, _get(g, n, k)])
+        _set(g, n, k, snap_string() if v == "SNAPMODES" else v)
+    if new:
+        own.SetString("Saved", json.dumps(saved))
+    return len(new)
 
 
 def restore():

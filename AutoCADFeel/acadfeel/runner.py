@@ -70,6 +70,11 @@ def set_continue(feature, on):
 
 
 def cancel_active(clear_selection=True):
+    try:
+        from . import openings
+        openings.cancel()  # a Place door/window panel must not outlive the next command
+    except Exception:
+        pass
     bar = getattr(Gui, "draftToolBar", None)
     if bar is not None:
         bar.continueMode = False  # Esc must not restart a continuing LINE/WALL
