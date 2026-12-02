@@ -144,7 +144,7 @@ def _keys_tests():
     t = al.load(tmp.name)
     check("pgp: last definition wins, label, @fn, +copy", t["L"] == ("cmd", "Draft_Wire", "two") and t["ZZ"][:2] == ("fn", "pan") and t["QQ"][:2] == ("copy", "Draft_Move"), (t["L"], t["ZZ"], t["QQ"]))
     check("pgp: missing file falls back to built-in table", al.load("/nonexistent/x.pgp")["L"][1] == "Draft_Line")
-    want = {"WA": "Arch_Wall", "WN": "Arch_Window", "DR": "BIM_Door", "SB": "BIM_Slab", "BM": "BIM_Beam", "COL": "BIM_Column", "ST": "Arch_Stairs", "RF": "Arch_Roof", "SE": "Arch_SectionPlane", "LV": "Arch_Level",
+    want = {"WA": "Arch_Wall", "WN": "Arch_Window", "DR": "BIM_Door", "SB": "BIM_Slab", "BM": "BIM_Beam", "COL": "BIM_Column", "ST": "ACADFeel_Stairs", "RF": "Arch_Roof", "SE": "ACADFeel_Section", "LV": "Arch_Level",
             "JOB": "CAM_Job", "PROF": "CAM_Profile", "PROFILE": "CAM_Profile", "POCKET": "CAM_Pocket_Shape", "DRILL": "CAM_Drilling", "ADAPTIVE": "CAM_Adaptive", "FACE": "CAM_MillFace", "SIM": "CAM_Simulator", "POST": "CAM_Post",
             "PAD": "PartDesign_Pad", "POC": "PartDesign_Pocket", "FIL": "PartDesign_Fillet", "CHA": "PartDesign_Chamfer", "BODY": "PartDesign_Body", "SK": "Sketcher_NewSketch",
             "OSNAP": "Draft_Snap_Lock", "GRID": "Draft_ToggleGrid", "ORTHO": "Draft_Snap_Ortho", "POLAR": "Draft_Snap_Angle", "SP": "ACADFeel_SelectPrevious", "ORBIT": "ACADFeel_Orbit", "3DO": "ACADFeel_Orbit",
@@ -209,8 +209,9 @@ def _roof_tests():
         check("roof: rectangle gets 30deg, ridge run 4500, thickness 200, overhang 0", abs(r.Runs[0] - 4500) < 1 and r.Angles[0] == 30.0 and r.Thickness[0] == 200.0 and r.Overhang[0] == 0.0, (list(r.Runs), list(r.Angles)))
         check("roof: rectangle rises to the ridge, not a rim", abs(r.Shape.BoundBox.ZMax - want) < 5 and r.Shape.BoundBox.ZMax > 5500 and r.Shape.isValid() and len(r.Shape.Solids) == 1, (r.Shape.BoundBox.ZMax, want))
         check("roof: footprint equals the drawn outline", abs(r.Shape.BoundBox.XLength - 12000) < 1 and abs(r.Shape.BoundBox.YLength - 9000) < 1)
-        check("roof: rectangle volume is a real roof (>10x the 250 mm rim)", r.Shape.Volume > 10 * old.Shape.Volume, (r.Shape.Volume, old.Shape.Volume))
-        check("roof: pre-existing roof untouched", (list(old.Angles), list(old.Runs)) == old_vals and old.Runs[0] == 250.0)
+        check("roof: rectangle volume is a real roof (solid, not a rim)", r.Shape.Volume > 9000 * 12000 * 150, (r.Shape.Volume,))
+        # FreeCAD 1.1.4 + local fix bim-7 computes the stock run from the footprint (no 250 mm rim any more)
+        check("roof: pre-existing roof untouched", (list(old.Angles), list(old.Runs)) == old_vals and old.Angles[0] == 45.0)
         ed = Arch.makeRoof(rect, angles=[20.0], run=[1000.0], thickness=[80.0], overhang=[300.0]); doc.recompute()
         check("roof: roof made with explicit values untouched", ed.Angles[0] == 20.0 and ed.Runs[0] == 1000.0 and ed.Overhang[0] == 300.0)
         lw = wire([(0, 0), (12000, 0), (12000, 4000), (5000, 4000), (5000, 9000), (0, 9000)])
@@ -220,7 +221,7 @@ def _roof_tests():
         roofs.uninstall()
     FreeCAD.ParamGet(prefs.OWN).SetBool("Active", _was_active)
     after = Arch.makeRoof(rect); doc.recompute()
-    check("roof: uninstall restores stock defaults", after.Runs[0] == 250.0)
+    check("roof: uninstall restores stock defaults", after.Angles[0] == 45.0 and after.Thickness[0] == 50.0)
     FreeCAD.closeDocument("RoofT")
 _roof_tests()
 print("FAILS_ROOF:", fails)

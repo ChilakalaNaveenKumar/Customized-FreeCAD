@@ -168,6 +168,35 @@ class PlaceWindow(_Opening):
     tip = "Click a wall, then type offset from the corner, width, height and sill"
 
 
+class Stairs(_Cmd):
+    menu = "Stairs (start + direction)"
+    tip = "Click or type the start point, then the direction / end point; height = level or wall height"
+
+    def IsActive(self):
+        return Gui.ActiveDocument is not None
+
+    def Activated(self):
+        runner.ensure_workbench("Arch_Stairs")
+        if Gui.Selection.getSelection():
+            runner.run_command("Arch_Stairs")  # stairs on the selected line / sketch, as before
+            return
+        from . import stairs
+        stairs.start()
+
+
+class Section(_Cmd):
+    menu = "Section plane (plan cut)"
+    tip = "Cuts all BIM objects (or the selection) at 4 ft / 1.2 m above the floor"
+
+    def IsActive(self):
+        return Gui.ActiveDocument is not None
+
+    def Activated(self):
+        runner.ensure_workbench("Arch_SectionPlane")
+        from . import section
+        section.run()
+
+
 def _wrap(cmd, menu, accel):
     class W(_Cmd):
         def Activated(self):
@@ -190,6 +219,8 @@ COMMANDS = {
     "ACADFeel_PickAdd": PickAdd,
     "ACADFeel_PlaceDoor": PlaceDoor,
     "ACADFeel_PlaceWindow": PlaceWindow,
+    "ACADFeel_Stairs": Stairs,
+    "ACADFeel_Section": Section,
     "ACADFeel_Osnap": _wrap("Draft_Snap_Lock", "Object snap on/off (F3)", "F3"),
     "ACADFeel_Grid": _wrap("Draft_ToggleGrid", "Grid on/off (F7)", "F7"),
     "ACADFeel_Ortho": _wrap("Draft_Snap_Ortho", "Ortho on/off (F8)", "F8"),

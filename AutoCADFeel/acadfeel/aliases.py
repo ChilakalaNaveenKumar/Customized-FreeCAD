@@ -66,9 +66,9 @@ TABLE = [
     (("SB", "SLAB"), "cmd", "BIM_Slab", "Slab"),
     (("BM", "BEAM"), "cmd", "BIM_Beam", "Beam"),
     (("COL", "COLUMN"), "cmd", "BIM_Column", "Column"),
-    (("ST", "STAIRS"), "cmd", "Arch_Stairs", "Stairs"),
+    (("ST", "STAIRS"), "cmd", "ACADFeel_Stairs", "Stairs"),
     (("RF", "ROOF"), "cmd", "Arch_Roof", "Roof"),
-    (("SE", "SECTION"), "cmd", "Arch_SectionPlane", "Section plane"),
+    (("SE", "SECTION"), "cmd", "ACADFeel_Section", "Section plane"),
     (("LV", "LEVEL"), "cmd", "Arch_Level", "Level"),
     # CAM
     (("JOB",), "cmd", "CAM_Job", "CAM job"),

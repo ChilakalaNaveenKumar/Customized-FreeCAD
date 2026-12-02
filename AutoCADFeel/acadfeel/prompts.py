@@ -35,7 +35,7 @@ SPECS = {
     "slab": ("Slab", [("Select a closed shape or sketch", ())], 0),
     "beam": ("Beam", [("Specify start point", ("Width", "Height")), ("Specify end point", ("Width", "Height"))], 0),
     "column": ("Column", [("Specify base point", ("Width", "Height")), ("Specify end point", ("Width", "Height"))], 0),
-    "stairs": ("Stairs", [("Specify start point", ("Width", "Height")), ("Specify end point", ("Width", "Height"))], 0),
+    "stairs": ("Stairs", [("Specify start point (middle of the first step)", ()), ("Specify direction / end point of the run", ())], 0),
     "roof": ("Roof", [("Select a closed shape or wire", ())], 0),
     "sectionplane": ("Section plane", [("Specify placement", ())], 0),
     "level": ("Level", [("Set the level in the Tasks panel", ())], 0),
@@ -103,7 +103,7 @@ def _task_title():
 
 def _spec_for(name):
     n = (name or "").lower()
-    for pre in ("draft_", "arch_", "bim_", "cam_", "partdesign_", "sketcher_"):
+    for pre in ("draft_", "arch_", "bim_", "cam_", "partdesign_", "sketcher_", "acadfeel_"):
         if n.startswith(pre):
             n = n[len(pre):]
             if pre == "partdesign_" and n == "fillet":
@@ -140,6 +140,13 @@ def current():
         return {"title": title, "text": "Specify point or enter values" if kind != "dialog" else "Edit values in the Tasks panel",
                 "options": (), "kind": kind}
     title, steps, select_first = spec
+    if title == "Offset":
+        from . import offsetcmd
+        p = offsetcmd.prompt()
+        if p is not None:
+            return {"title": title, "text": p[0], "options": p[1], "kind": kind}
+    if title == "Move" and _copy_on():
+        title, steps = "Copy", COPY_STEPS
     n = len(getattr(cmd, "node", None) or [])
     if n == 0 and "next" in _task_title().lower():
         n = 1  # Arch tools aren't Draft commands; their task title says "Next point"
@@ -147,6 +154,17 @@ def current():
         return {"title": title, "text": SEL, "options": (), "kind": kind}
     text, opts = steps[min(n, len(steps) - 1)]
     return {"title": title, "text": text, "options": opts, "kind": kind}
+
+
+COPY_STEPS = [("Specify base point", ()), ("Specify second point (Enter to end)", ())]
+
+
+def _copy_on():
+    box = getattr(_bar(), "isCopy", None)
+    try:
+        return box is not None and box.isChecked()
+    except RuntimeError:
+        return False
 
 
 def format_prompt(cur):

@@ -15,8 +15,10 @@ def _base_wire(obj):
 
 
 def _is_factory(obj):
-    got = (obj.Angles, obj.Runs, obj.Thickness, obj.Overhang)
-    return all(len(v) > 0 and all(abs(x - f[0]) < 1e-9 for x in v) for v, f in zip(got, FACTORY))
+    # Runs are left out: FreeCAD now works the run out from the footprint instead of a fixed 250 mm
+    got = (obj.Angles, obj.Thickness, obj.Overhang)
+    want = (FACTORY[0], FACTORY[2], FACTORY[3])
+    return all(len(v) > 0 and all(abs(x - f[0]) < 1e-9 for x in v) for v, f in zip(got, want))
 
 
 def inradius(wire):

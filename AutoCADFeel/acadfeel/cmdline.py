@@ -4,7 +4,7 @@ from PySide import QtCore, QtGui, QtWidgets
 
 import FreeCADGui as Gui
 
-from . import aliases, catalog, coords, fuzzy, pan, prompts, runner
+from . import aliases, catalog, coords, fuzzy, mirrorcmd, offsetcmd, pan, prompts, runner
 
 
 class Controller:
@@ -19,6 +19,7 @@ class Controller:
         self.suggest = []
         self.history = []
         self.chain = None  # LINE / WALL: {"feature", "pt"} so each new segment starts where the last ended
+        self.question = None  # a Yes/No asked after a command (MIRROR erase source)
 
     def end_chain(self):
         if self.chain:
@@ -29,6 +30,9 @@ class Controller:
         p = coords.parse(t)
         if not self.chain or p is None or len(p[1]) < 2:
             return
+        if self.chain.get("copy"):
+            self._copy_base()
+            return
         rel, v = p
         base = self.chain["pt"] or (0.0, 0.0)
         self.chain["pt"] = (base[0] + v[0], base[1] + v[1]) if rel else (v[0], v[1])
@@ -36,6 +40,8 @@ class Controller:
 
     def submit(self, text):
         t = (text or "").strip()
+        if isinstance(self.pending, tuple) and self.pending[0] == "mirror":
+            return self._mirror_answer(t)
         if not t:
             if prompts.active():
                 self.say("*Finish*")
@@ -59,6 +65,8 @@ class Controller:
                 return "zoom " + t
             self.say("Unknown zoom option '%s'. Use E, A, W or S." % t)
             return None
+        if isinstance(self.pending, tuple) and self.pending[0] == "mirror":
+            return self._mirror_answer(t)
         if self.suggest and t.isdigit() and 1 <= int(t) <= len(self.suggest):
             name = self.suggest[int(t) - 1][0]
             self.suggest = []
@@ -73,6 +81,14 @@ class Controller:
             tv.setPlainText(t)  # TEXT waits for its words: the typed line is the text
             bar.sendText()
             return "text"
+        try:
+            done = offsetcmd.handle(t)
+        except ValueError as ex:
+            self.say("Input rejected: %s" % ex)
+            return None
+        if done:
+            self.say("Input: " + done)
+            return done
         opt = prompts.run_option(t)
         if opt:
             self.say("Option: " + t)
@@ -111,6 +127,7 @@ class Controller:
         if kind == "fn":
             return self._fn(target, key, remember)
         self.end_chain()
+        self.pending = self.question = None
         if target == "Arch_Wall" and not _wall_bases(Gui.Selection.getSelection()):
             Gui.Selection.clearSelection()  # dimensions/texts selected: draw a new wall instead of a 0 mm one
         try:
@@ -122,14 +139,73 @@ class Controller:
         if target in CHAIN:
             self.chain = {"feature": CHAIN[target], "pt": None, "fed": False}
             runner.set_continue(CHAIN[target], True)
+        elif kind == "copy" and target == "Draft_Move":
+            # AutoCAD COPY: one base point, then a copy per destination until Enter / Esc
+            self.chain = {"feature": "Move", "pt": None, "fed": False, "copy": True, "sel": None}
+            runner.set_continue("Move", True)
+        elif target == "Draft_Mirror":
+            mirrorcmd.hook(self._mirror_points)
         if remember:
             self.last = key
         self.say("%s  ->  %s" % (label or key, target))
         return target
 
+    def _copy_base(self):
+        # first point of a COPY = its base point; remember it and the source objects for every repeat
+        c, cmd = self.chain, runner.active_draft_command()
+        if c["pt"] is not None or getattr(cmd, "featureName", None) != "Move" or not getattr(cmd, "node", None):
+            return
+        c["pt"] = tuple(cmd.node[0])
+        c["sel"] = [(s.DocumentName, s.ObjectName, list(s.SubElementNames)) for s in (cmd.selection or [])]
+
+    def _feed_copy(self, cur):
+        c, cmd = self.chain, runner.active_draft_command()
+        if getattr(cmd, "featureName", None) != "Move":
+            return False
+        if c["pt"] is None:
+            self._copy_base()  # base point was clicked
+            return False
+        if "base point" not in (cur.get("text") or "").lower() or getattr(cmd, "node", None):
+            return False
+        # Draft selected the new copy; copy the originals again from the same base point
+        Gui.Selection.clearSelection()
+        for doc, name, subs in c["sel"] or []:
+            for sub in subs or [""]:
+                Gui.Selection.addSelection(doc, name, sub)
+        cmd.selection = Gui.Selection.getSelectionEx("", 0)
+        Gui.doCommand('selection = FreeCADGui.Selection.getSelectionEx("", 0)')
+        return bool(coords.send("%.6f,%.6f,%.6f" % c["pt"]))
+
+    def _mirror_points(self, names, p1, p2, axis):
+        self.pending = ("mirror", names, p1, p2, axis)
+        self.question = mirrorcmd.QUESTION
+        self.say(self.question + ":")
+
+    def _mirror_answer(self, t):
+        erase = mirrorcmd.answer(t)
+        if erase is None:
+            self.say("Type Y or N (Enter = No). " + mirrorcmd.QUESTION + ":")
+            return None
+        _k, names, p1, p2, axis = self.pending
+        self.pending = self.question = None
+        doc = FreeCAD.ActiveDocument
+        try:
+            made, skipped = mirrorcmd.apply(doc, names, p1, p2, axis, erase)
+        except Exception as ex:
+            self.say("Mirror failed: %s" % ex)
+            return None
+        Gui.Selection.clearSelection()
+        for o in made:
+            Gui.Selection.addSelection(o)
+        self.say("Mirror: %d object(s) made, source %s%s" % (
+            len(made), "erased" if erase else "kept", ("; skipped (no shape): " + ", ".join(skipped)) if skipped else ""))
+        return "mirror"
+
     def feed_chain(self, cur):
         """A chained LINE/WALL restarted and asks for its first point: give it the last end point."""
         c = self.chain
+        if c and c.get("copy") and cur is not None:
+            return self._feed_copy(cur)
         if not c or c["pt"] is None or c.get("fed") or cur is None:
             return False
         text = (cur.get("text") or "").lower()
@@ -280,14 +356,17 @@ class CommandLine(QtWidgets.QDockWidget):
 
     def poll_prompt(self):
         try:
+            offsetcmd.tick()
+            mirrorcmd.unhook()
             cur = prompts.current()
         except Exception:
             cur = None
-        sig = None if cur is None else (cur["title"], cur["text"], cur["options"])
+        q = self.ctrl.question
+        sig = (None if cur is None else (cur["title"], cur["text"], cur["options"]), q)
         if sig == self._sig:
             return
         self._sig = sig
-        text = prompts.format_prompt(cur) if cur else ""
+        text = prompts.format_prompt(cur) if cur else (q + ":" if q else "")
         prompts.LAST["text"] = text
         self.edit.setPlaceholderText(text or self.DEFAULT_PLACEHOLDER)
         if cur:
@@ -394,7 +473,7 @@ class CommandLine(QtWidgets.QDockWidget):
             if k == QtCore.Qt.Key_Escape:
                 self.edit.clear()
                 self.ctrl.end_chain()
-                self.ctrl.pending = None
+                self.ctrl.pending = self.ctrl.question = None
                 pan.set_on(False)
                 runner.cancel_active()
                 self.say("*Cancel*")

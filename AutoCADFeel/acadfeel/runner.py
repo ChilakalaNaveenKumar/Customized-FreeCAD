@@ -106,3 +106,16 @@ def zoom(option):
         return False
     Gui.runCommand(cmd)
     return True
+
+
+def tell(msg):
+    """Show a result line in the command line (console when it is not open)."""
+    try:
+        from . import bootstrap
+        dock = bootstrap.cmdline()
+        if dock is not None:
+            dock.say(msg)
+            return
+    except Exception:
+        pass
+    FreeCAD.Console.PrintMessage(msg + "\n")

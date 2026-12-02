@@ -42,9 +42,37 @@ def toggle_states():
     return {label: _snapper_state(label) for label, *_ in TOGGLES}
 
 
+def footprint(boxes):
+    """Plan size (X, Y) in mm covering (xmin, ymin, xmax, ymax) boxes, or None."""
+    if not boxes:
+        return None
+    return (max(b[2] for b in boxes) - min(b[0] for b in boxes), max(b[3] for b in boxes) - min(b[1] for b in boxes))
+
+
+def _length(mm):
+    try:
+        return FreeCAD.Units.Quantity(mm, FreeCAD.Units.Length).UserString
+    except Exception:
+        return "%.0f mm" % mm
+
+
 def selection_text():
-    n = len(Gui.Selection.getSelection())
-    return "%d selected" % n
+    sel = Gui.Selection.getSelection()
+    if not sel:
+        return "0 selected"
+    boxes = []
+    for o in sel[:200]:
+        sh = getattr(o, "Shape", None)
+        try:
+            if sh is not None and not sh.isNull() and sh.BoundBox.isValid():
+                b = sh.BoundBox
+                boxes.append((b.XMin, b.YMin, b.XMax, b.YMax))
+        except Exception:
+            pass
+    fp = footprint(boxes)
+    if fp is None or (fp[0] < 1e-6 and fp[1] < 1e-6):
+        return "%d selected" % len(sel)
+    return "%d selected  %s x %s" % (len(sel), _length(fp[0]), _length(fp[1]))
 
 
 def _click(cmd):
@@ -176,6 +204,7 @@ def sync():
     _s["echo"].setText(text)
     _s["echo"].setToolTip(text)
     _s["box"].setMinimumWidth(_s["box"].sizeHint().width())
+    _native_widgets(mw)
     if _ribbon_present(mw):
         _adopt(mw)
         # narrow windows: the drafting tray gives way so SNAP/GRID/... stay readable
@@ -186,6 +215,38 @@ def sync():
                 tb.setMaximumWidth(170 if mw.width() >= 1200 else 64)
     elif _s["moved"]:
         _release(mw)
+
+
+DIM_TIP = ("Size of the visible 3D view area (width x height), from FreeCAD.\n"
+           "It changes with zoom; it is not the size of the selection (that is shown next to the selection count).\n"
+           "Click to choose the unit system.")
+WP_TIP = "Working plane: %s. The plane new geometry is drawn on (click to change); it does not follow the view."
+
+
+def _native_widgets(mw):
+    # FreeCAD's own size readout and Draft's working-plane chip: full width, and a tooltip saying what they show
+    sb = mw.statusBar()
+    for w in sb.findChildren(QtWidgets.QWidget):
+        try:
+            cls, name = w.metaObject().className(), w.objectName()
+        except RuntimeError:
+            continue
+        if cls == "Gui::DimensionWidget":
+            if w.toolTip() != DIM_TIP:
+                w.setToolTip(DIM_TIP)
+            want = w.sizeHint().width()
+        elif name == "wplabel":
+            tip = WP_TIP % (w.text().strip() or "Auto")
+            if w.toolTip() != tip:
+                w.setToolTip(tip)
+            continue  # Draft gives it a fixed width
+        elif name == "NavigationIndicator":
+            want = w.sizeHint().width()
+        else:
+            continue
+        # hover messages ("Preselected: ...") must clip, not squeeze these
+        if want > 0 and w.isVisible() and w.minimumWidth() != want:
+            w.setMinimumWidth(want)
 
 
 def _pin_widths(mw):
@@ -229,7 +290,7 @@ def install(mw=None):
     lay.addWidget(sel)
     cnt = QtWidgets.QLabel(selection_text())
     cnt.setMinimumWidth(80)
-    cnt.setToolTip("Number of selected objects")
+    cnt.setToolTip("Selected objects and their plan size (X by Y extent) in the document's units")
     _s["count"] = cnt
     lay.addWidget(cnt)
     echo = QtWidgets.QLabel("")
