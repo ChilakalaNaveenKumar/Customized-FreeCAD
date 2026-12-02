@@ -1,0 +1,611 @@
+"""BIM tools: level, wall, walls_from_rect, door, window, slab, roof, room, stairs."""
+import contextlib
+import math
+
+import Arch
+import Draft
+import FreeCAD
+import Part
+from FreeCAD import Vector
+
+from .. import units
+from ..registry import ToolFailed, doc as _doc, obj as _obj, tool
+
+fl = units.fmt_len
+
+
+def _fail(msg, hint=None):
+    raise ToolFailed(msg, hint)
+
+
+@contextlib.contextmanager
+def _guard(d):
+    """Delete objects created inside the block when it raises (backs up the transaction undo)."""
+    before = {o.Name for o in d.Objects}
+    try:
+        yield
+    except Exception:
+        for o in reversed([x for x in d.Objects if x.Name not in before]):
+            try:
+                d.removeObject(o.Name)
+            except Exception:
+                pass
+        raise
+
+
+def _label(o, name, default):
+    o.Label = name or default
+    return o.Label
+
+
+def _points(pts):
+    """List of points ('x,y', [x,y] or one 'p;p;p' string) -> Vectors in mm."""
+    if isinstance(pts, str):
+        pts = [p for p in pts.replace("|", ";").split(";") if p.strip()]
+    if not isinstance(pts, (list, tuple)) or len(pts) < 2:
+        _fail("need a list of at least 2 points", "e.g. points=['0,0','8m,0','8m,6m']")
+    out = []
+    for p in pts:
+        if isinstance(p, (int, float)):
+            _fail("each point must be 'x,y' or [x,y], got a bare number", "e.g. ['0,0','5m,0']")
+        out.append(units.point(p))
+    return out
+
+
+def _level(ref):
+    """(level object, elevation mm, height mm) or (None, None, None)."""
+    if ref is None:
+        return None, None, None
+    lv = _obj(ref)
+    if getattr(lv, "IfcType", "") != "Building Storey":
+        _fail("%s is not a level" % lv.Label, "create one with level(name=..., elevation=...)")
+    return lv, lv.Placement.Base.z, lv.Height.Value
+
+
+def _join_level(lv, o):
+    if lv is not None:
+        lv.Group = lv.Group + [o]
+
+
+def _parent_level(o):
+    for g in o.InList:
+        if getattr(g, "IfcType", "") == "Building Storey" and o in g.Group:
+            return g
+    return None
+
+
+def _area_of(pts):
+    a = 0.0
+    for i in range(len(pts)):
+        p, q = pts[i], pts[(i + 1) % len(pts)]
+        a += p.x * q.y - q.x * p.y
+    return abs(a) / 2.0
+
+
+# ------------------------------------------------------------------ level
+
+@tool("level", "Create a building level (storey) at an elevation; creates Site/Building if missing")
+def level(name, elevation="0m", height="3m"):
+    d = _doc()
+    z, h = units.length(elevation), units.length(height)
+    if h <= 0:
+        _fail("height must be above 0")
+    if d.getObjectsByLabel(name):
+        _fail("an object named %r already exists" % name, "pick another name or use the existing level")
+    with _guard(d):
+        site = next((o for o in d.Objects if Draft.getType(o) == "Site"), None)
+        bld = next((o for o in d.Objects if getattr(o, "IfcType", "") == "Building"), None)
+        made = []
+        if bld is None:
+            bld = Arch.makeBuilding()
+            bld.Label = "Building"
+            made.append("Building")
+        if site is None:
+            site = Arch.makeSite()
+            site.Label = "Site"
+            made.append("Site")
+        if bld not in site.Group:
+            site.Group = site.Group + [bld]
+        lv = Arch.makeBuildingPart()
+        lv.IfcType = "Building Storey"
+        lv.Height = h
+        lv.Placement.Base = Vector(0, 0, z)
+        lbl = _label(lv, name, "Level")
+        bld.Group = bld.Group + [lv]
+        d.recompute()
+        if abs(lv.Placement.Base.z - z) > 1e-6 or lv not in bld.Group:
+            _fail("level was not placed correctly")
+    return {"id": lbl, "summary": "Level %s at %s, %s high%s" % (
+        lbl, fl(z), fl(h), (" (created " + ", ".join(made) + ")") if made else ""), "elevation": fl(z)}
+
+
+# ------------------------------------------------------------------ walls
+
+def _make_wall(pts, thickness, h, align, closed, lv, elev, name):
+    d = _doc()
+    t = units.length(thickness)
+    if t <= 0 or h <= 0:
+        _fail("thickness and height must be above 0")
+    a = str(align).strip().capitalize()
+    if a not in ("Left", "Center", "Right"):
+        _fail("align must be left, center or right", "left = body on the left of the drawing direction (inside for a counter-clockwise outline)")
+    ualign = a
+    a = {"Left": "Right", "Right": "Left"}.get(a, a)  # FreeCAD names the baseline side, we name the body side
+    if closed and (pts[0] - pts[-1]).Length < 1e-6:
+        pts = pts[:-1]
+    if elev is not None:
+        pts = [Vector(p.x, p.y, elev) for p in pts]
+    if len(pts) < (3 if closed else 2):
+        _fail("not enough points", "a closed wall needs 3+ points")
+    n = len(pts) if closed else len(pts) - 1
+    segs = [(pts[i], pts[(i + 1) % len(pts)]) for i in range(n)]
+    lens = [(b - a_).Length for a_, b in segs]
+    if min(lens) < 1.0:
+        _fail("two consecutive points coincide", "remove duplicate points")
+    with _guard(d):
+        wire = Draft.makeWire(pts, closed=closed, face=False)
+        wl = Arch.makeWall(wire, width=t, height=h, align=a)
+        lbl = _label(wl, name, "Wall")
+        wire.Label = lbl + " baseline"
+        _join_level(lv, wl)
+        d.recompute()
+        sh = wl.Shape
+        corners = len(pts) if closed else len(pts) - 2
+        nominal = sum(lens) * t * h
+        if sh.isNull() or not sh.isValid() or not sh.Solids:
+            _fail("wall shape is invalid", "check the points do not self-intersect")
+        if abs(sh.Volume - nominal) > corners * t * t * h * 1.05 + 0.001 * nominal:
+            _fail("wall volume %.3f m3 differs from expected %.3f m3" % (sh.Volume / 1e9, nominal / 1e9),
+                  "check points and thickness")
+        if abs(sh.BoundBox.ZLength - h) > 1.0:
+            _fail("wall height is %s, expected %s" % (fl(sh.BoundBox.ZLength), fl(h)))
+    total = sum(lens)
+    return {"id": lbl, "summary": "Wall %d segment%s, %s total, %s thick, %s high" % (
+        len(segs), "" if len(segs) == 1 else "s", fl(total), fl(t), fl(h)),
+        "segments": [fl(x) for x in lens], "total": fl(total), "align": ualign, "closed": bool(closed)}
+
+
+@tool("wall", "Walls from a polyline (one wall object); align left/center/right, closed, level")
+def wall(points, thickness="200mm", height=None, align="center", closed=False, level=None, name=None):
+    pts = _points(points)
+    lv, elev, lh = _level(level)
+    h = units.length(height) if height is not None else (lh or 3000.0)
+    return _make_wall(pts, thickness, h, align, bool(closed), lv, elev, name)
+
+
+@tool("walls_from_rect", "Closed rectangular walls; align inside/outside/center of the rectangle")
+def walls_from_rect(width, depth, origin="0,0", thickness="200mm", height=None, align="center", level=None, name=None):
+    o = units.point(origin)
+    w, dp = units.length(width), units.length(depth)
+    if w <= 0 or dp <= 0:
+        _fail("width and depth must be above 0")
+    a = {"inside": "left", "outside": "right"}.get(str(align).lower(), align)
+    pts = [o, o + Vector(w, 0, 0), o + Vector(w, dp, 0), o + Vector(0, dp, 0)]
+    lv, elev, lh = _level(level)
+    h = units.length(height) if height is not None else (lh or 3000.0)
+    return _make_wall(pts, thickness, h, a, True, lv, elev, name)
+
+
+# ------------------------------------------------------------------ openings
+
+DEFAULTS = {"door": ("Simple door", "Door"), "window": ("Open 2-pane", "Window")}
+
+
+def _segments(wall_obj):
+    """Baseline segments (start, end) in global coordinates, in drawing order."""
+    base = getattr(wall_obj, "Base", None)
+    if base is None or not hasattr(base, "Shape") or base.Shape.isNull():
+        _fail("%s has no baseline to measure from" % wall_obj.Label)
+    out = []
+    if Draft.getType(base) == "Wire" and hasattr(base, "Points"):
+        pl = base.Placement
+        p = [pl.multVec(v) for v in base.Points]
+        sg = [(p[i], p[i + 1]) for i in range(len(p) - 1)]
+        if base.Closed:
+            sg.append((p[-1], p[0]))
+        out = [(Vector(a), Vector(b)) for a, b in sg if (b - a).Length > 1e-6]
+    else:
+        for e in base.Shape.Edges:
+            if e.Curve.TypeId.startswith("Part::GeomLine") and len(e.Vertexes) >= 2:
+                out.append((Vector(e.Vertexes[0].Point), Vector(e.Vertexes[-1].Point)))
+    if not out:
+        _fail("%s has no straight baseline segment" % wall_obj.Label)
+    return out
+
+
+def _dir(a, b):
+    v = Vector(b.x - a.x, b.y - a.y, 0)
+    if v.Length < 1e-6:
+        _fail("wall segment is vertical")
+    v.normalize()
+    return v
+
+
+def _along(seg, pt):
+    a, b = seg
+    dd = _dir(a, b)
+    return (pt.x - a.x) * dd.x + (pt.y - a.y) * dd.y
+
+
+def _extent(wall_obj, p0, p1, offset, width):
+    """(t0, t1, zmin, height): wall body across its thickness at the opening, t along the left normal."""
+    d = _dir(p0, p1)
+    nl = Vector(-d.y, d.x, 0)
+    bb = wall_obj.Shape.BoundBox
+    zmin, hgt = bb.ZMin, bb.ZLength
+    half = 2 * max(wall_obj.Width.Value, 100.0) + 200
+    c = p0 + d * (offset + width / 2.0)
+    for f in (0.97, 0.03, 0.5):
+        m = Vector(c.x, c.y, zmin + hgt * f)
+        try:
+            sec = wall_obj.Shape.common(Part.makeLine(m - nl * half, m + nl * half))
+        except Exception:
+            continue
+        ts = [(v.Point - m).dot(nl) for v in sec.Vertexes]
+        if len(ts) >= 2 and max(ts) - min(ts) > 1.0:
+            return min(ts), max(ts), zmin, hgt
+    w = wall_obj.Width.Value
+    t0, t1 = {"Left": (-w, 0.0), "Right": (0.0, w)}.get(wall_obj.Align, (-w / 2.0, w / 2.0))
+    return t0, t1, zmin, hgt
+
+
+def _existing_overlap(wall_obj, p0, p1, offset, width, z0, z1):
+    """Label of an opening already in this wall that overlaps the new span, else None."""
+    d = _dir(p0, p1)
+    nl = Vector(-d.y, d.x, 0)
+    length = (p1 - p0).Length
+    band = wall_obj.Width.Value + 50.0
+    for o in wall_obj.InList:
+        if Draft.getType(o) != "Window" or wall_obj not in (o.Hosts or []) or o.Shape.isNull():
+            continue
+        vs = [v.Point for v in o.Shape.Vertexes]
+        if not vs:
+            continue
+        al = [(v - p0).dot(d) for v in vs]
+        pp = [(v - p0).dot(nl) for v in vs]
+        zs = [v.z for v in vs]
+        if abs((max(pp) + min(pp)) / 2.0) > band or max(al) < 0 or min(al) > length:
+            continue
+        if min(al) < offset + width - 1 and max(al) > offset + 1 and min(zs) < z1 - 1 and max(zs) > z0 + 1:
+            return o.Label
+    return None
+
+
+def _opening(kind, wall_ref, offset, width, height, sill, segment, at, preset, name):
+    d = _doc()
+    wl = _obj(wall_ref)
+    if Draft.getType(wl) != "Wall":
+        _fail("%s is not a wall" % wl.Label)
+    w, h, s = units.length(width), units.length(height), units.length(sill)
+    preset = preset or DEFAULTS[kind][0]
+    known = getattr(Arch, "WindowPresets", None)
+    if known and preset not in known:
+        _fail("unknown preset %r" % preset, "one of: " + ", ".join(known))
+    segs = _segments(wl)
+    if segment is None and at is None:
+        if len(segs) != 1:
+            _fail("%s has %d segments" % (wl.Label, len(segs)), "pass segment=0..%d or at='x,y'" % (len(segs) - 1))
+        segment = 0
+    if at is not None:
+        pt = units.point(at)
+        if segment is None:
+            segment = min(range(len(segs)), key=lambda i: _plan_dist(segs[i], pt))
+    segment = int(segment)
+    if segment < 0 or segment >= len(segs):
+        _fail("segment %d does not exist (wall has %d)" % (segment, len(segs)), "use 0..%d" % (len(segs) - 1))
+    p0, p1 = segs[segment]
+    length = (p1 - p0).Length
+    if offset is None and at is not None:
+        off = min(max(_along(segs[segment], pt) - w / 2.0, 0.0), max(length - w, 0.0))
+    elif offset is None:
+        _fail("give offset (from segment start to the opening's near edge) or at='x,y'")
+    else:
+        off = units.length(offset)
+    if w <= 0 or h <= 0:
+        _fail("width and height must be above 0")
+    if s < 0:
+        _fail("sill cannot be negative")
+    if off < 0 or off + w > length + 1e-6:
+        _fail("%s does not fit: segment %d is %s long, opening spans %s to %s" % (
+            kind, segment, fl(length), fl(off), fl(off + w)), "move it or make it narrower")
+    wall_h = wl.Shape.BoundBox.ZLength
+    if s + h > wall_h + 1e-6:
+        _fail("%s does not fit: top at %s but wall is %s high" % (kind, fl(s + h), fl(wall_h)),
+              "lower the sill or make it shorter")
+    zb = wl.Shape.BoundBox.ZMin
+    hit = _existing_overlap(wl, p0, p1, off, w, zb + s, zb + s + h)
+    if hit:
+        _fail("%s overlaps %s on segment %d" % (kind, hit, segment), "choose another offset")
+    with _guard(d):
+        t0, t1, zmin, hgt = _extent(wl, p0, p1, off, w)
+        thick = t1 - t0
+        dd = _dir(p0, p1)
+        nl = Vector(-dd.y, dd.x, 0)
+        o = p0 + dd * off + nl * t0
+        o.z = zmin + s
+        ang = math.degrees(math.atan2(dd.y, dd.x))
+        rot = FreeCAD.Rotation(Vector(0, 0, 1), ang).multiply(FreeCAD.Rotation(Vector(1, 0, 0), 90))
+        before = wl.Shape.Volume
+        fh = max(10.0, min(100.0, w / 4.0, h / 4.0))
+        w2 = min(100.0, thick / 2.0)
+        two = preset in ("Sash 2-pane", "Sliding 2-pane", "Sliding 4-pane")
+        o2 = max(0.0, (thick - (2 * w2 if two else w2)) / 2.0)
+        FreeCAD.setActiveDocument(d.Name)
+        win = Arch.makeWindowPreset(preset, w, h, fh, fh, fh, thick, w2, 0, o2, placement=FreeCAD.Placement(o, rot))
+        if win is None:
+            _fail("could not build preset %r" % preset)
+        win.Hosts = [wl]
+        win.IfcType = DEFAULTS[kind][1]
+        lbl = _label(win, name, DEFAULTS[kind][1])
+        _join_level(_parent_level(wl), win)
+        d.recompute()
+        drop = before - wl.Shape.Volume
+        if drop < 0.5 * w * min(h, wall_h - s) * thick:
+            _fail("wall was not cut (volume dropped %.4f m3, expected about %.4f m3)" % (
+                drop / 1e9, w * h * thick / 1e9), "check the offset lies on the wall segment")
+        if not wl.Shape.isValid():
+            _fail("wall shape became invalid after cutting")
+    return {"id": lbl, "wall": wl.Label, "summary": "%s %s x %s, sill %s, on %s segment %d at %s; wall lost %.3f m3" % (
+        DEFAULTS[kind][1], fl(w), fl(h), fl(s), wl.Label, segment, fl(off), drop / 1e9),
+        "segment": segment, "offset": fl(off)}
+
+
+def _plan_dist(seg, pt):
+    a, b = seg
+    c = min(max(_along(seg, pt), 0.0), (b - a).Length)
+    dd = _dir(a, b)
+    return math.hypot(pt.x - a.x - dd.x * c, pt.y - a.y - dd.y * c)
+
+
+@tool("door", "Door in a wall: offset from segment start (or at='x,y'), width, height, sill, preset")
+def door(wall, offset=None, width="900mm", height="2100mm", sill="0", segment=None, at=None,
+         preset="Simple door", name=None):
+    return _opening("door", wall, offset, width, height, sill, segment, at, preset, name)
+
+
+@tool("window", "Window in a wall: offset from segment start (or at='x,y'), width, height, sill, preset")
+def window(wall, offset=None, width="1200mm", height="1200mm", sill="900mm", segment=None, at=None,
+           preset="Open 2-pane", name=None):
+    return _opening("window", wall, offset, width, height, sill, segment, at, preset, name)
+
+
+# ------------------------------------------------------------------ footprints, slab, roof, room
+
+def _ordered_pts(wire):
+    for e in wire.Edges:
+        if not e.Curve.TypeId.startswith("Part::GeomLine"):
+            _fail("outline has curved edges", "use a straight-sided outline")
+    return [Vector(v.Point) for v in wire.OrderedVertexes]
+
+
+def _bottom_face(o):
+    sh = o.Shape
+    z0 = sh.BoundBox.ZMin
+    fs = [f for f in sh.Faces if abs(f.BoundBox.ZLength) < 1e-6 and abs(f.BoundBox.ZMin - z0) < 1e-6
+          and abs(f.normalAt(0, 0).z + 1) < 1e-6]
+    if not fs:
+        _fail("%s has no flat bottom face" % o.Label)
+    return max(fs, key=lambda f: f.Area)
+
+
+def _top_face(o):
+    # the top face is never split by doors (a floor-level door splits the bottom face)
+    sh = o.Shape
+    z1 = sh.BoundBox.ZMax
+    fs = [f for f in sh.Faces if abs(f.BoundBox.ZLength) < 1e-6 and abs(f.BoundBox.ZMax - z1) < 1e-6
+          and abs(f.normalAt(0, 0).z - 1) < 1e-6]
+    if not fs:
+        return _bottom_face(o)
+    return max(fs, key=lambda f: f.Area)
+
+
+def _footprint(outline, ref):
+    """(points, z) from an outline or an object: walls give their outer outline at the top, shapes their face."""
+    if outline is not None:
+        pts = _points(outline)
+        if len(pts) < 3:
+            _fail("an outline needs 3+ points")
+        return _ccw(pts), None
+    if ref is None:
+        _fail("give outline=[points] or ref=<object>")
+    o = _obj(ref)
+    sh = getattr(o, "Shape", None)
+    if sh is None or sh.isNull():
+        _fail("%s has no shape" % o.Label)
+    if Draft.getType(o) == "Wall":
+        return _ccw(_ordered_pts(_top_face(o).OuterWire)), sh.BoundBox.ZMax
+    if sh.Faces:
+        f = sh.Faces[0]
+        return _ccw(_ordered_pts(f.OuterWire)), f.BoundBox.ZMin
+    ws = [w for w in sh.Wires if w.isClosed()]
+    if not ws:
+        _fail("%s is not a closed outline" % o.Label)
+    return _ccw(_ordered_pts(ws[0])), ws[0].BoundBox.ZMin
+
+
+def _ccw(pts):
+    a = sum(p.x * q.y - q.x * p.y for p, q in zip(pts, pts[1:] + pts[:1]))
+    return pts if a >= 0 else pts[::-1]
+
+
+def _flat(pts, z):
+    return [Vector(p.x, p.y, z) for p in pts]
+
+
+@tool("slab", "Floor/ceiling slab from an outline or a reference; top at the level/elevation by default")
+def slab(outline=None, ref=None, thickness="200mm", level=None, elevation=None, name=None, top=True):
+    d = _doc()
+    t = units.length(thickness)
+    if t <= 0:
+        _fail("thickness must be above 0")
+    lv, lz, lh = _level(level)
+    pts, rz = _footprint(outline, ref)
+    if elevation is not None:
+        z = units.length(elevation)
+    elif lz is not None:
+        z = lz
+    elif ref is not None and Draft.getType(_obj(ref)) == "Wall":
+        z = _obj(ref).Shape.BoundBox.ZMin  # a floor under walls: top at the wall base
+    else:
+        z = rz if rz is not None else pts[0].z
+    zb = z - t if top else z
+    with _guard(d):
+        wf = Draft.makeWire(_flat(pts, zb), closed=True, face=True)
+        s = Arch.makeStructure(wf, height=t)
+        s.IfcType = "Slab"
+        lbl = _label(s, name, "Slab")
+        wf.Label = lbl + " outline"
+        _join_level(lv, s)
+        d.recompute()
+        area = _area_of(pts)
+        sh = s.Shape
+        if sh.isNull() or not sh.isValid() or not sh.Solids:
+            _fail("slab shape is invalid", "check the outline is closed and not self-intersecting")
+        if abs(sh.Volume - area * t) > 0.001 * area * t or abs(sh.BoundBox.ZLength - t) > 0.5:
+            _fail("slab size is off: volume %.3f m3, expected %.3f m3" % (sh.Volume / 1e9, area * t / 1e9))
+    return {"id": lbl, "summary": "Slab %.2f m2, %s thick, from %s to %s" % (area / 1e6, fl(t), fl(zb), fl(zb + t)),
+            "area": "%.2f m2" % (area / 1e6)}
+
+
+def _inradius(wire):
+    face = Part.Face(wire)
+    lo, hi = 0.0, min(face.BoundBox.XLength, face.BoundBox.YLength) / 2 + 1.0
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        try:
+            ok = face.makeOffset2D(-mid, join=2).Area > 1e-6
+        except Exception:
+            ok = False
+        lo, hi = (mid, hi) if ok else (lo, mid)
+    return lo
+
+
+@tool("roof", "Roof rising to the ridge from an outline or reference (pitch, thickness, overhang)")
+def roof(outline=None, ref=None, pitch="30deg", thickness="200mm", overhang="0", level=None, elevation=None, name=None):
+    d = _doc()
+    a = units.angle(pitch)
+    t, ov = units.length(thickness), units.length(overhang)
+    if not 0 < a < 90:
+        _fail("pitch must be between 0 and 90 degrees")
+    if t <= 0 or ov < 0:
+        _fail("thickness must be above 0 and overhang cannot be negative")
+    lv, lz, lh = _level(level)
+    pts, rz = _footprint(outline, ref)
+    if elevation is not None:
+        z = units.length(elevation)
+    elif rz is not None:
+        z = rz
+    elif lz is not None:
+        z = lz + lh
+    else:
+        z = pts[0].z
+    with _guard(d):
+        wire = Draft.makeWire(_flat(pts, z), closed=True, face=False)
+        d.recompute()
+        run = _inradius(wire.Shape)
+        if run < 1.0:
+            _fail("outline is too narrow for a roof")
+        r = Arch.makeRoof(wire)
+        n = len(r.Angles)
+        r.Angles, r.Runs, r.Thickness, r.Overhang = [a] * n, [run] * n, [t] * n, [ov] * n
+        lbl = _label(r, name, "Roof")
+        wire.Label = lbl + " outline"
+        _join_level(lv, r)
+        d.recompute()
+        sh = r.Shape
+        if sh.isNull() or not sh.isValid() or not sh.Solids:
+            _fail("roof shape is invalid", "use a simple closed outline")
+        rise = run * math.tan(math.radians(a))
+        topz = z + rise + t / math.cos(math.radians(a))
+        if abs(sh.BoundBox.ZMax - topz) > 1.0:
+            _fail("roof top is %s, expected %s" % (fl(sh.BoundBox.ZMax), fl(topz)))
+    return {"id": lbl, "summary": "Roof %s pitch, %s thick, ridge %s above eave, top at %s, overhang %s" % (
+        units.fmt_angle(a), fl(t), fl(rise), fl(topz), fl(ov)), "ridge_rise": fl(rise), "top_z": fl(topz)}
+
+
+@tool("room", "Room (Arch Space) from a polygon or a closed wall/outline reference; reports area")
+def room(name, polygon=None, ref=None, level=None, height=None):
+    d = _doc()
+    lv, lz, lh = _level(level)
+    h = units.length(height) if height is not None else (lh or 2500.0)
+    if polygon is not None:
+        pts = _ccw(_points(polygon))
+        z = lz if lz is not None else pts[0].z
+    elif ref is not None:
+        o = _obj(ref)
+        if Draft.getType(o) == "Wall":
+            f = _top_face(o)
+            inner = [w for w in f.Wires if not w.isSame(f.OuterWire)]
+            if not inner:
+                _fail("%s does not enclose an area" % o.Label, "walls must form a closed ring")
+            pts = _ccw(_ordered_pts(max(inner, key=lambda w: Part.Face(w).Area)))
+            z = o.Shape.BoundBox.ZMin
+        else:
+            pts, z = _footprint(None, ref)
+    else:
+        _fail("give polygon=[points] or ref=<wall or outline>")
+    if len(pts) < 3:
+        _fail("a room needs 3+ points")
+    with _guard(d):
+        wf = Draft.makeWire(_flat(pts, z), closed=True, face=True)
+        ex = d.addObject("Part::Extrusion", "RoomVolume")
+        ex.Base, ex.DirMode, ex.Dir, ex.LengthFwd, ex.Solid = wf, "Custom", Vector(0, 0, 1), h, True
+        sp = Arch.makeSpace(ex)
+        lbl = _label(sp, name, "Room")
+        wf.Label, ex.Label = lbl + " outline", lbl + " volume"
+        _join_level(lv, sp)
+        d.recompute()
+        area = _area_of(pts)
+        got = float(sp.Area.getValueAs("mm^2")) if hasattr(sp.Area, "getValueAs") else float(sp.Area)
+        if sp.Shape.isNull() or abs(got - area) > 0.001 * area:
+            _fail("room area %.2f m2 differs from outline %.2f m2" % (got / 1e6, area / 1e6))
+    return {"id": lbl, "summary": "Room %s %.2f m2, %s high" % (lbl, area / 1e6, fl(h)), "area": "%.2f m2" % (area / 1e6)}
+
+
+# ------------------------------------------------------------------ stairs
+
+def _direction(v):
+    s = str(v).strip().lower()
+    named = {"x": 0, "+x": 0, "y": 90, "+y": 90, "-x": 180, "-y": 270}
+    if s in named:
+        return math.radians(named[s])
+    if "," in s:
+        p = units.point(s)
+        if math.hypot(p.x, p.y) < 1e-9:
+            _fail("direction vector is zero")
+        return math.atan2(p.y, p.x)
+    return math.radians(units.angle(s))
+
+
+@tool("stairs", "Straight stairs from a start point toward a direction (+x, -y, 45deg or 'dx,dy')")
+def stairs(start, direction="+x", width="1m", height="3m", steps=None, tread="280mm", level=None, name=None):
+    d = _doc()
+    lv, lz, lh = _level(level)
+    p = units.point(start)
+    if lz is not None:
+        p.z = lz
+    w, h, tr = units.length(width), units.length(height), units.length(tread)
+    n = int(steps) if steps is not None else max(2, math.ceil(h / 180.0))
+    if min(w, h, tr) <= 0 or n < 2:
+        _fail("width, height, tread must be above 0 and steps at least 2")
+    ang = _direction(direction)
+    length = (n - 1) * tr
+    riser = h / n
+    with _guard(d):
+        st = Arch.makeStairs(length=length, width=w, height=h, steps=n)
+        lbl = _label(st, name, "Stairs")
+        rot = FreeCAD.Rotation(Vector(0, 0, 1), math.degrees(ang))
+        st.Placement = FreeCAD.Placement(p + rot.multVec(Vector(0, w / 2.0, 0)), rot)
+        _join_level(lv, st)
+        d.recompute()
+        sh = st.Shape
+        if sh.isNull() or not sh.isValid() or not sh.Solids:
+            _fail("stairs shape is invalid")
+        dv = Vector(math.cos(ang), math.sin(ang), 0)
+        al = [(v.Point - p).dot(dv) for v in sh.Vertexes]
+        if abs(max(al) - length) > 1.0 or abs(min(al)) > 1.0:
+            _fail("stairs run %s, expected %s" % (fl(max(al) - min(al)), fl(length)))
+        if abs(sh.BoundBox.ZMax - p.z - (h - riser)) > 1.0:
+            _fail("stairs top is %s, expected %s" % (fl(sh.BoundBox.ZMax - p.z), fl(h - riser)))
+    return {"id": lbl, "summary": "Stairs %d risers of %s, run %s, %s wide, rises %s" % (
+        n, fl(riser), fl(length), fl(w), fl(h)), "run": fl(length), "riser": fl(riser)}

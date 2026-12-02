@@ -1,0 +1,152 @@
+"""Localhost JSON-RPC server (newline-delimited JSON); tools run on the Qt main thread, one at a time."""
+import collections
+import importlib
+import json
+import pkgutil
+import time
+import traceback
+
+import FreeCAD
+
+from . import registry, replay
+
+PARAM = "User parameter:BaseApp/Preferences/Mod/AIBridge"
+DEFAULT_PORT = 47800
+_NO_RECORD = ("tools", "help", "ping")
+_server = None
+
+
+def log(msg):
+    FreeCAD.Console.PrintLog("AIBridge: %s\n" % msg)
+
+
+def load_tools():
+    """Import every module in aibridge.tools so tools self-register; one bad module never blocks the rest."""
+    from . import tools
+    loaded, failed = [], {}
+    for m in pkgutil.iter_modules(tools.__path__):
+        try:
+            importlib.import_module("%s.%s" % (tools.__name__, m.name))
+            loaded.append(m.name)
+        except Exception:
+            failed[m.name] = traceback.format_exc()
+            log("tool module %s failed:\n%s" % (m.name, failed[m.name]))
+    return loaded, failed
+
+
+def dispatch(req):
+    """Run one request dict, return the response dict. Pure Python so tests can call it directly."""
+    rid = req.get("id") if isinstance(req, dict) else None
+    if not isinstance(req, dict) or "tool" not in req:
+        return {"id": rid, "result": {"ok": False, "error": "request must be {\"id\",\"tool\",\"args\"}"}}
+    name, args = req["tool"], req.get("args") or {}
+    if not isinstance(args, dict):
+        return {"id": rid, "result": {"ok": False, "error": "args must be an object"}}
+    if name == "ping":
+        return {"id": rid, "result": {"ok": True, "summary": "pong", "version": ".".join(FreeCAD.Version()[:3]),
+                                      "doc": FreeCAD.ActiveDocument.Name if FreeCAD.ActiveDocument else None}}
+    if name == "tools":
+        return {"id": rid, "result": {"ok": True, "tools": registry.listing()}}
+    if name == "help":
+        t = registry.listing().get(args.get("tool"))
+        res = {"ok": True, "tool": args.get("tool"), **t} if t else {"ok": False, "error": "unknown tool %r" % args.get("tool")}
+        return {"id": rid, "result": res}
+    if name not in registry.TOOLS:
+        return {"id": rid, "result": {"ok": False, "error": "unknown tool %r" % name, "hint": "use 'tools' to list"}}
+    spec = registry.TOOLS[name]
+    bad = [k for k in args if k not in spec["args"]]
+    miss = [k for k in spec["required"] if k not in args]
+    if bad or miss:
+        res = {"ok": False, "error": "bad args: unknown %s, missing %s" % (bad, miss),
+               "hint": "args: " + ", ".join(spec["args"])}
+    else:
+        d0 = FreeCAD.ActiveDocument
+        before = replay.undo_before(d0)
+        t0 = time.time()
+        try:
+            res = registry.call(name, args)
+        except Exception as e:
+            res = {"ok": False, "error": "%s: %s" % (type(e).__name__, e), "ms": int((time.time() - t0) * 1000)}
+        if not name.startswith("replay_"):
+            d1 = FreeCAD.ActiveDocument
+            replay.record(name, args, res, spec["mutates"], before if d1 is d0 else 0, d1)
+    return {"id": rid, "result": res}
+
+
+def handle_line(line):
+    try:
+        req = json.loads(line)
+    except ValueError as e:
+        return {"id": None, "result": {"ok": False, "error": "bad JSON: %s" % e}}
+    try:
+        return dispatch(req)
+    except Exception as e:
+        log(traceback.format_exc())
+        return {"id": req.get("id") if isinstance(req, dict) else None,
+                "result": {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}}
+
+
+class Server:
+    def __init__(self, port):
+        from PySide import QtCore, QtNetwork
+        self.srv = QtNetwork.QTcpServer()
+        self.port = port
+        self.bufs = {}
+        self.pending = collections.deque()
+        self.busy = False
+        ok = self.srv.listen(QtNetwork.QHostAddress(QtNetwork.QHostAddress.LocalHost), port)
+        if not ok:
+            raise RuntimeError("cannot listen on 127.0.0.1:%d: %s" % (port, self.srv.errorString()))
+        self.srv.newConnection.connect(self._accept)
+
+    def _accept(self):
+        while self.srv.hasPendingConnections():
+            s = self.srv.nextPendingConnection()
+            self.bufs[s] = b""
+            s.readyRead.connect(lambda s=s: self._read(s))
+            s.disconnected.connect(lambda s=s: self.bufs.pop(s, None))
+
+    def _read(self, s):
+        self.bufs[s] = self.bufs.get(s, b"") + bytes(s.readAll())
+        *lines, self.bufs[s] = self.bufs[s].split(b"\n")
+        for ln in lines:
+            if ln.strip():
+                self.pending.append((s, ln))
+        self._drain()
+
+    def _drain(self):
+        if self.busy:
+            return
+        self.busy = True
+        try:
+            while self.pending:
+                s, ln = self.pending.popleft()
+                out = json.dumps(handle_line(ln.decode("utf-8", "replace")), default=str).encode() + b"\n"
+                if s in self.bufs:
+                    s.write(out)
+                    s.flush()
+        finally:
+            self.busy = False
+
+    def stop(self):
+        self.srv.close()
+
+
+def start(port=None):
+    global _server
+    if _server is not None:
+        return _server
+    from . import replay as _r  # noqa: F401
+    p = FreeCAD.ParamGet(PARAM)
+    port = port or p.GetInt("Port", DEFAULT_PORT)
+    doc_p = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document")
+    if doc_p.GetInt("UndoRedoSize", 20) < 500:
+        doc_p.SetInt("UndoRedoSize", 500)
+    loaded, failed = load_tools()
+    try:
+        _server = Server(port)
+    except Exception as e:
+        log("server start failed: %s" % e)
+        return None
+    log("listening on 127.0.0.1:%d tools=%s failed=%s" % (port, loaded, list(failed)))
+    return _server
