@@ -6,7 +6,7 @@ SEGMENT = ("wall segment index from 0, in the order the wall's points were given
 
 DOCS = {
     "wall": {"points": POINTS, "thickness": "default 200 mm (6in when you work in feet)",
-             "height": "default: the level height, else 3 m", "align": "left/center/right of the drawn line",
+             "height": "default: the level height, else 3 m (8' in a feet-inch model)", "align": "left/center/right of the drawn line",
              "closed": "true joins the last point to the first", "example": "wall points=\"0,0; 20ft,0; 20ft,12ft\" height=9ft"},
     "walls_from_rect": {"totals": "the summary's total is the drawn rectangle's perimeter; state reports the centreline",
                         "origin": "corner the rectangle starts from (its lower-left)",
@@ -16,12 +16,12 @@ DOCS = {
              "offset": "distance from the segment's start to the opening's START edge (not its centre)",
              "at": "'x,y' point: the opening CENTRE is placed there, on the nearest segment. Give at OR offset: "
                    "if both are given, offset wins and at only picks the segment",
-             "width": "default 900 mm", "height": "default 2100 mm", "sill": "height of the bottom above the wall base",
+             "width": "default 900 mm (3' in a feet-inch model)", "height": "default 2100 mm (6'8\")", "sill": "height of the bottom above the wall base",
              "example": "door wall=Wall at=15ft,0 width=3ft height=6ft8in"},
     "window": {"wall": "wall label", "segment": SEGMENT,
                "offset": "distance from the segment's start to the opening's START edge",
                "at": "'x,y' point for the opening CENTRE; give at OR offset (offset wins if both)",
-               "sill": "default 900 mm above the wall base", "example": "window wall=Wall at=6ft,0 width=3ft height=4ft sill=3ft"},
+               "sill": "default 900 mm above the wall base (3' in a feet-inch model); width 1200 mm / 3', height 1200 mm / 4'", "example": "window wall=Wall at=6ft,0 width=3ft height=4ft sill=3ft"},
     "slab": {"ref": "wall/room/outline label: the slab covers its footprint", "outline": POINTS,
              "top": "true (default): the slab's TOP is at the level/elevation, so it hangs below the floor line",
              "elevation": "z of the top (or bottom when top=false); default the level, else 0",

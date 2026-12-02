@@ -181,7 +181,7 @@ def wall(points, thickness=None, height=None, align="center", closed=False, leve
     thickness = thickness or units.default("200mm", "6in")
     pts = _points(points)
     lv, elev, lh = _level(level)
-    h = units.length(height) if height is not None else (lh or 3000.0)
+    h = units.length(height) if height is not None else (lh or units.length(units.default("3000mm", "8ft")))
     return _make_wall(pts, thickness, h, align, units.boolean(closed, "closed"), lv, elev, name)
 
 
@@ -200,7 +200,7 @@ def walls_from_rect(width, depth, origin="0,0", thickness=None, height=None, ali
               "bare numbers are mm; give units, e.g. width='10m'")
     pts = [o, o + Vector(w, 0, 0), o + Vector(w, dp, 0), o + Vector(0, dp, 0)]
     lv, elev, lh = _level(level)
-    h = units.length(height) if height is not None else (lh or 3000.0)
+    h = units.length(height) if height is not None else (lh or units.length(units.default("3000mm", "8ft")))
     return _make_wall(pts, thickness, h, a, True, lv, elev, name)
 
 
@@ -367,8 +367,8 @@ def _opening(kind, wall_ref, offset, width, height, sill, segment, at, preset, n
                 drop / 1e9, w * h * thick / 1e9), "check the offset lies on the wall segment")
         if not wl.Shape.isValid():
             _fail("wall shape became invalid after cutting")
-    return {"id": lbl, "wall": wl.Label, "summary": "%s %s x %s, sill %s, on %s segment %d at %s; wall lost %.3f m3" % (
-        DEFAULTS[kind][1], fl(w), fl(h), fl(s), wl.Label, segment, fl(off), drop / 1e9),
+    return {"id": lbl, "wall": wl.Label, "summary": "%s %s x %s, sill %s, on %s segment %d at %s; wall lost %s" % (
+        DEFAULTS[kind][1], fl(w), fl(h), fl(s), wl.Label, segment, fl(off), units.fmt_volume(drop)),
         "segment": segment, "offset": fl(off)}
 
 
@@ -380,14 +380,19 @@ def _plan_dist(seg, pt):
 
 
 @tool("door", "Door in a wall: offset from segment start (or at='x,y'), width, height, sill, preset")
-def door(wall, offset=None, width="900mm", height="2100mm", sill="0", segment=None, at=None,
+def door(wall, offset=None, width=None, height=None, sill="0", segment=None, at=None,
          preset="Simple door", name=None):
+    width = width or units.default("900mm", "3ft")
+    height = height or units.default("2100mm", "6ft 8in")
     return _opening("door", wall, offset, width, height, sill, segment, at, preset, name)
 
 
 @tool("window", "Window in a wall: offset from segment start (or at='x,y'), width, height, sill, preset")
-def window(wall, offset=None, width="1200mm", height="1200mm", sill="900mm", segment=None, at=None,
+def window(wall, offset=None, width=None, height=None, sill=None, segment=None, at=None,
            preset="Open 2-pane", name=None):
+    width = width or units.default("1200mm", "3ft")
+    height = height or units.default("1200mm", "4ft")
+    sill = sill if sill is not None else units.default("900mm", "3ft")
     return _opening("window", wall, offset, width, height, sill, segment, at, preset, name)
 
 
@@ -620,7 +625,7 @@ def stairs(start, direction="+x", width="1m", height=None, steps=None, tread="28
     if lz is not None:
         p.z = lz
     w, tr = units.length(width), units.length(tread)
-    h = units.length(height) if height is not None else (lh or 3000.0)
+    h = units.length(height) if height is not None else (lh or units.length(units.default("3000mm", "8ft")))
     n = int(steps) if steps is not None else max(2, math.ceil(h / 180.0))
     if min(w, h, tr) <= 0 or n < 2:
         _fail("width, height, tread must be above 0 and steps at least 2")
