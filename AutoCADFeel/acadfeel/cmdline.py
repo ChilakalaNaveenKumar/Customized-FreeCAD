@@ -203,6 +203,9 @@ class CommandLine(QtWidgets.QDockWidget):
         # Enter while the popup is open must run what was typed (or the picked item) — never wait for a 2nd Enter
         pick = typed if typed.upper() in aliases.ALIASES else (al[0] if al else name)
 
+        import time
+        if time.time() - getattr(self, "_popup_enter_at", 0.0) < 1.0:
+            return  # Enter on the popup already ran it (keyboard path); a mouse pick runs it here
         def go():
             self.comp.popup().hide()
             self.edit.setText(pick)
@@ -301,6 +304,8 @@ class CommandLine(QtWidgets.QDockWidget):
                 self._nav = False
                 self.comp.popup().hide()
                 self.edit.setText(text)
+                import time
+                self._popup_enter_at = time.time()
                 QtCore.QTimer.singleShot(0, self._enter)  # run after this key event, not inside it
                 return True
         if (ev.type() == QtCore.QEvent.KeyPress and ev.key() == QtCore.Qt.Key_Escape and obj is not self.edit
