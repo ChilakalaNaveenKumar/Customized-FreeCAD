@@ -18,12 +18,28 @@ class Controller:
         self.pending = None
         self.suggest = []
         self.history = []
+        self.chain = None  # LINE / WALL: {"feature", "pt"} so each new segment starts where the last ended
+
+    def end_chain(self):
+        if self.chain:
+            runner.set_continue(self.chain["feature"], False)
+        self.chain = None
+
+    def _track_point(self, t):
+        p = coords.parse(t)
+        if not self.chain or p is None or len(p[1]) < 2:
+            return
+        rel, v = p
+        base = self.chain["pt"] or (0.0, 0.0)
+        self.chain["pt"] = (base[0] + v[0], base[1] + v[1]) if rel else (v[0], v[1])
+        self.chain["fed"] = False
 
     def submit(self, text):
         t = (text or "").strip()
         if not t:
             if prompts.active():
                 self.say("*Finish*")
+                self.end_chain()  # Enter ends LINE/WALL, as in AutoCAD
                 return "finish" if prompts.finish() else None
             return self._repeat()
         self.history.append(t)
@@ -47,6 +63,16 @@ class Controller:
             name = self.suggest[int(t) - 1][0]
             self.suggest = []
             return self._run(name, "cmd", t, remember=False)
+        bar = getattr(Gui, "draftToolBar", None)
+        tv = getattr(bar, "textValue", None)
+        try:
+            text_wanted = tv is not None and tv.isVisible() and getattr(bar, "sourceCmd", None)
+        except RuntimeError:  # Draft rebuilt its panel; the old text box is gone
+            text_wanted = False
+        if text_wanted:
+            tv.setPlainText(t)  # TEXT waits for its words: the typed line is the text
+            bar.sendText()
+            return "text"
         opt = prompts.run_option(t)
         if opt:
             self.say("Option: " + t)
@@ -60,6 +86,8 @@ class Controller:
             return None
         if done:
             self.say("Input: " + done)
+            if done.startswith("point"):
+                self._track_point(t)
             return done
         parts = t.upper().split()
         key = parts[0]
@@ -71,6 +99,9 @@ class Controller:
         if len(parts) == 1 and len(key) == 2 and key[0] == "Z" and key[1] in aliases.ZOOM_OPTIONS:
             runner.zoom(key[1])
             return "zoom"
+        if not prompts.active() and (coords.looks_numeric(t) or t.startswith("@")):
+            self.say("No command is waiting for a point. Start one first (L, PL, REC, WA ...), then type %s." % t)
+            return None
         names = {e[0] for e in catalog.entries()}
         if t in names:
             return self._run(t, "cmd", t, remember=True)
@@ -79,16 +110,36 @@ class Controller:
     def _run(self, target, kind, key, label="", remember=True):
         if kind == "fn":
             return self._fn(target, key, remember)
+        self.end_chain()
+        if target == "Arch_Wall" and not _wall_bases(Gui.Selection.getSelection()):
+            Gui.Selection.clearSelection()  # dimensions/texts selected: draw a new wall instead of a 0 mm one
         try:
             runner.cancel_active(clear_selection=False)
             runner.run_command(target, copy=True if kind == "copy" else (False if target in COPY_AWARE else None))
         except KeyError:
             self.say("Command %s is not available in this FreeCAD." % target)
             return None
+        if target in CHAIN:
+            self.chain = {"feature": CHAIN[target], "pt": None, "fed": False}
+            runner.set_continue(CHAIN[target], True)
         if remember:
             self.last = key
         self.say("%s  ->  %s" % (label or key, target))
         return target
+
+    def feed_chain(self, cur):
+        """A chained LINE/WALL restarted and asks for its first point: give it the last end point."""
+        c = self.chain
+        if not c or c["pt"] is None or c.get("fed") or cur is None:
+            return False
+        text = (cur.get("text") or "").lower()
+        if "first point" not in text and "start point" not in text:
+            return False
+        c["fed"] = True
+        done = coords.send("%r,%r" % c["pt"])
+        if done:
+            self.say("  (continues from %.0f,%.0f mm)" % c["pt"])
+        return bool(done)
 
     def _fn(self, target, key, remember):
         if remember:
@@ -117,7 +168,19 @@ class Controller:
         return None
 
 
+def _wall_bases(sel):
+    """Selected objects a wall can be built on (lines, sketches, faces, solids); annotations don't count."""
+    ok = []
+    for o in sel:
+        shape = getattr(o, "Shape", None)
+        if shape is not None and not shape.isNull() and (shape.Edges or shape.Faces) and "Dimension" not in o.TypeId \
+                and not o.Name.startswith(("Dimension", "Text", "Label")):
+            ok.append(o)
+    return ok
+
+
 COPY_AWARE = {"Draft_Move", "Draft_Rotate", "Draft_Scale", "Draft_Mirror"}
+CHAIN = {"Draft_Line": "Line", "Arch_Wall": "Wall"}  # command -> Draft ContinueMode feature name
 
 
 def _in_tasks(w):
@@ -232,6 +295,14 @@ class CommandLine(QtWidgets.QDockWidget):
             hint = prompts.keys_hint(cur)
             if hint:
                 self.say("  " + hint)
+            QtCore.QTimer.singleShot(0, lambda c=cur: self.ctrl.feed_chain(c))
+        elif self.ctrl.chain and not prompts.active():
+            QtCore.QTimer.singleShot(400, self._chain_gone)
+
+    def _chain_gone(self):
+        # the chained command ended some other way (closed, finished from the panel): stop continuing it
+        if self.ctrl.chain and not prompts.active():
+            self.ctrl.end_chain()
 
     def say(self, text):
         self.log.appendPlainText(text)
@@ -313,6 +384,8 @@ class CommandLine(QtWidgets.QDockWidget):
             return True
         if ev.type() in (QtCore.QEvent.KeyPress, QtCore.QEvent.ShortcutOverride) and obj is not self.edit and self._type_anywhere(obj, ev):
             return True
+        if obj is self.edit and ev.type() == QtCore.QEvent.KeyPress and self._app_shortcut(ev):
+            return True
         if obj is self.edit and ev.type() == QtCore.QEvent.KeyPress:
             k, txt = ev.key(), self.edit.text()
             if k == QtCore.Qt.Key_Space and (not txt.strip() or self._is_alias(txt)):
@@ -320,6 +393,7 @@ class CommandLine(QtWidgets.QDockWidget):
                 return True
             if k == QtCore.Qt.Key_Escape:
                 self.edit.clear()
+                self.ctrl.end_chain()
                 self.ctrl.pending = None
                 pan.set_on(False)
                 runner.cancel_active()
@@ -329,6 +403,21 @@ class CommandLine(QtWidgets.QDockWidget):
                 self._history(-1 if k == QtCore.Qt.Key_Up else 1)
                 return True
         return super().eventFilter(obj, ev)
+
+    def _app_shortcut(self, ev):
+        """The command line lives in its own window, so the main window's Cmd+N/S/O/Z shortcuts never fire
+        while it has focus: run the matching main-window action ourselves. Text-editing chords stay here."""
+        mods = ev.modifiers() & (QtCore.Qt.ControlModifier | QtCore.Qt.MetaModifier | QtCore.Qt.AltModifier)
+        if not mods or ev.key() in (QtCore.Qt.Key_A, QtCore.Qt.Key_C, QtCore.Qt.Key_V, QtCore.Qt.Key_X,
+                                    QtCore.Qt.Key_Left, QtCore.Qt.Key_Right, QtCore.Qt.Key_Backspace):
+            return False
+        seq = QtGui.QKeySequence(ev.keyCombination())
+        mw = Gui.getMainWindow()
+        for a in mw.findChildren(QtGui.QAction):
+            if a.isEnabled() and any(s.matches(seq) == QtGui.QKeySequence.ExactMatch for s in a.shortcuts()):
+                QtCore.QTimer.singleShot(0, a.trigger)
+                return True
+        return False
 
     def _esc_anywhere(self, obj):
         # AutoCAD: Esc cancels the running command wherever the focus is (tree, panels, ribbon)
@@ -341,6 +430,7 @@ class CommandLine(QtWidgets.QDockWidget):
         if prompts.active() is None:
             return False
         from .ribbon import finish
+        self.ctrl.end_chain()
         finish.cancel(self.window())
         self.say("*Cancel*")
         return True

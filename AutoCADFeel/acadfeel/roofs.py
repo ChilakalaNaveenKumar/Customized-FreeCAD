@@ -51,6 +51,18 @@ def eave_overhang(obj, wire):
     return min(max(widths), MAX_OVERHANG) if widths else 0.0
 
 
+def wall_top_lift(obj, wire):
+    """A roof drawn on a floor outline belongs on the walls standing on it: height to raise it by (0 = leave)."""
+    bb = wire.BoundBox
+    tops = [o.Shape.BoundBox.ZMax for o in obj.Document.Objects
+            if getattr(getattr(o, "Proxy", None), "Type", "") == "Wall" and hasattr(o, "Shape") and not o.Shape.isNull()
+            and o.Shape.BoundBox.XMax > bb.XMin and o.Shape.BoundBox.XMin < bb.XMax
+            and o.Shape.BoundBox.YMax > bb.YMin and o.Shape.BoundBox.YMin < bb.YMax
+            and o.Shape.BoundBox.ZMin <= bb.ZMin + 1]
+    top = max(tops) if tops else None
+    return top - bb.ZMin if top is not None and top > bb.ZMin + 1 else 0.0
+
+
 def apply_defaults(obj):
     wire = _base_wire(obj)
     if wire is None or not _is_factory(obj):
@@ -65,6 +77,11 @@ def apply_defaults(obj):
     obj.Runs = [run] * n
     obj.Thickness = [THICKNESS] * n
     obj.Overhang = [eave_overhang(obj, wire)] * n
+    lift = wall_top_lift(obj, wire)
+    if lift:
+        p = obj.Placement
+        p.Base.z += lift
+        obj.Placement = p
     return True
 
 

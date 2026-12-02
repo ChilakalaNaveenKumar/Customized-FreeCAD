@@ -57,7 +57,31 @@ def active_draft_command():
     return getattr(FreeCAD, "activeDraftCommand", None)
 
 
+def set_continue(feature, on):
+    """Draft/BIM restart a command after it finishes while ContinueMode is set (per feature name)."""
+    try:
+        from draftutils import params
+        params.set_param(feature, bool(on), "Mod/Draft/ContinueMode")
+    except Exception:
+        pass
+    bar = getattr(Gui, "draftToolBar", None)
+    if bar is not None:
+        bar.continueMode = bool(on)
+
+
 def cancel_active(clear_selection=True):
+    bar = getattr(Gui, "draftToolBar", None)
+    if bar is not None:
+        bar.continueMode = False  # Esc must not restart a continuing LINE/WALL
+        if getattr(bar, "sourceCmd", None) or getattr(bar, "cancel", None) or getattr(bar, "pointcallback", None):
+            try:
+                bar.escape()  # also runs the Snapper's cancel: BIM Wall's point picker ends here
+            except Exception:
+                pass
+        try:
+            Gui.Snapper.off()
+        except Exception:
+            pass
     cmd = active_draft_command()
     if cmd is not None:
         try:

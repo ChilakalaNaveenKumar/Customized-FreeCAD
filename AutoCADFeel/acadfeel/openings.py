@@ -21,18 +21,26 @@ class OpeningError(Exception):
 
 
 def parse_mm(text):
-    """'900' -> 900.0 (mm); '1.2m', '90cm', "3'" go through FreeCAD units."""
-    t = str(text).strip().replace(",", ".")
+    """'900' -> 900.0 (mm); '1.2m', '90cm', '3 metres', "3'", "3'6\\"", '10in' parsed here (never by FreeCAD.Units)."""
+    import re
+    t = str(text).strip().replace(",", ".").lower()
     if not t:
         raise OpeningError("empty value")
     try:
         return float(t)
     except ValueError:
         pass
-    try:
-        return float(FreeCAD.Units.Quantity(t).getValueAs("mm"))
-    except Exception:
-        raise OpeningError("cannot read '%s' (use mm, or 1.2m)" % text)
+    num = r"-?(?:\d+(?:\.\d*)?|\.\d+)"
+    m = re.match(r"""^(%s)\s*(?:'|ft|feet|foot)\s*-?\s*(?:(%s)\s*(?:"|''|in|inch|inches)?)?$""" % (num, num[2:]), t)
+    if m:
+        v = abs(float(m.group(1))) * 304.8 + float(m.group(2) or 0) * 25.4
+        return -v if t.startswith("-") else v
+    mm = {"mm": 1.0, "cm": 10.0, "m": 1000.0, "metre": 1000.0, "metres": 1000.0, "meter": 1000.0, "meters": 1000.0,
+          "in": 25.4, "inch": 25.4, "inches": 25.4, '"': 25.4, "yd": 914.4, "yard": 914.4, "yards": 914.4}
+    m = re.match(r"""^(%s)\s*([a-z]+|")$""" % num, t)
+    if m and m.group(2) in mm:
+        return float(m.group(1)) * mm[m.group(2)]
+    raise OpeningError("cannot read '%s' (use mm, 1.2m, 3 metres, 3'6\", 10in)" % text)
 
 
 def is_wall(obj):

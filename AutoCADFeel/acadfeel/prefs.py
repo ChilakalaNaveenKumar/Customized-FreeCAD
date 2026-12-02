@@ -15,6 +15,10 @@ PRESET = [
     ("Mod/Draft", "snapRange", "Int", 12),
     ("Mod/Draft", "maxSnapEdges", "Int", 0),
     ("Mod/Draft", "MakeFaceMode", "Bool", False),  # AutoCAD polylines are outlines, not filled faces
+    # dark 3D view: black dimension text was invisible; 1:50 annotation scale makes 3.5 mm text readable on buildings
+    ("Mod/Draft", "DefaultTextColor", "Unsigned", 0xE6E6E6FF),
+    ("Mod/Draft", "DefaultAnnoLineColor", "Unsigned", 0xE6E6E6FF),
+    ("Mod/Draft", "DefaultAnnoScaleMultiplier", "Float", 50.0),
 ]
 # Tasks as right overlay in Auto-task mode (OverlayRight: Width, TaskShow), combo view, task watchers off, colours
 EXTRA = [

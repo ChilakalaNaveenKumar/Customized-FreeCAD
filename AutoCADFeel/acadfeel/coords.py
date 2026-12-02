@@ -24,11 +24,12 @@ def _len(s):
     m = _IN.match(s)
     if m:
         return float(m.group(1)) * 25.4
-    try:
-        q = FreeCAD.Units.Quantity(s)
-    except Exception:
-        return None
-    return float(q.getValueAs("mm")) if q.Unit == FreeCAD.Units.Length else None
+    # parse unit words here: FreeCAD.Units.Quantity segfaults on text like "3 metres"
+    mm = {"mm": 1.0, "cm": 10.0, "m": 1000.0, "metre": 1000.0, "metres": 1000.0, "meter": 1000.0, "meters": 1000.0,
+          "km": 1e6, "in": 25.4, "inch": 25.4, "inches": 25.4, "ft": 304.8, "feet": 304.8, "foot": 304.8,
+          "yd": 914.4, "yard": 914.4, "yards": 914.4}
+    m = re.match(r"^\s*(-?(?:\d+(?:\.\d*)?|\.\d+))\s*([a-z]+)\s*$", s.lower())
+    return float(m.group(1)) * mm[m.group(2)] if m and m.group(2) in mm else None
 
 
 def _split(text):
@@ -82,10 +83,15 @@ def send(text):
     if len(vals) == 1:
         v = vals[0]
         if tb.labelRadius.isVisible():
-            tb.radiusValue.setText("%g mm" % v)
+            # Draft reuses this field for radius, distance (Offset) and angles (Rotate base angle / rotation)
+            what = (tb.labelRadius.text() or "radius").rstrip(": ").strip()
+            angle = any(w in what.lower() for w in ("angle", "rotation"))
+            if angle:
+                v = float(text.strip().rstrip("°").replace("deg", "").strip())
+            tb.radiusValue.setText(("%g °" if angle else "%g mm") % v)
             tb.radius = v
             tb.validatePoint()
-            return "radius %.0f mm" % v
+            return ("%s %g deg" if angle else "%s %.0f mm") % (what.lower(), v)
         if tb.lengthValue.isVisible():
             tb.lengthValue.setText("%g mm" % v)
             tb.lengthValue.returnPressed.emit()
