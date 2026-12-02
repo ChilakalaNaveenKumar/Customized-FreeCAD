@@ -78,6 +78,10 @@ def handle_line(line):
         req = json.loads(line)
     except ValueError as e:
         return {"id": None, "result": {"ok": False, "error": "bad JSON: %s" % e}}
+    from . import replay
+    if replay.BUSY[0] and isinstance(req, dict) and req.get("tool") not in ("ping", "tools", "help"):
+        return {"id": req.get("id"), "result": {"ok": False, "error": "the step timeline is replaying right now",
+                                                "hint": "try again in a few seconds"}}
     try:
         return dispatch(req)
     except Exception as e:

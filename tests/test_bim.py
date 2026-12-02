@@ -53,7 +53,7 @@ r = call("wall", points="0,0;3m,4m", thickness="200mm", height="3m", name="Diag"
 w = G(d, "Diag")
 check("wall diagonal 5 m", r["ok"] and r["total"] == "5.00 m" and near(w.Shape.Volume, 5000 * 200 * 3000, 1e3), r.get("summary"))
 r = call("wall", points=["0,0", "26'3\",0"], name="Imperial")
-check("wall ft-in length", r["ok"] and r["total"] == "8.00 m", r.get("total"))
+check("wall ft-in length", r["ok"] and r["total"] == "26'-3\"" and near(G(d, "Imperial").Base.Shape.Length, 8001.6), r.get("total"))  # ft-in input -> ft-in summary
 r = call("wall", points=["0,0", "0,0"])
 check("zero-length wall rejected", not r["ok"], r.get("error"))
 r = call("wall", points=["0,0", "1m,0"], thickness="30deg")

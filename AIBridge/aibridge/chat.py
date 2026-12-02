@@ -43,7 +43,13 @@ class Chat(QtWidgets.QWidget):
         self.mode = "cli"
         self.out_pos = os.path.getsize(OUTBOX) if os.path.exists(OUTBOX) else 0
         self.waiting = False
-        self.seen_steps = None
+        self.seen_steps = {}   # replay folder -> step keys already echoed into the chat
+        self.play_doc = None
+        self.sent_at = 0
+        self.logs = {}         # document name -> chat html, so each model keeps its own conversation
+        self.log_doc = None
+        self.out_rest = ""
+        self.busy = False  # a goto/re-apply is running; thumbnails pump events, so timers and clicks can re-enter
         lay = QtWidgets.QVBoxLayout(self)
         lay.setContentsMargins(6, 6, 6, 6)
 
@@ -75,6 +81,9 @@ class Chat(QtWidgets.QWidget):
         self.slider = QtWidgets.QSlider(QtCore.Qt.Horizontal)
         self.slider.setPageStep(1)
         self.slider.sliderReleased.connect(lambda: self.goto(self.slider.value()))
+        self.slide_timer = QtCore.QTimer(self, singleShot=True, interval=250,
+                                         timeout=lambda: self.goto(self.slider.value()))
+        self.slider.valueChanged.connect(lambda _v: None if self.slider.isSliderDown() else self.slide_timer.start())
         ctl = QtWidgets.QHBoxLayout()
         self.b_first = QtWidgets.QPushButton("|<", clicked=lambda: self.goto(0))
         self.b_prev = QtWidgets.QPushButton("<", clicked=lambda: self.goto(self.slider.value() - 1))
@@ -82,19 +91,27 @@ class Chat(QtWidgets.QWidget):
         self.b_next = QtWidgets.QPushButton(">", clicked=lambda: self.goto(self.slider.value() + 1))
         self.b_last = QtWidgets.QPushButton(">|", clicked=lambda: self.goto(self.slider.maximum()))
         for b in (self.b_first, self.b_prev, self.b_play, self.b_next, self.b_last):
-            b.setMinimumWidth(40)
             ctl.addWidget(b)
         self.b_apply = QtWidgets.QPushButton("", clicked=self.apply_later)
         for w in (self.slider, self.b_first, self.b_prev, self.b_play, self.b_next, self.b_last, self.b_apply,
                   self.send_btn, self.stop_btn, self.new_btn):
             w.installEventFilter(self)
         self.b_apply.hide()
+        # long texts must not set the dock's minimum width, or the user can't drag it narrower
+        for w in (self.step_label, self.b_apply, self.status):
+            w.setSizePolicy(QtWidgets.QSizePolicy.Ignored, w.sizePolicy().verticalPolicy())
         bl.addWidget(self.step_label)
         bl.addWidget(self.slider)
         bl.addLayout(ctl)
         bl.addWidget(self.b_apply)
         lay.addWidget(box)
 
+        # FreeCAD.qss gives every QPushButton min-width 80px + 12px padding: eight of them locked the dock at 586 px
+        for b in self.findChildren(QtWidgets.QPushButton):
+            b.setStyleSheet("min-width: 24px; padding: 3px 6px;")
+        for b in (self.b_first, self.b_prev, self.b_play, self.b_next, self.b_last, self.b_apply):
+            b.setSizePolicy(QtWidgets.QSizePolicy.Ignored, b.sizePolicy().verticalPolicy())
+            b.setMinimumWidth(30)
         self.refresh = QtCore.QTimer(self, interval=1000, timeout=lambda: (self.refresh_steps(), self._poll_outbox()))
         self.refresh.start()
         self.say("AI", "Hi. Tell me what to build, e.g. <i>a 30 x 44 ft ranch house, 3 bedrooms</i>. "
@@ -136,6 +153,7 @@ class Chat(QtWidgets.QWidget):
     def new_chat(self):
         self.stop()
         self.session = None
+        self.mode = "cli"
         self.log.clear()
         self.say("AI", "New chat. The model stays as it is.")
 
@@ -144,6 +162,7 @@ class Chat(QtWidgets.QWidget):
         if not text or self.proc is not None:
             return
         exe = _claude()
+        self._stop_play()
         self.input.clear()
         self.say("You", _html(text))
         os.makedirs(WORKDIR, exist_ok=True)
@@ -163,7 +182,8 @@ class Chat(QtWidgets.QWidget):
         self.proc.setProcessEnvironment(env)
         self.proc.setWorkingDirectory(WORKDIR)
         self.proc.readyReadStandardOutput.connect(self._read)
-        self.proc.readyReadStandardError.connect(lambda: _log(bytes(self.proc.readAllStandardError()).decode("utf-8", "replace")))
+        self.proc.readyReadStandardError.connect(self._stderr)
+        self.proc.errorOccurred.connect(self._proc_error)
         self.not_logged_in = False
         self.proc.finished.connect(self._done)
         self.buf = b""
@@ -172,7 +192,32 @@ class Chat(QtWidgets.QWidget):
 
     def stop(self):
         if self.proc is not None:
-            self.proc.kill()
+            self.proc.terminate()  # lets claude stop its own fcad children; kill if it hangs
+            p = self.proc
+            QtCore.QTimer.singleShot(2000, lambda: p.kill() if p.state() != QtCore.QProcess.NotRunning else None)
+        elif self.waiting:
+            import time
+            with open(INBOX, "a", encoding="utf-8") as f:
+                f.write(json.dumps({"t": time.time(), "cancel": True,
+                                    "doc": self._doc().Name if self._doc() else None}) + "\n")
+            self.waiting = False
+            self.status.setText("")
+            self.stop_btn.setEnabled(False)
+            self.say("tool", "request withdrawn")
+
+    def _stderr(self):
+        if self.proc is None:
+            return
+        err = bytes(self.proc.readAllStandardError()).decode("utf-8", "replace").strip()
+        _log(err)
+        if err and "Not logged in" not in err:
+            self.say("error", _esc(err[-400:]))
+
+    def _proc_error(self, err):
+        if err == QtCore.QProcess.FailedToStart:
+            self.say("error", "could not start the claude command: %s" % _esc(self.proc.errorString() if self.proc else ""))
+            self.proc = None
+            self._busy(False)
 
     def _busy(self, on):
         self.send_btn.setEnabled(not on)
@@ -233,9 +278,10 @@ class Chat(QtWidgets.QWidget):
     # ---------------------------------------------------------------- dev connector: Claude Code session via files
     def _to_session(self, text):
         import time
-        with open(INBOX, "a") as f:
+        with open(INBOX, "a", encoding="utf-8") as f:
             f.write(json.dumps({"t": time.time(), "text": text, "doc": self._doc().Name if self._doc() else None}) + "\n")
         self.waiting = True
+        self.sent_at = time.time()
         self.status.setText("sent to Claude Code session, waiting...")
         self.stop_btn.setEnabled(True)
         self.send_btn.setEnabled(True)
@@ -247,16 +293,25 @@ class Chat(QtWidgets.QWidget):
             pass
 
     def _poll_outbox(self):
+        import time
+        if self.waiting and self.sent_at and time.time() - self.sent_at > 90:
+            self.sent_at = 0  # say it once
+            self.say("error", "No reply from a Claude Code session after 90 s. If none is watching this chat, press "
+                              "Stop and log the claude command in (run <b>claude</b> in a Terminal, type /login).")
         if not os.path.exists(OUTBOX):
             return
         size = os.path.getsize(OUTBOX)
-        if size <= self.out_pos:
+        if size < self.out_pos:
+            self.out_pos, self.out_rest = 0, ""  # file was truncated or replaced
+        if size == self.out_pos:
             return
-        with open(OUTBOX) as f:
+        with open(OUTBOX, "rb") as f:
             f.seek(self.out_pos)
-            data = f.read()
+            data = self.out_rest + f.read().decode("utf-8", "replace")
         self.out_pos = size
-        for ln in data.splitlines():
+        lines = data.split("\n")
+        self.out_rest = lines.pop()  # a half-written last line waits for the next poll
+        for ln in lines:
             try:
                 m = json.loads(ln)
             except ValueError:
@@ -272,9 +327,32 @@ class Chat(QtWidgets.QWidget):
     def _doc(self):
         return FreeCAD.ActiveDocument
 
+    def _waiting(self, d):
+        """Pending steps that re-apply will run, in order: they sit on the timeline after the last done step."""
+        from . import registry
+        return [s for s in replay.pending(d) if s["result"].get("ok") and registry.TOOLS.get(s["tool"], {}).get("mutates")]
+
+    def _swap_log(self, d):
+        name = d.Name if d else None
+        if name == self.log_doc:
+            return
+        if self.log_doc is not None:
+            self.logs[self.log_doc] = self.log.toHtml()
+        self.log_doc = name
+        if name in self.logs:
+            self.log.setHtml(self.logs[name])
+            self.log.verticalScrollBar().setValue(self.log.verticalScrollBar().maximum())
+        elif self.logs or self.log.toPlainText().strip():
+            self.log.clear()
+            self.say("AI", "This is the chat for %s." % _esc(d.Label if d else ""))
+
     def refresh_steps(self, force=False):
         d = self._doc()
-        if d is None:
+        if not self.busy:
+            self._swap_log(d)
+            if self.play_timer.isActive() and d is not self.play_doc:
+                self._stop_play()  # the document changed under Play
+        if d is None or (self.busy and not force):
             return
         p = os.path.join(replay.replay_dir(d), "steps.jsonl")
         sig = (p, os.path.getmtime(p) if os.path.exists(p) else 0,
@@ -284,47 +362,65 @@ class Chat(QtWidgets.QWidget):
         self.steps_mtime = sig
         st = replay.steps(d)
         keys = {(x["n"], x["t"], x["tool"]) for x in st}
-        if self.mode == "session" and self.seen_steps is not None:
+        seen = self.seen_steps.get(p)
+        if self.mode == "session" and seen is not None and self.waiting:
             for x in st:
-                if (x["n"], x["t"], x["tool"]) not in self.seen_steps:
+                if (x["n"], x["t"], x["tool"]) not in seen:
                     r = x["result"]
                     self.say("tool", "&#9656; %s: %s" % (x["tool"], _esc(str(r.get("summary") or r.get("error")))[:200]))
-        self.seen_steps = (self.seen_steps or set()) | keys
+        self.seen_steps[p] = (seen or set()) | keys
         last = st[-1]["n"] if st else 0
+        waiting = self._waiting(d)
+        total = last + len(waiting)
         at = replay.rewound_at(d)
+        cur = last if at is None else at
         self.slider.blockSignals(True)
-        self.slider.setMaximum(last)
-        self.slider.setValue(last if at is None else at)
+        self.slider.setMaximum(total)
+        self.slider.setValue(cur)
         self.slider.blockSignals(False)
-        self._label(st, self.slider.value())
-        from . import registry
-        n = len([s for s in replay.pending(d) if s["result"].get("ok") and registry.TOOLS.get(s["tool"], {}).get("mutates")])
-        if at is not None and at < last:
-            self.b_apply.setText("Viewing step %d of %d. Change anything here, then re-apply steps %d-%d" % (at, last, at + 1, last))
-            self.b_apply.show()
-        elif n:
-            self.b_apply.setText("Re-apply %d later step%s on top of your change" % (n, "" if n == 1 else "s"))
+        self._label(st, waiting, cur)
+        if cur < total:
+            self.b_apply.setText("Re-apply steps %d-%d" % (cur + 1, total))
+            self.b_apply.setToolTip("You are viewing step %d of %d. Change anything here, then re-apply the later "
+                                    "steps on top of it. Play or > re-applies them one at a time." % (cur, total))
             self.b_apply.show()
         else:
             self.b_apply.hide()
 
-    def _label(self, st, n):
+    def _label(self, st, waiting, n):
+        last = st[-1]["n"] if st else 0
+        total = last + len(waiting)
         s = next((x for x in st if x["n"] == n), None)
-        if not st:
+        tag = ""
+        if s is None and n > last and n - last <= len(waiting):
+            s, tag = waiting[n - last - 1], " (waiting)"
+        if not total:
             self.step_label.setText("no steps yet")
         elif s is None:
-            self.step_label.setText("Step 0 of %d: empty model" % st[-1]["n"])
+            self.step_label.setText("Step 0 of %d: empty model" % total)
         else:
             what = s["result"].get("summary") or s["result"].get("error") or ""
-            self.step_label.setText("Step %d of %d: %s - %s" % (n, st[-1]["n"], s["tool"], what[:120]))
+            self.step_label.setText("Step %d of %d%s: %s - %s" % (n, total, tag, s["tool"], what[:120]))
 
     def goto(self, n):
         d = self._doc()
-        if d is None or self.proc is not None:
+        if d is None or self.proc is not None or self.busy:
             return
+        self.busy = True
+        try:
+            self._goto(d, n)
+        finally:
+            self.busy = False
+
+    def _goto(self, d, n):
         n = max(0, min(n, self.slider.maximum()))
+        st = replay.steps(d)
+        last = st[-1]["n"] if st else 0
+        if n > last:
+            self._forward_into_waiting(d, n, last)
+            return
         r = replay.goto(d, n)
-        if not r.get("ok") and n < self.slider.maximum():
+        if not r.get("ok") and r.get("code") == "history_gone" and self._confirm_rebuild(d, n):
             # undo history is gone (file reopened): rebuild that step from the record
             from .tools import core
             self.status.setText("rebuilding steps 1-%d from the record..." % n)
@@ -333,41 +429,88 @@ class Chat(QtWidgets.QWidget):
             r = core.replay_goto(n=n, rebuild=1)
             self.status.setText("")
             if r.get("ok"):
-                self.say("AI", _esc(r["summary"]))
+                self.say("tool", _esc(r["summary"]) + ("<br>" + _esc(r["warning"]) if r.get("warning") else ""))
         if not r.get("ok"):
-            self.play_timer.stop()
-            self.b_play.setText("Play")
+            self._stop_play()
             self.say("error", _esc(r.get("error", "")) + ("<br>" + _esc(r["hint"]) if r.get("hint") else ""))
         self.refresh_steps(force=True)
+
+    def _forward_into_waiting(self, d, n, last):
+        """Moving past the last done step re-applies waiting steps up to n."""
+        from .tools import core
+        if replay.rewound_at(d) is not None:
+            replay.goto(d, last)  # redo what undo can still give back; anything else re-applies below
+        cur = replay.rewound_at(d)
+        cur = last if cur is None else cur
+        if n <= cur:  # count=0 would mean "all of them"
+            self.refresh_steps(force=True)
+            return
+        self.status.setText("re-applying steps %d-%d..." % (cur + 1, n))
+        QtWidgets.QApplication.processEvents()
+        try:
+            r = core.replay_apply(count=n - cur)
+        except Exception as e:
+            r = {"ok": False, "error": str(e)}
+        self.status.setText("")
+        self._report_apply(r)
+        if not r.get("ok", True):
+            self._stop_play()
+        self.refresh_steps(force=True)
+
+    def _confirm_rebuild(self, d, n):
+        self._stop_play()
+        m = QtWidgets.QMessageBox.question(
+            self, "Rebuild step %d" % n,
+            "This file was reopened, so undo can't go back to step %d.\n\nRebuild the model from the recorded "
+            "steps? The model is cleared and steps 1-%d are run again; later steps wait to be re-applied. "
+            "A copy of the current model is saved first." % (n, n),
+            QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.Cancel, QtWidgets.QMessageBox.Yes)
+        return m == QtWidgets.QMessageBox.Yes
+
+    def _stop_play(self):
+        self.play_timer.stop()
+        self.b_play.setText("Play")
 
     def toggle_play(self):
         if self.play_timer.isActive():
             self.play_timer.stop()
             self.b_play.setText("Play")
             return
+        if self.proc is not None or self.waiting:
+            self.say("tool", "the AI is working on the model; Play waits until it is done")
+            return
+        self.play_doc = self._doc()
         if self.slider.value() >= self.slider.maximum():
             self.goto(0)
         self.b_play.setText("Pause")
         self.play_timer.start()
 
     def _play_tick(self):
+        if self.busy:
+            return
+        if self._doc() is not self.play_doc or self.proc is not None or self.waiting:
+            self._stop_play()
+            return
         if self.slider.value() >= self.slider.maximum():
-            self.play_timer.stop()
-            self.b_play.setText("Play")
+            self._stop_play()
             return
         self.goto(self.slider.value() + 1)
 
     def apply_later(self):
-        from .tools import core
-        r = core.replay_apply()
-        if r.get("ok"):
-            msg = r.get("summary", "")
+        d = self._doc()
+        if d is None or self.proc is not None:
+            return
+        self._stop_play()
+        self.goto(self.slider.maximum())
+
+    def _report_apply(self, r):
+        if r.get("ok", True):
+            msg = _esc(r.get("summary", ""))
             for c in r.get("changed", []):
                 msg += "<br>&bull; %s: %s &rarr; %s" % (c["tool"], _esc(c["before"] or ""), _esc(c["now"] or ""))
-            self.say("AI", msg)
+            self.say("tool", msg)
         else:
             self.say("error", _esc(r.get("error", "")) + "<br>" + _esc(r.get("hint", "")))
-        self.refresh_steps(force=True)
 
 
 def _esc(s):
@@ -397,7 +540,7 @@ def show():
         _dock.setObjectName("AIBridgeChat")
         _dock.setWidget(Chat())
         mw.addDockWidget(QtCore.Qt.RightDockWidgetArea, _dock)
-        _dock.setMinimumWidth(300)
+        _dock.setMinimumWidth(260)
         QtCore.QTimer.singleShot(300, lambda: mw.resizeDocks([_dock], [380], QtCore.Qt.Horizontal))
     _dock.show()
     _dock.raise_()

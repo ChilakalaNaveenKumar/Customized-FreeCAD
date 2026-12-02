@@ -11,6 +11,8 @@ _counters = {}
 _tokens = {}      # doc.Name -> token of the currently open instance
 _undone = {}      # token -> steps undone with Ctrl+Z / undo, newest last
 _quiet = [0]      # >0 while goto walks the undo stack itself
+BUSY = [0]        # >0 while goto / rebuild / replay_apply run: outside RPCs are refused, thumbnails don't pump events
+_dirs = {}        # token -> replay folder last used (Save As from the GUI moves it next to the file)
 
 
 def token(doc):
@@ -30,7 +32,7 @@ def _rewrite(doc, st):
     _counters[(doc.Name, d)] = max([s["n"] for s in st] or [0])
 
 
-_SNAP = ("steps.jsonl", "pending.json", "state.json")
+_SNAP = ("steps.jsonl", "pending.json", "state.json", "idmap.json")
 
 
 def snapshot(doc):
@@ -62,6 +64,7 @@ class _Observer:
 
     def slotFinishSaveDocument(self, doc, path):
         try:
+            relocate(doc, _dirs.get(token(doc)))
             if os.path.isdir(replay_dir(doc)):
                 snapshot(doc)
         except Exception as e:
@@ -74,7 +77,10 @@ class _Observer:
         _tokens.pop(doc.Name, None)
 
     def slotUndoDocument(self, doc):
-        if _quiet[0] or rewound_at(doc) is not None:
+        if _quiet[0]:
+            return
+        if rewound_at(doc) is not None:
+            sync_state(doc)  # Ctrl+Z while viewing an earlier step: follow the model
             return
         st = steps(doc)
         if st and st[-1].get("sess") == token(doc) and st[-1].get("undo_count") == doc.UndoCount + 1:
@@ -84,8 +90,12 @@ class _Observer:
     def slotRedoDocument(self, doc):
         if _quiet[0]:
             return
+        if rewound_at(doc) is not None:
+            sync_state(doc)
+            return
         stack = _undone.get(token(doc))
-        if stack and stack[-1].get("undo_count") == doc.UndoCount:
+        # the redone transaction must be that AI step, not a manual edit that happens to land on the same count
+        if stack and stack[-1].get("undo_count") == doc.UndoCount and doc.UndoNames and doc.UndoNames[0] == stack[-1].get("undo_name"):
             st = steps(doc)
             s = stack.pop()
             s["n"] = (st[-1]["n"] if st else 0) + 1
@@ -108,7 +118,8 @@ def replay_dir(doc):
     if doc.FileName:
         base = os.path.splitext(os.path.basename(doc.FileName))[0]
         return os.path.join(os.path.dirname(doc.FileName), base + ".aireplay")
-    return os.path.join(ROOT, doc.Name)
+    # one folder per open instance: a new "Unnamed" must not inherit an older Unnamed's steps
+    return os.path.join(ROOT, "%s-%s" % (doc.Name, token(doc)))
 
 
 _seen = set()
@@ -120,6 +131,7 @@ def _ensure(doc):
     if t in _seen:
         return
     _seen.add(t)
+    _dirs.setdefault(t, replay_dir(doc))
     if doc.FileName:
         try:
             restore_snapshot(doc)
@@ -182,7 +194,8 @@ def _thumb(path):
     if v is None or not hasattr(v, "saveImage"):
         return False
     try:
-        Gui.updateGui()
+        if not BUSY[0]:
+            Gui.updateGui()
         os.makedirs(os.path.dirname(path), exist_ok=True)
         v.saveImage(path, 640, 400)
         return os.path.exists(path)
@@ -265,6 +278,7 @@ def record(tool, args, result, mutates, undo_before_count, doc=None):
         _undone.pop(token(doc), None)  # a new change ends redo
         d = replay_dir(doc)
         os.makedirs(d, exist_ok=True)
+        _dirs[token(doc)] = d
         n = _next_n(doc, d)
         wb, sel = _context()
         names = list(doc.UndoNames)
@@ -293,28 +307,51 @@ def fresh(doc):
 
 
 def relocate(doc, old_dir):
-    """After save-as: move an existing replay folder next to the saved file."""
+    """After save-as: bring the replay folder next to the saved file. An existing folder there (saving over a
+    file) is archived, never merged; a folder that belongs to another saved file is copied, not moved."""
     new = replay_dir(doc)
-    if not old_dir or old_dir == new or not os.path.isdir(old_dir):
+    _dirs[token(doc)] = new
+    if not old_dir or os.path.abspath(old_dir) == os.path.abspath(new) or not os.path.isdir(old_dir):
         return new
-    os.makedirs(new, exist_ok=True)
-    for name in os.listdir(old_dir):
-        dst = os.path.join(new, name)
-        if not os.path.exists(dst):
-            shutil.move(os.path.join(old_dir, name), dst)
-    shutil.rmtree(old_dir, ignore_errors=True)
+    if os.path.isdir(new):
+        os.rename(new, new + ".overwritten-" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f"))
+    owner = old_dir[:-len(".aireplay")] + ".FCStd" if old_dir.endswith(".aireplay") else None
+    if owner and os.path.exists(owner):
+        shutil.copytree(old_dir, new)
+    else:
+        shutil.move(old_dir, new)
     for k in [k for k in _counters if k[0] == doc.Name]:
         _counters.pop(k)
     return new
 
 
+def sync_state(doc):
+    """Point state.json at the step the model is really at (after Ctrl+Z / Ctrl+Y or a goto that stopped early)."""
+    st, tok = steps(doc), token(doc)
+    mine = [s for s in st if s.get("sess") == tok]
+    hit = [s for s in mine if s.get("undo_count") == doc.UndoCount]
+    if hit:
+        n = hit[-1]["n"]
+    elif mine and doc.UndoCount <= mine[0].get("undo_before", -1):
+        n = mine[0]["n"] - 1
+    else:
+        return None
+    _jwrite(doc, "state.json", {"at": n} if st and n < st[-1]["n"] else {})
+    return n
+
+
 def goto(doc, n):
     """Move doc to the state right after step n (n=0: before the first step) via undo/redo."""
     _quiet[0] += 1
+    BUSY[0] += 1
     try:
-        return _goto(doc, n)
+        r = _goto(doc, n)
+        if not r.get("ok") and r.get("moved"):
+            r["at"] = sync_state(doc)  # stopped part-way: the timeline shows where the model really is
+        return r
     finally:
         _quiet[0] -= 1
+        BUSY[0] -= 1
 
 
 def _goto(doc, n):
@@ -328,6 +365,14 @@ def _goto(doc, n):
         target, name = by_n[n]["undo_count"], by_n[n]["undo_name"]
     else:
         return {"ok": False, "error": "no step %s" % n, "hint": "steps 1..%d" % st[-1]["n"]}
+    # undo counters only mean something for steps made since this file was opened
+    at = rewound_at(doc)
+    cur = st[-1]["n"] if at is None else at
+    lo, hi, tok = max(1, min(n, cur)), max(n, cur), token(doc)
+    if n != cur and any(s.get("sess") != tok for s in st if lo <= s["n"] <= hi):
+        return {"ok": False, "code": "history_gone",
+                "error": "steps %d-%d were made before the file was last opened; undo can't reach them" % (lo, hi),
+                "hint": "replay_goto n=%d rebuild=1 rebuilds that step from the record" % n}
     moved = 0
     while doc.UndoCount > target:
         top = doc.UndoNames[0] if doc.UndoNames else ""

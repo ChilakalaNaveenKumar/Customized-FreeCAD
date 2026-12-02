@@ -24,7 +24,11 @@ def _start():
         chat.show()
     except Exception as e:
         import FreeCAD
-        FreeCAD.Console.PrintLog("AIBridge failed to start: %s\n" % e)
+        FreeCAD.Console.PrintError("AIBridge failed to start: %s\n" % e)
+    # BIM's IFC observer imports IfcOpenShell on the first deleted object (9 s frozen UI); load it off the UI thread.
+    # (FreeCAD runs InitGui so module-level helpers aren't visible here, hence inline.)
+    import threading
+    threading.Thread(target=lambda: __import__("ifcopenshell"), daemon=True).start()
 
 
 from PySide import QtCore

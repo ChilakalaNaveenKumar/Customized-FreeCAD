@@ -1,13 +1,14 @@
 """Observation tools ("eyes"): state, look, analyze. All read-only."""
 import math
 import os
+import re
 import tempfile
 import time
 
 import FreeCAD
 
 from .. import units
-from ..registry import obj as _obj, tool
+from ..registry import ToolFailed, obj as _obj, tool
 
 M = units.fmt_len
 _CONTAINERS = ("Site", "Building", "Level")
@@ -19,7 +20,7 @@ _PLURAL = {"walls": "Wall", "doors": "Door", "windows": "Window", "slabs": "Slab
 def _doc():
     d = FreeCAD.ActiveDocument
     if d is None:
-        raise LookupError("no active document")
+        raise ToolFailed("no active document", "call new_doc or open_doc first")
     return d
 
 
@@ -34,6 +35,10 @@ def _kind(o):
         return typ
     if typ == "Window":
         return "Window"
+    if typ == "Pipe" and any(getattr(r, "Name", None) == o.Name for x in o.Document.Objects
+                             if getattr(getattr(x, "Proxy", None), "Type", None) == "Stairs"
+                             for r in (getattr(x, "RailingLeft", None), getattr(x, "RailingRight", None))):
+        return "Railing"
     return ifc if ifc and ifc != "Undefined" else None
 
 
@@ -564,7 +569,9 @@ def _check_openings(f, d, bim):
             rest = host.Shape.common(sv).Volume
         except Exception:
             rest = 0
-        if sv.Volume > 0 and rest > 0.05 * sv.Volume:
+        # the subvolume runs far past the wall, so compare with the hole the opening should make
+        hole = (_val(o, "Width") or _dims(o)[1]) * (_val(o, "Height") or _dims(o)[2]) * (_val(host, "Width") or 200.0)
+        if hole > 0 and rest > 0.25 * hole:
             f.add("error", "%s is hosted but does not cut the wall (wall volume unchanged)" % k,
                   "%s -> %s" % (o.Label, host.Label), "recompute the wall; make sure the opening is inside the wall thickness")
         H = hb.ZLength
@@ -734,8 +741,8 @@ def analyze(checks="all", ref=None, min_room_m2=6.0):
         fns[c]()
     items = f.items
     if ref is not None:
-        r = _obj(ref).Label
-        items = [x for x in items if r in x["where"]]
+        r = re.compile(r"(?<![\w-])%s(?![\w-])" % re.escape(_obj(ref).Label))
+        items = [x for x in items if r.search(x["where"])]
     order = {"error": 0, "warn": 1, "info": 2}
     items.sort(key=lambda x: order[x["level"]])
     n = dict((l, sum(1 for x in items if x["level"] == l)) for l in order)

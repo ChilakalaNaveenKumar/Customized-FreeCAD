@@ -20,14 +20,32 @@ def doc():
     return d
 
 
+REPLAYING = [0]  # >0 while replay_apply / rebuild re-run recorded steps
+
+
 def obj(ref):
     """Resolve an object by Label or Name (exact), raising a helpful error otherwise."""
     if not isinstance(ref, str):
-        return ref
-    d = doc()
+        if hasattr(ref, "TypeId") and hasattr(ref, "Document"):
+            return ref
+        d = FreeCAD.ActiveDocument
+        names = [x.Label for x in d.Objects][:20] if d else []
+        raise ToolFailed("%r is not an object label or name" % (ref,), "give a label as text; existing: %s" % ", ".join(names))
+    d = FreeCAD.ActiveDocument
+    if d is None:
+        raise ToolFailed("no active document", "call new_doc or open_doc first")
+    if not d.getObjectsByLabel(ref) and not d.getObject(ref) and ref.strip() != ref:
+        ref = ref.strip()
     # visible Label wins over internal Name (they can cross: Label "Wall002" may be Name "Wall001")
     hits = d.getObjectsByLabel(ref)
     o = hits[0] if hits else d.getObject(ref)
+    if o is None and REPLAYING[0]:
+        # a re-run step may name an object by its old internal Name (Roof002); the re-made one is Roof/Roof001
+        import re
+        base = re.sub(r"\d+$", "", ref)
+        same = [x for x in d.Objects if re.sub(r"\d+$", "", x.Name) == base]
+        if len(same) == 1:
+            o = same[0]
     if o is None:
         names = [x.Label for x in d.Objects][:20]
         raise LookupError("no object %r; existing: %s" % (ref, ", ".join(names)))
@@ -41,6 +59,7 @@ def tool(name, summary, mutates=True):
         def run(**kw):
             d = doc() if mutates else FreeCAD.ActiveDocument
             t0 = time.time()
+            style = units.scope(d, kw)
             if mutates:
                 d.openTransaction("AI: " + name)
             try:
@@ -63,6 +82,8 @@ def tool(name, summary, mutates=True):
                 elif isinstance(e, units.UnitError):
                     res["hint"] = "give units, e.g. '1.2m', '900mm', \"4'6\\\"\""
                 FreeCAD.Console.PrintLog("AI tool %s failed: %s\n" % (name, traceback.format_exc()))
+            finally:
+                units.restore(style)
             res["ms"] = int((time.time() - t0) * 1000)
             return res
         sig = inspect.signature(fn)

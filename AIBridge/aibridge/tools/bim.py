@@ -10,6 +10,7 @@ import Part
 from FreeCAD import Vector
 
 from .. import units
+from .. import registry
 from ..registry import ToolFailed, doc as _doc, obj as _obj, tool
 
 fl = units.fmt_len
@@ -35,6 +36,9 @@ def _guard(d):
 
 
 def _label(o, name, default):
+    name = str(name).strip() if name is not None else ""
+    if name and not registry.REPLAYING[0] and [x for x in o.Document.getObjectsByLabel(name) if x is not o]:
+        _fail("an object named %r already exists" % name, "pick another name (e.g. %s-2) or edit the existing one" % name)
     o.Label = name or default
     return o.Label
 
@@ -177,7 +181,7 @@ def wall(points, thickness="200mm", height=None, align="center", closed=False, l
     pts = _points(points)
     lv, elev, lh = _level(level)
     h = units.length(height) if height is not None else (lh or 3000.0)
-    return _make_wall(pts, thickness, h, align, bool(closed), lv, elev, name)
+    return _make_wall(pts, thickness, h, align, units.boolean(closed, "closed"), lv, elev, name)
 
 
 @tool("walls_from_rect", "Closed rectangular walls; align inside/outside/center of the rectangle")
@@ -187,6 +191,11 @@ def walls_from_rect(width, depth, origin="0,0", thickness="200mm", height=None, 
     if w <= 0 or dp <= 0:
         _fail("width and depth must be above 0")
     a = {"inside": "left", "outside": "right"}.get(str(align).lower(), align)
+    t = units.length(thickness)
+    need = t * (2 if str(a).lower() == "left" else 1)
+    if min(w, dp) <= need:
+        _fail("rectangle %s x %s leaves no room inside %s thick walls" % (fl(w), fl(dp), fl(t)),
+              "bare numbers are mm; give units, e.g. width='10m'")
     pts = [o, o + Vector(w, 0, 0), o + Vector(w, dp, 0), o + Vector(0, dp, 0)]
     lv, elev, lh = _level(level)
     h = units.length(height) if height is not None else (lh or 3000.0)
@@ -303,6 +312,10 @@ def _opening(kind, wall_ref, offset, width, height, sill, segment, at, preset, n
     p0, p1 = segs[segment]
     length = (p1 - p0).Length
     if offset is None and at is not None:
+        far = _plan_dist(segs[segment], pt)
+        if far > wl.Width.Value + 500:
+            _fail("point (%s, %s) is %s from wall %s" % (fl(pt.x), fl(pt.y), fl(far), wl.Label),
+                  "give at= a point on the wall line, or use segment= and offset=")
         off = min(max(_along(segs[segment], pt) - w / 2.0, 0.0), max(length - w, 0.0))
     elif offset is None:
         _fail("give offset (from segment start to the opening's near edge) or at='x,y'")
@@ -406,8 +419,8 @@ def _top_face(o):
     return max(fs, key=lambda f: f.Area)
 
 
-def _footprint(outline, ref):
-    """(points, z) from an outline or an object: walls give their outer outline at the top, shapes their face."""
+def _footprint(outline, ref, top=False):
+    """(points, z) from an outline or an object: walls give their outer outline at the top, solids their bottom (top) face."""
     if outline is not None:
         pts = _points(outline)
         if len(pts) < 3:
@@ -420,7 +433,13 @@ def _footprint(outline, ref):
     if sh is None or sh.isNull():
         _fail("%s has no shape" % o.Label)
     if Draft.getType(o) == "Wall":
-        return _ccw(_ordered_pts(_top_face(o).OuterWire)), sh.BoundBox.ZMax
+        f = _top_face(o)
+        if not [w for w in f.Wires if not w.isSame(f.OuterWire)]:
+            _fail("%s does not enclose an area" % o.Label, "walls must form a closed ring, or give outline=[points]")
+        return _ccw(_ordered_pts(f.OuterWire)), sh.BoundBox.ZMax
+    if sh.Solids:
+        f = _top_face(o) if top else _bottom_face(o)
+        return _ccw(_ordered_pts(f.OuterWire)), f.BoundBox.ZMin
     if sh.Faces:
         f = sh.Faces[0]
         return _ccw(_ordered_pts(f.OuterWire)), f.BoundBox.ZMin
@@ -443,6 +462,7 @@ def _flat(pts, z):
 def slab(outline=None, ref=None, thickness="200mm", level=None, elevation=None, name=None, top=True):
     d = _doc()
     t = units.length(thickness)
+    top = units.boolean(top, "top")
     if t <= 0:
         _fail("thickness must be above 0")
     lv, lz, lh = _level(level)
@@ -490,14 +510,14 @@ def _inradius(wire):
 @tool("roof", "Roof rising to the ridge from an outline or reference (pitch, thickness, overhang)")
 def roof(outline=None, ref=None, pitch="30deg", thickness="200mm", overhang="0", level=None, elevation=None, name=None):
     d = _doc()
-    a = units.angle(pitch)
+    a = units.angle(pitch, ratio=True)
     t, ov = units.length(thickness), units.length(overhang)
     if not 0 < a < 90:
         _fail("pitch must be between 0 and 90 degrees")
     if t <= 0 or ov < 0:
         _fail("thickness must be above 0 and overhang cannot be negative")
     lv, lz, lh = _level(level)
-    pts, rz = _footprint(outline, ref)
+    pts, rz = _footprint(outline, ref, top=True)
     if elevation is not None:
         z = units.length(elevation)
     elif rz is not None:
@@ -576,22 +596,27 @@ def _direction(v):
     named = {"x": 0, "+x": 0, "y": 90, "+y": 90, "-x": 180, "-y": 270}
     if s in named:
         return math.radians(named[s])
-    if "," in s:
-        p = units.point(s)
-        if math.hypot(p.x, p.y) < 1e-9:
-            _fail("direction vector is zero")
-        return math.atan2(p.y, p.x)
-    return math.radians(units.angle(s))
+    hint = "use +x, -x, +y, -y, an angle like '45deg', or a vector 'dx,dy'"
+    try:
+        if "," in s:
+            p = units.point(s)
+            if math.hypot(p.x, p.y) < 1e-9:
+                _fail("direction vector is zero", hint)
+            return math.atan2(p.y, p.x)
+        return math.radians(units.angle(s))
+    except units.UnitError as e:
+        raise units.UnitError("cannot read direction %r (%s)" % (v, e), hint)
 
 
 @tool("stairs", "Straight stairs from a start point toward a direction (+x, -y, 45deg or 'dx,dy')")
-def stairs(start, direction="+x", width="1m", height="3m", steps=None, tread="280mm", level=None, name=None):
+def stairs(start, direction="+x", width="1m", height=None, steps=None, tread="280mm", level=None, name=None):
     d = _doc()
     lv, lz, lh = _level(level)
     p = units.point(start)
     if lz is not None:
         p.z = lz
-    w, h, tr = units.length(width), units.length(height), units.length(tread)
+    w, tr = units.length(width), units.length(tread)
+    h = units.length(height) if height is not None else (lh or 3000.0)
     n = int(steps) if steps is not None else max(2, math.ceil(h / 180.0))
     if min(w, h, tr) <= 0 or n < 2:
         _fail("width, height, tread must be above 0 and steps at least 2")
@@ -622,31 +647,101 @@ def _hosted(o):
     return [x for x in o.InList if o in (getattr(x, "Hosts", None) or [])]
 
 
-@tool("move", "Move objects by='dx,dy[,dz]' (units ok: \"2ft,0\"); walls move with their doors/windows")
-def move(refs, by):
-    d = _doc()
+def _shift(o, v):
+    """Move o by v: a wall/slab moves its own baseline/outline, anything else its Placement."""
+    base = getattr(o, "Base", None)
+    own_base = base is not None and hasattr(base, "Placement") and [x for x in base.InList if x is not o] == []
+    tgt = base if own_base else o
+    pl = FreeCAD.Placement(tgt.Placement)
+    pl.Base = pl.Base + v
+    tgt.Placement = pl
+
+
+def _frame(a, b):
+    dd = _dir(a, b)
+    return FreeCAD.Placement(a, FreeCAD.Rotation(Vector(0, 0, 1), math.degrees(math.atan2(dd.y, dd.x))))
+
+
+def _members(g):
+    out = []
+    for x in getattr(g, "Group", []) or []:
+        out.append(x)
+        if x.isDerivedFrom("App::DocumentObjectGroup") or getattr(x, "IfcType", "") == "Building Storey":
+            out += _members(x)
+    return out
+
+
+def _uncut(win, wall):
+    """True when the wall is still solid where the opening sits (hole not cut there)."""
+    try:
+        sv = win.Proxy.getSubVolume(win)
+        if sv is None or sv.isNull():
+            return False
+        hole = win.Width.Value * win.Height.Value * max(wall.Width.Value, 1.0)
+        return wall.Shape.common(sv).Volume > 0.25 * hole
+    except Exception:
+        return False
+
+
+def _refs(refs):
     if isinstance(refs, str):
         refs = [refs]
+    if not refs:
+        _fail("give refs: a label or a list of labels", "e.g. refs=['Wall'] or refs='Wall'")
+    out = []
+    for r in refs:
+        o = _obj(r)
+        if o not in out:
+            out.append(o)
+    return out
+
+
+@tool("move", "Move objects by='dx,dy[,dz]' (units ok: \"2ft,0\"); walls move with their doors/windows, levels with their members")
+def move(refs, by):
+    d = _doc()
+    objs = _refs(refs)
     v = units.point(by)
     if v.Length == 0:
         _fail("by is zero", "e.g. by=\"2ft,0\"")
-    objs = [_obj(r) for r in refs]
-    moved = []
+    moved, done = [], set()
+    for lv in [o for o in objs if getattr(o, "IfcType", "") == "Building Storey"]:
+        mem = [m for m in _members(lv) if hasattr(m, "Placement")]
+        was = {m.Name: FreeCAD.Placement(m.Placement) for m in mem}
+        _shift(lv, v)
+        done.add(lv.Name)
+        moved.append(lv.Label)
+        for m in mem:
+            if m.Name not in done and m.Placement.isSame(was[m.Name], 1e-7):
+                _shift(m, v)  # BuildingPart only moves some children itself
+            done.add(m.Name)
     for o in objs:
-        base = getattr(o, "Base", None)
-        own_base = base is not None and hasattr(base, "Placement") and [x for x in base.InList if x is not o] == []
-        tgt = base if own_base else o
-        tgt.Placement.Base = tgt.Placement.Base + v
+        if o.Name in done:
+            continue
+        _shift(o, v)
+        done.add(o.Name)
         moved.append(o.Label)
         for h in _hosted(o):
-            if h not in objs:
-                h.Placement.Base = h.Placement.Base + v
+            if h.Name not in done:
+                pl = FreeCAD.Placement(h.Placement)
+                pl.Base = pl.Base + v
+                h.Placement = pl
+                done.add(h.Name)
                 moved.append(h.Label)
     d.recompute()
+    # a moved door/window does not re-cut its wall by itself
+    pairs = [(o, h) for o in objs if Draft.getType(o) == "Window" for h in (o.Hosts or [])]
+    for o, h in pairs:
+        h.touch()
+    if pairs:
+        d.recompute()
     bad = [o.Label for o in objs if hasattr(o, "Shape") and not o.Shape.isValid()]
     if bad:
         _fail("invalid after move: " + ", ".join(bad))
-    return {"id": objs[0].Label, "summary": "moved %s by %s, %s" % (", ".join(moved), units.fmt_len(v.x), units.fmt_len(v.y))}
+    stuck = ["%s in %s" % (o.Label, h.Label) for o, h in pairs if _uncut(o, h)]
+    if stuck:
+        _fail("wall was not re-cut after the move: " + ", ".join(stuck), "move the wall with its openings, or check the opening is on the wall")
+    by_s = "%s, %s" % (units.fmt_len(v.x), units.fmt_len(v.y)) + (", %s" % units.fmt_len(v.z) if abs(v.z) > 1e-9 else "")
+    return {"id": objs[0].Label, "summary": "moved %s by %s" % (", ".join(moved), by_s)}
 
 
 @tool("reshape", "Give a wall (or outline) new baseline points, e.g. points=\"24'11\\\",24'10\\\"; 31'8\\\",24'10\\\"\"")
@@ -658,11 +753,52 @@ def reshape(ref, points):
     if tgt is None:
         _fail("%s has no editable baseline" % o.Label, "works on walls made from a line/polyline")
     pts = _points(points)
+    closed = bool(getattr(tgt, "Closed", False))
+    if closed and len(pts) > 2 and (pts[0] - pts[-1]).Length < 1e-6:
+        pts = pts[:-1]
+    if closed and len(pts) < 3:
+        _fail("%s is closed and needs 3+ points" % o.Label)
+    n = len(pts) if closed else len(pts) - 1
+    lens = [(pts[(i + 1) % len(pts)] - pts[i]).Length for i in range(n)]
+    if min(lens) < 1.0:
+        _fail("two consecutive points coincide", "remove duplicate points")
+    hosted = _hosted(o)
+    # doors/windows keep their segment index and offset along it
+    keep = []
+    if hosted:
+        segs0 = _segments(o)
+        for h in hosted:
+            c = h.Shape.BoundBox.Center
+            i = min(range(len(segs0)), key=lambda k: _plan_dist(segs0[k], c))
+            keep.append((h, i, _frame(*segs0[i]).inverse().multiply(h.Placement), _along(segs0[i], c)))
     inv = tgt.Placement.inverse()
     old = len(tgt.Points)
     tgt.Points = [inv.multVec(p) for p in pts]
     d.recompute()
+    if keep:
+        segs1 = _segments(o)
+        for h, i, rel, c in keep:
+            w = getattr(h, "Width", None)
+            half = (w.Value if w is not None else 0.0) / 2.0
+            if i >= len(segs1) or c - half < -1.0 or c + half > (segs1[i][1] - segs1[i][0]).Length + 1.0:
+                _fail("%s sat on segment %d, which the new points remove or make too short" % (h.Label, i),
+                      "move or delete %s first, or keep that segment" % h.Label)
+            h.Placement = _frame(*segs1[i]).multiply(rel)
+        d.recompute()
+        for h in hosted:
+            h.touch()
+        d.recompute()
     if hasattr(o, "Shape") and (o.Shape.isNull() or not o.Shape.isValid()):
         _fail("%s became invalid" % o.Label)
-    L = sum((pts[i + 1] - pts[i]).Length for i in range(len(pts) - 1))
-    return {"id": o.Label, "summary": "%s now %d points (was %d), %s long" % (o.Label, len(pts), old, units.fmt_len(L))}
+    if hosted:
+        segs = _segments(o)
+        tol = getattr(o, "Width", None)
+        tol = (tol.Value if tol is not None else 200.0) + 1.0
+        off = [h.Label for h in hosted if h.Shape.isNull()
+               or min(_plan_dist(sg, h.Shape.BoundBox.Center) for sg in segs) > tol]
+        if off:
+            _fail("reshape would leave %s off the wall" % ", ".join(off),
+                  "move or delete those openings first, or keep the segment they sit on")
+    L = sum(lens)
+    return {"id": o.Label, "summary": "%s now %d points (was %d), %s long%s" % (
+        o.Label, len(pts), old, units.fmt_len(L), ", closed" if closed else "")}
