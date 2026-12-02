@@ -532,6 +532,13 @@ def _result_line(content):
         return s.splitlines()[0] if s else ""
 
 
+PARAM = "User parameter:BaseApp/Preferences/Mod/AIBridge"
+
+
+def _want_visible():
+    return FreeCAD.ParamGet(PARAM).GetBool("PanelVisible", True)
+
+
 def show():
     global _dock
     mw = Gui.getMainWindow()
@@ -542,17 +549,46 @@ def show():
         mw.addDockWidget(QtCore.Qt.RightDockWidgetArea, _dock)
         _dock.setMinimumWidth(260)
         QtCore.QTimer.singleShot(300, lambda: mw.resizeDocks([_dock], [380], QtCore.Qt.Horizontal))
-    _dock.show()
-    _dock.raise_()
+        _add_toggle(mw)
+    if _want_visible():
+        _dock.show()
+        _dock.raise_()
+    else:
+        _dock.hide()
     # FreeCAD's overlay manager / layout restore can take the dock out of the right area after start-up
     for ms in (1500, 4000, 8000):
         QtCore.QTimer.singleShot(ms, _ensure_docked)
     return _dock
 
 
+def _add_toggle(mw):
+    """Cmd+Shift+A and an AI button in the status bar hide/show the panel; the choice survives restarts."""
+    act = _dock.toggleViewAction()
+    act.setText("AI panel")
+    act.setShortcut(QtGui.QKeySequence("Ctrl+Shift+A"))
+    act.setShortcutContext(QtCore.Qt.ApplicationShortcut)
+    act.setToolTip("Show or hide the AI panel (Cmd+Shift+A)")
+    mw.addAction(act)
+    btn = QtWidgets.QToolButton()
+    btn.setDefaultAction(act)
+    btn.setText("AI")
+    btn.setAutoRaise(True)
+    btn.setObjectName("AIBridgeToggle")
+    mw.statusBar().addPermanentWidget(btn)
+    view = next((m for m in mw.menuBar().findChildren(QtWidgets.QMenu) if m.title().replace("&", "") == "View"), None)
+    if view is not None:
+        view.addAction(act)
+    _dock.visibilityChanged.connect(_remember)
+
+
+def _remember(_visible):
+    # visibilityChanged also fires when another tab covers the dock; store what the user chose (closed or open)
+    QtCore.QTimer.singleShot(0, lambda: FreeCAD.ParamGet(PARAM).SetBool("PanelVisible", not _dock.isHidden()))
+
+
 def _ensure_docked():
     mw = Gui.getMainWindow()
-    if _dock is None:
+    if _dock is None or not _want_visible():
         return
     if _dock.isVisible() and mw.dockWidgetArea(_dock) == QtCore.Qt.RightDockWidgetArea:
         return
