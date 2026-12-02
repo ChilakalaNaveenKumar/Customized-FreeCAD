@@ -85,9 +85,12 @@ r = call("copy", refs="W", to="30m,20m,5m")
 check("to= with z", r["ok"] and near(G(d, r["id"]).Shape.BoundBox.ZMin, 5000))
 
 # copy only a window
-win = openings(W)[0]
+win = [o for o in openings(W) if near(o.Width.Value, 1200)][0]
 r = call("copy", refs=win.Label, offset="0,0,500mm")
-check("copy of a lone window", r["ok"] and r["ids"] and near(G(d, r["id"]).Shape.BoundBox.ZMin, win.Shape.BoundBox.ZMin + 500), r.get("summary"))
+check("copy onto its own opening is refused (tools-38)", not r["ok"] and "overlap" in r["error"] and "larger offset" in r["hint"], r)
+r = call("copy", refs=win.Label, offset="1250mm,0")
+check("copy of a lone window", r["ok"] and r["ids"] and near(G(d, r["id"]).Shape.BoundBox.XMin, win.Shape.BoundBox.XMin + 1250)
+      and near(G(d, r["id"]).Shape.BoundBox.ZMin, win.Shape.BoundBox.ZMin), r.get("summary"))
 
 # other object kinds
 d = new()

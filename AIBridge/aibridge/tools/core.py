@@ -1,5 +1,6 @@
 """Core tools: documents, undo/redo, selection, delete, properties, recompute, replay."""
 import json
+import math
 import os
 
 import FreeCAD
@@ -230,17 +231,61 @@ def set_prop(ref, prop, value):
     return {"summary": "%s.%s %s -> %s" % (o.Label, prop, old, _fmt(getattr(o, prop))), "id": o.Label}
 
 
+_NOISE = ("Shape", "Proxy", "Visibility", "ExpressionEngine", "IfcData", "IfcProperties", "Label2")
+
+
+def _qty(v):
+    """Lengths, areas, volumes and angles in the units the other tools use."""
+    for unit, fn, su in ((FreeCAD.Units.Length, units.fmt_len, "mm"), (FreeCAD.Units.Area, units.fmt_area, "mm^2"),
+                         (FreeCAD.Units.Volume, units.fmt_volume, "mm^3"), (FreeCAD.Units.Angle, units.fmt_angle, "deg")):
+        if v.Unit == unit:
+            return fn(float(v.getValueAs(su)))
+    return v.UserString
+
+
+def _placement(pl):
+    s = "pos %s, %s, %s" % tuple(units.fmt_len(c) for c in (pl.Base.x, pl.Base.y, pl.Base.z))
+    if abs(pl.Rotation.Angle) > 1e-9:
+        ax = pl.Rotation.Axis
+        s += "; rot %s about (%g, %g, %g)" % (units.fmt_angle(math.degrees(pl.Rotation.Angle)),
+                                             round(ax.x, 3), round(ax.y, 3), round(ax.z, 3))
+    return s
+
+
+def _show(o, p):
+    """get_prop value: unit-formatted; None for things with no readable value (object addresses)."""
+    t, v = o.getTypeIdOfProperty(p), getattr(o, p)
+    if isinstance(v, FreeCAD.Units.Quantity):
+        return _qty(v)
+    if isinstance(v, FreeCAD.Placement):
+        return _placement(v)
+    if isinstance(v, FreeCAD.Vector):
+        if t in ("App::PropertyVectorDistance", "App::PropertyPosition"):
+            return _fmt(v)
+        return "(%g, %g, %g)" % tuple(round(c, 4) for c in (v.x, v.y, v.z))  # a direction, not a length
+    if t in ("App::PropertyLength", "App::PropertyDistance") and isinstance(v, (int, float)):
+        return units.fmt_len(v)
+    if isinstance(v, (list, tuple)):
+        out = [x.Label if hasattr(x, "Label") else x for x in v][:20]
+        return [x if isinstance(x, (bool, int, float, str)) or x is None else _fmt(x) for x in out]
+    r = _fmt(v)
+    return None if isinstance(r, str) and " at 0x" in r else r
+
+
 @tool("get_prop", "Get one property value, or all simple properties when prop is omitted", mutates=False)
 def get_prop(ref, prop=None):
     o = obj(ref)
     if prop:
         _prop_type(o, prop)
-        return {"summary": "%s.%s = %s" % (o.Label, prop, _fmt(getattr(o, prop))), "value": _fmt(getattr(o, prop))}
+        v = _show(o, prop)
+        if v is None:
+            v = "%s (no readable value)" % type(getattr(o, prop)).__name__
+        return {"summary": "%s.%s = %s" % (o.Label, prop, v), "value": v}
     vals = {}
     for p in o.PropertiesList:
-        if "Hidden" in o.getEditorMode(p) or p in ("Shape", "Proxy", "Visibility", "ExpressionEngine"):
+        if "Hidden" in o.getEditorMode(p) or p in _NOISE:
             continue
-        v = _fmt(getattr(o, p))
+        v = _show(o, p)
         if isinstance(v, (bool, int, float, str, list)) and v != [] and v != "":
             vals[p] = v
     return {"summary": "%s (%s) %d props" % (o.Label, o.TypeId, len(vals)), "props": vals}

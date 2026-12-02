@@ -171,9 +171,16 @@ def _make_wall(pts, thickness, h, align, closed, lv, elev, name):
         if abs(sh.BoundBox.ZLength - h) > 1.0:
             _fail("wall height is %s, expected %s" % (fl(sh.BoundBox.ZLength), fl(h)))
     total = sum(lens)
-    return {"id": lbl, "summary": "Wall %d segment%s, %s total, %s thick, %s high" % (
-        len(segs), "" if len(segs) == 1 else "s", fl(total), fl(t), fl(h)),
-        "segments": [fl(x) for x in lens], "total": fl(total), "align": ualign, "closed": bool(closed)}
+    cl = wl.Length.Value if hasattr(wl, "Length") else total
+    # the total is the drawn line; state reports the centreline, so name both when they differ
+    line = "%s total (drawn line)" % fl(total)
+    if abs(cl - total) > 1.0:
+        line += ", centreline %s" % fl(cl)
+    if closed:
+        line += ", outside %s x %s" % (fl(sh.BoundBox.XLength), fl(sh.BoundBox.YLength))
+    return {"id": lbl, "summary": "Wall %d segment%s, %s, %s thick, %s high" % (
+        len(segs), "" if len(segs) == 1 else "s", line, fl(t), fl(h)),
+        "segments": [fl(x) for x in lens], "total": fl(total), "centreline": fl(cl), "align": ualign, "closed": bool(closed)}
 
 
 @tool("wall", "Walls from a polyline (one wall object); align left/center/right, closed, level")
@@ -267,14 +274,14 @@ def _extent(wall_obj, p0, p1, offset, width):
     return t0, t1, zmin, hgt
 
 
-def _existing_overlap(wall_obj, p0, p1, offset, width, z0, z1):
+def _existing_overlap(wall_obj, p0, p1, offset, width, z0, z1, skip=None):
     """Label of an opening already in this wall that overlaps the new span, else None."""
     d = _dir(p0, p1)
     nl = Vector(-d.y, d.x, 0)
     length = (p1 - p0).Length
     band = wall_obj.Width.Value + 50.0
     for o in wall_obj.InList:
-        if Draft.getType(o) != "Window" or wall_obj not in (o.Hosts or []) or o.Shape.isNull():
+        if o is skip or Draft.getType(o) != "Window" or wall_obj not in (o.Hosts or []) or o.Shape.isNull():
             continue
         vs = [v.Point for v in o.Shape.Vertexes]
         if not vs:
@@ -287,6 +294,48 @@ def _existing_overlap(wall_obj, p0, p1, offset, width, z0, z1):
         if min(al) < offset + width - 1 and max(al) > offset + 1 and min(zs) < z1 - 1 and max(zs) > z0 + 1:
             return o.Label
     return None
+
+
+def overlapping_opening(win):
+    """(other label, wall label, span along the wall) when win overlaps another opening in its host wall, else None."""
+    if not hasattr(win, "Shape") or win.Shape.isNull():
+        return None
+    for wl in (getattr(win, "Hosts", None) or []):
+        if Draft.getType(wl) != "Wall":
+            continue
+        segs = _segments(wl)
+        c = win.Shape.BoundBox.Center
+        p0, p1 = segs[min(range(len(segs)), key=lambda k: _plan_dist(segs[k], c))]
+        dd = _dir(p0, p1)
+        vs = [v.Point for v in win.Shape.Vertexes]
+        al, zs = [(v - p0).dot(dd) for v in vs], [v.z for v in vs]
+        hit = _existing_overlap(wl, p0, p1, min(al), max(al) - min(al), min(zs), max(zs), skip=win)
+        if hit:
+            return hit, wl.Label, max(al) - min(al)
+    return None
+
+
+def _clear_span(wl, segs, i):
+    """(lo, hi) along segment i that the adjoining segments' wall bodies leave free (inner corner faces)."""
+    p0, p1 = segs[i]
+    L, n = (p1 - p0).Length, len(segs)
+    closed = n > 2 and (segs[-1][1] - segs[0][0]).Length < 1e-3
+    t0, t1 = _extent(wl, p0, p1, L / 2.0, 0.0)[:2]
+    d = _dir(p0, p1)
+    nl = Vector(-d.y, d.x, 0)
+
+    def need(j, at_end):
+        a, b = segs[j]
+        dj = _dir(a, b)
+        nj = Vector(-dj.y, dj.x, 0)
+        k, c = d.dot(nj) * (-1.0 if at_end else 1.0), nl.dot(nj)
+        if abs(k) < 0.05:
+            return 0.0
+        # the opening's corners must stay on this segment's side of the adjoining wall body
+        return max(0.0, (t1 - min(t0 * c, t1 * c)) / k if k > 0 else (max(t0 * c, t1 * c) - t0) / -k)
+    lo = need((i - 1) % n, False) if (i > 0 or closed) else 0.0
+    hi = L - need((i + 1) % n, True) if (i < n - 1 or closed) else L
+    return lo, hi
 
 
 def _opening(kind, wall_ref, offset, width, height, sill, segment, at, preset, name):
@@ -318,7 +367,7 @@ def _opening(kind, wall_ref, offset, width, height, sill, segment, at, preset, n
         if far > wl.Width.Value + 500:
             _fail("point (%s, %s) is %s from wall %s" % (fl(pt.x), fl(pt.y), fl(far), wl.Label),
                   "give at= a point on the wall line, or use segment= and offset=")
-        off = min(max(_along(segs[segment], pt) - w / 2.0, 0.0), max(length - w, 0.0))
+        off = _along(segs[segment], pt) - w / 2.0
     elif offset is None:
         _fail("give offset (from segment start to the opening's near edge) or at='x,y'")
     else:
@@ -327,9 +376,16 @@ def _opening(kind, wall_ref, offset, width, height, sill, segment, at, preset, n
         _fail("width and height must be above 0")
     if s < 0:
         _fail("sill cannot be negative")
-    if off < 0 or off + w > length + 1e-6:
-        _fail("%s does not fit: segment %d is %s long, opening spans %s to %s" % (
-            kind, segment, fl(length), fl(off), fl(off + w)), "move it or make it narrower")
+    lo, hi = _clear_span(wl, segs, segment)
+    if offset is None:
+        off = min(max(off, lo), max(hi - w, lo))
+    if hi - lo < w - 1e-6:
+        _fail("%s does not fit: segment %d has only %s clear between the adjoining walls" % (kind, segment, fl(max(hi - lo, 0))),
+              "make it at most %s wide or use a longer segment" % fl(max(hi - lo, 0)))
+    if off < lo - 1e-6 or off + w > hi + 1e-6:
+        _fail("%s does not fit: segment %d is %s long, clear %s to %s between the corner walls; opening spans %s to %s" % (
+            kind, segment, fl(length), fl(lo), fl(hi), fl(off), fl(off + w)),
+              "use offset from %s to %s (max offset %s for this width)" % (fl(lo), fl(hi - w), fl(hi - w)))
     wall_h = wl.Shape.BoundBox.ZLength
     if s + h > wall_h + 1e-6:
         _fail("%s does not fit: top at %s but wall is %s high" % (kind, fl(s + h), fl(wall_h)),
@@ -461,6 +517,14 @@ def _ccw(pts):
     return pts if a >= 0 else pts[::-1]
 
 
+def _ref_level(ref, lv, lz, lh):
+    """No level given: an object made from a ref on a level joins that level and uses its height."""
+    if lv is not None or ref is None:
+        return lv, lz, lh
+    p = _parent_level(_obj(ref))
+    return (p, p.Placement.Base.z, p.Height.Value) if p is not None else (None, None, None)
+
+
 def _flat(pts, z):
     return [Vector(p.x, p.y, z) for p in pts]
 
@@ -473,7 +537,7 @@ def slab(outline=None, ref=None, thickness=None, level=None, elevation=None, nam
     top = units.boolean(top, "top")
     if t <= 0:
         _fail("thickness must be above 0")
-    lv, lz, lh = _level(level)
+    lv, lz, lh = _ref_level(ref if outline is None else None, *_level(level))
     pts, rz = _footprint(outline, ref)
     if elevation is not None:
         z = units.length(elevation)
@@ -525,7 +589,7 @@ def roof(outline=None, ref=None, pitch="30deg", thickness=None, overhang="0", le
         _fail("pitch must be between 0 and 90 degrees")
     if t <= 0 or ov < 0:
         _fail("thickness must be above 0 and overhang cannot be negative")
-    lv, lz, lh = _level(level)
+    lv, lz, lh = _ref_level(ref if outline is None else None, *_level(level))
     pts, rz = _footprint(outline, ref, top=True)
     if elevation is not None:
         z = units.length(elevation)
@@ -562,7 +626,7 @@ def roof(outline=None, ref=None, pitch="30deg", thickness=None, overhang="0", le
 @tool("room", "Room (Arch Space) from a polygon or a closed wall/outline reference; reports area")
 def room(name, polygon=None, ref=None, level=None, height=None):
     d = _doc()
-    lv, lz, lh = _level(level)
+    lv, lz, lh = _ref_level(ref if polygon is None else None, *_level(level))
     h = units.length(height) if height is not None else (lh or 2500.0)
     if polygon is not None:
         pts = _ccw(_points(polygon))
@@ -617,6 +681,25 @@ def _direction(v):
         raise units.UnitError("cannot read direction %r (%s)" % (v, e), hint)
 
 
+RISER_MAX = 250.0
+
+
+def _stair_ranges():
+    # same rule, shown as 4"-8" / 9"-14" in feet-inch calls
+    return units.default(((100.0, 200.0), (230.0, 350.0)), ((101.6, 203.2), (228.6, 355.6)))
+
+
+def stair_warnings(riser, tread, height):
+    """Plain-words warnings for risers outside 100-200 mm (4-8") or treads outside 230-350 mm."""
+    (r0, r1), (t0, t1) = _stair_ranges()
+    out = []
+    if not r0 - 2.0 <= riser <= r1 + 0.5:
+        out.append("riser %s is outside %s-%s; use about %d steps" % (fl(riser), fl(r0), fl(r1), max(2, round(height / 175.0))))
+    if not t0 - 0.5 <= tread <= t1 + 0.5:
+        out.append("tread %s is outside %s-%s" % (fl(tread), fl(t0), fl(t1)))
+    return out
+
+
 @tool("stairs", "Straight stairs from a start point toward a direction (+x, -y, 45deg or 'dx,dy')")
 def stairs(start, direction="+x", width="1m", height=None, steps=None, tread="280mm", level=None, name=None):
     d = _doc()
@@ -632,6 +715,10 @@ def stairs(start, direction="+x", width="1m", height=None, steps=None, tread="28
     ang = _direction(direction)
     length = (n - 1) * tr
     riser = h / n
+    if riser > RISER_MAX:
+        _fail("riser %s is too steep to climb (%d risers for %s)" % (fl(riser), n, fl(h)),
+              "use at least %d steps (risers of %s-%s)" % (math.ceil(h / 200.0), *map(fl, _stair_ranges()[0])))
+    warn = stair_warnings(riser, tr, h)
     with _guard(d):
         st = Arch.makeStairs(length=length, width=w, height=h, steps=n)
         lbl = _label(st, name, "Stairs")
@@ -648,8 +735,12 @@ def stairs(start, direction="+x", width="1m", height=None, steps=None, tread="28
             _fail("stairs run %s, expected %s" % (fl(max(al) - min(al)), fl(length)))
         if abs(sh.BoundBox.ZMax - p.z - (h - riser)) > 1.0:
             _fail("stairs top is %s, expected %s" % (fl(sh.BoundBox.ZMax - p.z), fl(h - riser)))
-    return {"id": lbl, "summary": "Stairs %d risers of %s, run %s, %s wide, rises %s" % (
+    res = {"id": lbl, "summary": "Stairs %d risers of %s, run %s, %s wide, rises %s" % (
         n, fl(riser), fl(length), fl(w), fl(h)), "run": fl(length), "riser": fl(riser)}
+    if warn:
+        res["summary"] += "; warning: " + "; ".join(warn)
+        res["warnings"] = warn
+    return res
 
 
 def _hosted(o):

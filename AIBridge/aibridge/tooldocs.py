@@ -8,12 +8,13 @@ DOCS = {
     "wall": {"points": POINTS, "thickness": "default 200 mm (6in when you work in feet)",
              "height": "default: the level height, else 3 m (8' in a feet-inch model)", "align": "left/center/right of the drawn line",
              "closed": "true joins the last point to the first", "example": "wall points=\"0,0; 20ft,0; 20ft,12ft\" height=9ft"},
-    "walls_from_rect": {"totals": "the summary's total is the drawn rectangle's perimeter; state reports the centreline",
+    "walls_from_rect": {"totals": "the summary's total is the drawn line (rectangle perimeter); it also names the centreline (what state reports) and the outside size",
                         "origin": "corner the rectangle starts from (its lower-left)",
                         "align": "inside: walls inside the rectangle (outside size = width x depth); outside; center",
                         "segments": SEGMENT, "example": "walls_from_rect width=30ft depth=24ft height=8ft align=inside"},
     "door": {"wall": "wall label", "segment": SEGMENT,
-             "offset": "distance from the segment's start to the opening's START edge (not its centre)",
+             "offset": "distance from the segment's start to the opening's START edge (not its centre); at a corner the "
+                       "opening must stay clear of the adjoining wall (a refusal gives the max offset)",
              "at": "'x,y' point: the opening CENTRE is placed there, on the nearest segment. Give at OR offset: "
                    "if both are given, offset wins and at only picks the segment",
              "width": "default 900 mm (3' in a feet-inch model)", "height": "default 2100 mm (6'8\")", "sill": "height of the bottom above the wall base",
@@ -35,6 +36,7 @@ DOCS = {
                "steps": "number of RISERS (default height / 180 mm); the top riser lands on the upper floor, so the "
                         "run = (steps - 1) x tread",
                "height": "total rise, default the level height", "tread": "going per step, default 280 mm",
+               "rules": "risers outside 100-200 mm (4-8\") or treads outside 230-350 mm warn; risers over 250 mm are refused",
                "example": "to end at a deck edge x=30ft going -x with steps=3 tread=11in: run 22in, so start=31ft 10in,12ft"},
     "move": {"refs": "JSON list of labels, e.g. refs='[\"Wall\"]'", "by": "'dx,dy[,dz]' with units"},
     "reshape": {"points": POINTS + "; doors/windows keep their segment and offset"},

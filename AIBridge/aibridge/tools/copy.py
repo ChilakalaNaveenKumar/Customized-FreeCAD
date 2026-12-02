@@ -7,7 +7,7 @@ from FreeCAD import Vector
 
 from .. import units
 from ..registry import ToolFailed, doc as _doc, obj as _obj, tool
-from .bim import _guard
+from .bim import _guard, overlapping_opening
 
 fl = units.fmt_len
 VIEW_PROPS = ("ShapeColor", "LineColor", "PointColor", "Transparency", "LineWidth", "PointSize",
@@ -223,7 +223,20 @@ def _verify(pairs, v):
     return problems, colors_seen
 
 
-def _one_copy(objs, v):
+def _overlaps(pairs, how):
+    """Refuse a copied door/window that lands on another opening in the same wall."""
+    for o, c in pairs:
+        if Draft.getType(c) != "Window":
+            continue
+        hit = overlapping_opening(c)
+        if hit:
+            other, wall, span = hit
+            _fail("the copy of %s would overlap %s in wall %s (openings may not overlap)" % (o.Label, other, wall),
+                  "give a larger %s: at least %s along the wall (the opening is %s wide), plus the gap you want" % (
+                      how, fl(span), fl(span)))
+
+
+def _one_copy(objs, v, how="offset"):
     d = objs[0].Document
     before = {o.Name for o in d.Objects}
     pairs, nextra = _copy_group(objs)
@@ -236,6 +249,7 @@ def _one_copy(objs, v):
     problems, colors_seen = _verify(pairs, v)
     if problems:
         _fail("copy does not match the original: " + "; ".join(problems[:6]), "report this; the copy was undone")
+    _overlaps(pairs, how)
     return pairs, nextra, colors_seen
 
 
@@ -292,7 +306,7 @@ def array(refs, rows=1, cols=1, dx="0", dy="0"):
                 if r == 0 and c == 0:
                     continue
                 v = Vector(c * sx, r * sy, 0.0)
-                pairs, nextra, cs = _one_copy(objs, v)
+                pairs, nextra, cs = _one_copy(objs, v, "spacing (dx/dy)")
                 ids += [x.Label for o, x in pairs if o in objs]
                 nopen += nextra
                 colors_seen = colors_seen or cs

@@ -162,7 +162,8 @@ def _item(o, k):
     bb = s.BoundBox if s else None
     if k == "Wall":
         L, W, H = _dims(o)
-        return "%s: %s long (centreline), %s thick, %s high" % (_label(o), M(L), M(W), M(H))
+        out = " outside %s x %s," % (M(bb.XLength), M(bb.YLength)) if bb is not None else ""
+        return "%s: %s long (centreline),%s %s thick, %s high" % (_label(o), M(L), out, M(W), M(H))
     if k == "Curve" and s is not None:
         return "%s: %s long, %s" % (_label(o), M(s.Length), "closed" if s.Wires and all(w.isClosed() for w in s.Wires) else "open")
     if k == "Solid" and s is not None:
@@ -487,7 +488,7 @@ _RANGES = {  # (kind, dim): (lo, hi) in mm; 10x outside = error
     ("Window", "H"): (200, 4000), ("Window", "W"): (200, 6000),
     ("Slab", "T"): (50, 1500),
 }
-_CHECKS = ("geometry", "openings", "rooms", "roof_slab", "units")
+_CHECKS = ("geometry", "openings", "rooms", "roof_slab", "units", "stairs")
 
 
 class _F:
@@ -691,44 +692,110 @@ def _check_rooms(f, d, bim, min_area):
             f.add("error", "room is unreachable (no door path from outside)", o.Label, "add a door linking it to a reachable room")
 
 
+def _houses(walls):
+    """Walls grouped into connected houses (footprints touching within 5 mm): list of [(obj, shape)]."""
+    n = len(walls)
+    parent = list(range(n))
+
+    def root(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    for i in range(n):
+        bi = FreeCAD.BoundBox(walls[i][1].BoundBox)
+        bi.enlarge(5.0)
+        for j in range(i + 1, n):
+            if root(i) == root(j) or not bi.intersect(walls[j][1].BoundBox):
+                continue
+            try:
+                touch = walls[i][1].distToShape(walls[j][1])[0] < 5.0
+            except Exception:
+                touch = True
+            if touch:
+                parent[root(j)] = root(i)
+    out = {}
+    for i in range(n):
+        out.setdefault(root(i), []).append(walls[i])
+    return list(out.values())
+
+
+def _bbox(shapes):
+    b = FreeCAD.BoundBox()
+    for s in shapes:
+        b.add(s.BoundBox)
+    return b
+
+
+def _plan_overlap(a, b):
+    return max(0.0, min(a.XMax, b.XMax) - max(a.XMin, b.XMin)) * max(0.0, min(a.YMax, b.YMax) - max(a.YMin, b.YMin))
+
+
+def _house_of(b, boxes):
+    """Index of the house box this roof/slab box covers most (nearest centre when none overlap)."""
+    best = max(range(len(boxes)), key=lambda i: _plan_overlap(b, boxes[i]))
+    if _plan_overlap(b, boxes[best]) > 0:
+        return best
+    return min(range(len(boxes)), key=lambda i: (boxes[i].Center - b.Center).Length)
+
+
 def _check_roof_slab(f, d, bim):
-    walls = [_shape(o) for o, k in bim if k == "Wall" and _shape(o) is not None]
+    walls = [(o, _shape(o)) for o, k in bim if k == "Wall" and _shape(o) is not None]
     if not walls:
         return
-    ub = FreeCAD.BoundBox()
-    for s in walls:
-        ub.add(s.BoundBox)
+    houses = _houses(walls)
+    boxes = [_bbox(s for _, s in h) for h in houses]
     tol = 10.0
     for o, k in bim:
-        s = _shape(o) if k in ("Roof", "Slab") else None
+        s = _shape(o) if k == "Roof" else None
         if s is None:
             continue
         b = s.BoundBox
-        if k == "Roof":
-            short = [n for n, v in (("-X", b.XMin - ub.XMin), ("+X", ub.XMax - b.XMax),
-                                    ("-Y", b.YMin - ub.YMin), ("+Y", ub.YMax - b.YMax)) if v > tol]
-            if short:
-                f.add("warn", "roof does not cover the walls on side(s) %s" % ", ".join(short), o.Label,
-                      "enlarge the roof outline beyond the wall footprint")
-            if b.ZMin > ub.ZMax + 50:
-                f.add("warn", "roof floats %s above the walls" % M(b.ZMin - ub.ZMax), o.Label, "lower the roof to the wall top")
-            if b.ZMax < ub.ZMax - 1:
-                f.add("error", "roof is below the wall tops", o.Label, "raise the roof")
+        ub = boxes[_house_of(b, boxes)]
+        short = [n for n, v in (("-X", b.XMin - ub.XMin), ("+X", ub.XMax - b.XMax),
+                                ("-Y", b.YMin - ub.YMin), ("+Y", ub.YMax - b.YMax)) if v > tol]
+        if short:
+            f.add("warn", "roof does not cover the walls on side(s) %s" % ", ".join(short), o.Label,
+                  "enlarge the roof outline beyond the wall footprint")
+        if b.ZMin > ub.ZMax + 50:
+            f.add("warn", "roof floats %s above the walls" % M(b.ZMin - ub.ZMax), o.Label, "lower the roof to the wall top")
+        if b.ZMax < ub.ZMax - 1:
+            f.add("error", "roof is below the wall tops", o.Label, "raise the roof")
     slabs = [_shape(o).BoundBox for o, k in bim if k == "Slab" and _shape(o) is not None]
-    if slabs:
+    if not slabs:
+        return
+    mine = {}
+    for b in slabs:
+        mine.setdefault(_house_of(b, boxes), []).append(b)
+    for i, h in enumerate(houses):
         sb = FreeCAD.BoundBox()
-        for b in slabs:
+        for b in mine.get(i) or slabs:
             sb.add(b)
-        for o, k in bim:
-            if k == "Wall" and _shape(o) is not None:
-                b = _shape(o).BoundBox
-                over = [(n, -v) for n, v in (("-X", b.XMin - sb.XMin), ("+X", sb.XMax - b.XMax),
-                                             ("-Y", b.YMin - sb.YMin), ("+Y", sb.YMax - b.YMax)) if v < -tol]
-                if over:
-                    big = max(v for n, v in over)
-                    lvl = "warn" if big > (_val(o, "Width") or 200) else "info"
-                    f.add(lvl, "wall extends %s past the slab edge on side(s) %s" % (M(big), ", ".join(n for n, v in over)),
-                          o.Label, "enlarge the slab to the wall outer face" if lvl == "info" else "enlarge the slab or move the wall")
+        for o, s in h:
+            b = s.BoundBox
+            over = [(n, -v) for n, v in (("-X", b.XMin - sb.XMin), ("+X", sb.XMax - b.XMax),
+                                         ("-Y", b.YMin - sb.YMin), ("+Y", sb.YMax - b.YMax)) if v < -tol]
+            if over:
+                big = max(v for n, v in over)
+                lvl = "warn" if big > (_val(o, "Width") or 200) else "info"
+                f.add(lvl, "wall extends %s past the slab edge on side(s) %s" % (M(big), ", ".join(n for n, v in over)),
+                      o.Label, "enlarge the slab to the wall outer face" if lvl == "info" else "enlarge the slab or move the wall")
+
+
+def _check_stairs(f, d, bim):
+    from .bim import RISER_MAX, stair_warnings
+    for o in d.Objects:
+        if getattr(getattr(o, "Proxy", None), "Type", None) != "Stairs" or not getattr(o, "NumberOfSteps", 0):
+            continue
+        h = _val(o, "Height")
+        riser, tread = h / o.NumberOfSteps, _val(o, "TreadDepth")
+        if riser > RISER_MAX:
+            f.add("error", "stair riser %s is too steep (over %s)" % (M(riser), M(RISER_MAX)), o.Label,
+                  "use more steps: about %d for %s" % (max(2, round(h / 175.0)), M(h)))
+        for w in stair_warnings(riser, tread, h):
+            if riser > RISER_MAX and w.startswith("riser"):
+                continue
+            f.add("warn", "stair " + w.split(";")[0], o.Label, (w.split("; ")[1:] or ["keep risers 100-200 mm, treads 230-350 mm"])[0])
 
 
 def _check_units(f, d, bim):
@@ -765,7 +832,7 @@ def _check_units(f, d, bim):
               "pass explicit units in tool args")
 
 
-@tool("analyze", "Check the model: geometry, openings, rooms, roof/slab, units. Returns findings {level,what,where,fix}.", mutates=False)
+@tool("analyze", "Check the model: geometry, openings, rooms, roof/slab, units, stairs. Returns findings {level,what,where,fix}.", mutates=False)
 def analyze(checks="all", ref=None, min_room_m2=6.0):
     d = _doc()
     bim = _bim(d)
@@ -778,7 +845,8 @@ def analyze(checks="all", ref=None, min_room_m2=6.0):
     f = _F()
     fns = {"geometry": lambda: _check_geometry(f, d, bim), "openings": lambda: _check_openings(f, d, bim),
            "rooms": lambda: _check_rooms(f, d, bim, float(min_room_m2)),
-           "roof_slab": lambda: _check_roof_slab(f, d, bim), "units": lambda: _check_units(f, d, bim)}
+           "roof_slab": lambda: _check_roof_slab(f, d, bim), "units": lambda: _check_units(f, d, bim),
+           "stairs": lambda: _check_stairs(f, d, bim)}
     for c in want:
         fns[c]()
     items = f.items

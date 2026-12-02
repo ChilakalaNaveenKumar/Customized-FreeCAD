@@ -245,4 +245,4 @@ def _door_split_regression():
     check("door split: roof rises ~2.3 m", r.get("ok") and r.get("ridge_rise", "").endswith(" m") and float(r["ridge_rise"].split()[0]) > 2, r)
     check("door split: room is the full interior", m.get("ok") and abs(float(m["area"].split()[0]) - 9.6 * 7.6) < 0.05, m)
 _door_split_regression()
-print("FAILS:", FAILS)
+print("FAILS:", F)
