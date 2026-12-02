@@ -65,8 +65,15 @@ def wall_top_lift(obj, wire):
 
 def apply_defaults(obj):
     wire = _base_wire(obj)
-    if wire is None or not _is_factory(obj):
+    if wire is None:
         return False
+    lift = wall_top_lift(obj, wire)
+    if lift:  # any new roof drawn on a floor outline goes onto the walls, whatever its slope defaults
+        p = obj.Placement
+        p.Base.z += lift
+        obj.Placement = p
+    if not _is_factory(obj):
+        return bool(lift)
     if abs(wire.BoundBox.ZLength) > 1e-3:
         return False
     run = inradius(wire)
@@ -77,11 +84,6 @@ def apply_defaults(obj):
     obj.Runs = [run] * n
     obj.Thickness = [THICKNESS] * n
     obj.Overhang = [eave_overhang(obj, wire)] * n
-    lift = wall_top_lift(obj, wire)
-    if lift:
-        p = obj.Placement
-        p.Base.z += lift
-        obj.Placement = p
     return True
 
 

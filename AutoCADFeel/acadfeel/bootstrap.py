@@ -75,6 +75,8 @@ def start():
     if prefs.is_active():
         keys.install(mw)
         statusbar.install(mw)
+        from . import taskpanel
+        taskpanel.install()
 
 
 def register():

@@ -41,6 +41,8 @@ class Apply(_Cmd):
         ribbon.install(mw)
         keys.install(mw)
         statusbar.install(mw)
+        from . import taskpanel
+        taskpanel.install()
 
 
 class Restore(_Cmd):
@@ -54,6 +56,8 @@ class Restore(_Cmd):
         from . import ribbon, keys, statusbar
         mw = Gui.getMainWindow()
         statusbar.uninstall(mw)
+        from . import taskpanel
+        taskpanel.uninstall()
         keys.uninstall(mw)
         ribbon.uninstall(mw)
 
