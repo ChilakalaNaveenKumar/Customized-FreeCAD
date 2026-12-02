@@ -13,13 +13,19 @@ CLIENT = os.path.expanduser("~/workarea/ai-cad/aibridge/client")
 WORKDIR = os.path.expanduser("~/workarea/ai-cad/chat")
 PROMPT = (
     "You build in the user's open FreeCAD model, only through the `fcad` command in Bash. Start with `fcad state`; "
-    "`fcad tools` lists tools and `fcad help <tool>` shows a tool's arguments - read it before first use. Lengths take "
-    "units (12'6\", 3.5m, 900mm). A failed call changes nothing: read its hint and correct the call. Every successful "
-    "change becomes a numbered step (`fcad replay_list`). When the user wants an earlier step changed, run "
-    "`fcad step_edit n=N args='{...}' dry_run=1` to see which later steps depend on it, then run it for real and tell "
-    "the user what changed downstream; `step_delete` removes a step. Before you say anything is done run `fcad verify` "
-    "(add section_z=4ft for a floor plan), Read the PNG it returns and check every view - curves, roofs and shaped parts "
-    "from several angles - and fix what is wrong first. Ask the user when a requirement is unclear. Reply briefly.")
+    "`fcad tools` lists tools and `fcad help <tool>` shows a tool's arguments and what they mean - read it before first "
+    "use. Lengths take units (12'6\", 3.5m, 900mm). A failed call changes nothing: read its hint and correct the call.\n"
+    "A new building goes in stages, and you stop for the user's approval after each (`fcad stage name=... waiting=1`):\n"
+    "1 brief: restate the program (levels, rooms with sizes, total area, style) and ask what is unclear. No geometry.\n"
+    "2 plan: draw the 2D floor plan per level with plan_room / plan_dimension / plan_text, check it with "
+    "`fcad verify views=top`, Read the PNG, and show the user the rooms and areas.\n"
+    "3 model: only after the plan is approved: walls_from_plan, then doors, windows, slabs, stairs, roof; hide the "
+    "Floor plan group; `fcad verify section_z=4ft` and check every view.\n"
+    "4 review: changes the user asks for. Small changes to an existing model skip the stages.\n"
+    "Build only what the user asked for; suggest extras in words, never add them unasked. Every change becomes a "
+    "numbered step (`fcad replay_list`); to change an earlier step use `fcad step_edit n=N args='{...}' dry_run=1`, then "
+    "for real, and tell the user what changed downstream; `step_delete` removes a step. Before you say anything is done "
+    "run `fcad verify`, Read the PNG and fix what is wrong first. Reply briefly.")
 INBOX = os.path.join(WORKDIR, "inbox.jsonl")
 OUTBOX = os.path.join(WORKDIR, "outbox.jsonl")
 _dock = None
@@ -57,10 +63,27 @@ class Chat(QtWidgets.QWidget):
         lay = QtWidgets.QVBoxLayout(self)
         lay.setContentsMargins(6, 6, 6, 6)
 
+        # where a building job stands: Brief > Floor plan > 3D model > Review (set by the AI's `stage` tool)
+        self.stage_bar = QtWidgets.QLabel("")
+        self.stage_bar.setTextFormat(QtCore.Qt.RichText)
+        self.stage_bar.setWordWrap(True)
+        self.stage_bar.hide()
+        lay.addWidget(self.stage_bar)
         self.log = QtWidgets.QTextBrowser()
         self.log.setOpenExternalLinks(False)
         self.log.installEventFilter(self)
         lay.addWidget(self.log, 1)
+        arow = QtWidgets.QHBoxLayout()
+        self.b_approve = QtWidgets.QPushButton("Approve, next stage", clicked=lambda: self._quick(
+            "Approved. Go ahead with the next stage."))
+        self.b_revise = QtWidgets.QPushButton("Change something...", clicked=lambda: (
+            self.input.setPlainText("Before the next stage, change: "), self.input.setFocus(),
+            self.input.moveCursor(QtGui.QTextCursor.End)))
+        for b in (self.b_approve, self.b_revise):
+            b.hide()
+            arow.addWidget(b)
+        lay.addLayout(arow)
+        self.stage_sig = None
 
         self.input = QtWidgets.QPlainTextEdit()
         self.input.setPlaceholderText("Ask the AI to build or change something. Enter sends, Shift+Enter new line.")
@@ -124,6 +147,8 @@ class Chat(QtWidgets.QWidget):
         self.say("AI", "Hi. Tell me what to build, e.g. <i>a 30 x 44 ft ranch house, 3 bedrooms</i>. "
                        "Every change I make becomes a step below: scrub back, change something, and the later "
                        "steps can be re-applied on top.")
+        from . import voice
+        voice.attach(self)  # Speak button + Cmd+Shift+Space
 
     # ---------------------------------------------------------------- chat
     def say(self, who, html):
@@ -186,6 +211,7 @@ class Chat(QtWidgets.QWidget):
         self.proc = QtCore.QProcess(self)
         env = QtCore.QProcessEnvironment.systemEnvironment()
         env.insert("PATH", CLIENT + os.pathsep + env.value("PATH", "/usr/bin:/bin") + os.pathsep + "/opt/homebrew/bin")
+        env.insert("AIBRIDGE_PORT", os.environ.get("AIBRIDGE_PORT", "47800"))  # this window's bridge, not another's
         self.proc.setProcessEnvironment(env)
         self.proc.setWorkingDirectory(WORKDIR)
         self.proc.readyReadStandardOutput.connect(self._read)
@@ -232,6 +258,10 @@ class Chat(QtWidgets.QWidget):
             self._busy(False)
 
     def _busy(self, on):
+        if on:
+            self.b_approve.hide()
+            self.b_revise.hide()
+        self.stage_sig = None  # re-read the stage when the AI is done
         self.send_btn.setEnabled(not on)
         self.stop_btn.setEnabled(on)
         self.status.setText("working..." if on else "")
@@ -257,19 +287,19 @@ class Chat(QtWidgets.QWidget):
                 if c.get("type") == "text" and c.get("text", "").strip() and "Not logged in" in c["text"]:
                     self.not_logged_in = True
                 elif c.get("type") == "text" and c.get("text", "").strip():
-                    self.say("AI", _html(c["text"]))
+                    self.say("AI", _md(c["text"]))
                 elif c.get("type") == "tool_use":
                     inp = c.get("input", {})
                     cmd = inp.get("command") or inp.get("file_path") or json.dumps(inp)[:120]
                     self.status.setText(("running: " + cmd)[:70])
-                    self.say("tool", "&#9656; " + _esc(cmd)[:300])
+                    self.say("tool", "&#9656; " + _esc(_tool_line(c.get("name"), inp, cmd)))
         elif t == "user":
             for c in ev.get("message", {}).get("content", []):
                 if isinstance(c, dict) and c.get("type") == "tool_result":
                     line, failed = _result_line(c.get("content"), with_status=True)
                     if failed:
                         self.say("tool", "&nbsp;&nbsp;&#8634; attempt failed, the AI corrects it: " + _esc(line)[:240])
-                    else:
+                    elif line:
                         self.say("tool", "&nbsp;&nbsp;" + _esc(line)[:300])
             self.refresh_steps()
         elif t == "result" and "Not logged in" in str(ev.get("result")):
@@ -332,7 +362,7 @@ class Chat(QtWidgets.QWidget):
                 m = json.loads(ln)
             except ValueError:
                 continue
-            self.say(m.get("who", "AI"), _html(m.get("text", "")))
+            self.say(m.get("who", "AI"), _md(m.get("text", "")))
             if m.get("done"):
                 self._fit()
                 self.waiting = False
@@ -362,8 +392,61 @@ class Chat(QtWidgets.QWidget):
             self.log.clear()
             self.say("AI", "This is the chat for %s." % _esc(d.Label if d else ""))
 
+    STAGE_NAMES = (("brief", "Brief"), ("plan", "Floor plan"), ("model", "3D model"), ("review", "Review"))
+
+    def _refresh_stage(self, d):
+        st = None
+        try:
+            with open(os.path.join(replay.replay_dir(d), "stage.json"), encoding="utf-8") as f:
+                st = json.load(f)
+        except (OSError, ValueError, AttributeError):
+            pass
+        sig = json.dumps(st, sort_keys=True)
+        if sig == self.stage_sig:
+            return
+        self.stage_sig = sig
+        if not st:
+            self.stage_bar.hide()
+            self.b_approve.hide()
+            self.b_revise.hide()
+            return
+        keys = [k for k, _ in self.STAGE_NAMES]
+        cur = keys.index(st["stage"]) if st.get("stage") in keys else 0
+        parts = []
+        for i, (k, label) in enumerate(self.STAGE_NAMES):
+            if i < cur:
+                parts.append('<span style="color:#2da44e">&#10003; %s</span>' % label)
+            elif i == cur:
+                parts.append('<b style="color:#1f6feb">%s%s</b>' % (label, " &ndash; waiting for you" if st.get("waiting") else ""))
+            else:
+                parts.append('<span style="color:#8b949e">%s</span>' % label)
+        self.stage_bar.setText(" &rsaquo; ".join(parts))
+        self.stage_bar.show()
+        last = getattr(self, "_last_stage", None)
+        self._last_stage = st.get("stage")
+        if st.get("stage") in ("model", "review") and last in ("brief", "plan"):
+            try:  # the 3D build is done: show it in 3D, not the top view the plan was drawn in
+                Gui.ActiveDocument.ActiveView.viewIsometric()
+                Gui.SendMsgToActiveView("ViewFit")
+            except Exception:
+                pass
+        review = st.get("stage") == "review"
+        self.b_approve.setText("Looks good" if review else "Approve, next stage")
+        self.b_approve.clicked.disconnect()
+        self.b_approve.clicked.connect(lambda: self._quick(
+            "Looks good, thanks." if review else "Approved. Go ahead with the next stage."))
+        wait = bool(st.get("waiting")) and self.proc is None and not self.waiting
+        self.b_approve.setVisible(wait)
+        self.b_revise.setVisible(wait)
+
+    def _quick(self, text):
+        self.input.setPlainText(text)
+        self.send()
+
     def refresh_steps(self, force=False):
         d = self._doc()
+        if d is not None and not self.busy:
+            self._refresh_stage(d)
         if not self.busy:
             self._swap_log(d)
             if self.play_timer.isActive() and d is not self.play_doc:
@@ -551,6 +634,25 @@ def _esc(s):
     return (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+def _md(text):
+    """The AI writes Markdown (bold, lists, tables): show it formatted, not as ** and | characters."""
+    doc = QtGui.QTextDocument()
+    doc.setMarkdown(text or "")
+    html = doc.toHtml()
+    i, j = html.find("<body"), html.rfind("</body>")
+    if i < 0 or j < 0:
+        return _html(text)
+    return html[html.find(">", i) + 1:j]
+
+
+def _tool_line(name, inp, cmd):
+    """One short line per AI action: the fcad tool and its main arguments, or that it looked at a picture."""
+    if name == "Read" and str(inp.get("file_path", "")).endswith(".png"):
+        return "looked at the model picture"
+    c = str(cmd).replace("~/workarea/ai-cad/aibridge/client/", "")
+    return c if len(c) <= 110 else c[:107] + "..."
+
+
 def _html(text):
     return _esc(text).replace("\n", "<br>")
 
@@ -561,9 +663,10 @@ def _result_line(content, with_status=False):
     s = str(content or "").strip()
     try:
         r = json.loads(s.splitlines()[0])
-        line, failed = r.get("summary") or r.get("error") or s, r.get("ok") is False
+        line, failed = r.get("summary") or r.get("error") or "", r.get("ok") is False  # bare JSON: nothing to show
     except (ValueError, IndexError, AttributeError):
-        line, failed = (s.splitlines()[0] if s else ""), False
+        first = s.splitlines()[0] if s else ""
+        line, failed = ("" if first.endswith(".png") or not first else first), first.startswith("Exit code")
     return (line, failed) if with_status else line
 
 

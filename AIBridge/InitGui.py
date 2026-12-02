@@ -38,4 +38,8 @@ from PySide import QtCore
 # FreeCAD hangs if Qt prints a warning while its notification popup window is being created (the warning goes back into
 # the notification area, which already holds its own lock). macOS window-creation warnings are the trigger: mute them.
 QtCore.QLoggingCategory.setFilterRules("qt.qpa.*=false\nqt.qpa.window=false")
+# FreeCAD keeps 20 undo steps by default; an AI job easily makes 150+, and the step timeline walks undo/redo
+_ud = __import__("FreeCAD").ParamGet("User parameter:BaseApp/Preferences/Document")
+if _ud.GetInt("MaxUndoSize", 20) < 300:
+    _ud.SetInt("MaxUndoSize", 300)
 QtCore.QTimer.singleShot(1500, _start)

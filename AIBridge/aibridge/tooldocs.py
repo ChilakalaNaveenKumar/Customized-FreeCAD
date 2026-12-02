@@ -64,6 +64,33 @@ DOCS = {
     "step_delete": {"n": "step number", "dry_run": "1 lists the later steps that would fail"},
     "verify": {"views": "any of iso, iso_back, front, rear, left, right, top (aliases back/north/south/east/west/plan); default all",
                "section_z": "adds a plan cut at that height, e.g. 4ft", "target": "frame these labels only"},
+    "plan_room": {"name": "room name; also the label text and the wall names later (unique)",
+                  "polygon": POINTS + "; corners in order around the room (either direction)",
+                  "corner": "lower-left 'x,y' of a rectangular room (with width along +x, depth along +y)",
+                  "label": "true (default) puts name, size (rectangles) and area as text at the room's centre",
+                  "rules": "2D only, no height. Rooms may share edges but not overlap (refused, >2 mm); corners within "
+                           "10 mm of a neighbour's corner/edge snap onto it so shared edges match exactly",
+                  "example": "plan_room name=Kitchen corner=0,0 width=12ft depth=14ft  ->  label 12'-0\" x 14'-0\" / 168 sq ft"},
+    "plan_dimension": {"start": "'x,y' one end of what is measured", "end": "'x,y' the other end",
+                       "offset": "distance of the dimension line from the measured line, to the LEFT of start->end when "
+                                 "positive (negative = right); default 600 mm / 2'",
+                       "example": "plan_dimension start=0,0 end=24ft,0 offset=-3ft  (below a south wall)"},
+    "plan_text": {"text": "the note; '\\n' or a JSON list for several lines", "at": "'x,y' where the text starts",
+                  "example": "plan_text text=\"Deck\" at=26ft,4ft"},
+    "plan_summary": {"returns": "rooms (name, size, area), total area, footprint (overall size of all rooms), parts "
+                                "(1 = all rooms connected), overlaps, gaps (enclosed holes, rooms under 300 mm / 1' apart)"},
+    "show": {"refs": "a label, comma list or JSON list; a group or level also shows everything in it",
+             "example": "show refs='Floor plan'"},
+    "hide": {"refs": "a label, comma list or JSON list; a group or level also hides everything in it",
+             "example": "hide refs='Floor plan'  (after walls_from_plan)"},
+    "walls_from_plan": {"height": "default: the level height, else 3 m / 8'",
+                        "thickness": "interior walls, default 100 mm / 4\"; centred on the shared edge, one wall per "
+                                     "shared run even when it borders several rooms",
+                        "exterior_thickness": "outline walls, default 200 mm / 6\"; built OUTSIDE the outline: the drawn "
+                                              "outline is their inside face",
+                        "level": "level label; walls join it and sit at its elevation",
+                        "rules": "fix overlaps first (plan_summary); building twice on the same level is refused",
+                        "example": "walls_from_plan height=9ft thickness=4in exterior_thickness=6in level=Ground"},
     "look": {"view": "iso, iso_back, front, rear, left, right, top, bottom (aliases back/north/south/east/west/plan)",
              "section_z": "plan cut height; objects wholly below it are hidden"},
 }

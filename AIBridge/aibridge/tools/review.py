@@ -99,3 +99,24 @@ def verify(views="iso,iso_back,front,rear,left,right,top", target=None, section_
     out["summary"] = ("ready: %d objects, no problems" % len(d.Objects)) if out["ok_to_deliver"] and not problems else \
         "%d problem(s) to fix before delivering" % len(problems)
     return out
+
+
+STAGES = ("brief", "plan", "model", "review")
+
+
+@tool("stage", "Say which stage of a building job you are in so the user sees it: name=brief (program + questions), "
+      "plan (2D floor plan for approval), model (3D build), review (checks/edits); waiting=1 when you stop for the "
+      "user's approval", mutates=False)
+def stage(name, note="", waiting=0):
+    import json
+    from .. import replay
+    d = FreeCAD.ActiveDocument
+    if d is None:
+        raise registry.ToolFailed("no active document", "new_doc first")
+    name = str(name).strip().lower()
+    if name not in STAGES:
+        raise registry.ToolFailed("unknown stage %r" % name, "one of " + ", ".join(STAGES))
+    os.makedirs(replay.replay_dir(d), exist_ok=True)
+    with open(os.path.join(replay.replay_dir(d), "stage.json"), "w") as f:
+        json.dump({"stage": name, "note": str(note)[:200], "waiting": bool(int(waiting))}, f)
+    return {"summary": "stage %s%s" % (name, ", waiting for the user's approval" if int(waiting) else "")}

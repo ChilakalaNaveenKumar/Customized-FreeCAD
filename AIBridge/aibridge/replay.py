@@ -329,15 +329,20 @@ def relocate(doc, old_dir):
 
 def sync_state(doc):
     """Point state.json at the step the model is really at (after Ctrl+Z / Ctrl+Y or a goto that stopped early)."""
-    st, tok = steps(doc), token(doc)
-    mine = [s for s in st if s.get("sess") == tok]
-    hit = [s for s in mine if s.get("undo_count") == doc.UndoCount]
-    if hit:
-        n = hit[-1]["n"]
-    elif mine and doc.UndoCount <= mine[0].get("undo_before", -1):
-        n = mine[0]["n"] - 1
-    else:
+    st = steps(doc)
+    ai = _ai_steps(st)
+    if not ai:
         return None
+    back = 0
+    for nm in (doc.RedoNames or []):
+        if not nm.startswith("AI: "):
+            break
+        back += 1
+    if back > len(ai):
+        return None
+    n = ai[-back - 1]["n"] if back < len(ai) else 0
+    if not back:
+        n = st[-1]["n"]
     _jwrite(doc, "state.json", {"at": n} if st and n < st[-1]["n"] else {})
     return n
 
@@ -356,17 +361,19 @@ def goto(doc, n):
         BUSY[0] -= 1
 
 
+def _ai_steps(st):
+    from . import registry
+    return [s for s in st if registry.TOOLS.get(s["tool"], {}).get("mutates")]
+
+
 def _goto(doc, n):
     st = steps(doc)
     if not st:
         return {"ok": False, "error": "no recorded steps for this document"}
     by_n = {s["n"]: s for s in st}
-    if n == 0:
-        target, name = st[0]["undo_before"], None
-    elif n in by_n:
-        target, name = by_n[n]["undo_count"], by_n[n]["undo_name"]
-    else:
+    if n != 0 and n not in by_n:
         return {"ok": False, "error": "no step %s" % n, "hint": "steps 1..%d" % st[-1]["n"]}
+    name = by_n[n]["undo_name"] if n in by_n else None
     # undo counters only mean something for steps made since this file was opened
     at = rewound_at(doc)
     cur = st[-1]["n"] if at is None else at
@@ -375,30 +382,33 @@ def _goto(doc, n):
         return {"ok": False, "code": "history_gone",
                 "error": "steps %d-%d were made before the file was last opened; undo can't reach them" % (lo, hi),
                 "hint": "replay_goto n=%d rebuild=1 rebuilds that step from the record" % n}
+    # walk by counting steps (one AI transaction each): FreeCAD caps UndoCount, so recorded counts stop growing
     moved = 0
-    while doc.UndoCount > target:
-        top = doc.UndoNames[0] if doc.UndoNames else ""
-        if not top.startswith("AI: "):
-            return {"ok": False, "error": "stopped: undo stack top %r is not an AI step (manual edit?)" % top,
-                    "moved": moved, "hint": "undo/redo manually or replay later"}
-        doc.undo()
-        moved -= 1
-    while doc.UndoCount < target:
-        if not doc.RedoCount:
-            at = rewound_at(doc)
-            hint = ("the model was changed at step %d, so later steps were set aside; "
-                    "run replay_apply to re-run them on top of the change" % at) if at is not None else \
-                "history was branched or document reopened"
-            return {"ok": False, "error": "stopped: redo stack empty before reaching step %d" % n, "moved": moved,
-                    "hint": hint}
-        top = doc.RedoNames[0] if doc.RedoNames else ""
-        if not top.startswith("AI: "):
-            return {"ok": False, "error": "stopped: redo top %r is not an AI step" % top, "moved": moved}
-        doc.redo()
-        moved += 1
-    if name and (not doc.UndoNames or doc.UndoNames[0] != name):
-        return {"ok": False, "error": "state mismatch: stack top %r != %r" % (doc.UndoNames[0] if doc.UndoNames else None, name),
-                "moved": moved, "hint": "history was branched since that step"}
+    if n < cur:
+        todo = [s for s in reversed(_ai_steps(st)) if n < s["n"] <= cur]
+        if len(todo) > doc.UndoCount:
+            return {"ok": False, "code": "history_gone",
+                    "error": "undo keeps only the last %d changes; step %d is further back" % (doc.UndoCount, n),
+                    "hint": "replay_goto n=%d rebuild=1 rebuilds that step from the record" % n}
+        for s in todo:
+            top = doc.UndoNames[0] if doc.UndoNames else ""
+            if top != s.get("undo_name"):
+                return {"ok": False, "code": "history_gone" if top.startswith("AI: ") else None,
+                        "error": "stopped: undo stack top %r is not step %d (%s)" % (top, s["n"], s["tool"]),
+                        "moved": moved, "hint": "a manual edit is in between; undo/redo it first, or rebuild"}
+            doc.undo()
+            moved -= 1
+    elif n > cur:
+        todo = [s for s in _ai_steps(st) if cur < s["n"] <= n]
+        for s in todo:
+            top = doc.RedoNames[0] if doc.RedoNames else ""
+            if not doc.RedoCount or top != s.get("undo_name"):
+                hint = ("the model was changed at step %d, so later steps were set aside; "
+                        "run replay_apply to re-run them on top of the change" % at) if at is not None else \
+                    "history was branched or document reopened"
+                return {"ok": False, "error": "stopped: redo can't reach step %d" % s["n"], "moved": moved, "hint": hint}
+            doc.redo()
+            moved += 1
     cam = by_n[n]["camera"] if n in by_n else st[0]["camera"]
     Gui, v = _gui_view()
     if cam and v is not None:

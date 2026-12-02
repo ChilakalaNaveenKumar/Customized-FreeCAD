@@ -2,6 +2,7 @@
 import collections
 import importlib
 import json
+import os
 import pkgutil
 import time
 import traceback
@@ -150,13 +151,20 @@ def start(port=None):
     p = FreeCAD.ParamGet(PARAM)
     port = port or p.GetInt("Port", DEFAULT_PORT)
     doc_p = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document")
-    if doc_p.GetInt("UndoRedoSize", 20) < 500:
-        doc_p.SetInt("UndoRedoSize", 500)
+    if doc_p.GetInt("MaxUndoSize", 20) < 300:  # the name FreeCAD reads; step timelines walk undo/redo
+        doc_p.SetInt("MaxUndoSize", 300)
     loaded, failed = load_tools()
-    try:
-        _server = Server(port)
-    except Exception as e:
-        log("server start failed: %s" % e)
+    err = None
+    for p_try in range(port, port + 10):  # a second FreeCAD gets the next free port, not someone else's model
+        try:
+            _server = Server(p_try)
+            port = p_try
+            break
+        except Exception as e:
+            err = e
+    if _server is None:
+        log("server start failed: %s" % err)
         return None
+    os.environ["AIBRIDGE_PORT"] = str(port)  # fcad started by this FreeCAD's chat talks to this FreeCAD
     log("listening on 127.0.0.1:%d tools=%s failed=%s" % (port, loaded, list(failed)))
     return _server
