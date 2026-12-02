@@ -86,6 +86,13 @@ def _bar():
     return getattr(Gui, "draftToolBar", None)
 
 
+def _menu_text(cmd):
+    try:
+        return Gui.Command.get(cmd).getInfo().get("menuText", "").replace("&", "").strip() if cmd else ""
+    except Exception:
+        return ""
+
+
 def _task_title():
     bar = _bar()
     try:
@@ -129,7 +136,7 @@ def current():
     name = getattr(cmd, "featureName", None) or runner.last_command() or ""
     spec = _spec_for(name) or _spec_for(runner.last_command()) or _spec_for(_task_title().replace(" ", "").lower())
     if spec is None:
-        title = _task_title() or name.split("_")[-1] or "Command"
+        title = _menu_text(runner.last_command()) or _task_title() or name.split("_")[-1] or "Command"
         return {"title": title, "text": "Specify point or enter values" if kind != "dialog" else "Edit values in the Tasks panel",
                 "options": (), "kind": kind}
     title, steps, select_first = spec

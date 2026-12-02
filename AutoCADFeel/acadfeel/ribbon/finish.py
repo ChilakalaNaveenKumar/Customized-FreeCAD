@@ -57,6 +57,12 @@ def finish(mw):
 
 
 def cancel(mw):
+    # point-picking tools (Draft, BIM walls...) end cleanly only through Draft's own escape
+    bar = getattr(Gui, "draftToolBar", None)
+    if bar is not None and (getattr(bar, "sourceCmd", None) or getattr(bar, "pointcallback", None)):
+        bar.escape()
+        if not Gui.Control.activeDialog():
+            return None
     btn = _find(mw, (QtWidgets.QDialogButtonBox.Cancel,))
     if btn:
         return btn.click()

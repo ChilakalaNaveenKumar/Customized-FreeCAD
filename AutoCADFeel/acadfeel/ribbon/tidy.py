@@ -4,7 +4,7 @@ from PySide import QtWidgets
 
 from . import finish
 
-_s = {"hidden": [], "zoomed": set()}
+_s = {"hidden": [], "zoomed": set(), "pending": 20}
 HIDE_DOCKS = ("BIM",)
 HIDE_TOOLBARS = ("BIMStatusWidget",)
 NEW_DOC_HEIGHT = 20000.0  # mm visible in a fresh plan view, like an architectural sheet
@@ -61,14 +61,24 @@ def _busy():
         return True
 
 
+def request_hide():
+    """Hide the idle Tasks dock whenever FreeCAD shows it during the next ~6 s (workbench load)."""
+    _s["pending"] = 20
+
+
 def tick(mw):
-    # only ever SHOW Tasks when busy; hide it only on the busy->idle edge, so we never fight FreeCAD
+    # Tasks is shown when busy; hidden on busy->idle and only inside the short window after a workbench switch
     busy = _busy()
     was = _s.get("busy")
     _s["busy"] = busy
+    if busy:
+        _s["pending"] = 0
+    elif _s["pending"]:
+        _s["pending"] -= 1
+    edge = bool(was) and not busy
     for d in _docks(mw, "Tasks"):
         if busy and not d.isVisible():
             d.setVisible(True)
-        elif was and not busy and d.isVisible():
+        elif not busy and d.isVisible() and (edge or _s["pending"]):
             d.setVisible(False)
     _fresh_zoom()

@@ -57,7 +57,7 @@ def tinted(src_icon, key, accent, logical, label="?"):
     return ic
 
 
-def command_icon(cmd, accent, logical, label="?"):
+def _native_icon(cmd, accent, logical, label="?"):
     c = Gui.Command.get(cmd)
     src = None
     if c:
@@ -71,6 +71,36 @@ def command_icon(cmd, accent, logical, label="?"):
         if (src is None or src.isNull()) and acts:
             src = acts[0].icon()
     return tinted(src, cmd, accent, logical, label)
+
+
+_SVG_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "icons", "ribbon")
+
+
+def _svg_icon(cmd, logical):
+    path = os.path.join(_SVG_DIR, cmd + ".svg")
+    if not os.path.isfile(path):
+        return None
+    k = ("svg", cmd, logical)
+    if k in _cache:
+        return _cache[k]
+    from PySide import QtSvg
+    px = logical * 2
+    r = QtSvg.QSvgRenderer(path)
+    pm = QtGui.QPixmap(px, px)
+    pm.fill(QtCore.Qt.transparent)
+    p = QtGui.QPainter(pm)
+    p.setRenderHint(QtGui.QPainter.Antialiasing)
+    r.render(p, QtCore.QRectF(0, 0, px, px))
+    p.end()
+    pm.setDevicePixelRatio(2)
+    ic = QtGui.QIcon(pm)
+    _cache[k] = ic
+    return ic
+
+
+def command_icon(cmd, accent, logical, label="?"):
+    # a hand-drawn icons/ribbon/<cmd>.svg wins over FreeCAD's own icon (no colour muting)
+    return _svg_icon(cmd, logical) or _native_icon(cmd, accent, logical, label)
 
 
 def clear():

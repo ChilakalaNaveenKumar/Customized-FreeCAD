@@ -60,7 +60,9 @@ TABLE = [
     # BIM
     (("WA", "WALL"), "cmd", "Arch_Wall", "Wall"),
     (("WN", "WINDOW"), "cmd", "Arch_Window", "Window"),
-    (("DR", "DOOR"), "cmd", "BIM_Door", "Door"),
+    (("DR",), "cmd", "BIM_Door", "Door"),
+    (("DO", "DOOR"), "cmd", "ACADFeel_PlaceDoor", "Door (precise)"),
+    (("WI", "WIN"), "cmd", "ACADFeel_PlaceWindow", "Window (precise)"),
     (("SB", "SLAB"), "cmd", "BIM_Slab", "Slab"),
     (("BM", "BEAM"), "cmd", "BIM_Beam", "Beam"),
     (("COL", "COLUMN"), "cmd", "BIM_Column", "Column"),

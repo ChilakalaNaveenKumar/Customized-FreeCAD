@@ -25,6 +25,11 @@ def last_command():
     return _last["cmd"]
 
 
+def note_command(name):
+    """Record the command that is starting, whatever launched it."""
+    _last["cmd"] = name
+
+
 def ensure_workbench(cmd):
     for prefix, wb, ok in WB_BY_PREFIX:
         if cmd.startswith(prefix):

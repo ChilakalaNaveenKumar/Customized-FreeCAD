@@ -34,7 +34,8 @@ BIM = [
     ("Home", AMBER, [DRAW, _modify("BIM_Copy|Copy"), LAYERS_BIM]),
     ("Build", AMBER, [
         ("Walls", AMBER, ["Arch_Wall|Wall", "Arch_CurtainWall|Curtain Wall", "BIM_Column|Column", "BIM_Beam|Beam"]),
-        ("Openings", AMBER, ["BIM_Door|Door", "Arch_Window|Window"]),
+        ("Openings", AMBER, [("M", "Door", "ACADFeel_PlaceDoor", ["ACADFeel_PlaceDoor|Door (typed size & position)", "BIM_Door|Door (click to place)"]),
+                             ("M", "Window", "ACADFeel_PlaceWindow", ["ACADFeel_PlaceWindow|Window (typed size & position)", "Arch_Window|Window (click to place)"])]),
         ("Floors", AMBER, ["BIM_Slab|Slab", "Arch_Stairs|Stairs", "Arch_Roof|Roof"]),
         ("Project", AMBER, ["Arch_Site|Site", "Arch_Building|Building", "Arch_Level|Level", "Arch_Space|Space"])]),
     ("Annotate", AMBER, [

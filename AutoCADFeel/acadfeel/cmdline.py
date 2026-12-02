@@ -303,6 +303,9 @@ class CommandLine(QtWidgets.QDockWidget):
                 self.edit.setText(text)
                 QtCore.QTimer.singleShot(0, self._enter)  # run after this key event, not inside it
                 return True
+        if (ev.type() == QtCore.QEvent.KeyPress and ev.key() == QtCore.Qt.Key_Escape and obj is not self.edit
+                and self._esc_anywhere(obj)):
+            return True
         if ev.type() in (QtCore.QEvent.KeyPress, QtCore.QEvent.ShortcutOverride) and obj is not self.edit and self._type_anywhere(obj, ev):
             return True
         if obj is self.edit and ev.type() == QtCore.QEvent.KeyPress:
@@ -321,6 +324,21 @@ class CommandLine(QtWidgets.QDockWidget):
                 self._history(-1 if k == QtCore.Qt.Key_Up else 1)
                 return True
         return super().eventFilter(obj, ev)
+
+    def _esc_anywhere(self, obj):
+        # AutoCAD: Esc cancels the running command wherever the focus is (tree, panels, ribbon)
+        from . import prefs
+        if not prefs.is_active() or not isinstance(obj, QtWidgets.QWidget) or _is_view(obj):
+            return False
+        app = QtWidgets.QApplication
+        if app.activePopupWidget() is not None or app.activeModalWidget() is not None or obj.window() is not self.window():
+            return False
+        if prompts.active() is None:
+            return False
+        from .ribbon import finish
+        finish.cancel(self.window())
+        self.say("*Cancel*")
+        return True
 
     def _type_anywhere(self, obj, ev):
         # AutoCAD: letters/numbers typed over the drawing go to the command line, not FreeCAD's view shortcuts

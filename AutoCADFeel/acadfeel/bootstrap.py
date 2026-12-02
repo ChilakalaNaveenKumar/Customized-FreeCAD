@@ -69,7 +69,8 @@ def start():
     viewhook.watch_views()
     if state.get("WindowSelect"):
         viewhook.set_enabled(True)
-    from . import ribbon, prefs, keys, statusbar
+    from . import ribbon, prefs, keys, statusbar, roofs
+    roofs.install()
     ribbon.restore(mw)
     if prefs.is_active():
         keys.install(mw)

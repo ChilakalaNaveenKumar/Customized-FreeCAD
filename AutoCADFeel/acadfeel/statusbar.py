@@ -15,7 +15,7 @@ TOGGLES = (
     ("ORTHO", "F8", "Draft_Snap_Ortho", "Ortho mode"),
     ("POLAR", "F10", "Draft_Snap_Angle", "Polar angle snap"),
 )
-_s = {"box": None, "btns": {}, "echo": None, "count": None, "sel": None, "timer": None, "moved": [], "wb": None}
+_s = {"box": None, "btns": {}, "echo": None, "count": None, "sel": None, "timer": None, "moved": [], "wb": None, "orig": {}}
 STYLE = ("QToolButton{border:0;padding:2px 7px;color:#8a8a8a;font-weight:600;}"
          "QToolButton:checked{color:#ffffff;background:#2f6fb3;border-radius:3px;}")
 
@@ -83,33 +83,81 @@ def _adopt(mw):
         if tb is None or mw.toolBarArea(tb) == QtCore.Qt.NoToolBarArea or any(m[0] == tb for m in _s["moved"]):
             continue
         area, was_visible = mw.toolBarArea(tb), tb.isVisible()
+        spot = _s["orig"].get(name) or (area,) + _spot(mw, tb, area)
+        area = spot[0]
         mw.removeToolBar(tb)
         tb.setMovable(False)
         if name == "Workbench":
             tb.setMaximumWidth(170)
             sb.addPermanentWidget(tb)
         else:
-            sb.insertPermanentWidget(min(1, _perm_count(sb)), tb)
+            # index-free: re-append the toggles after the tray (insertPermanentWidget warns "out of range")
+            box = _s["box"]
+            sb.removeWidget(box)
+            sb.addPermanentWidget(tb)
+            sb.addPermanentWidget(box)
+            box.show()
         tb.setVisible(was_visible)
-        _s["moved"].append((tb, area, was_visible))
+        _s["moved"].append((tb, area, was_visible, spot[1:]))
 
 
-def _perm_count(sb):
-    return len(sb.findChildren(QtWidgets.QWidget, options=QtCore.Qt.FindDirectChildrenOnly))
+def _spot(mw, tb, area):
+    # names of the toolbars after tb in its area (geometry order), and whether a break precedes tb
+    vert = area in (QtCore.Qt.LeftToolBarArea, QtCore.Qt.RightToolBarArea)
+    key = (lambda t: (t.geometry().x(), t.geometry().y())) if vert else (lambda t: (t.geometry().y(), t.geometry().x()))
+    mates = sorted((t for t in mw.findChildren(QtWidgets.QToolBar) if mw.toolBarArea(t) == area), key=key)
+    i = mates.index(tb)
+    return [t.objectName() for t in mates[i + 1:]], mw.toolBarBreak(tb)
+
+
+def snapshot(mw=None):
+    """Remember where Workbench / Draft tray sit; must run while the native toolbars are still laid out (before the ribbon hides them)."""
+    mw = mw or Gui.getMainWindow()
+    if mw is None:
+        return
+    for name in MOVE:
+        tb = mw.findChild(QtWidgets.QToolBar, name)
+        if tb is not None and tb.isVisible() and mw.toolBarArea(tb) != QtCore.Qt.NoToolBarArea:
+            area = mw.toolBarArea(tb)
+            _s["orig"][name] = (area,) + _spot(mw, tb, area)
+
+
+def _hook_ribbon():
+    from . import ribbon
+    if getattr(ribbon.install, "_acad_snap", False):
+        return
+    inner = ribbon.install
+
+    def install(mw=None, *a, **k):
+        if not ribbon.enabled():
+            snapshot(mw)
+        return inner(mw, *a, **k)
+    install._acad_snap = True
+    ribbon.install = install
+
+
+_hook_ribbon()
 
 
 def _release(mw):
     sb = mw.statusBar()
-    for tb, area, _vis in _s["moved"]:
+    for tb, area, _vis, (after, brk) in reversed(_s["moved"]):
         try:
             vis = tb.isVisible()
             sb.removeWidget(tb)
-            mw.addToolBar(area, tb)
+            nxt = next((n for n in after if (b := mw.findChild(QtWidgets.QToolBar, n)) is not None and mw.toolBarArea(b) == area and b is not tb), None)
+            if nxt is not None:
+                mw.insertToolBar(mw.findChild(QtWidgets.QToolBar, nxt), tb)
+            else:
+                mw.addToolBar(area, tb)
+            if brk:
+                mw.insertToolBarBreak(tb)
             tb.setMovable(True)
             tb.setVisible(vis)
         except RuntimeError:
             pass
     _s["moved"] = []
+    _s["orig"] = {}
 
 
 def sync():
@@ -131,7 +179,7 @@ def sync():
     if _ribbon_present(mw):
         _adopt(mw)
         # narrow windows: the drafting tray gives way so SNAP/GRID/... stay readable
-        for tb, _a, _v in _s["moved"]:
+        for tb, _a, _v, _s2 in _s["moved"]:
             if tb.objectName() != "Workbench":
                 tb.setVisible(mw.width() >= 1200)
             else:
@@ -189,7 +237,7 @@ def install(mw=None):
     echo.setMinimumWidth(240)
     echo.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Preferred)
     _s["echo"] = echo
-    sb.insertPermanentWidget(min(1, _perm_count(sb)), echo, 3)
+    sb.addPermanentWidget(echo, 3)
     sb.addPermanentWidget(box)
     _s["box"] = box
     _s["wb"] = lambda n: _after_wb(n)

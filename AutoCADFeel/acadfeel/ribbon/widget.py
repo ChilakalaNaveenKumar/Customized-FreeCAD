@@ -3,6 +3,7 @@ import FreeCAD
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui, QtWidgets
 
+from .. import runner
 from . import finish, icons, layouts
 
 QSS = """
@@ -22,6 +23,7 @@ QSS = """
 #AcadRibbon QMenu::item:selected {background:#44444E;}
 """
 LARGE_H, SMALL_H, ROW_H, TAB_H = 84, 30, 96, 30
+CAMERA = {"Std_OrthographicCamera": "Orthographic", "Std_PerspectiveCamera": "Perspective"}
 BIG, SMALL = 44, 24  # icon sizes (logical px)
 
 
@@ -108,9 +110,22 @@ class Ribbon(QtWidgets.QWidget):
         acts = c.getAction() if c else []
         b._src = acts[0] if len(acts) == 1 else None
         b._cmd = cmd
-        b.clicked.connect(lambda _=False, n=cmd: Gui.runCommand(n))
+        b.clicked.connect(lambda _=False, n=cmd: self._run(n))
         b.setToolTip(self._tip(cmd))
         self.buttons.append(b)
+
+    def _run(self, n):
+        # the camera commands are checkable and ignore a plain runCommand, so set the type on the view
+        kind = CAMERA.get(n)
+        if kind:
+            try:
+                Gui.ActiveDocument.ActiveView.setCameraType(kind)
+                self.refresh()
+                return
+            except Exception:
+                pass
+        runner.note_command(n)
+        Gui.runCommand(n)
 
     def _small(self, spec, accent, _unused=None, icon_only=False):
         cmd, label = _split(spec)
@@ -173,7 +188,7 @@ class Ribbon(QtWidgets.QWidget):
             if not kids:
                 return None
             items = [(icons.command_icon(k, accent, 16, k.split("_", 1)[-1]), Gui.Command.get(k).getInfo().get("menuText", k).replace("&", ""),
-                      lambda n=k: Gui.runCommand(n)) for k in kids]
+                      lambda n=k: (runner.note_command(n), Gui.runCommand(n))) for k in kids]
             b = self._menu_button(label, icons.command_icon(kids[0], accent, BIG if large else SMALL, label), items, accent, large)
             b.setToolTip(self._tip(cmd))
             return b
@@ -191,7 +206,7 @@ class Ribbon(QtWidgets.QWidget):
         for k in kids:
             cmd, lab = _split(k)
             if cmd in have:
-                items.append((icons.command_icon(cmd, accent, 16, lab), lab, lambda n=cmd: Gui.runCommand(n)))
+                items.append((icons.command_icon(cmd, accent, 16, lab), lab, lambda n=cmd: (runner.note_command(n), Gui.runCommand(n))))
         if not items:
             return None
         return self._menu_button(label, icons.command_icon(icon_cmd, accent, BIG if large else SMALL, label),
@@ -325,6 +340,11 @@ class Ribbon(QtWidgets.QWidget):
         if old:
             old.deleteLater()
         self.pages = {}
+        try:
+            from . import tidy
+            tidy.request_hide()
+        except Exception:
+            pass
         self._qa()
         tabs = layouts.BY_WB.get(wb, layouts.OTHER)
         self.stack = QtWidgets.QStackedWidget()
@@ -375,8 +395,32 @@ class Ribbon(QtWidgets.QWidget):
                 self._show(i)
 
     # ---- state
+    def _hook_actions(self):
+        # record the command of any QAction triggered (menu, toolbar, shortcut) for the prompt
+        names = set(Gui.listCommands())
+        for a in self.mw.findChildren(QtWidgets.QAction) if hasattr(QtWidgets, "QAction") else self.mw.findChildren(QtGui.QAction):
+            n = a.objectName()
+            if n in names and not a.property("acadHook"):
+                a.setProperty("acadHook", True)
+                a.triggered.connect(lambda _=False, c=n: runner.note_command(c))
+
+    def _camera(self):
+        try:
+            return Gui.ActiveDocument.ActiveView.getCameraType()
+        except Exception:
+            return None
+
     def refresh(self):
+        cam = self._camera()
+        self._n = getattr(self, "_n", 0) + 1
+        if self._n % 8 == 1:
+            self._hook_actions()
         for b in self.buttons:
+            kind = CAMERA.get(getattr(b, "_cmd", ""))
+            if kind and cam:
+                b.setCheckable(True)
+                b.setChecked(cam == kind)
+                continue
             s = getattr(b, "_src", None)
             try:
                 if s is not None:

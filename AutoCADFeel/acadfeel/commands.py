@@ -143,6 +143,27 @@ class PickAdd(_Cmd):
         state.put("PickAdd", not state.get("PickAdd", False))
 
 
+class _Opening(_Cmd):
+    kind = ""
+
+    def IsActive(self):
+        return Gui.ActiveDocument is not None
+
+    def Activated(self):
+        from . import openings
+        openings.start(self.kind)
+
+
+class PlaceDoor(_Opening):
+    kind, menu, icon = "door", "Door (precise)", "acadfeel_door.svg"
+    tip = "Click a wall, then type offset from the corner, width, height and sill"
+
+
+class PlaceWindow(_Opening):
+    kind, menu, icon = "window", "Window (precise)", "acadfeel_window.svg"
+    tip = "Click a wall, then type offset from the corner, width, height and sill"
+
+
 def _wrap(cmd, menu, accel):
     class W(_Cmd):
         def Activated(self):
@@ -163,6 +184,8 @@ COMMANDS = {
     "ACADFeel_Cycle": Cycle,
     "ACADFeel_SelectPrevious": SelectPrevious,
     "ACADFeel_PickAdd": PickAdd,
+    "ACADFeel_PlaceDoor": PlaceDoor,
+    "ACADFeel_PlaceWindow": PlaceWindow,
     "ACADFeel_Osnap": _wrap("Draft_Snap_Lock", "Object snap on/off (F3)", "F3"),
     "ACADFeel_Grid": _wrap("Draft_ToggleGrid", "Grid on/off (F7)", "F7"),
     "ACADFeel_Ortho": _wrap("Draft_Snap_Ortho", "Ortho on/off (F8)", "F8"),

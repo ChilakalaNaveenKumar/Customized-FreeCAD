@@ -5,6 +5,7 @@ from PySide import QtCore
 
 _state = {"on": False}
 RAD_PER_PX = 0.01
+MIN_EL, MAX_EL = math.radians(-89.5), math.radians(10)  # looking down .. slightly from below
 
 
 def is_on():
@@ -58,21 +59,32 @@ def _vec(x, y, z):
     return coin.SbVec3f(x, y, z)
 
 
+def _rot(v, axis, ang):
+    c, s = math.cos(ang), math.sin(ang)
+    d = sum(a * b for a, b in zip(axis, v))
+    x = (axis[1] * v[2] - axis[2] * v[1], axis[2] * v[0] - axis[0] * v[2], axis[0] * v[1] - axis[1] * v[0])
+    return tuple(v[i] * c + x[i] * s + axis[i] * d * (1 - c) for i in range(3))
+
+
 def orbit_camera(view, dx, dy, center):
-    """(Coin: a*b applies a first.) Yaw about world Z and pitch about the camera's right axis, both through `center`."""
+    """Turntable: yaw about world Z, pitch about the horizontal right axis (elevation clamped), both through `center`."""
     from pivy import coin
     cam = view.getCameraNode()
-    c = _vec(*center)
     pos, q = cam.position.getValue(), cam.orientation.getValue()
-    yaw = coin.SbRotation(_vec(0, 0, 1), -dx * RAD_PER_PX)
-    q2 = q * yaw
-    right = q2.multVec(_vec(1, 0, 0))
-    pitch = coin.SbRotation(right, dy * RAD_PER_PX)
-    q3 = q2 * pitch
-    if q3.multVec(_vec(0, 1, 0))[2] < -1e-6:
-        pitch, q3 = coin.SbRotation(_vec(0, 0, 1), 0), q2
-    rel = pos - c
-    rel = pitch.multVec(yaw.multVec(rel))
-    cam.position.setValue(c + rel)
-    cam.orientation.setValue(q3)
-    return math.degrees(math.asin(max(-1.0, min(1.0, q3.multVec(_vec(0, 0, -1))[2]))))
+    rel = (pos[0] - center[0], pos[1] - center[1], pos[2] - center[2])
+    r, u, f = (tuple(q.multVec(_vec(*a))) for a in ((1, 0, 0), (0, 1, 0), (0, 0, -1)))
+    z = (0, 0, 1)
+    ya = -dx * RAD_PER_PX
+    rel, r, u, f = (_rot(v, z, ya) for v in (rel, r, u, f))
+    el = math.asin(max(-1.0, min(1.0, f[2])))
+    delta = max(MIN_EL, min(MAX_EL, el + dy * RAD_PER_PX)) - el
+    h = math.hypot(r[0], r[1])
+    if h > 1e-6 and abs(delta) > 1e-9:
+        ax = (r[0] / h, r[1] / h, 0.0)
+        rel, u, f = (_rot(v, ax, delta) for v in (rel, u, f))
+    m = coin.SbMatrix(r[0], r[1], r[2], 0, u[0], u[1], u[2], 0, -f[0], -f[1], -f[2], 0, 0, 0, 0, 1)
+    nq = coin.SbRotation()
+    nq.setValue(m)
+    cam.position.setValue(center[0] + rel[0], center[1] + rel[1], center[2] + rel[2])
+    cam.orientation.setValue(nq)
+    return math.degrees(math.asin(max(-1.0, min(1.0, f[2]))))

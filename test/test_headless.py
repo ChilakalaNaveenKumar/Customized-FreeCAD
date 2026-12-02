@@ -94,13 +94,29 @@ def _sel_tools_tests():
     class V:
         def getCameraNode(self): return cam
     c = (0, 0, 0)
-    orbit.orbit_camera(V(), 100, 0, c)
-    p = cam.position.getValue(); fwd = cam.orientation.getValue().multVec(coin.SbVec3f(0, 0, -1))
-    d = (p[0] ** 2 + p[1] ** 2) ** 0.5
-    check("orbit yaw keeps distance to pivot and keeps looking at it", abs(d - 100) < 1e-3 and abs(p[2]) < 1e-3 and abs(fwd[0] * p[0] + fwd[1] * p[1] + 100) < 1e-2, (tuple(round(x, 2) for x in p), tuple(round(x, 2) for x in fwd)))
-    orbit.orbit_camera(V(), 0, 10000, c)
-    up = cam.orientation.getValue().multVec(coin.SbVec3f(0, 1, 0))
-    check("orbit pitch is clamped before flipping over the pole", up[2] >= -1e-3, tuple(round(x, 3) for x in up))
+    import math
+    def st():
+        p = cam.position.getValue(); q = cam.orientation.getValue()
+        return p, q.multVec(coin.SbVec3f(0, 1, 0)), q.multVec(coin.SbVec3f(0, 0, -1))
+    cam.position.setValue(60, -60, 50); cam.pointAt(coin.SbVec3f(0, 0, 0), coin.SbVec3f(0, 0, 1))
+    p0, u0, f0 = st(); d0 = math.sqrt(sum(x * x for x in p0))
+    for _ in range(40):
+        orbit.orbit_camera(V(), 15, 0, c)
+    p, u, f = st(); d = math.sqrt(sum(x * x for x in p))
+    check("turntable yaw: distance and height constant", abs(d - d0) < 1e-2 and abs(p[2] - p0[2]) < 1e-3, (round(d, 3), round(d0, 3), round(p[2], 3)))
+    check("turntable yaw: world-up stays up, still looks at pivot", u[2] > 0.5 and abs(u[2] - u0[2]) < 1e-3 and abs(f[0] * p[0] + f[1] * p[1] + f[2] * p[2] + d) < 1e-2, tuple(round(x, 3) for x in u))
+    orbit.orbit_camera(V(), 0, -100000, c)
+    p, u, f = st()
+    check("pitch clamped looking down, never flips", f[2] <= -0.999 and u[2] >= -1e-3, (tuple(round(x, 3) for x in f), tuple(round(x, 3) for x in u)))
+    orbit.orbit_camera(V(), 0, 100000, c)
+    p, u, f = st()
+    check("pitch clamped near horizontal from below, up stays up", 0 <= f[2] <= 0.18 and u[2] > 0.9 and abs(math.sqrt(sum(x * x for x in p)) - d0) < 1e-2, (tuple(round(x, 3) for x in f), tuple(round(x, 3) for x in u)))
+    oc = coin.SoOrthographicCamera(); oc.position.setValue(50, -50, 40); oc.pointAt(coin.SbVec3f(0, 0, 0), coin.SbVec3f(0, 0, 1))
+    class W:
+        def getCameraNode(self): return oc
+    orbit.orbit_camera(W(), 200, 30, c)
+    op = oc.position.getValue(); ou = oc.orientation.getValue().multVec(coin.SbVec3f(0, 1, 0))
+    check("ortho camera orbit keeps distance and up", abs(math.sqrt(sum(x * x for x in op)) - math.sqrt(50 * 50 * 2 + 1600)) < 1e-2 and ou[2] > 0, tuple(round(x, 3) for x in op))
 _sel_tools_tests()
 
 print("FAILS:", fails)
@@ -172,3 +188,123 @@ def _keys_tests():
     FreeCAD.ParamGet(prefs.BASE + "View").RemUnsigned("DefaultShapeLineColor")
 _keys_tests()
 print("FAILS3:", fails)
+
+def _roof_tests():
+    import math
+    import Draft, Arch
+    from FreeCAD import Vector as V
+    from acadfeel import roofs
+    doc = FreeCAD.newDocument("RoofT")
+    def wire(pts, z=3000):
+        w = Draft.makeWire([V(x, y, z) for x, y in pts], closed=True, face=False); doc.recompute(); return w
+    rect = wire([(0, 0), (12000, 0), (12000, 9000), (0, 9000)])
+    old = Arch.makeRoof(rect); doc.recompute()
+    old_vals = (list(old.Angles), list(old.Runs))
+    _was_active = FreeCAD.ParamGet(prefs.OWN).GetBool("Active", False)
+    FreeCAD.ParamGet(prefs.OWN).SetBool("Active", True)  # roof defaults only apply with the feel on
+    roofs.install()
+    try:
+        r = Arch.makeRoof(rect); doc.recompute()
+        want = 3000 + math.tan(math.radians(30)) * 4500 + 200 / math.cos(math.radians(30))
+        check("roof: rectangle gets 30deg, ridge run 4500, thickness 200, overhang 0", abs(r.Runs[0] - 4500) < 1 and r.Angles[0] == 30.0 and r.Thickness[0] == 200.0 and r.Overhang[0] == 0.0, (list(r.Runs), list(r.Angles)))
+        check("roof: rectangle rises to the ridge, not a rim", abs(r.Shape.BoundBox.ZMax - want) < 5 and r.Shape.BoundBox.ZMax > 5500 and r.Shape.isValid() and len(r.Shape.Solids) == 1, (r.Shape.BoundBox.ZMax, want))
+        check("roof: footprint equals the drawn outline", abs(r.Shape.BoundBox.XLength - 12000) < 1 and abs(r.Shape.BoundBox.YLength - 9000) < 1)
+        check("roof: rectangle volume is a real roof (>10x the 250 mm rim)", r.Shape.Volume > 10 * old.Shape.Volume, (r.Shape.Volume, old.Shape.Volume))
+        check("roof: pre-existing roof untouched", (list(old.Angles), list(old.Runs)) == old_vals and old.Runs[0] == 250.0)
+        ed = Arch.makeRoof(rect, angles=[20.0], run=[1000.0], thickness=[80.0], overhang=[300.0]); doc.recompute()
+        check("roof: roof made with explicit values untouched", ed.Angles[0] == 20.0 and ed.Runs[0] == 1000.0 and ed.Overhang[0] == 300.0)
+        lw = wire([(0, 0), (12000, 0), (12000, 4000), (5000, 4000), (5000, 9000), (0, 9000)])
+        lr = Arch.makeRoof(lw); doc.recompute()
+        check("roof: L-shape gets inscribed run and a ridge", abs(lr.Runs[0] - 2500) < 1 and lr.Shape.BoundBox.ZMax > 4500 and lr.Shape.isValid(), (lr.Runs[0], lr.Shape.BoundBox.ZMax))
+    finally:
+        roofs.uninstall()
+    FreeCAD.ParamGet(prefs.OWN).SetBool("Active", _was_active)
+    after = Arch.makeRoof(rect); doc.recompute()
+    check("roof: uninstall restores stock defaults", after.Runs[0] == 250.0)
+    FreeCAD.closeDocument("RoofT")
+_roof_tests()
+print("FAILS_ROOF:", fails)
+
+# 8. precise door / window placement (openings.py)
+def _openings_tests():
+    import math, Arch, Draft
+    from FreeCAD import Vector as V, Placement as P, Rotation as R
+    from acadfeel import openings as op
+    check("openings: mm / unit parsing", op.parse_mm("900") == 900 and abs(op.parse_mm("1.2m") - 1200) < 1e-6 and abs(op.parse_mm("90 cm") - 900) < 1e-6)
+    check("openings: bad value rejected", _raises(lambda: op.parse_mm("abc")))
+    def run_case(label, base_fn, align, pick, kind, preset, offset, width, height, sill, wall_w=200):
+        doc = FreeCAD.newDocument("op_" + label.replace(" ", "_")); doc.UndoMode = 1
+        base = base_fn()
+        wall = Arch.makeWall(base, width=wall_w, height=3000, align=align); doc.recompute()
+        idx, p0, p1, along = op.nearest_segment(wall, pick)
+        vol0 = wall.Shape.Volume
+        n0 = len(doc.Objects)
+        win = op.place_opening(wall, p0, p1, offset, width, height, sill, preset, kind)
+        d = V(p1.x - p0.x, p1.y - p0.y, 0); d.normalize(); nl = V(-d.y, d.x, 0)
+        bb = wall.Shape.BoundBox
+        ts = [(w.Point - p0).dot(nl) for w in wall.Shape.Vertexes]
+        tlo, thi = min(ts), max(ts)
+        # the wall edge nearest this segment: measure thickness by intersecting
+        t0, t1, _, _ = op.wall_extent(wall, p0, p1, offset, width)
+        ok = True
+        for v in win.Shape.Vertexes:
+            r = v.Point - p0
+            a, t, z = r.dot(d), r.dot(nl), v.Point.z
+            ok &= offset - 1 <= a <= offset + width + 1 and t0 - 1 <= t <= t1 + 1 and bb.ZMin + sill - 1 <= z <= bb.ZMin + sill + height + 1
+        check(label + ": opening inside wall body (along/across/height)", ok and (len(win.Shape.Vertexes) > 0 or preset == "Opening only"), (t0, t1))
+        drop = vol0 - wall.Shape.Volume
+        exp = width * height * (t1 - t0)
+        check(label + ": wall volume drops by the opening", abs(drop - exp) < 0.02 * exp, (drop, exp))
+        check(label + ": hosted + labelled", list(win.Hosts) == [wall] and win.Label == op.TITLES[kind])
+        doc.undo()
+        check(label + ": undo removes it in one step", len(doc.Objects) == n0 and abs(wall.Shape.Volume - vol0) < 1, (len(doc.Objects), n0))
+        FreeCAD.closeDocument(doc.Name)
+    L = lambda a, b: (lambda: Draft.makeLine(V(*a), V(*b)))
+    for al in ("Center", "Left", "Right"):
+        run_case("X wall %s door" % al, L((0, 0, 0), (5000, 0, 0)), al, V(2500, 20, 0), "door", "Simple door", 1200, 900, 2100, 0)
+        run_case("Y wall %s window" % al, L((1000, 0, 0), (1000, 4000, 0)), al, V(1010, 1500, 0), "window", "Open 2-pane", 1000, 1200, 1200, 900)
+        run_case("diag wall %s door" % al, L((0, 0, 0), (4000, 3000, 0)), al, V(2000, 1500, 0), "door", "Glass door", 1000, 900, 2100, 0)
+    run_case("reversed X wall window", L((5000, 0, 0), (0, 0, 0)), "Left", V(2500, 0, 0), "window", "Fixed", 700, 1500, 1000, 800)
+    run_case("thick wall 300", L((0, 0, 0), (6000, 0, 0)), "Right", V(3000, 0, 0), "window", "Sliding 2-pane", 500, 1500, 1200, 900, 300)
+    for kind in ("door", "window"):
+        for pr in op.PRESETS[kind]:
+            run_case("preset %s" % pr, L((0, 0, 0), (5000, 0, 0)), "Center", V(2500, 0, 0), kind, pr, 1000, 900, 2000, 0)
+    # closed 4-segment wire wall: each side picks its own segment and offset runs from that segment's start
+    doc = FreeCAD.newDocument("op_box"); doc.UndoMode = 1
+    w = Draft.makeWire([V(0, 0, 0), V(6000, 0, 0), V(6000, 4000, 0), V(0, 4000, 0)], closed=True, face=False)
+    wall = Arch.makeWall(w, width=200, height=3000, align="Center"); doc.recompute()
+    got = [op.nearest_segment(wall, V(*p)) for p in ((3000, 10, 0), (5990, 2000, 0), (3000, 3990, 0), (10, 2000, 0))]
+    check("closed wire: nearest segment per side", [g[0] for g in got] == [0, 1, 2, 3], [g[0] for g in got])
+    check("closed wire: along distance from segment start", abs(got[0][3] - 3000) < 1 and abs(got[1][3] - 2000) < 1 and abs(got[2][3] - 3000) < 1 and abs(got[3][3] - 2000) < 1, [round(g[3]) for g in got])
+    vol0 = wall.Shape.Volume
+    for k, pk in enumerate(((3000, 10, 0), (5990, 2000, 0), (3000, 3990, 0), (10, 2000, 0))):
+        i, p0, p1, along = op.nearest_segment(wall, V(*pk))
+        win = op.place_opening(wall, p0, p1, 800, 900, 2100, 0, "Simple door", "door")
+    check("closed wire: 4 openings, wall lost 4 holes", abs((vol0 - wall.Shape.Volume) - 4 * 900 * 2100 * 200) < 0.02 * 4 * 900 * 2100 * 200, vol0 - wall.Shape.Volume)
+    ctr = [w_.Shape.BoundBox.Center for w_ in doc.Objects if w_.Label.startswith("Door")]
+    check("closed wire: door centres sit on the wall centre line", sorted((round(c.x), round(c.y)) for c in ctr) == sorted([(1250, 0), (6000, 1250), (4750, 4000), (0, 2750)]) or all(min(abs(c.x), abs(c.x - 6000)) < 120 or min(abs(c.y), abs(c.y - 4000)) < 120 for c in ctr), [(round(c.x), round(c.y)) for c in ctr])
+    check("errors: off the segment / too tall / negative sill", all(_raises(f, op.OpeningError) for f in (
+        lambda: op.place_opening(wall, p0, p1, 5500, 900, 2100, 0, "Simple door", "door"),
+        lambda: op.place_opening(wall, p0, p1, 100, 900, 3500, 0, "Simple door", "door"),
+        lambda: op.place_opening(wall, p0, p1, 100, 900, 1000, -5, "Simple door", "door"))))
+    FreeCAD.closeDocument(doc.Name)
+    # sketch-based multi-segment wall (Z offset base)
+    import Sketcher, Part
+    doc = FreeCAD.newDocument("op_sk"); doc.UndoMode = 1
+    sk = doc.addObject("Sketcher::SketchObject", "S")
+    sk.addGeometry(Part.LineSegment(V(0, 0, 0), V(3000, 0, 0))); sk.addGeometry(Part.LineSegment(V(3000, 0, 0), V(3000, 2000, 0)))
+    sk.Placement = P(V(500, 300, 0), R())
+    wall = Arch.makeWall(sk, width=200, height=2800, align="Center"); doc.recompute()
+    i, p0, p1, al_ = op.nearest_segment(wall, V(3500, 1500, 0))
+    vol0 = wall.Shape.Volume
+    win = op.place_opening(wall, p0, p1, 500, 1000, 1000, 900, "Open 1-pane", "window")
+    check("sketch wall with placement: picks the Y segment and drills it", i == 1 and wall.Shape.Volume < vol0 - 1000 * 1000 * 150, (i, vol0 - wall.Shape.Volume))
+    FreeCAD.closeDocument(doc.Name)
+def _raises(f, exc=Exception):
+    try:
+        f()
+    except exc:
+        return True
+    return False
+_openings_tests()
+print("FAILS_OPENINGS:", fails)
