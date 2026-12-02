@@ -45,7 +45,8 @@ check(r["ok"], "bare number mm")
 check(rpc("get_prop", ref="Box", prop="Length")["value"] == "1.00 m", "get_prop")
 rpc("set_prop", ref="Box", prop="Width", value="500mm")
 st = replay.steps(d)
-check([s["tool"] for s in st] == ["new_doc", "set_prop", "set_prop", "set_prop", "get_prop", "set_prop"][:0] or len(st) >= 6, "steps recorded: %d" % len(st))
+check(len(st) >= 4 and "get_prop" not in [s["tool"] for s in st] and all(s["result"]["ok"] for s in st),
+      "timeline = successful model changes only: %s" % [s["tool"] for s in st])
 rl = rpc("replay_list", last=3)
 check(rl["ok"] and len(rl["steps"]) == 3, "replay_list")
 h = {s["n"]: s for s in replay.steps(d)}

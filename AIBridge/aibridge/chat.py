@@ -1,0 +1,420 @@
+"""AI dock (right side): chat with Claude Code driving FreeCAD through `fc`, plus a step timeline with replay."""
+import json
+import os
+import shutil
+
+import FreeCAD
+import FreeCADGui as Gui
+from PySide import QtCore, QtGui, QtWidgets
+
+from . import replay
+
+CLIENT = os.path.expanduser("~/workarea/ai-cad/aibridge/client")
+WORKDIR = os.path.expanduser("~/workarea/ai-cad/chat")
+PROMPT = (
+    "You are building in the user's open FreeCAD model. Act only through the `fcad` command in Bash: "
+    "`fcad tools`, `fcad help <tool>`, `fcad <tool> key=value ...`. Lengths take units (12'6\", 3.5m, 900mm). "
+    "Check work with `fcad state` and `fcad analyze`; to see it run `fcad look` and Read the PNG it returns. "
+    "Reply briefly in plain words. Ask the user when a requirement is unclear.")
+INBOX = os.path.join(WORKDIR, "inbox.jsonl")
+OUTBOX = os.path.join(WORKDIR, "outbox.jsonl")
+_dock = None
+
+
+def _log(msg):
+    FreeCAD.Console.PrintLog("AIBridge chat: %s\n" % msg)
+
+
+def _claude():
+    for p in (shutil.which("claude"), os.path.expanduser("~/.local/bin/claude"), "/opt/homebrew/bin/claude"):
+        if p and os.path.exists(p):
+            return p
+    return None
+
+
+class Chat(QtWidgets.QWidget):
+    def __init__(self):
+        super().__init__()
+        self.session = None
+        self.proc = None
+        self.buf = b""
+        self.play_timer = QtCore.QTimer(self, interval=1200, timeout=self._play_tick)
+        self.steps_mtime = None
+        self.mode = "cli"
+        self.out_pos = os.path.getsize(OUTBOX) if os.path.exists(OUTBOX) else 0
+        self.waiting = False
+        self.seen_steps = None
+        lay = QtWidgets.QVBoxLayout(self)
+        lay.setContentsMargins(6, 6, 6, 6)
+
+        self.log = QtWidgets.QTextBrowser()
+        self.log.setOpenExternalLinks(False)
+        self.log.installEventFilter(self)
+        lay.addWidget(self.log, 1)
+
+        self.input = QtWidgets.QPlainTextEdit()
+        self.input.setPlaceholderText("Ask the AI to build or change something. Enter sends, Shift+Enter new line.")
+        self.input.setFixedHeight(70)
+        self.input.installEventFilter(self)
+        lay.addWidget(self.input)
+        row = QtWidgets.QHBoxLayout()
+        self.status = QtWidgets.QLabel("")
+        self.send_btn = QtWidgets.QPushButton("Send", clicked=self.send)
+        self.stop_btn = QtWidgets.QPushButton("Stop", clicked=self.stop)
+        self.new_btn = QtWidgets.QPushButton("New chat", clicked=self.new_chat)
+        self.stop_btn.setEnabled(False)
+        row.addWidget(self.status, 1)
+        for b in (self.new_btn, self.stop_btn, self.send_btn):
+            row.addWidget(b)
+        lay.addLayout(row)
+
+        box = QtWidgets.QGroupBox("Steps")
+        bl = QtWidgets.QVBoxLayout(box)
+        self.step_label = QtWidgets.QLabel("no steps yet")
+        self.step_label.setWordWrap(True)
+        self.slider = QtWidgets.QSlider(QtCore.Qt.Horizontal)
+        self.slider.setPageStep(1)
+        self.slider.sliderReleased.connect(lambda: self.goto(self.slider.value()))
+        ctl = QtWidgets.QHBoxLayout()
+        self.b_first = QtWidgets.QPushButton("|<", clicked=lambda: self.goto(0))
+        self.b_prev = QtWidgets.QPushButton("<", clicked=lambda: self.goto(self.slider.value() - 1))
+        self.b_play = QtWidgets.QPushButton("Play", clicked=self.toggle_play)
+        self.b_next = QtWidgets.QPushButton(">", clicked=lambda: self.goto(self.slider.value() + 1))
+        self.b_last = QtWidgets.QPushButton(">|", clicked=lambda: self.goto(self.slider.maximum()))
+        for b in (self.b_first, self.b_prev, self.b_play, self.b_next, self.b_last):
+            b.setMinimumWidth(40)
+            ctl.addWidget(b)
+        self.b_apply = QtWidgets.QPushButton("", clicked=self.apply_later)
+        for w in (self.slider, self.b_first, self.b_prev, self.b_play, self.b_next, self.b_last, self.b_apply,
+                  self.send_btn, self.stop_btn, self.new_btn):
+            w.installEventFilter(self)
+        self.b_apply.hide()
+        bl.addWidget(self.step_label)
+        bl.addWidget(self.slider)
+        bl.addLayout(ctl)
+        bl.addWidget(self.b_apply)
+        lay.addWidget(box)
+
+        self.refresh = QtCore.QTimer(self, interval=1000, timeout=lambda: (self.refresh_steps(), self._poll_outbox()))
+        self.refresh.start()
+        self.say("AI", "Hi. Tell me what to build, e.g. <i>a 30 x 44 ft ranch house, 3 bedrooms</i>. "
+                       "Every change I make becomes a step below: scrub back, change something, and the later "
+                       "steps can be re-applied on top.")
+
+    # ---------------------------------------------------------------- chat
+    def say(self, who, html):
+        color = {"You": "#1f6feb", "AI": "#2da44e", "tool": "#8b949e", "error": "#cf222e"}.get(who, "#444")
+        if who == "tool":
+            self.log.append('<div style="color:%s;font-size:11px;margin-left:8px">%s</div>' % (color, html))
+        else:
+            self.log.append('<p><b style="color:%s">%s</b><br>%s</p>' % (color, who, html))
+        self.log.verticalScrollBar().setValue(self.log.verticalScrollBar().maximum())
+
+    def eventFilter(self, obj, ev):
+        if not hasattr(self, "input"):
+            return False  # still building the panel
+        if obj is not self.input and ev.type() in (QtCore.QEvent.ShortcutOverride, QtCore.QEvent.KeyPress):
+            # typing anywhere in the panel goes to the input box, never to FreeCAD shortcuts (L,E = Leader...)
+            mods = ev.modifiers() & (QtCore.Qt.ControlModifier | QtCore.Qt.MetaModifier | QtCore.Qt.AltModifier)
+            if ev.text() and ev.text().isprintable() and not mods:
+                ev.accept()
+                if ev.type() == QtCore.QEvent.KeyPress:
+                    self.input.setFocus()
+                    self.input.insertPlainText(ev.text())
+                return True
+        if obj is self.input and ev.type() == QtCore.QEvent.ShortcutOverride:
+            mods = ev.modifiers() & (QtCore.Qt.ControlModifier | QtCore.Qt.MetaModifier | QtCore.Qt.AltModifier)
+            if ev.text() and not mods:
+                ev.accept()  # plain keys belong to the text box, not FreeCAD's single-key shortcuts
+                return True
+        if obj is self.input and ev.type() == QtCore.QEvent.KeyPress:
+            if ev.key() in (QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter) and not ev.modifiers() & QtCore.Qt.ShiftModifier:
+                self.send()
+                return True
+        return super().eventFilter(obj, ev)
+
+    def new_chat(self):
+        self.stop()
+        self.session = None
+        self.log.clear()
+        self.say("AI", "New chat. The model stays as it is.")
+
+    def send(self):
+        text = self.input.toPlainText().strip()
+        if not text or self.proc is not None:
+            return
+        exe = _claude()
+        self.input.clear()
+        self.say("You", _html(text))
+        os.makedirs(WORKDIR, exist_ok=True)
+        self.last_text = text
+        if self.mode == "session" or not exe:
+            self._to_session(text)
+            return
+        args = ["-p", text, "--output-format", "stream-json", "--verbose",
+                "--allowedTools", "Bash(fcad:*)", "Bash(fcad *)", "Read",
+                "--disallowedTools", "Write", "Edit", "WebFetch", "WebSearch", "Agent",
+                "--append-system-prompt", PROMPT]
+        if self.session:
+            args += ["--resume", self.session]
+        self.proc = QtCore.QProcess(self)
+        env = QtCore.QProcessEnvironment.systemEnvironment()
+        env.insert("PATH", CLIENT + os.pathsep + env.value("PATH", "/usr/bin:/bin") + os.pathsep + "/opt/homebrew/bin")
+        self.proc.setProcessEnvironment(env)
+        self.proc.setWorkingDirectory(WORKDIR)
+        self.proc.readyReadStandardOutput.connect(self._read)
+        self.proc.readyReadStandardError.connect(lambda: _log(bytes(self.proc.readAllStandardError()).decode("utf-8", "replace")))
+        self.not_logged_in = False
+        self.proc.finished.connect(self._done)
+        self.buf = b""
+        self._busy(True)
+        self.proc.start(exe, args)
+
+    def stop(self):
+        if self.proc is not None:
+            self.proc.kill()
+
+    def _busy(self, on):
+        self.send_btn.setEnabled(not on)
+        self.stop_btn.setEnabled(on)
+        self.status.setText("working..." if on else "")
+        for b in (self.b_first, self.b_prev, self.b_play, self.b_next, self.b_last, self.slider, self.b_apply):
+            b.setEnabled(not on)
+
+    def _read(self):
+        self.buf += bytes(self.proc.readAllStandardOutput())
+        *lines, self.buf = self.buf.split(b"\n")
+        for ln in lines:
+            try:
+                ev = json.loads(ln)
+            except ValueError:
+                continue
+            self._event(ev)
+
+    def _event(self, ev):
+        t = ev.get("type")
+        if ev.get("session_id"):
+            self.session = ev["session_id"]
+        if t == "assistant":
+            for c in ev.get("message", {}).get("content", []):
+                if c.get("type") == "text" and c.get("text", "").strip() and "Not logged in" in c["text"]:
+                    self.not_logged_in = True
+                elif c.get("type") == "text" and c.get("text", "").strip():
+                    self.say("AI", _html(c["text"]))
+                elif c.get("type") == "tool_use":
+                    inp = c.get("input", {})
+                    cmd = inp.get("command") or inp.get("file_path") or json.dumps(inp)[:120]
+                    self.status.setText(("running: " + cmd)[:70])
+                    self.say("tool", "&#9656; " + _esc(cmd)[:300])
+        elif t == "user":
+            for c in ev.get("message", {}).get("content", []):
+                if isinstance(c, dict) and c.get("type") == "tool_result":
+                    self.say("tool", "&nbsp;&nbsp;" + _esc(_result_line(c.get("content")))[:300])
+            self.refresh_steps()
+        elif t == "result" and "Not logged in" in str(ev.get("result")):
+            self.not_logged_in = True
+        elif t == "result" and ev.get("is_error"):
+            self.say("error", _esc(str(ev.get("result") or ev.get("subtype"))))
+
+    def _done(self, code, _status=None):
+        self._fit()
+        self.proc = None
+        self._busy(False)
+        if code not in (0, None) and self.not_logged_in:
+            self.mode = "session"
+            self.say("error", "The claude command on this computer is not logged in (run <b>claude</b> in a Terminal "
+                              "and type /login once). Until then this chat goes to the Claude Code session "
+                              "that is developing this app.")
+            self._to_session(self.last_text)
+        elif code not in (0, None):
+            self.say("error", "stopped (exit %s)" % code)
+        self.refresh_steps()
+
+    # ---------------------------------------------------------------- dev connector: Claude Code session via files
+    def _to_session(self, text):
+        import time
+        with open(INBOX, "a") as f:
+            f.write(json.dumps({"t": time.time(), "text": text, "doc": self._doc().Name if self._doc() else None}) + "\n")
+        self.waiting = True
+        self.status.setText("sent to Claude Code session, waiting...")
+        self.stop_btn.setEnabled(True)
+        self.send_btn.setEnabled(True)
+
+    def _fit(self):
+        try:
+            Gui.SendMsgToActiveView("ViewFit")
+        except Exception:
+            pass
+
+    def _poll_outbox(self):
+        if not os.path.exists(OUTBOX):
+            return
+        size = os.path.getsize(OUTBOX)
+        if size <= self.out_pos:
+            return
+        with open(OUTBOX) as f:
+            f.seek(self.out_pos)
+            data = f.read()
+        self.out_pos = size
+        for ln in data.splitlines():
+            try:
+                m = json.loads(ln)
+            except ValueError:
+                continue
+            self.say(m.get("who", "AI"), _html(m.get("text", "")))
+            if m.get("done"):
+                self._fit()
+                self.waiting = False
+                self.status.setText("")
+                self.stop_btn.setEnabled(False)
+
+    # ---------------------------------------------------------------- steps / replay
+    def _doc(self):
+        return FreeCAD.ActiveDocument
+
+    def refresh_steps(self, force=False):
+        d = self._doc()
+        if d is None:
+            return
+        p = os.path.join(replay.replay_dir(d), "steps.jsonl")
+        sig = (p, os.path.getmtime(p) if os.path.exists(p) else 0,
+               len(replay.pending(d)), replay.rewound_at(d))
+        if sig == self.steps_mtime and not force:
+            return
+        self.steps_mtime = sig
+        st = replay.steps(d)
+        keys = {(x["n"], x["t"], x["tool"]) for x in st}
+        if self.mode == "session" and self.seen_steps is not None:
+            for x in st:
+                if (x["n"], x["t"], x["tool"]) not in self.seen_steps:
+                    r = x["result"]
+                    self.say("tool", "&#9656; %s: %s" % (x["tool"], _esc(str(r.get("summary") or r.get("error")))[:200]))
+        self.seen_steps = (self.seen_steps or set()) | keys
+        last = st[-1]["n"] if st else 0
+        at = replay.rewound_at(d)
+        self.slider.blockSignals(True)
+        self.slider.setMaximum(last)
+        self.slider.setValue(last if at is None else at)
+        self.slider.blockSignals(False)
+        self._label(st, self.slider.value())
+        from . import registry
+        n = len([s for s in replay.pending(d) if s["result"].get("ok") and registry.TOOLS.get(s["tool"], {}).get("mutates")])
+        if at is not None and at < last:
+            self.b_apply.setText("Viewing step %d of %d. Change anything here, then re-apply steps %d-%d" % (at, last, at + 1, last))
+            self.b_apply.show()
+        elif n:
+            self.b_apply.setText("Re-apply %d later step%s on top of your change" % (n, "" if n == 1 else "s"))
+            self.b_apply.show()
+        else:
+            self.b_apply.hide()
+
+    def _label(self, st, n):
+        s = next((x for x in st if x["n"] == n), None)
+        if not st:
+            self.step_label.setText("no steps yet")
+        elif s is None:
+            self.step_label.setText("Step 0 of %d: empty model" % st[-1]["n"])
+        else:
+            what = s["result"].get("summary") or s["result"].get("error") or ""
+            self.step_label.setText("Step %d of %d: %s - %s" % (n, st[-1]["n"], s["tool"], what[:120]))
+
+    def goto(self, n):
+        d = self._doc()
+        if d is None or self.proc is not None:
+            return
+        n = max(0, min(n, self.slider.maximum()))
+        r = replay.goto(d, n)
+        if not r.get("ok") and n < self.slider.maximum():
+            # undo history is gone (file reopened): rebuild that step from the record
+            from .tools import core
+            self.status.setText("rebuilding steps 1-%d from the record..." % n)
+            self.say("tool", "undo history is gone (file reopened); rebuilding steps 1-%d from the record" % n)
+            QtWidgets.QApplication.processEvents()
+            r = core.replay_goto(n=n, rebuild=1)
+            self.status.setText("")
+            if r.get("ok"):
+                self.say("AI", _esc(r["summary"]))
+        if not r.get("ok"):
+            self.play_timer.stop()
+            self.b_play.setText("Play")
+            self.say("error", _esc(r.get("error", "")) + ("<br>" + _esc(r["hint"]) if r.get("hint") else ""))
+        self.refresh_steps(force=True)
+
+    def toggle_play(self):
+        if self.play_timer.isActive():
+            self.play_timer.stop()
+            self.b_play.setText("Play")
+            return
+        if self.slider.value() >= self.slider.maximum():
+            self.goto(0)
+        self.b_play.setText("Pause")
+        self.play_timer.start()
+
+    def _play_tick(self):
+        if self.slider.value() >= self.slider.maximum():
+            self.play_timer.stop()
+            self.b_play.setText("Play")
+            return
+        self.goto(self.slider.value() + 1)
+
+    def apply_later(self):
+        from .tools import core
+        r = core.replay_apply()
+        if r.get("ok"):
+            msg = r.get("summary", "")
+            for c in r.get("changed", []):
+                msg += "<br>&bull; %s: %s &rarr; %s" % (c["tool"], _esc(c["before"] or ""), _esc(c["now"] or ""))
+            self.say("AI", msg)
+        else:
+            self.say("error", _esc(r.get("error", "")) + "<br>" + _esc(r.get("hint", "")))
+        self.refresh_steps(force=True)
+
+
+def _esc(s):
+    return (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def _html(text):
+    return _esc(text).replace("\n", "<br>")
+
+
+def _result_line(content):
+    if isinstance(content, list):
+        content = " ".join(c.get("text", "") for c in content if isinstance(c, dict))
+    s = str(content or "").strip()
+    try:
+        r = json.loads(s.splitlines()[0])
+        return r.get("summary") or r.get("error") or s
+    except (ValueError, IndexError, AttributeError):
+        return s.splitlines()[0] if s else ""
+
+
+def show():
+    global _dock
+    mw = Gui.getMainWindow()
+    if _dock is None:
+        _dock = QtWidgets.QDockWidget("AI", mw)
+        _dock.setObjectName("AIBridgeChat")
+        _dock.setWidget(Chat())
+        mw.addDockWidget(QtCore.Qt.RightDockWidgetArea, _dock)
+        _dock.setMinimumWidth(300)
+        QtCore.QTimer.singleShot(300, lambda: mw.resizeDocks([_dock], [380], QtCore.Qt.Horizontal))
+    _dock.show()
+    _dock.raise_()
+    # FreeCAD's overlay manager / layout restore can take the dock out of the right area after start-up
+    for ms in (1500, 4000, 8000):
+        QtCore.QTimer.singleShot(ms, _ensure_docked)
+    return _dock
+
+
+def _ensure_docked():
+    mw = Gui.getMainWindow()
+    if _dock is None:
+        return
+    if _dock.isVisible() and mw.dockWidgetArea(_dock) == QtCore.Qt.RightDockWidgetArea:
+        return
+    mw.removeDockWidget(_dock)
+    mw.addDockWidget(QtCore.Qt.RightDockWidgetArea, _dock)
+    _dock.setVisible(True)
+    _dock.raise_()
+    mw.resizeDocks([_dock], [380], QtCore.Qt.Horizontal)

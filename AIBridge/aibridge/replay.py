@@ -8,6 +8,96 @@ import FreeCAD
 
 ROOT = os.path.expanduser("~/workarea/ai-cad/replays")
 _counters = {}
+_tokens = {}      # doc.Name -> token of the currently open instance
+_undone = {}      # token -> steps undone with Ctrl+Z / undo, newest last
+_quiet = [0]      # >0 while goto walks the undo stack itself
+
+
+def token(doc):
+    """One token per opened document instance (renewed when a document of that name is created/opened)."""
+    t = _tokens.get(doc.Name)
+    if t is None:
+        t = _tokens[doc.Name] = "%x" % int(datetime.datetime.now().timestamp() * 1e6)
+    return t
+
+
+def _rewrite(doc, st):
+    d = replay_dir(doc)
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "steps.jsonl"), "w") as f:
+        for s in st:
+            f.write(json.dumps(s, default=str) + "\n")
+    _counters[(doc.Name, d)] = max([s["n"] for s in st] or [0])
+
+
+_SNAP = ("steps.jsonl", "pending.json", "state.json")
+
+
+def snapshot(doc):
+    """The file was saved: remember the timeline that matches it."""
+    d = replay_dir(doc)
+    for n in _SNAP:
+        if os.path.exists(os.path.join(d, n)):
+            shutil.copy(os.path.join(d, n), os.path.join(d, n + ".saved"))
+
+
+def restore_snapshot(doc):
+    """The file was opened: the timeline on disk may be newer than the file (closed without saving)."""
+    d = replay_dir(doc)
+    if not os.path.exists(os.path.join(d, "steps.jsonl.saved")):
+        return False
+    for n in _SNAP:
+        src = os.path.join(d, n + ".saved")
+        if os.path.exists(src):
+            shutil.copy(src, os.path.join(d, n))
+        elif os.path.exists(os.path.join(d, n)):
+            os.remove(os.path.join(d, n))
+    _counters.pop((doc.Name, d), None)
+    return True
+
+
+class _Observer:
+    """Undo/redo done outside replay.goto (Ctrl+Z, the undo tool) takes the step off / back on the timeline;
+    saving snapshots the timeline, opening restores the snapshot that matches the file."""
+
+    def slotFinishSaveDocument(self, doc, path):
+        try:
+            if os.path.isdir(replay_dir(doc)):
+                snapshot(doc)
+        except Exception as e:
+            _log("snapshot failed: %s" % e)
+
+    def slotCreatedDocument(self, doc):
+        _tokens.pop(doc.Name, None)
+
+    def slotDeletedDocument(self, doc):
+        _tokens.pop(doc.Name, None)
+
+    def slotUndoDocument(self, doc):
+        if _quiet[0] or rewound_at(doc) is not None:
+            return
+        st = steps(doc)
+        if st and st[-1].get("sess") == token(doc) and st[-1].get("undo_count") == doc.UndoCount + 1:
+            _undone.setdefault(token(doc), []).append(st.pop())
+            _rewrite(doc, st)
+
+    def slotRedoDocument(self, doc):
+        if _quiet[0]:
+            return
+        stack = _undone.get(token(doc))
+        if stack and stack[-1].get("undo_count") == doc.UndoCount:
+            st = steps(doc)
+            s = stack.pop()
+            s["n"] = (st[-1]["n"] if st else 0) + 1
+            _rewrite(doc, st + [s])
+
+
+_observer = _Observer()
+try:
+    FreeCAD.removeDocumentObserver(_observer)
+except Exception:
+    pass
+FreeCAD.addDocumentObserver(_observer)
 
 
 def _log(msg):
@@ -21,7 +111,24 @@ def replay_dir(doc):
     return os.path.join(ROOT, doc.Name)
 
 
+_seen = set()
+
+
+def _ensure(doc):
+    """First look at a document: an opened file gets the timeline snapshot taken when it was saved."""
+    t = token(doc)
+    if t in _seen:
+        return
+    _seen.add(t)
+    if doc.FileName:
+        try:
+            restore_snapshot(doc)
+        except Exception as e:
+            _log("restore failed: %s" % e)
+
+
 def steps(doc):
+    _ensure(doc)
     p = os.path.join(replay_dir(doc), "steps.jsonl")
     out = []
     if os.path.exists(p):
@@ -84,6 +191,60 @@ def _thumb(path):
         return False
 
 
+def _jpath(doc, name):
+    return os.path.join(replay_dir(doc), name)
+
+
+def _jread(doc, name, default):
+    try:
+        with open(_jpath(doc, name)) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def _jwrite(doc, name, val):
+    os.makedirs(replay_dir(doc), exist_ok=True)
+    with open(_jpath(doc, name), "w") as f:
+        json.dump(val, f, default=str)
+
+
+def rewound_at(doc):
+    """Step the user went back to (None when at the end of history)."""
+    _ensure(doc)
+    return _jread(doc, "state.json", {}).get("at")
+
+
+def pending(doc):
+    """Later steps set aside by an edit made at an earlier step, waiting for replay_apply."""
+    _ensure(doc)
+    return _jread(doc, "pending.json", [])
+
+
+def branch(doc, at):
+    """An edit was made at step `at`: archive the file, keep steps <= at, park later steps as pending."""
+    d = replay_dir(doc)
+    st = steps(doc)
+    later = [s for s in st if s["n"] > at]
+    arch = os.path.join(d, "history", datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f"))
+    os.makedirs(os.path.join(arch, "thumbs"), exist_ok=True)
+    src = os.path.join(d, "steps.jsonl")
+    if os.path.exists(src):
+        shutil.copy(src, os.path.join(arch, "steps.jsonl"))
+    for s in later:
+        if s.get("thumb") and os.path.exists(os.path.join(d, s["thumb"])):
+            shutil.move(os.path.join(d, s["thumb"]), os.path.join(arch, s["thumb"]))
+            s["thumb"] = os.path.relpath(os.path.join(arch, s["thumb"]), d)
+    with open(src, "w") as f:
+        for s in st:
+            if s["n"] <= at:
+                f.write(json.dumps(s, default=str) + "\n")
+    _jwrite(doc, "pending.json", later + pending(doc))
+    _jwrite(doc, "state.json", {})
+    _counters[(doc.Name, d)] = at
+    return later
+
+
 def undo_before(doc):
     return doc.UndoCount if doc is not None else 0
 
@@ -93,7 +254,15 @@ def record(tool, args, result, mutates, undo_before_count, doc=None):
     doc = doc or FreeCAD.ActiveDocument
     if doc is None:
         return None
+    if not (mutates or tool in ("new_doc", "open_doc")) or not result.get("ok"):
+        return None  # the timeline holds model changes only; reads and failed calls stay in the chat
     try:
+        at = rewound_at(doc)
+        if at is not None:
+            if not mutates or not result.get("ok"):
+                return None  # reads/failures while rewound don't belong on the timeline
+            branch(doc, at)
+        _undone.pop(token(doc), None)  # a new change ends redo
         d = replay_dir(doc)
         os.makedirs(d, exist_ok=True)
         n = _next_n(doc, d)
@@ -102,7 +271,8 @@ def record(tool, args, result, mutates, undo_before_count, doc=None):
         step = {"n": n, "t": datetime.datetime.now().isoformat(timespec="seconds"), "tool": tool,
                 "args": args, "result": result, "ms": result.get("ms"),
                 "undo_name": names[0] if names else None, "undo_before": undo_before_count,
-                "undo_count": doc.UndoCount, "camera": _camera(), "workbench": wb, "selection": sel}
+                "undo_count": doc.UndoCount, "camera": _camera(), "workbench": wb, "selection": sel,
+                "sess": token(doc)}
         if mutates and _thumb(os.path.join(d, "thumbs", "%04d.png" % n)):
             step["thumb"] = "thumbs/%04d.png" % n
         with open(os.path.join(d, "steps.jsonl"), "a") as f:
@@ -140,6 +310,14 @@ def relocate(doc, old_dir):
 
 def goto(doc, n):
     """Move doc to the state right after step n (n=0: before the first step) via undo/redo."""
+    _quiet[0] += 1
+    try:
+        return _goto(doc, n)
+    finally:
+        _quiet[0] -= 1
+
+
+def _goto(doc, n):
     st = steps(doc)
     if not st:
         return {"ok": False, "error": "no recorded steps for this document"}
@@ -160,8 +338,12 @@ def goto(doc, n):
         moved -= 1
     while doc.UndoCount < target:
         if not doc.RedoCount:
+            at = rewound_at(doc)
+            hint = ("the model was changed at step %d, so later steps were set aside; "
+                    "run replay_apply to re-run them on top of the change" % at) if at is not None else \
+                "history was branched or document reopened"
             return {"ok": False, "error": "stopped: redo stack empty before reaching step %d" % n, "moved": moved,
-                    "hint": "history was branched or document reopened"}
+                    "hint": hint}
         top = doc.RedoNames[0] if doc.RedoNames else ""
         if not top.startswith("AI: "):
             return {"ok": False, "error": "stopped: redo top %r is not an AI step" % top, "moved": moved}
@@ -178,4 +360,9 @@ def goto(doc, n):
         except Exception as e:
             _log("setCamera failed: %s" % e)
     doc.recompute()
-    return {"ok": True, "summary": "at step %d (%s)" % (n, name or "start"), "moved": moved}
+    last = st[-1]["n"]
+    _jwrite(doc, "state.json", {"at": n} if n < last else {})
+    out = {"ok": True, "summary": "at step %d of %d (%s)" % (n, last, name or "start"), "moved": moved}
+    if n < last:
+        out["note"] = "a change made now keeps steps %d-%d: they are re-run on top of it with replay_apply" % (n + 1, last)
+    return out

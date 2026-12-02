@@ -10,7 +10,7 @@ while every action is visible live and recorded for frame-by-frame replay.
   - `aibridge/server.py`   localhost JSON-RPC server inside FreeCAD (runs tools on the Qt main thread)
   - `aibridge/replay.py`   action log + replay
   - `aibridge/tools/*.py`  tool modules (bim.py, copy.py, observe.py, …), each registers with `@tool`
-- `client/fc`            CLI: `fc <tool> key=value ...` → prints compact JSON (used from Claude Code via Bash)
+- `client/fcad`          CLI (not `fc`: zsh builtin): `fcad <tool> key=value ...` → prints compact JSON (used from Claude Code via Bash)
 - `client/mcp_server.py` MCP stdio wrapper over the same RPC (for later / other clients)
 - `kb/`                  knowledge base generator + output + `how_to` search
 - `bench/`               benchmark tasks + token/attempt measurements
@@ -32,7 +32,7 @@ while every action is visible live and recorded for frame-by-frame replay.
 ## RPC
 - Server listens on 127.0.0.1:47800 (configurable), newline-delimited JSON: `{"id":1,"tool":"wall","args":{...}}`
   → `{"id":1,"result":{...}}`. Calls are executed on the Qt main thread (QTimer/queued), one at a time.
-- `fc tools` lists tools with one-line summaries; `fc help <tool>` shows its args.
+- `fcad tools` lists tools with one-line summaries; `fcad help <tool>` shows its args.
 
 ## Replay log
 - Per document: `<doc>.aireplay/` folder next to the .FCStd (or in ~/workarea/ai-cad/replays/<doc>/ when unsaved):

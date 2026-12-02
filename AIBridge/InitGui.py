@@ -20,6 +20,8 @@ def _start():
     try:
         from aibridge import server
         server.start()
+        from aibridge import chat
+        chat.show()
     except Exception as e:
         import FreeCAD
         FreeCAD.Console.PrintLog("AIBridge failed to start: %s\n" % e)

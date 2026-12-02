@@ -1,4 +1,5 @@
 """BIM tools: level, wall, walls_from_rect, door, window, slab, roof, room, stairs."""
+import re
 import contextlib
 import math
 
@@ -40,10 +41,16 @@ def _label(o, name, default):
 
 def _points(pts):
     """List of points ('x,y', [x,y] or one 'p;p;p' string) -> Vectors in mm."""
+    if isinstance(pts, str) and pts.strip().startswith("["):
+        # JSON list that failed to parse because an inch mark (") ended a string early
+        body = pts.strip()[1:-1] if pts.strip().endswith("]") else pts.strip()[1:]
+        pts = re.split(r'"\s*,\s*"', body.strip())
+        pts[0] = pts[0][1:] if pts[0].startswith('"') else pts[0]
+        pts[-1] = pts[-1][:-1] if pts[-1].endswith('"') else pts[-1]
     if isinstance(pts, str):
         pts = [p for p in pts.replace("|", ";").split(";") if p.strip()]
     if not isinstance(pts, (list, tuple)) or len(pts) < 2:
-        _fail("need a list of at least 2 points", "e.g. points=['0,0','8m,0','8m,6m']")
+        _fail("need a list of at least 2 points", "e.g. points=\"0,0; 8m,0; 12'6\\\",6m\" (separate points with ;)")
     out = []
     for p in pts:
         if isinstance(p, (int, float)):
@@ -609,3 +616,53 @@ def stairs(start, direction="+x", width="1m", height="3m", steps=None, tread="28
             _fail("stairs top is %s, expected %s" % (fl(sh.BoundBox.ZMax - p.z), fl(h - riser)))
     return {"id": lbl, "summary": "Stairs %d risers of %s, run %s, %s wide, rises %s" % (
         n, fl(riser), fl(length), fl(w), fl(h)), "run": fl(length), "riser": fl(riser)}
+
+
+def _hosted(o):
+    return [x for x in o.InList if o in (getattr(x, "Hosts", None) or [])]
+
+
+@tool("move", "Move objects by='dx,dy[,dz]' (units ok: \"2ft,0\"); walls move with their doors/windows")
+def move(refs, by):
+    d = _doc()
+    if isinstance(refs, str):
+        refs = [refs]
+    v = units.point(by)
+    if v.Length == 0:
+        _fail("by is zero", "e.g. by=\"2ft,0\"")
+    objs = [_obj(r) for r in refs]
+    moved = []
+    for o in objs:
+        base = getattr(o, "Base", None)
+        own_base = base is not None and hasattr(base, "Placement") and [x for x in base.InList if x is not o] == []
+        tgt = base if own_base else o
+        tgt.Placement.Base = tgt.Placement.Base + v
+        moved.append(o.Label)
+        for h in _hosted(o):
+            if h not in objs:
+                h.Placement.Base = h.Placement.Base + v
+                moved.append(h.Label)
+    d.recompute()
+    bad = [o.Label for o in objs if hasattr(o, "Shape") and not o.Shape.isValid()]
+    if bad:
+        _fail("invalid after move: " + ", ".join(bad))
+    return {"id": objs[0].Label, "summary": "moved %s by %s, %s" % (", ".join(moved), units.fmt_len(v.x), units.fmt_len(v.y))}
+
+
+@tool("reshape", "Give a wall (or outline) new baseline points, e.g. points=\"24'11\\\",24'10\\\"; 31'8\\\",24'10\\\"\"")
+def reshape(ref, points):
+    d = _doc()
+    o = _obj(ref)
+    base = getattr(o, "Base", None) if hasattr(o, "Base") else None
+    tgt = base if base is not None and hasattr(base, "Points") else (o if hasattr(o, "Points") else None)
+    if tgt is None:
+        _fail("%s has no editable baseline" % o.Label, "works on walls made from a line/polyline")
+    pts = _points(points)
+    inv = tgt.Placement.inverse()
+    old = len(tgt.Points)
+    tgt.Points = [inv.multVec(p) for p in pts]
+    d.recompute()
+    if hasattr(o, "Shape") and (o.Shape.isNull() or not o.Shape.isValid()):
+        _fail("%s became invalid" % o.Label)
+    L = sum((pts[i + 1] - pts[i]).Length for i in range(len(pts) - 1))
+    return {"id": o.Label, "summary": "%s now %d points (was %d), %s long" % (o.Label, len(pts), old, units.fmt_len(L))}

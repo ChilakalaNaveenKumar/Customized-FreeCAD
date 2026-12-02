@@ -3,7 +3,7 @@ import os
 
 import FreeCAD
 
-from .. import replay, units
+from .. import registry, replay, units
 from ..registry import ToolFailed, doc, obj, tool
 
 _LEN = ("PropertyLength", "PropertyDistance")
@@ -75,6 +75,7 @@ def save_doc(path=None):
     else:
         raise ToolFailed("document has no file yet", "give path=...")
     new = replay.relocate(d, old)
+    replay.snapshot(d)  # the folder moved after the save event fired
     return {"summary": "saved %s" % d.FileName, "replay": new}
 
 
@@ -125,9 +126,14 @@ def delete(refs):
         refs = [refs]
     objs = [obj(r) for r in refs]
     names = [o.Label for o in objs]
+    # a wall/slab/roof's own baseline or outline goes with it unless something else still uses it
+    bases = [o.Base for o in objs if getattr(o, "Base", None) is not None and o.Base not in objs]
     for o in objs:
         if d.getObject(o.Name) is not None:
             d.removeObject(o.Name)
+    for b in bases:
+        if d.getObject(b.Name) is not None and not [x for x in b.InList if d.getObject(x.Name) is not None]:
+            d.removeObject(b.Name)
     left = [n for n in names if d.getObjectsByLabel(n)]
     if left:
         raise ToolFailed("could not delete %s" % ", ".join(left))
@@ -213,9 +219,130 @@ def replay_list(last=20):
     return {"summary": "%d steps in %s" % (len(st), replay.replay_dir(d)), "steps": rows}
 
 
-@tool("replay_goto", "Move the document to the state right after recorded step n (0 = before first); restores that camera", mutates=False)
-def replay_goto(n):
+@tool("replay_goto", "Move the document to the state right after recorded step n (0 = before first); rebuild=1 re-runs the recorded steps when undo history is gone (file reopened)", mutates=False)
+def replay_goto(n, rebuild=0):
     d = FreeCAD.ActiveDocument
     if d is None:
         raise ToolFailed("no active document")
-    return replay.goto(d, int(n))
+    n = int(n)
+    r = replay.goto(d, n)
+    if r.get("ok") or not int(rebuild):
+        if not r.get("ok") and "redo" not in r.get("error", ""):
+            r["hint"] = (r.get("hint", "") + "; replay_goto rebuild=1 rebuilds it from the recorded steps").lstrip("; ")
+        return r
+    return _rebuild(d, n)
+
+
+def _rebuild(d, n):
+    """Clear the model and re-run recorded steps 1..n; later steps wait for replay_apply."""
+    from .. import server
+    import time
+    t0 = time.time()
+    st = replay.steps(d)
+    keep = [s for s in st if s["n"] <= n]
+    later = [s for s in st if s["n"] > n]
+    replay._jwrite(d, "state.json", {})
+    replay.branch(d, 0)  # archive the file; all steps become pending, in order
+    replay._jwrite(d, "pending.json", later + replay.pending(d)[len(st):])
+    d.openTransaction("AI: rebuild")
+    for o in list(d.Objects):
+        if d.getObject(o.Name) is not None:
+            try:
+                d.removeObject(o.Name)
+            except Exception:
+                pass
+    d.commitTransaction()
+    d.clearUndos()  # deleted objects in the undo stack would keep their names taken (Wall -> Wall001)
+    d.recompute()
+    idmap, failed = {}, []
+    for s in keep:
+        if not (s["result"].get("ok") and registry.TOOLS.get(s["tool"], {}).get("mutates")):
+            continue
+        res = server.dispatch({"id": 0, "tool": s["tool"], "args": _remap(s["args"], idmap)})["result"]
+        if not res.get("ok"):
+            failed.append("%s: %s" % (s["tool"], res.get("error")))
+            continue
+        oid, nid = s["result"].get("id"), res.get("id")
+        if oid and nid and oid != nid and not _restore_label(d, oid, nid):
+            idmap[oid] = nid
+    out = {"ok": not failed, "summary": "rebuilt steps 1-%d from the record in %.1f s; %d later steps wait for replay_apply" % (
+        n, time.time() - t0, len([s for s in later if s["result"].get("ok") and registry.TOOLS.get(s["tool"], {}).get("mutates")]))}
+    if failed:
+        out["error"] = "some steps did not rebuild: " + "; ".join(failed[:3])
+    return out
+
+
+def _remap(v, m):
+    if isinstance(v, str):
+        return m.get(v, v)
+    if isinstance(v, list):
+        return [_remap(x, m) for x in v]
+    if isinstance(v, dict):
+        return {k: _remap(x, m) for k, x in v.items()}
+    return v
+
+
+def _restore_label(d, old, new):
+    """Give a re-created object back the name the user knows, when no live object uses it.
+    FreeCAD keeps labels of deleted objects reserved (Wall -> Wall001), so duplicates are allowed briefly."""
+    if not old or not new or old == new or d.getObjectsByLabel(old) or not d.getObjectsByLabel(new):
+        return False
+    pg = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document")
+    was = pg.GetBool("DuplicateLabels", False)
+    pg.SetBool("DuplicateLabels", True)
+    try:
+        x = d.getObjectsByLabel(new)[0]
+        x.Label = old
+        b = getattr(x, "Base", None)
+        if b is not None and hasattr(b, "Label") and b.Label.startswith(new) and not d.getObjectsByLabel(old + b.Label[len(new):]):
+            b.Label = old + b.Label[len(new):]
+    finally:
+        pg.SetBool("DuplicateLabels", was)
+    return x.Label == old
+
+
+@tool("replay_apply", "After going back to step n and changing something: re-run the later steps on top of the change (skip=1 drops the first waiting step)", mutates=False)
+def replay_apply(skip=0):
+    from .. import server
+    d = FreeCAD.ActiveDocument
+    if d is None:
+        raise ToolFailed("no active document")
+    at = replay.rewound_at(d)
+    if at is not None:
+        replay.branch(d, at)
+    todo = [s for s in replay.pending(d) if s["result"].get("ok") and registry.TOOLS.get(s["tool"], {}).get("mutates")]
+    if not todo:
+        replay._jwrite(d, "pending.json", [])
+        return {"summary": "nothing waiting to re-apply"}
+    dropped = todo[:int(skip)]
+    todo = todo[int(skip):]
+    idmap, done, changed = {}, [], []
+    for i, s in enumerate(todo):
+        args = _remap(s["args"], idmap)
+        res = server.dispatch({"id": 0, "tool": s["tool"], "args": args})["result"]
+        if not res.get("ok"):
+            replay._jwrite(d, "pending.json", todo[i:])
+            return {"ok": False, "error": "re-applied %d of %d; step '%s' (%s) no longer fits: %s" % (
+                        len(done), len(todo), s["tool"], s["result"].get("summary", "")[:60], res.get("error")),
+                    "hint": "change the model so it fits, then replay_apply again; or replay_apply skip=1 to drop it",
+                    "done": done, "waiting": len(todo) - i}
+        old_ids = [s["result"].get("id")] + list(s["result"].get("ids") or [])
+        new_ids = [res.get("id")] + list(res.get("ids") or [])
+        for k, (o, n) in enumerate(zip(old_ids, new_ids)):
+            if _restore_label(d, o, n):
+                new_ids[k] = o
+                res["id" if k == 0 else "renamed_back"] = o
+        idmap.update({o: n for o, n in zip(old_ids, new_ids) if o and n and o != n})
+        done.append(s["tool"])
+        if res.get("summary") != s["result"].get("summary"):
+            changed.append({"tool": s["tool"], "before": s["result"].get("summary"), "now": res.get("summary")})
+    replay._jwrite(d, "pending.json", [])
+    out = {"summary": "re-applied %d later step%s on top of the change%s" % (
+        len(done), "" if len(done) == 1 else "s", ", %d came out different" % len(changed) if changed else ", all identical")}
+    if changed:
+        out["changed"] = changed
+    if dropped:
+        out["dropped"] = [s["tool"] for s in dropped]
+    if idmap:
+        out["renamed"] = idmap
+    return out
