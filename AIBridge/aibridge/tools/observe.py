@@ -383,10 +383,15 @@ VIEW_ALIASES = {"back": "rear", "north": "rear", "south": "front", "east": "righ
 
 @tool("look", "Render a PNG of the model without disturbing the user's view. view: current, iso, iso_back, front, "
       "rear (back/north), left (west), right (east), top (plan), bottom; target, section_z (plan cut height: "
-      "everything below the cut is hidden), hide ('roofs'), size, style. GUI only.", mutates=False)
+      "everything below the cut is hidden), hide ('roofs'), size, style; view=dollhouse (roof/ceilings off, walls cut "
+      "at 1.9 m: every room from above) or view=inside room=Kitchen (standing in the room). GUI only.", mutates=False)
 def look(view="current", target=None, section_z=None, hide=None, size="800x500", style="as_is",
-         return_path=True, path=None):
+         return_path=True, path=None, room=None):
     view = VIEW_ALIASES.get(str(view).strip().lower(), str(view).strip().lower())
+    if view.startswith("inside:"):
+        view, room = "inside", view.split(":", 1)[1].strip()
+    if view in ("dollhouse", "inside"):
+        return _look_in(view, room, size, return_path, path)
     if not FreeCAD.GuiUp:
         return {"ok": False, "error": "look needs the FreeCAD GUI (running headless)",
                 "hint": "use state/analyze instead, or run inside the GUI app"}
@@ -408,6 +413,8 @@ def look(view="current", target=None, section_z=None, hide=None, size="800x500",
     if path is None:
         os.makedirs(os.path.join(tempfile.gettempdir(), "aibridge_looks"), exist_ok=True)
         path = os.path.join(tempfile.gettempdir(), "aibridge_looks", "look_%d.png" % int(time.time() * 1000))
+    from .. import view3d
+    back = view3d.suspend(d)  # an outside picture shows the outside, even while the user looks at the dollhouse
     cam0 = av.getCamera()
     modified0 = gd.Modified  # pictures change visibility/style for a moment; that is not an edit of the model
     anim0 = av.isAnimationEnabled() if hasattr(av, "isAnimationEnabled") else None
@@ -479,6 +486,7 @@ def look(view="current", target=None, section_z=None, hide=None, size="800x500",
         av.setCamera(cam0)
         if anim0:
             av.setAnimationEnabled(True)
+        back()
         gd.Modified = modified0
     if not os.path.exists(path) or os.path.getsize(path) == 0:
         return {"ok": False, "error": "image was not written", "hint": "make sure the 3D view is visible"}
@@ -496,6 +504,51 @@ def look(view="current", target=None, section_z=None, hide=None, size="800x500",
     else:
         import base64
         res["png_b64"] = base64.b64encode(open(path, "rb").read()).decode()
+    return res
+
+
+def _look_in(view, room, size, return_path, path):
+    """Interior pictures: the dollhouse cut, or a person's eye view standing in a room."""
+    import FreeCADGui as G
+    from .. import view3d
+    d = _doc()
+    gd = G.ActiveDocument
+    av = gd.ActiveView if gd is not None else None
+    if av is None or not hasattr(av, "saveImage"):
+        return {"ok": False, "error": "no active 3D view", "hint": "open the document's 3D view"}
+    w, h = _parse_size(size)
+    if path is None:
+        os.makedirs(os.path.join(tempfile.gettempdir(), "aibridge_looks"), exist_ok=True)
+        path = os.path.join(tempfile.gettempdir(), "aibridge_looks", "look_%d.png" % int(time.time() * 1000))
+    cam0, type0, mod0 = av.getCamera(), av.getCameraType(), gd.Modified
+    was = view3d.is_dollhouse(d)
+    try:
+        if view == "dollhouse":
+            view3d.dollhouse(True, d=d, v=av)
+            av.viewIsometric()
+            av.fitAll()
+            cap = "dollhouse view (roof and ceilings off, walls cut at %s)" % M(view3d._state[d.Name]["z"])
+        else:
+            if was:
+                view3d.dollhouse(False, d=d, v=av)  # standing inside, nothing is cut away
+            pos, _y, _p = view3d.place_inside(av, d, room)
+            cap = "inside %s, eye height, looking across the room" % (room or "the largest room")
+        av.saveImage(path, w, h, "Current")
+    except ToolFailed:
+        raise
+    except Exception as e:
+        return {"ok": False, "error": "could not render %s: %s" % (view, e)}
+    finally:
+        if view == "dollhouse" and not was:
+            view3d.dollhouse(False, d=d, v=av)
+        elif view == "inside" and was:
+            view3d.dollhouse(True, d=d, v=av)
+        av.setCameraType(type0)
+        av.setCamera(cam0)
+        gd.Modified = mod0
+    res = {"caption": cap + ", %dx%d px" % (w, h)}
+    if return_path:
+        res["path"] = path
     return res
 
 

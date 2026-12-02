@@ -28,8 +28,43 @@ DOCS = {
              "elevation": "z of the top (or bottom when top=false); default the level, else 0",
              "example": "slab ref=Wall thickness=4in"},
     "roof": {"ref": "wall/outline label; with a wall the roof sits on the wall tops", "outline": POINTS,
+             "style": "hip (slopes on every side), gable (two slopes; with ref=<wall> that wall rises to fill the "
+                      "triangular ends), shed (one slope rising to high_side), flat (slab with overhang). Pick what "
+                      "suits the design; a 4-sided outline is needed for gable/shed",
              "pitch": "angle ('30deg') or rise/run ('6/12')", "overhang": "eave overhang beyond the outline",
-             "elevation": "eave height; default: wall top (ref=wall), else level top", "example": "roof ref=Wall pitch=6/12 overhang=1ft"},
+             "elevation": "eave height; default: wall top (ref=wall), else level top",
+             "example": "roof ref='Exterior wall' style=gable pitch=6/12 overhang=1ft"},
+    "furniture": {"kind": "sofa, armchair, coffee_table, side_table, tv_unit, rug, floor_lamp, plant, dining_table "
+                          "(chairs included, seats=4/6/8), chair, kitchen_counter (sink + cooktop, uppers=1 adds wall "
+                          "cabinets), kitchen_island, upper_cabinets, fridge, stove, toilet, vanity (basin + mirror), "
+                          "shower (glass), bathtub, washer, bed (size=single/double/queen/king, headboard at the back), "
+                          "nightstand (with lamp), wardrobe, desk, bookshelf",
+                  "room + against": "easiest placement: room=Bath against=north puts the piece's back on that wall "
+                                    "(it steps clear of the wall and faces into the room); along = distance of its "
+                                    "centre from the room's west end (north/south walls) or south end (east/west)",
+                  "at": "or the centre 'x,y' with facing=north/south/east/west (the way the FRONT faces)",
+                  "checks": "the reply warns when a piece cuts into a wall or another piece, or leaves its room: move it",
+                  "colours": "from the palette (fabric, wood, cabinet, counter); color= overrides, accent= the cushions/books",
+                  "plan_only": "1 draws only its 2D symbol on the floor plan (the furnished plan for the design "
+                               "stage); furnish_from_plan later builds every symbol in 3D at the same place",
+                  "built as": "an assembly of named parts (panels, rails, legs, doors, cushions) and fixings (screws, "
+                              "bolts, hinges, brackets); bill_of_materials lists them",
+                  "example": "furniture kind=sofa room=Living against=south along=2.3m"},
+    "furnish_from_plan": {"room": "optional: only this room's pieces", "example": "furnish_from_plan"},
+    "bill_of_materials": {"ref": "optional: one piece", "returns": "per piece: parts with sizes and materials, "
+                                                                  "fixings with counts; CSV path"},
+    "palette": {"name": "modern_warm, scandinavian, industrial, mediterranean, coastal, tropical, minimal, traditional",
+                "overrides": "JSON of roles to change: exterior, interior, accent, floor, wet_floor, kitchen_floor, "
+                             "ceiling, roof, fabric, wood, cabinet, counter, metal, rug",
+                "example": "palette name=scandinavian overrides='{\"accent\":\"teal\"}'"},
+    "finish": {"room": "plan room name", "floor": "material: oak, walnut, light oak, maple, teak, white tile, grey tile, "
+                                                  "terrazzo, terracotta tile, marble, polished concrete, slate ... "
+                                                  "default from the palette by room type (wet rooms get tile)",
+               "walls": "colour of this room's walls (inside faces only)",
+               "accent + accent_side": "one feature wall in another colour, e.g. accent=terracotta accent_side=north",
+               "ceiling": "flat, tray (dropped border with a lit edge), beams (wood beams across the short span), none",
+               "example": "finish room=Living floor=walnut accent=sage accent_side=north ceiling=tray"},
+    "paint": {"refs": "labels", "color": "name, '#rrggbb' or 'r,g,b'", "example": "paint refs=Door color=navy"},
     "room": {"ref": "closed wall or outline", "polygon": POINTS, "height": "default the level height"},
     "stairs": {"start": "'x,y' where the bottom riser stands (centre of the stair width)",
                "direction": "+x, -y, 45deg or 'dx,dy': the way you walk UP",
@@ -62,7 +97,9 @@ DOCS = {
     "step_edit": {"n": "step number from replay_list", "args": "JSON object of the arguments to change, e.g. args='{\"height\":\"9ft\"}'",
                   "dry_run": "1 lists later steps that name what step n made; nothing changes"},
     "step_delete": {"n": "step number", "dry_run": "1 lists the later steps that would fail"},
-    "verify": {"views": "any of iso, iso_back, front, rear, left, right, top (aliases back/north/south/east/west/plan); default all",
+    "verify": {"views": "any of iso, iso_back, front, rear, left, right, top (aliases back/north/south/east/west/plan), "
+                         "dollhouse (every room from above, roof off), inside:<room> (eye level in the room); default "
+                         "all outside views, plus dollhouse once there is furniture",
                "section_z": "adds a plan cut at that height, e.g. 4ft", "target": "frame these labels only"},
     "plan_room": {"name": "room name; also the label text and the wall names later (unique)",
                   "polygon": POINTS + "; corners in order around the room (either direction)",
@@ -91,7 +128,8 @@ DOCS = {
                         "level": "level label; walls join it and sit at its elevation",
                         "rules": "fix overlaps first (plan_summary); building twice on the same level is refused",
                         "example": "walls_from_plan height=9ft thickness=4in exterior_thickness=6in level=Ground"},
-    "look": {"view": "iso, iso_back, front, rear, left, right, top, bottom (aliases back/north/south/east/west/plan)",
+    "look": {"view": "iso, iso_back, front, rear, left, right, top, bottom (aliases back/north/south/east/west/plan), "
+                     "dollhouse, inside (with room=)",
              "section_z": "plan cut height; objects wholly below it are hidden"},
 }
 

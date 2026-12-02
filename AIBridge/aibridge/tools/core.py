@@ -164,6 +164,9 @@ def delete(refs):
     extra = _unique(x for o in objs for x in o.InList if o in (getattr(x, "Hosts", None) or []) and x not in objs)
     extra_names = [x.Label for x in extra]
     objs = extra + objs
+    # a furniture assembly goes with all its parts and fixings
+    parts = [c for o in objs if o.TypeId == "App::Part" and "AIKind" in o.PropertiesList for c in o.Group]
+    objs = objs + [c for c in parts if c not in objs]
     gone = [(o.Name, o.Label) for o in objs]
     # a wall/slab/roof's own baseline or outline goes with it unless something else still uses it
     bases = [o.Base.Name for o in objs if getattr(o, "Base", None) is not None and o.Base not in objs]

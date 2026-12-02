@@ -1,0 +1,874 @@
+"""Furniture and fixtures, built the way they are made: every piece is an assembly (App::Part) of named parts -
+panels, rails, legs, doors, cushions - plus its hardware (screws, bolts, hinges, brackets), each with its size and
+material, so it can be listed, priced and cut. Placed by room + wall (against) or by centre point; the 2D furniture
+plan comes first (plan_only=1), furnish_from_plan turns it into the 3D pieces."""
+import json
+import math
+
+import Draft
+import FreeCAD
+import Part
+from FreeCAD import Vector
+
+from .. import units
+from ..registry import ToolFailed, doc as _doc, obj as _obj, tool
+from . import finish
+
+fl = units.fmt_len
+T = 18.0  # panel thickness (board), mm
+
+# kind -> (width, depth, height) mm; width runs left-right as you face the front
+SIZES = {
+    "sofa": (2100, 900, 850), "armchair": (850, 850, 850), "coffee_table": (1100, 600, 420),
+    "tv_unit": (1800, 450, 500), "dining_table": (1600, 900, 750), "chair": (450, 500, 900),
+    "bed": (1520, 2030, 1100), "nightstand": (500, 400, 550), "wardrobe": (1800, 600, 2100),
+    "desk": (1200, 600, 750), "bookshelf": (900, 350, 1900), "kitchen_counter": (2400, 600, 900),
+    "upper_cabinets": (2400, 350, 700), "kitchen_island": (1800, 900, 900), "fridge": (750, 700, 1800),
+    "stove": (760, 650, 900), "toilet": (380, 700, 780), "vanity": (800, 500, 850), "shower": (900, 900, 2000),
+    "bathtub": (1700, 750, 550), "washer": (600, 600, 850), "rug": (2000, 1400, 12), "plant": (450, 450, 1200),
+    "floor_lamp": (400, 400, 1600), "side_table": (500, 500, 550),
+}
+BEDS = {"single": 990, "double": 1370, "queen": 1520, "king": 1930}
+FACING = {"south": 0, "-y": 0, "east": 90, "+x": 90, "north": 180, "+y": 180, "west": -90, "-x": -90}
+ALIASES = {"couch": "sofa", "table": "dining_table", "sink": "vanity", "basin": "vanity", "tub": "bathtub",
+           "wc": "toilet", "range": "stove", "cooker": "stove", "refrigerator": "fridge", "closet": "wardrobe",
+           "counter": "kitchen_counter", "island": "kitchen_island", "lamp": "floor_lamp", "tv": "tv_unit",
+           "bed_side_table": "nightstand", "dining_chair": "chair", "cupboard": "wardrobe"}
+
+
+# ------------------------------------------------------------------ parts kit
+class _Kit:
+    """Parts in local coordinates: x across, front at -y, floor at z=0. Each part: name, shape, role (material)."""
+
+    def __init__(self):
+        self.parts = []
+        self.names = {}
+
+    def _name(self, name):
+        n = self.names.get(name, 0) + 1
+        self.names[name] = n
+        return name if n == 1 else "%s %d" % (name, n)
+
+    def add(self, name, shape, role, hw=False, glass=False, spec=None):
+        if shape is None or shape.isNull():
+            return None
+        self.parts.append({"name": self._name(name), "shape": shape, "role": role, "hw": hw, "glass": glass,
+                           "spec": spec})
+        return shape
+
+    def box(self, name, x0, y0, z0, w, d, h, role, round_=0.0):
+        if w <= 0 or d <= 0 or h <= 0:
+            return None
+        b = Part.makeBox(w, d, h, Vector(x0, y0, z0))
+        if round_:
+            try:
+                b = b.makeFillet(min(round_, w / 2.2, d / 2.2, h / 2.2), b.Edges)
+            except Exception:
+                pass
+        return self.add(name, b, role)
+
+    def cyl(self, name, cx, cy, z0, r, h, role, sx=1.0, sy=1.0, axis=None):
+        if axis is not None:
+            return self.add(name, Part.makeCylinder(r, h, Vector(cx, cy, z0), axis), role)
+        c = Part.makeCylinder(r, h, Vector(0, 0, 0))
+        if sx != 1.0 or sy != 1.0:
+            c = c.transformGeometry(_scale(sx, sy, 1.0))
+        c.translate(Vector(cx, cy, z0))
+        return self.add(name, c, role)
+
+    def cut(self, tool):
+        """Cut a hole (basin, groove) into the last structural part."""
+        for p in reversed(self.parts):
+            if not p["hw"]:
+                p["shape"] = p["shape"].cut(tool)
+                return
+
+    def screw(self, p, direction, length=30.0, dia=4.0, kind="Wood screw"):
+        """Head at p on the surface, shank going along direction into the material."""
+        dv = Vector(direction)
+        dv.normalize()
+        shank = Part.makeCylinder(dia / 2.0, length, p, dv)
+        head = Part.makeCylinder(dia, dia * 0.6, p - dv * (dia * 0.6), dv)
+        return self.add(kind, shank.fuse(head), "steel", hw=True, spec="%s %gx%g" % (kind, dia, length))
+
+    def bolt(self, p, direction, length=60.0, dia=8.0, kind="Bolt"):
+        dv = Vector(direction)
+        dv.normalize()
+        shank = Part.makeCylinder(dia / 2.0, length, p, dv)
+        head = Part.makeCylinder(dia * 0.9, dia * 0.7, p - dv * (dia * 0.7), dv)
+        return self.add(kind, shank.fuse(head), "steel", hw=True, spec="%s M%gx%g" % (kind, dia, length))
+
+    def hinge(self, x, y, z):
+        """Concealed cup hinge on the back of a door (y = door's back face), 35 mm cup + arm plate."""
+        cup = Part.makeCylinder(17.5, 12, Vector(x, y, z), Vector(0, -1, 0))
+        arm = Part.makeBox(50, 12, 16, Vector(x - 25 if x < 0 else x - 25, y, z - 8))
+        return self.add("Hinge", cup.fuse(arm), "steel", hw=True, spec="Concealed hinge 35 mm")
+
+
+def _scale(x, y, z):
+    m = FreeCAD.Matrix()
+    m.scale(x, y, z)
+    return m
+
+
+# ------------------------------------------------------------------ joinery helpers
+def _carcass(k, label, x0, y0, z0, w, d, h, role="cabinet", doors=0, drawers=(), shelves=0, handle="metal",
+             back=True, top=True):
+    """A cabinet built from boards: sides, bottom, top, back, shelves, then fronts (doors/drawers) with handles,
+    hinges, and the carcass screws. Front face at y0 (doors overlay it), back at y0 + d."""
+    cy0 = y0 + T  # carcass behind the door thickness
+    cd = d - T
+    k.box("%s side left" % label, x0, cy0, z0, T, cd, h, role)
+    k.box("%s side right" % label, x0 + w - T, cy0, z0, T, cd, h, role)
+    k.box("%s bottom" % label, x0 + T, cy0, z0, w - 2 * T, cd, T, role)
+    if top:
+        k.box("%s top" % label, x0 + T, cy0, z0 + h - T, w - 2 * T, cd, T, role)
+    if back:
+        k.box("%s back panel" % label, x0 + T, y0 + d - 6, z0 + T, w - 2 * T, 6, h - 2 * T, "board")
+    for i in range(shelves):
+        z = z0 + h * (i + 1) / (shelves + 1)
+        k.box("%s shelf" % label, x0 + T + 1, cy0 + 20, z, w - 2 * T - 2, cd - 30, T, role)
+    for sx, dirx in ((x0, 1), (x0 + w, -1)):        # confirmat screws: sides into bottom and top
+        for zz in ((z0 + T / 2, z0 + h - T / 2) if top else (z0 + T / 2,)):
+            for yy in (cy0 + cd * 0.2, cy0 + cd * 0.8):
+                k.screw(Vector(sx, yy, zz), Vector(dirx, 0, 0), 50, 7, "Confirmat screw")
+    gap = 3.0
+    ztop = z0 + h
+    for dh in drawers:                                # drawers from the top down
+        zb = ztop - dh
+        k.box("%s drawer front" % label, x0 + gap / 2, y0, zb + gap / 2, w - gap, T, dh - gap, role)
+        k.box("%s drawer box" % label, x0 + T + 15, cy0 + 2, zb + 25, w - 2 * T - 30, cd - 40, dh - 60, "board")
+        k.box("%s drawer handle" % label, -60 + x0 + w / 2, y0 - 25, zb + dh / 2 - 8, 120, 25, 16, handle)
+        for side in (-1, 1):
+            k.add("Drawer runner", Part.makeBox(10, cd - 50, 35, Vector(
+                x0 + T if side < 0 else x0 + w - T - 10, cy0 + 10, zb + 30)), "steel", hw=True,
+                spec="Drawer runner %d mm" % int(cd - 50))
+        ztop = zb
+    if doors:
+        dw = w / doors
+        for i in range(doors):
+            dx = x0 + i * dw
+            k.box("%s door" % label, dx + gap / 2, y0, z0 + gap / 2, dw - gap, T, ztop - z0 - gap, role)
+            left_hinged = (i % 2 == 0)
+            hx = dx + 40 if left_hinged else dx + dw - 40
+            for zz in (z0 + 100, ztop - 100):
+                k.hinge(hx, y0 + T, zz)
+            hxh = dx + dw - 45 if left_hinged else dx + 30
+            k.box("%s door handle" % label, hxh, y0 - 25, z0 + (ztop - z0) * 0.55, 15, 25,
+                  min(160.0, (ztop - z0) * 0.3), handle)
+
+
+def _legs(k, x0, y0, w, d, h, inset, size, role, label="Leg", round_=False):
+    for x in (x0 + inset, x0 + w - inset - size):
+        for y in (y0 + inset, y0 + d - inset - size):
+            if round_:
+                k.cyl(label, x + size / 2, y + size / 2, 0, size / 2, h, role)
+            else:
+                k.box(label, x, y, 0, size, size, h, role)
+            k.add("Corner bracket", Part.makeBox(size + 40, 3, 40, Vector(x - 20, y + size / 2, h - 60)), "steel",
+                  hw=True, spec="Corner bracket %d mm" % int(size + 40))
+            k.bolt(Vector(x + size / 2, y + size / 2, h), Vector(0, 0, -1), 60, 8, "Hanger bolt")
+
+
+def _chair(k, x, y, rot, wood, seat, label="Chair"):
+    sub = _Kit()
+    sub.box("seat", -225, -230, 430, 450, 460, 30, wood, 4)
+    sub.box("seat pad", -205, -215, 460, 410, 400, 40, seat, 15)
+    sub.box("back rest", -205, 195, 600, 410, 25, 280, wood, 6)
+    for i, (sx, sy) in enumerate(((-1, -1), (1, -1), (-1, 1), (1, 1))):
+        hh = 900 if sy > 0 else 430
+        sub.box("leg", sx * 195 - 15, sy * 200 - 15, 0, 30, 30, hh, wood)
+    for sy in (-1, 1):
+        sub.box("side rail", -180, sy * 200 - 10, 330, 360, 20, 60, wood)
+    for sx in (-1, 1):
+        sub.box("rail", sx * 195 - 10, -170, 330, 20, 340, 60, wood)
+        for sy in (-1, 1):
+            sub.screw(Vector(sx * 195, sy * 185, 430 + 30), Vector(0, 0, -1), 40, 5, "Wood screw")
+    pl = FreeCAD.Placement(Vector(x, y, 0), FreeCAD.Rotation(Vector(0, 0, 1), rot))
+    for p in sub.parts:
+        k.add("%s %s" % (label, p["name"]), p["shape"].transformGeometry(pl.toMatrix()), p["role"], hw=p["hw"],
+              spec=p["spec"])
+
+
+def _upholstered_legs(k, w, d, h, role="metal"):
+    for x in (-w / 2 + 60, w / 2 - 100):
+        for y in (-d / 2 + 60, d / 2 - 100):
+            k.cyl("Leg", x + 20, y + 20, 0, 20, h, role)
+            k.add("Leg mounting plate", Part.makeBox(70, 70, 4, Vector(x - 15, y - 15, h)), "steel", hw=True,
+                  spec="Leg mounting plate 70x70")
+            for dx, dy in ((-8, -8), (48, -8), (-8, 48), (48, 48)):
+                k.screw(Vector(x + dx, y + dy, h + 4), Vector(0, 0, 1), 25, 4)
+
+
+# ------------------------------------------------------------------ the pieces
+def build(kind, w, d, h, opts):
+    k = _Kit()
+    W, D = w / 2.0, d / 2.0
+    if kind == "sofa":
+        seats = int(opts.get("seats") or (3 if w >= 1900 else 2))
+        arm, lh = 170.0, 120.0
+        _upholstered_legs(k, w, d, lh, "wood")
+        for nm, x, y, ww, dd in (("Frame front rail", -W, -D, w, 40), ("Frame back rail", -W, D - 40, w, 40),
+                                 ("Frame side rail left", -W, -D + 40, 40, d - 80),
+                                 ("Frame side rail right", W - 40, -D + 40, 40, d - 80)):
+            k.box(nm, x, y, lh, ww, dd, 140, "frame")
+        k.box("Seat deck", -W + 40, -D + 40, lh + 100, w - 80, d - 80, 18, "board")
+        k.box("Base upholstery", -W, -D, lh, w, d, 300, "fabric", 25)
+        k.box("Back frame", -W, D - 220, lh, w, 220, h - lh, "fabric", 40)
+        k.box("Arm left", -W, -D, lh, arm, d, 520, "fabric", 40)
+        k.box("Arm right", W - arm, -D, lh, arm, d, 520, "fabric", 40)
+        sw = (w - 2 * arm) / seats
+        for i in range(seats):
+            x = -W + arm + i * sw
+            k.box("Seat cushion", x + 8, -D + 20, lh + 300, sw - 16, d - 260, 130, "fabric2", 45)
+        for i in range(seats):
+            x = -W + arm + i * sw
+            k.box("Back cushion", x + 20, D - 380, lh + 330, sw - 40, 160, h - lh - 400, "fabric2", 50)
+        k.box("Throw pillow", -W + arm + 30, D - 520, lh + 430, 420, 140, 420, "accent", 60)
+    elif kind == "armchair":
+        _upholstered_legs(k, w, d, 120, "wood")
+        k.box("Base upholstery", -W, -D, 120, w, d, 300, "fabric", 30)
+        k.box("Back frame", -W, D - 200, 120, w, 200, h - 120, "fabric", 40)
+        k.box("Arm left", -W, -D, 120, 150, d, 480, "fabric", 40)
+        k.box("Arm right", W - 150, -D, 120, 150, d, 480, "fabric", 40)
+        k.box("Seat cushion", -W + 160, -D + 20, 420, w - 320, d - 230, 110, "fabric2", 40)
+        k.box("Back cushion", -W + 170, D - 360, 450, w - 340, 150, h - 520, "fabric2", 45)
+    elif kind in ("coffee_table", "side_table", "dining_table", "desk"):
+        top = 40.0 if kind != "desk" else 30.0
+        k.box("Table top", -W, -D, h - top, w, d, top, "wood", 6)
+        apron = 80.0
+        k.box("Apron front", -W + 60, -D + 60, h - top - apron, w - 120, 20, apron, "wood")
+        k.box("Apron back", -W + 60, D - 80, h - top - apron, w - 120, 20, apron, "wood")
+        k.box("Apron left", -W + 60, -D + 80, h - top - apron, 20, d - 160, apron, "wood")
+        k.box("Apron right", W - 80, -D + 80, h - top - apron, 20, d - 160, apron, "wood")
+        _legs(k, -W, -D, w, d, h - top, 50, 60 if kind == "dining_table" else 45,
+              "wood" if kind == "dining_table" else "metal")
+        for x in (-W + 150, W - 150):                      # top fixed to the aprons from below
+            for y in (-D + 70, D - 70):
+                k.screw(Vector(x, y, h - top - 25), Vector(0, 0, 1), 30, 4, "Table-top fastener")
+        if kind == "coffee_table":
+            k.box("Lower shelf", -W + 60, -D + 60, 120, w - 120, d - 120, 20, "wood")
+        if kind == "desk":
+            _carcass(k, "Drawer unit", W - 440, -D + 30, 0, 400, d - 60, h - top - 10, drawers=(160, 160, 280))
+        if kind == "dining_table":
+            seats = int(opts.get("seats") or (6 if w >= 1700 else 4))
+            per_side = max(1, (seats - (2 if seats >= 6 and w >= 1500 else 0)) // 2)
+            n = 0
+            for side in (-1, 1):
+                for i in range(per_side):
+                    n += 1
+                    x = -W + w * (i + 0.5) / per_side
+                    _chair(k, x, side * (D + 120), 180 if side > 0 else 0, "wood", "fabric2", "Chair %d" % n)
+            if seats - 2 * per_side >= 2:
+                _chair(k, -W - 120, 0, -90, "wood", "fabric2", "Chair %d" % (n + 1))
+                _chair(k, W + 120, 0, 90, "wood", "fabric2", "Chair %d" % (n + 2))
+    elif kind == "chair":
+        _chair(k, 0, 0, 0, "wood", "fabric2", "Chair")
+    elif kind == "tv_unit":
+        _carcass(k, "Cabinet", -W, -D, 100, w, d, h - 100, doors=max(2, int(round(w / 600))))
+        _legs(k, -W, -D + T, w, d - T, 100, 40, 35, "metal")
+        tw = min(w * 0.8, 1450.0)
+        k.box("TV stand", -120, -80, h, 240, 160, 20, "black")
+        k.box("TV neck", -30, 20, h + 20, 60, 30, 80, "black")
+        k.box("TV screen", -tw / 2, -10, h + 80, tw, 35, tw * 0.57, "black")
+    elif kind == "bed":
+        hb, rail, leg = 80.0, 30.0, 150.0
+        k.box("Headboard", -W, D - hb, 0, w, hb, h, "wood", 10)
+        k.box("Headboard panel", -W + 40, D - hb - 30, 380, w - 80, 30, h - 430, "fabric", 20)
+        k.box("Foot rail", -W, -D, leg, w, rail, 220, "wood", 6)
+        k.box("Side rail left", -W, -D + rail, leg, rail, d - hb - rail, 220, "wood", 6)
+        k.box("Side rail right", W - rail, -D + rail, leg, rail, d - hb - rail, 220, "wood", 6)
+        k.box("Centre beam", -25, -D + rail, leg, 50, d - hb - rail, 120, "frame")
+        for x in (-W, W - 60):
+            k.box("Leg", x, -D, 0, 60, 60, leg, "wood")
+        k.box("Centre leg", -25, -10, 0, 50, 50, leg, "wood")
+        n = max(8, int((d - hb) / 150))
+        for i in range(n):
+            y = -D + rail + 20 + i * (d - hb - rail - 40) / n
+            k.box("Slat", -W + rail + 5, y, leg + 160, w - 2 * rail - 10, 70, 15, "frame")
+        for x, y in ((-W, -D), (W, -D), (-W, D - hb), (W, D - hb)):
+            k.bolt(Vector(x, y + (40 if y < 0 else -40), leg + 110), Vector(1 if x < 0 else -1, 0, 0), 120, 8,
+                   "Bed bolt")
+        k.box("Mattress", -W + rail + 5, -D + rail + 5, leg + 175, w - 2 * rail - 10, d - hb - rail - 10, 230,
+              "white", 50)
+        k.box("Duvet", -W + 10, -D + 10, leg + 260, w - 20, (d - hb) * 0.68, 170, "fabric", 40)
+        pw = (w - 120) / (2 if w > 1100 else 1)
+        for i in range(2 if w > 1100 else 1):
+            k.box("Pillow", -W + 40 + i * (pw + 40), D - hb - 470, leg + 400, pw, 420, 140, "white", 60)
+    elif kind == "nightstand":
+        _carcass(k, "Nightstand", -W, -D, 60, w, d, h - 60, drawers=((h - 60) / 2, (h - 60) / 2), role="wood")
+        _legs(k, -W, -D + T, w, d - T, 60, 20, 30, "wood")
+        k.cyl("Lamp base", 0, 40, h, 90, 30, "metal")
+        k.cyl("Lamp stem", 0, 40, h + 30, 12, 280, "metal")
+        k.add("Lamp shade", Part.makeCone(170, 110, 220, Vector(0, 40, h + 250)), "shade")
+    elif kind == "wardrobe":
+        n = max(2, int(round(w / 500.0)))
+        _carcass(k, "Wardrobe", -W, -D, 80, w, d, h - 80, doors=n, shelves=1)
+        k.box("Plinth", -W + 20, -D + 40, 0, w - 40, d - 60, 80, "black")
+        k.cyl("Hanging rail", -W + T, D - d / 2, h - 300, 12, w - 2 * T, "metal", axis=Vector(1, 0, 0))
+    elif kind == "bookshelf":
+        n = max(3, int(h / 380))
+        _carcass(k, "Bookshelf", -W, -D, 0, w, d, h, role="wood", shelves=n - 1)
+        for i in range(n):
+            z = T + i * (h - T) / n
+            x = -W + T + 10
+            j = 0
+            while x < W - T - 60:
+                bw = 30 + (j * 37) % 35
+                k.box("Book", x, -D + T + 20, z + 2, bw, d - T - 50, 200 + (j * 53) % 90,
+                      ("accent", "navy", "mustard", "forest", "cream", "maroon")[j % 6])
+                x += bw + 4
+                j += 1
+    elif kind in ("kitchen_counter", "kitchen_island"):
+        top = 40.0
+        k.box("Plinth", -W + 10, -D + 60, 0, w - 20, d - 70, 100, "black")
+        mods = max(1, int(round(w / 600.0)))
+        mw = w / mods
+        sink = str(opts.get("sink", "0")).lower() in ("1", "true", "yes")
+        hob = str(opts.get("stove", "0")).lower() in ("1", "true", "yes")
+        sx = -W + w * (0.3 if hob else 0.5)
+        hx = -W + w * 0.72
+        for i in range(mods):
+            x0 = -W + i * mw
+            mid = x0 + mw / 2
+            drawers = (150, 250, 360) if (hob and abs(mid - hx) < mw / 2) else ()
+            _carcass(k, "Base unit %d" % (i + 1), x0, -D, 100, mw, d, h - 100 - top,
+                     doors=0 if drawers else (2 if mw > 700 else 1), drawers=drawers, shelves=0 if drawers else 1,
+                     top=False)
+        k.box("Worktop", -W, -D - 20, h - top, w, d + 20, top, "counter", 3)
+        if sink:
+            hole = Part.makeBox(520, 400, top + 2, Vector(sx - 260, -D + 70, h - top - 1))
+            k.cut(hole)
+            bowl = Part.makeBox(500, 380, 200, Vector(sx - 250, -D + 80, h - 200)).cut(
+                Part.makeBox(480, 360, 190, Vector(sx - 240, -D + 90, h - 190)))
+            k.add("Sink bowl", bowl, "metal")
+            k.add("Sink waste", Part.makeCylinder(30, 40, Vector(sx, -D + 270, h - 240)), "steel", hw=True,
+                  spec="Sink waste 90 mm")
+            k.cyl("Tap body", sx, D - 90, h, 25, 300, "metal")
+            k.box("Tap spout", sx - 15, D - 280, h + 270, 30, 200, 30, "metal")
+            k.add("Tap lever", Part.makeBox(15, 70, 12, Vector(sx + 25, D - 110, h + 200)), "metal")
+        if hob:
+            k.box("Cooktop glass", hx - 300, -D + 60, h, 600, 520, 6, "black")
+            for j, (dx, dy, r) in enumerate(((-150, -110, 85), (150, -110, 70), (-150, 130, 70), (150, 130, 95))):
+                k.cyl("Burner ring", hx + dx, dy, h + 6, r, 2, "burner")
+            k.box("Oven door glass", hx - 280, -D - 3, 160, 560, 4, 400, "black")
+        if kind == "kitchen_island":
+            k.box("Breakfast bar", -W, -D - 300, h - top, w, 300, top, "counter", 3)
+            n = max(2, int(w / 650))
+            for i in range(n):
+                x = -W + w * (i + 0.5) / n
+                k.cyl("Stool base", x, -D - 340, 0, 160, 25, "metal")
+                k.cyl("Stool column", x, -D - 340, 25, 25, 600, "metal")
+                k.cyl("Stool seat", x, -D - 340, 625, 190, 50, "fabric")
+        if str(opts.get("uppers", "0")).lower() in ("1", "true", "yes"):
+            un = max(1, int(round(w / 600.0)))
+            for i in range(un):
+                _carcass(k, "Wall unit %d" % (i + 1), -W + i * w / un, D - 350, 1450, w / un, 350, 700,
+                         doors=1 if w / un < 700 else 2, shelves=1)
+                k.add("Wall hanging bracket", Part.makeBox(60, 15, 60, Vector(-W + i * w / un + 30, D - 15, 2080)),
+                      "steel", hw=True, spec="Cabinet hanging bracket")
+    elif kind == "upper_cabinets":
+        un = max(1, int(round(w / 600.0)))
+        for i in range(un):
+            _carcass(k, "Wall unit %d" % (i + 1), -W + i * w / un, -D, 0, w / un, d, h,
+                     doors=1 if w / un < 700 else 2, shelves=1)
+    elif kind == "fridge":
+        k.box("Body", -W, -D + 60, 0, w, d - 60, h, "metal", 10)
+        k.box("Freezer door", -W, -D, 0, w, 60, h * 0.36, "metal", 8)
+        k.box("Fridge door", -W, -D, h * 0.37, w, 60, h * 0.63, "metal", 8)
+        for z0, z1 in ((h * 0.45, h * 0.9), (h * 0.08, h * 0.3)):
+            k.box("Door handle", W - 90, -D - 40, z0, 25, 40, z1 - z0, "black", 6)
+        for z in (40, h * 0.36 - 40, h * 0.37 + 40, h - 40):
+            k.add("Door hinge", Part.makeBox(30, 20, 20, Vector(-W - 5, -D + 40, z)), "steel", hw=True,
+                  spec="Appliance door hinge")
+    elif kind == "stove":
+        k.box("Body", -W, -D + 20, 0, w, d - 20, h - 20, "metal", 4)
+        k.box("Oven door", -W + 30, -D, 110, w - 60, 20, 500, "metal", 4)
+        k.box("Oven window", -W + 90, -D - 2, 220, w - 180, 4, 280, "black")
+        k.box("Oven handle", -W + 80, -D - 40, 560, w - 160, 25, 20, "metal", 6)
+        k.box("Cooktop", -W, -D, h - 20, w, d, 20, "black")
+        for dx, dy, r in ((-180, -140, 90), (180, -140, 75), (-180, 140, 75), (180, 140, 100)):
+            k.cyl("Burner", dx, dy, h, r, 4, "burner")
+        k.box("Control panel", -W, D - 60, h, w, 60, 120, "metal")
+        for i in range(4):
+            k.cyl("Knob", -W + 120 + i * (w - 240) / 3, -D - 15, h - 70, 20, 15, "black", axis=Vector(0, -1, 0))
+    elif kind == "toilet":
+        k.box("Cistern", -W + 10, D - 190, 400, w - 20, 190, 360, "ceramic", 30)
+        k.box("Cistern lid", -W + 5, D - 195, 760, w - 10, 200, 20, "ceramic", 8)
+        k.cyl("Pedestal", 0, -D + 250, 0, 120, 380, "ceramic", 1.0, 1.4)
+        bowl = Part.makeCylinder(185, 380, Vector(0, 0, 0)).transformGeometry(_scale(1.0, 1.35, 1.0))
+        inner = Part.makeCylinder(150, 300, Vector(0, 0, 0)).transformGeometry(_scale(1.0, 1.35, 1.0))
+        bowl.translate(Vector(0, -D + 280, 0))
+        inner.translate(Vector(0, -D + 280, 120))
+        k.add("Bowl", bowl.cut(inner), "ceramic")
+        ring = Part.makeCylinder(190, 25, Vector(0, 0, 0)).transformGeometry(_scale(1.0, 1.35, 1.0)).cut(
+            Part.makeCylinder(130, 25, Vector(0, 0, 0)).transformGeometry(_scale(1.0, 1.35, 1.0)))
+        ring.translate(Vector(0, -D + 280, 380))
+        k.add("Seat", ring, "white")
+        k.box("Flush button", -30, D - 120, 780, 60, 40, 15, "metal")
+        for x in (-110, 110):
+            k.bolt(Vector(x, -D + 330, 20), Vector(0, 0, -1), 80, 8, "Floor fixing bolt")
+        k.add("Seat hinge", Part.makeBox(60, 30, 15, Vector(-80, D - 250, 395)), "steel", hw=True,
+              spec="Toilet seat hinge")
+        k.add("Seat hinge", Part.makeBox(60, 30, 15, Vector(20, D - 250, 395)), "steel", hw=True,
+              spec="Toilet seat hinge")
+    elif kind == "vanity":
+        _carcass(k, "Vanity", -W, -D + 20, 150, w, d - 20, h - 190, doors=2)
+        k.box("Counter", -W, -D, h - 40, w, d, 40, "counter", 4)
+        basin = Part.makeSphere(220).transformGeometry(_scale(1.0, 0.75, 0.6))
+        basin.translate(Vector(0, -40, h))
+        k.cut(basin)
+        k.add("Basin waste", Part.makeCylinder(20, 60, Vector(0, -40, h - 180)), "steel", hw=True,
+              spec="Basin waste 32 mm")
+        k.cyl("Tap body", 0, D - 70, h, 22, 220, "metal")
+        k.box("Tap spout", -12, D - 220, h + 190, 24, 150, 24, "metal")
+        k.box("Mirror", -W + 60, D - 30, h + 250, w - 120, 20, 750, "mirror", 10)
+        for x in (-W + 100, W - 100):
+            for z in (h + 280, h + 970):
+                k.screw(Vector(x, D - 30, z), Vector(0, 1, 0), 40, 5, "Mirror screw")
+        for x in (-W + 60, W - 60):
+            k.screw(Vector(x, D - 25, h - 120), Vector(0, 1, 0), 60, 6, "Wall fixing screw")
+    elif kind == "shower":
+        k.box("Shower tray", -W, -D, 0, w, d, 60, "ceramic", 10)
+        k.cyl("Drain grate", 0, 0, 60, 45, 2, "metal")
+        k.cyl("Riser rail", 0, D - 60, 60, 14, h - 160, "metal")
+        k.cyl("Rain head", 0, D - 260, h - 140, 120, 15, "metal")
+        k.box("Head arm", -7, D - 260, h - 125, 14, 200, 14, "metal")
+        k.cyl("Mixer", 0, D - 40, 1000, 40, 40, "metal", axis=Vector(0, -1, 0))
+        k.add("Glass front", Part.makeBox(w, 10, h - 60, Vector(-W, -D, 60)), "glass", glass=True)
+        k.add("Glass side", Part.makeBox(10, d - 10, h - 60, Vector(-W, -D + 10, 60)), "glass", glass=True)
+        for z in (300, h - 300):
+            k.add("Glass clamp", Part.makeBox(40, 30, 50, Vector(-W - 15, D - 40, z)), "steel", hw=True,
+                  spec="Glass clamp")
+            k.add("Door hinge", Part.makeBox(50, 30, 60, Vector(W - 70, -D - 10, z)), "steel", hw=True,
+                  spec="Glass door hinge")
+    elif kind == "bathtub":
+        tub = Part.makeBox(w, d, h, Vector(-W, -D, 0))
+        try:
+            tub = tub.makeFillet(30, tub.Edges)
+        except Exception:
+            pass
+        inner = Part.makeBox(w - 160, d - 160, h, Vector(-W + 80, -D + 80, 100))
+        try:
+            inner = inner.makeFillet(70, inner.Edges)
+        except Exception:
+            pass
+        k.add("Bathtub", tub.cut(inner), "ceramic")
+        k.cyl("Tap body", W - 140, 0, h, 20, 160, "metal")
+        k.box("Tap spout", W - 150, -12, h + 130, 160, 24, 24, "metal")
+        k.add("Waste and overflow", Part.makeCylinder(25, 40, Vector(W - 200, 0, 60)), "steel", hw=True,
+              spec="Bath waste and overflow")
+        for x in (-W + 100, W - 100):
+            for y in (-D + 100, D - 100):
+                k.add("Adjustable foot", Part.makeCylinder(20, 30, Vector(x, y, -30)), "steel", hw=True,
+                      spec="Bath adjustable foot")
+    elif kind == "washer":
+        k.box("Body", -W, -D, 0, w, d, h, "ceramic", 15)
+        k.add("Door ring", Part.makeCylinder(220, 30, Vector(0, -D, h * 0.45), Vector(0, -1, 0)), "metal")
+        k.add("Door glass", Part.makeCylinder(180, 32, Vector(0, -D, h * 0.45), Vector(0, -1, 0)), "black")
+        k.box("Control panel", -W + 40, -D - 5, h - 130, w - 80, 5, 90, "black")
+        for x in (-W + 50, W - 90):
+            for y in (-D + 50, D - 90):
+                k.add("Adjustable foot", Part.makeCylinder(20, 15, Vector(x + 20, y + 20, -15)), "steel", hw=True,
+                      spec="Appliance foot")
+    elif kind == "rug":
+        k.box("Rug", -W, -D, 0, w, d, h, "rug", 3)
+    elif kind == "plant":
+        k.add("Pot", Part.makeCone(150, 190, 380, Vector(0, 0, 0)).cut(
+            Part.makeCone(130, 170, 380, Vector(0, 0, 20))), "pot")
+        k.cyl("Soil", 0, 0, 340, 170, 20, "soil")
+        k.cyl("Stem", 0, 0, 360, 15, h * 0.35, "wood")
+        for i, (dx, dy, dz, r) in enumerate(((0, 0, 0.72, 0.34), (-0.18, 0.1, 0.62, 0.24), (0.2, -0.08, 0.6, 0.25),
+                                            (0.05, 0.2, 0.86, 0.22), (-0.06, -0.22, 0.8, 0.2))):
+            s = Part.makeSphere(w * r)
+            s.translate(Vector(w * dx, w * dy, h * dz))
+            k.add("Foliage", s, "leaf" if i % 2 == 0 else "leaf2")
+    elif kind == "floor_lamp":
+        k.cyl("Base", 0, 0, 0, w * 0.4, 25, "metal")
+        k.cyl("Pole", 0, 0, 25, 14, h - 380, "metal")
+        k.add("Bulb", Part.makeSphere(40, Vector(0, 0, h - 220)), "glow")
+        k.add("Shade", Part.makeCone(w / 2, w * 0.33, 380, Vector(0, 0, h - 380)).cut(
+            Part.makeCone(w / 2 - 3, w * 0.33 - 3, 380, Vector(0, 0, h - 380))), "shade")
+        k.add("Shade fitter", Part.makeCylinder(30, 10, Vector(0, 0, h - 200)), "steel", hw=True,
+              spec="Lamp shade fitter E27")
+    else:
+        raise ToolFailed("unknown furniture %r" % kind, "one of " + ", ".join(sorted(SIZES)))
+    return k
+
+
+# ------------------------------------------------------------------ colours / materials
+def materials(d, color=None, accent=None):
+    """role -> (colour rgb, material name)."""
+    def pal(role, fb):
+        return finish.role_name(d, role, fb)
+    names = {
+        "fabric": color or pal("fabric", "greige"), "wood": pal("wood", "oak"), "cabinet": color or pal("cabinet", "white"),
+        "counter": pal("counter", "quartz"), "metal": pal("metal", "stainless"), "rug": color or pal("rug", "linen"),
+        "accent": accent or pal("accent", "terracotta"), "pot": pal("accent", "terracotta"),
+        "black": "black", "white": "white", "ceramic": "ceramic", "mirror": "#cfe0e8", "burner": "#555555",
+        "shade": "#f3ead8", "soil": "soil", "leaf": "leaf", "leaf2": "#6b9a4b", "glass": "glass", "steel": "chrome",
+        "glow": "#fff1c9", "frame": "pine", "board": "#d9cdb4", "navy": "navy", "mustard": "mustard",
+        "forest": "forest", "cream": "cream", "maroon": "maroon",
+    }
+    mat = {k: (finish.rgb(v) if v in finish.COLORS or str(v).startswith("#") or "," in str(v) else finish.rgb("oak"), v)
+           for k, v in names.items()}
+    fab = mat["fabric"][0]
+    mat["fabric2"] = (accent and finish.rgb(accent)) or tuple(min(1.0, x * 1.08 + 0.02) for x in fab), \
+        (accent or names["fabric"])
+    mat["frame"] = (finish.rgb("#d8b47a"), "pine (structural)")
+    mat["board"] = (finish.rgb("#d9cdb4"), "hardboard / plywood")
+    mat["steel"] = (finish.rgb("chrome"), "zinc-plated steel")
+    return mat
+
+
+def _rot(facing):
+    if facing is None:
+        return 0.0
+    f = str(facing).strip().lower()
+    if f in FACING:
+        return float(FACING[f])
+    try:
+        return units.angle(f)
+    except Exception:
+        raise ToolFailed("facing must be north/south/east/west or an angle", "the way the FRONT faces, "
+                         "e.g. a sofa against the north wall faces south")
+
+
+def _dims(sh):
+    try:
+        bb = sh.optimalBoundingBox()
+    except Exception:
+        bb = sh.BoundBox
+    return bb
+
+
+# ------------------------------------------------------------------ the tool
+@tool("furniture", "Furniture or fixture, built as an assembly of named parts with hardware: kind (sofa, bed, "
+      "dining_table, kitchen_counter, toilet, vanity, shower, bathtub, wardrobe ... see help); room + against=<wall> "
+      "(+ along) or at='x,y' + facing; width/depth/height, size (beds), seats, sink/stove/uppers, color, accent; "
+      "plan_only=1 draws its 2D plan symbol for the furniture plan")
+def furniture(kind, at=None, facing=None, room=None, against=None, along=None, width=None, depth=None, height=None,
+              size=None, seats=None, sink=None, stove=None, uppers=None, color=None, accent=None, elevation=None,
+              name=None, plan_only=False):
+    d = _doc()
+    args = {k: v for k, v in dict(kind=kind, at=at, facing=facing, room=room, against=against, along=along,
+                                  width=width, depth=depth, height=height, size=size, seats=seats, sink=sink,
+                                  stove=stove, uppers=uppers, color=color, accent=accent, elevation=elevation,
+                                  name=name).items() if v is not None}
+    kind = str(kind).strip().lower().replace(" ", "_").replace("-", "_")
+    kind = ALIASES.get(kind, kind)
+    if kind not in SIZES:
+        raise ToolFailed("unknown furniture %r" % kind, "one of " + ", ".join(sorted(SIZES)))
+    for v in (color, accent):
+        if v:
+            finish.rgb(v)
+    w, dp, h = SIZES[kind]
+    if kind == "bed" and size:
+        if str(size).lower() not in BEDS:
+            raise ToolFailed("bed size must be one of " + ", ".join(BEDS))
+        w = BEDS[str(size).lower()]
+        dp = 1900 if w < 1500 else 2030
+    w = units.length(width) if width is not None else w
+    dp = units.length(depth) if depth is not None else dp
+    h = units.length(height) if height is not None else h
+    if min(w, dp, h) <= 0:
+        raise ToolFailed("width, depth and height must be above 0")
+    rname, rpts, rz = None, None, 0.0
+    if room is not None:
+        rname, (rpts, rz, _rh) = finish._room(d, room)
+    if against is not None:
+        side = str(against).strip().lower()
+        if side not in finish.SIDES or rpts is None:
+            raise ToolFailed("against needs room=<name> and north/south/east/west",
+                             "e.g. furniture kind=sofa room=Living against=north along=2m")
+        facing = {"north": "south", "south": "north", "east": "west", "west": "east"}[side]
+        xs, ys = [q.x for q in rpts], [q.y for q in rpts]
+        a = units.length(along) if along is not None else None
+        gap = 15.0 if kind not in ("rug",) else 300.0
+        if side in ("north", "south"):
+            x = min(xs) + a if a is not None else (min(xs) + max(xs)) / 2
+            y = max(ys) - dp / 2 - gap if side == "north" else min(ys) + dp / 2 + gap
+        else:
+            y = min(ys) + a if a is not None else (min(ys) + max(ys)) / 2
+            x = max(xs) - dp / 2 - gap if side == "east" else min(xs) + dp / 2 + gap
+        p = Vector(x, y, 0)
+    elif at is None:
+        if rpts is None:
+            raise ToolFailed("give at='x,y' (the centre), or room=<name> with against=<side>")
+        c = Part.Face(Part.makePolygon(rpts + [rpts[0]])).CenterOfMass
+        p = Vector(c.x, c.y, 0)
+    else:
+        p = units.point(at)
+    facing = facing or "south"
+    z = units.length(elevation) if elevation is not None else (rz or 0.0) + (15.0 if _has_floor(d, rname) else 0.0)
+    if kind == "upper_cabinets" and elevation is None:
+        z += 1450.0
+    rot = _rot(facing)
+    opts = {"seats": seats, "sink": sink if sink is not None else ("1" if kind == "kitchen_counter" else "0"),
+            "stove": stove if stove is not None else ("1" if kind == "kitchen_counter" and w >= 1800 else "0"),
+            "uppers": uppers}
+    kit = build(kind, w, dp, h, opts)
+    pl = FreeCAD.Placement(Vector(p.x, p.y, z), FreeCAD.Rotation(Vector(0, 0, 1), rot))
+    if plan_only and str(plan_only).lower() not in ("0", "false", "no"):
+        return _plan_symbol(d, kind, kit, pl, args, name, rname, w, dp, facing)
+    mat = materials(d, color, accent)
+    asm = d.addObject("App::Part", "Assembly")
+    asm.addProperty("App::PropertyString", "AIKind", "AI", "furniture kind")
+    asm.addProperty("App::PropertyString", "AIArgs", "AI", "the furniture call that made it")
+    asm.addProperty("App::PropertyString", "AISize", "AI", "overall size")
+    asm.AIKind = kind
+    asm.AIArgs = json.dumps(args)
+    asm.AISize = "%s x %s x %s" % (fl(w), fl(dp), fl(h))
+    lbl = _name(d, asm, name, kind)
+    kids = []
+    for part in kit.parts:
+        o = d.addObject("Part::Feature", "Component")
+        o.Shape = part["shape"]
+        for prop, val, doc in (("AIPart", part["name"], "part name"), ("AIMaterial", mat.get(part["role"], (0, part["role"]))[1],
+                                                                        "material"),
+                               ("AISpec", part["spec"] or "", "hardware spec")):
+            o.addProperty("App::PropertyString", prop, "AI", doc)
+            setattr(o, prop, str(val))
+        o.addProperty("App::PropertyBool", "AIHardware", "AI", "screw, bolt, hinge, bracket...")
+        o.AIHardware = bool(part["hw"])
+        o.Label = "%s %s" % (lbl, part["name"])
+        vo = getattr(o, "ViewObject", None)
+        if vo is not None:
+            vo.ShapeColor = mat.get(part["role"], (finish.rgb("grey"), ""))[0]
+            vo.LineColor = (0.22, 0.22, 0.22)
+            vo.LineWidth = 1.0
+            if part["glass"]:
+                vo.Transparency = 75
+        kids.append(o)
+    asm.addObjects(kids)
+    asm.Placement = pl
+    finish.group(d, "Furniture").addObject(asm)
+    d.recompute()
+    if against is not None:
+        _clear_wall(d, asm, {"north": Vector(0, -1, 0), "south": Vector(0, 1, 0), "east": Vector(-1, 0, 0),
+                             "west": Vector(1, 0, 0)}[str(against).strip().lower()])
+    for sym in _symbols_for(d, lbl):
+        sym.AIBuilt = True
+    warn = _clashes(d, asm)
+    where = (" in %s" % rname) if rname else ""
+    if rpts is not None:
+        bb = _dims(world(asm, hardware=False))
+        corners = [Vector(bb.XMin, bb.YMin, 0), Vector(bb.XMax, bb.YMin, 0), Vector(bb.XMax, bb.YMax, 0),
+                   Vector(bb.XMin, bb.YMax, 0)]
+        if not all(finish.inside(rpts, q) for q in _shrink(corners, 5.0)):
+            warn.append("it reaches outside %s" % rname)
+    nhw = sum(1 for o in kids if o.AIHardware)
+    s = "%s %s: %s x %s x %s at (%s, %s)%s facing %s; %d parts + %d fixings" % (
+        kind.replace("_", " ").capitalize(), lbl, fl(w), fl(dp), fl(h), fl(asm.Placement.Base.x),
+        fl(asm.Placement.Base.y), where, facing, len(kids) - nhw, nhw)
+    if warn:
+        s += ". CHECK: " + "; ".join(warn)
+    return {"id": lbl, "summary": s, "warnings": warn, "parts": len(kids) - nhw, "fixings": nhw}
+
+
+def world(asm, hardware=True):
+    """The assembly's parts as one shape in model coordinates (for clash checks)."""
+    shapes = []
+    for o in asm.Group:
+        if getattr(o, "Shape", None) is None or o.Shape.isNull():
+            continue
+        if not hardware and getattr(o, "AIHardware", False):
+            continue
+        shapes.append(o.Shape)
+    c = Part.makeCompound(shapes)
+    c.Placement = asm.Placement.multiply(c.Placement)
+    return c
+
+
+def _shrink(pts, by):
+    c = sum(pts, Vector()) * (1.0 / len(pts))
+    return [q + (c - q).normalize() * by for q in pts]
+
+
+def _has_floor(d, rname):
+    return bool(rname) and finish._thing(d, rname, "floor") is not None
+
+
+def _name(d, o, name, kind):
+    from .bim import _label
+    base = kind.replace("_", " ").title().replace(" ", "")
+    return _label(o, name, base)
+
+
+def _clear_wall(d, asm, away):
+    """Back against a wall: step away from it until the piece no longer cuts into it (a centred interior wall
+    stands half its thickness inside the room outline)."""
+    walls = [x for x in d.Objects if Draft.getType(x) == "Wall" and not x.Shape.isNull()]
+    for _ in range(40):
+        sh = world(asm, hardware=False)
+        hit = False
+        for w in walls:
+            if sh.BoundBox.intersect(w.Shape.BoundBox):
+                try:
+                    if sh.common(w.Shape).Volume > 1e3:
+                        hit = True
+                        break
+                except Exception:
+                    pass
+        if not hit:
+            return
+        asm.Placement.Base = asm.Placement.Base + away * 10.0
+
+
+def _clashes(d, asm):
+    """Furniture that cuts into a wall or another piece (rugs and floors don't count)."""
+    out = []
+    if asm.AIKind == "rug":
+        return out
+    sh = world(asm, hardware=False)
+    for x in d.Objects:
+        if x is asm:
+            continue
+        if Draft.getType(x) == "Wall" and not x.Shape.isNull():
+            other = x.Shape
+        elif x.TypeId == "App::Part" and "AIKind" in x.PropertiesList and x.AIKind != "rug":
+            other = world(x, hardware=False)
+        else:
+            continue
+        if not sh.BoundBox.intersect(other.BoundBox):
+            continue
+        try:
+            v = sh.common(other).Volume
+        except Exception:
+            continue
+        if v > 2e5:
+            out.append("overlaps %s (%.1f L)" % (x.Label, v / 1e6))
+    return out
+
+
+# ------------------------------------------------------------------ furniture plan (2D)
+# parts inside or under others: a plan shows what you see from above
+HIDDEN_IN_PLAN = ("slat", "rail", "beam", "shelf", "back panel", "drawer box", "bottom", "seat deck",
+                  "apron", "plinth", "leg", "side left", "side right", "pedestal", "soil", "stem", "bulb", "waste")
+
+
+def _plan_symbol(d, kind, kit, pl, args, name, rname, w, dp, facing):
+    """Top-view outline of every visible part, flat on the floor plan, as one symbol per piece."""
+    edges = []
+    for part in kit.parts:
+        low = part["name"].lower()
+        if part["hw"] or part["name"].startswith(("Book", "Burner", "Foliage")) or any(w in low for w in HIDDEN_IN_PLAN):
+            continue
+        sh = part["shape"]
+        bb = sh.BoundBox
+        try:
+            wires = sh.slice(Vector(0, 0, 1), bb.ZMin + bb.ZLength * 0.6)
+        except Exception:
+            wires = []
+        for wi in wires:
+            edges += wi.Edges
+    if not edges:
+        edges = Part.makePolygon([Vector(-w / 2, -dp / 2, 0), Vector(w / 2, -dp / 2, 0), Vector(w / 2, dp / 2, 0),
+                                  Vector(-w / 2, dp / 2, 0), Vector(-w / 2, -dp / 2, 0)]).Edges
+    flat = []
+    for e in edges:
+        e = e.copy()
+        e.translate(Vector(0, 0, -e.BoundBox.ZMin))
+        flat.append(e)
+    sym = d.addObject("Part::Feature", "FurniturePlan")
+    sym.Shape = Part.makeCompound(flat)
+    sym.Placement = FreeCAD.Placement(Vector(pl.Base.x, pl.Base.y, 5.0), pl.Rotation)
+    for prop, val in (("AIPlanFurniture", json.dumps(args)), ("AIKind2D", kind)):
+        sym.addProperty("App::PropertyString", prop, "AI", "furniture plan symbol")
+        setattr(sym, prop, val)
+    sym.addProperty("App::PropertyBool", "AIBuilt", "AI", "the 3D piece exists")
+    base = (name or kind.replace("_", " ").title().replace(" ", ""))
+    from .bim import _label
+    lbl = _label(sym, None, "%s (plan)" % base)
+    if getattr(sym, "ViewObject", None) is not None:
+        sym.ViewObject.LineColor = (0.1, 0.35, 0.65)
+        sym.ViewObject.LineWidth = 1.5
+    grp = next((o for o in d.Objects if o.TypeId == "App::DocumentObjectGroup" and o.Label == "Floor plan"), None)
+    (grp or finish.group(d, "Floor plan")).addObject(sym)
+    return {"id": lbl, "summary": "Furniture plan: %s %s x %s%s facing %s at (%s, %s)" % (
+        kind.replace("_", " "), fl(w), fl(dp), (" in %s" % rname) if rname else "", facing, fl(pl.Base.x),
+        fl(pl.Base.y))}
+
+
+def _symbols_for(d, label):
+    out = []
+    for o in d.Objects:
+        if "AIPlanFurniture" in o.PropertiesList:
+            try:
+                nm = json.loads(o.AIPlanFurniture).get("name")
+            except ValueError:
+                nm = None
+            if nm and nm == label:
+                out.append(o)
+    return out
+
+
+@tool("furnish_from_plan", "Build every piece drawn on the furniture plan (furniture plan_only=1) as 3D assemblies, "
+      "where the plan shows them; room=<name> limits it to one room")
+def furnish_from_plan(room=None):
+    d = _doc()
+    syms = [o for o in d.Objects if "AIPlanFurniture" in o.PropertiesList and not o.AIBuilt]
+    if room:
+        syms = [o for o in syms if str(json.loads(o.AIPlanFurniture).get("room", "")).lower() == str(room).lower()]
+    if not syms:
+        raise ToolFailed("no unbuilt furniture on the plan", "draw it first: furniture ... plan_only=1")
+    made, notes = [], []
+    for s in syms:
+        a = json.loads(s.AIPlanFurniture)
+        r = furniture.__wrapped__(**a) if hasattr(furniture, "__wrapped__") else None
+        if r is None:
+            raise ToolFailed("internal: furniture tool not callable")
+        s.AIBuilt = True
+        made.append(r["id"])
+        if r.get("warnings"):
+            notes.append("%s: %s" % (r["id"], "; ".join(r["warnings"])))
+    s = "Built %d pieces from the furniture plan: %s" % (len(made), ", ".join(made))
+    if notes:
+        s += ". CHECK: " + " | ".join(notes)
+    return {"id": made[0], "ids": made[1:], "summary": s}
+
+
+@tool("bill_of_materials", "Every furniture part and fixing with size, material and count, grouped per piece; "
+      "writes a CSV next to the model (or in the temp folder) and returns the path", mutates=False)
+def bill_of_materials(ref=None):
+    import csv
+    import os
+    import tempfile
+    d = _doc()
+    asms = [o for o in d.Objects if o.TypeId == "App::Part" and "AIKind" in o.PropertiesList]
+    if ref:
+        asms = [_obj(ref)]
+    if not asms:
+        raise ToolFailed("no furniture in the model")
+    rows, lines = [], []
+    tot_parts = tot_fix = 0
+    for a in asms:
+        parts, fix = {}, {}
+        for o in a.Group:
+            if "AIPart" not in o.PropertiesList:
+                continue
+            if o.AIHardware:
+                key = o.AISpec or o.AIPart
+                fix[key] = fix.get(key, 0) + 1
+            else:
+                bb = _dims(o.Shape)
+                dims = sorted([bb.XLength, bb.YLength, bb.ZLength], reverse=True)
+                key = (o.AIPart.rstrip("0123456789 ").strip(), o.AIMaterial,
+                       " x ".join(fl(x) for x in dims))
+                parts[key] = parts.get(key, 0) + 1
+        for (nm, m, dims), n in sorted(parts.items()):
+            rows.append([a.Label, a.AIKind, "part", nm, m, dims, n])
+        for spec, n in sorted(fix.items()):
+            rows.append([a.Label, a.AIKind, "fixing", spec, "steel", "", n])
+        tot_parts += sum(parts.values())
+        tot_fix += sum(fix.values())
+        lines.append("%s (%s): %d parts, %d fixings" % (a.Label, a.AIKind.replace("_", " "), sum(parts.values()),
+                                                       sum(fix.values())))
+    folder = os.path.dirname(d.FileName) if d.FileName else tempfile.gettempdir()
+    path = os.path.join(folder, "%s_bill_of_materials.csv" % d.Name)
+    with open(path, "w", newline="") as f:
+        wr = csv.writer(f)
+        wr.writerow(["piece", "kind", "type", "part / fixing", "material", "size (largest first)", "qty"])
+        wr.writerows(rows)
+    return {"summary": "%d pieces, %d parts, %d fixings; CSV %s" % (len(asms), tot_parts, tot_fix, path),
+            "pieces": lines, "path": path, "rows": len(rows)}

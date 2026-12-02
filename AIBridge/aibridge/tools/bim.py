@@ -588,8 +588,10 @@ def _inradius(wire):
     return lo
 
 
-@tool("roof", "Roof rising to the ridge from an outline or reference (pitch, thickness, overhang)")
-def roof(outline=None, ref=None, pitch="30deg", thickness=None, overhang="0", level=None, elevation=None, name=None):
+@tool("roof", "Roof from an outline or a wall ref: style hip (default), gable (walls fill the gable ends), shed "
+      "(one slope, high_side=north/south/east/west) or flat; pitch, thickness, overhang")
+def roof(outline=None, ref=None, pitch="30deg", thickness=None, overhang="0", level=None, elevation=None, name=None,
+         style="hip", high_side="north"):
     thickness = thickness or units.default("200mm", "8in")
     d = _doc()
     a = units.angle(pitch, ratio=True)
@@ -608,6 +610,11 @@ def roof(outline=None, ref=None, pitch="30deg", thickness=None, overhang="0", le
         z = lz + lh
     else:
         z = pts[0].z
+    style = str(style).strip().lower()
+    if style not in ("hip", "gable", "shed", "flat"):
+        _fail("style must be hip, gable, shed or flat")
+    if style == "flat":
+        return _flat_roof(d, pts, z, t, ov, lv, name)
     with _guard(d):
         wire = Draft.makeWire(_flat(pts, z), closed=True, face=False)
         d.recompute()
@@ -617,6 +624,25 @@ def roof(outline=None, ref=None, pitch="30deg", thickness=None, overhang="0", le
         r = Arch.makeRoof(wire)
         n = len(r.Angles)
         r.Angles, r.Runs, r.Thickness, r.Overhang = [a] * n, [run] * n, [t] * n, [ov] * n
+        if style in ("gable", "shed"):
+            if n != 4:
+                _fail("%s roofs need a 4-sided outline" % style, "use style=hip, or split the house into rectangles")
+            lens = [(pts[(i + 1) % 4] - pts[i]).Length for i in range(4)]
+            if style == "gable":
+                ends = sorted(range(4), key=lambda i: lens[i])[:2]  # gable ends on the short sides
+                r.Angles = [90.0 if i in ends else a for i in range(4)]
+            else:
+                want = {"north": Vector(0, 1, 0), "south": Vector(0, -1, 0), "east": Vector(1, 0, 0),
+                        "west": Vector(-1, 0, 0)}.get(str(high_side).lower())
+                if want is None:
+                    _fail("high_side must be north, south, east or west")
+                c = sum(pts, Vector()) * 0.25
+                # the slope starts at the low eave: the edge on the side opposite high_side
+                low = min(range(4), key=lambda i: ((pts[i] + pts[(i + 1) % 4]) * 0.5 - c).dot(want))
+                depth = lens[(low + 1) % 4]
+                run = depth
+                r.Angles = [a if i == low else 90.0 for i in range(4)]
+                r.Runs = [depth if i == low else run for i in range(4)]
         lbl = _label(r, name, "Roof")
         wire.Label = lbl + " outline"
         _join_level(lv, r)
@@ -626,10 +652,47 @@ def roof(outline=None, ref=None, pitch="30deg", thickness=None, overhang="0", le
             _fail("roof shape is invalid", "use a simple closed outline")
         rise = run * math.tan(math.radians(a))
         topz = z + rise + t / math.cos(math.radians(a))
-        if abs(sh.BoundBox.ZMax - topz) > 1.0:
+        if style == "hip" and abs(sh.BoundBox.ZMax - topz) > 1.0:
             _fail("roof top is %s, expected %s" % (fl(sh.BoundBox.ZMax), fl(topz)))
-    return {"id": lbl, "summary": "Roof %s pitch, %s thick, ridge %s above eave, top at %s, overhang %s" % (
-        units.fmt_angle(a), fl(t), fl(rise), fl(topz), fl(ov)), "ridge_rise": fl(rise), "top_z": fl(topz)}
+        topz = sh.BoundBox.ZMax
+        filled = ""
+        if style in ("gable", "shed") and ref is not None and outline is None and Draft.getType(_obj(ref)) == "Wall":
+            # the end walls rise into the gable: walls up to the ridge, cut by the roof's underside
+            w = _obj(ref)
+            base = w.Shape.BoundBox.ZMin
+            if "AIEaveHeight" not in w.PropertiesList:
+                w.addProperty("App::PropertyFloat", "AIEaveHeight", "AI", "wall height at the eaves before it was "
+                              "raised to fill the gable ends")
+                w.AIEaveHeight = w.Height.Value
+            w.Height = topz - base + 50.0
+            w.Subtractions = list(w.Subtractions) + [r]
+            d.recompute()
+            if w.Shape.isNull() or not w.Shape.isValid():
+                _fail("could not fill the gable ends of %s" % w.Label, "give style=hip or close them by hand")
+            filled = "; %s now fills the gable ends up to the roof" % w.Label
+    return {"id": lbl, "summary": "%s roof %s pitch, %s thick, ridge %s above eave, top at %s, overhang %s%s" % (
+        style.capitalize(), units.fmt_angle(a), fl(t), fl(rise), fl(topz), fl(ov), filled),
+        "ridge_rise": fl(rise), "top_z": fl(topz)}
+
+
+def _flat_roof(d, pts, z, t, ov, lv, name):
+    with _guard(d):
+        face = Part.Face(Part.makePolygon(_flat(pts, z) + [_flat(pts, z)[0]]))
+        if ov > 0:
+            face = face.makeOffset2D(ov, join=2)
+        wire = Draft.makeWire(_ordered_pts(face.OuterWire), closed=True, face=True)
+        r = Arch.makeStructure(wire, height=t)
+        r.IfcType = "Roof"
+        lbl = _label(r, name, "Roof")
+        wire.Label = lbl + " outline"
+        if wire.ViewObject is not None:
+            wire.ViewObject.Visibility = False
+        _join_level(lv, r)
+        d.recompute()
+        if r.Shape.isNull() or not r.Shape.Solids:
+            _fail("flat roof shape is invalid", "use a simple closed outline")
+    return {"id": lbl, "summary": "Flat roof %s thick at %s, overhang %s" % (fl(t), fl(z), fl(ov)),
+            "top_z": fl(z + t)}
 
 
 @tool("room", "Room (Arch Space) from a polygon or a closed wall/outline reference; reports area")

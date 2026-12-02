@@ -15,17 +15,31 @@ PROMPT = (
     "You build in the user's open FreeCAD model, only through the `fcad` command in Bash. Start with `fcad state`; "
     "`fcad tools` lists tools and `fcad help <tool>` shows a tool's arguments and what they mean - read it before first "
     "use. Lengths take units (12'6\", 3.5m, 900mm). A failed call changes nothing: read its hint and correct the call.\n"
-    "A new building goes in stages, and you stop for the user's approval after each (`fcad stage name=... waiting=1`):\n"
-    "1 brief: restate the program (levels, rooms with sizes, total area, style) and ask what is unclear. No geometry.\n"
-    "2 plan: draw the 2D floor plan per level with plan_room / plan_dimension / plan_text, check it with "
-    "`fcad verify views=top`, Read the PNG, and show the user the rooms and areas.\n"
-    "3 model: only after the plan is approved: walls_from_plan, then doors, windows, slabs, stairs, roof; hide the "
-    "Floor plan group; `fcad verify section_z=4ft` and check every view.\n"
-    "4 review: changes the user asks for. Small changes to an existing model skip the stages.\n"
-    "Build only what the user asked for; suggest extras in words, never add them unasked. Every change becomes a "
-    "numbered step (`fcad replay_list`); to change an earlier step use `fcad step_edit n=N args='{...}' dry_run=1`, then "
-    "for real, and tell the user what changed downstream; `step_delete` removes a step. Before you say anything is done "
-    "run `fcad verify`, Read the PNG and fix what is wrong first. Reply briefly.")
+    "Design like an architect. A house gets a real program (entry, living, kitchen and dining, bedrooms, baths, "
+    "storage) with sensible sizes and circulation, a massing and roof style chosen for it (hip, gable, shed, flat - not "
+    "always a gable box), windows where rooms need light, and a finished, furnished interior: finishes, furniture and "
+    "fixtures in every room are part of the job, not extras. Don't add other buildings or site works (pool, garage, "
+    "court) unless asked.\n"
+    "A new building goes in stages; stop for the user's approval after each (`fcad stage name=... waiting=1`):\n"
+    "1 brief: the program (levels, rooms with sizes, total area, style) and what is unclear. No geometry.\n"
+    "2 plan: the 2D floor plan per level with plan_room / plan_dimension / plan_text; `fcad verify views=top`, Read "
+    "the PNG, show the rooms and areas.\n"
+    "3 design: choose a palette (`fcad palette`) and for each room its floor, wall colour or accent wall and ceiling "
+    "style; then draw the furnished floor plan - one `furniture ... plan_only=1` call per piece, the table alone "
+    "is not the design (bath: toilet, vanity, "
+    "shower or tub; kitchen: counter with sink and cooktop, uppers, fridge; living: sofa, chairs, coffee table, tv "
+    "unit, rug, lamp, plant; dining: table; bedroom: bed, nightstands, wardrobe). Keep walkways (900 mm) and door "
+    "swings clear. `fcad verify views=top`, Read it, and give the user a short table.\n"
+    "4 model: walls_from_plan (tell the user what it changed: clear room sizes), doors, windows, slabs, stairs, roof; "
+    "`finish` every room; `furnish_from_plan room=...` one room at a time; hide the Floor plan; fix every CHECK warning. "
+    "`fcad verify views=iso,front,top,dollhouse,inside:<main room>` and check every picture; `fcad bill_of_materials` "
+    "for the parts list.\n"
+    "5 review: changes the user asks for. Small changes to an existing model skip the stages.\n"
+    "Every change becomes a numbered step (`fcad replay_list`); to change an earlier step use `fcad step_edit n=N "
+    "args='{...}' dry_run=1`, then for real, and tell the user what changed downstream; `step_delete` removes a step. "
+    "Before you say anything is done run `fcad verify`, Read the PNG and fix what is wrong first. When the house is "
+    "done, `fcad present view=dollhouse` and tell the user the Walk inside button (top toolbar) lets them walk "
+    "through it. Reply briefly.")
 INBOX = os.path.join(WORKDIR, "inbox.jsonl")
 OUTBOX = os.path.join(WORKDIR, "outbox.jsonl")
 _dock = None
@@ -125,20 +139,25 @@ class Chat(QtWidgets.QWidget):
 
         box = QtWidgets.QGroupBox("Steps")
         bl = QtWidgets.QVBoxLayout(box)
-        show_row = QtWidgets.QHBoxLayout()
-        self.show_steps = QtWidgets.QCheckBox("Show each AI step")
-        self.show_steps.setToolTip("Watch every change the AI makes: the command, its ribbon button and the drawing, "
-                                   "one step at a time")
+        bl.setSpacing(4)
         prm = FreeCAD.ParamGet(PARAM)
-        self.show_steps.setChecked(prm.GetBool("ShowSteps", True))
-        self.show_steps.toggled.connect(lambda on: FreeCAD.ParamGet(PARAM).SetBool("ShowSteps", on))
+        # one control for watching the AI: off, or the speed the steps are shown at
         self.show_speed = QtWidgets.QComboBox()
-        self.show_speed.addItems(["slow", "normal", "fast"])
-        self.show_speed.setCurrentText(prm.GetString("ShowSpeed", "normal"))
-        self.show_speed.currentTextChanged.connect(lambda t: FreeCAD.ParamGet(PARAM).SetString("ShowSpeed", t))
-        show_row.addWidget(self.show_steps, 1)
-        show_row.addWidget(self.show_speed)
-        bl.addLayout(show_row)
+        self.show_speed.addItems(["Watch: slow", "Watch: normal", "Watch: fast", "Watch: off"])
+        self.show_speed.setToolTip("See every change the AI makes: its button, the cursor drawing, the walls rising")
+        cur_w = "off" if not prm.GetBool("ShowSteps", True) else prm.GetString("ShowSpeed", "normal")
+        self.show_speed.setCurrentText("Watch: " + cur_w)
+
+        def _watch(t):
+            w = t.split(": ", 1)[-1]
+            FreeCAD.ParamGet(PARAM).SetBool("ShowSteps", w != "off")
+            if w != "off":
+                FreeCAD.ParamGet(PARAM).SetString("ShowSpeed", w)
+        self.show_speed.currentTextChanged.connect(_watch)
+        self.show_details = QtWidgets.QCheckBox("Details")
+        self.show_details.setToolTip("Also list every command the AI runs in the chat")
+        self.show_details.setChecked(prm.GetBool("ShowDetails", False))
+        self.show_details.toggled.connect(lambda on: FreeCAD.ParamGet(PARAM).SetBool("ShowDetails", on))
         self.step_label = QtWidgets.QLabel("no steps yet")
         self.step_label.setWordWrap(True)
         self.slider = QtWidgets.QSlider(QtCore.Qt.Horizontal)
@@ -153,29 +172,33 @@ class Chat(QtWidgets.QWidget):
         self.b_play = QtWidgets.QPushButton("Play", clicked=self.toggle_play)
         self.b_next = QtWidgets.QPushButton(">", clicked=lambda: self.goto(self.slider.value() + 1))
         self.b_last = QtWidgets.QPushButton(">|", clicked=lambda: self.goto(self.slider.maximum()))
-        for b in (self.b_first, self.b_prev, self.b_play, self.b_next, self.b_last):
+        self.b_change = QtWidgets.QPushButton("Edit", clicked=self.change_step)
+        self.b_change.setToolTip("Ask the AI to change the step shown above; later steps are re-run on top")
+        for b in (self.b_first, self.b_prev, self.b_play, self.b_next, self.b_last, self.b_change):
             ctl.addWidget(b)
         self.b_apply = QtWidgets.QPushButton("At the latest step", clicked=self.apply_later)
-        self.b_change = QtWidgets.QPushButton("Change this step...", clicked=self.change_step)
-        self.b_change.setToolTip("Ask the AI to change the step shown above; later steps are re-run on top")
+        self.b_apply.hide()  # only while viewing an earlier step
         for w in (self.slider, self.b_first, self.b_prev, self.b_play, self.b_next, self.b_last, self.b_apply, self.b_change,
                   self.send_btn, self.stop_btn, self.new_btn):
             w.installEventFilter(self)
         self.b_apply.setEnabled(False)
         # long texts must not set the dock's minimum width, or the user can't drag it narrower
-        for w in (self.step_label, self.b_apply, self.b_change, self.status):
+        for w in (self.step_label, self.b_apply, self.status):
             w.setSizePolicy(QtWidgets.QSizePolicy.Ignored, w.sizePolicy().verticalPolicy())
         bl.addWidget(self.step_label)
         bl.addWidget(self.slider)
         bl.addLayout(ctl)
         bl.addWidget(self.b_apply)
-        bl.addWidget(self.b_change)
+        opt = QtWidgets.QHBoxLayout()
+        opt.addWidget(self.show_speed, 1)
+        opt.addWidget(self.show_details)
+        bl.addLayout(opt)
         lay.addWidget(box)
 
         # FreeCAD.qss gives every QPushButton min-width 80px + 12px padding: eight of them locked the dock at 586 px
         for b in self.findChildren(QtWidgets.QPushButton):
             b.setStyleSheet("min-width: 24px; padding: 3px 6px;")
-        for b in (self.b_first, self.b_prev, self.b_play, self.b_next, self.b_last, self.b_apply):
+        for b in (self.b_first, self.b_prev, self.b_play, self.b_next, self.b_last, self.b_apply, self.b_change):
             b.setSizePolicy(QtWidgets.QSizePolicy.Ignored, b.sizePolicy().verticalPolicy())
             b.setMinimumWidth(30)
         self.refresh = QtCore.QTimer(self, interval=1000, timeout=lambda: (self.refresh_steps(), self._poll_outbox()))
@@ -187,7 +210,9 @@ class Chat(QtWidgets.QWidget):
         voice.attach(self)  # Speak button + Cmd+Shift+Space
 
     # ---------------------------------------------------------------- chat
-    def say(self, who, html):
+    def say(self, who, html, detail=False):
+        if detail and not FreeCAD.ParamGet(PARAM).GetBool("ShowDetails", False):
+            return  # each command is already shown in the model and the command line; the chat stays readable
         color = {"You": "#1f6feb", "AI": "#2da44e", "tool": "#8b949e", "error": "#cf222e"}.get(who, "#444")
         if who == "tool":
             self.log.append('<div style="color:%s;font-size:11px;margin-left:8px">%s</div>' % (color, html))
@@ -328,15 +353,16 @@ class Chat(QtWidgets.QWidget):
                     cmd = inp.get("command") or inp.get("file_path") or json.dumps(inp)[:120]
                     line = _tool_line(c.get("name"), inp, cmd)
                     self.status.setText(line[:70])
-                    self.say("tool", "&#9656; " + _esc(line))
+                    self.say("tool", "&#9656; " + _esc(line), detail=True)
         elif t == "user":
             for c in ev.get("message", {}).get("content", []):
                 if isinstance(c, dict) and c.get("type") == "tool_result":
                     line, failed = _result_line(c.get("content"), with_status=True)
                     if failed:
-                        self.say("tool", "&nbsp;&nbsp;&#8634; attempt failed, the AI corrects it: " + _esc(line)[:240])
+                        self.say("tool", "&nbsp;&nbsp;&#8634; attempt failed, the AI corrects it: " + _esc(line)[:240],
+                                 detail=True)
                     elif line:
-                        self.say("tool", "&nbsp;&nbsp;" + _esc(line)[:300])
+                        self.say("tool", "&nbsp;&nbsp;" + _esc(line)[:300], detail=True)
             self.refresh_steps()
         elif t == "result" and "Not logged in" in str(ev.get("result")):
             self.not_logged_in = True
@@ -428,7 +454,8 @@ class Chat(QtWidgets.QWidget):
             self.log.clear()
             self.say("AI", "This is the chat for %s." % _esc(d.Label if d else ""))
 
-    STAGE_NAMES = (("brief", "Brief"), ("plan", "Floor plan"), ("model", "3D model"), ("review", "Review"))
+    STAGE_NAMES = (("brief", "Brief"), ("plan", "Floor plan"), ("design", "Design"), ("model", "3D model"),
+                   ("review", "Review"))
 
     def _refresh_stage(self, d):
         st = None
@@ -460,7 +487,7 @@ class Chat(QtWidgets.QWidget):
         self.stage_bar.show()
         last = getattr(self, "_last_stage", None)
         self._last_stage = st.get("stage")
-        if st.get("stage") in ("model", "review") and last in ("brief", "plan"):
+        if st.get("stage") in ("model", "review") and last in ("brief", "plan", "design"):
             try:  # the 3D build is done: show it in 3D, not the top view the plan was drawn in
                 Gui.ActiveDocument.ActiveView.viewIsometric()
                 Gui.SendMsgToActiveView("ViewFit")
@@ -502,7 +529,8 @@ class Chat(QtWidgets.QWidget):
             for x in st:
                 if (x["n"], x["t"], x["tool"]) not in seen:
                     r = x["result"]
-                    self.say("tool", "&#9656; %s: %s" % (x["tool"], _esc(str(r.get("summary") or r.get("error")))[:200]))
+                    self.say("tool", "&#9656; %s: %s" % (x["tool"], _esc(str(r.get("summary") or r.get("error")))[:200]),
+                             detail=True)
         self.seen_steps[p] = (seen or set()) | keys
         last = st[-1]["n"] if st else 0
         waiting = self._waiting(d)
@@ -520,10 +548,12 @@ class Chat(QtWidgets.QWidget):
             self.b_apply.setToolTip("You are viewing step %d of %d. Change anything here, then re-apply the later "
                                     "steps on top of it. Play or > re-applies them one at a time." % (cur, total))
             self.b_apply.setEnabled(True)
+            self.b_apply.show()
         else:
             self.b_apply.setText("At the latest step")
             self.b_apply.setToolTip("")
             self.b_apply.setEnabled(False)
+            self.b_apply.hide()
 
     def _label(self, st, waiting, n):
         last = st[-1]["n"] if st else 0
@@ -640,7 +670,7 @@ class Chat(QtWidgets.QWidget):
         st = replay.steps(d) if d else []
         s = next((x for x in st if x["n"] == n), None)
         if s is None:
-            self.say("tool", "move the slider to a step that changed the model, then click Change this step")
+            self.say("tool", "move the slider to a step that changed the model, then click Edit")
             return
         what = (s["result"].get("summary") or "")[:80]
         self.input.setPlainText("Change step %d (%s: %s): " % (n, s["tool"], what))

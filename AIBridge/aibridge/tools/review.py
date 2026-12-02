@@ -55,11 +55,15 @@ def _sheet(paths, labels, out):
     return out
 
 
+VIEWS = "iso,iso_back,front,rear,left,right,top"
+
+
 @tool("verify", "Before telling the user a job is done: recompute, broken objects, model checks, new FreeCAD errors, "
       "and one PNG with the model from every side (views= any of iso, iso_back, front, rear, left, right, top; "
-      "default all of them), section_z=4ft adds a plan cut. "
+      "default all of them; dollhouse and inside:<room> show interiors, dollhouse is added when there is furniture), "
+      "section_z=4ft adds a plan cut. "
       "Read the PNG and fix anything wrong before replying", mutates=False)
-def verify(views="iso,iso_back,front,rear,left,right,top", target=None, section_z=None, checks="all"):
+def verify(views=VIEWS, target=None, section_z=None, checks="all"):
     d = FreeCAD.ActiveDocument
     if d is None:
         raise registry.ToolFailed("no active document", "new_doc or open_doc first")
@@ -75,6 +79,8 @@ def verify(views="iso,iso_back,front,rear,left,right,top", target=None, section_
            "ok_to_deliver": not broken and not errors and not any(f.get("level") == "error" for f in found)}
     if FreeCAD.GuiUp and d.Objects:
         names = [v.strip() for v in str(views).split(",") if v.strip()]
+        if any("AIKind" in o.PropertiesList for o in d.Objects) and "dollhouse" not in names and views == VIEWS:
+            names.append("dollhouse")  # furniture is inside the walls: the outside views can't show it
         paths, labels, skipped = [], [], []
         for v in names:
             r = observe.look(view=v, target=target, size="560x360")
@@ -85,7 +91,8 @@ def verify(views="iso,iso_back,front,rear,left,right,top", target=None, section_
                 skipped.append("%s (%s)" % (v, r.get("error")))
         if skipped:
             out["skipped_views"] = skipped
-            out["hint"] = "valid views: iso, iso_back, front, rear, left, right, top (back/north/south/east/west work too)"
+            out["hint"] = ("valid views: iso, iso_back, front, rear, left, right, top (back/north/south/east/west work too), "
+                           "dollhouse, inside:<room>")
         if section_z is not None:
             r = observe.look(view="top", target=target, section_z=section_z, size="560x360")
             if r.get("ok", True) and r.get("path"):
@@ -101,11 +108,11 @@ def verify(views="iso,iso_back,front,rear,left,right,top", target=None, section_
     return out
 
 
-STAGES = ("brief", "plan", "model", "review")
+STAGES = ("brief", "plan", "design", "model", "review")
 
 
 @tool("stage", "Say which stage of a building job you are in so the user sees it: name=brief (program + questions), "
-      "plan (2D floor plan for approval), model (3D build), review (checks/edits); waiting=1 when you stop for the "
+      "plan (2D floor plan for approval), design (palette, finishes, furniture plan), model (3D build), review (checks/edits); waiting=1 when you stop for the "
       "user's approval", mutates=False)
 def stage(name, note="", waiting=0):
     import json
@@ -120,3 +127,27 @@ def stage(name, note="", waiting=0):
     with open(os.path.join(replay.replay_dir(d), "stage.json"), "w") as f:
         json.dump({"stage": name, "note": str(note)[:200], "waiting": bool(int(waiting))}, f)
     return {"summary": "stage %s%s" % (name, ", waiting for the user's approval" if int(waiting) else "")}
+
+
+@tool("present", "Leave the user's own view on the result: view=dollhouse (roof off, rooms from above), exterior "
+      "(outside, roof on), inside (standing in room=...)", mutates=False)
+def present(view="dollhouse", room=None):
+    if not FreeCAD.GuiUp:
+        raise registry.ToolFailed("present needs the GUI")
+    import FreeCADGui as Gui
+    from .. import view3d
+    d = FreeCAD.ActiveDocument
+    v = Gui.ActiveDocument.ActiveView
+    view = str(view).strip().lower()
+    if view not in ("dollhouse", "exterior", "inside"):
+        raise registry.ToolFailed("view must be dollhouse, exterior or inside")
+    view3d.dollhouse(view == "dollhouse", d=d, v=v)
+    if view == "inside":
+        view3d.place_inside(v, d, room)
+        return {"summary": "the user's view now stands inside %s" % (room or "the largest room")}
+    if v.getCameraType() != "Orthographic":
+        v.setCameraType("Orthographic")
+    v.viewIsometric()
+    v.fitAll()
+    return {"summary": "the user's view shows the %s" % ("dollhouse (roof off, walls cut)" if view == "dollhouse"
+                                                         else "exterior")}

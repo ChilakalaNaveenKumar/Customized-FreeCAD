@@ -120,4 +120,12 @@ r = rpc("walls_from_plan")
 ws = walls()
 check(r["ok"] and len(ws) == 3 and no_overlaps(ws) < 1e3, "L-shaped shared edge -> 2 interior walls, no overlap: %s" % S(r))
 
+# ---- four rooms meeting at one point (an X of interior walls)
+rpc("new_doc", name="PlanX")
+for n, c in (("A", "0,0"), ("B", "4m,0"), ("C", "0,3m"), ("D", "4m,3m")):
+    rpc("plan_room", name=n, corner=c, width="4m", depth="3m")
+r = rpc("walls_from_plan")
+ws = walls()
+check(r["ok"] and no_overlaps(ws) < 1e3, "X junction: one wall runs through, the other butts into it: %s" % S(r))
+
 print("FAILED: %s" % bad if bad else "ALL OK")

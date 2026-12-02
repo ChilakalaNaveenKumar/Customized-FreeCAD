@@ -65,7 +65,7 @@ def _style(o, size):
 def _font(d):
     xs = [p for _, pts in _rooms(d) for p in pts]
     span = max((max(p.x for p in xs) - min(p.x for p in xs)), (max(p.y for p in xs) - min(p.y for p in xs))) if xs else 6000.0
-    return min(max(span / 20.0, 150.0), 600.0)
+    return min(max(span / 40.0, 150.0), 300.0)
 
 
 def _rooms(d, skip=None):
@@ -404,7 +404,34 @@ def _arrangement(rooms):
             cur = [kind, s, e, set(rs)]
         if cur and cur[0]:
             (inner if cur[0] == "int" else outer).append(_Run(p0 + u * cur[1], p0 + u * cur[2], cur[3]))
-    return inner, outer
+    return _split_crossings(inner), outer
+
+
+def _split_crossings(runs):
+    """Four rooms meeting at one point: two interior runs cross. One runs through, the other is split there so
+    each half butts into it (two walls can't both pass through the same spot)."""
+    changed = True
+    while changed:
+        changed = False
+        for i in range(len(runs)):
+            for j in range(i + 1, len(runs)):
+                a, b, c, e = runs[i].a, runs[i].b, runs[j].a, runs[j].b
+                d1, d2 = b - a, e - c
+                den = d1.x * d2.y - d1.y * d2.x
+                if abs(den) < 1e-9:
+                    continue
+                t = ((c.x - a.x) * d2.y - (c.y - a.y) * d2.x) / den
+                v = ((c.x - a.x) * d1.y - (c.y - a.y) * d1.x) / den
+                L1, L2 = d1.Length, d2.Length
+                if EPS / L1 < t < 1 - EPS / L1 and EPS / L2 < v < 1 - EPS / L2:
+                    p = a + d1 * t
+                    r = runs.pop(j)
+                    runs += [_Run(r.a, p, set(r.rooms)), _Run(p, r.b, set(r.rooms))]
+                    changed = True
+                    break
+            if changed:
+                break
+    return runs
 
 
 def _loops(outer):
@@ -541,7 +568,49 @@ def walls_from_plan(height=None, thickness=None, exterior_thickness=None, level=
                 if v > 1e4:
                     _fail("walls %s and %s overlap (%s)" % (walls[i].Label, walls[j].Label, units.fmt_volume(v)),
                           "rooms leave a gap or meet at a sharp angle there; check plan_summary and adjust the outlines")
+    clear = _clear_sizes(rooms, walls, (elev or 0.0) + min(h / 2.0, 1000.0))
+    ob = FreeCAD.BoundBox()
+    for wl in walls[:len(loops)]:
+        ob.add(wl.Shape.BoundBox)
+    pb = FreeCAD.BoundBox()
+    for _o, ps in rooms:
+        for q in ps:
+            pb.add(q)
+    changes = ["outside of the house: plan %s x %s -> built %s x %s (exterior walls stand outside the outline)" % (
+        fl(pb.XLength), fl(pb.YLength), fl(ob.XLength), fl(ob.YLength))] + clear
     return {"ids": made, "summary": "%d walls from %d plan rooms: %d exterior (%s along the outline, %s thick, outside it), "
-                                    "%d interior (%s, %s thick, one per shared edge), %s high%s" % (
+                                    "%d interior (%s, %s thick, one per shared edge), %s high%s. What changed: %s" % (
         len(made), len(rooms), len(loops), fl(ext_len), fl(te), len(ends), fl(int_len), fl(ti), fl(h),
-        (" on " + lv.Label) if lv else ""), "exterior": made[:len(loops)], "interior": made[len(loops):]}
+        (" on " + lv.Label) if lv else "", "; ".join(changes)),
+        "exterior": made[:len(loops)], "interior": made[len(loops):], "changes": changes}
+
+
+def _clear_sizes(rooms, walls, z):
+    """Each room's clear inside size once the walls stand: interior walls are centred on shared edges, so a room
+    loses half their thickness on each shared side."""
+    out = []
+    solid = [w.Shape for w in walls if not w.Shape.isNull()]
+    for o, ps in rooms:
+        f = _face([Vector(p.x, p.y, 0) for p in ps])
+        prism = f.extrude(Vector(0, 0, 10)).translated(Vector(0, 0, z))
+        try:
+            for sh in solid:
+                if prism.BoundBox.intersect(sh.BoundBox):
+                    prism = prism.cut(sh)
+        except Exception:
+            continue
+        if prism.isNull() or prism.Volume <= 0:
+            continue
+        bb, pb = prism.BoundBox, f.BoundBox
+        area = prism.Volume / 10.0
+        lost = f.Area - area
+        if abs(bb.XLength - pb.XLength) < 1 and abs(bb.YLength - pb.YLength) < 1:
+            if lost < 1e4:
+                out.append("%s keeps %s x %s" % (o.Label, fl(pb.XLength), fl(pb.YLength)))
+            else:
+                out.append("%s %s x %s: walls take %s along part of its edges (clear floor %s)" % (
+                    o.Label, fl(pb.XLength), fl(pb.YLength), units.fmt_area(lost), units.fmt_area(area)))
+        else:
+            out.append("%s %s x %s -> clear %s x %s (%s)" % (o.Label, fl(pb.XLength), fl(pb.YLength), fl(bb.XLength),
+                                                            fl(bb.YLength), units.fmt_area(area)))
+    return out

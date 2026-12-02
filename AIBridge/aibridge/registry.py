@@ -80,6 +80,12 @@ def tool(name, summary, mutates=True):
                             "it was undone; adjust the input (sizes, references, closed outline) and try again")
                 if mutates:
                     d.commitTransaction()
+                    if FreeCAD.GuiUp and name not in ("palette", "finish"):
+                        try:  # a wall that changed shape loses its per-side colours: put them back
+                            from .tools import finish
+                            finish.refresh(d)
+                        except Exception:
+                            pass
                 res.setdefault("ok", True)
             except Exception as e:
                 if mutates:

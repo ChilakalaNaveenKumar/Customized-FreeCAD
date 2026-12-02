@@ -24,6 +24,8 @@ def _start():
         chat.show()
         from aibridge import guards
         guards.install()
+        from aibridge import view3d
+        view3d.install()
     except Exception as e:
         import FreeCAD
         FreeCAD.Console.PrintError("AIBridge failed to start: %s\n" % e)
@@ -34,6 +36,11 @@ def _start():
 
 
 from PySide import QtCore
+
+# PySide6 crashes inside its own teardown (Shiboken BindingManager) after FreeCAD has quit and saved its settings:
+# macOS then reports "FreeCAD quit unexpectedly" on every quit. Python's exit hooks run after that save; leave there.
+import atexit as _ax
+_ax.register(lambda: (__import__("sys").stdout.flush(), __import__("os")._exit(0)))
 
 # FreeCAD hangs if Qt prints a warning while its notification popup window is being created (the warning goes back into
 # the notification area, which already holds its own lock). macOS window-creation warnings are the trigger: mute them.
