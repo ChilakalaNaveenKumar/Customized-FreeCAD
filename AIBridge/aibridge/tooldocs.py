@@ -22,7 +22,12 @@ DOCS = {
                            "crystal, fuse, switch, battery, motor, npn, mosfet_n, ic, connector), value, at 'x,y' (mm), "
                            "rotation; ic: pins [[number, name, side L/R/T/B]]; connector: names [...]",
                   "nets": "JSON list of [net name, [\"R1.1\", \"U1.PA5\", ...]]; GND/VCC/3V3/5V/VBAT get "
-                          "ground/power symbols, two-pin nets a wire, others a net label at each pin",
+                          "ground/power symbols, two-pin nets a wire, others a net label at each pin. Pin names: "
+                          "resistor/capacitor/inductor/crystal/fuse/switch/motor 1, 2; capacitor_polar/battery +, - "
+                          "(or 1, 2); diode/led/zener A, K; npn B, C, E; mosfet_n G, D, S; ic its pin numbers or "
+                          "names; connector 1..n",
+                  "how": "JSON with braces can't go inline in Bash: write the line to a file and run `fcad batch < "
+                         "file`",
                   "preset": "flight_controller: the drone board's full circuit (STM32F405, IMU, baro, crystal, "
                             "regulator, decoupling, USB, ESC and RX connectors) matching component flight_controller",
                   "result": "also a TechDraw page '<title> page' (A3/A2/A1, fitted, title block) in page",
