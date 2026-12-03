@@ -262,7 +262,20 @@ def install():
     a2 = tb.addAction("Walk inside")
     a2.setToolTip("Stand inside the house: W/S walk, A/D turn, Q/E look up/down, Esc to leave")
     a2.triggered.connect(lambda: _safe_walk())
+    a3 = tb.addAction("Open in Blender")
+    a3.setToolTip("See the model rendered live in Blender (real materials, sun, shadows); orbit it freely. "
+                  "It follows every change made here")
+    a3.triggered.connect(lambda: _safe_blender())
     mw.addToolBar(tb)
+
+
+def _safe_blender():
+    try:
+        from .tools import render
+        r = render.blender_live.__wrapped__(view="current")
+        __import__("FreeCADGui").getMainWindow().statusBar().showMessage(r["summary"], 8000)
+    except Exception as e:
+        FreeCAD.Console.PrintWarning("Open in Blender: %s\n" % e)
 
 
 def _safe_walk():

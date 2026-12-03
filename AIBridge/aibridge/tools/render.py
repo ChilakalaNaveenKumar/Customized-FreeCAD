@@ -61,6 +61,8 @@ def _mesh_objects(d, skip_covers):
             continue  # containers carry a copy of everything inside them (for IFC): rendering it doubles the house
         if skip_covers and view3d.covers(o):
             continue
+        if not sh.Solids and sh.BoundBox.ZLength < 1.0:
+            continue  # flat 2D drawing content (sheets, plan symbols, text) belongs to the drawings, not the scene
         if "AIHardware" in o.PropertiesList and o.AIHardware and sh.BoundBox.DiagonalLength < 3:
             continue  # sub-millimetre bond pads etc. add nothing to a picture
         par = o.getParentGeoFeatureGroup() if hasattr(o, "getParentGeoFeatureGroup") else None
@@ -71,6 +73,14 @@ def _mesh_objects(d, skip_covers):
         dc = list(getattr(vo, "DiffuseColor", []) or [])
         cols = dc if len(dc) == len(sh.Faces) else [base] * len(sh.Faces)
         tr = getattr(vo, "Transparency", 0) or 0
+        bbk = sh.BoundBox
+        fp = (round(bbk.XMin, 3), round(bbk.YMin, 3), round(bbk.ZMin, 3), round(bbk.XMax, 3), round(bbk.YMax, 3),
+              round(bbk.ZMax, 3), str(sh.Placement), str(pl), tuple(tuple(c[:3]) for c in cols[:64]), tr)
+        hit = _MESH.get((d.Name, o.Name))
+        if hit is not None and hit[0] == fp:
+            out += hit[1]
+            continue
+        mine = []
         groups = {}
         for f, c in zip(sh.Faces, cols):
             key = tuple(round(x, 3) for x in c[:3])
@@ -86,8 +96,13 @@ def _mesh_objects(d, skip_covers):
                 continue
             if not t:
                 continue
-            out.append((o.Name, v, t, c, _hint(o, c, tr)))
+            mine.append((o.Name, v, t, c, _hint(o, c, tr)))
+        _MESH[(d.Name, o.Name)] = (fp, mine)
+        out += mine
     return out
+
+
+_MESH = {}  # (doc, object) -> (fingerprint, meshes): a live update re-meshes only what changed
 
 
 def _write_obj(meshes, path):
@@ -291,3 +306,205 @@ def render(view="current", room=None, quality="final", size="1600x1000", samples
         subprocess.Popen(["open", out])
     return {"summary": "Rendered %s view with Blender %s (%d objects, %d materials) in %.0f s: %s" % (
         view, "Cycles" if quality != "draft" else "EEVEE", len(meshes), nmat, time.time() - t0, out), "path": out}
+
+
+# ------------------------------------------------------------------ live Blender window
+LIVE_DIR = os.path.join(tempfile.gettempdir(), "aibridge_live")
+LIVE = {"proc": None, "doc": None, "pending": False}
+
+LIVE_SCRIPT = r"""
+import bpy, json, sys, math, os
+args = json.loads(sys.argv[sys.argv.index("--") + 1])
+OBJ = args["obj"]
+sc = bpy.context.scene
+for o in list(bpy.data.objects):
+    bpy.data.objects.remove(o, do_unlink=True)
+col = bpy.data.collections.new("FreeCAD model"); sc.collection.children.link(col)
+ROUGH = {"matte": 0.75, "frame": 0.45, "fabric": 0.9, "wood": 0.55, "stone": 0.2, "tile": 0.25, "carbon": 0.35,
+         "rubber": 0.9, "plastic": 0.4, "metal": 0.25, "glass": 0.02, "mirror": 0.02}
+def bsdf(m):
+    m.use_nodes = True
+    return [n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"][0]
+def style(m):
+    if m.get("ai_styled") or "__" not in m.name:
+        return
+    hint = m.name.split("__")[0]; b = bsdf(m)
+    def setv(k, v):
+        if k in b.inputs: b.inputs[k].default_value = v
+    setv("Roughness", ROUGH.get(hint, 0.6))
+    if hint in ("metal", "mirror"): setv("Metallic", 1.0)
+    if hint == "glass":
+        setv("Transmission Weight", 1.0); setv("IOR", 1.45); setv("Base Color", (0.85, 0.93, 0.96, 1))
+    if hint == "emit":
+        setv("Emission Color", b.inputs["Base Color"].default_value); setv("Emission Strength", 6.0)
+    m["ai_styled"] = True
+def load():
+    for o in list(col.objects):
+        bpy.data.objects.remove(o, do_unlink=True)
+    for me in list(bpy.data.meshes):
+        if me.users == 0: bpy.data.meshes.remove(me)
+    before = set(bpy.data.objects)
+    bpy.ops.wm.obj_import(filepath=OBJ, forward_axis="Y", up_axis="Z")
+    for o in set(bpy.data.objects) - before:
+        for c in list(o.users_collection): c.objects.unlink(o)
+        col.objects.link(o)
+    for m in bpy.data.materials: style(m)
+    for o in bpy.context.view_layer.objects:
+        o.select_set(False)
+world = bpy.data.worlds.new("World"); sc.world = world; world.use_nodes = True
+nt = world.node_tree; bg = nt.nodes["Background"]
+bg.inputs["Color"].default_value = (0.75, 0.85, 1.0, 1)   # soft sky light, the same as the still renders
+bg.inputs["Strength"].default_value = 0.8
+sun = bpy.data.lights.new("Sun", "SUN"); sun.energy = 3.5; sun.angle = math.radians(2)
+so = bpy.data.objects.new("Sun", sun); sc.collection.objects.link(so)
+so.rotation_euler = (math.radians(50), math.radians(10), math.radians(210))
+for L in args["lights"]:
+    p = bpy.data.lights.new("Ceiling", "POINT"); p.energy = 70; p.shadow_soft_size = 0.25
+    o = bpy.data.objects.new("Ceiling light", p); o.location = L; sc.collection.objects.link(o)
+if args["ground"] is not None:
+    bpy.ops.mesh.primitive_plane_add(size=400, location=(args["ground"][0], args["ground"][1], args["ground"][2] - 0.002))
+    g = bpy.context.active_object; g.name = "Ground"; gm = bpy.data.materials.new("ground"); b = bsdf(gm)
+    b.inputs["Base Color"].default_value = (0.32, 0.42, 0.24, 1); b.inputs["Roughness"].default_value = 0.9
+    g.data.materials.append(gm)
+c = args["camera"]
+cd = bpy.data.cameras.new("FreeCAD view"); co = bpy.data.objects.new("FreeCAD view", cd); sc.collection.objects.link(co)
+sc.camera = co; co.location = c["pos"]; co.rotation_mode = "QUATERNION"; co.rotation_quaternion = c["quat"]
+cd.sensor_fit = "VERTICAL"; cd.clip_start = 0.01; cd.clip_end = 2000
+if c["persp"]: cd.angle_y = c["angle"]
+else: cd.type = "ORTHO"; cd.ortho_scale = c["ortho"]
+sc.render.engine = "CYCLES"   # same engine as the still renders, so the colours match; GPU keeps it interactive
+sc.cycles.preview_samples = 48; sc.cycles.use_preview_denoising = True
+try:
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    prefs.compute_device_type = "METAL"; prefs.get_devices()
+    for dv in prefs.devices: dv.use = True
+    sc.cycles.device = "GPU"
+except Exception:
+    pass
+load()
+state = {"m": os.path.getmtime(OBJ)}
+def ui():
+    try:
+        return _ui()
+    except Exception as e:
+        open(os.path.join(os.path.dirname(OBJ), "ui_error.txt"), "a").write(repr(e) + "\n")
+        return 1.0
+def _ui():
+    done = False
+    for win in bpy.context.window_manager.windows:
+        for area in win.screen.areas:
+            if area.type == "VIEW_3D":
+                sp = area.spaces[0]; sp.shading.type = "RENDERED"; sp.overlay.show_floor = False
+                sp.overlay.show_outline_selected = False
+                sp.overlay.show_axis_x = sp.overlay.show_axis_y = False
+                sp.region_3d.view_perspective = "CAMERA"
+                reg = [r for r in area.regions if r.type == "WINDOW"]
+                if reg:
+                    try:
+                        with bpy.context.temp_override(window=win, area=area, region=reg[0]):
+                            bpy.ops.view3d.view_camera()
+                    except Exception:
+                        pass
+                done = True
+    return None if done else 0.5   # the window may not exist yet: try again
+def poll():
+    try:
+        m = os.path.getmtime(OBJ)
+    except OSError:
+        return 1.0
+    if m != state["m"]:
+        state["m"] = m
+        load()
+    return 1.0
+bpy.app.timers.register(ui, first_interval=1.5, persistent=True)  # survives the start-up file loading
+bpy.app.timers.register(poll, first_interval=2.0, persistent=True)
+print("AIBRIDGE LIVE READY")
+"""
+
+
+def _export_live(d, view="current", room=None, first=False):
+    """Write the scene for the live window (atomically: Blender reloads when the file changes)."""
+    os.makedirs(LIVE_DIR, exist_ok=True)
+    meshes = _mesh_objects(d, skip_covers=False)
+    tmp = os.path.join(LIVE_DIR, "scene_tmp.obj")
+    _write_obj(meshes, tmp)
+    os.replace(tmp[:-4] + ".mtl", os.path.join(LIVE_DIR, "scene_tmp.mtl.keep"))
+    # the OBJ names its MTL: keep both names stable
+    obj = os.path.join(LIVE_DIR, "scene.obj")
+    with open(tmp) as f:
+        data = f.read().replace("mtllib scene_tmp.mtl", "mtllib scene.mtl", 1)
+    os.replace(os.path.join(LIVE_DIR, "scene_tmp.mtl.keep"), os.path.join(LIVE_DIR, "scene.mtl"))
+    with open(tmp, "w") as f:
+        f.write(data)
+    os.replace(tmp, obj)
+    return obj, meshes
+
+
+def live_update():
+    """Called after every change the AI makes: refresh the live Blender window (debounced)."""
+    p = LIVE.get("proc")
+    if p is None or p.poll() is not None:
+        LIVE["proc"] = None
+        return
+    if LIVE["pending"]:
+        return
+    LIVE["pending"] = True
+    from PySide import QtCore
+
+    def go():
+        LIVE["pending"] = False
+        d = FreeCAD.ActiveDocument
+        if d is not None and d.Name == LIVE.get("doc"):
+            try:
+                _export_live(d)
+            except Exception as e:
+                FreeCAD.Console.PrintLog("AIBridge live: %s\n" % e)
+    QtCore.QTimer.singleShot(800, go)
+
+
+@tool("blender_live", "Open the model in a live Blender window: real-time rendered 3D (materials, sun, shadows) you "
+      "can orbit and zoom; it follows every change made in FreeCAD. view sets the starting camera (current, iso, "
+      "inside with room=, dollhouse). close=1 closes it", mutates=False)
+def blender_live(view="current", room=None, close=False):
+    if not FreeCAD.GuiUp:
+        raise ToolFailed("needs the FreeCAD window")
+    p = LIVE.get("proc")
+    if str(close).lower() in ("1", "true", "yes"):
+        if p is not None and p.poll() is None:
+            p.terminate()
+        LIVE["proc"] = None
+        return {"summary": "live Blender window closed"}
+    d = _doc()
+    obj, meshes = _export_live(d, view, room)
+    if p is not None and p.poll() is None and LIVE.get("doc") == d.Name:
+        return {"summary": "live Blender window updated (%d pieces); it follows every change" % len(meshes)}
+    if p is not None and p.poll() is None:
+        p.terminate()
+    cam = _camera(str(view).lower(), room)
+    bb = FreeCAD.BoundBox()
+    for _n, v, _t, _c, _h in meshes:
+        for q in v[:: max(1, len(v) // 50)]:
+            bb.add(q)
+    lights = []
+    if str(view).lower() in ("inside", "dollhouse") or any("AIFinishPart" in o.PropertiesList for o in d.Objects):
+        from . import finish
+        for k, (pts, z, hh) in finish.rooms(d).items():
+            lights.append([sum(q.x for q in pts) / len(pts) / 1000.0, sum(q.y for q in pts) / len(pts) / 1000.0,
+                           ((z or 0) + (hh or 2700) - 150) / 1000.0])
+    args = {"obj": obj, "camera": cam, "lights": lights,
+            "ground": [bb.Center.x / 1000.0, bb.Center.y / 1000.0, bb.ZMin / 1000.0] if bb.isValid() else None}
+    script = os.path.join(LIVE_DIR, "live.py")
+    open(script, "w").write(LIVE_SCRIPT)
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "DYLD_", "QT_"))}
+    blank = os.path.join(LIVE_DIR, "blank.blend")   # opening a file skips Blender's splash screen
+    if not os.path.exists(blank):
+        subprocess.run([_blender(), "-b", "--factory-startup", "--python-expr",
+                        "import bpy; bpy.ops.wm.save_as_mainfile(filepath=%r)" % blank], env=env,
+                       capture_output=True, timeout=120)
+    log = open(os.path.join(LIVE_DIR, "blender.log"), "w")
+    LIVE["proc"] = subprocess.Popen([_blender(), blank, "--python", script, "--", json.dumps(args)],
+                                    env=env, stdout=log, stderr=subprocess.STDOUT)
+    LIVE["doc"] = d.Name
+    return {"summary": "Opened a live Blender window with %d pieces in real-time rendered view: orbit with the middle "
+                       "mouse button (or two-finger drag), zoom with the wheel/pinch; it updates whenever the model "
+                       "changes in FreeCAD" % len(meshes)}

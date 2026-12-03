@@ -86,6 +86,11 @@ def tool(name, summary, mutates=True):
                             finish.refresh(d)
                         except Exception:
                             pass
+                        try:  # a live Blender window follows the model
+                            from .tools import render as _render
+                            _render.live_update()
+                        except Exception:
+                            pass
                 res.setdefault("ok", True)
             except Exception as e:
                 if mutates:
