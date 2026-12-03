@@ -372,15 +372,17 @@ sc.camera = co; co.location = c["pos"]; co.rotation_mode = "QUATERNION"; co.rota
 cd.sensor_fit = "VERTICAL"; cd.clip_start = 0.01; cd.clip_end = 2000
 if c["persp"]: cd.angle_y = c["angle"]
 else: cd.type = "ORTHO"; cd.ortho_scale = c["ortho"]
-sc.render.engine = "CYCLES"   # same engine as the still renders, so the colours match; GPU keeps it interactive
-sc.cycles.preview_samples = 48; sc.cycles.use_preview_denoising = True
-try:
-    prefs = bpy.context.preferences.addons["cycles"].preferences
-    prefs.compute_device_type = "METAL"; prefs.get_devices()
-    for dv in prefs.devices: dv.use = True
-    sc.cycles.device = "GPU"
-except Exception:
-    pass
+# real-time engine: steady quality while orbiting and light on the GPU (Cycles restarts noisy on every move and
+# keeps the GPU at 100%, which made the whole Mac stutter); final stills still use Cycles
+ids = [e.identifier for e in sc.render.bl_rna.properties["engine"].enum_items]
+sc.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in ids else ("BLENDER_EEVEE" if "BLENDER_EEVEE" in ids else "CYCLES")
+ee = sc.eevee
+for attr, val in (("use_raytracing", True), ("use_shadows", True), ("taa_samples", 16), ("use_gtao", True),
+                  ("shadow_ray_count", 1), ("shadow_step_count", 6)):
+    try:
+        setattr(ee, attr, val)
+    except Exception:
+        pass
 load()
 state = {"m": os.path.getmtime(OBJ)}
 def ui():
