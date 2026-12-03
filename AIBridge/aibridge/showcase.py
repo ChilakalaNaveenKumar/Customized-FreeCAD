@@ -37,7 +37,7 @@ def enabled():
 
 
 def speed():
-    return SPEEDS.get(FreeCAD.ParamGet(PARAM).GetString("ShowSpeed", "medium"), 0.9)
+    return SPEEDS.get(FreeCAD.ParamGet(PARAM).GetString("ShowSpeed", "fast"), 0.4)
 
 
 def _wait(ms):
