@@ -6,7 +6,7 @@ BASE = "User parameter:BaseApp/Preferences/"
 OWN = BASE + "Mod/AutoCADFeel"
 # group, name, type, value
 PRESET = [
-    ("View", "NavigationStyle", "String", "Gui::RevitNavigationStyle"),
+    ("View", "NavigationStyle", "String", "Gui::GestureNavigationStyle"),  # left-drag rotate, right-drag pan: any mouse or trackpad
     ("View", "ZoomAtCursor", "Bool", True),
     ("View", "InvertZoom", "Bool", True),
     ("View", "NewDocumentCameraOrientation", "String", "Top"),
