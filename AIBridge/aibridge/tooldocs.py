@@ -12,7 +12,8 @@ VIEW_REFS = ("labels (comma or JSON list) or group words: walls, doors, windows,
              "rooms/spaces, levels")
 
 DOCS = {
-    "render": {"location": "city or 'lat,lon'; with date and time sets the sun; default is the sun saved by sun_study",
+    "render": {"style": "auto (default: studio look for models under 0.5 m, architecture otherwise), studio (close-up, key/fill/rim lights, neutral backdrop), architecture (sun and sky)",
+               "location": "city or 'lat,lon'; with date and time sets the sun; default is the sun saved by sun_study",
                "date": "e.g. 2026-06-21, summer, winter, equinox",
                "time": "local time, e.g. 15:30 or 9am",
                "size": "WxH, or one number for the width (3:2 height)",
@@ -153,7 +154,12 @@ DOCS = {
                           "(chairs included, seats=4/6/8), chair, kitchen_counter (sink + cooktop, uppers=1 adds wall "
                           "cabinets), kitchen_island, upper_cabinets, fridge, stove, toilet, vanity (basin + mirror), "
                           "shower (glass), bathtub, washer, bed (size=single/double/queen/king, headboard at the back), "
-                          "nightstand (with lamp), wardrobe, desk, bookshelf",
+                          "nightstand (with lamp), wardrobe, desk, bookshelf; Indian interiors: pooja_unit (mandir, pooja), "
+                          "ceiling_fan (fan; hangs from the ceiling), ac_indoor (ac, split_ac; mounted at 2.2 m), "
+                          "ac_outdoor (outdoor_unit), curtains (curtain), blinds (blind; sill at 0.9 m), indian_wc "
+                          "(squat_toilet, indian_toilet), shoe_rack (shoe_cabinet), crockery_unit (crockery), "
+                          "dressing_table (dresser), loft (mounted at 2.1 m), swing (jhula; hangs to the room height), "
+                          "wall_panelling (panelling, paneling), kitchen_run (a full counter run)",
                   "room + against": "easiest placement: room=Bath against=north puts the piece's back on that wall "
                                     "(it steps clear of the wall and faces into the room); along = distance of its "
                                     "centre from the room's west end (north/south walls) or south end (east/west)",
@@ -345,7 +351,8 @@ DOCS = {
               "dx": "spacing between columns along +x (units ok; needed when cols > 1; negative goes -x)",
               "dy": "spacing between rows along +y (needed when rows > 1; negative goes -y)",
               "example": "array refs=Post rows=1 cols=5 dx=6ft"},
-    "blender_live": {"location": "city or 'lat,lon'; with date and time sets the sun; default is the sun saved by sun_study",
+    "blender_live": {"style": "auto (default: studio look for models under 0.5 m, architecture otherwise), studio (close-up, key/fill/rim lights, neutral backdrop), architecture (sun and sky)",
+                     "location": "city or 'lat,lon'; with date and time sets the sun; default is the sun saved by sun_study",
                      "date": "e.g. 2026-06-21, summer, winter, equinox",
                      "time": "local time, e.g. 15:30 or 9am",
                      "view": "starting camera only, validated: current (default), iso, front, rear, left, right, top, "

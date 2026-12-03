@@ -53,25 +53,84 @@ def split_send(text):
     return text[:m.start()].strip(), True
 
 
-_VIEW = [(r"^(zoom|zoom in|closer|bigger)$", "in"), (r"^(zoom out|further|smaller)$", "out"),
-         (r"^(fit|fit all|show (me )?everything|show all|zoom (to )?fit)$", "fit"),
-         (r"^(top|plan) view$", "top"), (r"^front view$", "front"), (r"^(iso|3d|isometric) view$", "iso"),
-         (r"^(rotate|turn) left$", "left"), (r"^(rotate|turn) right$", "right"), (r"^(show )?(the )?dollhouse$", "doll"),
-         (r"^walk inside$", "walk"), (r"^open in blender$", "blender")]
+_HOW = r"( (?P<how>a bit|a little( bit)?|slightly|a touch|a lot|way more|much more|more|a bit more))?"
+_FACTOR = {"a bit": 1.25, "a little": 1.25, "a little bit": 1.25, "slightly": 1.25, "a touch": 1.25,
+           "a bit more": 1.25, "a lot": 2.5, "way more": 2.5, "much more": 2.5}
+_PAN = {"a bit": 0.12, "a little": 0.12, "a little bit": 0.12, "slightly": 0.12, "a touch": 0.12, "a lot": 0.5,
+        "way more": 0.5, "much more": 0.5}
+_STD = {"top": "top", "plan": "top", "front": "front", "back": "rear", "rear": "rear", "left": "left",
+        "right": "right", "side": "right", "bottom": "bottom", "iso": "iso", "isometric": "iso", "3d": "iso",
+        "three d": "iso", "dimetric": "dimetric", "trimetric": "trimetric", "above": "top", "below": "bottom"}
+_BARE = ("left", "right", "back", "rear", "side", "above", "below", "bottom", "from")  # too vague alone
+_STDS = "|".join(sorted(_STD, key=len, reverse=True))
+# (pattern, camera args or a legacy key); camera args may use the 'how' and 'dir'/'deg' groups
+_VIEW = [
+    (r"^(zoom|zoom in|zoom closer|closer|get closer|come closer|move closer|bigger|magnify|go in)" + _HOW + "$",
+     {"action": "zoom_in"}),
+    (r"^(zoom out|zoom back|further|further away|farther|back up|back off|pull back|move back|smaller|go out)"
+     + _HOW + "$", {"action": "zoom_out"}),
+    (r"^(fit|fit all|fit everything|show (me )?everything|show (me )?all|show (me )?the whole (thing|model|house|"
+     r"building|design)|zoom (to )?fit|zoom (to )?extents|zoom all|see everything|everything in view|reset (the )?view)$",
+     {"action": "fit"}),
+    (r"^(zoom (in )?(to|on)|fit|focus on|show me|frame) (the )?(selection|selected( one| ones| part| object)?|"
+     r"what i (selected|picked)|my selection)$", {"action": "fit_selection"}),
+    (r"^(?:(?:show me|go to|switch to|look from|view from|look at it from|from|view)(?: the)? )?(?:a |an )?"
+     r"(?P<view>" + _STDS + r")(?: view| side| elevation)?$", {"action": "view"}),
+    (r"^(?:(?:view )?from (?:the )?|(?:a )?bird'?s eye(?: view)?|top down(?: view)?)(?P<view>above|below)?$",
+     {"action": "view"}),
+    (r"^(pan|move( the view)?|slide|shift( the view)?|scroll|move the camera)( to the)? (?P<dir>left|right|up|down)"
+     + _HOW + "$", {"action": "pan"}),
+    (r"^(tilt|look) (?P<dir>up|down)" + _HOW + "$", {"action": "orbit", "degrees": 20}),
+    (r"^turn (it |the model |the house )?around$", {"action": "orbit", "degrees": 180}),
+    (r"^(spin( it| the model| the house)?( around)?( slowly)?|start spinning|keep spinning|turntable)$",
+     {"action": "spin"}),
+    (r"^(rotate|turn|orbit|swing)( (it|the model|the view|the camera|the house))?( (around|round))?"
+     r"( to the)?( (?P<dir>left|right))?( (by )?(?P<deg>\d+)( ?(degrees?|deg))?)?$", {"action": "orbit"}),
+    (r"^stop (spinning|rotating|turning|the spin|moving)$", {"action": "stop"}),
+    (r"^((switch to|use|go|go to) )?(?P<proj>perspective|orthographic|ortho)( view| mode| camera| projection)?$",
+     {"action": "projection"}),
+    (r"^(show )?(the )?dollhouse$", "doll"), (r"^walk inside$", "walk"), (r"^open in blender$", "blender"),
+]
+
+
+def _camera_args(m, spec):
+    g = m.groupdict()
+    a = dict(spec)
+    how = (g.get("how") or "").strip()
+    if a["action"] in ("zoom_in", "zoom_out"):
+        a["factor"] = _FACTOR.get(how, 1.5)
+    elif a["action"] == "view":
+        a["view"] = _STD[g.get("view") or "above"]
+    elif a["action"] == "pan":
+        a.update(direction=g["dir"], amount=_PAN.get(how, 0.25))
+    elif a["action"] == "orbit":
+        a["direction"] = g.get("dir") or "right"
+        if g.get("deg"):
+            a["degrees"] = int(g["deg"])
+        elif "degrees" not in a:
+            a["degrees"] = 15 if how in _FACTOR and _FACTOR[how] < 2 else 45
+        if g.get("dir") in ("up", "down") and how in _FACTOR and _FACTOR[how] < 2:
+            a["degrees"] = 10
+    elif a["action"] == "projection":
+        a = {"action": "perspective" if g["proj"] == "perspective" else "orthographic"}
+    return a
 
 
 def view_command(text):
-    """A spoken view command (zoom, views, dollhouse, focus on X): its action key, or None for a normal request."""
+    """A spoken view command (zoom, pan, orbit, views, dollhouse, focus on X): (key, arg), or None for a normal request.
+    Camera moves come back as ("camera", {camera tool args})."""
     t = re.sub(r"[.!?,]+$", "", (text or "").strip().lower())
-    for pat, key in _VIEW:
-        if re.match(pat, t):
-            return (key, None)
+    t = re.sub(r"^(please |can you |could you |now )+", "", t)
+    t = re.sub(r"( please| for me)+$", "", t).strip()
+    for pat, spec in _VIEW:
+        m = re.match(pat, t)
+        if m and t in _BARE:
+            continue
+        if m:
+            return ("camera", _camera_args(m, spec)) if isinstance(spec, dict) else (spec, None)
     m = re.match(r"^(focus on|zoom (in )?(on|to|into)|show me) (.+)$", t)
     if m and len(m.group(4).split()) <= 4 and not m.group(4).startswith(("how", "why", "what", "the whole")):
         return ("focus", re.sub(r"^(the|a) ", "", m.group(4)))
-    for pat, key in _VIEW:
-        if re.match(pat, t):
-            return (key, None)
     return None
 
 
@@ -79,27 +138,20 @@ def run_view_command(cmd):
     import FreeCADGui as Gui
     import FreeCAD
     key, arg = cmd
-    v = Gui.ActiveDocument.ActiveView if Gui.ActiveDocument else None
     if key == "blender":
         from . import view3d
         view3d._safe_blender(); return "opening in Blender"
     if key == "walk":
         from . import view3d
         view3d.walk(); return "walking inside (W/S/A/D, Esc to leave)"
+    if key == "camera":
+        from . import registry
+        r = registry.call("camera", arg)
+        return ("done: " + r["summary"].replace("the user's view: ", "")) if r.get("ok") else None
+    v = Gui.ActiveDocument.ActiveView if Gui.ActiveDocument else None
     if v is None:
         return None
-    if key == "in":
-        Gui.SendMsgToActiveView("ZoomIn")
-    elif key == "out":
-        Gui.SendMsgToActiveView("ZoomOut")
-    elif key == "fit":
-        Gui.SendMsgToActiveView("ViewFit")
-    elif key in ("top", "front", "iso"):
-        getattr(v, {"top": "viewTop", "front": "viewFront", "iso": "viewIsometric"}[key])(); Gui.SendMsgToActiveView("ViewFit")
-    elif key in ("left", "right"):
-        r = v.getCameraOrientation()
-        v.setCameraOrientation(FreeCAD.Rotation(FreeCAD.Vector(0, 0, 1), 30 if key == "left" else -30).multiply(r))
-    elif key == "doll":
+    if key == "doll":
         from . import view3d
         view3d.dollhouse(not view3d.is_dollhouse())
     elif key == "focus":

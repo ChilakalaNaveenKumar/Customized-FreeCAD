@@ -96,25 +96,51 @@ FOOT = {"resistor": ("Resistor_SMD:R_0805_2012Metric", (2.0, 1.25, 0.5)),
         "npn": ("Package_TO_SOT_SMD:SOT-23", (2.9, 1.3, 1.0)), "mosfet_n": ("Package_TO_SOT_SMD:SOT-23", (2.9, 1.3, 1.0))}
 
 
+VALUE_PKG = [(r"MCP1700", "SOT-23"), (r"PAM8302", "MSOP-8"), (r"AMS1117|LM1117", "SOT-223"),
+             (r"\bL?M?78\d\d\b", "TO-220-3"), (r"NE555|LM358|LM393|TP4056|24C\d\d", "SOIC-8"),
+             (r"CH340G", "SOIC-16"), (r"ATMEGA328P-?AU", "LQFP-32"), (r"ATMEGA328P", "DIP-28"),
+             (r"MCP73831|AP2112|RT9013|ME6211", "SOT-23-5"), (r"AO340[01]|2N7002|BSS138|MMBT3904|BC847", "SOT-23"),
+             (r"DRV8833", "TSSOP-16"), (r"MPU-?6050", "QFN-24"), (r"USB-?C|TYPE-?C", "USB-C"),
+             (r"\bXT60\b", "XT60"), (r"\bXT30\b", "XT30"), (r"\bXT90\b", "XT90")]
+
+
 def footprint(p):
-    """(KiCad footprint id, body (length, width, height) mm); a part's own 'footprint' names the id."""
+    """(KiCad footprint id, body (length, width, height) mm). Order: the part's own 'footprint' (KiCad id or a
+    package name like SOT-23-3), a known part number in its value (VALUE_PKG), a package named in the value, the
+    type's default."""
+    from . import elec2
     kind = p["type"]
+    own = p.get("footprint")
+    if own:
+        pk = elec2.package(own)
+        if pk:
+            return pk["fid"], pk["body"]
+    val = str(p.get("value", ""))
+    n_pins = len(part_pins(p)) if kind in ("ic", "connector") else 2
+    hit = next((name for pat, name in VALUE_PKG if re.search(pat, val, re.I)), None)
+    m = re.search(r"JST[- ]?(PH|XH|SH)", val, re.I)
+    if m and kind == "connector":
+        hit = "JST-%s-%d" % (m.group(1).upper(), n_pins)
+    if hit and kind in ("ic", "connector", "npn", "mosfet_n"):
+        pk = elec2.package(hit)
+        if pk:
+            return own or pk["fid"], pk["body"]
     if kind == "ic":
-        m = re.search(r"(SOT-?23-?5|SOIC-?\d+|QFN-?\d+|LQFP-?\d+)", str(p.get("value", "")), re.I)
-        key = re.sub(r"(?i)^(SOT)-?23-?5$", "SOT-23-5", m.group(1).upper()) if m else None
-        key = re.sub(r"^([A-Z]+)-?(\d+)$", r"\1-\2", key) if key and key != "SOT-23-5" else key
-        if key not in PKG:
-            n = max([int(q[0]) for q in p["pins"] if str(q[0]).isdigit()] or [len(p["pins"])])
-            key = next(k for lim, k in ((5, "SOT-23-5"), (8, "SOIC-8"), (14, "SOIC-14"), (16, "SOIC-16"),
-                                        (32, "QFN-32"), (48, "LQFP-48"), (64, "LQFP-64"), (10 ** 6, "LQFP-100"))
-                       if n <= lim)
+        m = re.search(r"(SOT-?23-?[356]|SOIC-?\d+|MSOP-?\d+|TSSOP-?\d+|QFN-?\d+|LQFP-?\d+)", val, re.I)
+        pk = elec2.package(m.group(1)) if m else None
+        if pk:
+            return own or pk["fid"], pk["body"]
+        n = max([int(q[0]) for q in p["pins"] if str(q[0]).isdigit()] or [len(p["pins"])])
+        key = next(k for lim, k in ((5, "SOT-23-5"), (8, "SOIC-8"), (14, "SOIC-14"), (16, "SOIC-16"),
+                                    (32, "QFN-32"), (48, "LQFP-48"), (64, "LQFP-64"), (10 ** 6, "LQFP-100"))
+                   if n <= lim)
         fid, body = PKG[key]
     elif kind == "connector":
         n = len(part_pins(p))
         fid, body = "Connector_PinHeader_2.54mm:PinHeader_1x%02d_P2.54mm_Vertical" % n, (n * 2.54, 2.54, 8.5)
     else:
         fid, body = FOOT.get(kind, FOOT["resistor"])
-    return p.get("footprint") or fid, body
+    return own or fid, body
 
 
 def _data(ref):
@@ -397,53 +423,10 @@ def netlist(ref=None, path=None, format="kicad"):
 
 
 # ================================================================== pcb
-def _pads(p, body):
-    """Pad centres relative to the part centre, by KiCad pin number."""
-    L, W, _H = body
-    pins = part_pins(p)
-    kind = p["type"]
-    if kind in ("npn", "mosfet_n"):
-        return {"1": (-0.95, -1.1), "2": (0.95, -1.1), "3": (0.0, 1.1)}
-    if kind == "connector":
-        n = len(pins)
-        return {num: ((i - (n - 1) / 2.0) * 2.54, 0.0) for i, (num, _n, _s) in enumerate(pins)}
-    if kind == "ic":
-        sides = {"L": [], "R": [], "T": [], "B": []}
-        for num, _n, s in pins:
-            sides[s if s in sides else "L"].append(num)
-        out = {}
-        for s, lst in sides.items():
-            for i, num in enumerate(lst):
-                f = (i + 1) / float(len(lst) + 1)
-                if s in "LR":
-                    out[num] = ((-1 if s == "L" else 1) * (L / 2 + 0.5), W / 2 - f * W)
-                else:
-                    out[num] = (-L / 2 + f * L, (1 if s == "T" else -1) * (W / 2 + 0.5))
-        return out
-    return {num: ((-1 if i == 0 else 1) * (L / 2 + 0.4), 0.0) for i, (num, _n, _s) in enumerate(pins[:2])}
-
-
-def _seg_box(a, b, w, z0, t):
-    import Part
-    x0, x1 = min(a[0], b[0]) - w / 2, max(a[0], b[0]) + w / 2
-    y0, y1 = min(a[1], b[1]) - w / 2, max(a[1], b[1]) + w / 2
-    return Part.makeBox(x1 - x0, y1 - y0, t, Vector(x0, y0, z0))
-
-
-def _feature(d, grp, label, shape, color):
-    f = d.addObject("Part::Feature", "Pcb")
-    f.Shape = shape
-    f.Label = label
-    paint(f, line=color, fill=color)
-    grp.addObject(f)
-    return f
-
-
 @tool("pcb", "Simple 2-layer PCB from a schematic: board outline (FR-4, thickness), footprints placed as 3D parts, "
       "copper pads, traces for every net (top = horizontal runs, bottom = vertical, vias at the bends), M3 mounting "
       "holes; width/height fix the board size; step=path also writes a STEP of the board")
 def pcb(ref=None, width=None, height=None, thickness="1.6mm", holes=1, clearance="2.5mm", step=None, name=None):
-    import Part
     d, g, data = _data(ref)
     parts = data["parts"]
     T = units.length(thickness)
@@ -452,15 +435,17 @@ def pcb(ref=None, width=None, height=None, thickness="1.6mm", holes=1, clearance
         raise ToolFailed("board thickness %s is not a PCB" % units.fmt_len(T), "typical: 1.6mm (0.8mm to 2.4mm)")
     holes = units.boolean(holes, "holes")
     margin = 7.0 if holes else 3.0
+    from . import elec2
     order = sorted(parts, key=lambda p: (-round(units.point(p["at"]).y / 20.0), units.point(p["at"]).x))
-    foot = {p["ref"]: footprint(p) for p in parts}
-    area = sum((b[0] + gap) * (b[1] + 2 * gap) for _f, b in foot.values())
+    pk = {p["ref"]: elec2.part_package(p) for p in parts}
+    ext = {r: elec2.extent(k["pads"], k["body"]) for r, k in pk.items()}
+    area = sum((2 * ex + gap) * (2 * ey + gap) for ex, ey in ext.values())
     W = units.length(width) if width else max(30.0, math.sqrt(area * 1.6) + 2 * margin)
     # shelf packing: rows left to right, the tallest part sets the row height
     place, x, y, row = {}, margin, margin, 0.0
     for p in order:
-        L, Wd, _H = foot[p["ref"]][1]
-        fw, fh = L + 2 * 1.2 + gap, Wd + 2 * 1.2 + gap   # pads stick out ~1.2 mm
+        ex, ey = ext[p["ref"]]
+        fw, fh = 2 * ex + gap, 2 * ey + gap
         if x + fw > W - margin + 1e-6 and x > margin:
             x, y, row = margin, y + row, 0.0
         if fw > W - 2 * margin:
@@ -475,29 +460,10 @@ def pcb(ref=None, width=None, height=None, thickness="1.6mm", holes=1, clearance
         raise ToolFailed("the %d parts need a %s x %s board" % (len(parts), units.fmt_len(W), units.fmt_len(need)),
                          "give height=%dmm or more, a wider width=, or a smaller clearance=" % int(math.ceil(need)))
     label = name or "PCB " + (data.get("title") or g.Label)
-    grp = next((o for o in d.Objects if o.TypeId == "App::DocumentObjectGroup" and o.Label == label), None)
-    if grp is None:
-        grp = d.addObject("App::DocumentObjectGroup", "PCB")
-        grp.Label = label
-    else:
-        sch.clear(d, grp)
-    board = Part.makeBox(W, H, T)
+    grp = elec2.board_group(d, label)
     hole_pts = [(4.0, 4.0), (W - 4.0, 4.0), (W - 4.0, H - 4.0), (4.0, H - 4.0)] if holes else []
-    for hx, hy in hole_pts:
-        board = board.cut(Part.makeCylinder(1.6, T + 2, Vector(hx, hy, -1)))
-    _feature(d, grp, "board outline (FR-4)", board, (0.05, 0.4, 0.15))
-    pads_at, pad_shapes = {}, []
-    for p in parts:
-        fid, (L, Wd, Hb) = foot[p["ref"]]
-        cx, cy = place[p["ref"]]
-        _feature(d, grp, "%s %s" % (p["ref"], fid.split(":")[-1]),
-                 Part.makeBox(L, Wd, Hb, Vector(cx - L / 2, cy - Wd / 2, T + 0.035)),
-                 (0.15, 0.15, 0.15) if p["type"] in ("ic", "npn", "mosfet_n") else (0.75, 0.65, 0.45))
-        for num, (px, py) in _pads(p, (L, Wd, Hb)).items():
-            q = (cx + px, cy + py)
-            pads_at[(p["ref"], num)] = q
-            pad_shapes.append(Part.makeBox(0.8, 0.8, 0.035, Vector(q[0] - 0.4, q[1] - 0.4, T)))
-    _feature(d, grp, "copper pads", Part.makeCompound(pad_shapes), (0.85, 0.65, 0.2))
+    board = elec2.new_board(parts, data["nets"], g.Label, place, W, H, T, hole_pts)
+    pads_at = {(q["ref"], q["n"]): (q["x"], q["y"]) for q in elec2.abs_pads(board)}
     idx = pin_index(parts)
     segs, vias, routed = [], [], 0
     for nm, members in data["nets"]:
@@ -521,16 +487,17 @@ def pcb(ref=None, width=None, height=None, thickness="1.6mm", holes=1, clearance
                 segs.append((nm, "top", a, corner, w))
             if abs(a[1] - b[1]) > 1e-6:
                 segs.append((nm, "bottom", corner, b, w))
-                vias += [corner, b] if abs(a[0] - b[0]) > 1e-6 else [a, b]
-    for layer, z0 in (("top", T), ("bottom", -0.035)):
-        for nm in sorted(set(s[0] for s in segs if s[1] == layer)):
-            shp = [_seg_box(s[2], s[3], s[4], z0, 0.035) for s in segs if s[0] == nm and s[1] == layer]
-            _feature(d, grp, "trace %s %s" % (nm, layer), Part.makeCompound(shp),
-                     (0.85, 0.55, 0.15) if layer == "top" else (0.6, 0.45, 0.2))
-    vias = sorted(set((round(v[0], 3), round(v[1], 3)) for v in vias))
-    if vias:
-        _feature(d, grp, "vias", Part.makeCompound([Part.makeCylinder(0.4, T + 0.07, Vector(vx, vy, -0.035))
-                                                    for vx, vy in vias]), (0.8, 0.8, 0.8))
+                vias += [(nm,) + corner, (nm,) + b] if abs(a[0] - b[0]) > 1e-6 else [(nm,) + a, (nm,) + b]
+    board["tracks"] = [[s_[0], "F" if s_[1] == "top" else "B", s_[2][0], s_[2][1], s_[3][0], s_[3][1], s_[4]]
+                       for s_ in segs]
+    seen = set()
+    for v in vias:
+        k = (round(v[1], 3), round(v[2], 3))
+        if k not in seen:
+            seen.add(k)
+            board["vias"].append([v[0], k[0], k[1], 0.3, 0.8])
+    elec2.draw_board(d, grp, board)
+    vias = board["vias"]
     clash = 0
     for i, a in enumerate(segs):
         for b in segs[i + 1:]:
@@ -540,8 +507,8 @@ def pcb(ref=None, width=None, height=None, thickness="1.6mm", holes=1, clearance
            "summary": "%s: %s x %s x %s 2-layer board, %d footprints, %d nets routed in %d traces with %d vias%s"
                       % (grp.Label, units.fmt_len(W), units.fmt_len(H), units.fmt_len(T), len(parts), routed,
                          len(segs), len(vias), ", 4 M3 mounting holes" if holes else "")}
-    res["summary"] += ("; %d places where traces of different nets cross on one layer (simple router: rework them "
-                       "in KiCad)" % clash) if clash else "; no same-layer trace crossings"
+    res["summary"] += ("; %d places where traces of different nets cross on one layer (simple router: run pcb_route "
+                       "for a clean routing)" % clash) if clash else "; no same-layer trace crossings"
     res["kicad"] = ("skipped: the kicadStepUpMod add-on needs the FreeCAD GUI and cannot load headless; use netlist "
                     "format=kicad (KiCad's PCB editor imports it) and step=... for the 3D board")
     if step:
@@ -784,44 +751,81 @@ def clip_plane(state="on", at=None, keep="below"):
         "" if FreeCAD.GuiUp else " (no window open, so not shown)")}
 
 
-BACKGROUNDS = {"white": (1, 1, 1), "grey": (0.82, 0.82, 0.82), "gray": (0.82, 0.82, 0.82), "dark": (0.2, 0.2, 0.22),
-               "black": (0, 0, 0)}
+BACKGROUNDS = {"white": (1, 1, 1), "black": (0, 0, 0)}
+GRADIENTS = {"grey": ((0.66, 0.66, 0.68), (0.4, 0.4, 0.42)), "gray": ((0.66, 0.66, 0.68), (0.4, 0.4, 0.42)),
+             "dark": ((0.05, 0.05, 0.06), (0.26, 0.26, 0.28)), "gradient": ((0.55, 0.7, 0.88), (1, 1, 1)),
+             "default": ((51 / 255.0, 51 / 255.0, 101 / 255.0), (171 / 255.0, 171 / 255.0, 193 / 255.0))}
+BG_BOOLS = ("Gradient", "RadialGradient", "UseBackgroundColorMid")
+BG_COLORS = ("BackgroundColor", "BackgroundColor2", "BackgroundColor3", "BackgroundColor4")
 
 
 def _pack(c):
-    return (int(c[0] * 255) << 24) | (int(c[1] * 255) << 16) | (int(c[2] * 255) << 8) | 0xFF
+    return (int(round(c[0] * 255)) << 24) | (int(round(c[1] * 255)) << 16) | (int(round(c[2] * 255)) << 8) | 0xFF
 
 
-@tool("background", "Background of the USER'S 3D view: style=white, grey, dark, black, a colour '#rrggbb', gradient "
-      "(sky blue to white) or default (FreeCAD's own)", mutates=False)
+def _bg_backup_path():
+    cfg = FreeCAD.ConfigGet("UserParameter") or ""
+    base = os.path.dirname(cfg) if cfg else FreeCAD.getUserConfigDir()
+    return os.path.join(base, "aibridge_background_backup.json")
+
+
+def _bg_snapshot(p):
+    bools, cols = set(p.GetBools()), set(p.GetUnsigneds())
+    return {"bools": {k: p.GetBool(k) for k in BG_BOOLS if k in bools},
+            "colors": {k: p.GetUnsigned(k) for k in BG_COLORS if k in cols}}
+
+
+@tool("background", "Background of the USER'S 3D view: style=white, black, grey (mid-grey gradient), dark (near-black "
+      "gradient), gradient (sky blue to white), a colour '#rrggbb', default (FreeCAD's factory gradient) or restore "
+      "(what the user had before the first change)", mutates=False)
 def background(style="white"):
     s = str(style).lower().strip()
+    plain = grad = None
     if s in BACKGROUNDS:
         plain = BACKGROUNDS[s]
     elif re.match(r"^#?[0-9a-f]{6}$", s):
         h = s.lstrip("#")
         plain = tuple(int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
-    elif s in ("gradient", "default"):
-        plain = None
+    elif s in GRADIENTS:
+        grad = GRADIENTS[s]
+    elif s not in ("restore", "previous"):
+        raise ToolFailed("unknown background %r" % style, "styles: white, black, grey, dark, gradient, default, restore,"
+                         " or '#rrggbb'")
+    p = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View")
+    bk = _bg_backup_path()
+    if s in ("restore", "previous"):
+        if not os.path.isfile(bk):
+            raise ToolFailed("nothing to restore: the background was not changed by the AI (or was already restored)",
+                             "pick a style: white, grey, dark, gradient, default")
+        old = json.load(open(bk))
+        for k in BG_BOOLS:
+            if k in old["bools"]:
+                p.SetBool(k, bool(old["bools"][k]))
+            else:
+                p.RemBool(k)
+        for k in BG_COLORS:
+            if k in old["colors"]:
+                p.SetUnsigned(k, int(old["colors"][k]))
+            else:
+                p.RemUnsigned(k)
+        os.remove(bk)
+        return {"applied": bool(FreeCAD.GuiUp), "summary": "background restored to the user's own settings (%s)" % (
+            "gradient" if old["bools"].get("Gradient") else "plain colour")}
+    if not os.path.isfile(bk):   # the user's own settings, saved once before the first change
+        os.makedirs(os.path.dirname(bk), exist_ok=True)
+        with open(bk, "w") as f:
+            json.dump(_bg_snapshot(p), f)
+    p.SetBool("RadialGradient", False)
+    p.SetBool("UseBackgroundColorMid", False)
+    if plain:
+        p.SetUnsigned("BackgroundColor", _pack(plain))
+        p.SetBool("Gradient", False)
     else:
-        raise ToolFailed("unknown background %r" % style, "styles: %s, gradient, default, or '#rrggbb'"
-                         % ", ".join(BACKGROUNDS))
-    if FreeCAD.GuiUp:
-        p = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View")
-        p.SetBool("RadialGradient", False)
-        if plain:
-            p.SetUnsigned("BackgroundColor", _pack(plain))
-            p.SetBool("Gradient", False)
-        elif s == "gradient":
-            p.SetUnsigned("BackgroundColor2", _pack((0.55, 0.7, 0.88)))
-            p.SetUnsigned("BackgroundColor3", _pack((1, 1, 1)))
-            p.SetBool("Gradient", True)
-        else:
-            p.SetUnsigned("BackgroundColor2", 859006463)
-            p.SetUnsigned("BackgroundColor3", 2880160255)
-            p.SetBool("Gradient", True)
-    return {"applied": bool(FreeCAD.GuiUp), "summary": "background %s%s" % (
-        s, "" if FreeCAD.GuiUp else " (no window open; it applies when the app shows the model)")}
+        p.SetUnsigned("BackgroundColor2", _pack(grad[0]))
+        p.SetUnsigned("BackgroundColor3", _pack(grad[1]))
+        p.SetBool("Gradient", True)
+    return {"applied": bool(FreeCAD.GuiUp), "summary": "background %s%s; background style=restore puts the user's own "
+            "back" % (s, "" if FreeCAD.GuiUp else " (no window open; it applies when the app shows the model)")}
 
 
 def _ancestors(o):
@@ -1295,9 +1299,10 @@ DOCS = {
             "clearance": "gap between footprints, default 2.5mm",
             "step": "path of a STEP file of the finished board (optional)",
             "name": "group label, default 'PCB <schematic title>'; running again replaces it",
-            "result": "footprints are KiCad-named boxes; traces: horizontal runs on top copper, vertical on bottom, "
-                      "vias at the bends; 'clashes' counts same-layer crossings a real router must fix. KiCad export "
-                      "via kicadStepUpMod is skipped (the add-on needs the GUI); use netlist format=kicad",
+            "result": "footprints carry real KiCad pad geometry (0805, SOIC, LQFP...); traces: horizontal runs on top "
+                      "copper, vertical on bottom, vias at the bends; 'clashes' counts same-layer crossings. The board "
+                      "data is kept on the group, so pcb_route (real router), drc, gerber_export, pcb_edit and "
+                      "kicad_board action=write work on it. KiCad export via kicadStepUpMod is skipped (needs the GUI)",
             "example": "pcb width=60mm height=45mm step=~/Desktop/fc_board.step"},
     "elec_bom": {"ref": _REF, "path": "CSV file to write; default '<sheet> BOM.csv' next to the saved model "
                                       "(temp folder when unsaved)",
@@ -1325,8 +1330,11 @@ DOCS = {
                    "keep": "which side stays visible: below (default, like a plan cut), above, north, south, east, "
                            "west, or a direction 'x,y,z'",
                    "example": "clip_plane state=on at=1.2m keep=below"},
-    "background": {"style": "white, grey, dark, black, '#rrggbb', gradient (sky blue to white) or default "
-                            "(FreeCAD's own). It is the app's view setting, so it stays for later sessions",
+    "background": {"style": "white, black or '#rrggbb' (flat); grey (mid-grey gradient), dark (near-black to dark "
+                            "grey gradient), gradient (sky blue to white); default = FreeCAD's factory gradient "
+                            "(51,51,101 to 171,171,193), not the user's own; restore (alias previous) = exactly what "
+                            "the user had before the AI's first change (saved next to user.cfg). It is the app's view "
+                            "setting, so it stays for later sessions",
                    "example": "background style=white"},
     "isolate_view": {"refs": "what stays visible: labels, a list or 'A, B'; a group keeps all its contents",
                      "restore": "1 = show again everything isolate hid",

@@ -209,6 +209,8 @@ def _axis_ref(b, spec, sk=None):
     m = re.match(r"^g(\d+)$", k)
     if m and sk is not None:
         return (sk, ["Edge%d" % int(m.group(1))])
+    if ":" not in s and _datum(s, ("PartDesign::Line", "App::Line")):
+        return (_datum(s, ("PartDesign::Line", "App::Line")), [""])
     if ":" in s:
         lab, _, sub = s.rpartition(":")
         o = _obj(lab.strip())
@@ -218,13 +220,23 @@ def _axis_ref(b, spec, sk=None):
         if not re.match(r"^Edge\d+$", sub, re.I):
             _fail("cannot read axis %r" % s, "use X, Y, Z, H_Axis, V_Axis, g3 (sketch line) or Pad:Edge5")
         return (o, ["Edge" + sub[4:]])
-    _fail("cannot read axis/direction %r" % s, "use X, Y, Z, H_Axis, V_Axis, g3 (a sketch line) or Pad:Edge5")
+    _fail("cannot read axis/direction %r" % s,
+          "use X, Y, Z, H_Axis, V_Axis, g3 (a sketch line), Pad:Edge5 or a datum axis label")
+
+
+def _datum(label, types):
+    """A datum plane/line given by its label (made with the datum tool), else None."""
+    d = FreeCAD.ActiveDocument
+    hits = (d.getObjectsByLabel(str(label).strip()) or [d.getObject(str(label).strip())]) if d else []
+    return next((o for o in hits if o is not None and o.TypeId in types), None)
 
 
 def _plane_ref(b, spec):
     k = str(spec).strip().upper().replace("_PLANE", "")
     if k in ("XY", "XZ", "YZ"):
         return (_origin(b, k + "_Plane"), [""])
+    if ":" not in str(spec) and _datum(spec, ("PartDesign::Plane", "App::Plane")):
+        return (_datum(spec, ("PartDesign::Plane", "App::Plane")), [""])
     if ":" not in str(spec):
         _fail("cannot read plane %r" % (spec,), "use XY, XZ, YZ or a face like Pad:Face2 / Pad:left")
     o, f = _face_ref(spec)
@@ -294,7 +306,7 @@ def _change(b, before, add, what, hint):
 # ------------------------------------------------------------------ sketch
 
 _POS = {"start": 1, "s": 1, "1": 1, "end": 2, "e": 2, "2": 2, "center": 3, "centre": 3, "c": 3, "mid": 3, "3": 3}
-_REF = re.compile(r"^(g\d+|origin|x_axis|y_axis|h_axis|v_axis)(?:\.(\w+))?$", re.I)
+_REF = re.compile(r"^(g\d+|e\d+|origin|x_axis|y_axis|h_axis|v_axis)(?:\.(\w+))?$", re.I)
 
 
 def _p2(s):
@@ -393,6 +405,8 @@ def _ref(tok, ngeo):
         geo = -1
     elif base in ("y_axis", "v_axis"):
         geo = -2
+    elif base[0] == "e":
+        geo = -2 - int(base[1:])  # external (projected) geometry e1, e2 ... is -3, -4 ...
     else:
         geo = int(base[1:]) - 1
         if not 0 <= geo < ngeo:
@@ -504,9 +518,13 @@ def sketch(geometry="", constraints="", plane="XY", offset=0, body=None, edit=No
         if not geo_items:
             _fail("a new sketch needs geometry", "e.g. geometry='rect 0,0 40 20; circle 20,10 5'")
         pk = str(plane).strip().upper().replace("_PLANE", "")
+        dp = _datum(plane, ("PartDesign::Plane", "App::Plane")) if ":" not in str(plane) else None
         if pk in ("XY", "XZ", "YZ"):
             b = _body(body)
             sup = (_origin(b, pk + "_Plane"), "")
+        elif dp is not None:
+            b = _body_of(dp) or _body(body)
+            sup = (dp, "")
         else:
             o, f = _face_ref(plane)
             b = _body_of(o)
@@ -1542,10 +1560,12 @@ DOCS = {
                        "g1.start g5 | parallel g1 g3 | perpendicular g1 g2 | tangent g1 g5 | equal g1 g3 | distance g1 "
                        "40 (line length) | distance g1.start g2.end 25 | distance_x g1.start 10 | distance_y g1 20 | "
                        "radius g5 6 | diameter g5 12 | angle g1 30deg | symmetric g1.start g1.end y_axis | midpoint "
-                       "origin g1 | fix g1.start. Refs: gN, gN.start/.end/.center, origin, x_axis, y_axis. Add "
+                       "origin g1 | fix g1.start. Refs: gN, gN.start/.end/.center, eN (projected edge from sketch_edit "
+                       "action=external), origin, x_axis, y_axis. Add "
                        "'@name' to name a dimension so params can drive it (distance g1 40 @width)",
-        "plane": "XY (default), XZ or YZ of the body, or a face 'Pad:top' / 'Pad:Face6' (top/bottom/front/back/left/"
-                 "right pick the outermost flat face). On XZ sketch y is global Z; on YZ sketch x,y are global Y,Z",
+        "plane": "XY (default), XZ or YZ of the body, a face 'Pad:top' / 'Pad:Face6' (top/bottom/front/back/left/"
+                 "right pick the outermost flat face), or a datum plane label (made with datum kind=plane). On XZ "
+                 "sketch y is global Z; on YZ sketch x,y are global Y,Z",
         "offset": "shift the sketch along the plane normal, e.g. 30mm (default 0)",
         "body": "body label to put the sketch in (default: the current body, made if none)",
         "edit": "label of an existing sketch to add geometry/constraints to instead of making a new one",
@@ -1583,7 +1603,7 @@ DOCS = {
     },
     "revolution": {
         "sketch": "closed profile sketch on one side of the axis",
-        "axis": "V_Axis / H_Axis of the sketch, X/Y/Z of the body, g3 (a sketch line) or Obj:Edge5",
+        "axis": "V_Axis / H_Axis of the sketch, X/Y/Z of the body, g3 (a sketch line), Obj:Edge5 or a datum axis label",
         "angle": "sweep angle, default 360deg",
         "symmetric": "true spreads the angle half each side of the sketch",
         "reversed": "true turns the other way",
@@ -1640,10 +1660,10 @@ DOCS = {
         "features": "feature labels to copy, e.g. Pocket or 'Pocket,Hole'",
         "kind": "linear, polar or mirror",
         "count": "number of instances including the original (linear/polar), e.g. 4",
-        "direction": "linear direction: X, Y, Z, H_Axis/V_Axis or g3 of the feature's sketch, or Pad:Edge5",
+        "direction": "linear direction: X, Y, Z, H_Axis/V_Axis or g3 of the feature's sketch, Pad:Edge5 or a datum axis",
         "length": "linear: distance from first to last copy, e.g. 60mm",
         "spacing": "linear: distance between copies, e.g. 20mm (instead of length)",
-        "axis": "polar axis: Z (default), X, Y, or Obj:Edge3",
+        "axis": "polar axis: Z (default), X, Y, Obj:Edge3 or a datum axis label",
         "angle": "polar: total angle, default 360deg (copies spread evenly)",
         "plane": "mirror plane: YZ (default), XZ, XY or a face like Pad:Face2",
         "reversed": "true runs the linear/polar pattern the other way",

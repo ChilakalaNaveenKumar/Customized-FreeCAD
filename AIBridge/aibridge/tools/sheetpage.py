@@ -17,7 +17,8 @@ FONT = "osifont, Helvetica, Arial, sans-serif"
 PX_MM = 3.78       # TechDraw renders a symbol's px size at 96 dpi: width in px / 3.78 = width on the page in mm
 REDUCE = (1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000, 10000, 20000)
 ENLARGE = (2, 5, 10, 20, 50)
-SKIP = ("title block", "sch frame", "sch title")
+SKIP = ("title block", "sch frame", "sch title", "guide")
+WEIGHTS = {}       # (doc, obj name) -> pen width in mm while a plot style is applied (print_sheet)
 
 
 def remember(o, **style):
@@ -63,6 +64,8 @@ def _style(o):
                         ("Override", "override")):
             if prop in pl:
                 st[k] = val(prop)
+        if "ScaleMultiplier" in pl and st.get("size") and "FontSize" in pl:
+            st["size"] = float(st["size"]) * float(vo.ScaleMultiplier or 1.0)   # a 1:100 style shows text 100x
         if "DrawStyle" in pl:
             st["dashed"] = vo.DrawStyle in ("Dashed", "Dashdot", "Dotted")
         if "EndArrow" in pl and vo.EndArrow:
@@ -251,7 +254,7 @@ def _svg_body(items, bb, s, span, tk=1.0):
     for it in order:
         k, o, st = it[0], it[2], it[3]
         line = _hex(st.get("line"))
-        sw = _stroke_mm(st.get("width"))
+        sw = WEIGHTS.get((o.Document.Name, o.Name)) or _stroke_mm(st.get("width"))
         if k in "FS":
             sh = it[4]
             if k == "F":
@@ -453,31 +456,306 @@ def sheet_to_page(doc, group, title, doc_type="Drawing", true_scale=True, sheet_
     return page.Label
 
 
-def page_svg(page):
-    """The whole page as one SVG (template + drawing) - what TechDraw shows, for export/printing without the GUI."""
+def _n(x):
+    return float(getattr(x, "Value", x))
+
+
+def view_pos(v):
+    """Page position (mm, y up) of a view; projection-group items sit relative to their group."""
+    x, y = _n(v.X), _n(v.Y)
+    for g in v.InList:
+        if g.TypeId == "TechDraw::DrawProjGroup":
+            return x + _n(g.X), y + _n(g.Y)
+    for k in ("AnnoParent", "LeaderParent"):
+        par = getattr(v, k, None) if k in v.PropertiesList else None
+        if par is not None:
+            px, py = view_pos(par)
+            return x + px, y + py
+    return x, y
+
+
+def page_views(page):
+    """Every view on a page, projection-group items included, in drawing order."""
+    out, seen = [], set()
+
+    def add(v):
+        if v.Name in seen:
+            return
+        seen.add(v.Name)
+        if v.TypeId == "TechDraw::DrawProjGroup":
+            for it in v.Views:
+                add(it)
+            return
+        out.append(v)
+    for v in page.Views:
+        add(v)
+    return out
+
+
+def _cosmetic_keys(v):
+    s = float(v.getScale())
+    keys = set()
+    for ce in getattr(v, "CosmeticEdges", []) or []:
+        try:
+            a, b = ce.Start, ce.End
+            if ce.Radius and ce.Radius > 0:
+                continue
+            keys.add(tuple(sorted(((round(a.x * s, 1), round(-a.y * s, 1)), (round(b.x * s, 1), round(-b.y * s, 1))))))
+        except Exception:
+            pass
+    return keys
+
+
+def _part_svg(v, X, Y):
+    """A DrawViewPart's visible edges (already scaled, y down); cosmetic centre/thread lines thin and chain-dotted."""
+    try:
+        vis = v.getVisibleEdges()
+    except Exception:
+        return ""
+    cos = _cosmetic_keys(v)
+    thick, thin = [], []
+    for e in vis:
+        try:
+            pts = e.discretize(Deflection=0.02) if e.Length > 1e-6 else []
+        except Exception:
+            continue
+        if len(pts) < 2:
+            continue
+        d = "M " + " L ".join("%.3f %.3f" % (X + p.x, Y + p.y) for p in pts)
+        key = tuple(sorted(((round(pts[0].x, 1), round(pts[0].y, 1)), (round(pts[-1].x, 1), round(pts[-1].y, 1)))))
+        (thin if key in cos else thick).append(d)
+    out = []
+    if thick:
+        out.append('<path d="%s" fill="none" stroke="#000000" stroke-width="0.35" stroke-linecap="round" '
+                   'stroke-linejoin="round"/>' % " ".join(thick))
+    if thin:
+        out.append('<path d="%s" fill="none" stroke="#000000" stroke-width="0.18" stroke-dasharray="6 1.5 1 1.5"/>'
+                   % " ".join(thin))
+    cap = ""
+    if v.TypeId == "TechDraw::DrawViewSection":
+        cap = "SECTION %s-%s" % (v.SectionSymbol, v.SectionSymbol)
+    elif "AIDetail" in v.PropertiesList or v.TypeId == "TechDraw::DrawViewDetail":
+        cap = "DETAIL %s" % (getattr(v, "Reference", "") or getattr(v, "AIDetail", ""))
+    if cap and vis:
+        ys = [p.y for e in vis for p in (e.Vertexes[0].Point, e.Vertexes[-1].Point)]
+        out.append(_text_svg(None, X, Y + max(ys) + 7, cap, 3.5, 0, "middle", "#000000"))
+    return "\n".join(out)
+
+
+def _arrow_svg(tip, back, size=2.5):
+    dx, dy = back[0] - tip[0], back[1] - tip[1]
+    n = math.hypot(dx, dy) or 1.0
+    ux, uy = dx / n, dy / n
+    pts = [tip, (tip[0] + ux * size - uy * size * 0.33, tip[1] + uy * size + ux * size * 0.33),
+           (tip[0] + ux * size + uy * size * 0.33, tip[1] + uy * size - ux * size * 0.33)]
+    return '<path d="M %.3f %.3f L %.3f %.3f L %.3f %.3f Z" fill="#000000"/>' % tuple(c for p in pts for c in p)
+
+
+def _dimension_svg(dm, H):
+    refs = dm.References2D
+    if not refs:
+        return ""
+    v = refs[0][0]
+    X, Y = view_pos(v)
+    ox, oy = X, H - Y
+    lx, ly = ox + _n(dm.X), oy - _n(dm.Y)
+    txt = dm.getText()
+    if "ShowUnits" in dm.PropertiesList and not dm.ShowUnits:
+        txt = re.sub(r"\s*mm\b", "", txt)
+    out = []
+    line = lambda a, b: '<path d="M %.3f %.3f L %.3f %.3f" stroke="#000000" stroke-width="0.18" fill="none"/>' % (
+        a[0], a[1], b[0], b[1])
+    t = dm.Type
+    ang = 0.0
+    if t in ("Distance", "DistanceX", "DistanceY"):
+        p0, p1 = dm.getLinearPoints()
+        a, b = (ox + p0.x, oy + p0.y), (ox + p1.x, oy + p1.y)
+        if t == "DistanceX":
+            da, db = (a[0], ly), (b[0], ly)
+        elif t == "DistanceY":
+            da, db = (lx, a[1]), (lx, b[1])
+            ang = 90.0
+        else:
+            ux, uy = b[0] - a[0], b[1] - a[1]
+            L = math.hypot(ux, uy) or 1.0
+            nx, ny = -uy / L, ux / L
+            off = (lx - a[0]) * nx + (ly - a[1]) * ny
+            da, db = (a[0] + nx * off, a[1] + ny * off), (b[0] + nx * off, b[1] + ny * off)
+            ang = -math.degrees(math.atan2(uy, ux))
+            if ang > 90.01 or ang <= -89.99:
+                ang -= 180 * (1 if ang > 0 else -1)
+        out += [line(a, da), line(b, db), line(da, db), _arrow_svg(da, db), _arrow_svg(db, da)]
+    elif t in ("Radius", "Diameter"):
+        ap = dm.getArcPoints()
+        c = (ox + ap[0].x, oy + ap[0].y)
+        r = math.hypot(ap[1].x - ap[0].x, ap[1].y - ap[0].y)
+        dx, dy = lx - c[0], ly - c[1]
+        L = math.hypot(dx, dy) or 1.0
+        tip = (c[0] + dx / L * r, c[1] + dy / L * r)
+        start = (c[0] - dx / L * r, c[1] - dy / L * r) if t == "Diameter" else c
+        out += [line(start, (lx, ly)), _arrow_svg(tip, (lx, ly))]
+        if t == "Diameter":
+            out.append(_arrow_svg(start, tip))
+    elif t in ("Angle", "Angle3Pt"):
+        try:
+            pts = dm.getAnglePoints()
+            vx = (ox + pts[-1].x, oy + pts[-1].y)
+            r = math.hypot(lx - vx[0], ly - vx[1])
+            angs = [math.atan2(oy + p.y - vx[1], ox + p.x - vx[0]) for p in pts[:2]]
+            a0, a1 = angs
+            out.append('<path d="M %.3f %.3f A %.3f %.3f 0 0 %d %.3f %.3f" stroke="#000000" stroke-width="0.18" '
+                       'fill="none"/>' % (vx[0] + r * math.cos(a0), vx[1] + r * math.sin(a0), r, r,
+                                          1 if (a1 - a0) % (2 * math.pi) < math.pi else 0,
+                                          vx[0] + r * math.cos(a1), vx[1] + r * math.sin(a1)))
+        except Exception:
+            pass
+    out.append(_text_svg(None, lx, ly - 1.0, txt, 3.5, ang, "middle", "#000000"))
+    return "\n".join(out)
+
+
+def _strip_html(h):
+    h = re.sub(r"<br\s*/?>|</p>", "\n", h or "")
+    return [unescape_html(x) for x in re.sub(r"<[^>]+>", "", h).split("\n") if x.strip()]
+
+
+def unescape_html(s):
+    return s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", '"').replace("&nbsp;", " ").replace("&amp;", "&")
+
+
+def _view_svg(v, H, W, symbols=None):
+    """One view as page SVG (mm, y down); '' for kinds the page export does not draw."""
+    t = v.TypeId
+    X, Y = view_pos(v)
+    px, py = X, H - Y
+    if t == "TechDraw::DrawViewSymbol":
+        sym = (symbols or {}).get(v.Name) or getattr(v, "Symbol", "")
+        m = re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', sym)
+        if not m:
+            return ""
+        w, h = float(m.group(1)), float(m.group(2))
+        inner = sym[sym.index(">", sym.index("<svg")) + 1:sym.rindex("</svg>")]
+        sc = _n(v.Scale) if "ScaleType" in v.PropertiesList and v.ScaleType == "Custom" else 1.0
+        rot = _n(getattr(v, "Rotation", 0.0))
+        tr = "translate(%.3f %.3f)" % (px, py)
+        if abs(rot) > 0.01:
+            tr += " rotate(%.3f)" % -rot
+        tr += " scale(%.5f) translate(%.3f %.3f)" % (sc, -w / 2, -h / 2)
+        return '<g transform="%s">%s</g>' % (tr, inner)
+    if t == "TechDraw::DrawViewDimension":
+        try:
+            return _dimension_svg(v, H)
+        except Exception:
+            return ""
+    if t == "TechDraw::DrawViewAnnotation":
+        size = _n(getattr(v, "TextSize", 5.0))
+        lines = [str(x) for x in v.Text]
+        return "\n".join(_text_svg(None, px, py + i * size * 1.25, ln, size, 0, "middle", "#000000")
+                         for i, ln in enumerate(lines))
+    if t == "TechDraw::DrawRichAnno":
+        lines = _strip_html(v.AnnoText)
+        return "\n".join(_text_svg(None, px, py + i * 4.4, ln, 3.5, 0, "start", "#000000") for i, ln in enumerate(lines))
+    if t == "TechDraw::DrawLeaderLine":
+        pts = [(px + p.x, py - p.y) for p in v.WayPoints]
+        if len(pts) < 2:
+            return ""
+        d = "M " + " L ".join("%.3f %.3f" % p for p in pts)
+        return ('<path d="%s" fill="none" stroke="#000000" stroke-width="0.25"/>' % d) + _arrow_svg(pts[0], pts[1])
+    if t == "TechDraw::DrawViewBalloon":
+        src = v.SourceView
+        sx, sy = view_pos(src) if src is not None else (0.0, 0.0)
+        bx, by = sx + _n(v.X), H - (sy + _n(v.Y))
+        ox_, oy_ = sx + _n(v.OriginX), H - (sy + _n(v.OriginY))
+        return ('<path d="M %.3f %.3f L %.3f %.3f" stroke="#000000" stroke-width="0.25"/><circle cx="%.3f" cy="%.3f" '
+                'r="4" fill="#ffffff" stroke="#000000" stroke-width="0.3"/>' % (ox_, oy_, bx, by, bx, by)
+                + _text_svg(None, bx, by + 1.2, v.Text, 3.5, 0, "middle", "#000000"))
+    if t == "TechDraw::DrawViewImage":
+        f = getattr(v, "ImageFile", "") or ""
+        if not f or not os.path.exists(f):
+            return ""
+        import base64
+        ext = os.path.splitext(f)[1].lower().lstrip(".")
+        mime = {"jpg": "jpeg", "jpeg": "jpeg", "png": "png", "svg": "svg+xml"}.get(ext, "png")
+        w, h = _n(v.Width) * _n(v.Scale), _n(v.Height) * _n(v.Scale)
+        data = base64.b64encode(open(f, "rb").read()).decode("ascii")
+        return ('<image x="%.3f" y="%.3f" width="%.3f" height="%.3f" preserveAspectRatio="xMidYMid meet" '
+                'href="data:image/%s;base64,%s"/>' % (px - w / 2, py - h / 2, w, h, mime, data))
+    if hasattr(v, "getVisibleEdges"):
+        return _part_svg(v, px, py)
+    return ""
+
+
+def page_svg(page, mono=False, symbols=None):
+    """The whole page as one SVG (template + every view) - what TechDraw shows, for export/printing without the GUI."""
     tpl = page.Template
     txt = open(tpl.Template, encoding="utf-8").read()
     for k, val in dict(tpl.EditableTexts).items():
-        txt = re.sub(r'(freecad:editable="%s"[^>]*>\s*<tspan[^>]*>)[^<]*(</tspan>)' % re.escape(k),
-                     lambda m: m.group(1) + escape(val) + m.group(2), txt)
+        txt = re.sub(r'(freecad:editable="%s"[^>]*>\s*<tspan[^>/]*)(?:/>|>[^<]*</tspan>)' % re.escape(k),
+                     lambda m: m.group(1) + ">" + escape(val) + "</tspan>", txt)   # empty fields are <tspan/>
     txt = txt.replace("font-family:osifont", "font-family:" + FONT)
-    H = float(getattr(tpl.Height, "Value", tpl.Height))
-    W = float(getattr(tpl.Width, "Value", tpl.Width))
+    H = _n(tpl.Height)
+    W = _n(tpl.Width)
     parts = []
-    for v in page.Views:
-        sym = getattr(v, "Symbol", "")
-        m = re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', sym)
-        if not m:
+    for v in page_views(page):
+        if "Visibility" in v.PropertiesList and not v.Visibility:
             continue
-        w, h = float(m.group(1)), float(m.group(2))
-        inner = sym[sym.index(">", sym.index("<svg")) + 1:sym.rindex("</svg>")]
-        x = float(getattr(v.X, "Value", v.X)) - w / 2
-        y = H - float(getattr(v.Y, "Value", v.Y)) - h / 2
-        parts.append('<g transform="translate(%.3f %.3f)">%s</g>' % (x, y, inner))
+        try:
+            parts.append(_view_svg(v, H, W, symbols))
+        except Exception as e:
+            FreeCAD.Console.PrintWarning("page export skipped %s: %s\n" % (v.Label, e))
     i = txt.index(">", txt.index("<svg")) + 1
     bg = '\n<rect x="0" y="0" width="%g" height="%g" fill="#ffffff"/>' % (W, H)
     j = txt.rindex("</svg>")
-    return txt[:i] + bg + txt[i:j] + "\n".join(parts) + "\n" + txt[j:]
+    out = txt[:i] + bg + txt[i:j] + "\n".join(p for p in parts if p) + "\n" + txt[j:]
+    if mono:
+        out = re.sub(r"#(?!ffffff|FFFFFF)[0-9a-fA-F]{6}\b", "#000000", out)
+    return out
+
+
+def svg_to_pdf(svgs, path):
+    """Several page SVGs -> one multi-page vector PDF (rsvg-convert, else Qt's PDF writer inside the GUI)."""
+    import shutil
+    import subprocess
+    import tempfile
+    tmp = tempfile.mkdtemp(prefix="aisheets")
+    files = []
+    for i, s in enumerate(svgs):
+        f = os.path.join(tmp, "p%03d.svg" % i)
+        with open(f, "w", encoding="utf-8") as fh:
+            fh.write(s)
+        files.append(f)
+    exe = shutil.which("rsvg-convert") or next((p for p in ("/opt/homebrew/bin/rsvg-convert",
+                                                            "/usr/local/bin/rsvg-convert") if os.path.exists(p)), None)
+    if exe:
+        r = subprocess.run([exe, "-f", "pdf", "-o", path] + files, capture_output=True, timeout=300)
+        if r.returncode == 0 and os.path.exists(path):
+            return path
+    if FreeCAD.GuiUp:
+        from PySide6 import QtCore, QtGui, QtSvg
+        wr = None
+        painter = QtGui.QPainter()
+        for i, f in enumerate(files):
+            rd = QtSvg.QSvgRenderer(f)
+            size = rd.defaultSize()
+            mm = QtCore.QSizeF(size.width() / PX_MM, size.height() / PX_MM)
+            m = re.search(r'width="([\d.]+)mm" height="([\d.]+)mm"', open(f, encoding="utf-8").read())
+            if m:
+                mm = QtCore.QSizeF(float(m.group(1)), float(m.group(2)))
+            ps = QtGui.QPageSize(mm, QtGui.QPageSize.Millimeter)
+            if wr is None:
+                wr = QtGui.QPdfWriter(path)
+                wr.setResolution(300)
+                wr.setPageSize(ps)
+                wr.setPageMargins(QtCore.QMarginsF(0, 0, 0, 0))
+                painter.begin(wr)
+            else:
+                wr.setPageSize(ps)
+                wr.newPage()
+            rd.render(painter, QtCore.QRectF(0, 0, wr.width(), wr.height()))
+        if wr is not None:
+            painter.end()
+            return path
+    raise ToolFailed("no SVG-to-PDF converter found", "install librsvg (brew install librsvg) or run inside the "
+                     "FreeCAD window; the page SVGs are in %s" % tmp)
 
 
 @tool("sheet_page", "Put a 2D sheet (a group of Draft wires/texts/dimensions and edge outlines, e.g. one built with "

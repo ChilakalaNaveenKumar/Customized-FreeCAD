@@ -7,7 +7,7 @@ import FreeCAD
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui, QtWidgets
 
-from . import replay
+from . import brief, replay
 
 CLIENT = os.path.expanduser("~/workarea/ai-cad/aibridge/client")
 WORKDIR = os.path.expanduser("~/workarea/ai-cad/chat")
@@ -114,6 +114,9 @@ class Chat(QtWidgets.QWidget):
     def __init__(self):
         super().__init__()
         self.session = None
+        self.ctx_tokens = 0    # context size of the latest model call in this session
+        self.history = {}      # document name -> [(user text, AI final reply)] for the rollover recap
+        self.reply, self.turn_ctx = "", False
         self.proc = None
         self.buf = b""
         self.play_timer = QtCore.QTimer(self, interval=1200, timeout=self._play_tick)
@@ -278,6 +281,7 @@ class Chat(QtWidgets.QWidget):
     def new_chat(self):
         self.stop()
         self.session = None
+        self.ctx_tokens = 0
         self.mode = "cli"
         self.log.clear()
         self.say("AI", "New chat. The model stays as it is.")
@@ -301,7 +305,15 @@ class Chat(QtWidgets.QWidget):
 
         def call(tool, a):
             return server.handle_line(json.dumps({"id": 0, "tool": tool, "args": a}))["result"]
-        args = brief.claude_args(text, self.session, call, PROMPT, ALLOWED,
+        hist = self.history.setdefault(self.log_doc, [])
+        session, send_text = self.session, text
+        if session and brief.should_roll(self.ctx_tokens, FreeCAD.ParamGet(PARAM).GetInt("RolloverTokens", brief.ROLLOVER_TOKENS)):
+            send_text = brief.recap(hist) + text
+            session, self.session, self.ctx_tokens = None, None, 0
+            self.say("tool", "Started a fresh AI session to keep replies fast; the model and recent requests carry over.")
+        hist.append((text, ""))
+        self.reply, self.turn_ctx = "", False
+        args = brief.claude_args(send_text, session, call, PROMPT, ALLOWED,
                                  FreeCAD.ParamGet(PARAM).GetString("Model", "") or None)
         self.proc = QtCore.QProcess(self)
         env = _child_env()
@@ -376,11 +388,17 @@ class Chat(QtWidgets.QWidget):
         t = ev.get("type")
         if ev.get("session_id"):
             self.session = ev["session_id"]
+        if t in ("assistant", "result"):
+            n = brief.usage_tokens((ev.get("message", {}) if t == "assistant" else ev).get("usage"))
+            if n and (t == "assistant" or not self.turn_ctx):  # a result's usage sums the whole turn
+                self.ctx_tokens = n
+                self.turn_ctx = self.turn_ctx or t == "assistant"
         if t == "assistant":
             for c in ev.get("message", {}).get("content", []):
                 if c.get("type") == "text" and c.get("text", "").strip() and "Not logged in" in c["text"]:
                     self.not_logged_in = True
                 elif c.get("type") == "text" and c.get("text", "").strip():
+                    self.reply = c["text"]
                     self.say("AI", _md(c["text"]))
                 elif c.get("type") == "tool_use":
                     inp = c.get("input", {})
@@ -404,6 +422,9 @@ class Chat(QtWidgets.QWidget):
             self.say("error", _esc(str(ev.get("result") or ev.get("subtype"))))
 
     def _done(self, code, _status=None):
+        h = self.history.get(self.log_doc)
+        if h and self.reply:
+            h[-1] = (h[-1][0], self.reply)
         self._fit()
         self.proc = None
         self._busy(False)

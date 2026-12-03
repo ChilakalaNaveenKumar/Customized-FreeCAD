@@ -78,6 +78,14 @@ def _tag(o, kind, material=None, color=None):
             vo.ShapeColor = tuple(color)
 
 
+def stair_data(o, riser, tread, width):
+    """Riser, tread and width kept on stairs built as solids (bylaw_check reads them)."""
+    for prop, val in (("AIRiser", riser), ("AITread", tread), ("AIStairWidth", width)):
+        if prop not in o.PropertiesList:
+            o.addProperty("App::PropertyLength", prop, "AI", "stair dimension")
+        setattr(o, prop, float(val))
+
+
 def _hide(o):
     o.Visibility = False
     vo = getattr(o, "ViewObject", None)
@@ -211,9 +219,11 @@ def _spot(d):
     """Free place for a new sheet: right of everything in the document."""
     bb = FreeCAD.BoundBox()
     for o in d.Objects:
+        if o.TypeId in ("App::Line", "App::Plane", "App::Origin", "App::Point"):
+            continue   # an assembly's origin axes are infinite
         sh = getattr(o, "Shape", None)
         try:
-            if sh is not None and not sh.isNull() and sh.BoundBox.isValid():
+            if sh is not None and not sh.isNull() and sh.BoundBox.isValid() and sh.BoundBox.DiagonalLength < 1e9:
                 bb.add(sh.BoundBox)
         except Exception:
             pass
@@ -807,6 +817,7 @@ def stairs_shaped(shape, start="0,0", direction="+x", width="1m", height=None, s
     warn = stair_warnings(riser, tr, h)
     with _guard(d):
         s, lbl = _struct(d, solid, name, "Stairs", "Stair", "stairs", material, lv, (0.78, 0.76, 0.72))
+        stair_data(s, riser, tr, w)
         d.recompute()
         if s.Shape.isNull() or not s.Shape.isValid() or not s.Shape.Solids:
             _fail("stairs shape is invalid")
@@ -853,6 +864,7 @@ def _spiral(d, c, ang, n, riser, h, w, radius, inner, rotation, flip, lv, materi
     warn = stair_warnings(riser, tw, h)
     with _guard(d):
         s, lbl = _struct(d, solid, name, "Spiral stairs", "Stair", "stairs", material, lv, (0.78, 0.76, 0.72))
+        stair_data(s, riser, tw, R - ri)
         d.recompute()
         if s.Shape.isNull() or not s.Shape.isValid() or not s.Shape.Solids:
             _fail("spiral stairs shape is invalid", "try another radius or step count")
@@ -1582,15 +1594,13 @@ def _mid_uv(f):
     return (u0 + u1) / 2.0, (v0 + v1) / 2.0
 
 
-@tool("takeoff", "Quantity takeoff / BOQ: concrete of slabs, columns, beams, stairs; wall volume, area and brick/"
-      "block count; plaster and paint area; flooring and tile area; door/window counts; writes a CSV + spreadsheet")
-def takeoff(brick="190x90x90mm", mortar="10mm", dado="2.1m", csv_path=None):
-    d = _doc()
+def takeoff_rows(d, brick="190x90x90mm", mortar="10mm", dado="2.1m"):
+    """(rows [item, qty, unit, note], concrete dict, walls, rooms) of the model; cost_estimate prices these."""
+    rows = []
     bl, bw = _size2(brick.rsplit("x", 1)[0] if str(brick).count("x") == 2 else brick, "brick")
     bh = units.length(str(brick).rsplit("x", 1)[1]) if str(brick).count("x") == 2 else bw
     m = units.length(mortar)
     dado_h = units.length(dado)
-    rows = []
     conc = {}
     for o in d.Objects:
         if getattr(o, "AIBimx", "") in SITE_KINDS + ("void", "railing glass", "skylight glass", "gate"):
@@ -1635,6 +1645,16 @@ def takeoff(brick="190x90x90mm", mortar="10mm", dado="2.1m", csv_path=None):
                   "with %s joints, no wastage" % fl(m)],
                  ["Mortar", "%.3f" % ((wv - bricks * bl * bw * bh) / 1e9), "m3", "joints"],
                  ["Plaster - walls, both faces", "%.2f" % (plaster / 1e6), "m2", "incl. reveals"]]
+    layered = {}
+    for w in walls:   # wall build-ups from wall_layers: volume per layer material
+        mm = getattr(w, "Material", None)
+        if mm is not None and Draft.getType(mm) == "MultiMaterial" and sum(mm.Thicknesses or [0]) > 0:
+            tot = float(sum(mm.Thicknesses))
+            for m, t in zip(mm.Materials, mm.Thicknesses):
+                nm = m.Label if m is not None else "layer"
+                layered[nm] = layered.get(nm, 0.0) + w.Shape.Volume * t / tot
+    for nm, v in sorted(layered.items()):
+        rows.append(["Wall layer - %s" % nm, "%.3f" % (v / 1e9), "m3", "wall_layers build-up"])
     rooms = _all_rooms(d)
     lv_areas = _level_areas(d) if (rooms or walls) else {}
     floor = sum(c for a in lv_areas.values() for _n, c in a["rooms"])
@@ -1666,6 +1686,14 @@ def takeoff(brick="190x90x90mm", mortar="10mm", dado="2.1m", csv_path=None):
         rows.append(["Railings", "%d" % len(rails), "runs", ", ".join(o.Label for o in rails)[:60]])
     if not rows:
         _fail("nothing to measure", "build walls, slabs, columns or rooms first")
+    return rows, conc, walls, rooms
+
+
+@tool("takeoff", "Quantity takeoff / BOQ: concrete of slabs, columns, beams, stairs; wall volume, area and brick/"
+      "block count; plaster and paint area; flooring and tile area; door/window counts; writes a CSV + spreadsheet")
+def takeoff(brick="190x90x90mm", mortar="10mm", dado="2.1m", csv_path=None):
+    d = _doc()
+    rows, conc, walls, rooms = takeoff_rows(d, brick, mortar, dado)
     headers = ["Item", "Quantity", "Unit", "Note"]
     path = csv_path or os.path.join(os.path.dirname(d.FileName) if d.FileName else tempfile.gettempdir(),
                                     "%s_takeoff.csv" % d.Name)

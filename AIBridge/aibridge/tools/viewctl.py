@@ -5,7 +5,7 @@ from ..registry import ToolFailed, tool
 from .observe import _frame, _resolve
 
 VIEWS = {"top": "viewTop", "front": "viewFront", "rear": "viewRear", "left": "viewLeft", "right": "viewRight",
-         "iso": "viewIsometric", "bottom": "viewBottom"}
+         "iso": "viewIsometric", "bottom": "viewBottom", "dimetric": "viewDimetric", "trimetric": "viewTrimetric"}
 
 
 def check_view(view):
@@ -33,7 +33,7 @@ def zoom_camera(cam, z):
 
 @tool("focus", "Point the USER'S view at something and zoom so it fills the screen: target = labels (a part, a "
       "sheet group, a component), view = top (face-on for drawings and circuits), front, rear, left, right, bottom, "
-      "iso; zoom = extra factor (2 = twice as close). For an area or a point use focus_area", mutates=False)
+      "iso, dimetric, trimetric; zoom = extra factor (2 = twice as close). For an area or a point use focus_area", mutates=False)
 def focus(target, view="top", zoom=1.0):
     view = check_view(view)
     z = float(zoom)

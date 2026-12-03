@@ -27,13 +27,26 @@ SIZES = {
     "stove": (760, 650, 900), "toilet": (380, 700, 780), "vanity": (800, 500, 850), "shower": (900, 900, 2000),
     "bathtub": (1700, 750, 550), "washer": (600, 600, 850), "rug": (2000, 1400, 12), "plant": (450, 450, 1200),
     "floor_lamp": (400, 400, 1600), "side_table": (500, 500, 550),
+    # Indian interiors (interior_item); sizes are typical catalogue sizes, all overridable
+    "pooja_unit": (900, 450, 1800), "ceiling_fan": (1200, 1200, 450), "ac_indoor": (1000, 250, 320),
+    "ac_outdoor": (850, 320, 600), "curtains": (1800, 150, 2400), "blinds": (1200, 80, 1500),
+    "indian_wc": (440, 580, 60), "shoe_rack": (900, 350, 1000), "crockery_unit": (1200, 450, 2000),
+    "dressing_table": (900, 450, 750), "loft": (1800, 600, 450), "swing": (1200, 600, 3000),
+    "wall_panelling": (2400, 30, 2400), "kitchen_run": (2400, 600, 850),
 }
+# bottom of wall/ceiling-mounted pieces above the floor when no elevation is given (mm)
+MOUNT = {"ac_indoor": 2200.0, "loft": 2100.0, "blinds": 900.0}
 BEDS = {"single": 990, "double": 1370, "queen": 1520, "king": 1930}
 FACING = {"south": 0, "-y": 0, "east": 90, "+x": 90, "north": 180, "+y": 180, "west": -90, "-x": -90}
 ALIASES = {"couch": "sofa", "table": "dining_table", "sink": "vanity", "basin": "vanity", "tub": "bathtub",
            "wc": "toilet", "range": "stove", "cooker": "stove", "refrigerator": "fridge", "closet": "wardrobe",
            "counter": "kitchen_counter", "island": "kitchen_island", "lamp": "floor_lamp", "tv": "tv_unit",
-           "bed_side_table": "nightstand", "dining_chair": "chair", "cupboard": "wardrobe"}
+           "bed_side_table": "nightstand", "dining_chair": "chair", "cupboard": "wardrobe",
+           "mandir": "pooja_unit", "pooja": "pooja_unit", "fan": "ceiling_fan", "ac": "ac_indoor",
+           "split_ac": "ac_indoor", "outdoor_unit": "ac_outdoor", "curtain": "curtains", "blind": "blinds",
+           "squat_toilet": "indian_wc", "indian_toilet": "indian_wc", "jhula": "swing", "panelling": "wall_panelling",
+           "paneling": "wall_panelling", "wall_paneling": "wall_panelling", "dresser": "dressing_table",
+           "crockery": "crockery_unit", "shoe_cabinet": "shoe_rack"}
 
 
 # ------------------------------------------------------------------ parts kit
@@ -491,9 +504,254 @@ def build(kind, w, d, h, opts):
             Part.makeCone(w / 2 - 3, w * 0.33 - 3, 380, Vector(0, 0, h - 380))), "shade")
         k.add("Shade fitter", Part.makeCylinder(30, 10, Vector(0, 0, h - 200)), "steel", hw=True,
               spec="Lamp shade fitter E27")
+    elif kind in INDIAN:
+        INDIAN[kind](k, w, d, h, opts)
     else:
         raise ToolFailed("unknown furniture %r" % kind, "one of " + ", ".join(sorted(SIZES)))
     return k
+
+
+def _pooja(k, w, d, h, opts):
+    W, D = w / 2.0, d / 2.0
+    bh = min(750.0, h * 0.4)
+    _carcass(k, "Base", -W, -D, 0, w, d, bh, role="wood", drawers=(bh / 3.0,), doors=2)
+    sh = h - bh - 250
+    k.box("Shrine back", -W, D - T, bh, w, T, sh, "wood")
+    k.box("Shrine side left", -W, -D + 60, bh, T, d - 60, sh, "wood")
+    k.box("Shrine side right", W - T, -D + 60, bh, T, d - 60, sh, "wood")
+    k.box("Altar step", -W + T, -D + 80, bh, w - 2 * T, d - 100, 80, "accent")
+    n = max(3, int((w - 2 * T) / 120))
+    for i in range(1, n):
+        k.box("Jaali bar", -W + T + i * (w - 2 * T) / n - 6, D - T - 12, bh + 80, 12, 12, sh - 80, "mustard")
+    for j in range(1, max(3, int(sh / 150))):
+        k.box("Jaali bar", -W + T, D - T - 12, bh + 80 + j * 150, w - 2 * T, 12, 12, "mustard")
+    k.box("Canopy", -W - 30, -D, h - 250, w + 60, d, 120, "wood", 6)
+    k.add("Shikhara", Part.makeCone(min(w, d) * 0.35, 20, 130, Vector(0, 0, h - 130)), "mustard")
+    for x in (-W + 120, W - 120):
+        k.add("Bell", Part.makeCone(40, 12, 70, Vector(x, -D + 120, h - 250 - 110)), "metal")
+        k.cyl("Bell chain", x, -D + 120, h - 250 - 40, 3, 40, "metal")
+    k.screw(Vector(-W + 60, D, bh + sh / 2), Vector(0, 1, 0), 60, 6, "Wall fixing screw")
+    k.screw(Vector(W - 60, D, bh + sh / 2), Vector(0, 1, 0), 60, 6, "Wall fixing screw")
+
+
+def _fan(k, w, d, h, opts):
+    r = w / 2.0
+    k.cyl("Ceiling canopy", 0, 0, h - 60, 50, 60, "white")
+    k.cyl("Downrod", 0, 0, 160, 12, h - 220, "white")
+    k.cyl("Motor housing", 0, 0, 60, 110, 100, "white")
+    k.cyl("Bottom cap", 0, 0, 20, 70, 40, "white")
+    for i in range(3):
+        b = Part.makeBox(r - 100, 110, 8, Vector(100, -55, 120))
+        b.rotate(Vector(0, 0, 0), Vector(0, 0, 1), i * 120.0)
+        k.add("Blade", b, "white")
+        br = Part.makeBox(90, 40, 6, Vector(90, -20, 128))
+        br.rotate(Vector(0, 0, 0), Vector(0, 0, 1), i * 120.0)
+        k.add("Blade bracket", br, "steel", hw=True, spec="Fan blade bracket")
+    k.add("Ceiling hook", Part.makeCylinder(6, 60, Vector(0, 0, h)), "steel", hw=True, spec="Fan hook rod 12 mm")
+
+
+def _ac_in(k, w, d, h, opts):
+    W, D = w / 2.0, d / 2.0
+    k.box("Body", -W, -D, 0, w, d, h, "white", 20)
+    k.box("Air outlet", -W + 60, -D - 2, 30, w - 120, 4, 50, "black")
+    k.box("Louvre", -W + 70, -D - 30, 40, w - 140, 30, 10, "white")
+    k.box("Display", W - 200, -D - 3, h - 120, 80, 3, 25, "black")
+    k.add("Mounting plate", Part.makeBox(w - 200, 4, h - 80, Vector(-W + 100, D, 40)), "steel", hw=True,
+          spec="AC mounting plate")
+    for x in (-W + 150, W - 150):
+        k.screw(Vector(x, D + 4, h / 2.0), Vector(0, 1, 0), 50, 6, "Wall anchor screw")
+    k.cyl("Refrigerant pipe stub", -W + 80, D, 60, 9, 150, "metal", axis=Vector(0, 1, 0))
+
+
+def _ac_out(k, w, d, h, opts):
+    W, D = w / 2.0, d / 2.0
+    k.box("Body", -W, -D, 0, w, d, h, "white", 8)
+    k.add("Fan grille", Part.makeCylinder(min(w * 0.3, h * 0.42), 10, Vector(-W + w * 0.38, -D, h / 2.0),
+                                          Vector(0, -1, 0)), "black")
+    k.box("Side cover", W - 160, -D - 5, 60, 140, 5, h - 120, "white")
+    for x in (-W + 60, W - 100):
+        k.add("Wall bracket", Part.makeBox(40, d + 200, 40, Vector(x, -D, -40)), "steel", hw=True,
+              spec="AC outdoor unit bracket")
+        k.add("Anti-vibration pad", Part.makeBox(60, 60, 10, Vector(x - 10, -D + 60, -10)), "black", hw=True,
+              spec="Rubber pad 60x60")
+
+
+def _curtains(k, w, d, h, opts):
+    W, D = w / 2.0, d / 2.0
+    k.cyl("Curtain rod", -W - 50, D - 40, h - 40, 14, w + 100, "metal", axis=Vector(1, 0, 0))
+    for x in (-W - 60, W + 60):
+        k.add("Finial", Part.makeSphere(30, Vector(x, D - 40, h - 40)), "metal")
+        k.add("Rod bracket", Part.makeBox(20, 60, 40, Vector(x - 10, D - 60, h - 60)), "steel", hw=True,
+              spec="Curtain rod bracket")
+    pw = w * 0.55
+    for side in (-1, 1):
+        x0 = -W if side < 0 else W - pw
+        n = max(4, int(pw / 110))
+        for i in range(n):
+            k.box("Curtain pleat", x0 + i * pw / n, -D + (10 if i % 2 else 50), 20, pw / n + 2, 40, h - 90, "fabric")
+
+
+def _blinds(k, w, d, h, opts):
+    W, D = w / 2.0, d / 2.0
+    k.box("Roller head", -W, -D, h - 70, w, d, 70, "white", 10)
+    k.box("Blind sheet", -W + 15, -D + 20, 40, w - 30, 3, h - 110, "fabric")
+    k.box("Bottom bar", -W + 15, -D + 15, 20, w - 30, 15, 25, "metal")
+    for x in (-W + 30, W - 50):
+        k.add("Blind bracket", Part.makeBox(20, d, 70, Vector(x, -D, h - 70)), "steel", hw=True, spec="Blind bracket")
+
+
+def _indian_wc(k, w, d, h, opts):
+    W, D = w / 2.0, d / 2.0
+    pan = Part.makeBox(w, d, h, Vector(-W, -D, 0))
+    bowl = Part.makeSphere(1.0).transformGeometry(_scale(W * 0.6, D * 0.55, h * 1.6))
+    bowl.translate(Vector(0, D * 0.15, h))
+    k.add("Pan", pan.cut(bowl), "ceramic")
+    for x in (-W * 0.55, W * 0.55):
+        k.box("Footrest", x - 50, -D + 30, h, 100, 230, 15, "ceramic", 5)
+    k.add("Trap outlet", Part.makeCylinder(50, 40, Vector(0, D - 80, -40)), "steel", hw=True, spec="P-trap 100 mm")
+
+
+def _shoe_rack(k, w, d, h, opts):
+    W, D = w / 2.0, d / 2.0
+    _carcass(k, "Shoe rack", -W, -D, 80, w, d, h - 80, doors=max(1, int(round(w / 450.0))), shelves=3, role="wood")
+    k.box("Plinth", -W + 20, -D + 40, 0, w - 40, d - 60, 80, "black")
+
+
+def _crockery(k, w, d, h, opts):
+    W, D = w / 2.0, d / 2.0
+    bh = 850.0
+    _carcass(k, "Base", -W, -D, 80, w, d, bh - 80, doors=2, drawers=(160,), role="wood")
+    k.box("Plinth", -W + 20, -D + 40, 0, w - 40, d - 60, 80, "black")
+    k.box("Counter top", -W, -D, bh, w, d, 25, "wood", 3)
+    uz, ud = bh + 400, min(350.0, d)
+    _carcass(k, "Display", -W, D - ud, uz, w, ud, h - uz, shelves=2, role="wood")
+    for i in range(2):
+        k.add("Glass shutter", Part.makeBox(w / 2.0 - 6, 6, h - uz - 6, Vector(-W + 3 + i * w / 2.0, D - ud - 8,
+                                                                               uz + 3)), "glass", glass=True)
+
+
+def _dresser(k, w, d, h, opts):
+    W, D = w / 2.0, d / 2.0
+    _carcass(k, "Drawer unit", W - 450, -D, 60, 450, d, h - 85, drawers=((h - 85) / 3.0,) * 3, role="wood")
+    k.box("Top", -W, -D, h - 25, w, d, 25, "wood", 3)
+    k.box("Leg", -W + 20, -D + 20, 0, 40, 40, h - 25, "wood")
+    k.box("Leg", -W + 20, D - 60, 0, 40, 40, h - 25, "wood")
+    k.box("Mirror", -W + 80, D - 25, h + 50, w - 160, 20, 900, "mirror", 10)
+    for x in (-W + 120, W - 120):
+        k.screw(Vector(x, D - 5, h + 500), Vector(0, 1, 0), 40, 5, "Mirror screw")
+    k.cyl("Stool seat", -W + 260, -D - 300, 420, 180, 50, "fabric")
+    k.cyl("Stool column", -W + 260, -D - 300, 0, 30, 420, "metal")
+
+
+def _loft(k, w, d, h, opts):
+    W, D = w / 2.0, d / 2.0
+    _carcass(k, "Loft", -W, -D, 0, w, d, h, doors=max(2, int(round(w / 450.0))), role="cabinet")
+    for x in (-W + 100, W - 100):
+        k.screw(Vector(x, D, h / 2.0), Vector(0, 1, 0), 75, 6, "Wall fixing screw")
+
+
+def _swing(k, w, d, h, opts):
+    W, D = w / 2.0, d / 2.0
+    seat = 450.0
+    k.box("Swing seat", -W, -D, seat, w, d, 50, "wood", 6)
+    k.box("Back rail", -W, D - 40, seat + 50, w, 40, 300, "wood", 6)
+    for x in (-W + 60, W - 60):
+        for y in (-D + 60, D - 60):
+            k.cyl("Chain", x, y, seat + 50, 6, h - seat - 50, "metal")
+            k.add("Ceiling hook", Part.makeCylinder(8, 80, Vector(x, y, h)), "steel", hw=True, spec="Swing hook M16")
+            k.add("Shackle", Part.makeBox(30, 20, 40, Vector(x - 15, y - 10, seat + 50)), "steel", hw=True,
+                  spec="Shackle 10 mm")
+
+
+def _panelling(k, w, d, h, opts):
+    W, D = w / 2.0, d / 2.0
+    k.box("Backing ply", -W, D - 12, 0, w, 12, h, "board")
+    n = max(1, int(w / 160.0))
+    sw = w / n
+    for i in range(n):
+        k.box("Panel strip", -W + i * sw + 5, -D, 0, sw - 10, d - 12, h, "wood")
+    k.screw(Vector(-W + 50, -D, h / 2.0), Vector(0, 1, 0), 40, 4, "Panel pin")
+
+
+def _kitchen_run(k, w, d, h, opts):
+    """A modular kitchen counter run: tall unit, base units, worktop, sink, hob, chimney, wall units, loft, garage."""
+    W, D = w / 2.0, d / 2.0
+    top = 40.0
+
+    def on(key):
+        return str(opts.get(key) or "0").strip().lower() in ("1", "true", "yes", "on")
+    ceil = float(opts.get("ceiling") or (h + 1900.0))
+    tall = str(opts.get("tall") or "").strip().lower()
+    x0, x1 = -W, W
+    if tall in ("left", "right") and w >= 1500:
+        tx = -W if tall == "left" else W - 600.0
+        _carcass(k, "Tall unit", tx, -D, 100, 600.0, d, 2100.0 - 100, doors=1, shelves=4)
+        k.box("Tall unit plinth", tx + 10, -D + 60, 0, 580.0, d - 70, 100, "black")
+        if tall == "left":
+            x0 += 600.0
+        else:
+            x1 -= 600.0
+    run = x1 - x0
+    k.box("Plinth", x0 + 10, -D + 60, 0, run - 20, d - 70, 100, "black")
+    mods = max(1, int(round(run / 600.0)))
+    mw = run / mods
+    hob, sink = on("stove"), on("sink")
+    hi = min(mods - 1, int(mods * 0.7)) if hob else -1
+    si = int(mods * 0.2) if sink else -1
+    if sink and si == hi:
+        si = hi - 1 if hi > 0 else -1
+    ch = h - 100 - top
+    for i in range(mods):
+        bx = x0 + i * mw
+        drawers = (150.0, 250.0, ch - 400.0) if i == hi and ch > 500 else ()
+        _carcass(k, "Base unit %d" % (i + 1), bx, -D, 100, mw, d, ch, doors=0 if drawers else (2 if mw > 700 else 1),
+                 drawers=drawers, shelves=0 if drawers else 1, top=False)
+    k.box("Worktop", x0, -D - 20, h - top, run, d + 20, top, "counter", 3)
+    if si >= 0:
+        sx = x0 + (si + 0.5) * mw
+        k.cut(Part.makeBox(520, 400, top + 2, Vector(sx - 260, -D + 70, h - top - 1)))
+        k.add("Sink bowl", Part.makeBox(500, 380, 200, Vector(sx - 250, -D + 80, h - 200)).cut(
+            Part.makeBox(480, 360, 190, Vector(sx - 240, -D + 90, h - 190))), "metal")
+        k.add("Sink waste", Part.makeCylinder(30, 40, Vector(sx, -D + 270, h - 240)), "steel", hw=True,
+              spec="Sink waste 90 mm")
+        k.cyl("Tap body", sx, D - 90, h, 25, 300, "metal")
+    hx = x0 + (hi + 0.5) * mw if hi >= 0 else None
+    if hx is not None:
+        k.box("Hob glass", hx - 300, -D + 60, h, 600, 520, 6, "black")
+        for dx, dy, r in ((-150, -110, 85), (150, -110, 70), (-150, 130, 70), (150, 130, 95)):
+            k.cyl("Burner ring", hx + dx, dy, h + 6, r, 2, "burner")
+        if on("chimney"):
+            k.box("Chimney hood", hx - 450, D - 500, h + 700, 900, 500, 120, "metal", 6)
+            k.box("Chimney duct", hx - 150, D - 300, h + 820, 300, 250, max(100.0, ceil - h - 820), "metal")
+    utop = h + 600.0
+    if on("uppers"):
+        zones = [(x0, x1)]
+        if hx is not None and on("chimney"):
+            zones = [(x0, hx - 450), (hx + 450, x1)]
+        n = 0
+        for a, b in zones:
+            if b - a < 300:
+                continue
+            un = max(1, int(round((b - a) / 600.0)))
+            for i in range(un):
+                n += 1
+                _carcass(k, "Wall unit %d" % n, a + i * (b - a) / un, D - 350, utop, (b - a) / un, 350, 700,
+                         doors=1 if (b - a) / un < 700 else 2, shelves=1)
+        utop += 700.0
+    if on("loft"):
+        lz = max(2100.0, utop)
+        lh = min(900.0, ceil - lz)
+        if lh >= 250:
+            _carcass(k, "Loft", -W, D - 350, lz, w, 350, lh, doors=max(2, int(round(w / 450.0))))
+    if on("garage") and run >= 1800:
+        gx = x1 - 600.0 if tall != "right" else x0
+        _carcass(k, "Appliance garage", gx, D - 380, h, 600.0, 380, 450, doors=1, shelves=0)
+
+
+INDIAN = {"pooja_unit": _pooja, "ceiling_fan": _fan, "ac_indoor": _ac_in, "ac_outdoor": _ac_out,
+          "curtains": _curtains, "blinds": _blinds, "indian_wc": _indian_wc, "shoe_rack": _shoe_rack,
+          "crockery_unit": _crockery, "dressing_table": _dresser, "loft": _loft, "swing": _swing,
+          "wall_panelling": _panelling, "kitchen_run": _kitchen_run}
 
 
 # ------------------------------------------------------------------ colours / materials
@@ -573,9 +831,11 @@ def furniture(kind, at=None, facing=None, room=None, against=None, along=None, w
     h = units.length(height) if height is not None else h
     if min(w, dp, h) <= 0:
         raise ToolFailed("width, depth and height must be above 0")
-    rname, rpts, rz = None, None, 0.0
+    rname, rpts, rz, _rh = None, None, 0.0, None
     if room is not None:
         rname, (rpts, rz, _rh) = finish._room(d, room)
+    if kind == "swing" and height is None:
+        h = _rh or h
     if against is not None:
         side = str(against).strip().lower()
         if side not in finish.SIDES or rpts is None:
@@ -603,6 +863,10 @@ def furniture(kind, at=None, facing=None, room=None, against=None, along=None, w
     z = units.length(elevation) if elevation is not None else (rz or 0.0) + (15.0 if _has_floor(d, rname) else 0.0)
     if kind == "upper_cabinets" and elevation is None:
         z += 1450.0
+    if elevation is None and kind in MOUNT:
+        z += MOUNT[kind]
+    if elevation is None and kind == "ceiling_fan":
+        z += (_rh or units.length(units.default("3000mm", "10ft"))) - h
     rot = _rot(facing)
     opts = {"seats": seats, "sink": sink if sink is not None else ("1" if kind == "kitchen_counter" else "0"),
             "stove": stove if stove is not None else ("1" if kind == "kitchen_counter" and w >= 1800 else "0"),

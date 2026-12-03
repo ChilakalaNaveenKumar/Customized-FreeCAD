@@ -36,10 +36,40 @@ def _blender():
     raise ToolFailed("Blender is not installed", "install it: brew install --cask blender")
 
 
+_ELEC = ((r"\b(fr-?4|solder ?mask|pcb|board outline)\b", "soldermask"), (r"\b(trace|pour)\b", "soldermask"),
+         (r"\b(enig|copper pads?|pads?)\b", "pad"), (r"\b(hasl|vias?|pins?|pin header|leads?)\b", "tin"),
+         (r"\bsilk ?screen\b|\bsilk\b", "silk"), (r"\b(epoxy|qfn|soic|tssop|lqfp|bga|sot-?\d*|ic|chip)\b", "epoxy"),
+         (r"\b(capacitor|ceramic|mlcc)\b", "ceramic"))
+
+
+def _elec_hint(txt, rgb, bb):
+    """Electronics look from names (pcb tool labels, KiCad imports) and, for thin parts, from colour."""
+    for pat, h in _ELEC:
+        if re.search(pat, txt):
+            return h
+    small = bb is not None and max(bb.XLength, bb.YLength, bb.ZLength) < 100
+    if small and re.match(r"^[a-z]{1,3}\d+\b", txt.strip().split("  ")[-1].strip()):      # footprint bodies: R1, C3, U2 ...
+        if max(rgb) < 0.25:
+            return "epoxy"
+        if rgb[0] > rgb[2] + 0.15:
+            return "ceramic"
+    r, g, b = rgb[:3]
+    if bb is not None and bb.ZLength < 3.5 and max(bb.XLength, bb.YLength) < 600:
+        if g > 0.25 and g > 1.5 * r and g > 1.2 * b:
+            return "soldermask"
+        if r > 0.7 and 0.45 < g < 0.75 and b < 0.35:
+            return "pad"
+    return None
+
+
 def _hint(o, rgb, transparency):
     txt = " ".join(str(getattr(o, p, "")) for p in ("AIMaterial", "AIPart", "Label")).lower()
     if transparency >= 50:
         return "glass"
+    sh = getattr(o, "Shape", None)
+    eh = _elec_hint(txt, rgb, sh.BoundBox if sh is not None and not sh.isNull() else None)
+    if eh:
+        return eh
     for k, v in HINTS:
         if k in txt:
             return v
@@ -50,11 +80,68 @@ def _hint(o, rgb, transparency):
     return "matte"
 
 
-def _mesh_objects(d, skip_covers):
-    """(name, vertices, triangles, colour, hint) per colour group of every visible solid object."""
+_DRAFT_2D = ("Wire", "Rectangle", "Circle", "Ellipse", "Polygon", "BSpline", "BezCurve", "Point", "Text", "DraftText",
+             "Dimension", "LinearDimension", "AngularDimension", "Label", "ShapeString", "Hatch", "Arc", "Fillet")
+_DRAWING_GROUP = re.compile(r"sheet|drawing|floor ?plan|annotation|ceiling plan|elevation|title block|blocks", re.I)
+LAST_EXPORT = {}
+
+
+def _is_drawing(o, sh):
+    """2D drawing content (sheets, plan symbols, texts, dimensions) that belongs to the drawings, not the scene."""
+    import Draft
+    if sh.Solids:
+        return False
+    if Draft.getType(o) in _DRAFT_2D or o.isDerivedFrom("Part::Part2DObject"):
+        return True
+    seen, stack = set(), list(o.InList)
+    while stack:
+        g = stack.pop()
+        if g.Name in seen:
+            continue
+        seen.add(g.Name)
+        if g.isDerivedFrom("App::DocumentObjectGroup") and (_DRAWING_GROUP.search(g.Label) or
+                                                             _DRAWING_GROUP.search(g.Name)):
+            return True
+        stack += [x for x in g.InList if x.isDerivedFrom("App::DocumentObjectGroup")]
+    return False
+
+
+def _pieces(sh):
+    """Each solid of a compound on its own (plus loose faces), so tiny pads/legs keep their own mesh."""
+    if len(sh.Solids) <= 1:
+        return [sh]
+    out = list(sh.Solids)
+    inside = set()
+    for so in out:
+        for f in so.Faces:
+            inside.add(f.hashCode())
+    loose = [f for f in sh.Faces if f.hashCode() not in inside]
+    if loose:
+        out.append(Part_compound(loose))
+    return out
+
+
+def Part_compound(faces):
     import Part
-    out = []
+    return Part.makeCompound(faces)
+
+
+def _tol(piece, floor):
+    dia = piece.BoundBox.DiagonalLength
+    edges = [e.Length for e in piece.Edges[:400] if e.Length > 1e-7]
+    small = min(edges) if edges else dia
+    return max(floor, min(dia / 300.0, 25.0, max(small / 3.0, dia / 3000.0)))
+
+
+def _mesh_objects(d, skip_covers):
+    """(name, vertices, triangles, colour, hint) per solid and colour of every visible object."""
+    import Part
+    import Draft as _D
     from .. import view3d
+    skipped, cands = {}, []
+
+    def skip(why):
+        skipped[why] = skipped.get(why, 0) + 1
     for o in d.Objects:
         vo = getattr(o, "ViewObject", None)
         sh = getattr(o, "Shape", None)
@@ -68,55 +155,130 @@ def _mesh_objects(d, skip_covers):
             continue
         if o.TypeId in ("App::Part", "App::Plane", "App::Line", "App::Origin", "App::DocumentObjectGroup"):
             continue
-        import Draft as _D
         if _D.getType(o) in ("BuildingPart", "Building", "Site", "Floor", "Space", "SectionPlane"):
             continue  # containers carry a copy of everything inside them (for IFC): rendering it doubles the house
         if skip_covers and view3d.covers(o):
+            skip("roof/ceiling off")
             continue
-        if not sh.Solids and sh.BoundBox.ZLength < 1.0:
-            continue  # flat 2D drawing content (sheets, plan symbols, text) belongs to the drawings, not the scene
-        if "AIHardware" in o.PropertiesList and o.AIHardware and sh.BoundBox.DiagonalLength < 3:
-            continue  # sub-millimetre bond pads etc. add nothing to a picture
+        if _is_drawing(o, sh):
+            skip("2D drawing content")
+            continue
         par = o.getParentGeoFeatureGroup() if hasattr(o, "getParentGeoFeatureGroup") else None
-        pl = par.Placement if par is not None and par.TypeId == "App::Part" else FreeCAD.Placement()
         if par is not None and par.TypeId == "App::Part" and par.ViewObject is not None and not par.ViewObject.Visibility:
             continue
+        cands.append((o, vo, sh, par))
+    scene = FreeCAD.BoundBox()
+    for o, _vo, sh, _p in cands:
+        scene.add(sh.BoundBox)
+    sdia = scene.DiagonalLength if scene.isValid() else 0.0
+    floor = 0.005 if sdia < STUDIO_MAX * 1.7 else 0.05
+    out = []
+    nparts = nfaces = nobj = 0
+    for o, vo, sh, par in cands:
+        if "AIHardware" in o.PropertiesList and o.AIHardware and sh.BoundBox.DiagonalLength < 0.002 * sdia:
+            skip("hardware under 0.2% of the scene")
+            continue  # bond pads etc. on a whole house add nothing to a picture
+        pl = par.Placement if par is not None and par.TypeId == "App::Part" else FreeCAD.Placement()
         own = tuple(o.AIColor)[:3] if "AIColor" in o.PropertiesList else (0.8, 0.8, 0.8)
         base = tuple(getattr(vo, "ShapeColor", own))
         dc = list(getattr(vo, "DiffuseColor", []) or [])
-        cols = dc if len(dc) == len(sh.Faces) else [base] * len(sh.Faces)
+        paint, phint = _face_paint(o, len(sh.Faces))
+        cols = dc if len(dc) == len(sh.Faces) else (paint or [base] * len(sh.Faces))
+        if re.match(r"^(trace|pour)\b", o.Label.lower()):
+            mask = _board_mask(o)
+            if mask:
+                cols = [tuple(min(1.0, c * 1.25 + 0.03) for c in mask)] * len(sh.Faces)
         tr = getattr(vo, "Transparency", 0) or 0
         bbk = sh.BoundBox
         fp = (round(bbk.XMin, 3), round(bbk.YMin, 3), round(bbk.ZMin, 3), round(bbk.XMax, 3), round(bbk.YMax, 3),
               round(bbk.ZMax, 3), str(sh.Placement), str(pl), tuple(tuple(c[:3]) for c in cols[:64]), tr,
-              getattr(o, "AITexture", ""))
+              getattr(o, "AITexture", ""), getattr(o, "AIRenderMaterial", ""), floor, len(sh.Faces))
         hit = _MESH.get((d.Name, o.Name))
         if hit is not None and hit[0] == fp:
             out += hit[1]
+            nparts += hit[2]
+            nfaces += len(sh.Faces)
+            nobj += 1
             continue
         mine = []
-        groups = {}
-        for f, c in zip(sh.Faces, cols):
-            key = tuple(round(x, 3) for x in c[:3])
-            groups.setdefault(key, []).append(f)
-        dia = sh.BoundBox.DiagonalLength
-        tol = max(0.05, min(dia / 300.0, 25.0))
-        for c, faces in groups.items():
-            comp = Part.makeCompound(faces)
-            comp.Placement = pl   # the faces already carry the object's own placement; add only the parent's
-            try:
-                v, t = comp.tessellate(tol)
-            except Exception:
-                continue
-            if not t:
-                continue
-            mine.append((o.Name, v, t, c, ("tx" + o.Name) if getattr(o, "AITexture", "") else _hint(o, c, tr)))
-        _MESH[(d.Name, o.Name)] = (fp, mine)
+        fcol = {f.hashCode(): c for f, c in zip(sh.Faces, cols)}
+        pieces = _pieces(sh)
+        for piece in pieces:
+            groups = {}
+            for f in piece.Faces:
+                c = fcol.get(f.hashCode(), cols[0] if cols else base)
+                groups.setdefault(tuple(round(x, 3) for x in c[:3]), []).append(f)
+            tol = _tol(piece, floor)
+            for c, faces in groups.items():
+                comp = Part.makeCompound(faces)
+                comp.Placement = pl   # the faces already carry the object's own placement; add only the parent's
+                try:
+                    v, t = comp.tessellate(tol)
+                except Exception:
+                    continue
+                if not t:
+                    continue
+                if getattr(o, "AITexture", ""):
+                    hint = "tx" + o.Name
+                elif getattr(o, "AIRenderMaterial", ""):
+                    hint = "rm" + o.Name
+                else:
+                    hint = phint.get(c) or _hint(o, c, tr)
+                mine.append((o.Name, v, t, c, hint))
+        _MESH[(d.Name, o.Name)] = (fp, mine, len(pieces))
         out += mine
+        nparts += len(pieces)
+        nfaces += len(sh.Faces)
+        nobj += 1
+    LAST_EXPORT.clear()
+    LAST_EXPORT.update({"objects": nobj, "parts": nparts, "faces": nfaces, "meshes": len(out),
+                        "skipped": skipped})
     return out
 
 
+def fidelity(imported=None):
+    """'exported N of M parts; skipped K (reasons)' for the last export (+ what Blender imported)."""
+    e = LAST_EXPORT
+    if not e:
+        return ""
+    k = sum(e["skipped"].values())
+    txt = "exported %d of %d parts (%d solids/shells, %d faces) as %d meshes" % (
+        e["objects"], e["objects"] + k, e["parts"], e["faces"], e["meshes"])
+    if k:
+        txt += "; skipped %d (%s)" % (k, ", ".join("%d %s" % (n, w) for w, n in sorted(e["skipped"].items())))
+    if imported is not None:
+        txt += "; Blender imported %d of %d meshes" % (imported, e["meshes"])
+    return txt
+
+
 _MESH = {}  # (doc, object) -> (fingerprint, meshes): a live update re-meshes only what changed
+
+
+def _board_mask(o):
+    for g in o.InList:
+        for x in getattr(g, "Group", []) or []:
+            if x.Label.lower().startswith("board outline"):
+                vo = getattr(x, "ViewObject", None)
+                if vo is not None:
+                    return tuple(vo.ShapeColor)[:3]
+                return tuple(x.AIColor)[:3] if "AIColor" in x.PropertiesList else (0.05, 0.4, 0.15)
+    return None
+
+
+def _face_paint(o, n):
+    """Per-face colours + {colour: hint} from AIFacePaint (entourage): {"palette": [[r,g,b,hint]], "faces": [i]}."""
+    raw = getattr(o, "AIFacePaint", "") if "AIFacePaint" in o.PropertiesList else ""
+    if not raw:
+        return None, {}
+    try:
+        fp = json.loads(raw)
+        pal = [tuple(round(float(x), 3) for x in c[:3]) for c in fp["palette"]]
+        cols = [pal[i] for i in fp["faces"]]
+    except (ValueError, KeyError, IndexError, TypeError):
+        return None, {}
+    if len(cols) != n:
+        return None, {}
+    return cols, {pal[i]: c[3] for i, c in enumerate(fp["palette"]) if len(c) > 3 and c[3]}
 
 
 def _used_inside(o):
@@ -306,7 +468,7 @@ def _sun(d, location=None, date=None, time_=None):
     return finish._meta(d, "AISun") if d is not None else None
 
 
-VIEWS = ("current", "iso", "front", "rear", "left", "right", "top", "inside", "dollhouse")
+VIEWS = ("current", "iso", "front", "rear", "left", "right", "top", "inside", "dollhouse", "camera")
 QUALITIES = ("draft", "final")
 
 
@@ -332,8 +494,8 @@ def _check_view(view):
     return v
 
 
-def _write_obj(meshes, path):
-    """OBJ in metres + MTL; material names carry the hint so the Blender side can make glass, metal..."""
+def _write_obj(meshes, path, k=1.0):
+    """OBJ in metres (x k for small scenes) + MTL; material names carry the hint so Blender can make glass, metal..."""
     mtl = path[:-4] + ".mtl"
     mats = {}
     with open(path, "w") as f:
@@ -344,7 +506,7 @@ def _write_obj(meshes, path):
             mats[mname] = c
             f.write("o %s_%d\nusemtl %s\n" % (name, i, mname))
             for p in v:
-                f.write("v %.5f %.5f %.5f\n" % (p.x / 1000.0, p.y / 1000.0, p.z / 1000.0))
+                f.write("v %.6f %.6f %.6f\n" % (p.x * k / 1000.0, p.y * k / 1000.0, p.z * k / 1000.0))
             for a, b, cc in t:
                 f.write("f %d %d %d\n" % (a + base, b + base, cc + base))
             base += len(v)
@@ -408,20 +570,29 @@ def bsdf(m):
     m.use_nodes = True
     return [n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"][0]
 ROUGH = {"matte": 0.75, "frame": 0.45, "fabric": 0.9, "wood": 0.55, "stone": 0.2, "tile": 0.25, "carbon": 0.35,
-         "rubber": 0.9, "plastic": 0.4, "metal": 0.25, "glass": 0.02, "mirror": 0.02}
+         "rubber": 0.9, "plastic": 0.4, "metal": 0.25, "glass": 0.02, "mirror": 0.02, "carpaint": 0.2,
+         "foliage": 0.7, "skin": 0.5, "soldermask": 0.28, "pad": 0.18, "tin": 0.22, "epoxy": 0.45, "silk": 0.75,
+         "ceramic": 0.35}
+ELEC = {"pad": ((1.0, 0.77, 0.36), 1.0), "tin": ((0.86, 0.86, 0.88), 1.0), "epoxy": ((0.03, 0.03, 0.035), 0.0),
+        "silk": ((0.95, 0.95, 0.92), 0.0)}
 def k2rgb(k):
     t = k / 100.0
     r = 255.0 if t <= 66 else 329.698727446 * ((t - 60) ** -0.1332047592)
     g = 99.4708025861 * math.log(t) - 161.1195681661 if t <= 66 else 288.1221695283 * ((t - 60) ** -0.0755148492)
     b = 255.0 if t >= 66 else (0.0 if t <= 19 else 138.5177312231 * math.log(t - 10) - 305.0447927307)
     return tuple(max(0.0, min(1.0, c / 255.0)) for c in (r, g, b))
-def style(m, textures):
+def style(m, textures, rmats=None):
     if m.get("ai_styled") or "__" not in m.name:
         return
     hint = m.name.split("__")[0]; b = bsdf(m)
     info = textures.get(hint)
     if info:
         hint = info["hint"]
+    rm = (rmats or {}).get(hint)
+    if rm:
+        apply_rmat(m, b, rm, info)
+        m["ai_styled"] = True
+        return
     def setv(k, v):
         if k in b.inputs: b.inputs[k].default_value = v
     setv("Roughness", ROUGH.get(hint, 0.6))
@@ -431,7 +602,14 @@ def style(m, textures):
         setv("Base Color", (0.85, 0.93, 0.96, 1))
     if hint == "emit":
         setv("Emission Color", b.inputs["Base Color"].default_value); setv("Emission Strength", 6.0)
-    if hint == "carbon": setv("Coat Weight", 0.6)
+    if hint in ("carbon", "carpaint"): setv("Coat Weight", 0.6 if hint == "carbon" else 1.0)
+    if hint == "foliage": setv("Sheen Weight", 0.4)
+    if hint in ELEC:
+        c, mt = ELEC[hint]; setv("Base Color", c + (1,)); setv("Metallic", mt)
+    if hint == "soldermask":
+        setv("Coat Weight", 0.9); setv("Coat Roughness", 0.06)
+    if hint == "ceramic":
+        setv("Coat Weight", 0.25)
     if info:
         try:
             nt = m.node_tree
@@ -445,6 +623,222 @@ def style(m, textures):
         except Exception as e:
             print("TEXTURE FAILED", info.get("path"), e)
     m["ai_styled"] = True
+def _pattern(nt, kind, scale):
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    if kind == "wood":
+        t = nt.nodes.new("ShaderNodeTexWave"); t.inputs["Scale"].default_value = scale
+        t.inputs["Distortion"].default_value = 6.0; t.inputs["Detail"].default_value = 3.0
+    elif kind == "marble":
+        t = nt.nodes.new("ShaderNodeTexWave"); t.inputs["Scale"].default_value = scale
+        t.inputs["Distortion"].default_value = 18.0; t.inputs["Detail"].default_value = 8.0
+    elif kind == "granite":
+        t = nt.nodes.new("ShaderNodeTexVoronoi"); t.inputs["Scale"].default_value = scale
+    else:
+        t = nt.nodes.new("ShaderNodeTexNoise"); t.inputs["Scale"].default_value = scale
+    nt.links.new(tc.outputs["Object"], t.inputs["Vector"])
+    return t.outputs[0]
+def apply_rmat(m, b, p, info=None):
+    nt = m.node_tree
+    def setv(k, v):
+        if k in b.inputs: b.inputs[k].default_value = v
+    c = p.get("color")
+    if c: setv("Base Color", (c[0], c[1], c[2], 1))
+    setv("Roughness", p.get("rough", 0.5)); setv("Metallic", p.get("metal", 0.0))
+    if p.get("trans"):
+        setv("Transmission Weight", p["trans"]); setv("IOR", p.get("ior", 1.45))
+    if p.get("spec") is not None: setv("Specular IOR Level", p["spec"])
+    if p.get("coat"): setv("Coat Weight", p["coat"])
+    if p.get("sheen"): setv("Sheen Weight", p["sheen"])
+    if p.get("aniso"): setv("Anisotropic", p["aniso"])
+    if p.get("emit"):
+        setv("Emission Color", tuple(c or (1, 1, 1)) + (1,)); setv("Emission Strength", p["emit"])
+    pat = p.get("pattern")
+    if pat and c and not info:
+        c2 = p.get("color2") or [x * 0.55 for x in c]
+        fac = _pattern(nt, pat, p.get("pattern_scale", 8.0))
+        ramp = nt.nodes.new("ShaderNodeValToRGB")
+        ramp.color_ramp.elements[0].color = (c2[0], c2[1], c2[2], 1); ramp.color_ramp.elements[1].color = (c[0], c[1], c[2], 1)
+        nt.links.new(fac, ramp.inputs["Fac"]); nt.links.new(ramp.outputs["Color"], b.inputs["Base Color"])
+    if p.get("bump"):
+        bm = nt.nodes.new("ShaderNodeBump"); bm.inputs["Strength"].default_value = min(1.0, p["bump"])
+        bm.inputs["Distance"].default_value = 0.002 + 0.01 * p["bump"]
+        nt.links.new(_pattern(nt, "noise", p.get("bump_scale", 60.0)), bm.inputs["Height"])
+        nt.links.new(bm.outputs["Normal"], b.inputs["Normal"])
+    m["ai_rmat"] = p.get("kind", "custom")
+def apply_style(kind):
+    # clay/white model, sketch (white + lines) or watercolour (pastel + soft lines) over every material
+    n = 0
+    for m in bpy.data.materials:
+        if not m.use_nodes: continue
+        bs = [x for x in m.node_tree.nodes if x.type == "BSDF_PRINCIPLED"]
+        if not bs: continue
+        b = bs[0]; glass = b.inputs["Transmission Weight"].default_value > 0.5
+        bc = b.inputs["Base Color"]
+        col = tuple(bc.default_value)[:3]
+        for l in list(bc.links): m.node_tree.links.remove(l)
+        if kind in ("clay", "sketch"):
+            bc.default_value = (0.85, 0.85, 0.83, 1)
+        else:
+            gray = sum(col) / 3.0
+            bc.default_value = tuple(0.55 + 0.45 * (0.5 * x + 0.5 * gray) for x in col) + (1,)
+        if not glass:
+            b.inputs["Roughness"].default_value = 0.85; b.inputs["Metallic"].default_value = 0.0
+            if "Emission Strength" in b.inputs and kind != "watercolour": b.inputs["Emission Strength"].default_value = 0.0
+        n += 1
+    if kind in ("sketch", "watercolour"):
+        sc = bpy.context.scene; sc.render.use_freestyle = True
+        fs = sc.view_layers[0].freestyle_settings
+        ls = fs.linesets[0] if len(fs.linesets) else fs.linesets.new("Lines")
+        if ls.linestyle is None: ls.linestyle = bpy.data.linestyles.new("Lines")
+        ls.linestyle.thickness = 1.3 if kind == "sketch" else 0.8
+        ls.linestyle.color = (0.05, 0.05, 0.05) if kind == "sketch" else (0.35, 0.33, 0.3)
+    return n
+def apply_env(sc, world, bg, sky, sun, so, E, ground):
+    # sky preset, HDRI, fog, rain and exposure from render_env (the doc's AIRenderEnv)
+    nt = world.node_tree; out = [x for x in nt.nodes if x.type == "OUTPUT_WORLD"][0]
+    kind = E.get("sky") or "clear"
+    def unsky():
+        for l in list(bg.inputs["Color"].links): nt.links.remove(l)
+    if E.get("hdri"):
+        unsky()
+        env = nt.nodes.new("ShaderNodeTexEnvironment"); env.image = bpy.data.images.load(E["hdri"], check_existing=True)
+        if E.get("rotation"):
+            tc = nt.nodes.new("ShaderNodeTexCoord"); mp = nt.nodes.new("ShaderNodeMapping")
+            mp.inputs["Rotation"].default_value = (0, 0, math.radians(E["rotation"]))
+            nt.links.new(tc.outputs["Generated"], mp.inputs["Vector"]); nt.links.new(mp.outputs["Vector"], env.inputs["Vector"])
+        nt.links.new(env.outputs["Color"], bg.inputs["Color"]); bg.inputs["Strength"].default_value = E.get("hdri_strength", 1.0)
+        sun.energy *= 0.3
+    elif kind == "overcast":
+        unsky(); bg.inputs["Color"].default_value = (0.72, 0.75, 0.8, 1); bg.inputs["Strength"].default_value = 1.1
+        sun.energy *= 0.12; sun.angle = math.radians(35)
+    elif kind == "cloudy":
+        mix = nt.nodes.new("ShaderNodeMix"); mix.data_type = "RGBA"; mix.inputs["Factor"].default_value = 0.55
+        src = bg.inputs["Color"].links[0].from_socket if bg.inputs["Color"].links else None
+        mix.inputs[6].default_value = (0.75, 0.85, 1.0, 1); mix.inputs[7].default_value = (0.8, 0.8, 0.82, 1)
+        if src is not None: nt.links.new(src, mix.inputs[6])
+        unsky(); nt.links.new(mix.outputs[2], bg.inputs["Color"]); bg.inputs["Strength"].default_value = 0.8
+        sun.energy *= 0.5; sun.angle = math.radians(12)
+    elif kind == "dusk":
+        so.rotation_euler = (math.radians(4 - 90.0), 0.0, so.rotation_euler[2])
+        sun.energy = 1.6; sun.color = (1.0, 0.55, 0.3); sun.angle = math.radians(4)
+        if sky is not None:
+            try: sky.sun_elevation = math.radians(3)
+            except Exception: pass
+        else:
+            bg.inputs["Color"].default_value = (0.9, 0.55, 0.4, 1)
+        bg.inputs["Strength"].default_value = 0.25
+    elif kind == "night":
+        unsky(); sun.energy = 0.0
+        bg.inputs["Color"].default_value = (0.012, 0.018, 0.045, 1); bg.inputs["Strength"].default_value = 1.0
+    fog = float(E.get("fog") or 0.0) + (0.15 if E.get("rain") else 0.0)
+    if fog > 0:
+        vs = nt.nodes.new("ShaderNodeVolumeScatter"); vs.inputs["Density"].default_value = 0.002 + 0.06 * min(fog, 1.0) ** 2
+        nt.links.new(vs.outputs[0], out.inputs["Volume"])
+    if E.get("rain"):
+        if kind == "clear":
+            unsky(); bg.inputs["Color"].default_value = (0.6, 0.63, 0.68, 1); bg.inputs["Strength"].default_value = 0.9
+            sun.energy *= 0.1; sun.angle = math.radians(35)
+        if ground is not None:
+            gb = bsdf(ground); gb.inputs["Roughness"].default_value = 0.06
+            c = gb.inputs["Base Color"].default_value; gb.inputs["Base Color"].default_value = (c[0] * 0.5, c[1] * 0.5, c[2] * 0.5, 1)
+    if E.get("exposure"):
+        sc.view_settings.exposure += float(E["exposure"])
+    st = E.get("style")
+    n = apply_style(st) if st in ("clay", "sketch", "watercolour") else 0
+    if st == "sketch":
+        unsky(); bg.inputs["Color"].default_value = (1, 1, 1, 1); bg.inputs["Strength"].default_value = 1.0
+    return "%s%s%s%s" % (kind, " fog" if fog > 0 else "", " rain" if E.get("rain") else "", (" style=%s(%d)" % (st, n)) if n else "")
+def set_camera(sc, co, cd, c, CS, w, h):
+    co.location = c["pos"]; co.rotation_mode = "QUATERNION"
+    if c.get("target"):
+        co.rotation_quaternion = (V(c["target"]) - V(c["pos"])).to_track_quat("-Z", "Y")
+    else:
+        co.rotation_quaternion = c["quat"]
+    cd.sensor_fit = "VERTICAL"
+    if c.get("pano"):
+        cd.type = "PANO"; cd.panorama_type = "EQUIRECTANGULAR"
+        co.rotation_quaternion = (V((1, 0, 0))).to_track_quat("-Z", "Y") if not c.get("target") else co.rotation_quaternion
+        return "panorama"
+    if not c.get("persp", True):
+        cd.type = "ORTHO"; cd.ortho_scale = c["ortho"]
+        return "ortho"
+    cd.angle_y = c.get("angle", math.radians(40))
+    if not CS:
+        return "perspective"
+    fh = 2 * math.atan(math.tan(cd.angle_y / 2) * max(w, h) / float(h))   # angle across the larger side
+    cd.sensor_fit = "AUTO"; cd.lens = (cd.sensor_width / 2.0) / math.tan(fh / 2.0)
+    if CS.get("lens"): cd.lens = CS["lens"]
+    done = ["lens %.0fmm" % cd.lens]
+    if CS.get("two_point"):
+        fwd = co.rotation_quaternion @ V((0, 0, -1))
+        flat = V((fwd.x, fwd.y, 0))
+        if flat.length > 1e-6:
+            pitch = math.asin(max(-1.0, min(1.0, fwd.z)))
+            co.rotation_quaternion = flat.to_track_quat("-Z", "Y")
+            cd.shift_y = max(-1.5, min(1.5, math.tan(pitch) * cd.lens / cd.sensor_width))
+            done.append("two-point")
+    if CS.get("fstop"):
+        cd.dof.use_dof = True; cd.dof.aperture_fstop = CS["fstop"]
+        if CS.get("focus_point"): cd.dof.focus_distance = (V(CS["focus_point"]) - co.location).length
+        elif CS.get("focus_distance"): cd.dof.focus_distance = CS["focus_distance"]
+        done.append("dof f/%g at %.2fm" % (CS["fstop"], cd.dof.focus_distance))
+    return " ".join(done)
+def setup_studio(sc, world, bg, sun, S):
+    # small objects: neutral backdrop, key/fill/rim area lights instead of sun and sky
+    nt = world.node_tree
+    for l in list(bg.inputs["Color"].links): nt.links.remove(l)
+    bg.inputs["Color"].default_value = (0.8, 0.82, 0.85, 1); bg.inputs["Strength"].default_value = 0.15
+    sun.energy = 0.0
+    c = V(S["center"]); r = max(S["size"], 0.01); k = r * r   # watts grow with distance squared
+    for name, off, power, size, col in (("Key", (2.2, -2.0, 2.6), 160, 2.0, (1.0, 0.98, 0.95)),
+                                        ("Fill", (-2.6, -1.4, 1.4), 60, 3.0, (0.9, 0.95, 1.0)),
+                                        ("Rim", (-0.6, 2.6, 2.2), 120, 1.5, (1.0, 0.97, 0.92))):
+        lt = bpy.data.lights.new(name, "AREA"); lt.size = size * r; lt.energy = power * k; lt.color = col
+        o = bpy.data.objects.new(name, lt); o.location = c + V(off) * r; sc.collection.objects.link(o)
+        o.rotation_mode = "QUATERNION"; o.rotation_quaternion = (c - o.location).to_track_quat("-Z", "Y")
+    bpy.ops.mesh.primitive_plane_add(size=60 * r, location=(c.x, c.y, S["zmin"] - 0.0002))
+    g = bpy.context.active_object; g.name = "Ground"; gm = bpy.data.materials.new("backdrop"); b = bsdf(gm)
+    b.inputs["Base Color"].default_value = (0.35, 0.36, 0.38, 1); b.inputs["Roughness"].default_value = 0.6
+    g.data.materials.append(gm)
+    return gm
+def fit_scale(sc, cd, size, k):
+    # clipping, AO and shadow settings from the scene size (Blender units); k = blow-up factor of small models
+    size = max(size, 1e-4)
+    if k != 1.0:
+        sc.unit_settings.scale_length = 1.0 / k
+    a, b = max(1e-5, size / 20000.0), max(size * 100.0, 10.0)
+    if cd is not None:
+        cd.clip_start, cd.clip_end = a, b
+    ee = sc.eevee
+    for attr, val in (("gtao_distance", 0.05 * size), ("fast_gi_distance", 0.05 * size), ("shadow_ray_count", 2),
+                      ("shadow_step_count", 8), ("use_shadow_jitter_viewport", True)):
+        try:
+            setattr(ee, attr, val)
+        except Exception:
+            pass
+    for L in bpy.data.lights:
+        try:
+            L.shadow_soft_size = max(L.shadow_soft_size, 0.004 * size) if L.type != "SUN" else L.shadow_soft_size
+            if hasattr(L, "use_contact_shadow"): L.use_contact_shadow = False
+        except Exception:
+            pass
+    print("SCALE k=%.4g clip=%.3g..%.4g ao=%.4g" % (k, a, b, 0.05 * size))
+    return a, b
+def clip_view(a, b):
+    for win in bpy.context.window_manager.windows:
+        for area in win.screen.areas:
+            if area.type == "VIEW_3D":
+                area.spaces[0].clip_start = a; area.spaces[0].clip_end = b
+def cut_section(S):
+    import bmesh
+    n = 0
+    for o in list(bpy.data.objects):
+        if o.type != "MESH" or o.name == "Ground": continue
+        bm = bmesh.new(); bm.from_mesh(o.data)
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=S["point"],
+                               plane_no=S["normal"], clear_inner=True)
+        bm.to_mesh(o.data); bm.free(); n += 1
+    return n
 def add_light(sc, L, coll=None):
     kind = L.get("kind", "room"); w = float(L.get("watts", 20)); col = k2rgb(float(L.get("kelvin", 3000)))
     if kind in ("downlight", "spot"):
@@ -482,13 +876,19 @@ args = json.loads(sys.argv[sys.argv.index("--") + 1])
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 bpy.ops.wm.obj_import(filepath=args["obj"], forward_axis="Y", up_axis="Z")
+print("IMPORTED", sum(1 for o in bpy.data.objects if o.type == "MESH"))
 TEX = args.get("textures") or {}
+RM = args.get("rmats") or {}
 for m in bpy.data.materials:
-    style(m, TEX)
+    style(m, TEX, RM)
+if args.get("section"):
+    print("SECTION", cut_section(args["section"]))
 world = bpy.data.worlds.new("World"); sc.world = world; world.use_nodes = True
 nt = world.node_tree; bg = nt.nodes["Background"]; sky = None
 try:
-    sky = nt.nodes.new("ShaderNodeTexSky"); sky.sky_type = "NISHITA" if hasattr(sky, "sky_type") else sky.sky_type
+    sky = nt.nodes.new("ShaderNodeTexSky")
+    kinds = [e.identifier for e in sky.bl_rna.properties["sky_type"].enum_items]
+    sky.sky_type = "NISHITA" if "NISHITA" in kinds else "MULTIPLE_SCATTERING"
     sky.sun_elevation = math.radians(38); sky.sun_rotation = math.radians(210)
     nt.links.new(sky.outputs["Color"], bg.inputs["Color"]); bg.inputs["Strength"].default_value = 0.35
 except Exception:
@@ -499,39 +899,71 @@ so = bpy.data.objects.new("Sun", sun); sc.collection.objects.link(so)
 setup_sun(sc, sun, so, bg, sky, args.get("sun"))
 for L in args["lights"]:
     add_light(sc, L)
-print("LIGHTS", len(args["lights"]), "TEXTURED", sum(1 for m in bpy.data.materials if m.get("ai_texture")))
-if args["ground"] is not None:
+print("LIGHTS", len(args["lights"]), "TEXTURED", sum(1 for m in bpy.data.materials if m.get("ai_texture")),
+      "RMATS", sum(1 for m in bpy.data.materials if m.get("ai_rmat")))
+gm = None
+ST = args.get("studio")
+if ST:
+    gm = setup_studio(sc, world, bg, sun, ST); print("STUDIO", round(ST["size"], 3))
+elif args["ground"] is not None:
     bpy.ops.mesh.primitive_plane_add(size=400, location=(args["ground"][0], args["ground"][1], args["ground"][2] - 0.002))
-    g = bpy.context.active_object; gm = bpy.data.materials.new("ground"); b = bsdf(gm)
+    g = bpy.context.active_object; g.name = "Ground"; gm = bpy.data.materials.new("ground"); b = bsdf(gm)
     b.inputs["Base Color"].default_value = (0.32, 0.42, 0.24, 1) if args["grass"] else (0.55, 0.55, 0.55, 1)
     b.inputs["Roughness"].default_value = 0.9; g.data.materials.append(gm)
 cd = bpy.data.cameras.new("Cam"); co = bpy.data.objects.new("Cam", cd); sc.collection.objects.link(co); sc.camera = co
-cd.clip_start = 0.01; cd.clip_end = 2000
+CLIP = fit_scale(sc, cd, args.get("size", 20.0), args.get("k", 1.0))
 co.rotation_mode = "QUATERNION"
 W = args.get("walk")
+CS = args.get("camset") or {}
+camtxt = ""
 if W:
-    cd.sensor_fit = "AUTO"; cd.angle = math.radians(80)
+    cd.sensor_fit = "AUTO"; cd.angle = math.radians(W.get("fov", 80))
+    if CS.get("lens"): cd.lens = CS["lens"]
     sc.frame_start = 1; sc.frame_end = len(W["cams"]); sc.render.fps = W["fps"]
     for i, k in enumerate(W["cams"]):
         co.location = k["pos"]
-        co.rotation_quaternion = (V(k["target"]) - V(k["pos"])).to_track_quat("-Z", "Y")
+        co.rotation_quaternion = (V(k["target"]) - V(k["pos"])).to_track_quat("-Z", "Y") if k.get("target") else k["quat"]
         co.keyframe_insert("location", frame=i + 1); co.keyframe_insert("rotation_quaternion", frame=i + 1)
+    groups = {}
+    for o in bpy.data.objects:
+        if o.type == "MESH":
+            groups.setdefault(o.name.rsplit(".", 1)[0].rsplit("_", 1)[0], []).append(o)
+    moved = 0
+    for mv in W.get("moves") or []:
+        e = bpy.data.objects.new("Pivot", None); sc.collection.objects.link(e)
+        e.location = mv["pivot"]; e.rotation_mode = "AXIS_ANGLE"
+        bpy.context.view_layer.update()
+        for nm in mv["objs"]:
+            for o in groups.get(nm, []):
+                o.parent = e; o.matrix_parent_inverse = e.matrix_world.inverted(); moved += 1
+        for i, k in enumerate(mv["keys"]):
+            e.location = (mv["pivot"][0] + k[0], mv["pivot"][1] + k[1], mv["pivot"][2] + k[2])
+            e.rotation_axis_angle = (math.radians(k[6]), k[3], k[4], k[5])
+            e.keyframe_insert("location", frame=i + 1); e.keyframe_insert("rotation_axis_angle", frame=i + 1)
+    bg0 = bg.inputs["Strength"].default_value
+    for i, S in enumerate(W.get("suns") or []):
+        bg.inputs["Strength"].default_value = bg0
+        setup_sun(sc, sun, so, bg, sky, S)
+        so.keyframe_insert("rotation_euler", frame=i + 1); sun.keyframe_insert("energy", frame=i + 1)
+        bg.inputs["Strength"].keyframe_insert("default_value", frame=i + 1)
+        if sky is not None:
+            try:
+                sky.keyframe_insert("sun_elevation", frame=i + 1); sky.keyframe_insert("sun_rotation", frame=i + 1)
+            except Exception:
+                pass
+    print("ANIMATED moves", moved, "suns", len(W.get("suns") or []))
 else:
-    c = args["camera"]
-    co.location = c["pos"]; co.rotation_quaternion = c["quat"]
-    cd.sensor_fit = "VERTICAL"
-    if c["persp"]:
-        cd.angle_y = c["angle"]
-    else:
-        cd.type = "ORTHO"; cd.ortho_scale = c["ortho"]
+    if ST and not CS.get("fstop") and not args["camera"].get("pano"):
+        CS = dict(CS, fstop=4.0, focus_point=ST["center"])
+    camtxt = set_camera(sc, co, cd, args["camera"], CS, args["w"], args["h"]) + (" studio" if ST else "")
 sc.render.resolution_x = args["w"]; sc.render.resolution_y = args["h"]; sc.render.resolution_percentage = 100
 eng = "CYCLES"
-if args["quality"] == "draft":
+if args["quality"] == "draft" and not (args.get("camera") or {}).get("pano"):
     ids = [e.identifier for e in sc.render.bl_rna.properties["engine"].enum_items]
     eng = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in ids else ("BLENDER_EEVEE" if "BLENDER_EEVEE" in ids else "CYCLES")
 sc.render.engine = eng
 if sc.render.engine == "CYCLES":
-    sc.cycles.samples = args["samples"]; sc.cycles.use_denoising = True
+    sc.cycles.samples = args["samples"]; sc.cycles.use_denoising = args["samples"] >= 8
     try:
         prefs = bpy.context.preferences.addons["cycles"].preferences
         prefs.compute_device_type = "METAL"; prefs.get_devices()
@@ -540,9 +972,13 @@ if sc.render.engine == "CYCLES":
     except Exception:
         pass
 sc.view_settings.view_transform = "AgX" if "AgX" in [v.identifier for v in sc.view_settings.bl_rna.properties["view_transform"].enum_items] else "Filmic"
-if args["interior"]:
+if args["interior"] and not ST:
     sc.view_settings.exposure = -0.6
     sun.energy = 2.0
+envtxt = apply_env(sc, world, bg, sky, sun, so, args.get("env") or {}, gm)
+fit_scale(sc, None, args.get("size", 20.0), 1.0)   # lights added since: soften their shadows to the scale too
+print("APPLIED env=%s camera=%s rmats=%d k=%.4g clip=%.3g..%.4g" % (envtxt, camtxt, sum(1 for m in bpy.data.materials
+      if m.get("ai_rmat")), args.get("k", 1.0), CLIP[0], CLIP[1]))
 sc.render.filepath = args["out"]
 if W:
     try:
@@ -560,57 +996,249 @@ print("RENDERED", args["out"])
 '''
 
 
-@tool("render", "Photoreal picture through Blender Cycles: view = current (the user's view), iso, front, rear, left, "
-      "right, top, inside (room=...), dollhouse (roof and ceilings off); quality draft/final; size; returns the PNG "
-      "path (Read it) and opens it for the user", mutates=False)
-def render(view="current", room=None, quality="final", size="1600x1000", samples=None, show=True, location=None,
-           date=None, time=None):
-    view = _check_view(view)
-    quality = str(quality).strip().lower()
-    if quality not in QUALITIES:
-        raise ToolFailed("unknown quality %r" % quality, "draft (EEVEE, fast) or final (Cycles)")
-    w, h = _parse_size(size)
-    sun = _sun(FreeCAD.ActiveDocument, location, date, time)
-    if not FreeCAD.GuiUp:
-        raise ToolFailed("render needs the FreeCAD window")
-    blender = _blender()
-    d = _doc()
-    from .. import view3d
-    cover = view in ("dollhouse", "inside") or view3d.is_dollhouse(d)
-    meshes = _mesh_objects(d, skip_covers=(view == "dollhouse" or (view == "current" and view3d.is_dollhouse(d))))
-    if not meshes:
-        raise ToolFailed("nothing visible to render")
-    work = tempfile.mkdtemp(prefix="aibridge_render_")
-    obj = os.path.join(work, "scene.obj")
-    nmat = _write_obj(meshes, obj)
-    cam = _camera(view, room)
+def _rmats(d):
+    """{material hint: params} for objects given a render_material."""
+    out = {}
+    for o in d.Objects:
+        raw = getattr(o, "AIRenderMaterial", "") if "AIRenderMaterial" in o.PropertiesList else ""
+        if raw:
+            try:
+                out["rm" + o.Name] = json.loads(raw)
+            except ValueError:
+                pass
+    return out
+
+
+def _meta(d, key):
+    from . import finish
+    return (finish._meta(d, key) or {}) if d is not None else {}
+
+
+def _env(d):
+    return _meta(d, "AIRenderEnv")
+
+
+def _camset(d):
+    return _meta(d, "AIRenderCamera")
+
+
+def _bounds(meshes):
     bb = FreeCAD.BoundBox()
     for _n, v, _t, _c, _h in meshes:
         for p in v[:: max(1, len(v) // 50)]:
             bb.add(p)
-    lights = _lights(d, view in ("inside", "dollhouse"))
-    out = os.path.join(os.path.dirname(d.FileName) if d.FileName else work,
-                       "%s_render_%s_%d.png" % (d.Name, view, int(time.time())))
-    args = {"obj": obj, "out": out, "w": w, "h": h, "quality": str(quality),
-            "samples": int(samples) if samples else (24 if quality == "draft" else 64),
-            "camera": cam, "interior": view in ("inside", "dollhouse"), "lights": lights,
-            "ground": [bb.Center.x / 1000.0, bb.Center.y / 1000.0, bb.ZMin / 1000.0] if view != "inside" else None,
-            "grass": True, "sun": sun, "textures": _textures(d)}
+    return bb
+
+
+VIEW_DIRS = {"iso": (1, -1, 0.9), "dollhouse": (1, -1, 1.2), "current": (1, -1, 0.9), "front": (0, -1, 0.12),
+             "rear": (0, 1, 0.12), "left": (-1, 0, 0.12), "right": (1, 0, 0.12), "top": (0, -0.001, 1)}
+
+
+def view_camera(d, view, room, aspect, bb, fov=40.0):
+    """Camera {pos, target, angle} in metres for a view word, computed from the model (no window needed)."""
+    if view == "inside":
+        from . import finish
+        rooms = finish.rooms(d)
+        if not rooms:
+            raise ToolFailed("no rooms in the model for an inside view", "use view=iso, or draw rooms first")
+        key = room if room in rooms else (None if room else max(rooms, key=lambda k: _area(rooms[k][0])))
+        if key is None:
+            raise ToolFailed("no room %r" % room, "rooms: " + ", ".join(sorted(rooms)))
+        pts, z, _h = rooms[key]
+        c = Vector(sum(q.x for q in pts) / len(pts), sum(q.y for q in pts) / len(pts), 0)
+        far = max(pts, key=lambda q: (q - c).Length)
+        eye = c + (c - Vector(far.x, far.y, 0)) * 0.75
+        e, t = Vector(eye.x, eye.y, (z or 0) + 1600), Vector(far.x, far.y, (z or 0) + 1200)
+        return {"pos": [e.x / 1000.0, e.y / 1000.0, e.z / 1000.0], "target": [t.x / 1000.0, t.y / 1000.0, t.z / 1000.0],
+                "persp": True, "angle": math.radians(65.0 / max(1.0, aspect) ** 0.5)}
+    dv = Vector(*VIEW_DIRS.get(view, VIEW_DIRS["iso"])).normalize()
+    c = bb.Center
+    fv = math.radians(fov)
+    tv, th = math.tan(fv / 2), math.tan(fv / 2) * aspect
+    fw = -dv
+    rt = fw.cross(Vector(0, 0, 1))
+    rt = rt.normalize() if rt.Length > 1e-9 else Vector(1, 0, 0)
+    up = rt.cross(fw)
+    dist = 1.0
+    for x in (bb.XMin, bb.XMax):      # tight fit: every box corner inside the picture
+        for y in (bb.YMin, bb.YMax):
+            for z in (bb.ZMin, bb.ZMax):
+                q = Vector(x, y, z) - c
+                dist = max(dist, abs(q.dot(rt)) / th - q.dot(fw), abs(q.dot(up)) / tv - q.dot(fw))
+    p = c + dv * (dist * 1.08)
+    return {"pos": [p.x / 1000.0, p.y / 1000.0, p.z / 1000.0], "target": [c.x / 1000.0, c.y / 1000.0, c.z / 1000.0],
+            "persp": True, "angle": fv}
+
+
+def _area(pts):
+    return abs(sum(pts[i].x * pts[i - 1].y - pts[i - 1].x * pts[i].y for i in range(len(pts)))) / 2.0
+
+
+def cam_for(d, view, room, aspect, bb):
+    """The render camera: the saved render_camera eye (view=camera), the FreeCAD view (window), else computed."""
+    if view == "camera":
+        cs = _camset(d)
+        if not cs.get("eye"):
+            raise ToolFailed("no render camera saved", "set one: render_camera eye='x,y,z' target='x,y,z'")
+        return {"pos": cs["eye"], "target": cs["target"], "persp": True, "angle": math.radians(40)}
+    if FreeCAD.GuiUp:
+        return _camera(view, room)
+    return view_camera(d, view, room, aspect, bb)
+
+
+def _run_blender(args, work, timeout=600):
     script = os.path.join(work, "render.py")
     open(script, "w").write(SCRIPT)
+    with open(os.path.join(work, "args.json"), "w") as f:   # kept for debugging a render by hand
+        json.dump(args, f)
     env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "DYLD_", "QT_"))}
+    p = subprocess.run([_blender(), "-b", "--factory-startup", "-P", script, "--", json.dumps(args)], env=env,
+                       capture_output=True, text=True, timeout=timeout)
+    applied = [ln[8:] for ln in p.stdout.splitlines() if ln.startswith("APPLIED ")]
+    imp = [int(ln.split()[1]) for ln in p.stdout.splitlines() if ln.startswith("IMPORTED ")]
+    p.imported = imp[0] if imp else None
+    return p, (applied[-1] if applied else "")
+
+
+def render_still(d, cam, w, h, quality="final", samples=None, out=None, skip_covers=False, interior=False, sun=None,
+                 section=None, env=None, tag="render", ground=True, style="auto"):
+    """One still through Blender; cam from cam_for/view_camera. Returns {path, seconds, objects, materials, lights}."""
+    _blender()
+    meshes = _mesh_objects(d, skip_covers=skip_covers)
+    if not meshes:
+        raise ToolFailed("nothing visible to render", "show some objects first")
+    work = tempfile.mkdtemp(prefix="aibridge_render_")
+    obj = os.path.join(work, "scene.obj")
+    bb = _bounds(meshes)
+    E = _env(d) if env is None else env
+    studio = studio_for(style, bb) if not cam.get("pano") else None
+    k = small_scale(bb)
+    nmat = _write_obj(meshes, obj, k)
+    lights = [] if studio else _lights(d, interior or E.get("sky") == "night")
+    out = out or os.path.join(os.path.dirname(d.FileName) if d.FileName else work,
+                              "%s_%s_%d.png" % (d.Name, tag, int(time.time())))
+    args = {"obj": obj, "out": out, "w": w, "h": h, "quality": str(quality),
+            "samples": int(samples) if samples else (24 if quality == "draft" else 64),
+            "camera": cam, "interior": interior, "lights": lights,
+            "ground": [bb.Center.x / 1000.0, bb.Center.y / 1000.0, bb.ZMin / 1000.0] if ground else None, "grass": True, "sun": sun if sun is not None else _sun(d),
+            "textures": _textures(d), "rmats": _rmats(d), "env": E, "camset": _camset(d), "section": section,
+            "studio": studio, "size": max(bb.XLength, bb.YLength, bb.ZLength) / 1000.0}
+    args = scale_args(json.loads(json.dumps(args)), k)
+    args["size"] *= k
     t0 = time.time()
-    p = subprocess.run([blender, "-b", "--factory-startup", "-P", script, "--", json.dumps(args)], env=env,
-                       capture_output=True, text=True, timeout=600)
+    p, applied = _run_blender(args, work)
     if not os.path.exists(out):
         tail = (p.stdout + p.stderr).strip().splitlines()[-8:]
         raise ToolFailed("Blender did not produce an image", " | ".join(tail)[-600:])
+    return {"path": out, "seconds": time.time() - t0, "objects": len(meshes), "materials": nmat,
+            "lights": len(lights), "applied": applied, "studio": bool(studio), "imported": p.imported,
+            "fidelity": fidelity(p.imported)}
+
+
+def small_scale(bb):
+    """Factor that blows a small model up to about 2 m in Blender (shadows, AO and clipping behave at that size)."""
+    big = max(bb.XLength, bb.YLength, bb.ZLength) if bb.isValid() else 0.0
+    return 2000.0 / big if 0 < big < STUDIO_MAX else 1.0
+
+
+def scale_args(args, k):
+    """Multiply every position/size in the Blender args (metres) by k; the scene is then k times bigger."""
+    if k == 1.0:
+        return args
+    def sc(v):
+        return [x * k for x in v] if isinstance(v, (list, tuple)) else v
+    cams = [args.get("camera")] + list((args.get("walk") or {}).get("cams") or [])
+    for c in [c for c in cams if c]:
+        for key in ("pos", "target"):
+            if c.get(key) is not None:
+                c[key] = sc(c[key])
+        if c.get("ortho"):
+            c["ortho"] *= k
+    st = args.get("studio")
+    if st:
+        args["studio"] = dict(st, center=sc(st["center"]), size=st["size"] * k, zmin=st["zmin"] * k)
+    if args.get("section"):
+        args["section"] = dict(args["section"], point=sc(args["section"]["point"]))
+    if args.get("ground") is not None:
+        args["ground"] = sc(args["ground"])
+    cs = dict(args.get("camset") or {})
+    for key in ("eye", "target", "focus_point"):
+        if cs.get(key):
+            cs[key] = sc(cs[key])
+    if cs.get("focus_distance"):
+        cs["focus_distance"] *= k
+    args["camset"] = cs
+    for L in args.get("lights") or []:
+        L["pos"] = sc(L["pos"])
+    for mv in (args.get("walk") or {}).get("moves") or []:
+        mv["pivot"] = sc(mv["pivot"])
+        mv["keys"] = [[x * k for x in key[:3]] + list(key[3:]) for key in mv["keys"]]
+    args["k"] = k
+    return args
+
+
+STYLES = ("auto", "studio", "architecture")
+STUDIO_MAX = 500.0   # mm: smaller models get the product-shot studio by default
+
+
+def studio_for(style, bb):
+    """Studio dict {center, size, zmin} in metres, or None for the architecture sun/sky/grass setup."""
+    st = str(style or "auto").strip().lower()
+    if st not in STYLES:
+        raise ToolFailed("unknown style %r" % style, "auto (studio for models under 0.5 m), studio or architecture")
+    if st == "architecture" or not bb.isValid():
+        return None
+    big = max(bb.XLength, bb.YLength, bb.ZLength)
+    if st == "auto" and big >= STUDIO_MAX:
+        return None
+    return {"center": [bb.Center.x / 1000.0, bb.Center.y / 1000.0, bb.Center.z / 1000.0], "size": big / 1000.0,
+            "zmin": bb.ZMin / 1000.0}
+
+
+def render_size(d, size, default="1600x1000"):
+    """Picture size: the given one, else the default reshaped to render_camera's aspect."""
+    if size is not None:
+        return _parse_size(size)
+    w, h = _parse_size(default)
+    a = _camset(d).get("aspect") if d is not None else None
+    return (w, max(16, int(round(w / a)))) if a else (w, h)
+
+
+@tool("render", "Photoreal picture through Blender Cycles: view = current (the user's view), iso, front, rear, left, "
+      "right, top, inside (room=...), dollhouse (roof and ceilings off), camera (render_camera eye); quality "
+      "draft/final; size; style=auto|studio|architecture (small models under 0.5 m get a close-up studio shot); uses "
+      "render_env, render_material and render_camera settings; returns the PNG path (Read it) and opens it",
+      mutates=False)
+def render(view="current", room=None, quality="final", size=None, samples=None, show=True, location=None,
+           date=None, time=None, style="auto"):
+    view = _check_view(view)
+    studio_for(style, FreeCAD.BoundBox())
+    quality = str(quality).strip().lower()
+    if quality not in QUALITIES:
+        raise ToolFailed("unknown quality %r" % quality, "draft (EEVEE, fast) or final (Cycles)")
+    w, h = render_size(FreeCAD.ActiveDocument, size)
+    sun = _sun(FreeCAD.ActiveDocument, location, date, time)
+    if not FreeCAD.GuiUp:
+        raise ToolFailed("render needs the FreeCAD window", "scene action=render or panorama render without it")
+    d = _doc()
+    from .. import view3d
+    skip = view == "dollhouse" or (view == "current" and view3d.is_dollhouse(d))
+    meshes = _mesh_objects(d, skip_covers=skip)
+    if not meshes:
+        raise ToolFailed("nothing visible to render")
+    cam = cam_for(d, view, room, w / float(h), _bounds(meshes))
+    res = render_still(d, cam, w, h, quality, samples, None, skip, view in ("inside", "dollhouse"), sun,
+                       tag="render_" + view, ground=view != "inside", style=style)
+    out = res["path"]
     if str(show).lower() not in ("0", "false", "no"):
         subprocess.Popen(["open", out])
+    sun = sun or _sun(d)
     extra = (", sun %s %s (az %.0f, %.0f deg up)" % (sun.get("date"), sun.get("time"), sun["az"], sun["el"])) if sun else ""
-    return {"summary": "Rendered %s view with Blender %s (%d objects, %d materials, %d lights%s) in %.0f s: %s" % (
-        view, "Cycles" if quality != "draft" else "EEVEE", len(meshes), nmat, len(lights), extra, time.time() - t0,
-        out), "path": out}
+    return {"summary": "Rendered %s view with Blender %s (%s, %d objects, %d materials, %d lights%s; %s) in %.0f s: %s" % (
+        view, "Cycles" if quality != "draft" else "EEVEE", "studio close-up" if res["studio"] else "architecture sun/sky",
+        res["objects"], res["materials"], res["lights"], extra,
+        res["applied"] or "default look", res["seconds"], out) + "; " + res["fidelity"], "path": out,
+        "fidelity": res["fidelity"]}
 
 
 # ------------------------------------------------------------------ walkthrough (headless-safe: camera from the path)
@@ -642,38 +1270,44 @@ def camera_track(path, n, ahead=1500.0):
     return out
 
 
-def run_walk(d, cams, w, h, fps, samples, out=None):
-    """Render the camera keys to an MP4 with EEVEE in a background Blender; returns {path, seconds}."""
-    blender = _blender()
-    meshes = _mesh_objects(d, skip_covers=False)
+def run_walk(d, cams, w, h, fps, samples, out=None, moves=None, suns=None, interior=True, fov=80, tag="walkthrough",
+             skip_covers=False, style="auto"):
+    """Render the camera keys to an MP4 with EEVEE in a background Blender; returns {path, seconds}.
+    moves: [{objs: [names], pivot: [m], keys: [[dx,dy,dz, ax,ay,az, deg] per frame]}]; suns: a sun dict per frame."""
+    _blender()
+    meshes = _mesh_objects(d, skip_covers=skip_covers)
     if not meshes:
         raise ToolFailed("nothing visible to render")
     work = tempfile.mkdtemp(prefix="aibridge_walk_")
     obj = os.path.join(work, "scene.obj")
-    _write_obj(meshes, obj)
-    bb = FreeCAD.BoundBox()
-    for _n, v, _t, _c, _h in meshes:
-        for p in v[:: max(1, len(v) // 50)]:
-            bb.add(p)
+    bb = _bounds(meshes)
+    k = small_scale(bb)
+    _write_obj(meshes, obj, k)
     target = out or os.path.join(os.path.dirname(d.FileName) if d.FileName else work,
-                                 "%s_walkthrough_%d.mp4" % (d.Name, int(time.time())))
+                                 "%s_%s_%d.mp4" % (d.Name, tag, int(time.time())))
+    E = _env(d)
+    studio = studio_for(style, bb)
     args = {"obj": obj, "out": os.path.join(work, "walk_"), "w": w, "h": h, "quality": "draft", "samples": samples,
-            "camera": None, "interior": True, "lights": _lights(d, True), "grass": True, "sun": _sun(d),
-            "ground": [bb.Center.x / 1000.0, bb.Center.y / 1000.0, bb.ZMin / 1000.0], "textures": _textures(d),
-            "walk": {"cams": cams, "fps": fps}}
-    script = os.path.join(work, "render.py")
-    open(script, "w").write(SCRIPT)
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "DYLD_", "QT_"))}
+            "camera": None, "interior": interior, "studio": studio,
+            "lights": [] if studio else _lights(d, interior or E.get("sky") == "night"),
+            "grass": True, "sun": _sun(d), "ground": [bb.Center.x / 1000.0, bb.Center.y / 1000.0, bb.ZMin / 1000.0],
+            "textures": _textures(d), "rmats": _rmats(d), "env": E, "camset": _camset(d),
+            "walk": {"cams": cams, "fps": fps, "moves": moves or [], "suns": suns or [], "fov": fov},
+            "size": max(bb.XLength, bb.YLength, bb.ZLength) / 1000.0}
+    args = scale_args(json.loads(json.dumps(args)), k)
+    args["size"] *= k
     t0 = time.time()
-    p = subprocess.run([blender, "-b", "--factory-startup", "-P", script, "--", json.dumps(args)], env=env,
-                       capture_output=True, text=True, timeout=max(300, 15 * len(cams)))
+    p, applied = _run_blender(args, work, timeout=max(300, 15 * len(cams)))
     got = sorted(glob.glob(os.path.join(work, "walk_*")), key=os.path.getmtime)
     got = [g for g in got if os.path.getsize(g) > 0]
     if not got:
         tail = (p.stdout + p.stderr).strip().splitlines()[-8:]
         raise ToolFailed("Blender did not produce a video", " | ".join(tail)[-600:])
+    os.makedirs(os.path.dirname(os.path.abspath(target)), exist_ok=True)
     shutil.move(got[-1], target)
-    return {"path": target, "seconds": time.time() - t0, "log": p.stdout[-2000:]}
+    anim = [ln for ln in p.stdout.splitlines() if ln.startswith("ANIMATED")]
+    return {"path": target, "seconds": time.time() - t0, "log": p.stdout[-2000:], "applied": applied,
+            "animated": anim[-1] if anim else ""}
 
 
 # ------------------------------------------------------------------ live Blender window
@@ -703,9 +1337,17 @@ def load():
         for c in list(o.users_collection): c.objects.unlink(o)
         col.objects.link(o)
     tx = live_textures()
-    for m in bpy.data.materials: style(m, tx)
+    try:
+        rm = json.load(open(os.path.join(os.path.dirname(OBJ), "rmats.json")))
+    except Exception:
+        rm = {}
+    for m in bpy.data.materials: style(m, tx, rm)
     for o in bpy.context.view_layer.objects:
         o.select_set(False)
+    try:
+        clip_view(*CLIP)   # every reload: the view keeps near/far planes that suit the model size
+    except NameError:
+        pass
 world = bpy.data.worlds.new("World"); sc.world = world; world.use_nodes = True
 nt = world.node_tree; bg = nt.nodes["Background"]
 bg.inputs["Color"].default_value = (0.75, 0.85, 1.0, 1)   # soft sky light, the same as the still renders
@@ -715,15 +1357,19 @@ so = bpy.data.objects.new("Sun", sun); sc.collection.objects.link(so)
 setup_sun(sc, sun, so, bg, None, args.get("sun"))
 for L in args["lights"]:
     add_light(sc, L)
-if args["ground"] is not None:
+if args.get("studio"):
+    setup_studio(sc, world, bg, sun, args["studio"])
+elif args["ground"] is not None:
     bpy.ops.mesh.primitive_plane_add(size=400, location=(args["ground"][0], args["ground"][1], args["ground"][2] - 0.002))
     g = bpy.context.active_object; g.name = "Ground"; gm = bpy.data.materials.new("ground"); b = bsdf(gm)
     b.inputs["Base Color"].default_value = (0.32, 0.42, 0.24, 1); b.inputs["Roughness"].default_value = 0.9
     g.data.materials.append(gm)
 c = args["camera"]
 cd = bpy.data.cameras.new("FreeCAD view"); co = bpy.data.objects.new("FreeCAD view", cd); sc.collection.objects.link(co)
-sc.camera = co; co.location = c["pos"]; co.rotation_mode = "QUATERNION"; co.rotation_quaternion = c["quat"]
-cd.sensor_fit = "VERTICAL"; cd.clip_start = 0.01; cd.clip_end = 2000
+sc.camera = co; co.location = c["pos"]; co.rotation_mode = "QUATERNION"
+co.rotation_quaternion = (V(c["target"]) - V(c["pos"])).to_track_quat("-Z", "Y") if c.get("target") else c["quat"]
+cd.sensor_fit = "VERTICAL"
+CLIP = fit_scale(sc, cd, args.get("size", 20.0), args.get("k", 1.0))
 if c["persp"]: cd.angle_y = c["angle"]
 else: cd.type = "ORTHO"; cd.ortho_scale = c["ortho"]
 # real-time engine: steady quality while orbiting and light on the GPU (Cycles restarts noisy on every move and
@@ -751,6 +1397,7 @@ def _ui():
         for area in win.screen.areas:
             if area.type == "VIEW_3D":
                 sp = area.spaces[0]; sp.shading.type = "RENDERED"; sp.overlay.show_floor = False
+                sp.clip_start, sp.clip_end = CLIP
                 sp.overlay.show_outline_selected = False
                 sp.overlay.show_axis_x = sp.overlay.show_axis_y = False
                 sp.region_3d.view_perspective = "CAMERA"
@@ -783,7 +1430,9 @@ def _export_live(d, view="current", room=None, first=False):
     os.makedirs(LIVE_DIR, exist_ok=True)
     meshes = _mesh_objects(d, skip_covers=False)
     tmp = os.path.join(LIVE_DIR, "scene_tmp.obj")
-    _write_obj(meshes, tmp)
+    if first:
+        LIVE["k"] = small_scale(_bounds(meshes))
+    _write_obj(meshes, tmp, LIVE.get("k", 1.0))
     os.replace(tmp[:-4] + ".mtl", os.path.join(LIVE_DIR, "scene_tmp.mtl.keep"))
     # the OBJ names its MTL: keep both names stable
     obj = os.path.join(LIVE_DIR, "scene.obj")
@@ -794,8 +1443,20 @@ def _export_live(d, view="current", room=None, first=False):
         f.write(data)
     with open(os.path.join(LIVE_DIR, "textures.json"), "w") as f:   # read before the OBJ reload
         json.dump(_textures(d), f)
+    with open(os.path.join(LIVE_DIR, "rmats.json"), "w") as f:
+        json.dump(_rmats(d), f)
     os.replace(tmp, obj)
     return obj, meshes
+
+
+def live_args(obj, cam, lights, sun, studio, bb, k):
+    """Arguments of the live window script, in the (possibly blown-up) Blender scale."""
+    args = {"obj": obj, "camera": cam, "lights": [] if studio else lights, "sun": sun, "studio": studio,
+            "ground": [bb.Center.x / 1000.0, bb.Center.y / 1000.0, bb.ZMin / 1000.0] if bb.isValid() else None,
+            "size": (max(bb.XLength, bb.YLength, bb.ZLength) if bb.isValid() else 20000.0) / 1000.0}
+    args = scale_args(json.loads(json.dumps(args)), k)
+    args["size"] *= k
+    return args
 
 
 def live_update():
@@ -822,9 +1483,11 @@ def live_update():
 
 @tool("blender_live", "Open the model in a live Blender window: real-time rendered 3D (materials, sun, shadows) you "
       "can orbit and zoom; it follows every change made in FreeCAD. view sets the starting camera (current, iso, "
-      "inside with room=, dollhouse). close=1 closes it", mutates=False)
-def blender_live(view="current", room=None, close=False, location=None, date=None, time=None):
+      "inside with room=, dollhouse); style=auto|studio|architecture (studio lights for models under 0.5 m). "
+      "close=1 closes it", mutates=False)
+def blender_live(view="current", room=None, close=False, location=None, date=None, time=None, style="auto"):
     view = _check_view(view)
+    studio_for(style, FreeCAD.BoundBox())
     sun = _sun(FreeCAD.ActiveDocument, location, date, time)
     if not FreeCAD.GuiUp:
         raise ToolFailed("needs the FreeCAD window")
@@ -835,20 +1498,21 @@ def blender_live(view="current", room=None, close=False, location=None, date=Non
         LIVE["proc"] = None
         return {"summary": "live Blender window closed"}
     d = _doc()
-    obj, meshes = _export_live(d, view, room)
+    running = p is not None and p.poll() is None and LIVE.get("doc") == d.Name
+    obj, meshes = _export_live(d, view, room, first=not running)
     if p is not None and p.poll() is None and LIVE.get("doc") == d.Name:
-        return {"summary": "live Blender window updated (%d pieces); it follows every change" % len(meshes)}
+        return {"fidelity": fidelity(), "summary": "live Blender window updated (%d pieces; %s); it follows every change"
+                % (len(meshes), fidelity())}
     if p is not None and p.poll() is None:
         p.terminate()
-    cam = _camera(str(view).lower(), room)
+    cam = cam_for(d, view, room, 1.6, _bounds(meshes)) if view == "camera" else _camera(view, room)
     bb = FreeCAD.BoundBox()
     for _n, v, _t, _c, _h in meshes:
         for q in v[:: max(1, len(v) // 50)]:
             bb.add(q)
     lights = _lights(d, str(view).lower() in ("inside", "dollhouse") or any(
         "AIFinishPart" in o.PropertiesList for o in d.Objects))
-    args = {"obj": obj, "camera": cam, "lights": lights, "sun": sun,
-            "ground": [bb.Center.x / 1000.0, bb.Center.y / 1000.0, bb.ZMin / 1000.0] if bb.isValid() else None}
+    args = live_args(obj, cam, lights, sun, studio_for(style, bb), bb, LIVE.get("k", 1.0))
     script = os.path.join(LIVE_DIR, "live.py")
     open(script, "w").write(LIVE_SCRIPT)
     env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "DYLD_", "QT_"))}
@@ -861,6 +1525,6 @@ def blender_live(view="current", room=None, close=False, location=None, date=Non
     LIVE["proc"] = subprocess.Popen([_blender(), blank, "--python", script, "--", json.dumps(args)],
                                     env=env, stdout=log, stderr=subprocess.STDOUT)
     LIVE["doc"] = d.Name
-    return {"summary": "Opened a live Blender window with %d pieces in real-time rendered view: orbit with the middle "
+    return {"fidelity": fidelity(), "summary": fidelity() + ". Opened a live Blender window (%s) with %d pieces in real-time rendered view: orbit with the middle "
                        "mouse button (or two-finger drag), zoom with the wheel/pinch; it updates whenever the model "
-                       "changes in FreeCAD" % len(meshes)}
+                       "changes in FreeCAD" % ("studio lights, close-up" if studio else "sun and sky", len(meshes))}

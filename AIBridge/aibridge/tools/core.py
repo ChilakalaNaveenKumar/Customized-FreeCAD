@@ -270,9 +270,8 @@ def _pval(v, t, prop):
     return _fmt(v)
 
 
-@tool("set_prop", "Set a property (ref, prop, value); lengths/angles take units like '2.5m', '30deg'; returns old -> new")
-def set_prop(ref, prop, value):
-    o = obj(ref)
+def _assign(o, prop, value):
+    """Set one property from AI text (units, enums, links); no recompute. Returns (old readable value, type)."""
     t = _prop_type(o, prop)
     if "ReadOnly" in o.getEditorMode(prop):
         raise ToolFailed("%s.%s is read-only" % (o.Label, prop))
@@ -312,6 +311,13 @@ def set_prop(ref, prop, value):
     else:
         new = value
     setattr(o, prop, new)
+    return old, t
+
+
+@tool("set_prop", "Set a property (ref, prop, value); lengths/angles take units like '2.5m', '30deg'; returns old -> new")
+def set_prop(ref, prop, value):
+    o = obj(ref)
+    old, t = _assign(o, prop, value)
     o.Document.recompute()
     if not o.isValid():
         raise ToolFailed("%s invalid after setting %s=%r" % (o.Label, prop, value), "revert with undo or pick another value")

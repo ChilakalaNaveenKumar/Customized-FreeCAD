@@ -9,7 +9,7 @@ from aibridge import replay, server
 server.load_tools()
 replay.ROOT = tempfile.mkdtemp()
 bad = []
-ONLY = set(sys.argv[2:]) if len(sys.argv) > 2 else None
+ONLY = set(os.environ["XWB_ONLY"].split(",")) if os.environ.get("XWB_ONLY") else None  # e.g. XWB_ONLY=thread,gridfinity
 
 
 def rpc(_t, **a):

@@ -3,3 +3,4 @@ __pycache__/
 kb/cache/
 kb/raw/
 tests/look_*.png
+.testcfg/

@@ -148,3 +148,36 @@ def claude_args(text, session, call, prompt, allowed, model=None):
     if session:
         args += ["--resume", session]
     return args
+
+
+ROLLOVER_TOKENS = 60000
+RECAP_CHARS = 600
+RECAP_TURNS = 4
+
+
+def usage_tokens(usage):
+    """Context size of one model call: fresh + cached-read + cache-written input tokens."""
+    u = usage or {}
+    return sum(int(u.get(k) or 0) for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
+
+
+def should_roll(last_tokens, threshold):
+    return bool(threshold) and threshold > 0 and (last_tokens or 0) > threshold
+
+
+def _cut(s, n=RECAP_CHARS):
+    s = " ".join((s or "").split())
+    return s if len(s) <= n else s[:n].rstrip() + "..."
+
+
+def recap(exchanges, turns=RECAP_TURNS, chars=RECAP_CHARS):
+    """Short text for a fresh session: the last few (user request, AI final reply) pairs, each cut."""
+    last = [e for e in exchanges if e and e[0]][-turns:]
+    if not last:
+        return ""
+    out = ["[Earlier conversation in this document, recap only; the model state below is current]"]
+    for u, a in last:
+        out.append("User: " + _cut(u, chars))
+        if a:
+            out.append("You replied: " + _cut(a, chars))
+    return "\n".join(out) + "\n\n[New request]\n"
