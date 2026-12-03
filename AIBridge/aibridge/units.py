@@ -135,6 +135,14 @@ _MET_TOK = re.compile(r"\d\s*(?:mm|cm|m|km|metres?|meters?|millimet(?:re|er)s?|c
 
 def _texts(v):
     if isinstance(v, str):
+        st = v.strip()
+        if st[:1] in "[{":   # a JSON argument: its quote marks are not inch marks (XT60" is not 60 inches)
+            try:
+                import json
+                yield from _texts(json.loads(st))
+                return
+            except ValueError:
+                pass
         yield v
     elif isinstance(v, (list, tuple)):
         for x in v:

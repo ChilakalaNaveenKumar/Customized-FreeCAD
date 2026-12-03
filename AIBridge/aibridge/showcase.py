@@ -26,6 +26,7 @@ COMMANDS = {
     "finish": ("Arch_SetMaterial", "FINISH"), "palette": ("Arch_SetMaterial", "PALETTE"),
     "paint": ("Arch_SetMaterial", "PAINT"), "ceiling": ("BIM_Slab", "CEILING"),
     "furnish_from_plan": ("Arch_Equipment", "FURNISH"), "python": (None, "SCRIPT"),
+    "schematic": ("Draft_Wire", "SCHEMATIC"), "drawing_set": ("Draft_Wire", "DRAWINGS"),
     "component": ("Arch_Equipment", "COMPONENT"), "explode": (None, "EXPLODE"), "parts_sheet": (None, "PARTS SHEET"),
     "block_diagram": (None, "DIAGRAM"),
 }
@@ -377,6 +378,10 @@ def _animate(objs, cur, view):
     each = min(7000.0 * k, 75000.0 / max(len(asms), 1))
     for a in asms:
         _assemble(a, cur, view, each)
+    flat = [o for o in objs if _style_of(o) is None and getattr(o, "ViewObject", None) is not None
+            and o.ViewObject.Visibility and o.TypeId != "App::DocumentObjectGroup"]
+    if len(flat) > 3:
+        _draw_in_order(flat, cur, k)   # a drawing appears stroke by stroke, the way a person draws it
     todo = []
     for o in objs:
         vo = getattr(o, "ViewObject", None)
@@ -488,6 +493,30 @@ def _assemble(asm, cur, view, budget):
                 _wait(hms / n)
     finally:
         for _c, a in anims:
+            a.done()
+
+
+def _draw_in_order(flat, cur, k):
+    anims = []
+    try:
+        for o in flat:
+            try:
+                a = _Anim(o)
+                a.hide(True)
+                anims.append((o, a))
+            except Exception:
+                pass
+        per = max(25.0, min(250.0, 30000.0 * k / max(len(anims), 1)))   # whole sheet in about 30 s or less
+        for o, a in anims:
+            a.hide(False)
+            if cur is not None:
+                try:
+                    cur.move(o.Shape.BoundBox.Center)
+                except Exception:
+                    pass
+            _wait(per)
+    finally:
+        for _o, a in anims:
             a.done()
 
 

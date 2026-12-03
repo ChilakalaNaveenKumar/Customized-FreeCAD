@@ -53,6 +53,65 @@ def split_send(text):
     return text[:m.start()].strip(), True
 
 
+_VIEW = [(r"^(zoom|zoom in|closer|bigger)$", "in"), (r"^(zoom out|further|smaller)$", "out"),
+         (r"^(fit|fit all|show (me )?everything|show all|zoom (to )?fit)$", "fit"),
+         (r"^(top|plan) view$", "top"), (r"^front view$", "front"), (r"^(iso|3d|isometric) view$", "iso"),
+         (r"^(rotate|turn) left$", "left"), (r"^(rotate|turn) right$", "right"), (r"^(show )?(the )?dollhouse$", "doll"),
+         (r"^walk inside$", "walk"), (r"^open in blender$", "blender")]
+
+
+def view_command(text):
+    """A spoken view command (zoom, views, dollhouse, focus on X): its action key, or None for a normal request."""
+    t = re.sub(r"[.!?,]+$", "", (text or "").strip().lower())
+    for pat, key in _VIEW:
+        if re.match(pat, t):
+            return (key, None)
+    m = re.match(r"^(focus on|zoom (in )?(on|to|into)|show me) (.+)$", t)
+    if m and len(m.group(4).split()) <= 4 and not m.group(4).startswith(("how", "why", "what", "the whole")):
+        return ("focus", re.sub(r"^(the|a) ", "", m.group(4)))
+    for pat, key in _VIEW:
+        if re.match(pat, t):
+            return (key, None)
+    return None
+
+
+def run_view_command(cmd):
+    import FreeCADGui as Gui
+    import FreeCAD
+    key, arg = cmd
+    v = Gui.ActiveDocument.ActiveView if Gui.ActiveDocument else None
+    if key == "blender":
+        from . import view3d
+        view3d._safe_blender(); return "opening in Blender"
+    if key == "walk":
+        from . import view3d
+        view3d.walk(); return "walking inside (W/S/A/D, Esc to leave)"
+    if v is None:
+        return None
+    if key == "in":
+        Gui.SendMsgToActiveView("ZoomIn")
+    elif key == "out":
+        Gui.SendMsgToActiveView("ZoomOut")
+    elif key == "fit":
+        Gui.SendMsgToActiveView("ViewFit")
+    elif key in ("top", "front", "iso"):
+        getattr(v, {"top": "viewTop", "front": "viewFront", "iso": "viewIsometric"}[key])(); Gui.SendMsgToActiveView("ViewFit")
+    elif key in ("left", "right"):
+        r = v.getCameraOrientation()
+        v.setCameraOrientation(FreeCAD.Rotation(FreeCAD.Vector(0, 0, 1), 30 if key == "left" else -30).multiply(r))
+    elif key == "doll":
+        from . import view3d
+        view3d.dollhouse(not view3d.is_dollhouse())
+    elif key == "focus":
+        d = FreeCAD.ActiveDocument
+        hits = [o for o in d.Objects if o.Label.lower() == arg] or [o for o in d.Objects if arg in o.Label.lower()]
+        if not hits:
+            return None
+        from .tools.viewctl import focus
+        focus.__wrapped__(target=[hits[0].Label], view="top" if hits[0].TypeId == "App::DocumentObjectGroup" else "iso", zoom=1.0)
+    return "done: " + key + ((" " + arg) if arg else "")
+
+
 def error_html(msg):
     fix = FIXES.get(msg.get("code"), "")
     return "Voice input: %s%s" % (msg.get("error", "unknown error"), ("<br>" + fix) if fix else "")
@@ -212,6 +271,16 @@ class Voice:
                 self._set_input(self.draft)
                 self.chat.status.setText("Didn't catch anything." if not send else "")
                 return
+            cmd = view_command(text) if not self.draft.strip() else None
+            if cmd is not None:
+                try:
+                    done = run_view_command(cmd)
+                except Exception as e:
+                    done = None
+                if done:  # handled on the spot: no round trip to the AI
+                    self._set_input(self.draft)
+                    self.chat.status.setText("Voice: " + done)
+                    return
             self._set_input(text)
             self.chat.input.setFocus()
             if send and self.chat.send_btn.isEnabled():
