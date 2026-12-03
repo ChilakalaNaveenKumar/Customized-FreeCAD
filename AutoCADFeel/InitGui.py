@@ -10,6 +10,7 @@ class AutoCADFeelWorkbench(Gui.Workbench):
     ToolTip = "AutoCAD-style helpers: command line, window/crossing select, pan, search"
 
     def Initialize(self):
+        from acadfeel import bootstrap  # FreeCAD runs InitGui so its top-level names aren't visible in methods
         self.appendToolbar("AutoCAD Feel", bootstrap.MENU_ORDER_TOOLS)
         self.appendMenu("AutoCAD", [c for c in bootstrap.MENU_ORDER if c])
 
