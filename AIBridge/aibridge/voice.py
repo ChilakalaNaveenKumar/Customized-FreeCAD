@@ -142,6 +142,7 @@ class Voice:
             return
         self.draft = self.chat.input.toPlainText()
         self.committed, self.last_partial = "", ""
+        self.discarding = False
         self.buf = LineBuffer()
         self.result = False
         p = QtCore.QProcess(self.chat)
@@ -151,6 +152,11 @@ class Voice:
         self.proc = p
         self._ui(True, "Starting microphone...")
         p.start(HELPER, self.args)
+
+    def discard(self):
+        """The message was sent: end the take and ignore any text the recogniser still delivers."""
+        self.discarding = True
+        self.stop()
 
     def stop(self):
         p = self.proc
@@ -189,6 +195,8 @@ class Voice:
             self._handle(msg)
 
     def _handle(self, msg):
+        if getattr(self, "discarding", False):
+            return  # sent already: late words must not land in the empty box
         if "error" in msg:
             self.result = True
             self._set_input(self.draft)
@@ -219,7 +227,7 @@ class Voice:
         if p is not None:
             for msg in self.buf.feed(bytes(p.readAllStandardOutput()) + b"\n"):
                 self._handle(msg)
-            if not self.result:
+            if not self.result and not getattr(self, "discarding", False):
                 self._set_input(self.draft)
                 err = bytes(p.readAllStandardError()).decode("utf-8", "replace").strip()
                 if p.exitCode() != 0 and err:

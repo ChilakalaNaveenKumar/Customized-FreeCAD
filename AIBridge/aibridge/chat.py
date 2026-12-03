@@ -272,6 +272,8 @@ class Chat(QtWidgets.QWidget):
             return
         exe = _claude()
         self._stop_play()
+        if getattr(self, "voice", None) is not None and self.voice.listening():
+            self.voice.discard()   # otherwise the recogniser's last words are pasted back after sending
         self.input.clear()
         self.say("You", _html(text))
         os.makedirs(WORKDIR, exist_ok=True)
