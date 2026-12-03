@@ -585,6 +585,9 @@ def _look_in(view, room, size, return_path, path):
     res = {"caption": cap + ", %dx%d px" % (w, h)}
     if return_path:
         res["path"] = path
+    else:
+        import base64
+        res["png_b64"] = base64.b64encode(open(path, "rb").read()).decode()
     return res
 
 
@@ -945,7 +948,7 @@ def analyze(checks="all", ref=None, min_room_m2=6.0):
     bim = _bim(d)
     want = _CHECKS if checks in ("all", None) else tuple(
         {"roof": "roof_slab", "slab": "roof_slab", "roof/slab": "roof_slab"}.get(c, c)
-        for c in (checks if isinstance(checks, (list, tuple)) else str(checks).split(",")))
+        for c in (x.strip() for x in (checks if isinstance(checks, (list, tuple)) else str(checks).split(","))) if c)
     bad = [c for c in want if c not in _CHECKS]
     if bad:
         return {"ok": False, "error": "unknown check %s" % bad, "hint": "use " + ", ".join(_CHECKS)}

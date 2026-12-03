@@ -48,6 +48,37 @@ def _num(x):
             raise e
 
 
+def _refs(refs):
+    """'A,B' or ['A','B'] -> labels; a single label that really contains a comma stays whole."""
+    if isinstance(refs, str):
+        s = refs.strip()
+        if s.startswith("["):
+            try:
+                v = json.loads(s)
+                if isinstance(v, list):
+                    return [str(x) for x in v]
+            except ValueError:
+                pass
+        d = FreeCAD.ActiveDocument
+        if d is not None and (d.getObjectsByLabel(s) or d.getObject(s)):
+            return [s]
+        return [r.strip() for r in s.split(",") if r.strip()]
+    return list(refs or [])
+
+
+GROUPS = ("App::DocumentObjectGroup", "App::DocumentObjectGroupPython", "App::Part")
+
+
+def _contents(o):
+    """Everything inside a group or part, nested groups included."""
+    out = []
+    for c in getattr(o, "Group", None) or []:
+        out.append(c)
+        if c.TypeId in GROUPS:
+            out += _contents(c)
+    return out
+
+
 def _prop_type(o, prop):
     if prop not in o.PropertiesList:
         raise ToolFailed("%s has no property %r" % (o.Label, prop),
@@ -76,20 +107,42 @@ def open_doc(path):
         raise ToolFailed("no such file %s" % p, "give an absolute path to a .FCStd")
     d = FreeCAD.openDocument(p)
     d.UndoMode = 1
+    mark_saved(d)
     return {"summary": "opened %s with %d objects" % (d.Name, len(d.Objects)), "doc": d.Name}
 
 
-@tool("save_doc", "Save the active document (path optional for already-saved docs); moves its replay log next to it", mutates=False)
-def save_doc(path=None):
-    d = FreeCAD.ActiveDocument
-    if d is None:
-        raise ToolFailed("no active document", "call new_doc first")
-    old = replay.replay_dir(d)
+_SAVED = {}  # document name -> undo count at its last save/open (headless "modified" check)
+
+
+def mark_saved(d):
+    _SAVED[d.Name] = d.UndoCount
+
+
+def modified(d):
+    """Unsaved changes? The window knows; headless: unsaved new doc with content, or undo count moved since save."""
+    if FreeCAD.GuiUp:
+        try:
+            import FreeCADGui as Gui
+            return bool(Gui.getDocument(d.Name).Modified)
+        except Exception:
+            pass
+    if not d.FileName:
+        return bool(d.Objects)
+    return d.UndoCount != _SAVED.get(d.Name, 0) or d.isTouched()
+
+
+def save(d, path=None, copy=False):
+    """Save d (to path if given); copy=True writes a copy and leaves the document on its own file."""
     if path:
         p = os.path.expanduser(path)
         if not p.lower().endswith(".fcstd"):
             p += ".FCStd"
         os.makedirs(os.path.dirname(os.path.abspath(p)), exist_ok=True)
+        if copy:
+            d.saveCopy(p)
+            return p, None
+    old = replay.replay_dir(d)
+    if path:
         label = d.Label
         d.saveAs(p)
         if d.Label != label:
@@ -101,7 +154,17 @@ def save_doc(path=None):
         raise ToolFailed("document has no file yet", "give path=...")
     new = replay.relocate(d, old)
     replay.snapshot(d)  # the folder moved after the save event fired
-    return {"summary": "saved %s" % d.FileName, "replay": new}
+    mark_saved(d)
+    return d.FileName, new
+
+
+@tool("save_doc", "Save the active document (path optional for already-saved docs); moves its replay log next to it", mutates=False)
+def save_doc(path=None):
+    d = FreeCAD.ActiveDocument
+    if d is None:
+        raise ToolFailed("no active document", "call new_doc first")
+    fn, new = save(d, path)
+    return {"summary": "saved %s" % fn, "replay": new}
 
 
 def _undo_redo(kind):
@@ -132,29 +195,33 @@ def redo():
     return _undo_redo("redo")
 
 
-@tool("select", "Select objects in the GUI by label/name list (replaces selection; [] clears)", mutates=False)
+@tool("select", "Select objects in the GUI by label/name list or 'A,B' (replaces selection; [] clears)", mutates=False)
 def select(refs):
+    objs = _unique(obj(r) for r in _refs(refs))
     if not FreeCAD.GuiUp:
         raise ToolFailed("select needs the FreeCAD GUI (running headless)", "use state/analyze instead, or run inside the GUI app")
     import FreeCADGui as Gui
-    if isinstance(refs, str):
-        refs = [refs]
-    objs = _unique(obj(r) for r in refs)
     Gui.Selection.clearSelection()
     for o in objs:
         Gui.Selection.addSelection(o)
     return {"summary": "selected %d: %s" % (len(objs), ", ".join(o.Label for o in objs)) if objs else "selection cleared"}
 
 
-@tool("delete", "Delete objects by label/name list")
+@tool("delete", "Delete objects by label/name list or 'A,B'; a group or sheet goes with everything inside it "
+      "(nested groups too) and its TechDraw page")
 def delete(refs):
     d = doc()
-    if isinstance(refs, str):
-        refs = [refs]
+    refs = _refs(refs)
     if not refs:
-        raise ToolFailed("give refs: a label or a list of labels", "e.g. refs=['Wall'] or refs='Wall'")
+        raise ToolFailed("give refs: a label or a list of labels", "e.g. refs=['Wall'] or refs='Wall, Door'")
     objs = _unique(obj(r) for r in refs)
     names = [o.Label for o in objs]
+    groups = [o for o in objs if o.TypeId in GROUPS and "AIKind" not in o.PropertiesList]
+    inside = _unique(c for g in groups for c in _contents(g) if c not in objs)
+    # a sheet's TechDraw page (page, template, view) was made from it: it goes too
+    gnames = set(g.Name for g in groups)
+    pages = [x for x in d.Objects if "AISheet" in x.PropertiesList and x.AISheet in gnames and x not in objs + inside]
+    objs = objs + inside + pages
     for o in objs:
         users = [x.Label for x in o.InList if x not in objs and getattr(x, "Base", None) is o]
         if users:
@@ -180,7 +247,11 @@ def delete(refs):
     left = [lb for nm, lb in gone if d.getObject(nm) is not None]
     if left:
         raise ToolFailed("could not delete %s" % ", ".join(left))
-    res = {"summary": "deleted %d: %s" % (len(names), ", ".join(names))}
+    res = {"summary": "deleted %d: %s" % (len(names), ", ".join(names)), "count": len(gone)}
+    if inside:
+        res["summary"] += " (with %d object(s) inside %s)" % (len(inside), ", ".join(g.Label for g in groups))
+    if pages:
+        res["summary"] += " and %d TechDraw page object(s)" % len(pages)
     if extra_names:
         res["summary"] += " (with hosted %s)" % ", ".join(extra_names)
     return res

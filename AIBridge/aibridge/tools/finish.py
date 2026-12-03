@@ -363,6 +363,9 @@ def finish(room, floor=None, walls=None, accent=None, accent_side=None, ceiling=
     for v in (floor, walls, accent, ceiling_color):
         if v:
             rgb(v)
+    if bool(accent) != bool(accent_side) and not (_meta(d, "AIFinishes", {}) or {}).get(rname, {}).get(
+            "accent" if accent_side else "accent_side"):
+        raise ToolFailed("an accent wall needs both accent (colour) and accent_side", "e.g. accent=terracotta accent_side=north")
     if accent_side and accent_side not in SIDES:
         raise ToolFailed("accent_side must be north, south, east or west")
     if ceiling and ceiling not in CEILINGS:

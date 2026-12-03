@@ -1,6 +1,7 @@
 """python: run FreeCAD Python inside the open model - the whole FreeCAD API and every installed workbench/add-on
 (PartDesign, Sketcher, TechDraw, FEM, CAM, Assembly, Fasteners, Gears, SheetMetal, Curves, KiCad StepUp, Render).
 One call = one undoable step; a script that leaves objects broken is rolled back."""
+import os
 import contextlib
 import io
 import traceback
@@ -16,6 +17,10 @@ from ..registry import ToolFailed, doc as _doc, tool
 def python(code=None, file=None):
     if code is None and file is None:
         raise ToolFailed("give code='...' or file=path", "or pipe it: fcad python <<'EOF' ... EOF")
+    if code is None:
+        file = os.path.expanduser(str(file))
+        if not os.path.isfile(file):
+            raise ToolFailed("no file %s" % file, "write the script with Write first, then fcad python file=<that path>")
     src = code if code is not None else open(file, encoding="utf-8").read()
     d = _doc()
     before = {o.Name for o in d.Objects}

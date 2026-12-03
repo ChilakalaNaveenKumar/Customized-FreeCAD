@@ -114,7 +114,7 @@ def tool(name, summary, mutates=True):
             return res
         sig = inspect.signature(fn)
         req = [k for k, p in sig.parameters.items() if p.default is inspect._empty]
-        TOOLS[name] = {"fn": run, "summary": summary, "mutates": mutates, "required": req,
+        TOOLS[name] = {"fn": run, "module": fn.__module__, "summary": summary, "mutates": mutates, "required": req,
                        "args": {k: (None if p.default is inspect._empty else p.default) for k, p in sig.parameters.items()}}
         return run
     return deco

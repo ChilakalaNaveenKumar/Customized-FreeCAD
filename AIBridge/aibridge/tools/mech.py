@@ -582,6 +582,8 @@ def component(kind, at="0,0,0", rotation=0, flip=False, name=None, size=None, le
     if length is not None:
         opts["length"] = units.length(length)
     if head is not None:
+        if head not in ("socket", "button", "flat"):
+            raise ToolFailed("unknown head %r" % head, "head: socket, button or flat")
         opts["head"] = head
     fn, _sz = KINDS[k_]
     kit = _Kit()
@@ -710,7 +712,7 @@ def parts_sheet(kinds=None, refs=None, origin=None, gap=None):
             bb_model.add(sh.BoundBox)
     ox, oy = (units.point(origin).x, units.point(origin).y) if origin else (
         (bb_model.XMax + 40.0, bb_model.YMax) if bb_model.isValid() else (0.0, 0.0))
-    sheet = finish.group(d, "Parts sheet")
+    sheet = _fresh_group(d, "Parts sheet")
     made = 0
     y = oy
     from .plan import _style
@@ -775,19 +777,33 @@ def parts_sheet(kinds=None, refs=None, origin=None, gap=None):
         "page": pages[0] if pages else None}
 
 
+def _fresh_group(d, label):
+    """The named drawing group, emptied: drawing it again replaces the old one instead of drawing on top."""
+    g = finish.group(d, label)
+    for o in list(getattr(g, "OutListRecursive", [])):
+        if d.getObject(o.Name) is not None:
+            d.removeObject(o.Name)
+    return g
+
+
 @tool("block_diagram", "Wiring/block diagram: nodes='[\"Battery 4S\",\"ESC\",...]' (or [{\"name\":..,\"at\":\"x,y\"}]), "
-      "links='[[\"Battery 4S\",\"ESC\",\"XT60 14.8 V\"],...]'; boxes laid out left to right unless at is given")
+      "links='[[\"Battery 4S\",\"ESC\",\"XT60 14.8 V\"],...]'; boxes laid out in a grid, row by row, unless at is given")
 def block_diagram(nodes, links="[]", origin="0,0", size=None, name=None):
     import Draft
     d = _doc()
-    ns = json.loads(nodes) if isinstance(nodes, str) else nodes
-    ls = json.loads(links) if isinstance(links, str) else links
+    try:
+        ns = json.loads(nodes) if isinstance(nodes, str) else nodes
+        ls = json.loads(links) if isinstance(links, str) else links
+    except ValueError as e:
+        raise ToolFailed("nodes/links are not valid JSON: %s" % e,
+                         "nodes='[\"Battery\",\"ESC\"]' links='[[\"Battery\",\"ESC\",\"XT60\"]]' - put the line in a "
+                         "file and run fcad batch < file")
     o = units.point(origin)
     box_w = units.length(size) if size else 60.0
     box_h = box_w * 0.45
     txt = box_w / 9.0
     from .plan import _style
-    grp = finish.group(d, name or "Wiring diagram")
+    grp = _fresh_group(d, name or "Wiring diagram")
     pos = {}
     cols = max(1, int(math.ceil(math.sqrt(len(ns)))))
     for i, n in enumerate(ns):

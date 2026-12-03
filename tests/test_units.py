@@ -19,4 +19,11 @@ try:
 except u.UnitError:
     check("angle rejected as length", True)
 check("fmt", u.fmt_len(8000) == "8.00 m" and u.fmt_len(200) == "200 mm", (u.fmt_len(8000), u.fmt_len(200)))
+check("sci bare", abs(u.length("-1.6e-13") + 1.6e-13) < 1e-20, u.length("-1.6e-13"))
+check("sci with unit", abs(u.length("2.5e3mm") - 2500) < 1e-9, u.length("2.5e3mm"))
+try:
+    u.length("1e"); check("1e not misread", False)
+except u.UnitError:
+    check("1e not misread", True)
+check("sci before m unit", abs(u.length("1e3m") - 1e6) < 1e-6 and abs(u.length("2m") - 2000) < 1e-9)
 print("FAILS:", F)

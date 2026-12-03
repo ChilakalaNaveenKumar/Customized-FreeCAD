@@ -73,7 +73,7 @@ def verify(views=VIEWS, target=None, section_z=None, checks="all"):
     errors = _report_errors(d)
     problems = ["broken: %s (%s)" % kv for kv in broken.items()]
     problems += ["%s: %s at %s - fix: %s" % (f.get("level"), f.get("what"), f.get("where"), f.get("fix"))
-                 for f in found if f.get("level") in ("error", "warning")]
+                 for f in found if f.get("level") in ("error", "warning", "warn")]
     problems += ["FreeCAD said: " + e for e in errors]
     out = {"objects": len(d.Objects), "problems": problems,
            "ok_to_deliver": not broken and not errors and not any(f.get("level") == "error" for f in found)}

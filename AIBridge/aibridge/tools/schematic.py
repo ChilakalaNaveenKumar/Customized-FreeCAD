@@ -158,6 +158,7 @@ class _Sheet:
         import Draft
         self.Draft, self.d, self.grp, self.o = Draft, d, grp, origin
         self.n = 0
+        self.boxes = []     # [text, x0, y0, x1, y1] of every label, for the rules check
 
     def poly(self, pts, color=(0.1, 0.1, 0.1), width=1.6, label="sch line"):
         if len(pts) < 2:
@@ -175,6 +176,9 @@ class _Sheet:
         paint(t, text=color, just="Left")       # positions here are left ends of the text
         t.Label = label + s
         self.grp.addObject(t)
+        if label != "sch title ":
+            q = p + self.o
+            self.boxes.append([s, round(q.x, 3), round(q.y, 3), round(q.x + len(s) * size * 0.6, 3), round(q.y + size, 3)])
 
     def dot(self, p):
         c = self.Draft.make_circle(0.45, FreeCAD.Placement(p + self.o + LIFT, FreeCAD.Rotation()), face=True)
@@ -210,8 +214,8 @@ def _away(q, c):
     return (1 if q.x >= c.x else -1), (1 if q.y >= c.y else -1), vertical
 
 
-def draw(d, parts, nets, title, origin, name):
-    grp = finish.group(d, name)
+def draw(d, parts, nets, title, origin, name, grp=None):
+    grp = grp or finish.group(d, name)
     sh = _Sheet(d, grp, origin)
     pinpos, pinctr = {}, {}
     bb = FreeCAD.BoundBox()
@@ -219,6 +223,7 @@ def draw(d, parts, nets, title, origin, name):
         ref = p["ref"]
         kind = p["type"]
         at = units.point(p["at"]) if p.get("at") else Vector((i % 6) * 30.0, -(i // 6) * 25.0, 0)
+        p["at"] = "%g,%g" % (round(at.x, 3), round(at.y, 3))   # stored, so an edit never reshuffles the others
         rot = float(p.get("rotation", 0))
         if kind == "ic":
             pos, art, labels, (w, h) = ic_symbol([tuple(x) for x in p["pins"]])
@@ -300,7 +305,65 @@ def draw(d, parts, nets, title, origin, name):
         grp.addObject(paper)
         sh.text(title, Vector(x1 - 88, y0 + 6, 0), TXT * 1.4, label="sch title ")
         sh.text("%d parts, %d nets" % (len(parts), len(nets)), Vector(x1 - 88, y0 + 2, 0), TXT, label="sch title ")
+    store(grp, {"parts": parts, "nets": nets, "title": title, "origin": [origin.x, origin.y, origin.z],
+                "pins": {k: [round(v.x + origin.x, 3), round(v.y + origin.y, 3)] for k, v in pinpos.items()},
+                "texts": sh.boxes})
     return grp, wires, labels_n
+
+
+# ------------------------------------------------------------------ the circuit, kept on its sheet for later edits
+KEY = "AISchematic"
+
+
+def store(grp, data):
+    if KEY not in grp.PropertiesList:
+        grp.addProperty("App::PropertyString", KEY, "AI", "parts and nets of this schematic (JSON)")
+        grp.setEditorMode(KEY, 2)
+    setattr(grp, KEY, json.dumps(data))
+
+
+def load(grp):
+    raw = getattr(grp, KEY, "") if KEY in grp.PropertiesList else ""
+    return json.loads(raw) if raw else None
+
+
+def schematics(d):
+    return [o for o in d.Objects if o.TypeId == "App::DocumentObjectGroup" and KEY in o.PropertiesList]
+
+
+def find(d, ref=None):
+    """The schematic group called ref, or the only one in the document."""
+    have = schematics(d)
+    if ref is None:
+        if len(have) == 1:
+            return have[0]
+        raise ToolFailed("%s schematics in this document" % (len(have) or "no"),
+                         ("give ref=<sheet label>: " + ", ".join(o.Label for o in have)) if have else
+                         "draw one first with: schematic parts=... nets=... (or preset=flight_controller)")
+    for o in have:
+        if ref in (o.Label, o.Name):
+            return o
+    raise ToolFailed("no schematic called %r" % ref, ("schematics: " + ", ".join(o.Label for o in have)) if have
+                     else "draw one first with the schematic tool")
+
+
+def clear(d, grp):
+    for o in list(grp.Group):
+        if getattr(o, "Group", None):
+            clear(d, o)
+        if d.getObject(o.Name) is not None:
+            d.removeObject(o.Name)
+
+
+def redraw(d, grp, data):
+    """Clear the sheet and draw it again from data, in the same group; its TechDraw page is remade."""
+    clear(d, grp)
+    o = Vector(*data.get("origin", (0, 0, 0)))
+    title = data.get("title") or grp.Label
+    _g, wires, labs = draw(d, data["parts"], data["nets"], title, o, grp.Label, grp)
+    d.recompute()
+    pages = pages_for(d, [(grp, title)], "Circuit schematic", true_scale=False)
+    return wires, labs, (pages[0] if pages else None)
 
 
 # ------------------------------------------------------------------ the drone flight controller, as built in 3D
@@ -379,7 +442,10 @@ def schematic(parts=None, nets=None, preset=None, title=None, origin=None, name=
         ps = json.loads(parts) if isinstance(parts, str) else parts
         ns = json.loads(nets) if isinstance(nets, str) and nets else (nets or [])
     o = units.point(origin) if origin else Vector(0, 0, 0)
-    grp, wires, labs = draw(d, ps, ns, title or "Schematic", o, name or (title or "Schematic"))
+    old = [g for g in schematics(d) if g.Label == (name or (title or "Schematic"))]
+    if old:     # the same sheet drawn again replaces it instead of drawing on top
+        clear(d, old[0])
+    grp, wires, labs = draw(d, ps, ns, title or "Schematic", o, name or (title or "Schematic"), old[0] if old else None)
     d.recompute()
     pages = pages_for(d, [(grp, title or "Schematic")], "Circuit schematic", true_scale=False)
     return {"id": grp.Label, "summary": "Schematic '%s': %d parts, %d nets (%d drawn wires, %d ground/power/net "

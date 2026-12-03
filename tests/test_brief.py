@@ -24,6 +24,22 @@ for text, want in [("Draw a 4 m by 3 m room called Den", "plan_room"),
     ms = (time.time() - t0) * 1000
     check("`fcad help %s`" % want in b, "%r brings the help of %s (%.0f ms)" % (text[:40], want, ms))
     check(ms < 1500, "brief is quick: %.0f ms" % ms)
+m = brief._kbmod()
+def picks(t):
+    return brief.pick_tools(t, m, m.search(t, 5000), 5)
+for t, want in [("give me the BOQ for the house", "takeoff"), ("stress test this beam", "fem_static"),
+                ("a bracket with 4 M6 holes", "hole"), ("Draw a 4 m by 3 m room called Den", "plan_room"),
+                ("Put a desk and an office chair in the Office", "furniture")]:
+    p = picks(t)
+    print("     ", t, "->", p)
+    check(want in p, "%r picks %s" % (t, want))
+p = picks("Put a desk and an office chair")
+check(p[0] != "group", "desk and chair: group is not first (%s)" % p[:2])
+t0 = time.time()
+for _ in range(10):
+    picks("Put a desk and an office chair in the Office")
+ms = (time.time() - t0) * 100
+check(ms < 20, "tool choice is fast after the first call: %.1f ms" % ms)
 b = brief.for_message("how big is the office", call)
 check("Office" in b and "Model now" in b, "the model state comes with the message")
 a = brief.claude_args("hi", "SID", call, "PROMPT", ["Bash(fcad:*)"], "claude-x")

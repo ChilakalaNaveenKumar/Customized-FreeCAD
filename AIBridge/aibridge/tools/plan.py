@@ -87,11 +87,21 @@ def _font(d, size=None):
     return min(max(span / 45.0, 0.8), 300.0)
 
 
-def _rooms(d, skip=None):
-    """[(wire object, CCW points in plan coords)] for every plan room."""
+ALL = object()   # _rooms level filter: every room on every level
+
+
+def _room_level(o):
+    """Internal name of the level a plan room was drawn on ('' = no level)."""
+    return getattr(o, "PlanLevel", "") or ""
+
+
+def _rooms(d, skip=None, level=ALL):
+    """[(wire object, CCW points in plan coords)] for every plan room (level: only rooms on that level name)."""
     out = []
     for o in d.Objects:
         if o is skip or "PlanRoom" not in o.PropertiesList or not hasattr(o, "Points"):
+            continue
+        if level is not ALL and _room_level(o) != level:
             continue
         pts = [o.Placement.multVec(p) for p in o.Points]
         out.append((o, _ccw([Vector(p.x, p.y, 0) for p in pts])))
@@ -171,9 +181,27 @@ def _overlap_depth(fa, fb):
 
 # ------------------------------------------------------------------ plan_room
 
-@tool("plan_room", "2D room outline for the floor plan (no height): name + polygon or corner+width+depth; labels name/size/area")
-def plan_room(name, polygon=None, corner=None, width=None, depth=None, label=True):
+def _level_group(d, lv):
+    """Rooms of an upper level go in their own sub-group of the floor plan, so a level can be hidden as one."""
+    g = _group(d)
+    if lv is None:
+        return g
+    lbl = "%s - %s" % (GROUP, lv.Label)
+    sub = next((o for o in g.Group if o.TypeId == "App::DocumentObjectGroup" and o.Label == lbl), None)
+    if sub is None:
+        sub = d.addObject("App::DocumentObjectGroup", "FloorPlanLevel")
+        sub.Label = lbl
+        g.addObject(sub)
+    return sub
+
+
+@tool("plan_room", "2D room outline for the floor plan (no height): name + polygon or corner+width+depth; labels "
+      "name/size/area; level=<level> puts it on that storey's elevation (upper floors stack over the ground floor)")
+def plan_room(name, polygon=None, corner=None, width=None, depth=None, label=True, level=None):
     d = _doc()
+    lv, elev, _lh = _level(level)
+    lkey = lv.Name if lv is not None else ""
+    z = elev or 0.0
     if polygon is not None:
         pts = _points(polygon)
     elif width is not None and depth is not None:
@@ -187,7 +215,7 @@ def plan_room(name, polygon=None, corner=None, width=None, depth=None, label=Tru
     pts = _distinct([Vector(p.x, p.y, 0) for p in pts], True)
     if len(pts) < 3:
         _fail("a room outline needs 3 or more points")
-    others = _rooms(d)
+    others = _rooms(d, level=lkey)
     pts, snapped = _snap(pts, others)
     pts = _ccw(_distinct(pts, True))
     if _self_x(Part.makePolygon(pts + [pts[0]])):
@@ -198,21 +226,24 @@ def plan_room(name, polygon=None, corner=None, width=None, depth=None, label=Tru
     for o, ps in others:
         a, dep = _overlap_depth(f, _face(ps))
         if dep > OVERLAP:
-            _fail("%s overlaps %s by %s (%s)" % (name, o.Label, fl(dep), _sq(a)),
+            _fail("%s overlaps %s by %s (%s)%s" % (name, o.Label, fl(dep), _sq(a), (" on " + lv.Label) if lv else ""),
                   "adjust the polygon so the rooms only share edges; plan_summary lists every room's outline")
     bb = f.BoundBox
     size = "%s x %s" % (fl(bb.XLength), fl(bb.YLength))
     with _guard(d):
-        g = _group(d)
-        w = Draft.makeWire(pts, closed=True, face=True)
+        g = _level_group(d, lv)
+        w = Draft.makeWire([Vector(p.x, p.y, z) for p in pts], closed=True, face=True)
         lbl = _label(w, name, "Room")
         w.addProperty("App::PropertyString", "PlanRoom", "Plan", "Floor-plan room (walls_from_plan reads these)")
         w.PlanRoom = lbl
+        if lv is not None:
+            w.addProperty("App::PropertyString", "PlanLevel", "Plan", "Level (internal name) this room is drawn on")
+            w.PlanLevel = lkey
         g.addObject(w)
         made = [lbl]
         if units.boolean(label, "label"):
             lines = [lbl] + ([size] if _is_rect(pts) else []) + [_sq(f.Area, True)]
-            t = Draft.make_text(lines, _label_point(f, pts))
+            t = Draft.make_text(lines, _label_point(f, pts) + Vector(0, 0, z))
             t.Label = lbl + " label"
             w.addProperty("App::PropertyString", "PlanLabel", "Plan", "Name of this room's label text")
             w.PlanLabel = t.Name
@@ -223,9 +254,13 @@ def plan_room(name, polygon=None, corner=None, width=None, depth=None, label=Tru
         sh = w.Shape
         if sh.isNull() or not sh.isValid() or not sh.Faces or abs(sh.Area - f.Area) > 1e-3 * f.Area + 1.0:
             _fail("room outline could not be built", "check the points")
-    return {"id": lbl, "summary": "Plan room %s %s, %s%s, in %s" % (
-        lbl, size, _sq(f.Area), (", %d corner(s) snapped to neighbours" % snapped) if snapped else "", GROUP),
+    res = {"id": lbl, "summary": "Plan room %s %s, %s%s, in %s" % (
+        lbl, size, _sq(f.Area), (", %d corner(s) snapped to neighbours" % snapped) if snapped else "", g.Label),
         "area": _sq(f.Area), "size": size, "made": made}
+    if lv is not None:
+        res["summary"] += " on level %s at %s" % (lv.Label, fl(z))
+        res["level"] = lv.Label
+    return res
 
 
 # ------------------------------------------------------------------ annotations
@@ -279,8 +314,8 @@ def plan_text(text, at, name=None, size=None):
 
 # ------------------------------------------------------------------ summary
 
-def _plan_report(d):
-    rooms = _rooms(d)
+def _plan_report(d, level=ALL):
+    rooms = _rooms(d, level=level)
     faces = [(o, _face(ps)) for o, ps in rooms]
     out = {"rooms": [{"name": o.Label, "area": _sq(f.Area), "size": "%s x %s" % (fl(f.BoundBox.XLength), fl(f.BoundBox.YLength))}
                      for o, f in faces]}
@@ -314,11 +349,39 @@ def plan_summary():
     d = FreeCAD.ActiveDocument
     if d is None or not _rooms(d):
         return {"summary": "No plan rooms yet; add them with plan_room", "rooms": []}
-    r = _plan_report(d)
-    issues = r["overlaps"] + r["gaps"] + (["%d separate parts" % r["parts"]] if r["parts"] > 1 else [])
-    r["summary"] = "%d plan room(s), total %s, footprint %s; %s" % (
-        len(r["rooms"]), r["total"], r["footprint"], "; ".join(issues) if issues else "no gaps or overlaps")
-    return r
+    keys = sorted({_room_level(o) for o, _ in _rooms(d)}, key=lambda k: _level_z(d, k))
+    if keys == [""]:
+        r = _plan_report(d)
+        issues = r["overlaps"] + r["gaps"] + (["%d separate parts" % r["parts"]] if r["parts"] > 1 else [])
+        r["summary"] = "%d plan room(s), total %s, footprint %s; %s" % (
+            len(r["rooms"]), r["total"], r["footprint"], "; ".join(issues) if issues else "no gaps or overlaps")
+        return r
+    out, parts, total = {"rooms": [], "levels": {}}, [], 0.0
+    for k in keys:   # rooms on different levels may stack over each other: check each level on its own
+        r = _plan_report(d, level=k)
+        name = _level_name(d, k)
+        for x in r["rooms"]:
+            x["level"] = name
+        out["rooms"] += r["rooms"]
+        out["levels"][name] = r
+        total += sum(_face(ps).Area for _o, ps in _rooms(d, level=k))
+        issues = r["overlaps"] + r["gaps"] + (["%d separate parts" % r["parts"]] if r["parts"] > 1 else [])
+        parts.append("%s: %d room(s), %s, footprint %s%s" % (name, len(r["rooms"]), r["total"], r["footprint"],
+                                                           ("; " + "; ".join(issues)) if issues else ""))
+    out["total"] = _sq(total)
+    out["summary"] = "%d plan room(s) on %d level(s), total %s. %s" % (len(out["rooms"]), len(keys), out["total"],
+                                                                        " | ".join(parts))
+    return out
+
+
+def _level_z(d, key):
+    o = d.getObject(key) if key else None
+    return o.Placement.Base.z if o is not None else 0.0
+
+
+def _level_name(d, key):
+    o = d.getObject(key) if key else None
+    return o.Label if o is not None else "(no level)"
 
 
 # ------------------------------------------------------------------ visibility
@@ -506,16 +569,39 @@ def _on(P, r):
     return (_seg_proj(P, r.a, r.b) - P).Length < EPS
 
 
-@tool("walls_from_plan", "Build Arch walls from the plan rooms: shared edges -> one interior wall, outline -> thicker exterior walls")
+@tool("walls_from_plan", "Build Arch walls from the plan rooms: shared edges -> one interior wall, outline -> thicker "
+      "exterior walls; rooms drawn on levels (plan_room level=) get their walls on each level at its elevation")
 def walls_from_plan(height=None, thickness=None, exterior_thickness=None, level=None):
     d = _doc()
-    rooms = _rooms(d)
-    if not rooms:
+    if not _rooms(d):
         _fail("no plan rooms", "draw them first with plan_room")
-    rep = _plan_report(d)
+    tagged = sorted({_room_level(o) for o, _ in _rooms(d)} - {""}, key=lambda k: _level_z(d, k))
+    if level is not None or not tagged:
+        lv, elev, lh = _level(level)
+        key = lv.Name if lv is not None and lv.Name in tagged else ""
+        if not _rooms(d, level=key):
+            _fail("no plan rooms for level %s" % lv.Label, "plan rooms are on: %s" % ", ".join(
+                _level_name(d, k) for k in tagged))
+        return _build_walls(d, key, lv, elev, lh, height, thickness, exterior_thickness)
+    jobs = ([""] if _rooms(d, level="") else []) + tagged
+    res = []
+    for k in jobs:
+        lv = d.getObject(k) if k else None
+        if k and lv is None:
+            _fail("plan rooms sit on a level that no longer exists (%s)" % k, "draw them again with plan_room level=...")
+        res.append(_build_walls(d, k, lv, lv.Placement.Base.z if lv else None, lv.Height.Value if lv else None,
+                                height, thickness, exterior_thickness))
+    out = {"ids": [i for r in res for i in r["ids"]], "exterior": [i for r in res for i in r["exterior"]],
+           "interior": [i for r in res for i in r["interior"]], "changes": [c for r in res for c in r["changes"]],
+           "summary": "Walls on %d level(s): %s" % (len(res), " | ".join(r["summary"] for r in res))}
+    return out
+
+
+def _build_walls(d, key, lv, elev, lh, height, thickness, exterior_thickness):
+    rooms = _rooms(d, level=key)
+    rep = _plan_report(d, level=key)
     if rep["overlaps"]:
         _fail("plan rooms overlap: %s" % "; ".join(rep["overlaps"]), "fix the outlines (plan_summary) before building walls")
-    lv, elev, lh = _level(level)
     lkey = lv.Label if lv is not None else "-"
     if any(getattr(o, "PlanWall", None) == lkey for o in d.Objects):
         _fail("walls were already built from the plan%s" % ((" on " + lkey) if lv else ""),

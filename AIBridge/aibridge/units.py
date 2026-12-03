@@ -10,7 +10,7 @@ _MM = {"mm": 1.0, "millimetre": 1.0, "millimetres": 1.0, "millimeter": 1.0, "mil
        "km": 1e6, "in": 25.4, "inch": 25.4, "inches": 25.4, '"': 25.4, "''": 25.4,
        "ft": 304.8, "feet": 304.8, "foot": 304.8, "'": 304.8, "yd": 914.4, "yard": 914.4, "yards": 914.4}
 _IMPERIAL_UNITS = {"in", "inch", "inches", '"', "''", "ft", "feet", "foot", "'", "yd", "yard", "yards"}
-_NUM = r"(?:\d+(?:\.\d*)?|\.\d+)"
+_NUM = r"(?:(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)"
 _MIXED = r"(?:%s(?:\s+\d+/\d+)?|\d+/\d+)" % _NUM
 _FT_IN = re.compile(r"""^(?P<ft>%s)\s*(?:'|ft|feet|foot)(?:\s*-?\s*(?P<inch>%s)\s*(?:"|''|in|inch|inches)?)?$""" % (_MIXED, _MIXED))
 _ONE = re.compile(r"""^(?P<n>%s)\s*(?P<u>[a-z]+|"|''|')?$""" % _MIXED)
