@@ -5,6 +5,14 @@ SEGMENT = ("wall segment index from 0, in the order the wall's points were given
            "the origin (south), 1 = east, 2 = north, 3 = west")
 
 DOCS = {
+    "render": {"view": "current (exactly what the user sees), iso, front, rear, left, right, top, inside (with room=), "
+                       "dollhouse (roof and ceilings off)",
+               "quality": "final = Blender Cycles on the GPU (5-20 s; the very first render compiles shaders, ~3 min), "
+                          "draft = EEVEE (fast preview)",
+               "materials": "from colours and names: glass is see-through, metals shine, fabric/wood/stone/tile get "
+                            "their roughness; LED/glow parts emit light",
+               "result": "PNG path (Read it to check) and it opens for the user in Preview (show=0 to skip)",
+               "example": "render view=inside room=Living"},
     "python": {"code": "FreeCAD Python run in the open model; names ready: App, Gui, doc, Part, Draft, Arch, Vector",
                "stdin": "fcad python <<'EOF' ... EOF  (best for more than a line)",
                "result": "set result=... to return a value; print() output comes back; new objects are listed",
