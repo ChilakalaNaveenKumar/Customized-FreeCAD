@@ -624,7 +624,8 @@ def before(tool, args, label=None):
             Gui.Selection.clearSelection()
             for o in targets:
                 Gui.Selection.addSelection(o)
-        _wait(350 * k)
+        if btn is not None or targets or pts:
+            _wait(350 * k)   # nothing to point at (a script, a query): don't make the user wait
         sk = None
         if tool == "walls_from_plan" and view is not None and doc is not None:
             sk = _trace_rooms(view, doc, cur, k)
@@ -708,7 +709,8 @@ def after(state, result):
             _say("   %s" % result["summary"].split(". What changed")[0][:200])
         for line in (result.get("changes") or [])[:20]:
             _say("   changed: %s" % line)
-        _wait(450 * speed())
+        if made or new:
+            _wait(450 * speed())
         Gui.Selection.clearSelection()
     except Exception as e:
         FreeCAD.Console.PrintLog("AIBridge showcase: %s\n" % e)

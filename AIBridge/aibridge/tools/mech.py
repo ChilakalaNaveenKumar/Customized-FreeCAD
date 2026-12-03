@@ -322,14 +322,15 @@ def _lqfp(k, label, cx, cy, z, n=64, body=10.0, pitch=0.5, internals=True):
                   spec="die bond pad")
             a = Vector(bp.x, bp.y, z + 0.91)
             b = Vector(inner.x, inner.y, z + 0.9)
-            m = (a + b) * 0.5 + Vector(0, 0, 0.35)
-            try:
-                arc = Part.Arc(a, m, b).toShape()
-                ring = Part.Wire(Part.makeCircle(0.03, a, arc.tangentAt(arc.FirstParameter)))
-                wire = Part.Wire(arc).makePipeShell([ring], True, True)
-                k.add("%s bond wire %d" % (label, i + 1), wire, "gold", hw=True, spec="25 um gold bond wire")
-            except Exception:
-                pass
+            # the loop of a ball-bonded wire, as three straight runs (a swept curve per wire made the board
+            # take minutes to display)
+            up = a + Vector(0, 0, 0.35)
+            over = a + (b - a) * 0.55 + Vector(0, 0, 0.3)
+            segs = [rod(p0, p1, 0.03) for p0, p1 in ((a, up), (up, over), (over, b))]
+            segs = [x for x in segs if x is not None]
+            if segs:
+                k.add("%s bond wire %d" % (label, i + 1), Part.makeCompound(segs), "gold", hw=True,
+                      spec="25 um gold bond wire")
     return pins
 
 

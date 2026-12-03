@@ -151,11 +151,22 @@ def broken(d):
             continue
         sh = getattr(o, "Shape", None)
         try:
-            if sh is not None and not sh.isNull() and not sh.isValid():
+            if sh is None or sh.isNull():
+                continue
+            key = (d.Name, o.Name)
+            h = sh.hashCode()
+            hit = _VALID.get(key)
+            if hit is None or hit[0] != h:   # the geometry check is slow: redo it only when the shape changed
+                hit = (h, sh.isValid())
+                _VALID[key] = hit
+            if not hit[1]:
                 out[o.Label] = "invalid shape"
         except Exception:
             pass
     return out
+
+
+_VALID = {}  # (doc, object) -> (shape hash, isValid)
 
 
 class ToolFailed(Exception):
