@@ -7,7 +7,7 @@ import time
 import FreeCAD
 
 PARAM = "User parameter:BaseApp/Preferences/Mod/AIBridge"
-SPEEDS = {"slow": 2.6, "normal": 1.6, "fast": 0.7}
+SPEEDS = {"slow": 1.8, "medium": 0.9, "normal": 0.9, "fast": 0.4}
 
 # tool -> (ribbon command, AutoCAD-style word for the command line)
 COMMANDS = {
@@ -34,7 +34,7 @@ def enabled():
 
 
 def speed():
-    return SPEEDS.get(FreeCAD.ParamGet(PARAM).GetString("ShowSpeed", "normal"), 1.0)
+    return SPEEDS.get(FreeCAD.ParamGet(PARAM).GetString("ShowSpeed", "medium"), 0.9)
 
 
 def _wait(ms):

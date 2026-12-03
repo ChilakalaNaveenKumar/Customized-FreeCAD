@@ -62,10 +62,27 @@ def _style(o, size):
         pass
 
 
-def _font(d):
+def _font(d, size=None):
+    """Text height: given, else sized to the drawing - a house plan gets 150-300 mm text, a drone part 1-3 mm."""
+    if size is not None:
+        return units.length(size)
     xs = [p for _, pts in _rooms(d) for p in pts]
-    span = max((max(p.x for p in xs) - min(p.x for p in xs)), (max(p.y for p in xs) - min(p.y for p in xs))) if xs else 6000.0
-    return min(max(span / 40.0, 150.0), 300.0)
+    if xs:
+        span = max(max(p.x for p in xs) - min(p.x for p in xs), max(p.y for p in xs) - min(p.y for p in xs))
+        return min(max(span / 40.0, 150.0), 300.0)
+    bb = FreeCAD.BoundBox()
+    for o in d.Objects:
+        sh = getattr(o, "Shape", None)
+        if sh is None or sh.isNull() or Draft.getType(o) in ("Text", "Dimension", "LinearDimension", "Label"):
+            continue
+        if "AIPart" in o.PropertiesList:
+            continue
+        try:
+            bb.add(sh.BoundBox if not o.InList or o.TypeId != "Part::Feature" else sh.BoundBox)
+        except Exception:
+            pass
+    span = max(bb.XLength, bb.YLength) if bb.isValid() else 6000.0
+    return min(max(span / 45.0, 0.8), 300.0)
 
 
 def _rooms(d, skip=None):
@@ -211,14 +228,16 @@ def plan_room(name, polygon=None, corner=None, width=None, depth=None, label=Tru
 
 # ------------------------------------------------------------------ annotations
 
-@tool("plan_dimension", "Linear dimension between start and end, offset to the side, in the Floor plan group")
-def plan_dimension(start, end, offset=None):
+@tool("plan_dimension", "Linear dimension between start and end, offset to the side, in the Floor plan group; "
+      "size = text height (default: scaled to the drawing)")
+def plan_dimension(start, end, offset=None, size=None):
     d = _doc()
     a, b = units.point(start), units.point(end)
     a, b = Vector(a.x, a.y, 0), Vector(b.x, b.y, 0)
     if (b - a).Length < EPS:
         _fail("start and end are the same point", "give the two ends of what you measure")
-    off = units.length(offset if offset is not None else units.default("600mm", "2ft"))
+    off = units.length(offset) if offset is not None else (
+        units.length(units.default("600mm", "2ft")) if _rooms(d) else _font(d, size) * 4)
     u = (b - a).normalize()
     n = Vector(-u.y, u.x, 0)
     with _guard(d):
@@ -226,7 +245,7 @@ def plan_dimension(start, end, offset=None):
         dm = Draft.make_linear_dimension(a, b, (a + b) * 0.5 + n * off)
         dm.Label = "Dimension"
         g.addObject(dm)
-        _style(dm, _font(d))
+        _style(dm, _font(d, size))
         vo = getattr(dm, "ViewObject", None)
         if vo is not None and _imp() and not units.doc_imperial(d) and "Override" in vo.PropertiesList:
             vo.Override = units.fmt_ftin((b - a).Length)  # metric doc schema would print mm to a feet user
@@ -238,8 +257,9 @@ def plan_dimension(start, end, offset=None):
         dm.Label, fl(got), fl(off)), "length": fl(got)}
 
 
-@tool("plan_text", "Text note at a point in the Floor plan group; use \\n or a JSON list for several lines")
-def plan_text(text, at, name=None):
+@tool("plan_text", "Text note at a point in the Floor plan group; use \\n or a JSON list for several lines; "
+      "size = text height (default: scaled to the drawing)")
+def plan_text(text, at, name=None, size=None):
     d = _doc()
     lines = [str(x) for x in text] if isinstance(text, (list, tuple)) else str(text).replace("\\n", "\n").split("\n")
     if not any(x.strip() for x in lines):
@@ -250,7 +270,7 @@ def plan_text(text, at, name=None):
         t = Draft.make_text(lines, Vector(p.x, p.y, 0))
         lbl = _label(t, name, "Note")
         g.addObject(t)
-        _style(t, _font(d))
+        _style(t, _font(d, size))
         d.recompute()
     return {"id": lbl, "summary": "Text %s at (%s, %s): %s" % (lbl, fl(p.x), fl(p.y), " / ".join(lines))}
 

@@ -612,38 +612,8 @@ def furniture(kind, at=None, facing=None, room=None, against=None, along=None, w
     if plan_only and str(plan_only).lower() not in ("0", "false", "no"):
         return _plan_symbol(d, kind, kit, pl, args, name, rname, w, dp, facing)
     mat = materials(d, color, accent)
-    asm = d.addObject("App::Part", "Assembly")
-    asm.addProperty("App::PropertyString", "AIKind", "AI", "furniture kind")
-    asm.addProperty("App::PropertyString", "AIArgs", "AI", "the furniture call that made it")
-    asm.addProperty("App::PropertyString", "AISize", "AI", "overall size")
-    asm.AIKind = kind
-    asm.AIArgs = json.dumps(args)
-    asm.AISize = "%s x %s x %s" % (fl(w), fl(dp), fl(h))
-    lbl = _name(d, asm, name, kind)
-    kids = []
-    for part in kit.parts:
-        o = d.addObject("Part::Feature", "Component")
-        o.Shape = part["shape"]
-        for prop, val, doc in (("AIPart", part["name"], "part name"), ("AIMaterial", mat.get(part["role"], (0, part["role"]))[1],
-                                                                        "material"),
-                               ("AISpec", part["spec"] or "", "hardware spec")):
-            o.addProperty("App::PropertyString", prop, "AI", doc)
-            setattr(o, prop, str(val))
-        o.addProperty("App::PropertyBool", "AIHardware", "AI", "screw, bolt, hinge, bracket...")
-        o.AIHardware = bool(part["hw"])
-        o.Label = "%s %s" % (lbl, part["name"])
-        vo = getattr(o, "ViewObject", None)
-        if vo is not None:
-            vo.ShapeColor = mat.get(part["role"], (finish.rgb("grey"), ""))[0]
-            vo.LineColor = (0.22, 0.22, 0.22)
-            vo.LineWidth = 1.0
-            if part["glass"]:
-                vo.Transparency = 75
-        kids.append(o)
-    asm.addObjects(kids)
-    asm.Placement = pl
-    finish.group(d, "Furniture").addObject(asm)
-    d.recompute()
+    asm, lbl, kids = make_assembly(d, kind, kit, pl, name, args, mat, "%s x %s x %s" % (fl(w), fl(dp), fl(h)),
+                                   "Furniture")
     if against is not None:
         _clear_wall(d, asm, {"north": Vector(0, -1, 0), "south": Vector(0, 1, 0), "east": Vector(-1, 0, 0),
                              "west": Vector(1, 0, 0)}[str(against).strip().lower()])
@@ -664,6 +634,41 @@ def furniture(kind, at=None, facing=None, room=None, against=None, along=None, w
     if warn:
         s += ". CHECK: " + "; ".join(warn)
     return {"id": lbl, "summary": s, "warnings": warn, "parts": len(kids) - nhw, "fixings": nhw}
+
+
+def make_assembly(d, kind, kit, pl, name, args, mat, size_text, group_label):
+    """An App::Part holding one Part::Feature per kit part, each with its name, material, spec and colour."""
+    asm = d.addObject("App::Part", "Assembly")
+    for prop, val, doc in (("AIKind", kind, "what it is"), ("AIArgs", json.dumps(args), "the call that made it"),
+                           ("AISize", size_text, "overall size")):
+        asm.addProperty("App::PropertyString", prop, "AI", doc)
+        setattr(asm, prop, val)
+    lbl = _name(d, asm, name, kind)
+    kids = []
+    for part in kit.parts:
+        o = d.addObject("Part::Feature", "Component")
+        o.Shape = part["shape"]
+        for prop, val, doc in (("AIPart", part["name"], "part name"),
+                               ("AIMaterial", mat.get(part["role"], (0, part["role"]))[1], "material"),
+                               ("AISpec", part["spec"] or "", "hardware spec")):
+            o.addProperty("App::PropertyString", prop, "AI", doc)
+            setattr(o, prop, str(val))
+        o.addProperty("App::PropertyBool", "AIHardware", "AI", "screw, bolt, hinge, bracket...")
+        o.AIHardware = bool(part["hw"])
+        o.Label = "%s %s" % (lbl, part["name"])
+        vo = getattr(o, "ViewObject", None)
+        if vo is not None:
+            vo.ShapeColor = mat.get(part["role"], (finish.rgb("grey"), ""))[0]
+            vo.LineColor = (0.22, 0.22, 0.22)
+            vo.LineWidth = 1.0
+            if part["glass"]:
+                vo.Transparency = part["glass"] if isinstance(part["glass"], int) and part["glass"] > 1 else 75
+        kids.append(o)
+    asm.addObjects(kids)
+    asm.Placement = pl
+    finish.group(d, group_label).addObject(asm)
+    d.recompute()
+    return asm, lbl, kids
 
 
 def world(asm, hardware=True):

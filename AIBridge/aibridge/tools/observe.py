@@ -65,8 +65,20 @@ def _bim(d):
 
 
 def _shape(o):
+    """Shape in model coordinates: an assembly is all its parts; a part inside one is moved by it."""
+    if o.TypeId == "App::Part":
+        import Part
+        kids = [_shape(c) for c in o.Group if getattr(c, "Shape", None) is not None]
+        kids = [k for k in kids if k is not None]
+        return Part.makeCompound(kids) if kids else None
     s = getattr(o, "Shape", None)
-    return None if s is None or s.isNull() else s
+    if s is None or s.isNull():
+        return None
+    par = o.getParentGeoFeatureGroup() if hasattr(o, "getParentGeoFeatureGroup") else None
+    if par is not None and par.TypeId == "App::Part":
+        s = s.copy()
+        s.Placement = par.Placement.multiply(s.Placement)
+    return s
 
 
 def _val(o, prop):
@@ -325,6 +337,12 @@ def _resolve(d, spec):
     """'roofs', 'Wall001', 'Wall, Roof' or a list -> list of objects."""
     if spec is None:
         return []
+    if isinstance(spec, str) and spec.strip().startswith("["):
+        import json as _j
+        try:
+            spec = _j.loads(spec)
+        except ValueError:
+            pass
     items = spec if isinstance(spec, (list, tuple)) else str(spec).split(",")
     out = []
     bim = _bim(d)
@@ -384,9 +402,10 @@ VIEW_ALIASES = {"back": "rear", "north": "rear", "south": "front", "east": "righ
 @tool("look", "Render a PNG of the model without disturbing the user's view. view: current, iso, iso_back, front, "
       "rear (back/north), left (west), right (east), top (plan), bottom; target, section_z (plan cut height: "
       "everything below the cut is hidden), hide ('roofs'), size, style; view=dollhouse (roof/ceilings off, walls cut "
-      "at 1.9 m: every room from above) or view=inside room=Kitchen (standing in the room). GUI only.", mutates=False)
+      "at 1.9 m: every room from above) or view=inside room=Kitchen (standing in the room); isolate=1 shows only the "
+      "target (a component or one of its parts). GUI only.", mutates=False)
 def look(view="current", target=None, section_z=None, hide=None, size="800x500", style="as_is",
-         return_path=True, path=None, room=None):
+         return_path=True, path=None, room=None, isolate=False):
     view = VIEW_ALIASES.get(str(view).strip().lower(), str(view).strip().lower())
     if view.startswith("inside:"):
         view, room = "inside", view.split(":", 1)[1].strip()
@@ -409,6 +428,19 @@ def look(view="current", target=None, section_z=None, hide=None, size="800x500",
     w, h = _parse_size(size)
     hides = _resolve(d, hide)
     tgts = _resolve(d, target)
+    if tgts and str(isolate).lower() in ("1", "true", "yes"):
+        keep = set()
+        for t in tgts:
+            keep.add(t.Name)
+            for c in getattr(t, "Group", []) or []:
+                keep.add(c.Name)
+            par = t.getParentGeoFeatureGroup() if hasattr(t, "getParentGeoFeatureGroup") else None
+            if par is not None:  # a part is shown with the rest of its assembly, framed on itself
+                keep.add(par.Name)
+                keep.update(c.Name for c in par.Group)
+        hides = list(hides) + [o for o in d.Objects if o.Name not in keep and o.ViewObject is not None
+                               and o.ViewObject.Visibility and o.TypeId != "App::Origin"
+                               and not o.TypeId.startswith("App::Line") and not o.TypeId.startswith("App::Plane")]
     z = units.length(section_z) if section_z is not None else None
     if path is None:
         os.makedirs(os.path.join(tempfile.gettempdir(), "aibridge_looks"), exist_ok=True)

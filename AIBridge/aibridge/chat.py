@@ -143,9 +143,9 @@ class Chat(QtWidgets.QWidget):
         prm = FreeCAD.ParamGet(PARAM)
         # one control for watching the AI: off, or the speed the steps are shown at
         self.show_speed = QtWidgets.QComboBox()
-        self.show_speed.addItems(["Watch: slow", "Watch: normal", "Watch: fast", "Watch: off"])
+        self.show_speed.addItems(["Watch: slow", "Watch: medium", "Watch: fast", "Watch: off"])
         self.show_speed.setToolTip("See every change the AI makes: its button, the cursor drawing, the walls rising")
-        cur_w = "off" if not prm.GetBool("ShowSteps", True) else prm.GetString("ShowSpeed", "normal")
+        cur_w = "off" if not prm.GetBool("ShowSteps", True) else {"normal": "medium"}.get(prm.GetString("ShowSpeed", "medium"), prm.GetString("ShowSpeed", "medium"))
         self.show_speed.setCurrentText("Watch: " + cur_w)
 
         def _watch(t):

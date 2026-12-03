@@ -1,5 +1,6 @@
 #!/usr/bin/python3 -I
-"""fc <tool> key=value ... | fc tools | fc help <tool> | fc ping  -- CLI for the FreeCAD AI bridge."""
+"""fc <tool> key=value ... | fc tools | fc help <tool> | fc ping  -- CLI for the FreeCAD AI bridge.
+fcad batch <<'EOF' ... EOF : one command per line (same syntax, # comments); stops at the first failure."""
 import json
 import os
 import socket
@@ -51,6 +52,13 @@ def main(argv):
         return
     if tool == "help":
         out(rpc("help", {"tool": rest[0] if rest else None}))
+    if tool == "batch":
+        batch(sys.stdin.read(), "keep_going=1" in rest)
+        return
+    out(rpc(tool, parse_args(rest)))
+
+
+def parse_args(rest):
     args = {}
     last = None
     for a in rest:
@@ -63,7 +71,39 @@ def main(argv):
         k, v = a.split("=", 1)
         args[k] = parse(v)
         last = k
-    out(rpc(tool, args))
+    return args
+
+
+def batch(text, keep_going):
+    """Many tool calls in one go; each is still its own step (and shown one by one)."""
+    import shlex
+    n = bad = 0
+    for i, line in enumerate(text.splitlines(), 1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        try:
+            words = shlex.split(line)
+        except ValueError as e:
+            print(json.dumps({"line": i, "ok": False, "error": "cannot read line: %s" % e}))
+            bad += 1
+            if not keep_going:
+                break
+            continue
+        if words and words[0] == "fcad":
+            words = words[1:]
+        res = rpc(words[0], parse_args(words[1:]))
+        n += 1
+        short = {k: res[k] for k in ("ok", "id", "summary", "error", "hint", "warnings") if k in res}
+        print(json.dumps(dict(line=i, tool=words[0], **short), separators=(",", ":"), ensure_ascii=False))
+        if not res.get("ok", True):
+            bad += 1
+            if not keep_going:
+                print(json.dumps({"ok": False, "summary": "stopped at line %d after %d call(s); fix it and send the "
+                                  "rest (keep_going=1 runs past failures)" % (i, n)}))
+                sys.exit(1)
+    print(json.dumps({"ok": bad == 0, "summary": "%d call(s), %d failed" % (n, bad)}))
+    sys.exit(0 if bad == 0 else 1)
 
 
 main(sys.argv[1:])
