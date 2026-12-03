@@ -971,7 +971,8 @@ def _solids_under(o):
     return out
 
 
-def _board_holes(sh):
+def _board_holes(sh, parts=()):
+    """Round through-holes in the board solid big enough for a screw (no pad or lead in them)."""
     pts = []
     bb = sh.BoundBox
     for e in sh.Edges:
@@ -982,11 +983,70 @@ def _board_holes(sh):
         p = c.Center
         if not (bb.XMin + c.Radius < p.x < bb.XMax - c.Radius and bb.YMin + c.Radius < p.y < bb.YMax - c.Radius):
             continue
-        if sh.isInside(Vector(p.x, p.y, (bb.ZMin + bb.ZMax) / 2), 1e-6, True):
-            continue
+        if c.Radius < 0.95 or sh.isInside(Vector(p.x, p.y, (bb.ZMin + bb.ZMax) / 2), 1e-6, True):
+            continue  # vias and lead holes are smaller than an M2 clearance hole
+        if any(q.XMin < p.x < q.XMax and q.YMin < p.y < q.YMax for q in parts):
+            continue  # a pad or a lead sits in it
         if not any(abs(p.x - q.x) < 0.01 and abs(p.y - q.y) < 0.01 for q, _r in pts):
             pts.append((Vector(p.x, p.y, 0), c.Radius))
     return pts
+
+
+_CONN_RE = re.compile(r"usb|xt\d|jst|pinheader|pinsocket|connector|conn_|barrel|jack|switch|button|terminalblock|"
+                      r"molex|header", re.I)
+_CONN_REF = re.compile(r"^(J|P|CN|SW|USB|XT|JST|K)\d+$", re.I)
+_LED_REF = re.compile(r"^(D|LED)\d+$", re.I)
+_NOT_PART = ("board", "copper", "trace", "vias", "pour", "silkscreen", "sch", "keepout", "zone")
+
+
+def _board_data(root):
+    """(group, board dict) when root is, holds or sits in a PCB group made by pcb/kicad_board, else (None, None)."""
+    import json
+    from .elec2 import KEY
+    seen, todo = set(), [root] + [x for x in getattr(root, "InList", []) if x.TypeId in _CONTAINERS]
+    while todo:
+        o = todo.pop(0)
+        if o.Name in seen:
+            continue
+        seen.add(o.Name)
+        if KEY in o.PropertiesList and getattr(o, KEY, ""):
+            try:
+                return o, json.loads(getattr(o, KEY))
+            except ValueError:
+                return None, None
+        if o.TypeId in _CONTAINERS:
+            todo += list(getattr(o, "Group", []) or [])
+    return None, None
+
+
+def _part_kind(ref, info, label):
+    """'connector', 'led' or None for one placed part (board data when there is some, else its label)."""
+    text = " ".join(str((info or {}).get(k, "")) for k in ("type", "fid", "pkg", "value")) + " " + label
+    typ = str((info or {}).get("type", "")).lower()
+    if typ == "led" or (_LED_REF.match(ref) and "led" in text.lower()):
+        return "led"
+    if typ in ("connector", "switch", "button", "usb", "jack") or _CONN_REF.match(ref) or _CONN_RE.search(text):
+        return "connector"
+    return None
+
+
+def _mount_holes(board, dx, dy):
+    """Mounting holes from board data: the stored hole list plus MountingHole / NPTH-only footprints."""
+    from .elec2 import abs_pads
+    pts = [(Vector(x + dx, y + dy, 0), dia / 2) for x, y, dia in board.get("holes", [])]
+    pads = abs_pads(board)
+    for ref, p in board.get("parts", {}).items():
+        mine = [q for q in pads if q["ref"] == ref]
+        mh = "mountinghole" in (str(p.get("fid", "")) + str(p.get("pkg", ""))).lower()
+        if mine and (mh or all(q["np"] for q in mine)):
+            q = max(mine, key=lambda q: q["drill"] or max(q["w"], q["h"]))
+            if mh or q["drill"] >= 2.0:
+                pts.append((Vector(p["x"] + dx, p["y"] + dy, 0), (q["drill"] or max(q["w"], q["h"])) / 2))
+    out = []
+    for p, r in pts:
+        if not any(abs(p.x - q.x) < 0.01 and abs(p.y - q.y) < 0.01 for q, _r in out):
+            out.append((p, r))
+    return out
 
 
 def _cutout_box(side, u0, u1, z0, z1, xo0, yo0, xo1, yo1, xi0, yi0, xi1, yi1):
@@ -1000,9 +1060,11 @@ def _cutout_box(side, u0, u1, z0, z1, xo0, yo0, xo1, yo1, xi0, yi0, xi1, yi1):
 
 
 @tool("enclosure", "Box + lid around a PCB (pcb=<board or group>) or a size: wall, floor, clearance, standoffs at "
-      "the board holes, connector cutouts found at the board edge (plus cutouts=), vents, lid=screw|snap|none")
+      "the board's mounting holes, wall cutouts for connectors at the board edge (plus cutouts=), lid openings over "
+      "tall connectors and LEDs (lid_holes=auto|none), vents, lid=screw|snap|none")
 def enclosure(pcb=None, size=None, wall="2mm", floor="2mm", clearance="1mm", height=None, standoff="5mm",
-              boss="6mm", screw="M3", holes=None, cutouts=None, vents="none", lid="screw", lip="3mm", name=None):
+              boss="6mm", screw="M3", holes=None, cutouts=None, vents="none", lid="screw", lip="3mm", name=None,
+              lid_holes="auto"):
     d = _doc()
     W, F, C, S, B = (_len(wall, "wall"), _len(floor, "floor"), _len(clearance, "clearance", zero=True),
                      _len(standoff, "standoff"), _len(boss, "boss"))
@@ -1020,7 +1082,11 @@ def enclosure(pcb=None, size=None, wall="2mm", floor="2mm", clearance="1mm", hei
         _fail("vents must be none, top, sides or both", "vents=top cuts slots in the lid")
     if lk == "none" and vk in ("top", "both"):
         _fail("top vents need a lid", "use vents=sides or a lid")
-    edge_parts, others = [], []
+    lh = str(lid_holes).strip().lower()
+    if lh not in ("auto", "none"):
+        _fail("lid_holes must be auto or none", "auto opens the lid over tall connectors and LEDs")
+    M = 1.0  # air between the lid (and a snap lid's lip) and every part under it
+    edge_parts, others, parts = [], [], {}
     if pcb:
         root = _obj(pcb)
         sols = _solids_under(root)
@@ -1033,14 +1099,31 @@ def enclosure(pcb=None, size=None, wall="2mm", floor="2mm", clearance="1mm", hei
             _fail("%s is %s thick: not a flat board" % (board.Label, fl(bb.ZLength)), "give the PCB (lying flat)")
         bx0, by0, bx1, by1, bz0, bz1 = bb.XMin, bb.YMin, bb.XMax, bb.YMax, bb.ZMin, bb.ZMax
         top = max(_shape(o).BoundBox.ZMax for o in sols)
-        hp = [p for p, _r in _board_holes(bsh)]
         others = [o for o in sols if o is not board]
-        for o in others:
-            q = _shape(o).BoundBox
+        _g, bdata = _board_data(root)
+        info = (bdata or {}).get("parts", {})
+        for o in others:  # placed parts by reference: "J1 PinHeader...", "J1 leads"; copper and pours are not parts
+            ref = o.Label.split()[0] if o.Label.split() else ""
+            if ref.lower() in _NOT_PART or (bdata is not None and ref not in info):
+                continue
+            k = _part_kind(ref, info.get(ref), o.Label)
+            e = parts.setdefault(ref, {"kind": k, "objs": [], "bb": FreeCAD.BoundBox()})
+            e["objs"].append(o)
+            e["bb"].add(_shape(o).BoundBox)
+        if bdata is not None:
+            ol = bdata.get("outline") or [[0, 0]]
+            hp = [p for p, _r in _mount_holes(bdata, bx0 - min(q[0] for q in ol), by0 - min(q[1] for q in ol))]
+        else:
+            pads = [sd.BoundBox for o in others if (o.Label.split() or [""])[0].lower() not in
+                    ("pour", "silkscreen", "trace", "zone", "keepout") for sd in (_shape(o).Solids or [_shape(o)])]
+            hp = [p for p, _r in _board_holes(bsh, pads)]
+        for ref, e in sorted(parts.items()):
+            q = e["bb"]
             gaps = {"front": q.YMin - by0, "back": by1 - q.YMax, "left": q.XMin - bx0, "right": bx1 - q.XMax}
             side, gap = min(gaps.items(), key=lambda kv: kv[1])
-            if gap < 1.0:
-                edge_parts.append((o, side, q))
+            e["edge"] = side if e["kind"] == "connector" and gap < 1.0 else None
+            if e["edge"]:
+                edge_parts.append((ref, side, q))
         what = "PCB %s (%s x %s)" % (board.Label, fl(bx1 - bx0), fl(by1 - by0))
     else:
         if not size:
@@ -1062,12 +1145,28 @@ def enclosure(pcb=None, size=None, wall="2mm", floor="2mm", clearance="1mm", hei
         if not (bx0 <= p.x <= bx1 and by0 <= p.y <= by1):
             _fail("hole %s is off the board" % _pt(p), "holes are 'x,y' from the board's lower-left corner")
     zf = bz0 - S
-    ztop = zf + _len(height, "height") if height is not None else top + 2.0
-    if ztop < top + 0.5:
-        _fail("height leaves no room for the parts (they reach %s above the floor)" % fl(top - zf),
-              "height at least %s" % fl(top - zf + 0.5))
     extra = B if lk == "screw" else 0.0
     xi0, yi0, xi1, yi1 = bx0 - C - extra, by0 - C - extra, bx1 + C + extra, by1 + C + extra
+    openings = []  # (ref, kind, bound box): what the lid opens over
+    if lk != "none" and lh == "auto":
+        for ref, e in sorted(parts.items()):
+            if e["kind"] == "led" or (e["kind"] == "connector" and e["bb"].ZMax - bz1 >= 4.0):
+                openings.append((ref, e["kind"], e["bb"]))
+    through = {r for r, k, _q in openings if k == "connector"}  # these may stand up through the lid
+    need = max([bz1] + [e["bb"].ZMax for r, e in parts.items() if r not in through]) + M
+    if not parts:
+        need = max(need, top + M)
+    LP = _len(lip, "lip") if lk == "snap" else 0.0
+    band = max(1.0, W * 0.75) + 0.2
+    for r, e in parts.items():  # a snap lid's lip hangs down along the walls: parts under it stay clear
+        q = e["bb"]
+        if lk == "snap" and r not in through and (q.XMin < xi0 + band or q.XMax > xi1 - band or
+                                                  q.YMin < yi0 + band or q.YMax > yi1 - band):
+            need = max(need, q.ZMax + LP + M)
+    ztop = zf + _len(height, "height") if height is not None else max(top + 2.0, need)
+    if ztop < need - 1e-6:
+        _fail("height leaves no room for the parts (they need %s above the floor with %s air under the lid)"
+              % (fl(need - zf), fl(M)), "height at least %s" % fl(need - zf))
     xo0, yo0, xo1, yo1 = xi0 - W, yi0 - W, xi1 + W, yi1 + W
     H = ztop - zf
     base = _box(xo0, yo0, zf - F, xo1, yo1, ztop).cut(_box(xi0, yi0, zf, xi1, yi1, ztop + 1))
@@ -1086,8 +1185,7 @@ def enclosure(pcb=None, size=None, wall="2mm", floor="2mm", clearance="1mm", hei
     for a in adds:
         base = base.fuse(a)
     holes_made = []
-    for side_word, o_or_spec in [(s, o) for o, s, _q in edge_parts]:
-        q = _shape(o_or_spec).BoundBox
+    for ref, side_word, q in edge_parts:
         m = 0.5
         if side_word in ("front", "back"):
             box = _cutout_box(side_word, q.XMin - m, q.XMax + m, q.ZMin - m, q.ZMax + m, xo0, yo0, xo1, yo1,
@@ -1096,7 +1194,7 @@ def enclosure(pcb=None, size=None, wall="2mm", floor="2mm", clearance="1mm", hei
             box = _cutout_box(side_word, q.YMin - m, q.YMax + m, q.ZMin - m, q.ZMax + m, xo0, yo0, xo1, yo1,
                               xi0, yi0, xi1, yi1)
         cuts.append(box)
-        holes_made.append("%s for %s" % (side_word, o_or_spec.Label))
+        holes_made.append("%s for %s" % (side_word, ref))
     for spec in _items_semis(cutouts):
         t = spec.split()
         if len(t) != 3 or t[0].lower() not in _SIDES:
@@ -1144,7 +1242,7 @@ def enclosure(pcb=None, size=None, wall="2mm", floor="2mm", clearance="1mm", hei
             for c in posts:
                 lid_sh = lid_sh.cut(Part.makeCylinder(clear / 2, W + 0.02, Vector(c.x, c.y, ztop - 0.01)))
         else:
-            g, lw, LP = 0.2, max(1.0, W * 0.75), _len(lip, "lip")
+            g, lw = 0.2, max(1.0, W * 0.75)
             ring = _box(xi0 + g, yi0 + g, ztop - LP, xi1 - g, yi1 - g, ztop).cut(
                 _box(xi0 + g + lw, yi0 + g + lw, ztop - LP - 1, xi1 - g - lw, yi1 - g - lw, ztop + 1))
             lid_sh = lid_sh.fuse(ring)
@@ -1157,6 +1255,15 @@ def enclosure(pcb=None, size=None, wall="2mm", floor="2mm", clearance="1mm", hei
                 groove = Part.makeCylinder(0.6, span + 1, Vector((xi0 + xi1) / 2 - span / 2 - 0.5, y, zb),
                                            Vector(1, 0, 0))
                 base = base.cut(groove)
+        for ref, kind, q in openings:
+            if kind == "led":  # light-pipe hole over the LED
+                dia = max(3.0, max(q.XLength, q.YLength) + 1.0)
+                lid_sh = lid_sh.cut(Part.makeCylinder(dia / 2, W + LP + 2, Vector(q.Center.x, q.Center.y,
+                                                                                  ztop - LP - 1)))
+            else:
+                m = 0.5
+                lid_sh = lid_sh.cut(_box(max(q.XMin - m, xi0), max(q.YMin - m, yi0), ztop - LP - 1,
+                                         min(q.XMax + m, xi1), min(q.YMax + m, yi1), ztop + W + 1))
         if vk in ("top", "both"):
             n = max(1, int(((xi1 - xi0) * 0.6) // 4))
             sl = (yi1 - yi0) * 0.5
@@ -1181,18 +1288,24 @@ def enclosure(pcb=None, size=None, wall="2mm", floor="2mm", clearance="1mm", hei
             "inner": [round(xi1 - xi0, 3), round(yi1 - yi0, 3), round(H, 3)],
             "outer": [round(xo1 - xo0, 3), round(yo1 - yo0, 3), round(H + F + (W if lo else 0), 3)],
             "volume_base_mm3": round(base.Volume, 3), "volume_lid_mm3": round(lid_sh.Volume, 3) if lid_sh else 0,
+            "standoffs": [[round(p.x, 3), round(p.y, 3)] for p in hp],
+            "lid_openings": ["%s %s" % ("light pipe" if k == "led" else "opening", r) for r, k, _q in openings]
+            if lo else [],
             "summary": "Enclosure %s for %s: outside %s x %s x %s, inside %s x %s x %s, wall %s, %d standoffs "
-                       "(%s pilot), %s lid%s%s; base %s, lid %s." % (
+                       "(%s pilot), %s lid%s%s%s; base %s, lid %s." % (
                            g.Label, what, fl(xo1 - xo0), fl(yo1 - yo0), fl(H + F + (W if lo else 0)), fl(xi1 - xi0),
                            fl(yi1 - yi0), fl(H), fl(W), len(hp), fl(pilot), lk,
                            (", cutouts: " + ", ".join(holes_made)) if holes_made else "",
+                           (", lid openings: " + ", ".join("%s %s" % ("light pipe" if k == "led" else "opening", r)
+                                                           for r, k, _q in openings)) if lo and openings else "",
                            (", vents " + vk) if vk != "none" else "", _vol(base.Volume),
                            _vol(lid_sh.Volume) if lid_sh else "none")}
 
 
 DOCS["enclosure"] = {
     "pcb": "board or group holding the board and its parts (e.g. the PCB group from the pcb tool); the box is "
-           "built around it in place, standoffs go under its mounting holes, parts at the board edge get cutouts",
+           "built around it in place, standoffs go under its mounting holes, connectors at the board edge get wall "
+           "cutouts (copper, pours and other parts never do)",
     "size": "instead of pcb: board 'LxW' or 'LxWxH' (H = tallest part above the board, default 15mm)",
     "wall": "wall thickness (default 2mm); also the lid thickness",
     "floor": "floor thickness (default 2mm)",
@@ -1201,14 +1314,17 @@ DOCS["enclosure"] = {
     "standoff": "height of the board's underside above the floor (default 5mm)",
     "boss": "standoff diameter and corner screw-post size (default 6mm)",
     "screw": "M2, M2.5, M3 (default), M4 or M5: sets pilot holes in standoffs/posts and lid clearance holes",
-    "holes": "board mounting holes 'x,y; x,y' from the board's lower-left corner (default: found in the board, "
-             "else 3.5mm in from each corner)",
+    "holes": "board mounting holes 'x,y; x,y' from the board's lower-left corner (default: the board's own "
+             "mounting holes - the pcb hole list and MountingHole footprints, or round 2mm+ holes with no pad in "
+             "them - else 3.5mm in from each corner; pads and vias are never used)",
     "cutouts": "extra wall openings 'side u,z WxH' or 'side u,z dD': side front/back/left/right, u along the wall "
                "from the board corner, z above the board top, e.g. 'front 12,4 9x3.5; left 20,6 d8'",
     "vents": "none (default), top (slots in the lid), sides (slots in left/right walls) or both",
     "lid": "screw (corner posts + clearance holes, default), snap (lip with snap bumps and grooves) or none",
     "lip": "snap lid: lip depth into the box (default 3mm)",
-    "name": "label prefix (makes '<name> base' and '<name> lid' in a group)",
+    "name": "label prefix (makes '<name> base' and '<name> lid' in a group; explode pulls them apart)",
+    "lid_holes": "auto (default): the lid opens over connectors standing 4mm+ above the board (they may reach "
+                 "through it) and gets a light-pipe hole over each LED; none: a closed lid",
     "example": "enclosure pcb=PCB wall=2mm standoff=5mm lid=snap vents=top ; enclosure size=60x40x15 lid=screw "
                "cutouts='front 10,3 9x4'",
 }

@@ -9,6 +9,15 @@ from PySide import QtCore, QtGui, QtWidgets
 
 from . import brief, replay
 
+PLAY_STOPPED = "Play stopped: the AI is working on the model."
+
+
+def panel_guard():
+    """(blocked, message): whether the panel's timeline may not move the model right now."""
+    why = replay.panel_blocked()
+    return (True, PLAY_STOPPED) if why else (False, None)
+
+
 CLIENT = os.path.expanduser("~/workarea/ai-cad/aibridge/client")
 WORKDIR = os.path.expanduser("~/workarea/ai-cad/chat")
 PROMPT = (
@@ -625,9 +634,20 @@ class Chat(QtWidgets.QWidget):
             what = s["result"].get("summary") or s["result"].get("error") or ""
             self.step_label.setText("Step %d of %d%s: %s - %s" % (n, total, tag, s["tool"], what[:120]))
 
+    def _blocked(self):
+        """True (and Play stopped, one quiet line) when the AI is using the bridge."""
+        blocked, msg = panel_guard()
+        if blocked:
+            if self.play_timer.isActive():
+                self.say("tool", msg)
+            self._stop_play()
+        return blocked
+
     def goto(self, n):
         d = self._doc()
         if d is None or self.proc is not None or self.busy:
+            return
+        if self._blocked():
             return
         self.busy = True
         try:
@@ -661,11 +681,17 @@ class Chat(QtWidgets.QWidget):
     def _forward_into_waiting(self, d, n, last):
         """Moving past the last done step re-applies waiting steps up to n."""
         from .tools import core
+        if self._blocked():
+            self.refresh_steps(force=True)
+            return
         if replay.rewound_at(d) is not None:
             replay.goto(d, last)  # redo what undo can still give back; anything else re-applies below
         cur = replay.rewound_at(d)
         cur = last if cur is None else cur
         if n <= cur:  # count=0 would mean "all of them"
+            self.refresh_steps(force=True)
+            return
+        if self._blocked():  # the AI may have started during the redo above
             self.refresh_steps(force=True)
             return
         self.status.setText("re-applying steps %d-%d..." % (cur + 1, n))
@@ -713,6 +739,8 @@ class Chat(QtWidgets.QWidget):
             return
         if self._doc() is not self.play_doc or self.proc is not None or self.waiting:
             self._stop_play()
+            return
+        if self._blocked():
             return
         if self.slider.value() >= self.slider.maximum():
             self._stop_play()

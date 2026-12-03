@@ -625,17 +625,32 @@ def explode(refs="all", factor=1.0, axis="auto"):
     f = float(factor)
     moved = 0
     for a in asms:
-        kids = [c for c in a.Group if "AIPart" in c.PropertiesList and not c.Shape.isNull()]
+        kids = [c for c in getattr(a, "Group", []) if "AIPart" in c.PropertiesList and not c.Shape.isNull()]
+        plain = not kids  # a plain group (enclosure base + lid): its solid members, moved from where they were
+        if plain:
+            kids = [c for c in getattr(a, "Group", []) if getattr(c, "Shape", None) is not None
+                    and not c.Shape.isNull() and c.Shape.Solids and hasattr(c, "Placement")]
         if not kids:
             continue
+        for c in kids if plain else []:
+            if "AIHome" not in c.PropertiesList:
+                c.addProperty("App::PropertyPlacement", "AIHome", "AI", "placement before explode")
+                c.setEditorMode("AIHome", 2)
+                c.AIHome = c.Placement
+
+        def home_bb(c):  # where the part sits when put back (an exploded plain part is only shifted)
+            b = FreeCAD.BoundBox(c.Shape.BoundBox)
+            if plain:
+                b.move(c.AIHome.Base - c.Placement.Base)
+            return b
         bb = FreeCAD.BoundBox()
         for c in kids:
-            bb.add(c.Shape.BoundBox)
+            bb.add(home_bb(c))
         ctr = bb.Center
         span = max(bb.XLength, bb.YLength, bb.ZLength, 1.0)
-        order = sorted(kids, key=lambda c: c.Shape.BoundBox.Center.z)
+        order = sorted(kids, key=lambda c: home_bb(c).Center.z)
         for i, c in enumerate(order):
-            cc = c.Shape.BoundBox.Center
+            cc = home_bb(c).Center
             v = cc - ctr
             if axis == "z":
                 off = Vector(0, 0, (i - len(order) / 2.0) * span * 0.08 * f)
@@ -643,7 +658,12 @@ def explode(refs="all", factor=1.0, axis="auto"):
                 off = Vector(v.x, v.y, 0) * f
             else:
                 off = Vector(v.x * 0.6, v.y * 0.6, v.z * 1.5 + (i - len(order) / 2.0) * span * 0.02) * f
-            c.Placement = FreeCAD.Placement(off, FreeCAD.Rotation())
+            if plain:
+                c.Placement = FreeCAD.Placement(c.AIHome.Base + off, c.AIHome.Rotation)
+                if not f:  # put back: the next explode starts from wherever the part is then
+                    c.removeProperty("AIHome")
+            else:
+                c.Placement = FreeCAD.Placement(off, FreeCAD.Rotation())
             moved += 1
     return {"summary": "%s %d parts of %d assemblies%s" % ("Exploded" if f else "Put back", moved, len(asms),
                                                            (" (factor %g, %s)" % (f, axis)) if f else "")}

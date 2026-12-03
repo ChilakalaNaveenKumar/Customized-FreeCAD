@@ -190,6 +190,58 @@ if section("enclosure"):
     check(fails(r, "unknown screw"), "unknown screw refused: %s" % S(r))
     r = rpc("enclosure", size="60x40", cutouts="top 3,3 5x5")
     check(fails(r, "cannot read cutout"), "bad cutout side refused: %s" % S(r))
+    r = rpc("enclosure", size="60x40", lid_holes="some")
+    check(fails(r, "lid_holes"), "bad lid_holes refused: %s" % S(r))
+
+# ---------------------------------------------------------------- enclosure around a routed pcb (bench R2 board)
+if section("enclosure_pcb"):
+    rpc("schematic", title="LED indicator", parts=json.dumps([
+        {"ref": "J1", "type": "connector", "value": "5V IN", "names": ["5V", "GND"], "at": "0,0"},
+        {"ref": "R1", "type": "resistor", "value": "330", "at": "30,10"},
+        {"ref": "D1", "type": "led", "value": "Red", "at": "55,0", "rotation": -90}]),
+        nets=json.dumps([["5V", ["J1.1", "R1.1"]], ["LED_A", ["R1.2", "D1.A"]], ["GND", ["D1.K", "J1.2"]]]))
+    r = rpc("pcb", ref="LED indicator")
+    check(r["ok"], "pcb: %s" % S(r))
+    r = rpc("pcb_route", plane="GND", clearance="0.2mm")
+    check(r["ok"], "pcb_route with a GND pour: %s" % S(r))
+    brd = json.loads(O("PCB LED indicator").AIBoard)
+    want = sorted((round(x, 3), round(y, 3)) for x, y, _d in brd["holes"])
+    r = rpc("enclosure", pcb="PCB LED indicator", lid="snap")
+    check(r["ok"], "enclosure lid=snap: %s" % S(r))
+    got = sorted((round(x, 3), round(y, 3)) for x, y in r.get("standoffs", []))
+    check(len(want) == 4 and got == want, "standoffs only at the 4 mounting holes, not pads/vias: %s" % got)
+    check("cutouts" not in S(r), "no wall slot for the ground pour or other copper: %s" % S(r))
+    check(sorted(r.get("lid_openings", [])) == ["light pipe D1", "opening J1"], "lid opens over J1 and D1: %s"
+          % r.get("lid_openings"))
+    lid, base = O("Enclosure lid").Shape, O("Enclosure base").Shape
+    parts = [o for o in O("PCB LED indicator").Group if o.Label.split()[0] in ("J1", "D1", "R1")]
+    jb = FreeCAD.BoundBox()
+    for o in parts:
+        if o.Label.startswith("J1"):
+            jb.add(o.Shape.BoundBox)
+    check(not lid.isInside(Vector(jb.Center.x, jb.Center.y, lid.BoundBox.ZMax - 0.5), 1e-6, True),
+          "lid is open over the pin header")
+    led = next(o for o in parts if o.Label.startswith("D1 LED")).Shape.BoundBox
+    check(not lid.isInside(Vector(led.Center.x, led.Center.y, lid.BoundBox.ZMax - 0.5), 1e-6, True),
+          "light-pipe hole over the LED")
+    gap = min(lid.distToShape(o.Shape)[0] for o in parts)
+    check(gap >= 0.99, "lid clears every part by 1 mm (closest %.2f mm)" % gap)
+    check(all(base.common(o.Shape).Volume < 1e-3 for o in parts), "base clears every part")
+    r = rpc("enclosure", pcb="PCB LED indicator", lid="snap", lid_holes="none", name="Closed")
+    check(r["ok"] and r.get("lid_openings") == [] and O("Closed lid").Shape.isInside(
+        Vector(led.Center.x, led.Center.y, O("Closed lid").Shape.BoundBox.ZMax - 0.5), 1e-6, True),
+        "lid_holes=none keeps the lid closed: %s" % S(r))
+    r = rpc("enclosure", pcb="PCB LED indicator", lid="snap", height="4mm", name="Low")
+    check(fails(r, "no room"), "height that would hit the parts refused: %s" % S(r))
+    # explode understands the enclosure group; factor 0 puts base and lid back
+    l0, b0 = O("Enclosure lid").Shape.BoundBox, O("Enclosure base").Shape.BoundBox
+    r = rpc("explode", refs="Enclosure", factor=1.5, axis="z")
+    l1, b1 = O("Enclosure lid").Shape.BoundBox, O("Enclosure base").Shape.BoundBox
+    check(r["ok"] and "Exploded 2 parts of 1" in S(r) and abs((l1.ZMin - b1.ZMin) - (l0.ZMin - b0.ZMin)) > 1,
+          "explode pulls base and lid apart: %s" % S(r))
+    r = rpc("explode", refs="Enclosure", factor=0)
+    l2, b2 = O("Enclosure lid").Shape.BoundBox, O("Enclosure base").Shape.BoundBox
+    check(r["ok"] and abs(l2.ZMin - l0.ZMin) < 1e-6 and abs(b2.ZMin - b0.ZMin) < 1e-6, "factor 0 puts them back")
 
 # ---------------------------------------------------------------- primitive
 if section("primitive"):

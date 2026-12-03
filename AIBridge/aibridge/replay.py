@@ -3,6 +3,8 @@ import datetime
 import json
 import os
 import shutil
+import sys
+import time
 
 import FreeCAD
 
@@ -13,6 +15,8 @@ _undone = {}      # token -> steps undone with Ctrl+Z / undo, newest last
 _quiet = [0]      # >0 while goto walks the undo stack itself
 BUSY = [0]        # >0 while goto / rebuild / replay_apply run: outside RPCs are refused, thumbnails don't pump events
 _dirs = {}        # token -> replay folder last used (Save As from the GUI moves it next to the file)
+_rpc_at = [0.0]   # when a bridge call (fcad, the chat's brief, a bench) last started or finished
+RPC_QUIET = 2.5   # seconds the panel's own timeline controls wait after a bridge call before moving the model
 
 
 def token(doc):
@@ -259,11 +263,33 @@ def branch(doc, at):
 
 
 def undo_before(doc):
+    _rpc_at[0] = time.time()  # server.dispatch calls this before every tool
     return doc.UndoCount if doc is not None else 0
+
+
+def _stack_has(module, func=None):
+    f = sys._getframe(1)
+    while f is not None:
+        if f.f_globals.get("__name__") == module and (func is None or f.f_code.co_name == func):
+            return True
+        f = f.f_back
+    return False
+
+
+def panel_blocked():
+    """Why the AI panel (Play, slider, step buttons) may not move the model now, or None.
+    An AI driving the bridge from outside the panel must never find the timeline moved under it."""
+    if _stack_has("aibridge.server", "dispatch"):
+        return "an AI tool call is running"
+    ago = time.time() - _rpc_at[0]
+    if ago < RPC_QUIET:
+        return "an AI tool call ran %.1f s ago" % max(ago, 0)
+    return None
 
 
 def record(tool, args, result, mutates, undo_before_count, doc=None):
     """Append one step for a finished tool call; returns the step dict (or None without a doc)."""
+    _rpc_at[0] = time.time()
     doc = doc or FreeCAD.ActiveDocument
     if doc is None:
         return None
@@ -349,6 +375,11 @@ def sync_state(doc):
 
 def goto(doc, n):
     """Move doc to the state right after step n (n=0: before the first step) via undo/redo."""
+    if _stack_has("aibridge.chat"):
+        why = panel_blocked()
+        if why:  # the panel stops Play on a refused goto
+            return {"ok": False, "code": "ai_busy", "error": "the timeline stays put: %s" % why,
+                    "hint": "wait until the AI is done, then move the slider again"}
     _quiet[0] += 1
     BUSY[0] += 1
     try:
