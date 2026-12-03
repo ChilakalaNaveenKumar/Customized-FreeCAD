@@ -154,7 +154,9 @@ def broken(d):
             if sh is None or sh.isNull():
                 continue
             key = (d.Name, o.Name)
-            h = sh.hashCode()
+            bb = sh.BoundBox  # some objects hand out a fresh copy on every read: fingerprint the geometry instead
+            h = (round(bb.XMin, 4), round(bb.YMin, 4), round(bb.ZMin, 4), round(bb.XMax, 4), round(bb.YMax, 4),
+                 round(bb.ZMax, 4), sh.ShapeType, str(sh.Placement))
             hit = _VALID.get(key)
             if hit is None or hit[0] != h:   # the geometry check is slow: redo it only when the shape changed
                 hit = (h, sh.isValid())

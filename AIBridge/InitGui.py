@@ -17,6 +17,13 @@ Gui.addWorkbench(AIBridgeWorkbench())
 
 
 def _start():
+    # Add-ons whose package folder is on sys.path can hide Python's own modules (FrameForge ships profile.py, which
+    # breaks cProfile). They import themselves by package name, so their folder can go once everything has loaded.
+    import sys as _sys
+    _sys.path[:] = [p for p in _sys.path if not p.replace("\\", "/").rstrip("/").endswith("/freecad/frameforge")]
+    _m = _sys.modules.get("profile")
+    if _m is not None and "frameforge" in (getattr(_m, "__file__", "") or ""):
+        del _sys.modules["profile"]
     try:
         from aibridge import server
         server.start()
