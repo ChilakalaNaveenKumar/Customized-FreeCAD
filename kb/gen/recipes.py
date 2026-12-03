@@ -454,3 +454,8 @@ doc.recompute()
 up = doc.copyObject(wall, True)
 up.Base.Placement.Base = up.Base.Placement.Base + V(0,0,3000)
 """, bridge="copy(refs=[...], offset='0,0,3m')", pitfalls=["pitfall:clones_unreliable"], tags="copy floor storey upward repeat level multi", related=["recipe:copy_object"])
+
+
+# engineering workbenches and add-ons
+import recipes_eng
+recipes_eng.add(r)

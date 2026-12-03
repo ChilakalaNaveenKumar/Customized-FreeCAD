@@ -1,0 +1,462 @@
+"""Building drawing set on white sheets beside the model, the way an architect issues them: floor plan (walls cut at
+1.2 m, door swings, windows, furniture, room tags, dimension chains), elevations, a section, an electrical plan
+(sockets, switches, lights, circuits, legend) and a plumbing plan (fixtures, cold/hot supply, drains, legend)."""
+import math
+
+import Draft
+import FreeCAD
+import Part
+from FreeCAD import Vector
+
+from .. import units
+from ..registry import ToolFailed, doc as _doc, tool
+from . import finish
+
+fl = units.fmt_len
+SHEETS = ("plan", "elevations", "section", "electrical", "plumbing")
+
+
+class _S:
+    """One sheet: white paper, border, title block; everything drawn is offset to the sheet's place."""
+
+    def __init__(self, d, grp, off, txt):
+        self.d, self.grp, self.off, self.txt = d, grp, off, txt
+
+    def add(self, o):
+        self.grp.addObject(o)
+        return o
+
+    def line(self, pts, color=(0.1, 0.1, 0.1), width=1.5, dashed=False, closed=False, label="line"):
+        w = Draft.make_wire([p + self.off for p in pts], closed=closed, face=False)
+        vo = getattr(w, "ViewObject", None)
+        if vo is not None:
+            vo.LineColor = color
+            vo.LineWidth = width
+            if dashed and "DrawStyle" in vo.PropertiesList:
+                vo.DrawStyle = "Dashed"
+        w.Label = label
+        return self.add(w)
+
+    def circle(self, c, r, color=(0.1, 0.1, 0.1), width=1.5, start=None, end=None, label="circle"):
+        pl = FreeCAD.Placement(c + self.off, FreeCAD.Rotation())
+        o = Draft.make_circle(r, pl, False, start, end) if start is not None else Draft.make_circle(r, pl, False)
+        vo = getattr(o, "ViewObject", None)
+        if vo is not None:
+            vo.LineColor = color
+            vo.LineWidth = width
+        o.Label = label
+        return self.add(o)
+
+    def text(self, lines, p, size=None, color=(0.1, 0.1, 0.1), center=False):
+        from .plan import _style
+        lines = lines if isinstance(lines, list) else [str(lines)]
+        t = Draft.make_text(lines, p + self.off)
+        _style(t, size or self.txt)
+        vo = getattr(t, "ViewObject", None)
+        if vo is not None:
+            if "TextColor" in vo.PropertiesList:
+                vo.TextColor = color
+            if center and "Justification" in vo.PropertiesList:
+                vo.Justification = "Center"
+        t.Label = "note " + lines[0][:30]
+        return self.add(t)
+
+    def dim(self, a, b, offset):
+        u = (b - a)
+        if u.Length < 1:
+            return None
+        u.normalize()
+        n = Vector(-u.y, u.x, 0)
+        dm = Draft.make_linear_dimension(a + self.off, b + self.off, (a + b) * 0.5 + n * offset + self.off)
+        from .plan import _style
+        _style(dm, self.txt * 0.85)
+        vo = getattr(dm, "ViewObject", None)
+        if vo is not None and units._IMP[0] and "Override" in vo.PropertiesList:
+            vo.Override = units.fmt_ftin((b - a).Length)
+        dm.Label = "dimension"
+        return self.add(dm)
+
+    def frame(self, bb, title, scale_note):
+        m = max(bb.XLength, bb.YLength) * 0.12 + 600
+        x0, y0, x1, y1 = bb.XMin - m, bb.YMin - m - self.txt * 6, bb.XMax + m, bb.YMax + m
+        paper = Draft.make_rectangle(x1 - x0, y1 - y0, FreeCAD.Placement(Vector(x0, y0, -5) + self.off,
+                                                                         FreeCAD.Rotation()), face=True)
+        vo = getattr(paper, "ViewObject", None)
+        if vo is not None:
+            vo.ShapeColor = (1.0, 1.0, 1.0)
+            vo.LineColor = (0.2, 0.2, 0.2)
+            vo.LineWidth = 2.5
+        paper.Label = "sheet paper"
+        self.add(paper)
+        tb_w = min(x1 - x0, self.txt * 34)
+        self.line([Vector(x1 - tb_w, y0, 0), Vector(x1 - tb_w, y0 + self.txt * 5, 0), Vector(x1, y0 + self.txt * 5, 0)],
+                  (0.2, 0.2, 0.2), 2)
+        self.text(title, Vector(x1 - tb_w + self.txt, y0 + self.txt * 3, 0), self.txt * 1.5)
+        self.text(scale_note, Vector(x1 - tb_w + self.txt, y0 + self.txt, 0), self.txt * 0.9, (0.3, 0.3, 0.3))
+        return x1 - x0, y1 - y0
+
+
+def _building(d):
+    walls = [o for o in d.Objects if Draft.getType(o) == "Wall" and not o.Shape.isNull()]
+    if not walls:
+        raise ToolFailed("no walls in the model", "build the walls first (walls_from_plan)")
+    bb = FreeCAD.BoundBox()
+    for w in walls:
+        bb.add(w.Shape.BoundBox)
+    return walls, bb
+
+
+def _cut(objs, z):
+    """Horizontal section of objects at height z -> list of planar faces (what a plan shows as cut)."""
+    faces = []
+    for o in objs:
+        try:
+            for w in o.Shape.slice(Vector(0, 0, 1), z):
+                if w.isClosed():
+                    faces.append(Part.Face(w))
+        except Exception:
+            pass
+    return faces
+
+
+def _hatch_wall_faces(s, faces, z0):
+    """Cut walls drawn solid dark, as plans do (poché)."""
+    for f in faces:
+        try:
+            g = f.copy()
+            g.translate(Vector(0, 0, -g.BoundBox.ZMin) + s.off)
+            o = s.d.addObject("Part::Feature", "WallCut")
+            o.Shape = g
+            vo = getattr(o, "ViewObject", None)
+            if vo is not None:
+                vo.ShapeColor = (0.25, 0.25, 0.27)
+                vo.LineColor = (0.05, 0.05, 0.05)
+            o.Label = "wall cut"
+            s.add(o)
+        except Exception:
+            pass
+
+
+def _project(s, objs, direction, keep_z=False, color=(0.2, 0.2, 0.2), width=1.0, label="projection"):
+    """Silhouette/visible edges of objects seen along direction, laid flat on the sheet (edges -> line object)."""
+    edges = []
+    for o in objs:
+        sh = getattr(o, "Shape", None)
+        if o.TypeId == "App::Part":
+            from .interior import world
+            sh = world(o, hardware=False)
+        if sh is None or sh.isNull():
+            continue
+        try:
+            import TechDraw
+            sh = _facing(sh, direction)       # turn the model so the view is from above: sheet X/Y = view X/Y
+            vis = TechDraw.projectEx(sh, Vector(0, 0, 1))
+            for part in [vis[i] for i in (0, 1, 3) if i < len(vis)]:   # visible sharp, smooth and outline edges
+                if part and not part.isNull():
+                    edges += part.Edges
+        except Exception:
+            for f in sh.Faces:
+                pass
+    if not edges:
+        return None
+    comp = Part.makeCompound(edges)
+    o = s.d.addObject("Part::Feature", "Projection")
+    o.Shape = comp
+    vo = getattr(o, "ViewObject", None)
+    if vo is not None:
+        vo.LineColor = color
+        vo.LineWidth = width
+    o.Label = label
+    return s.add(o)
+
+
+def _facing(sh, direction):
+    """A copy of the shape turned so looking along `direction` becomes looking down: model Z -> sheet Y for
+    elevations and sections, so they come out upright."""
+    dv = Vector(direction)
+    if abs(dv.z) > 0.99:
+        return sh
+    s2 = sh.copy()
+    # first turn about Z so the view direction becomes +Y (we look from the south, northwards)
+    ang = math.degrees(math.atan2(dv.x, dv.y))
+    s2.rotate(Vector(0, 0, 0), Vector(0, 0, 1), ang)
+    s2.rotate(Vector(0, 0, 0), Vector(1, 0, 0), -90)   # z -> y (up on the sheet), south side nearest the viewer
+    return s2
+
+
+def _openings(d):
+    out = []
+    for o in d.Objects:
+        if Draft.getType(o) == "Window" and not o.Shape.isNull():
+            kind = "door" if getattr(o, "IfcType", "") == "Door" or "Door" in o.Label else "window"
+            out.append((o, kind, o.Shape.BoundBox))
+    return out
+
+
+@tool("drawing_set", "Architectural drawing sheets beside the model: sheets = plan, elevations, section, electrical, "
+      "plumbing (default all). Plan: walls cut at cut_height (1.2 m), door swings, windows, furniture, room tags, "
+      "dimension chains; electrical: sockets, switches, lights, circuits; plumbing: fixtures, hot/cold/drain")
+def drawing_set(sheets="plan,elevations,section,electrical,plumbing", cut_height=None, origin=None):
+    d = _doc()
+    walls, bb = _building(d)
+    want = [x.strip().lower() for x in str(sheets).split(",") if x.strip()]
+    for w in want:
+        if w not in SHEETS:
+            raise ToolFailed("unknown sheet %r" % w, "sheets: " + ", ".join(SHEETS))
+    z0 = bb.ZMin
+    zc = z0 + (units.length(cut_height) if cut_height else 1200.0)
+    span = max(bb.XLength, bb.YLength)
+    txt = max(span / 70.0, 60.0)
+    rooms = finish.rooms(d)
+    opens = _openings(d)
+    furn = [o for o in d.Objects if o.TypeId == "App::Part" and "AIKind" in o.PropertiesList]
+    roofs = [o for o in d.Objects if Draft.getType(o) == "Roof"]
+    root = finish.group(d, "Drawings")
+    gap = span * 0.45 + 2000
+    ox = units.point(origin) if origin else Vector(bb.XMax + gap, bb.YMin, 0)
+    made, x = [], ox.x
+    for sheet in want:
+        grp = d.addObject("App::DocumentObjectGroup", "Sheet")
+        grp.Label = {"plan": "Floor plan", "elevations": "Elevations", "section": "Section A-A",
+                     "electrical": "Electrical plan", "plumbing": "Plumbing plan"}[sheet]
+        root.addObject(grp)
+        off = Vector(x - bb.XMin, ox.y - bb.YMin, 0)
+        s = _S(d, grp, off, txt)
+        if sheet in ("plan", "electrical", "plumbing"):
+            _plan_base(s, d, walls, zc, rooms, opens, furn if sheet == "plan" else [], bb, light=(sheet != "plan"))
+            if sheet == "plan":
+                _dimensions(s, walls, opens, bb)
+            elif sheet == "electrical":
+                _electrical(s, rooms, opens, bb, z0)
+            else:
+                _plumbing(s, furn, bb)
+            w, h = s.frame(bb, grp.Label, "Scale 1:50 at A1 - cut at %s" % fl(zc - z0))
+            _north(s, Vector(bb.XMax + txt * 4, bb.YMax - txt * 4, 0), txt)
+        elif sheet == "elevations":
+            w = _elevations(s, d, walls, roofs, opens, bb)
+            h = 0
+        else:
+            w = _section(s, d, walls, roofs, bb)
+            h = 0
+        made.append(grp.Label)
+        x += (w if w else span * 1.5) + gap * 0.4 + span * 0.5   # each frame reaches past its drawing
+    d.recompute()
+    return {"id": root.Label, "summary": "Drawing set: %s (beside the model, on white sheets)" % ", ".join(made),
+            "sheets": made}
+
+
+def _plan_base(s, d, walls, zc, rooms, opens, furn, bb, light=False):
+    faces = _cut(walls, zc)
+    if light:
+        for f in faces:
+            for e in f.Edges:
+                pts = [Vector(p.x, p.y, 0) for p in e.discretize(8)]
+                s.line(pts, (0.45, 0.45, 0.45), 1.2, label="wall outline")
+    else:
+        _hatch_wall_faces(s, faces, bb.ZMin)
+    for o, kind, b in opens:
+        c = Vector(b.Center.x, b.Center.y, 0)
+        along_x = b.XLength >= b.YLength
+        w = b.XLength if along_x else b.YLength
+        t = b.YLength if along_x else b.XLength
+        if kind == "window":
+            for k in (-0.25, 0.0, 0.25):
+                dv = Vector(0, k * t, 0) if along_x else Vector(k * t, 0, 0)
+                a = c + (Vector(-w / 2, 0, 0) if along_x else Vector(0, -w / 2, 0)) + dv
+                b2 = c + (Vector(w / 2, 0, 0) if along_x else Vector(0, w / 2, 0)) + dv
+                s.line([a, b2], (0.1, 0.35, 0.7), 1.2, label="window")
+        else:
+            # leaf drawn open at 90 degrees and its swing arc, hinged at one jamb
+            hinge = c + (Vector(-w / 2, t / 2, 0) if along_x else Vector(t / 2, -w / 2, 0))
+            leaf_end = hinge + (Vector(0, w, 0) if along_x else Vector(w, 0, 0))
+            s.line([hinge, leaf_end], (0.1, 0.1, 0.1), 1.8, label="door leaf")
+            a0, a1 = (0, 90) if along_x else (0, 90)
+            s.circle(hinge, w, (0.35, 0.35, 0.35), 1.0, a0 if along_x else -0, a1 if along_x else 90,
+                     label="door swing")
+    for k, (pts, _z, _h) in rooms.items():
+        c = Part.Face(Part.makePolygon(pts + [pts[0]])).CenterOfMass
+        area = Part.Face(Part.makePolygon(pts + [pts[0]])).Area
+        spec = (finish._meta(d, "AIFinishes", {}) or {}).get(k, {})
+        floor = spec.get("floor") or ""
+        lines = [k.upper(), units.fmt_area(area)] + ([floor] if floor and not light else [])
+        s.text(lines, Vector(c.x - s.txt * 2.5, c.y, 0), s.txt * 0.95, (0.1, 0.1, 0.1))
+    for a in furn:
+        _project(s, [a], Vector(0, 0, 1), color=(0.35, 0.45, 0.6), width=0.8, label="furniture " + a.Label)
+
+
+def _dimensions(s, walls, opens, bb):
+    """Overall dimensions on all four sides and a chain through the openings on the south and west walls."""
+    t = s.txt
+    s.dim(Vector(bb.XMin, bb.YMin, 0), Vector(bb.XMax, bb.YMin, 0), -t * 6)
+    s.dim(Vector(bb.XMax, bb.YMin, 0), Vector(bb.XMax, bb.YMax, 0), -t * 6)
+    s.dim(Vector(bb.XMin, bb.YMax, 0), Vector(bb.XMin, bb.YMin, 0), -t * 6)
+    s.dim(Vector(bb.XMax, bb.YMax, 0), Vector(bb.XMin, bb.YMax, 0), -t * 6)
+    for side in ("south", "west"):
+        cuts = []
+        for o, kind, b in opens:
+            if side == "south" and abs(b.YMin - bb.YMin) < 400:
+                cuts += [b.XMin, b.XMax]
+            if side == "west" and abs(b.XMin - bb.XMin) < 400:
+                cuts += [b.YMin, b.YMax]
+        if not cuts:
+            continue
+        lo, hi = (bb.XMin, bb.XMax) if side == "south" else (bb.YMin, bb.YMax)
+        stops = sorted(set([lo] + cuts + [hi]))
+        for a, b in zip(stops, stops[1:]):
+            if b - a < 50:
+                continue
+            if side == "south":
+                s.dim(Vector(a, bb.YMin, 0), Vector(b, bb.YMin, 0), -t * 3)
+            else:
+                s.dim(Vector(bb.XMin, b, 0), Vector(bb.XMin, a, 0), -t * 3)
+
+
+def _north(s, p, t):
+    s.circle(p, t * 1.6, (0.2, 0.2, 0.2), 1.2, label="north arrow")
+    s.line([p + Vector(0, -t * 1.4, 0), p + Vector(0, t * 1.4, 0)], (0.2, 0.2, 0.2), 1.5)
+    s.line([p + Vector(-t * 0.5, t * 0.6, 0), p + Vector(0, t * 1.4, 0), p + Vector(t * 0.5, t * 0.6, 0)],
+           (0.2, 0.2, 0.2), 1.5)
+    s.text("N", p + Vector(-t * 0.3, t * 1.9, 0), t)
+
+
+def _electrical(s, rooms, opens, bb, z0):
+    t = s.txt
+    red, blue = (0.8, 0.15, 0.1), (0.1, 0.3, 0.75)
+    n_sock = n_light = n_sw = 0
+    for k, (pts, _z, _h) in rooms.items():
+        face = Part.Face(Part.makePolygon(pts + [pts[0]]))
+        c = face.CenterOfMass
+        kind = finish.kind_of(k)
+        lights = [Vector(c.x, c.y, 0)] if face.Area < 2.0e7 else [
+            Vector(c.x + dx * face.BoundBox.XLength / 4, c.y + dy * face.BoundBox.YLength / 4, 0)
+            for dx in (-1, 1) for dy in (-1, 1)]
+        for L in lights:                                      # ceiling light: circle with a cross
+            r = t * 0.9
+            s.circle(L, r, red, 1.5, label="light")
+            s.line([L + Vector(-r * 0.7, -r * 0.7, 0), L + Vector(r * 0.7, r * 0.7, 0)], red, 1.2)
+            s.line([L + Vector(-r * 0.7, r * 0.7, 0), L + Vector(r * 0.7, -r * 0.7, 0)], red, 1.2)
+            n_light += 1
+        # switch beside the nearest door
+        best = None
+        for o, kd, b in opens:
+            if kd != "door":
+                continue
+            p = Vector(b.Center.x, b.Center.y, 0)
+            if finish.inside(pts, p) or face.distToShape(Part.Vertex(p))[0] < 400:
+                dd = (p - Vector(c.x, c.y, 0)).Length
+                if best is None or dd < best[0]:
+                    best = (dd, p)
+        if best:
+            sp = best[1] + (Vector(c.x, c.y, 0) - best[1]).normalize() * (t * 3)
+            s.circle(sp, t * 0.35, red, 1.5, label="switch")
+            s.text("S", sp + Vector(t * 0.5, t * 0.3, 0), t * 0.8, red)
+            for L in lights:                                  # switch leg to the lights, dashed
+                s.line([sp, Vector(sp.x, L.y, 0), L], red, 0.8, dashed=True, label="circuit")
+            n_sw += 1
+        # sockets along the walls about every 3.6 m (wet rooms and kitchens: at the worktops)
+        per = face.Wires[0]
+        L = per.Length
+        step = 1800.0 if kind == "kitchen" else 3600.0
+        dist = step / 2
+        while dist < L:
+            p = per.discretize(Distance=dist)[1] if dist > 0 else per.Vertexes[0].Point
+            q = Vector(p.x, p.y, 0) + (Vector(c.x, c.y, 0) - Vector(p.x, p.y, 0)).normalize() * (t * 0.8)
+            s.circle(q, t * 0.45, blue, 1.5, label="socket")
+            s.line([q + Vector(-t * 0.2, -t * 0.25, 0), q + Vector(-t * 0.2, t * 0.25, 0)], blue, 1.2)
+            s.line([q + Vector(t * 0.2, -t * 0.25, 0), q + Vector(t * 0.2, t * 0.25, 0)], blue, 1.2)
+            n_sock += 1
+            dist += step
+    lx, ly = bb.XMax + t * 4, bb.YMin + t * 8
+    s.text(["LEGEND", "( X )  ceiling light  x%d" % n_light, "  S    switch  x%d" % n_sw,
+            "( || ) double socket  x%d" % n_sock, "- - -  switch leg / circuit"], Vector(lx, ly, 0), t * 0.85)
+
+
+def _plumbing(s, furn, bb):
+    t = s.txt
+    cold, hot, drain = (0.1, 0.35, 0.85), (0.85, 0.15, 0.1), (0.45, 0.3, 0.15)
+    fixtures = [a for a in furn if a.AIKind in ("toilet", "vanity", "shower", "bathtub", "kitchen_counter",
+                                                 "kitchen_island", "washer")]
+    if not fixtures:
+        s.text("No plumbing fixtures yet: add toilets, basins, showers, sinks", Vector(bb.Center.x - t * 10,
+                                                                                         bb.Center.y, 0), t)
+        return
+    from .interior import world
+    pts = [Vector(world(a).BoundBox.Center.x, world(a).BoundBox.Center.y, 0) for a in fixtures]
+    stack = Vector(sum(p.x for p in pts) / len(pts), sum(p.y for p in pts) / len(pts), 0)
+    s.circle(stack, t * 0.9, drain, 2.0, label="soil stack")
+    s.text("SVP 110", stack + Vector(t, t, 0), t * 0.8, drain)
+    main = Vector(bb.XMin, bb.YMin, 0)
+    s.line([main, Vector(stack.x, main.y, 0), Vector(stack.x, stack.y - t, 0)], cold, 2.0, label="cold main")
+    s.text("cold main in", main + Vector(t * 0.5, -t * 1.5, 0), t * 0.8, cold)
+    heater = Vector(stack.x + t * 4, stack.y - t * 4, 0)
+    s.line([heater + Vector(-t, -t, 0), heater + Vector(t, -t, 0), heater + Vector(t, t, 0),
+            heater + Vector(-t, t, 0), heater + Vector(-t, -t, 0)], hot, 1.5, label="water heater")
+    s.text("WH", heater + Vector(-t * 0.6, -t * 0.4, 0), t * 0.8, hot)
+    for a, p in zip(fixtures, pts):
+        s.line([Vector(stack.x, main.y, 0) if False else heater, Vector(p.x, heater.y, 0), p + Vector(0, -t * 0.3, 0)],
+               hot, 1.2, label="hot " + a.Label)
+        s.line([Vector(stack.x - t * 0.5, stack.y - t, 0), Vector(p.x - t * 0.5, stack.y - t, 0),
+                p + Vector(-t * 0.5, 0, 0)], cold, 1.2, label="cold " + a.Label)
+        s.line([p + Vector(t * 0.5, 0, 0), Vector(p.x + t * 0.5, stack.y, 0), stack], drain, 1.4, dashed=True,
+               label="drain " + a.Label)
+        s.text(a.AIKind.replace("_", " "), p + Vector(t, t * 0.5, 0), t * 0.7, (0.2, 0.2, 0.2))
+    s.text(["LEGEND", "----  cold water", "----  hot water (red)", "- - -  drain / waste to stack",
+            "(O)  soil and vent stack"], Vector(bb.XMax + t * 4, bb.YMin + t * 8, 0), t * 0.85)
+
+
+def _elevations(s, d, walls, roofs, opens, bb):
+    objs = walls + roofs + [o for o, _k, _b in opens]
+    t = s.txt
+    views = [("FRONT (south)", Vector(0, -1, 0)), ("REAR (north)", Vector(0, 1, 0)),
+             ("LEFT (west)", Vector(-1, 0, 0)), ("RIGHT (east)", Vector(1, 0, 0))]
+    x = 0.0
+    full = FreeCAD.BoundBox()
+    for title, dv in views:
+        o = _project(s, objs, dv, label="elevation " + title)
+        if o is None:
+            continue
+        b = o.Shape.BoundBox
+        o.Placement.Base = Vector(x - b.XMin + s.off.x - s.off.x, -b.YMin, 0) + s.off
+        o.Placement.Base = Vector(bb.XMin + x - b.XMin, bb.YMin - b.YMin, 0) + s.off
+        s.text(title, Vector(bb.XMin + x, bb.YMin - t * 2.5, 0), t)
+        s.line([Vector(bb.XMin + x - t, bb.YMin, 0), Vector(bb.XMin + x + b.XLength + t, bb.YMin, 0)],
+               (0.2, 0.2, 0.2), 2.0, label="ground line")
+        full.add(Vector(bb.XMin + x, bb.YMin, 0))
+        full.add(Vector(bb.XMin + x + b.XLength, bb.YMin + b.YLength, 0))
+        x += b.XLength + t * 8
+    if full.isValid():
+        w, _h = s.frame(full, "Elevations", "Scale 1:100")
+        return w
+    return None
+
+
+def _section(s, d, walls, roofs, bb):
+    """Vertical cut through the middle (A-A, looking north): cut walls and roof outlined heavy, the rest beyond."""
+    t = s.txt
+    y = bb.Center.y
+    cut = Part.makeBox(bb.XLength + 4000, bb.YLength + 4000, bb.ZLength + 8000,
+                       Vector(bb.XMin - 2000, y, bb.ZMin - 1000))
+    halves = []
+    for o in walls + roofs:
+        try:
+            halves.append(o.Shape.common(cut))
+        except Exception:
+            pass
+    if not halves:
+        return None
+    comp = Part.makeCompound([h for h in halves if not h.isNull()])
+    o = d.addObject("Part::Feature", "SectionSolid")
+    o.Shape = comp
+    if getattr(o, "ViewObject", None) is not None:
+        o.ViewObject.Visibility = False
+    s.add(o)
+    p = _project(s, [o], Vector(0, 1, 0), color=(0.05, 0.05, 0.05), width=1.6, label="section A-A")
+    if p is None:
+        return None
+    b = p.Shape.BoundBox
+    p.Placement.Base = Vector(bb.XMin - b.XMin, bb.YMin - b.YMin, 0) + s.off
+    s.text("SECTION A-A (looking north)", Vector(bb.XMin, bb.YMin - t * 2.5, 0), t)
+    s.line([Vector(bb.XMin - t, bb.YMin, 0), Vector(bb.XMin + b.XLength + t, bb.YMin, 0)], (0.2, 0.2, 0.2), 2.0)
+    full = FreeCAD.BoundBox(bb.XMin, bb.YMin, 0, bb.XMin + b.XLength, bb.YMin + b.YLength, 0)
+    w, _h = s.frame(full, "Section A-A", "Scale 1:50")
+    return w

@@ -20,6 +20,16 @@ PROMPT = (
     "always a gable box), windows where rooms need light, and a finished, furnished interior: finishes, furniture and "
     "fixtures in every room are part of the job, not extras. Don't add other buildings or site works (pool, garage, "
     "court) unless asked.\n"
+    "Objects, machines and electronics too, not only buildings. `fcad python <<'EOF' ... EOF` runs FreeCAD Python in "
+    "the open model: the whole API and the installed add-ons (Fasteners: real threaded ISO screws/nuts; Gears; "
+    "SheetMetal; Reinforcement: rebar; Cables: building electrics; dodo: pipes; FrameForge: profile frames; Lattice2; "
+    "Curves; Woodworking; A2plus; KiCad StepUp and PCB). Before using an API you haven't used, `fcad how_to "
+    "query=...` for a verified recipe. `component` builds drone/electronic parts from real sub-parts (every pin, "
+    "screw, coil); `parts_sheet` lays every part out flat with sizes (the object's 'floor plan'); `explode` pulls an "
+    "assembly apart; `look target=... isolate=1` inspects one part; `bill_of_materials` lists parts and fixings. "
+    "For an object: 1 brief (what it is, how it works, the parts list), 2 parts sheet + wiring diagram, 3 the 3D "
+    "parts and assembly, 4 exploded and close-up views + bill of materials. If the user is learning, say in one line "
+    "what each part does as you add it, and make the decisions yourself instead of asking.\n"
     "A new building goes in stages; stop for the user's approval after each (`fcad stage name=... waiting=1`):\n"
     "1 brief: the program (levels, rooms with sizes, total area, style) and what is unclear. No geometry.\n"
     "2 plan: the 2D floor plan per level with plan_room / plan_dimension / plan_text; `fcad verify views=top`, Read "
@@ -40,6 +50,10 @@ PROMPT = (
     "Before you say anything is done run `fcad verify`, Read the PNG and fix what is wrong first. When the house is "
     "done, `fcad present view=dollhouse` and tell the user the Walk inside button (top toolbar) lets them walk "
     "through it. Reply briefly.")
+# what the in-app AI may do: the whole FreeCAD API through fcad (incl. `fcad python`), files under ai-cad, web lookups
+ALLOWED = ["Bash(fcad:*)", "Bash(fcad *)", "Bash(ls *)", "Bash(mkdir *)", "Bash(cat *)", "Bash(head *)", "Bash(tail *)",
+           "Bash(wc *)", "Read", "Glob", "Grep", "WebSearch", "WebFetch",
+           "Write(~/workarea/ai-cad/**)", "Edit(~/workarea/ai-cad/**)"]
 INBOX = os.path.join(WORKDIR, "inbox.jsonl")
 OUTBOX = os.path.join(WORKDIR, "outbox.jsonl")
 _dock = None
@@ -264,8 +278,8 @@ class Chat(QtWidgets.QWidget):
             self._to_session(text)
             return
         args = ["-p", text, "--output-format", "stream-json", "--verbose",
-                "--allowedTools", "Bash(fcad:*)", "Bash(fcad *)", "Read",
-                "--disallowedTools", "Write", "Edit", "WebFetch", "WebSearch", "Agent",
+                "--allowedTools", *ALLOWED,
+                "--disallowedTools", "Agent",
                 "--append-system-prompt", PROMPT]
         if self.session:
             args += ["--resume", self.session]

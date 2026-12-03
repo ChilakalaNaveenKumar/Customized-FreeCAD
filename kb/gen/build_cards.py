@@ -161,6 +161,20 @@ for pt in pitfalls.P:
             "related": pt["related"], "tags": pt["tags"], "source": pt["source"], "verified": ok, "verify": vs}
     if err: card["verify_error"] = err
     cards["pitfalls"].append(card); add_snip(pt["id"], py, pt["check"])
+# ---- the AI bridge's own tools (fcad <tool>): what each does and what its arguments mean
+cards["tools"] = []
+if os.path.exists(K + "raw/bridge_tools.json"):
+    for name, t in sorted(json.load(open(K + "raw/bridge_tools.json")).items()):
+        docs = t.get("docs") or {}
+        args = ["%s%s%s" % (a, "" if a in t["required"] else "=%s" % (json.dumps(v) if v is not None else "None"),
+                            (": " + str(docs[a])) if a in docs else "") for a, v in t["args"].items()]
+        extra = ["%s: %s" % (k2, v2) for k2, v2 in docs.items() if k2 not in t["args"] and k2 != "example"]
+        cards["tools"].append({"id": "tool:" + name, "kind": "bridge tool", "title": "fcad %s" % name,
+                               "workbench": "AIBridge", "what": t["summary"], "when_to_use": t["summary"],
+                               "steps": args + extra, "bridge_tool": "fcad %s %s" % (name, docs.get("example", "")),
+                               "related": [], "tags": "%s %s" % (name.replace("_", " "), t["summary"].lower()),
+                               "source": "AIBridge registry + tooldocs", "verified": True,
+                               "verify": "read-only" if not t["mutates"] else "changes the model (one undoable step)"})
 os.makedirs(K + "cards", exist_ok=True)
 for k, v in cards.items():
     with open(K + "cards/%s.jsonl" % k, "w") as f:

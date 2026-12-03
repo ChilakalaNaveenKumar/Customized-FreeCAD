@@ -412,23 +412,24 @@ def flight_controller(k, o):
     k.add("Boot button", Part.makeBox(3.0, 2.0, 1.2, Vector(10.0, 12.0, z)), "stainless")
     # traces: pin -> part, routed in two legs (horizontal then vertical) on the top copper layer
     zt = t
-    routes = [("MCU pin 5 -> IMU SPI SCK", pins[4], Vector(-9.0, -8.0, 0)),
-              ("MCU pin 6 -> IMU SPI MISO", pins[5], Vector(-9.0, -8.5, 0)),
-              ("MCU pin 7 -> IMU SPI MOSI", pins[6], Vector(-9.0, -9.0, 0)),
-              ("MCU pin 8 -> IMU CS", pins[7], Vector(-9.0, -7.5, 0)),
-              ("MCU pin 3 -> crystal OSC_IN", pins[2], Vector(-8.0, 8.5, 0)),
-              ("MCU pin 4 -> crystal OSC_OUT", pins[3], Vector(-8.0, 9.5, 0)),
-              ("MCU pin 30 -> barometer SDA", pins[29], Vector(9.0, -9.0, 0)),
-              ("MCU pin 31 -> barometer SCL", pins[30], Vector(9.5, -9.5, 0)),
-              ("MCU pin 18 -> ESC M1", pins[17], Vector(-0.5, -15.0, 0)),
-              ("MCU pin 19 -> ESC M2", pins[18], Vector(0.5, -15.0, 0)),
-              ("MCU pin 20 -> ESC M3", pins[19], Vector(1.5, -15.0, 0)),
-              ("MCU pin 21 -> ESC M4", pins[20], Vector(2.5, -15.0, 0)),
-              ("MCU pin 42 -> USB D-", pins[41], Vector(-0.5, 12.0, 0)),
-              ("MCU pin 43 -> USB D+", pins[42], Vector(0.5, 12.0, 0)),
-              ("MCU pin 13 -> pad RX1", pins[12], pads["RX1"]), ("MCU pin 14 -> pad TX1", pins[13], pads["TX1"]),
-              ("MCU pin 15 -> pad RX2", pins[14], pads["RX2"]), ("MCU pin 16 -> pad TX2", pins[15], pads["TX2"]),
-              ("MCU pin 61 -> status LED", pins[60], Vector(13.0, -6.0, 0)),
+    # STM32F405RG LQFP-64 pinout (datasheet): pins[n-1] is pin n
+    routes = [("MCU pin 21 PA5 -> IMU SCLK", pins[20], Vector(-9.0, -8.0, 0)),
+              ("MCU pin 22 PA6 -> IMU SDO (MISO)", pins[21], Vector(-9.0, -8.5, 0)),
+              ("MCU pin 23 PA7 -> IMU SDI (MOSI)", pins[22], Vector(-9.0, -9.0, 0)),
+              ("MCU pin 20 PA4 -> IMU CS", pins[19], Vector(-9.0, -7.5, 0)),
+              ("MCU pin 5 PH0 -> crystal OSC_IN", pins[4], Vector(-8.0, 8.5, 0)),
+              ("MCU pin 6 PH1 -> crystal OSC_OUT", pins[5], Vector(-8.0, 9.5, 0)),
+              ("MCU pin 30 PB11 -> barometer SDA", pins[29], Vector(9.0, -9.0, 0)),
+              ("MCU pin 29 PB10 -> barometer SCL", pins[28], Vector(9.5, -9.5, 0)),
+              ("MCU pin 41 PA8 -> ESC M1", pins[40], Vector(-0.5, -15.0, 0)),
+              ("MCU pin 42 PA9 -> ESC M2", pins[41], Vector(0.5, -15.0, 0)),
+              ("MCU pin 43 PA10 -> ESC M3", pins[42], Vector(1.5, -15.0, 0)),
+              ("MCU pin 58 PB6 -> ESC M4", pins[57], Vector(2.5, -15.0, 0)),
+              ("MCU pin 44 PA11 -> USB D-", pins[43], Vector(-0.5, 12.0, 0)),
+              ("MCU pin 45 PA12 -> USB D+", pins[44], Vector(0.5, 12.0, 0)),
+              ("MCU pin 61 PB8 -> pad RX1", pins[60], pads["RX1"]), ("MCU pin 62 PB9 -> pad TX1", pins[61], pads["TX1"]),
+              ("MCU pin 17 PA3 -> pad RX2", pins[16], pads["RX2"]), ("MCU pin 16 PA2 -> pad TX2", pins[15], pads["TX2"]),
+              ("MCU pin 59 PB7 -> status LED", pins[58], Vector(13.0, -6.0, 0)),
               ("Regulator -> MCU VDD (pin 64)", Vector(10.0, 8.0, 0), pins[63])]
     for nm, a, b in routes:
         mid = Vector(b.x, a.y, 0)

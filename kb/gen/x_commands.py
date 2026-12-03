@@ -1,6 +1,13 @@
 import os, json, sys, traceback
 import FreeCAD, FreeCADGui as Gui
-OUT = "/Users/chilakalanaveenkumar/workarea/ai-cad/aibridge/kb/raw/commands_raw.json"
+FreeCAD.TestEnvironment = True  # no first-run welcome dialogs
+from PySide import QtCore, QtWidgets
+def _close_modal():
+    w = QtWidgets.QApplication.activeModalWidget()
+    if w is not None:
+        (w.reject if hasattr(w, "reject") else w.close)()
+_closer = QtCore.QTimer(); _closer.timeout.connect(_close_modal); _closer.start(700)
+OUT = os.environ.get("KB_CMD_OUT", "/Users/chilakalanaveenkumar/workarea/ai-cad/aibridge/kb/raw/commands_raw.json")
 SKIP = {"Std_Expressions"}
 res = {"workbenches": {}, "commands": {}}
 def asc(s):
@@ -10,6 +17,8 @@ try:
     res["wb_names"] = sorted(wbs.keys())
     for wn in sorted(wbs):
         if wn in ("AutoCADFeelWorkbench","NoneWorkbench"): continue
+        if wn in os.environ.get("KB_SKIP_WB", "").split(","): continue
+        if os.environ.get("KB_ONLY_WB") and wn not in os.environ["KB_ONLY_WB"].split(","): continue
         open("/tmp/kbfc/prog.txt","a").write("wb "+wn+"\n")
         try:
             Gui.activateWorkbench(wn)

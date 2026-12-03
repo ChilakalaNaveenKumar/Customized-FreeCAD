@@ -5,6 +5,34 @@ SEGMENT = ("wall segment index from 0, in the order the wall's points were given
            "the origin (south), 1 = east, 2 = north, 3 = west")
 
 DOCS = {
+    "python": {"code": "FreeCAD Python run in the open model; names ready: App, Gui, doc, Part, Draft, Arch, Vector",
+               "stdin": "fcad python <<'EOF' ... EOF  (best for more than a line)",
+               "result": "set result=... to return a value; print() output comes back; new objects are listed",
+               "rules": "one call = one undoable step; an exception or a broken object undoes everything",
+               "example": "fcad python code=\"b=doc.addObject('Part::Box','B'); b.Length=50\""},
+    "schematic": {"parts": "JSON list: ref, type (resistor, capacitor, capacitor_polar, inductor, diode, led, zener, "
+                           "crystal, fuse, switch, battery, motor, npn, mosfet_n, ic, connector), value, at 'x,y' (mm), "
+                           "rotation; ic: pins [[number, name, side L/R/T/B]]; connector: names [...]",
+                  "nets": "JSON list of [net name, [\"R1.1\", \"U1.PA5\", ...]]; GND/VCC/3V3/5V/VBAT get "
+                          "ground/power symbols, two-pin nets a wire, others a net label at each pin",
+                  "preset": "flight_controller: the drone board's full circuit (STM32F405, IMU, baro, crystal, "
+                            "regulator, decoupling, USB, ESC and RX connectors) matching component flight_controller",
+                  "example": "schematic preset=flight_controller"},
+    "drawing_set": {"sheets": "any of plan, elevations, section, electrical, plumbing (default all)",
+                    "cut_height": "plan cut above the floor, default 1.2 m",
+                    "result": "white sheets beside the model with title blocks: plan (cut walls, door swings, windows, "
+                              "furniture, room tags, dimensions, north), elevations, section A-A, electrical "
+                              "(lights, switches, sockets, circuits, legend), plumbing (fixtures, cold/hot, drains)",
+                    "example": "drawing_set sheets=plan,electrical"},
+    "component": {"kind": "frame, motor, propeller, flight_controller, esc, battery, receiver, capacitor, strap, screw",
+                  "at": "'x,y,z' (mm)", "rotation": "degrees about z", "flip": "1 = upside down",
+                  "frame result": "motor_mounts (x,y,z per arm), stack_base_z, top_z for placing the rest",
+                  "example": "component kind=motor at=77.8,77.8,9"},
+    "parts_sheet": {"kinds": "JSON list of component kinds to lay out without building them",
+                    "refs": "or existing assemblies ('all')", "origin": "'x,y' where the sheet starts",
+                    "example": "parts_sheet kinds='[\"motor\",\"flight_controller\"]'"},
+    "explode": {"refs": "assembly labels or 'all'", "factor": "1 = apart, 0 = back together",
+                "axis": "auto, z (stacked), radial", "example": "explode refs=Motor factor=1.2"},
     "wall": {"points": POINTS, "thickness": "default 200 mm (6in when you work in feet)",
              "height": "default: the level height, else 3 m (8' in a feet-inch model)", "align": "left/center/right of the drawn line",
              "closed": "true joins the last point to the first", "example": "wall points=\"0,0; 20ft,0; 20ft,12ft\" height=9ft"},

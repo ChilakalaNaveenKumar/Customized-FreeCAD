@@ -9,7 +9,8 @@ mode=$1; shift
 LIM=${KB_TIMEOUT:-900}
 if [ "$mode" = gui ]; then
   touch $T/user.cfg $T/system.cfg
-  QT_QPA_PLATFORM=offscreen timeout $LIM $BIN/freecad -u $T/user.cfg -s $T/system.cfg "$@"
+  if [ -n "$KB_WINDOWED" ]; then timeout $LIM $BIN/freecad -u $T/user.cfg -s $T/system.cfg "$@"
+  else QT_QPA_PLATFORM=offscreen timeout $LIM $BIN/freecad -u $T/user.cfg -s $T/system.cfg "$@"; fi
 else
   timeout $LIM $BIN/freecadcmd "$@"
 fi

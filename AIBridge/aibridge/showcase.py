@@ -25,7 +25,9 @@ COMMANDS = {
     "band": (None, "PATH/BAND"), "fillet": (None, "FILLET"), "furniture": ("Arch_Equipment", "FURNITURE"),
     "finish": ("Arch_SetMaterial", "FINISH"), "palette": ("Arch_SetMaterial", "PALETTE"),
     "paint": ("Arch_SetMaterial", "PAINT"), "ceiling": ("BIM_Slab", "CEILING"),
-    "furnish_from_plan": ("Arch_Equipment", "FURNISH"),
+    "furnish_from_plan": ("Arch_Equipment", "FURNISH"), "python": (None, "SCRIPT"),
+    "component": ("Arch_Equipment", "COMPONENT"), "explode": (None, "EXPLODE"), "parts_sheet": (None, "PARTS SHEET"),
+    "block_diagram": (None, "DIAGRAM"),
 }
 
 

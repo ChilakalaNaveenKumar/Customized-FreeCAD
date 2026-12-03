@@ -52,6 +52,8 @@ def main(argv):
         return
     if tool == "help":
         out(rpc("help", {"tool": rest[0] if rest else None}))
+    if tool == "python" and not any(a.startswith(("code=", "file=")) for a in rest):
+        out(rpc("python", {"code": sys.stdin.read()}, timeout=600))
     if tool == "batch":
         batch(sys.stdin.read(), "keep_going=1" in rest)
         return
