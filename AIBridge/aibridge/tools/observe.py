@@ -440,6 +440,7 @@ def look(view="current", target=None, section_z=None, hide=None, size="800x500",
                 keep.update(c.Name for c in par.Group)
         hides = list(hides) + [o for o in d.Objects if o.Name not in keep and o.ViewObject is not None
                                and o.ViewObject.Visibility and o.TypeId != "App::Origin"
+                               and o.TypeId != "App::DocumentObjectGroup"  # hiding a folder hides what's in it
                                and not o.TypeId.startswith("App::Line") and not o.TypeId.startswith("App::Plane")]
     z = units.length(section_z) if section_z is not None else None
     if path is None:
