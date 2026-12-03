@@ -14,7 +14,7 @@ from . import finish
 from .sheetpage import paint, pages_for
 
 fl = units.fmt_len
-SHEETS = ("plan", "elevations", "section", "electrical", "plumbing")
+SHEETS = ("plan", "elevations", "section", "electrical", "plumbing", "ceiling")
 
 
 class _S:
@@ -84,13 +84,20 @@ class _S:
         return x1 - x0, y1 - y0
 
 
-def _building(d):
+def _building(d, rooms_ok=False):
     walls = [o for o in d.Objects if Draft.getType(o) == "Wall" and not o.Shape.isNull()]
-    if not walls:
-        raise ToolFailed("no walls in the model", "build the walls first (walls_from_plan)")
     bb = FreeCAD.BoundBox()
     for w in walls:
         bb.add(w.Shape.BoundBox)
+    if not walls and rooms_ok:   # a ceiling plan can be drawn from the 2D floor plan alone
+        for pts, _z, _h in finish.rooms(d).values():
+            for p in pts:
+                bb.add(p)
+        if bb.isValid():
+            bb = FreeCAD.BoundBox(bb.XMin, bb.YMin, 0, bb.XMax, bb.YMax, 2700)
+            return walls, bb
+    if not walls:
+        raise ToolFailed("no walls in the model", "build the walls first (walls_from_plan)")
     return walls, bb
 
 
@@ -176,15 +183,20 @@ def _openings(d):
 
 
 @tool("drawing_set", "Architectural drawing sheets beside the model: sheets = plan, elevations, section, electrical, "
-      "plumbing (default all). Plan: walls cut at cut_height (1.2 m), door swings, windows, furniture, room tags, "
-      "dimension chains; electrical: sockets, switches, lights, circuits; plumbing: fixtures, hot/cold/drain")
-def drawing_set(sheets="plan,elevations,section,electrical,plumbing", cut_height=None, origin=None):
+      "plumbing, ceiling (default all). Plan: walls cut at cut_height (1.2 m), door swings, windows, "
+      "furniture, room tags, dimension chains; electrical: sockets, switches, lights, circuits; plumbing: fixtures, "
+      "hot/cold/drain; ceiling: reflected ceiling plan (tray/beams/flat per room, heights, every fixture, legend) - "
+      "works from the 2D floor plan too; ceilings=Living:beams,Entry:tray sets styles without building them")
+def drawing_set(sheets="plan,elevations,section,electrical,plumbing,ceiling", cut_height=None, origin=None, ceilings=None,
+                ceiling_height=None):
     d = _doc()
-    walls, bb = _building(d)
     want = [x.strip().lower() for x in str(sheets).split(",") if x.strip()]
     for w in want:
         if w not in SHEETS:
             raise ToolFailed("unknown sheet %r" % w, "sheets: " + ", ".join(SHEETS))
+    if ceilings:
+        _set_ceilings(d, ceilings)
+    walls, bb = _building(d, rooms_ok=all(w == "ceiling" for w in want))
     z0 = bb.ZMin
     zc = z0 + (units.length(cut_height) if cut_height else 1200.0)
     span = max(bb.XLength, bb.YLength)
@@ -199,15 +211,18 @@ def drawing_set(sheets="plan,elevations,section,electrical,plumbing", cut_height
     made, x = [], ox.x
     for sheet in want:
         grp = d.addObject("App::DocumentObjectGroup", "Sheet")
-        grp.Label = {"plan": "Floor plan", "elevations": "Elevations", "section": "Section A-A",
-                     "electrical": "Electrical plan", "plumbing": "Plumbing plan"}[sheet]
+        grp.Label = TITLES[sheet]
         grp.addProperty("App::PropertyString", "AISheetTitle", "AI", "title on the sheet's page")
-        grp.AISheetTitle = {"plan": "Floor plan", "elevations": "Elevations", "section": "Section A-A",
-                            "electrical": "Electrical plan", "plumbing": "Plumbing plan"}[sheet]
+        grp.AISheetTitle = TITLES[sheet]
         root.addObject(grp)
         off = Vector(x - bb.XMin, ox.y - bb.YMin, 0)
         s = _S(d, grp, off, txt)
-        if sheet in ("plan", "electrical", "plumbing"):
+        if sheet == "ceiling":
+            if walls:
+                _plan_base(s, d, walls, zc, {}, [], [], bb, light=True)
+            _ceiling_plan(s, d, rooms, units.length(ceiling_height) if ceiling_height else None)
+            w, h = s.frame(bb, grp.Label, "Reflected ceiling plan, scale 1:50 at A1 - heights above finished floor")
+        elif sheet in ("plan", "electrical", "plumbing"):
             _plan_base(s, d, walls, zc, rooms, opens, furn if sheet == "plan" else [], bb, light=(sheet != "plan"))
             if sheet == "plan":
                 _dimensions(s, walls, opens, bb)
@@ -230,6 +245,138 @@ def drawing_set(sheets="plan,elevations,section,electrical,plumbing", cut_height
     names = [g.Label for g in made]
     return {"id": root.Label, "summary": "Drawing set: %s (beside the model, on white sheets; TechDraw pages: %s)" % (
         ", ".join(names), ", ".join(pages) or "none"), "sheets": names, "pages": pages}
+
+
+TITLES = {"plan": "Floor plan", "elevations": "Elevations", "section": "Section A-A",
+          "electrical": "Electrical plan", "plumbing": "Plumbing plan", "ceiling": "Reflected ceiling plan"}
+
+
+def _set_ceilings(d, ceilings):
+    import json
+    try:
+        if isinstance(ceilings, str) and not ceilings.strip().startswith("{"):   # Living:beams,Entry:tray
+            spec = dict((a.strip(), b.strip()) for a, b in (x.rsplit(":", 1) for x in ceilings.split(",") if x.strip()))
+        else:
+            spec = json.loads(ceilings) if isinstance(ceilings, str) else dict(ceilings)
+    except ValueError:
+        raise ToolFailed("ceilings must look like Living:beams,Entry:tray")
+    names = finish.rooms(d)
+    fin = finish._meta(d, "AIFinishes", {}) or {}
+    for room, style in spec.items():
+        if room not in names:
+            raise ToolFailed("no room %r" % room, "rooms: " + ", ".join(sorted(names)))
+        if style not in finish.CEILINGS:
+            raise ToolFailed("unknown ceiling %r" % style, "one of " + ", ".join(finish.CEILINGS))
+        fin.setdefault(room, {})["ceiling"] = style
+    finish._set_meta(d, "AIFinishes", fin)
+
+
+def _fixture(s, kind, p, color):
+    """Ceiling plan symbols: light, downlight, pendant, fan, exhaust."""
+    t = s.txt
+    if kind == "downlight":
+        s.circle(p, t * 0.35, color, 1.2, label="downlight")
+    elif kind == "pendant":
+        s.circle(p, t * 0.8, color, 1.5, label="pendant")
+        s.circle(p, t * 0.25, color, 1.5, label="pendant")
+    elif kind == "fan":
+        s.circle(p, t * 0.45, color, 1.5, label="ceiling fan")
+        for a in range(0, 360, 90):
+            r = math.radians(a + 20)
+            s.line([p + Vector(math.cos(r), math.sin(r), 0) * t * 0.45, p + Vector(math.cos(r), math.sin(r), 0) * t * 1.6],
+                   color, 2.2, label="fan blade")
+    elif kind == "exhaust":
+        h = t * 0.6
+        s.line([p + Vector(-h, -h, 0), p + Vector(h, -h, 0), p + Vector(h, h, 0), p + Vector(-h, h, 0)], color, 1.2,
+               closed=True, label="exhaust fan")
+        s.line([p + Vector(-h, -h, 0), p + Vector(h, h, 0)], color, 1.0)
+        s.line([p + Vector(-h, h, 0), p + Vector(h, -h, 0)], color, 1.0)
+    else:
+        r = t * 0.9
+        s.circle(p, r, color, 1.5, label="light")
+        s.line([p + Vector(-r * 0.7, -r * 0.7, 0), p + Vector(r * 0.7, r * 0.7, 0)], color, 1.2)
+        s.line([p + Vector(-r * 0.7, r * 0.7, 0), p + Vector(r * 0.7, -r * 0.7, 0)], color, 1.2)
+
+
+def _ceiling_plan(s, d, rooms, default_h=None):
+    """Reflected ceiling plan: each room's ceiling (the same tray/beams/flat geometry finish builds), its heights,
+    and its fixtures by room type, with a legend."""
+    t = s.txt
+    grey, red, gold, wood = (0.35, 0.35, 0.35), (0.8, 0.15, 0.1), (0.85, 0.6, 0.05), (0.55, 0.35, 0.15)
+    fin = finish._meta(d, "AIFinishes", {}) or {}
+    count = {}
+    bb_all = FreeCAD.BoundBox()
+
+    def put(kind, p):
+        _fixture(s, kind, p, red)
+        count[kind] = count.get(kind, 0) + 1
+    for name, (pts, _z, h) in rooms.items():
+        face = Part.Face(Part.makePolygon(pts + [pts[0]]))
+        bb = face.BoundBox
+        bb_all.add(bb)
+        c = face.CenterOfMass
+        c = Vector(c.x, c.y, 0)
+        top = h or default_h or 2700.0
+        style = (fin.get(name) or {}).get("ceiling") or "flat"
+        s.line(pts, grey, 1.2, closed=True, label="room outline")
+        n = name.lower()
+        if style == "tray":
+            try:
+                inner = face.makeOffset2D(-450.0, join=2)
+                ipts = [v.Point for v in inner.OuterWire.OrderedVertexes]
+                s.line(ipts, grey, 1.2, closed=True, label="tray edge")
+                lip = inner.makeOffset2D(-60.0, join=2)
+                s.line([v.Point for v in lip.OuterWire.OrderedVertexes], gold, 1.2, dashed=True, closed=True,
+                       label="LED cove")
+                count["cove"] = count.get("cove", 0) + 1
+            except Exception:
+                style = "flat"
+            hts = "border %s / centre %s" % (fl(top - 185), fl(top))
+        elif style == "beams":
+            along_x = bb.XLength <= bb.YLength
+            span = bb.YLength if along_x else bb.XLength
+            k = max(2, int(span / 900.0))
+            for i in range(1, k):
+                v = (bb.YMin if along_x else bb.XMin) + span * i / k
+                for e in (-60, 60):
+                    a, b = ((Vector(bb.XMin, v + e, 0), Vector(bb.XMax, v + e, 0)) if along_x else
+                            (Vector(v + e, bb.YMin, 0), Vector(v + e, bb.YMax, 0)))
+                    s.line([a, b], wood, 1.4, label="beam")
+            hts = "beams %s / slab %s" % (fl(top - 205), fl(top))
+        else:
+            hts = "%s" % fl(top)
+        wet = finish.kind_of(name) == "wet" or "laundry" in n
+        if wet:
+            put("exhaust", c + Vector(bb.XLength * 0.25, 0, 0))
+            put("downlight", c - Vector(bb.XLength * 0.15, 0, 0))
+        else:
+            if any(w in n for w in ("bed", "guest", "master")):
+                centre = "fan"
+            elif any(w in n for w in ("living", "lounge", "dining", "family", "entry", "foyer", "bar")):
+                centre = "pendant"
+            else:
+                centre = "light"
+            if finish.kind_of(name) == "kitchen":
+                for dx in (-1, 0, 1):
+                    put("pendant", c + Vector(dx * min(bb.XLength * 0.2, 900), 0, 0))
+            else:
+                put(centre, c)
+            if face.Area > 9e6:   # downlights on a ~1.5 m grid inside the room, clear of the centre fixture
+                inset = face.makeOffset2D(-700.0, join=2)
+                ib = inset.BoundBox
+                nx, ny = max(1, int(ib.XLength / 1500)), max(1, int(ib.YLength / 1500))
+                for i in range(nx + 1):
+                    for j in range(ny + 1):
+                        p = Vector(ib.XMin + ib.XLength * i / nx, ib.YMin + ib.YLength * j / ny, 0)
+                        if (p - c).Length > 1100 and finish.inside(pts, p):
+                            put("downlight", p)
+        s.text([name.upper(), "%s ceiling" % style, hts], c + Vector(0, -t * 2.6, 0), t * 0.85, (0.1, 0.1, 0.1),
+               center=True, label="ceiling tag ")
+    names = {"light": "( X )  ceiling light", "pendant": "(o)    pendant / chandelier", "fan": "  *    ceiling fan + light",
+             "downlight": "  o    recessed downlight", "exhaust": " [X]   exhaust fan", "cove": "- - -  LED cove (tray)"}
+    lines = ["LEGEND"] + ["%s  x%d" % (names[k], count[k]) for k in names if count.get(k)] + [
+        "heights above finished floor"]
+    s.text(lines, Vector(bb_all.XMax + t * 4, bb_all.YMin + t * 8, 0), t * 0.85, label="ceiling legend ")
 
 
 def _plan_base(s, d, walls, zc, rooms, opens, furn, bb, light=False):

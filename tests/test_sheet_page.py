@@ -79,12 +79,12 @@ rpc("window", wall="Exterior wall", at="6.5m,0")
 r = rpc("drawing_set")
 pages = r.get("pages") or []
 check(r["ok"] and pages == ["Floor plan page", "Elevations page", "Section A-A page", "Electrical plan page",
-                            "Plumbing plan page"], "drawing set: one page per sheet: %s" % pages)
+                            "Plumbing plan page", "Reflected ceiling plan page"], "drawing set: one page per sheet: %s" % pages)
 pg = page("Floor plan page")
 sym = pg.Views[0].Symbol if pg else ""
 et = pg.Template.EditableTexts if pg else {}
-check(et.get("scale", "").startswith("1 : ") and et.get("sheet_number") == "1 / 5", "plan at a standard scale, "
-      "sheet 1 of 5: %s %s" % (et.get("scale"), et.get("sheet_number")))
+check(et.get("scale", "").startswith("1 : ") and et.get("sheet_number") == "1 / 6", "plan at a standard scale, "
+      "sheet 1 of 6: %s %s" % (et.get("scale"), et.get("sheet_number")))
 check('fill="#404045"' in sym, "cut walls filled grey on the page")
 check(">LIVING</text>" in sym, "room tags on the page")
 d = FreeCAD.ActiveDocument

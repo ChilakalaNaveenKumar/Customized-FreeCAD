@@ -32,7 +32,9 @@ DOCS = {
                             "regulator, decoupling, USB, ESC and RX connectors) matching component flight_controller",
                   "result": "also a TechDraw page '<title> page' (A3/A2/A1, fitted, title block) in page",
                   "example": "schematic preset=flight_controller"},
-    "drawing_set": {"sheets": "any of plan, elevations, section, electrical, plumbing (default all)",
+    "drawing_set": {"sheets": "any of plan, elevations, section, electrical, plumbing, ceiling (default all); ceiling alone works on the 2D floor plan before walls exist",
+                    "ceilings": "Living:beams,Entry:tray,... (or JSON) - flat|tray|beams|none per room: sets each room's ceiling style (the same styles finish builds in 3D)",
+                    "ceiling_height": "slab underside for rooms without walls yet, e.g. 3.2m (default 2.7 m)",
                     "cut_height": "plan cut above the floor, default 1.2 m",
                     "result": "white sheets beside the model with title blocks: plan (cut walls, door swings, windows, "
                               "furniture, room tags, dimensions, north), elevations, section A-A, electrical "
