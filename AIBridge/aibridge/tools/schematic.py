@@ -240,6 +240,10 @@ def draw(d, parts, nets, title, origin, name):
         for k, q in pos.items():
             pinpos["%s.%s" % (ref, k)] = at + _rot(q, rot)
             pinctr["%s.%s" % (ref, k)] = at
+        for k, alias in (("+", "1"), ("-", "2")):   # KiCad numbering for polarised parts: pin 1 is +
+            if k in pos and alias not in pos:
+                pinpos["%s.%s" % (ref, alias)] = pinpos["%s.%s" % (ref, k)]
+                pinctr["%s.%s" % (ref, alias)] = at
         for q in pos.values():
             bb.add(at + _rot(q, rot))
         bb.add(top + Vector(0, TXT * 3, 0))
@@ -249,7 +253,11 @@ def draw(d, parts, nets, title, origin, name):
         pts, ctrs = [], []
         for pin in pins:
             if pin not in pinpos:
-                raise ToolFailed("net %s names unknown pin %s" % (nm, pin), "pins look like R1.1, U1.PA5 or U1.12")
+                ref = pin.split(".")[0]
+                have = sorted(k.split(".", 1)[1] for k in pinpos if k.split(".")[0] == ref)
+                raise ToolFailed("net %s names unknown pin %s" % (nm, pin),
+                                 ("%s has pins: %s" % (ref, ", ".join(have[:40]))) if have else
+                                 "no part %s; pins look like R1.1, U1.PA5 or U1.12" % ref)
             pts.append(pinpos[pin])
             ctrs.append(pinctr[pin])
         is_power = nm.upper() in POWER or nm.upper().startswith(("GND", "V"))

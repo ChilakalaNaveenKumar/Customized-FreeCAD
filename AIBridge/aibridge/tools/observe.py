@@ -327,7 +327,10 @@ def state(detail="summary", ref=None):
 # ---------------------------------------------------------------- look
 def _parse_size(size):
     try:
-        w, h = str(size).lower().split("x")
+        t = str(size).lower().replace(" ", "")
+        if t.isdigit():   # one number is the width; keep the usual 3:2 picture
+            return int(t), int(t) * 2 // 3
+        w, h = t.split("x")
         return int(w), int(h)
     except Exception:
         raise ValueError("size must look like '800x500'")

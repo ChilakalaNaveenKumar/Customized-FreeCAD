@@ -95,4 +95,17 @@ check(papers and all(p.Placement.Base.z <= -20 for p in papers), "sheet paper we
     round(p.Placement.Base.z) for p in papers])
 check(cuts and lines and min(l.Shape.BoundBox.ZMin for l in lines) > max(c.Shape.BoundBox.ZMax for c in cuts),
       "door lines sit above the filled wall cuts")
+
+# polarised parts take KiCad numbers (1 = +), and a wrong pin names the part's real pins
+parts = json.dumps([{"ref": "C1", "type": "capacitor_polar", "value": "470uF", "at": "0,0"},
+                    {"ref": "R1", "type": "resistor", "value": "10k", "at": "30,0"}])
+r = rpc("schematic", parts=parts, nets=json.dumps([["VBAT", ["C1.1", "R1.1"]], ["GND", ["C1.2", "R1.2"]]]),
+        title="Polar", name="Polar")
+check(r["ok"], "C1.1 / C1.2 accepted on a polarised capacitor: %s" % S(r))
+r = rpc("schematic", parts=parts, nets=json.dumps([["X", ["C1.3", "R1.1"]]]), title="Polar2", name="Polar2")
+check(not r["ok"] and "C1 has pins" in (r.get("hint") or "") and "+" in (r.get("hint") or ""),
+      "unknown pin lists the part's pins: %s" % S(r))
+from aibridge.tools import observe
+check(observe._parse_size("1800") == (1800, 1200) and observe._parse_size("800x500") == (800, 500),
+      "look size takes one number (3:2) or WxH")
 print("ALL OK" if not bad else "FAILS: %s" % bad)
