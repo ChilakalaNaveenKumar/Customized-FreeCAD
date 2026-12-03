@@ -43,6 +43,8 @@ def _group(d, create=True):
 
 def _style(o, size):
     """Readable annotation: the doc's annotation style when it has one, else text sized to the plan."""
+    from .sheetpage import remember
+    remember(o, size=size, just="Center" if Draft.getType(o) == "Text" else None)   # remembered for TechDraw pages
     vo = getattr(o, "ViewObject", None)
     if vo is None:
         return

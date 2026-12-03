@@ -12,6 +12,7 @@ from FreeCAD import Vector
 from .. import units
 from ..registry import ToolFailed, doc as _doc, obj as _obj, tool
 from . import finish
+from .sheetpage import paint, pages_for
 from .interior import _Kit, make_assembly, world, _dims
 
 fl = units.fmt_len
@@ -729,13 +730,25 @@ def parts_sheet(kinds=None, refs=None, origin=None, gap=None):
         txt = max(0.6, min(biggest / 18.0, 6.0))
         head = Draft.make_text([title + " - %d different parts" % len(items)], Vector(ox, y + txt * 2, 0))
         _style(head, txt * 1.6)
+        paint(head, just="Left")
         sheet.addObject(head)
         x, row_h = ox, 0.0
-        row_w = max(biggest * 4, 160.0)
+
+        def lines(nm, sh, qty, m, spec):
+            b = sh.BoundBox
+            return ["%s%s" % (nm, ("  x%d" % qty) if qty > 1 else ""),
+                    "%s x %s x %s" % (fl(b.XLength), fl(b.YLength), fl(b.ZLength)), spec or m]
+
+        def cell_w(it):   # a part's column is as wide as its outline or its label, whichever is wider
+            return max(it[1].BoundBox.XLength, 1.0, max(len(t) for t in lines(it[0], it[1], it[2], it[3], it[5]))
+                       * txt * 0.62)
+        area = sum((cell_w(it) + g) * (max(it[1].BoundBox.YLength, 1.0) + g + txt * 4) for it in items)
+        row_w = max(biggest * 4, 160.0, math.sqrt(area * 1.5))   # rows about 1.5 x as wide as the block is tall
         for nm, sh, qty, m, hw, spec in items:
             bb = sh.BoundBox
             w, h = max(bb.XLength, 1.0), max(bb.YLength, 1.0)
-            if x + w > ox + row_w and x > ox:
+            cw = cell_w((nm, sh, qty, m, hw, spec))
+            if x + cw > ox + row_w and x > ox:
                 x = ox
                 y -= row_h + g + txt * 4
                 row_h = 0.0
@@ -745,21 +758,21 @@ def parts_sheet(kinds=None, refs=None, origin=None, gap=None):
             o = d.addObject("Part::Feature", "SheetPart")
             o.Shape = comp
             o.Label = "%s%s (sheet)" % (nm, (" x%d" % qty) if qty > 1 else "")
-            if getattr(o, "ViewObject", None) is not None:
-                o.ViewObject.LineColor = (0.75, 0.45, 0.1) if hw else (0.15, 0.45, 0.8)
-                o.ViewObject.LineWidth = 1.2
+            paint(o, line=(0.75, 0.45, 0.1) if hw else (0.15, 0.45, 0.8), width=1.2)
             sheet.addObject(o)
-            lab = Draft.make_text(["%s%s" % (nm, ("  x%d" % qty) if qty > 1 else ""),
-                                   "%s x %s x %s" % (fl(bb.XLength), fl(bb.YLength), fl(bb.ZLength)), spec or m],
-                                  Vector(x, y - h - txt * 1.4, 0))
+            lab = Draft.make_text(lines(nm, sh, qty, m, spec), Vector(x, y - h - txt * 1.4, 0))
             _style(lab, txt)
+            paint(lab, just="Left")
             sheet.addObject(lab)
             made += 1
-            x += max(w, txt * 12) + g
+            x += cw + g
             row_h = max(row_h, h)
         y -= row_h + g * 2 + txt * 8
-    return {"summary": "Parts sheet: %d groups, %d distinct parts laid out from (%s, %s)" % (len(groups), made, fl(ox),
-                                                                                            fl(oy)), "parts": made}
+    d.recompute()
+    pages = pages_for(d, [(sheet, sheet.Label)], "Parts sheet")
+    return {"summary": "Parts sheet: %d groups, %d distinct parts laid out from (%s, %s)%s" % (
+        len(groups), made, fl(ox), fl(oy), "; TechDraw page: " + pages[0] if pages else ""), "parts": made,
+        "page": pages[0] if pages else None}
 
 
 @tool("block_diagram", "Wiring/block diagram: nodes='[\"Battery 4S\",\"ESC\",...]' (or [{\"name\":..,\"at\":\"x,y\"}]), "
@@ -787,7 +800,7 @@ def block_diagram(nodes, links="[]", origin="0,0", size=None, name=None):
         r = Draft.make_rectangle(box_w, box_h, FreeCAD.Placement(Vector(p.x, p.y, 0), FreeCAD.Rotation()), face=False)
         r.Label = "Block " + nm
         grp.addObject(r)
-        t = Draft.make_text([nm], Vector(p.x + box_w * 0.06, p.y + box_h * 0.42, 0))
+        t = Draft.make_text([nm], Vector(p.x + box_w * 0.5, p.y + box_h * 0.42, 0))   # centred (see _style)
         _style(t, txt)
         grp.addObject(t)
     for lk in ls:
@@ -803,13 +816,7 @@ def block_diagram(nodes, links="[]", origin="0,0", size=None, name=None):
         sb = pb - Vector(math.copysign(box_w / 2, v.x) if abs(v.x) > abs(v.y) else 0,
                          0 if abs(v.x) > abs(v.y) else math.copysign(box_h / 2, v.y), 0)
         w = Draft.make_wire([sa, sb])
-        vo = getattr(w, "ViewObject", None)
-        if vo is not None:
-            if "EndArrow" in vo.PropertiesList:
-                vo.EndArrow = True
-                vo.ArrowSize = txt * 0.8
-            vo.LineColor = (0.8, 0.25, 0.2)
-            vo.LineWidth = 2.0
+        paint(w, line=(0.8, 0.25, 0.2), width=2.0, arrow=txt * 0.8)
         w.Label = "Link %s -> %s" % (a, b)
         grp.addObject(w)
         if len(lk) > 2 and lk[2]:
@@ -817,4 +824,7 @@ def block_diagram(nodes, links="[]", origin="0,0", size=None, name=None):
             t = Draft.make_text([str(lk[2])], Vector(m.x + txt * 0.4, m.y + txt * 0.4, 0))
             _style(t, txt * 0.8)
             grp.addObject(t)
-    return {"id": grp.Label, "summary": "Diagram: %d blocks, %d links" % (len(ns), len(ls))}
+    d.recompute()
+    pages = pages_for(d, [(grp, grp.Label)], "Block diagram", true_scale=False)
+    return {"id": grp.Label, "summary": "Diagram: %d blocks, %d links%s" % (
+        len(ns), len(ls), "; TechDraw page: " + pages[0] if pages else ""), "page": pages[0] if pages else None}

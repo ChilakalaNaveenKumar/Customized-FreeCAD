@@ -11,9 +11,11 @@ from FreeCAD import Vector
 from .. import units
 from ..registry import ToolFailed, doc as _doc, tool
 from . import finish
+from .sheetpage import paint, pages_for
 
 G = 2.54          # schematic grid (0.1 inch), mm
 TXT = 1.6         # text height, mm
+LIFT = Vector(0, 0, 0.1)   # annotations sit a little above the lines
 POWER = ("GND", "AGND", "VBAT", "VCC", "5V", "3V3", "3.3V", "12V", "VIN", "VDD")
 
 
@@ -157,30 +159,26 @@ class _Sheet:
         self.Draft, self.d, self.grp, self.o = Draft, d, grp, origin
         self.n = 0
 
-    def poly(self, pts, color=(0.1, 0.1, 0.1), width=1.6):
+    def poly(self, pts, color=(0.1, 0.1, 0.1), width=1.6, label="sch line"):
         if len(pts) < 2:
             return
         w = self.Draft.make_wire([p + self.o for p in pts], closed=False, face=False)
-        vo = getattr(w, "ViewObject", None)
-        if vo is not None:
-            vo.LineColor = color
-            vo.LineWidth = width
-        w.Label = "sch line"
+        paint(w, line=color, width=width)
+        w.Label = label
         self.grp.addObject(w)
         self.n += 1
 
-    def text(self, s, p, size=TXT, color=(0.1, 0.1, 0.1)):
+    def text(self, s, p, size=TXT, color=(0.1, 0.1, 0.1), label="sch text "):
         from .plan import _style
-        t = self.Draft.make_text([s], p + self.o)
+        t = self.Draft.make_text([s], p + self.o + LIFT * 2)    # text above the lines in the 3D view
         _style(t, size)
-        vo = getattr(t, "ViewObject", None)
-        if vo is not None and "TextColor" in vo.PropertiesList:
-            vo.TextColor = color
-        t.Label = "sch text " + s
+        paint(t, text=color, just="Left")       # positions here are left ends of the text
+        t.Label = label + s
         self.grp.addObject(t)
 
     def dot(self, p):
-        c = self.Draft.make_circle(0.45, FreeCAD.Placement(p + self.o, FreeCAD.Rotation()), face=True)
+        c = self.Draft.make_circle(0.45, FreeCAD.Placement(p + self.o + LIFT, FreeCAD.Rotation()), face=True)
+        paint(c, line=(0.1, 0.35, 0.75), fill=(0.1, 0.35, 0.75))
         c.Label = "sch junction"
         self.grp.addObject(c)
 
@@ -190,23 +188,32 @@ def _rot(v, deg):
     return Vector(v.x * math.cos(a) - v.y * math.sin(a), v.x * math.sin(a) + v.y * math.cos(a), 0)
 
 
-def _ground(sh, p):
-    sh.poly([p, p + Vector(0, -G, 0)])
+def _ground(sh, p, s=-1):
+    """Ground symbol below the pin (s=-1), or above it (s=1) for a pin on top of its part."""
+    sh.poly([p, p + Vector(0, s * G, 0)])
     for i, w in enumerate((1.2, 0.8, 0.4)):
-        y = -G - i * 0.45
+        y = s * (G + i * 0.45)
         sh.poly([p + Vector(-w * G * 0.6, y, 0), p + Vector(w * G * 0.6, y, 0)])
 
 
-def _power(sh, p, name):
-    sh.poly([p, p + Vector(0, G, 0)])
-    sh.poly([p + Vector(-0.8 * G, G, 0), p + Vector(0.8 * G, G, 0)])
-    sh.text(name, p + Vector(-len(name) * TXT * 0.3, G + 0.5, 0), TXT, (0.75, 0.15, 0.1))
+def _power(sh, p, name, s=1):
+    """Supply bar and name above the pin (s=1), or below it (s=-1) for a pin under its part."""
+    sh.poly([p, p + Vector(0, s * G, 0)])
+    sh.poly([p + Vector(-0.8 * G, s * G, 0), p + Vector(0.8 * G, s * G, 0)])
+    sh.text(name, p + Vector(-len(name) * TXT * 0.3, s * (G + 0.5) - (TXT if s < 0 else 0), 0), TXT,
+            (0.75, 0.15, 0.1))
+
+
+def _away(q, c):
+    """Which way a pin points out of its part: (+-1 horizontally, +-1 vertically, pin is on top/bottom)."""
+    vertical = abs(q.x - c.x) < 0.5 * G and abs(q.y - c.y) > 0.5 * G
+    return (1 if q.x >= c.x else -1), (1 if q.y >= c.y else -1), vertical
 
 
 def draw(d, parts, nets, title, origin, name):
     grp = finish.group(d, name)
     sh = _Sheet(d, grp, origin)
-    pinpos = {}
+    pinpos, pinctr = {}, {}
     bb = FreeCAD.BoundBox()
     for i, p in enumerate(parts):
         ref = p["ref"]
@@ -232,52 +239,59 @@ def draw(d, parts, nets, title, origin, name):
             sh.text(str(p["value"]), top, TXT * 0.9, (0.25, 0.25, 0.25))
         for k, q in pos.items():
             pinpos["%s.%s" % (ref, k)] = at + _rot(q, rot)
+            pinctr["%s.%s" % (ref, k)] = at
         for q in pos.values():
             bb.add(at + _rot(q, rot))
         bb.add(top + Vector(0, TXT * 3, 0))
     wires = labels_n = 0
     for net in nets:
         nm, pins = net[0], net[1]
-        pts = []
+        pts, ctrs = [], []
         for pin in pins:
             if pin not in pinpos:
                 raise ToolFailed("net %s names unknown pin %s" % (nm, pin), "pins look like R1.1, U1.PA5 or U1.12")
             pts.append(pinpos[pin])
+            ctrs.append(pinctr[pin])
         is_power = nm.upper() in POWER or nm.upper().startswith(("GND", "V"))
         if is_power:
-            for q in pts:
+            for q, c in zip(pts, ctrs):
+                _sx, sy, vert = _away(q, c)
                 if nm.upper().startswith("GND") or nm.upper() == "AGND":
-                    _ground(sh, q)
+                    _ground(sh, q, sy if vert else -1)
                 else:
-                    _power(sh, q, nm)
+                    _power(sh, q, nm, sy if vert else 1)
             labels_n += len(pts)
         elif len(pts) == 2:
             a, b = pts
             sh.poly([a, Vector(b.x, a.y, 0), b], (0.1, 0.35, 0.75))
             wires += 1
         else:
-            for q in pts:          # a named net: short stub and its name at every pin, like a real schematic
-                sh.poly([q, q + Vector(G, 0, 0)], (0.1, 0.35, 0.75))
-                sh.text(nm, q + Vector(G * 1.2, -TXT * 0.4, 0), TXT * 0.85, (0.1, 0.35, 0.75))
+            for q, c in zip(pts, ctrs):   # a named net: short stub and its name at every pin, pointing out of the part
+                sx, _sy, _v = _away(q, c)
+                sh.poly([q, q + Vector(sx * G, 0, 0)], (0.1, 0.35, 0.75))
+                w = len(nm) * TXT * 0.85 * 0.6
+                sh.text(nm, q + Vector(G * 1.2 if sx > 0 else -G * 1.2 - w, -TXT * 0.4, 0), TXT * 0.85,
+                        (0.1, 0.35, 0.75))
             labels_n += len(pts)
     if bb.isValid():
         m = 10.0
         x0, y0, x1, y1 = bb.XMin - m, bb.YMin - m - 12, bb.XMax + m, bb.YMax + m
         sh.poly([Vector(x0, y0, 0), Vector(x1, y0, 0), Vector(x1, y1, 0), Vector(x0, y1, 0), Vector(x0, y0, 0)],
-                (0.3, 0.3, 0.3), 2.0)
-        sh.poly([Vector(x1 - 90, y0, 0), Vector(x1 - 90, y0 + 12, 0), Vector(x1, y0 + 12, 0)], (0.3, 0.3, 0.3))
-        paper = sh.Draft.make_rectangle(x1 - x0, y1 - y0, FreeCAD.Placement(Vector(x0, y0, -0.2) + sh.o,
+                (0.3, 0.3, 0.3), 2.0, "sch frame")
+        sh.poly([Vector(x1 - 90, y0, 0), Vector(x1 - 90, y0 + 12, 0), Vector(x1, y0 + 12, 0)], (0.3, 0.3, 0.3),
+                label="sch frame title block")
+        # white sheet well below the lines (no z-fighting), the gap growing with the sheet
+        drop = max(20.0, max(x1 - x0, y1 - y0) * 0.005)
+        paper = sh.Draft.make_rectangle(x1 - x0, y1 - y0, FreeCAD.Placement(Vector(x0, y0, -drop) + sh.o,
                                                                              FreeCAD.Rotation()), face=True)
         paper.Label = "sch paper"
+        paint(paper, line=(0.3, 0.3, 0.3), fill=(1.0, 1.0, 1.0))
         vo = getattr(paper, "ViewObject", None)
-        if vo is not None:  # white sheet: the drawing reads the same on a dark or light background
-            vo.ShapeColor = (1.0, 1.0, 1.0)
-            vo.LineColor = (0.3, 0.3, 0.3)
-            if "Lighting" in vo.PropertiesList:
-                vo.Lighting = "Two side"
+        if vo is not None and "Lighting" in vo.PropertiesList:
+            vo.Lighting = "Two side"
         grp.addObject(paper)
-        sh.text(title, Vector(x1 - 88, y0 + 6, 0), TXT * 1.4)
-        sh.text("%d parts, %d nets" % (len(parts), len(nets)), Vector(x1 - 88, y0 + 2, 0), TXT)
+        sh.text(title, Vector(x1 - 88, y0 + 6, 0), TXT * 1.4, label="sch title ")
+        sh.text("%d parts, %d nets" % (len(parts), len(nets)), Vector(x1 - 88, y0 + 2, 0), TXT, label="sch title ")
     return grp, wires, labels_n
 
 
@@ -358,6 +372,10 @@ def schematic(parts=None, nets=None, preset=None, title=None, origin=None, name=
         ns = json.loads(nets) if isinstance(nets, str) and nets else (nets or [])
     o = units.point(origin) if origin else Vector(0, 0, 0)
     grp, wires, labs = draw(d, ps, ns, title or "Schematic", o, name or (title or "Schematic"))
+    d.recompute()
+    pages = pages_for(d, [(grp, title or "Schematic")], "Circuit schematic", true_scale=False)
     return {"id": grp.Label, "summary": "Schematic '%s': %d parts, %d nets (%d drawn wires, %d ground/power/net "
-                                        "labels)" % (title or "Schematic", len(ps), len(ns), wires, labs),
+                                        "labels)%s" % (title or "Schematic", len(ps), len(ns), wires, labs,
+                                                       "; TechDraw page: " + pages[0] if pages else ""),
+            "page": pages[0] if pages else None,
             "symbols": sorted(list(SYMBOLS) + ["ic", "connector"])}

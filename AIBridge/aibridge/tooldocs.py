@@ -25,13 +25,29 @@ DOCS = {
                           "ground/power symbols, two-pin nets a wire, others a net label at each pin",
                   "preset": "flight_controller: the drone board's full circuit (STM32F405, IMU, baro, crystal, "
                             "regulator, decoupling, USB, ESC and RX connectors) matching component flight_controller",
+                  "result": "also a TechDraw page '<title> page' (A3/A2/A1, fitted, title block) in page",
                   "example": "schematic preset=flight_controller"},
     "drawing_set": {"sheets": "any of plan, elevations, section, electrical, plumbing (default all)",
                     "cut_height": "plan cut above the floor, default 1.2 m",
                     "result": "white sheets beside the model with title blocks: plan (cut walls, door swings, windows, "
                               "furniture, room tags, dimensions, north), elevations, section A-A, electrical "
                               "(lights, switches, sockets, circuits, legend), plumbing (fixtures, cold/hot, drains)",
+                    "pages": "each sheet also goes on its own TechDraw page ('Floor plan page', ...): ISO A3/A2/A1 "
+                             "paper, a standard scale (1:50, 1:100...) and a filled-in title block; returned in pages",
                     "example": "drawing_set sheets=plan,electrical"},
+    "sheet_page": {"refs": "label of the sheet group (Draft wires/circles/rectangles, texts, linear dimensions, "
+                           "Part edge outlines, filled faces); a group of sheet groups (Drawings) gives one page each",
+                   "title": "title-block title and page label '<title> page' (default: the group label); "
+                            "running it again replaces that page",
+                   "true_scale": "true (default): a standard scale such as 1:50 or 2:1; false: fit the paper (NTS), "
+                                 "for schematics and diagrams",
+                   "svg": "also write the whole page (paper, title block, drawing) to this .svg path",
+                   "doc_type": "title-block document type, default Drawing",
+                   "skipped": "objects labelled *paper*, 'title block*', 'sch frame*'/'sch title*', white filled "
+                              "faces and solids (the page has its own paper and title block)",
+                   "result": "pages: page labels (paper size and scale in the summary); schematic, drawing_set, "
+                             "parts_sheet and block_diagram make their pages themselves",
+                   "example": "sheet_page refs='Bracket sheet' title='Bracket - top view' svg=/tmp/bracket.svg"},
     "component": {"kind": "frame, motor, propeller, flight_controller, esc, battery, receiver, capacitor, strap, screw",
                   "at": "'x,y,z' (mm)", "rotation": "degrees about z", "flip": "1 = upside down",
                   "frame result": "motor_mounts (x,y,z per arm), stack_base_z, top_z for placing the rest",
