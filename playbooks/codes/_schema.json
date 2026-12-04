@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Per-locale building rules (advisory data for bylaw_check and the residential playbooks)",
+  "type": "object",
+  "required": ["locale", "jurisdiction", "code_sets", "last_checked", "disclaimer", "rules"],
+  "properties": {
+    "locale": {"type": "string", "description": "file stem, e.g. india_nbc2016"},
+    "jurisdiction": {"type": "string"},
+    "units": {"enum": ["metric", "imperial", "both"]},
+    "code_sets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "edition", "status"],
+        "properties": {
+          "id": {"type": "string"},
+          "title": {"type": "string"},
+          "edition": {"type": "string"},
+          "publisher": {"type": "string"},
+          "url": {"type": "string"},
+          "status": {"type": "string", "description": "in force / superseded by X / adoption varies by city"},
+          "access": {"enum": ["free", "paid", "free_read_only", "partial"]}
+        }
+      }
+    },
+    "last_checked": {"type": "string", "format": "date"},
+    "disclaimer": {"type": "string"},
+    "local_override_note": {"type": "string", "description": "who sets the binding numbers (city, council, authority)"},
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "topic", "op", "value", "unit", "applies_to", "source", "confidence"],
+        "properties": {
+          "id": {"type": "string", "description": "<LOCALE>-<TOPIC>-<n>, stable"},
+          "topic": {"enum": [
+            "room_min_area", "room_min_width", "unit_min_area", "storage_min_area",
+            "ceiling_height", "stair_riser", "stair_tread", "stair_width", "stair_headroom", "stair_pitch",
+            "stair_2r_plus_g", "stair_risers_per_flight", "handrail_height", "guard_height", "guard_opening",
+            "door_width", "door_height", "window_area_ratio", "ventilation_ratio", "egress_window",
+            "setback", "far_fsi", "ground_coverage", "building_height", "parking_bay", "parking_count",
+            "ramp_slope", "corridor_width", "accessibility", "protected_element", "other"]},
+          "op": {"enum": [">=", "<=", "=", "range", "info"]},
+          "value": {"description": "number, or [min, max] when op is range, or text when op is info"},
+          "unit": {"type": "string", "description": "m, mm, m2, ft, in, sqft, ratio, deg, count, %"},
+          "applies_to": {"type": "string"},
+          "conditions": {"type": "string"},
+          "source": {
+            "type": "object",
+            "required": ["title", "url"],
+            "properties": {
+              "title": {"type": "string"},
+              "edition": {"type": "string"},
+              "clause": {"type": "string"},
+              "url": {"type": "string"}
+            }
+          },
+          "confidence": {"enum": ["verified_primary", "secondary", "unverified"],
+            "description": "verified_primary = number read in the official text this session; secondary = official handout, consultancy or textbook summary; unverified = no source read, keep only as a prompt to ask"},
+          "evidence": {"type": "string", "description": "what was read, where, and when"},
+          "notes": {"type": "string"}
+        }
+      }
+    }
+  }
+}

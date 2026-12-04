@@ -1,0 +1,517 @@
+{
+  "locale": "us_irc2021",
+  "jurisdiction": "United States - one- and two-family dwellings and townhouses under the 2021 International Residential Code (model code; binding only where a state/city adopts it, usually with amendments)",
+  "units": "imperial",
+  "code_sets": [
+    {
+      "id": "IRC2021",
+      "title": "International Residential Code for One- and Two-Family Dwellings",
+      "edition": "2021",
+      "publisher": "International Code Council (ICC)",
+      "url": "https://codes.iccsafe.org/content/IRC2021P2",
+      "status": "in force where adopted; adoption and amendments vary by state and city; superseded as model code by IRC 2024 (chapter 3 renumbered)",
+      "access": "free_read_only"
+    },
+    {
+      "id": "WA-51-51",
+      "title": "Washington State Building Code, Chapter 51-51 WAC (2021 IRC with state amendments, insert pages)",
+      "edition": "First Edition, effective 2024-03-15",
+      "publisher": "Washington State Building Code Council",
+      "url": "https://sbcc.wa.gov/sites/default/files/2024-03/2021IRC_InsertPagesSecondPrinting_02292024_0.pdf",
+      "status": "in force in Washington",
+      "access": "free"
+    },
+    {
+      "id": "PA-UCC-IRC2021",
+      "title": "2021 IRC Chapter 3 as amended for Pennsylvania (published by Ross Township, PA)",
+      "edition": "2021 IRC, PA amendments",
+      "publisher": "Ross Township, PA",
+      "url": "https://www.ross.pa.us/DocumentCenter/View/2246/2021-IRC-PA-Amendments",
+      "status": "in force in Pennsylvania (UCC)",
+      "access": "free"
+    },
+    {
+      "id": "CA-GOV-ADU",
+      "title": "California Government Code sections 66314-66323 (accessory dwelling units)",
+      "edition": "as updated 2026-01-01",
+      "publisher": "State of California",
+      "url": "https://california.public.law/statutes/ca_gov't_code_section_66314",
+      "status": "in force statewide in California; overrides stricter local ADU standards",
+      "access": "free"
+    }
+  ],
+  "last_checked": "2026-12-04",
+  "disclaimer": "Advisory data only. The IRC is a model code: each state/city adopts it with amendments, and some still use 2018 or have moved to 2024. The ICC read-only text could not be fetched in this session (HTTP 403), so most numbers come from state-adopted copies or official city/ICC training handouts; check the confidence field. Always confirm with the local building department before design or permit.",
+  "local_override_note": "The local building department (city or county) enforces the adopted IRC edition plus state/local amendments. Setbacks, FAR, lot coverage, height and parking are NOT in the IRC: they come from the city/county zoning ordinance (and, for ADUs in California, from state law that caps local rules).",
+  "rules": [
+    {
+      "id": "US_IRC2021-ROOM_MIN_AREA-1",
+      "topic": "room_min_area",
+      "op": ">=",
+      "value": 70,
+      "unit": "sqft",
+      "applies_to": "habitable rooms except kitchens",
+      "conditions": "Portions of a room under 5 ft ceiling height (sloped ceilings) or under 7 ft horizontal dimension do not count toward the area.",
+      "source": {
+        "title": "Anne Arundel County (MD) Finished Basement Code Requirements handout, dated 06-23-2024 for IRC 2021",
+        "edition": "IRC 2021",
+        "clause": "R304.1",
+        "url": "https://www.aacounty.org/sites/default/files/2023-08/FinishBasementCodeRequirements.pdf"
+      },
+      "confidence": "secondary",
+      "evidence": "Read 2026-12-04: county handout table 'Habitable Rooms Min. Area 70 sf, Section R304.1 & R304.2'. ICC text not reachable (403).",
+      "notes": "70 sq ft = 6.5 m2. No separate 120 sq ft room rule since IRC 2015. In IRC 2024 this section moved to R312."
+    },
+    {
+      "id": "US_IRC2021-ROOM_MIN_WIDTH-1",
+      "topic": "room_min_width",
+      "op": ">=",
+      "value": 7,
+      "unit": "ft",
+      "applies_to": "habitable rooms except kitchens",
+      "conditions": "not less than 7 ft in any horizontal dimension",
+      "source": {
+        "title": "Anne Arundel County (MD) Finished Basement Code Requirements handout (IRC 2021)",
+        "edition": "IRC 2021",
+        "clause": "R304.2",
+        "url": "https://www.aacounty.org/sites/default/files/2023-08/FinishBasementCodeRequirements.pdf"
+      },
+      "confidence": "secondary",
+      "evidence": "Read 2026-12-04: 'Min. Horizontal Dimension 7'' under R304.1 & R304.2.",
+      "notes": "7 ft = 2134 mm. IRC 2024: R312.2."
+    },
+    {
+      "id": "US_IRC2021-CEILING_HEIGHT-1",
+      "topic": "ceiling_height",
+      "op": ">=",
+      "value": 7,
+      "unit": "ft",
+      "applies_to": "habitable space, hallways, and portions of basements containing these spaces",
+      "conditions": "Sloped ceilings: required floor area must have >= 5 ft and at least 50% of required area >= 7 ft. Basement beams/girders/ducts may project to 6 ft 4 in.",
+      "source": {
+        "title": "2021 IRC Chapter 3 (Amended) as adopted in Pennsylvania",
+        "edition": "IRC 2021 (PA UCC)",
+        "clause": "R305.1",
+        "url": "https://www.ross.pa.us/DocumentCenter/View/2246/2021-IRC-PA-Amendments"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read 2026-12-04 in PA-adopted R305.1 text: habitable space, hallways and basement portions 'not less than 7 feet'. Same figure in City of Boise handout #434 (Jan 2022).",
+      "notes": "7 ft = 2134 mm. PA adds a 4th exception (beams); main requirement matches model IRC per Boise handout. IRC 2024: R313.1."
+    },
+    {
+      "id": "US_IRC2021-CEILING_HEIGHT-2",
+      "topic": "ceiling_height",
+      "op": ">=",
+      "value": 80,
+      "unit": "in",
+      "applies_to": "bathrooms, toilet rooms, laundry rooms; shower/tub with showerhead over a 30x30 in area",
+      "conditions": "6 ft 8 in",
+      "source": {
+        "title": "2021 IRC Chapter 3 (Amended) as adopted in Pennsylvania",
+        "edition": "IRC 2021 (PA UCC)",
+        "clause": "R305.1 and Exception 2",
+        "url": "https://www.ross.pa.us/DocumentCenter/View/2246/2021-IRC-PA-Amendments"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read 2026-12-04: 'Bathrooms, toilet rooms and laundry rooms shall have a ceiling height of not less than 6 feet 8 inches.'",
+      "notes": "80 in = 6 ft 8 in = 2032 mm. Basements without habitable space: 6 ft 8 in (R305.1.1, per Boise handout #434)."
+    },
+    {
+      "id": "US_IRC2021-STAIR_RISER-1",
+      "topic": "stair_riser",
+      "op": "<=",
+      "value": 7.75,
+      "unit": "in",
+      "applies_to": "interior and exterior stairways in dwellings (not spiral)",
+      "conditions": "Measured between leading edges of adjacent treads; max variation within a flight 3/8 in. Open risers: openings more than 30 in above floor/grade must not pass a 4 in sphere.",
+      "source": {
+        "title": "City of Boise IRC Code Handout #437 Stair Treads & Risers (02/2022)",
+        "edition": "IRC 2018/2021 text",
+        "clause": "R311.7.5.1",
+        "url": "https://www.cityofboise.org/media/14405/437-treads-risers_march-2022.pdf"
+      },
+      "confidence": "secondary",
+      "evidence": "Read 2026-12-04: handout quotes R311.7.5.1 'not more than 7 3/4 inches (196 mm)'. ICC 2021 IRC Essentials slides (iccsafe.org) also list 'Riser <= 7 3/4 in'.",
+      "notes": "7.75 in = 196 mm. Some states amend (e.g. Philadelphia / Connecticut use 8 1/4 in). IRC 2024: R318.7.5.1."
+    },
+    {
+      "id": "US_IRC2021-STAIR_TREAD-1",
+      "topic": "stair_tread",
+      "op": ">=",
+      "value": 10,
+      "unit": "in",
+      "applies_to": "stair treads (winders: 10 in at walkline, >= 6 in at any point)",
+      "conditions": "Nosing 3/4 to 1 1/4 in required unless tread >= 11 in; max variation 3/8 in.",
+      "source": {
+        "title": "City of Boise IRC Code Handout #437 Stair Treads & Risers (02/2022)",
+        "edition": "IRC 2018/2021 text",
+        "clause": "R311.7.5.2",
+        "url": "https://www.cityofboise.org/media/14405/437-treads-risers_march-2022.pdf"
+      },
+      "confidence": "secondary",
+      "evidence": "Read 2026-12-04: 'The tread depth shall be not less than 10 inches (254 mm)'.",
+      "notes": "10 in = 254 mm."
+    },
+    {
+      "id": "US_IRC2021-STAIR_WIDTH-1",
+      "topic": "stair_width",
+      "op": ">=",
+      "value": 36,
+      "unit": "in",
+      "applies_to": "stairways",
+      "conditions": "Clear width above handrail height and below required headroom; handrails may project max 4 1/2 in each side.",
+      "source": {
+        "title": "ICC 2021 IRC Essentials training slides (Education, 2024)",
+        "edition": "IRC 2021",
+        "clause": "R311.7.1",
+        "url": "https://www.iccsafe.org/wp-content/uploads/Session-3-and-60-2021-IRC-Essentials.pdf"
+      },
+      "confidence": "secondary",
+      "evidence": "Read 2026-12-04: slide 'Stairway Width - 36 in min clear width ... 4 1/2 in max handrail projection either side, R311.7.1'. Also AA County handout 'Stairways Min. Clear Width 36\"'.",
+      "notes": "36 in = 914 mm. Spiral stairs: 26 in (not verified this session)."
+    },
+    {
+      "id": "US_IRC2021-STAIR_HEADROOM-1",
+      "topic": "stair_headroom",
+      "op": ">=",
+      "value": 80,
+      "unit": "in",
+      "applies_to": "stairways",
+      "conditions": "6 ft 8 in measured vertically from the sloped plane of tread nosings (or landing floor).",
+      "source": {
+        "title": "ICC 2021 IRC Essentials training slides",
+        "edition": "IRC 2021",
+        "clause": "R311.7.2",
+        "url": "https://www.iccsafe.org/wp-content/uploads/Session-3-and-60-2021-IRC-Essentials.pdf"
+      },
+      "confidence": "secondary",
+      "evidence": "Read 2026-12-04: slide 'Stairway Headroom - Minimum headroom 6'-8\" above plane of tread nosings, R311.7.2'.",
+      "notes": "80 in = 2032 mm."
+    },
+    {
+      "id": "US_IRC2021-HANDRAIL_HEIGHT-1",
+      "topic": "handrail_height",
+      "op": "range",
+      "value": [
+        34,
+        38
+      ],
+      "unit": "in",
+      "applies_to": "stair handrails, required on at least one side of flights with 4 or more risers",
+      "conditions": "Measured vertically from the sloped plane adjoining tread nosings. Wall clearance >= 1 1/2 in.",
+      "source": {
+        "title": "City of Boise IRC Code Handout #436 Handrails (5/2012; older edition)",
+        "edition": "IRC (2012-era handout)",
+        "clause": "R311.7.8",
+        "url": "https://www.cdaid.org/media/005ncavf/stairs-and-handrails-2021.pdf"
+      },
+      "confidence": "secondary",
+      "evidence": "Read 2026-12-04: handout 'not less than 34 inches (864 mm) and not more than 38 inches (965 mm)'. The WA-adopted 2021 R312.1.2 exception 2 uses the same 34-38 in for a guard top serving as handrail.",
+      "notes": "34-38 in = 864-965 mm. 2021 clause is R311.7.8.1; IRC 2024 moved handrails to R320."
+    },
+    {
+      "id": "US_IRC2021-GUARD_HEIGHT-1",
+      "topic": "guard_height",
+      "op": ">=",
+      "value": 36,
+      "unit": "in",
+      "applies_to": "open-sided walking surfaces, porches, balconies, landings, stairs, ramps more than 30 in above floor/grade within 36 in horizontally",
+      "conditions": "Guards on open sides of stairs: >= 34 in from line of nosings. Where guard top serves as handrail on stairs: 34-38 in.",
+      "source": {
+        "title": "Washington State 2021 IRC (WAC 51-51) insert pages",
+        "edition": "2021 IRC, WA first edition 2024",
+        "clause": "R312.1.1, R312.1.2",
+        "url": "https://sbcc.wa.gov/sites/default/files/2024-03/2021IRC_InsertPagesSecondPrinting_02292024_0.pdf"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read 2026-12-04 in WA-adopted text: R312.1.1 guards where 'more than 30 inches (762 mm)' drop within 36 in; R312.1.2 'not less than 36 inches (914 mm)'; exceptions 34 in on stairs.",
+      "notes": "36 in = 914 mm; 30 in = 762 mm; 34 in = 864 mm. WA adds a loft exception (exception 3). IRC 2024: R321."
+    },
+    {
+      "id": "US_IRC2021-GUARD_OPENING-1",
+      "topic": "guard_opening",
+      "op": "<=",
+      "value": 4,
+      "unit": "in",
+      "applies_to": "required guards (sphere must not pass); on open sides of stairs 4 3/8 in sphere",
+      "conditions": "Triangular openings at riser/tread/bottom rail: 6 in sphere (not verified this session).",
+      "source": {
+        "title": "ICC 2021 IRC Essentials training slides",
+        "edition": "IRC 2021",
+        "clause": "R312.1.3",
+        "url": "https://www.iccsafe.org/wp-content/uploads/Session-3-and-60-2021-IRC-Essentials.pdf"
+      },
+      "confidence": "secondary",
+      "evidence": "Read 2026-12-04: slide 'Guards - Openings <4\" sphere, <4 3/8\" along stairs, R312.1'.",
+      "notes": "Code wording is 'not allow passage of a 4 in sphere' (strictly less than 4 in clear). 4 in = 102 mm; 4 3/8 in = 111 mm."
+    },
+    {
+      "id": "US_IRC2021-GUARD_OPENING-2",
+      "topic": "guard_opening",
+      "op": "<=",
+      "value": 4,
+      "unit": "in",
+      "applies_to": "open risers on stairs where the opening is more than 30 in above floor/grade",
+      "conditions": "Opening between treads must not pass a 4 in sphere; spiral stairs exempt.",
+      "source": {
+        "title": "City of Boise IRC Code Handout #437 (02/2022)",
+        "edition": "IRC 2018/2021 text",
+        "clause": "R311.7.5.1",
+        "url": "https://www.cityofboise.org/media/14405/437-treads-risers_march-2022.pdf"
+      },
+      "confidence": "secondary",
+      "evidence": "Read 2026-12-04: 'At open risers, openings located more than 30 inches ... shall not permit the passage of 4-inch-diameter (102 mm) sphere.'",
+      "notes": "4 in = 102 mm."
+    },
+    {
+      "id": "US_IRC2021-EGRESS_WINDOW-1",
+      "topic": "egress_window",
+      "op": ">=",
+      "value": 5.7,
+      "unit": "sqft",
+      "applies_to": "emergency escape and rescue openings: every sleeping room, basements, habitable attics",
+      "conditions": "Net clear opening by normal operation. Grade-floor or below-grade openings: 5.0 sq ft.",
+      "source": {
+        "title": "City of Boise IRC Code Handout #438 Emergency Escape & Rescue Openings (03/2022)",
+        "edition": "IRC 2018/2021 text",
+        "clause": "R310.2.1",
+        "url": "https://www.cityofboise.org/media/14485/438_egress-windows-code-hand-out-2022_final.pdf"
+      },
+      "confidence": "secondary",
+      "evidence": "Read 2026-12-04: 'net clear opening of not less than 5.7 square feet' and grade-floor exception 5 square feet. Also AA County IRC 2021 handout '5.7 sf'.",
+      "notes": "5.7 sq ft = 0.530 m2; 5.0 sq ft = 0.465 m2. Requirement for an opening in each sleeping room/basement read in WA-adopted R310.1 (verified). IRC 2024: R319."
+    },
+    {
+      "id": "US_IRC2021-EGRESS_WINDOW-2",
+      "topic": "egress_window",
+      "op": ">=",
+      "value": 24,
+      "unit": "in",
+      "applies_to": "emergency escape opening net clear height",
+      "conditions": "Net clear width >= 20 in (see EGRESS_WINDOW-3).",
+      "source": {
+        "title": "City of Boise IRC Code Handout #438 (03/2022)",
+        "edition": "IRC 2018/2021 text",
+        "clause": "R310.2.1",
+        "url": "https://www.cityofboise.org/media/14485/438_egress-windows-code-hand-out-2022_final.pdf"
+      },
+      "confidence": "secondary",
+      "evidence": "Read 2026-12-04: 'net clear height of the opening shall be not less than 24 inches (610 mm)'.",
+      "notes": "24 in = 610 mm. 24 x 20 alone gives only 3.3 sq ft, so the 5.7 sq ft area usually governs."
+    },
+    {
+      "id": "US_IRC2021-EGRESS_WINDOW-3",
+      "topic": "egress_window",
+      "op": ">=",
+      "value": 20,
+      "unit": "in",
+      "applies_to": "emergency escape opening net clear width",
+      "conditions": "",
+      "source": {
+        "title": "City of Boise IRC Code Handout #438 (03/2022)",
+        "edition": "IRC 2018/2021 text",
+        "clause": "R310.2.1",
+        "url": "https://www.cityofboise.org/media/14485/438_egress-windows-code-hand-out-2022_final.pdf"
+      },
+      "confidence": "secondary",
+      "evidence": "Read 2026-12-04: 'net clear width shall be not less than 20 inches (508 mm)'.",
+      "notes": "20 in = 508 mm."
+    },
+    {
+      "id": "US_IRC2021-EGRESS_WINDOW-4",
+      "topic": "egress_window",
+      "op": "<=",
+      "value": 44,
+      "unit": "in",
+      "applies_to": "sill height of a window used as emergency escape opening, above finished floor",
+      "conditions": "Window wells: >= 9 sq ft, >= 36 in projection and width; ladder if well deeper than 44 in.",
+      "source": {
+        "title": "City of Boise IRC Code Handout #438 (03/2022)",
+        "edition": "IRC 2018/2021 text",
+        "clause": "R310.2.2",
+        "url": "https://www.cityofboise.org/media/14485/438_egress-windows-code-hand-out-2022_final.pdf"
+      },
+      "confidence": "secondary",
+      "evidence": "Read 2026-12-04: 'sill height of not more than 44 inches (1118mm) above the floor'.",
+      "notes": "44 in = 1118 mm."
+    },
+    {
+      "id": "US_IRC2021-DOOR_WIDTH-1",
+      "topic": "door_width",
+      "op": ">=",
+      "value": 32,
+      "unit": "in",
+      "applies_to": "one required egress door per dwelling unit (side-hinged, to exterior)",
+      "conditions": "Clear width measured between door face and stop with door open 90 deg. A 36 in door leaf is typically needed. Other doors have no IRC size minimum.",
+      "source": {
+        "title": "ICC 2021 IRC Essentials training slides",
+        "edition": "IRC 2021",
+        "clause": "R311.2",
+        "url": "https://www.iccsafe.org/wp-content/uploads/Session-3-and-60-2021-IRC-Essentials.pdf"
+      },
+      "confidence": "secondary",
+      "evidence": "Read 2026-12-04: slide 'One side-swinging egress door to exterior, Minimum 32\" x 78\" clear opening, No size or type requirements for other doors'.",
+      "notes": "32 in = 813 mm. Michigan amends to 36 in x 6 ft 8 in. IRC 2024: R318.2."
+    },
+    {
+      "id": "US_IRC2021-DOOR_HEIGHT-1",
+      "topic": "door_height",
+      "op": ">=",
+      "value": 78,
+      "unit": "in",
+      "applies_to": "required egress door clear height (top of threshold to bottom of stop)",
+      "conditions": "",
+      "source": {
+        "title": "ICC 2021 IRC Essentials training slides",
+        "edition": "IRC 2021",
+        "clause": "R311.2",
+        "url": "https://www.iccsafe.org/wp-content/uploads/Session-3-and-60-2021-IRC-Essentials.pdf"
+      },
+      "confidence": "secondary",
+      "evidence": "Read 2026-12-04: '32\" x 78\" clear opening'.",
+      "notes": "78 in = 1981 mm (6 ft 6 in clear; standard 6'8\" door achieves it)."
+    },
+    {
+      "id": "US_IRC2021-CORRIDOR_WIDTH-1",
+      "topic": "corridor_width",
+      "op": ">=",
+      "value": 3,
+      "unit": "ft",
+      "applies_to": "hallways",
+      "conditions": "",
+      "source": {
+        "title": "Anne Arundel County (MD) Finished Basement Code Requirements handout (IRC 2021)",
+        "edition": "IRC 2021",
+        "clause": "R311.6",
+        "url": "https://www.aacounty.org/sites/default/files/2023-08/FinishBasementCodeRequirements.pdf"
+      },
+      "confidence": "secondary",
+      "evidence": "Read 2026-12-04: 'Hallways Min. Width 36\"'. Clause number R311.6 from search summaries (Building Code Trainer), not read in code text.",
+      "notes": "3 ft = 914 mm. IRC 2024: R318.6."
+    },
+    {
+      "id": "US_IRC2021-WINDOW_AREA_RATIO-1",
+      "topic": "window_area_ratio",
+      "op": ">=",
+      "value": 0.08,
+      "unit": "ratio",
+      "applies_to": "habitable rooms: aggregate glazing area / room floor area",
+      "conditions": "Exception: not needed where artificial light gives an average 6 footcandles (65 lux) at 30 in above floor.",
+      "source": {
+        "title": "Washington State 2021 IRC (WAC 51-51) insert pages",
+        "edition": "2021 IRC, WA first edition 2024",
+        "clause": "R303.1",
+        "url": "https://sbcc.wa.gov/sites/default/files/2024-03/2021IRC_InsertPagesSecondPrinting_02292024_0.pdf"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read 2026-12-04: 'All habitable rooms shall have an aggregate glazing area of not less than 8 percent of the floor area of such rooms.'",
+      "notes": "WA amends R303.1 (drops the natural-ventilation part; WA requires mechanical ventilation). IRC 2024: R325."
+    },
+    {
+      "id": "US_IRC2021-VENTILATION_RATIO-1",
+      "topic": "ventilation_ratio",
+      "op": ">=",
+      "value": 0.04,
+      "unit": "ratio",
+      "applies_to": "habitable rooms: openable area to outdoors / floor area",
+      "conditions": "Not required where mechanical ventilation per M1505 is provided. Bathrooms: 3 sq ft glazing (half openable) or exhaust.",
+      "source": {
+        "title": "ICC 2021 IRC Essentials training slides",
+        "edition": "IRC 2021",
+        "clause": "R303.1",
+        "url": "https://www.iccsafe.org/wp-content/uploads/Session-3-and-60-2021-IRC-Essentials.pdf"
+      },
+      "confidence": "secondary",
+      "evidence": "Read 2026-12-04: slide 'Habitable rooms - Glazing >= 8% or lighting >= 6 footcandles; Openings >= 4% or mechanical ventilation'.",
+      "notes": "Washington amends this away (mechanical ventilation required)."
+    },
+    {
+      "id": "US_IRC2021-OTHER-1",
+      "topic": "other",
+      "op": "info",
+      "value": "IRC 2024 renumbered chapter 3. 2021 -> 2024: R303 light/vent -> R325; R304 room areas -> R312; R305 ceiling -> R313; R309 garages -> R317; R310 emergency escape -> R319; R311 means of egress -> R318 (handrails -> R320); R312 guards -> R321.",
+      "unit": "",
+      "applies_to": "jurisdictions on IRC 2024",
+      "conditions": "",
+      "source": {
+        "title": "ICC 2024 IRC Significant Changes training slides, Chapter 3 Reorganization table",
+        "edition": "IRC 2024",
+        "url": "https://www.iccsafe.org/wp-content/uploads/Session-1-and-31-2024-IRC-Significant-Changes.pdf"
+      },
+      "confidence": "secondary",
+      "evidence": "Read 2026-12-04: ICC table with columns 2024 IRC / 2021 IRC.",
+      "notes": "Numbers themselves were not compared between editions this session."
+    },
+    {
+      "id": "US_IRC2021-SETBACK-1",
+      "topic": "setback",
+      "op": "info",
+      "value": "The IRC sets no zoning setbacks, FAR, lot coverage, height-to-zoning or parking counts. These come from the city/county zoning ordinance. The IRC only adds fire-separation rules (R302: walls within 5 ft of a lot line need fire rating; openings limited) - not verified this session.",
+      "unit": "",
+      "applies_to": "all US sites",
+      "conditions": "",
+      "source": {
+        "title": "ICC 2021 IRC Essentials training slides (scope of chapters 3 and 10)",
+        "edition": "IRC 2021",
+        "url": "https://www.iccsafe.org/wp-content/uploads/Session-3-and-60-2021-IRC-Essentials.pdf"
+      },
+      "confidence": "unverified",
+      "evidence": "General scope statement; no single page read that states it. Ask the user for the zoning district rules.",
+      "notes": "Ask: zoning district, front/side/rear setbacks, max height, lot coverage/FAR, required parking."
+    },
+    {
+      "id": "US_IRC2021-SETBACK-2",
+      "topic": "setback",
+      "op": "<=",
+      "value": 4,
+      "unit": "ft",
+      "applies_to": "California only (incl. Fresno): maximum side and rear setback a city/county may require for a new (not converted) ADU",
+      "conditions": "Converted existing space or a rebuild in the same footprint needs no setback.",
+      "source": {
+        "title": "California Government Code section 66314(d)(7) (via california.public.law)",
+        "edition": "updated 2026-01-01",
+        "clause": "Gov. Code 66314(d)(7)",
+        "url": "https://california.public.law/statutes/ca_gov't_code_section_66314"
+      },
+      "confidence": "secondary",
+      "evidence": "Read 2026-12-04 on california.public.law (unofficial reproduction; leginfo.legislature.ca.gov returned 403): 'a setback of no more than four feet from the side and rear lot lines shall be required'.",
+      "notes": "4 ft = 1.22 m. This is a cap on local rules, not a building-code rule."
+    },
+    {
+      "id": "US_IRC2021-UNIT_MIN_AREA-1",
+      "topic": "unit_min_area",
+      "op": "info",
+      "value": "California only: a local agency must ministerially approve one detached new-construction ADU with 4 ft side/rear setbacks on a single-family lot; it may limit that ADU to not more than 800 sq ft of livable space and the height limits of 66321(b)(4).",
+      "unit": "sqft",
+      "applies_to": "California only (incl. Fresno): guaranteed ADU size",
+      "conditions": "Local rules (lot coverage, FAR, open space) cannot block this baseline ADU.",
+      "source": {
+        "title": "California Government Code section 66323(a)(2) (via california.public.law)",
+        "edition": "updated 2026-01-01",
+        "clause": "Gov. Code 66323(a)(2)",
+        "url": "https://california.public.law/statutes/ca_gov't_code_section_66323"
+      },
+      "confidence": "secondary",
+      "evidence": "Read 2026-12-04: '(A) A total floor area limitation of not more than 800 square feet of livable space.'",
+      "notes": "800 sq ft = 74.3 m2. Height figures (16/18/25 ft) in 66321 were not read this session."
+    },
+    {
+      "id": "US_IRC2021-PARKING_COUNT-1",
+      "topic": "parking_count",
+      "op": "<=",
+      "value": 1,
+      "unit": "count",
+      "applies_to": "California only: parking a local agency may require for an ADU",
+      "conditions": "One space per ADU or per bedroom, whichever is less; tandem/driveway and setback parking allowed; garage converted to ADU need not be replaced (66314(d)(11)); transit-proximity exemptions in 66322 not read.",
+      "source": {
+        "title": "California Government Code section 66314(d)(10)-(11) (via california.public.law)",
+        "edition": "updated 2026-01-01",
+        "clause": "Gov. Code 66314(d)(10)",
+        "url": "https://california.public.law/statutes/ca_gov't_code_section_66314"
+      },
+      "confidence": "secondary",
+      "evidence": "Read 2026-12-04: 'one parking space per accessory dwelling unit or per bedroom, whichever is less'.",
+      "notes": "Main-house parking is set by local zoning (Fresno: ask)."
+    }
+  ]
+}

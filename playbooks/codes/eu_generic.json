@@ -1,0 +1,211 @@
+{
+  "locale": "eu_generic",
+  "jurisdiction": "European Union (no EU-wide dwelling design code; national building regulations apply)",
+  "units": "metric",
+  "code_sets": [
+    {
+      "id": "EN17210",
+      "title": "EN 17210:2021 Accessibility and usability of the built environment - Functional requirements",
+      "edition": "2021",
+      "publisher": "CEN/CENELEC JTC 11",
+      "url": "https://accessible-eu-centre.ec.europa.eu/content-corner/digital-library/en-172102021-accessibility-and-usability-built-environment-functional-requirements_en",
+      "status": "voluntary European standard; under revision (M/587); applies only where national law or procurement calls it up",
+      "access": "paid"
+    },
+    {
+      "id": "EUROCODES",
+      "title": "Eurocodes EN 1990-EN 1999 (structural design; EN 1991 actions/loads)",
+      "edition": "first generation, second generation in progress",
+      "publisher": "CEN / JRC",
+      "url": "https://eurocodes.jrc.ec.europa.eu/",
+      "status": "used via National Annexes in each country; structural only",
+      "access": "paid"
+    },
+    {
+      "id": "EPBD",
+      "title": "Directive (EU) 2024/1275 on the energy performance of buildings (recast)",
+      "edition": "2024 (transposition deadline 29 May 2026)",
+      "publisher": "European Parliament and Council",
+      "url": "https://energy.ec.europa.eu/topics/energy-efficiency/energy-performance-buildings/energy-performance-buildings-directive_en",
+      "status": "in force; implemented through national energy codes",
+      "access": "free"
+    }
+  ],
+  "last_checked": "2026-12-04",
+  "disclaimer": "There is no EU-wide code for room sizes, stairs, ceiling heights or guarding in dwellings. Building regulations are national (often regional, e.g. German Laender). Ask which country, and region, the project is in. National numbers below are fallbacks to state as assumptions, not compliance checks.",
+  "local_override_note": "Each Member State (and in some cases each region or municipality) sets binding building rules. Planning (setbacks, density, height, parking) is local.",
+  "rules": [
+    {
+      "id": "EU-OTHER-1",
+      "topic": "other",
+      "op": "info",
+      "value": "No EU-level minimum room area, ceiling height, stair or guard dimension exists for dwellings. Ask the user for the country (and region) and use that national code. Examples: Germany - Landesbauordnung of the Land + DIN 18065 (stairs); France - Code de la construction et de l'habitation + decret 2002-120 (decent housing); Spain - Codigo Tecnico de la Edificacion (CTE DB-SUA) + regional habitability decrees; Netherlands - Besluit bouwwerken leefomgeving (Bbl, replaced Bouwbesluit 2012 on 1 Jan 2024); Ireland/UK - see ireland.json / uk_approved_docs.json.",
+      "unit": "",
+      "applies_to": "all EU projects",
+      "conditions": "",
+      "source": {"title": "Energy Performance of Buildings Directive (EU scope is energy, not room geometry)", "url": "https://energy.ec.europa.eu/topics/energy-efficiency/energy-performance-buildings/energy-performance-buildings-directive_en"},
+      "confidence": "secondary",
+      "evidence": "Structural fact of EU competence; EU instruments found this session (EPBD, EN 17210, Eurocodes) cover energy, accessibility and structure, none sets dwelling room geometry. Bbl date from general knowledge - not read this session.",
+      "notes": "Fallback when country unknown: state assumptions explicitly and flag them."
+    },
+    {
+      "id": "EU-ACCESSIBILITY-1",
+      "topic": "accessibility",
+      "op": "info",
+      "value": "EN 17210:2021 (CEN/CLC JTC 11, under Mandate M/420) gives functional accessibility requirements for the whole built environment. It is voluntary unless national law or procurement cites it; technical performance criteria sit in companion CEN technical reports and in national access codes.",
+      "unit": "",
+      "applies_to": "accessible design anywhere in the EU",
+      "conditions": "being revised under Standardisation Request M/587 linked to the European Accessibility Act",
+      "source": {"title": "EN 17210:2021 - AccessibleEU Centre (European Commission)", "edition": "2021", "url": "https://accessible-eu-centre.ec.europa.eu/content-corner/digital-library/en-172102021-accessibility-and-usability-built-environment-functional-requirements_en"},
+      "confidence": "secondary",
+      "evidence": "Search results summarising AccessibleEU and BSI pages: functional requirements, Mandate M/420, revision under M/587.",
+      "notes": "Do not quote dimensions from EN 17210 - none were read."
+    },
+    {
+      "id": "EU-OTHER-2",
+      "topic": "other",
+      "op": "info",
+      "value": "Eurocodes (EN 1990 basis of design, EN 1991 actions e.g. imposed floor loads, EN 1992-1999 materials) govern structural design via each country's National Annex. They do not set room sizes, stair geometry or guard heights (guard loads come from EN 1991-1-1).",
+      "unit": "",
+      "applies_to": "structural design in EU/EEA",
+      "conditions": "use the National Annex values of the project country",
+      "source": {"title": "Eurocodes - JRC", "url": "https://eurocodes.jrc.ec.europa.eu/"},
+      "confidence": "secondary",
+      "evidence": "Irish TGD K 2014 Diagram 6 refers guarding strength to I.S. EN 1991-1-1 (read this session); JRC page not fetched."
+    },
+    {
+      "id": "EU-OTHER-3",
+      "topic": "other",
+      "op": "info",
+      "value": "EPBD recast, Directive (EU) 2024/1275: entered into force 28 May 2024, transposition deadline 29 May 2026; drives zero-emission new buildings, minimum energy performance standards and renovation plans through national energy codes. No room-geometry rules.",
+      "unit": "",
+      "applies_to": "energy performance of buildings, EU",
+      "conditions": "",
+      "source": {"title": "Energy Performance of Buildings Directive - European Commission", "edition": "2024/1275", "url": "https://energy.ec.europa.eu/topics/energy-efficiency/energy-performance-buildings/energy-performance-buildings-directive_en"},
+      "confidence": "secondary",
+      "evidence": "Search results citing Commission pages: entry into force 28 May 2024, transposition 29 May 2026. EUR-Lex text did not render via fetch."
+    },
+    {
+      "id": "EU-ROOM_MIN_AREA-FR-1",
+      "topic": "room_min_area",
+      "op": ">=",
+      "value": 9,
+      "unit": "m2",
+      "applies_to": "France - logement decent (rented housing): at least one main room (piece principale)",
+      "conditions": "with ceiling height >= 2.20 m; OR alternatively habitable volume >= 20 m3. Measured per CCH art. R.156-1",
+      "source": {"title": "Decret n 2002-120 du 30 janvier 2002 relatif aux caracteristiques du logement decent (Legifrance)", "edition": "version in force since 1 July 2021 (amended by decret 2021-872)", "clause": "Article 4", "url": "https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000217471"},
+      "confidence": "verified_primary",
+      "evidence": "Read Legifrance Article 4: at least one main room with habitable surface >= 9 m2 and ceiling height >= 2.20 m, or habitable volume >= 20 m3.",
+      "notes": "Decency standard for rentals, not a new-build design code. New-build rules are in the CCH; ask if France."
+    },
+    {
+      "id": "EU-CEILING_HEIGHT-FR-1",
+      "topic": "ceiling_height",
+      "op": ">=",
+      "value": 2.2,
+      "unit": "m",
+      "applies_to": "France - logement decent: the qualifying main room",
+      "conditions": "alternative to the 9 m2 + 2.20 m pair is volume >= 20 m3",
+      "source": {"title": "Decret n 2002-120, Article 4 (Legifrance)", "edition": "in force since 1 July 2021", "clause": "Article 4", "url": "https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000217471"},
+      "confidence": "verified_primary",
+      "evidence": "Read Legifrance Article 4 (see EU-ROOM_MIN_AREA-FR-1)."
+    },
+    {
+      "id": "EU-STAIR_RISER-DE-1",
+      "topic": "stair_riser",
+      "op": "range",
+      "value": [140, 200],
+      "unit": "mm",
+      "applies_to": "Germany - DIN 18065, building-code required stair in residential buildings with no more than two dwellings",
+      "conditions": "other buildings: 140-190 mm (secondary); stair rules also depend on the Landesbauordnung",
+      "source": {"title": "Das Treppenregelwerk DIN 18065 im Ueberblick (sanier.de)", "edition": "DIN 18065:2020-08", "url": "https://www.sanier.de/treppen/das-treppenregelwerk-din-18065-im-ueberblick"},
+      "confidence": "secondary",
+      "evidence": "sanier.de article: Steigung 14 bis 20 cm, Auftritt 23 bis 37 cm, Laufbreite 80 cm for Ein- bis Zweifamilienhaeuser. Search snippet (heinze/TUV) gives 140-190 / 260-370 / 100 cm for other required stairs. DIN text itself is paid and not read.",
+      "notes": "Current edition August 2020 per baunetzwissen.de."
+    },
+    {
+      "id": "EU-STAIR_TREAD-DE-1",
+      "topic": "stair_tread",
+      "op": "range",
+      "value": [230, 370],
+      "unit": "mm",
+      "applies_to": "Germany - DIN 18065, required stair in residential buildings with no more than two dwellings (Auftritt)",
+      "conditions": "other buildings: 260-370 mm (secondary)",
+      "source": {"title": "Das Treppenregelwerk DIN 18065 im Ueberblick (sanier.de)", "edition": "DIN 18065:2020-08", "url": "https://www.sanier.de/treppen/das-treppenregelwerk-din-18065-im-ueberblick"},
+      "confidence": "secondary",
+      "evidence": "sanier.de: Auftritt zwischen 23 und 37 cm."
+    },
+    {
+      "id": "EU-STAIR_WIDTH-DE-1",
+      "topic": "stair_width",
+      "op": ">=",
+      "value": 800,
+      "unit": "mm",
+      "applies_to": "Germany - DIN 18065, required stair in one- and two-family houses (nutzbare Laufbreite)",
+      "conditions": "multi-family required stairs: >= 1000 mm (secondary)",
+      "source": {"title": "Das Treppenregelwerk DIN 18065 im Ueberblick (sanier.de)", "edition": "DIN 18065:2020-08", "url": "https://www.sanier.de/treppen/das-treppenregelwerk-din-18065-im-ueberblick"},
+      "confidence": "secondary",
+      "evidence": "sanier.de: Mindestbreite 80 cm bei Ein- bis Zweifamilienhaeusern."
+    },
+    {
+      "id": "EU-STAIR_HEADROOM-DE-1",
+      "topic": "stair_headroom",
+      "op": ">=",
+      "value": 2.0,
+      "unit": "m",
+      "applies_to": "Germany - DIN 18065 stairs",
+      "conditions": "",
+      "source": {"title": "DIN 18065 Kopfhoehe (TUV SUD summary, via search snippet)", "edition": "DIN 18065:2020-08", "clause": "6.4 (as cited by the secondary source)", "url": "https://www.tuvsud.com/de-de/indust-re/bautechnik-info/allgemeine-bautechnik/treppen-bruestungen-gelaender/din-18065"},
+      "confidence": "secondary",
+      "evidence": "Search snippet: 'ausreichende Kopfhoehe von 2000 mm nach DIN 18065/6.4'. Page itself returned 403 on fetch."
+    },
+    {
+      "id": "EU-STAIR_RISER-ES-1",
+      "topic": "stair_riser",
+      "op": "<=",
+      "value": 200,
+      "unit": "mm",
+      "applies_to": "Spain - CTE DB-SUA 1, stairs of restricted use (uso restringido, e.g. inside a dwelling)",
+      "conditions": "tread (huella) >= 220 mm; flight width >= 0.80 m",
+      "source": {"title": "CTE DB-SUA Seccion SUA 1 (Normatia summary)", "edition": "DB-SUA as amended 2022 (per source)", "url": "https://normatia.com/es/normativa/cte-db-sua/2022/seccion-sua-1-seguridad-frente-al-riesgo-de-caidas"},
+      "confidence": "secondary",
+      "evidence": "Normatia snippet: anchura de cada tramo 0,80 m minimo; contrahuella 20 cm maximo; huella 22 cm minimo. Official codigotecnico.org text not read."
+    },
+    {
+      "id": "EU-STAIR_TREAD-ES-1",
+      "topic": "stair_tread",
+      "op": ">=",
+      "value": 220,
+      "unit": "mm",
+      "applies_to": "Spain - CTE DB-SUA 1, restricted-use stairs",
+      "conditions": "",
+      "source": {"title": "CTE DB-SUA Seccion SUA 1 (Normatia summary)", "url": "https://normatia.com/es/normativa/cte-db-sua/2022/seccion-sua-1-seguridad-frente-al-riesgo-de-caidas"},
+      "confidence": "secondary",
+      "evidence": "See EU-STAIR_RISER-ES-1."
+    },
+    {
+      "id": "EU-STAIR_WIDTH-ES-1",
+      "topic": "stair_width",
+      "op": ">=",
+      "value": 800,
+      "unit": "mm",
+      "applies_to": "Spain - CTE DB-SUA 1, restricted-use stairs (flight width)",
+      "conditions": "",
+      "source": {"title": "CTE DB-SUA Seccion SUA 1 (Normatia summary)", "url": "https://normatia.com/es/normativa/cte-db-sua/2022/seccion-sua-1-seguridad-frente-al-riesgo-de-caidas"},
+      "confidence": "secondary",
+      "evidence": "See EU-STAIR_RISER-ES-1."
+    },
+    {
+      "id": "EU-GUARD_HEIGHT-1",
+      "topic": "guard_height",
+      "op": "info",
+      "value": "No EU-wide guard height. Common national values are 900-1100 mm (e.g. UK and Ireland: 900 mm stairs/landings in houses, 1100 mm balconies). Ask for the country; if unknown, assume >= 1000 mm for balconies and state it as an assumption.",
+      "unit": "mm",
+      "applies_to": "fallback when country is unknown",
+      "conditions": "",
+      "source": {"title": "TGD K 2014 Diagram 6 (Ireland) as a reference point", "url": "https://assets.gov.ie/static/documents/technical-guidance-document-k-stairways-ladders-ramps-and-guards-2014.pdf"},
+      "confidence": "unverified",
+      "evidence": "Only the UK and Irish values were read; other countries not checked. The 1000 mm fallback is a placeholder, not a cited figure."
+    }
+  ]
+}

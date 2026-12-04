@@ -1,0 +1,587 @@
+{
+  "locale": "australia_ncc",
+  "jurisdiction": "Australia (Commonwealth NCC, adopted by each state/territory); NSW planning facts scoped to NSW only",
+  "units": "metric",
+  "code_sets": [
+    {
+      "id": "NCC2022-HP",
+      "title": "National Construction Code 2022 Volume Two / ABCB Housing Provisions Standard (Class 1 and 10 buildings)",
+      "edition": "NCC 2022",
+      "publisher": "Australian Building Codes Board (ABCB)",
+      "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions",
+      "status": "in force in most states as of 2026-12; NCC 2025 published 1 May 2026 with state adoption dates varying (NSW and QLD 1 May 2027; ACT voluntary until 1 May 2027; Tasmania reinstated NCC 2022)",
+      "access": "free_read_only"
+    },
+    {
+      "id": "NCC2025",
+      "title": "National Construction Code 2025",
+      "edition": "NCC 2025",
+      "publisher": "Australian Building Codes Board (ABCB)",
+      "url": "https://ncc.abcb.gov.au/",
+      "status": "published 1 May 2026; adoption varies by state (see rule AU-OTHER-1)",
+      "access": "free_read_only"
+    },
+    {
+      "id": "NSW-PATTERNBOOK",
+      "title": "NSW Housing Pattern Book (Government Architect NSW)",
+      "edition": "2025",
+      "publisher": "NSW Department of Planning, Housing and Infrastructure",
+      "url": "https://www.planning.nsw.gov.au/government-architect-nsw/housing-design/nsw-housing-pattern-book",
+      "status": "in use in NSW; council LEP minimum lot sizes also apply",
+      "access": "free"
+    },
+    {
+      "id": "NSW-LRHDC",
+      "title": "Low Rise Housing Diversity Code (Part 3B, State Environmental Planning Policy (Exempt and Complying Development Codes) 2008)",
+      "edition": "as amended; 2026 changes proposed via EIE",
+      "publisher": "NSW Department of Planning",
+      "url": "https://www.planning.nsw.gov.au/the-planning-system/housing/low-rise-housing-diversity/low-rise-housing-diversity-code",
+      "status": "in force in NSW (R1, R2, R3, RU5 zones where the LEP permits the use)",
+      "access": "free"
+    }
+  ],
+  "last_checked": "2026-12-04",
+  "disclaimer": "Advisory data for early design checks only. Numbers were read from the NCC 2022 Housing Provisions on ncc.abcb.gov.au on 2026-12-04 unless the rule says otherwise. State and territory variations, the edition adopted on the permit date, and the Performance Solution route can all change the binding number. A registered building surveyor/certifier decides compliance.",
+  "local_override_note": "Each state/territory adopts the NCC (with variations) by its own legislation and date. Planning controls (lot size, setbacks, height, FSR) come from the state planning system and the local council LEP/DCP or planning scheme, not the NCC.",
+  "rules": [
+    {
+      "id": "AU-CEILING-1",
+      "topic": "ceiling_height",
+      "op": ">=",
+      "value": 2.4,
+      "unit": "m",
+      "applies_to": "habitable room other than a kitchen (Class 1 dwelling)",
+      "conditions": "flat ceiling; for sloping ceilings see AU-CEILING-5/6",
+      "source": {
+        "title": "ABCB Housing Provisions Part 10.3 Room heights",
+        "edition": "NCC 2022",
+        "clause": "10.3.1(1)(a)",
+        "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/10-health-and-amenity/part-103-room-heights"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read clause 10.3.1(1)(a) on ncc.abcb.gov.au, 2026-12-04."
+    },
+    {
+      "id": "AU-CEILING-2",
+      "topic": "ceiling_height",
+      "op": ">=",
+      "value": 2.1,
+      "unit": "m",
+      "applies_to": "kitchen",
+      "conditions": "",
+      "source": {
+        "title": "ABCB Housing Provisions Part 10.3 Room heights",
+        "edition": "NCC 2022",
+        "clause": "10.3.1(1)(b)",
+        "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/10-health-and-amenity/part-103-room-heights"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read clause 10.3.1(1)(b) on ncc.abcb.gov.au, 2026-12-04."
+    },
+    {
+      "id": "AU-CEILING-3",
+      "topic": "ceiling_height",
+      "op": ">=",
+      "value": 2.1,
+      "unit": "m",
+      "applies_to": "corridor, passageway or similar",
+      "conditions": "",
+      "source": {
+        "title": "ABCB Housing Provisions Part 10.3 Room heights",
+        "edition": "NCC 2022",
+        "clause": "10.3.1(1)(c)",
+        "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/10-health-and-amenity/part-103-room-heights"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read clause 10.3.1(1)(c) on ncc.abcb.gov.au, 2026-12-04."
+    },
+    {
+      "id": "AU-CEILING-4",
+      "topic": "ceiling_height",
+      "op": ">=",
+      "value": 2.1,
+      "unit": "m",
+      "applies_to": "bathroom, shower room, laundry, sanitary compartment, airlock, pantry, storeroom, garage, car parking area or similar",
+      "conditions": "",
+      "source": {
+        "title": "ABCB Housing Provisions Part 10.3 Room heights",
+        "edition": "NCC 2022",
+        "clause": "10.3.1(1)(d)",
+        "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/10-health-and-amenity/part-103-room-heights"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read clause 10.3.1(1)(d) on ncc.abcb.gov.au, 2026-12-04."
+    },
+    {
+      "id": "AU-CEILING-5",
+      "topic": "ceiling_height",
+      "op": ">=",
+      "value": 2.2,
+      "unit": "m",
+      "applies_to": "habitable room in an attic with sloping ceiling or projections",
+      "conditions": "over at least two-thirds of the floor area; floor area under ceilings below 1.5 m is excluded from the calculation (10.3.1(2))",
+      "source": {
+        "title": "ABCB Housing Provisions Part 10.3 Room heights",
+        "edition": "NCC 2022",
+        "clause": "10.3.1(1)(e)(i)(A), 10.3.1(2)",
+        "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/10-health-and-amenity/part-103-room-heights"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read clause 10.3.1(1)(e) and (2) on ncc.abcb.gov.au, 2026-12-04."
+    },
+    {
+      "id": "AU-CEILING-6",
+      "topic": "ceiling_height",
+      "op": ">=",
+      "value": 2.4,
+      "unit": "m",
+      "applies_to": "other habitable room with sloping ceiling or projections",
+      "conditions": "over two-thirds of the floor area; non-habitable sloping rooms 2.1 m over two-thirds (10.3.1(1)(e)(ii)); areas under 1.5 m excluded",
+      "source": {
+        "title": "ABCB Housing Provisions Part 10.3 Room heights",
+        "edition": "NCC 2022",
+        "clause": "10.3.1(1)(e)(i)(B)",
+        "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/10-health-and-amenity/part-103-room-heights"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read clause 10.3.1(1)(e) on ncc.abcb.gov.au, 2026-12-04."
+    },
+    {
+      "id": "AU-STAIRHEAD-1",
+      "topic": "stair_headroom",
+      "op": ">=",
+      "value": 2.0,
+      "unit": "m",
+      "applies_to": "stairway, ramp, landing or similar",
+      "conditions": "measured vertically above the stair nosing line or ramp/landing floor surface",
+      "source": {
+        "title": "ABCB Housing Provisions Part 10.3 Room heights",
+        "edition": "NCC 2022",
+        "clause": "10.3.1(1)(f)",
+        "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/10-health-and-amenity/part-103-room-heights"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read clause 10.3.1(1)(f) on ncc.abcb.gov.au, 2026-12-04. Part 11.2 itself gives no headroom figure and points to Part 10.3."
+    },
+    {
+      "id": "AU-STAIRRISER-1",
+      "topic": "stair_riser",
+      "op": "range",
+      "value": [
+        115,
+        190
+      ],
+      "unit": "mm",
+      "applies_to": "stairs other than spiral",
+      "conditions": "risers and goings constant within a flight; spiral stairs R 140-220 mm, G 210-370 mm, 2R+G 590-680 mm; infrequently used stairs to non-habitable rooms R 130-225 mm (Table 11.2.2b)",
+      "source": {
+        "title": "ABCB Housing Provisions Part 11.2 Stairway and ramp construction",
+        "edition": "NCC 2022",
+        "clause": "11.2.2(1)(b), Table 11.2.2a",
+        "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/11-safe-movement-and-access/part-112-stairway-and-ramp-construction"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read Table 11.2.2a and 11.2.2b on ncc.abcb.gov.au, 2026-12-04."
+    },
+    {
+      "id": "AU-STAIRTREAD-1",
+      "topic": "stair_tread",
+      "op": "range",
+      "value": [
+        240,
+        355
+      ],
+      "unit": "mm",
+      "applies_to": "stair going, stairs other than spiral",
+      "conditions": "going (G), not tread depth; infrequently used stairs to non-habitable rooms G 215-355 mm",
+      "source": {
+        "title": "ABCB Housing Provisions Part 11.2 Stairway and ramp construction",
+        "edition": "NCC 2022",
+        "clause": "Table 11.2.2a",
+        "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/11-safe-movement-and-access/part-112-stairway-and-ramp-construction"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read Table 11.2.2a on ncc.abcb.gov.au, 2026-12-04."
+    },
+    {
+      "id": "AU-STAIR2RG-1",
+      "topic": "stair_2r_plus_g",
+      "op": "range",
+      "value": [
+        550,
+        700
+      ],
+      "unit": "mm",
+      "applies_to": "stairs other than spiral",
+      "conditions": "slope relationship 2R+G",
+      "source": {
+        "title": "ABCB Housing Provisions Part 11.2 Stairway and ramp construction",
+        "edition": "NCC 2022",
+        "clause": "Table 11.2.2a",
+        "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/11-safe-movement-and-access/part-112-stairway-and-ramp-construction"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read Table 11.2.2a on ncc.abcb.gov.au, 2026-12-04."
+    },
+    {
+      "id": "AU-STAIRFLIGHT-1",
+      "topic": "stair_risers_per_flight",
+      "op": "range",
+      "value": [
+        2,
+        18
+      ],
+      "unit": "count",
+      "applies_to": "each stair flight",
+      "conditions": "winders count toward the 18; max 3 consecutive winders in lieu of a quarter landing, 6 in lieu of a half landing (11.2.2(3)(a))",
+      "source": {
+        "title": "ABCB Housing Provisions Part 11.2 Stairway and ramp construction",
+        "edition": "NCC 2022",
+        "clause": "11.2.2(1)(a)",
+        "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/11-safe-movement-and-access/part-112-stairway-and-ramp-construction"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read 11.2.2(1)(a) and 11.2.2(3)(a) on ncc.abcb.gov.au, 2026-12-04."
+    },
+    {
+      "id": "AU-OTHER-2",
+      "topic": "other",
+      "op": "<=",
+      "value": 125,
+      "unit": "mm",
+      "applies_to": "open-riser stairs (gap between treads)",
+      "conditions": "opening must not permit a 125 mm sphere to pass; solid treads required if stair >10 m high or connects >3 storeys (11.2.2(1)(e))",
+      "source": {
+        "title": "ABCB Housing Provisions Part 11.2 Stairway and ramp construction",
+        "edition": "NCC 2022",
+        "clause": "11.2.2(1)(d)",
+        "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/11-safe-movement-and-access/part-112-stairway-and-ramp-construction"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read 11.2.2(1)(d) on ncc.abcb.gov.au, 2026-12-04.",
+      "notes": "Strictly: a 125 mm sphere must not pass (op '<=' used because the schema has no '<')."
+    },
+    {
+      "id": "AU-OTHER-3",
+      "topic": "other",
+      "op": ">=",
+      "value": 750,
+      "unit": "mm",
+      "applies_to": "stair landing length",
+      "conditions": "measured 500 mm in from inside edge where direction changes; 600 mm for stairs serving only non-habitable rooms; max gradient 1:50; landing needed where a doorway opens onto a stair/ramp with level change >3 risers or 570 mm",
+      "source": {
+        "title": "ABCB Housing Provisions Part 11.2 Stairway and ramp construction",
+        "edition": "NCC 2022",
+        "clause": "11.2.5",
+        "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/11-safe-movement-and-access/part-112-stairway-and-ramp-construction"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read 11.2.5 on ncc.abcb.gov.au, 2026-12-04."
+    },
+    {
+      "id": "AU-RAMP-1",
+      "topic": "ramp_slope",
+      "op": "<=",
+      "value": "1:8",
+      "unit": "ratio",
+      "applies_to": "ramp (Class 1/10)",
+      "conditions": "landings at top, bottom and at intervals not greater than 15 m",
+      "source": {
+        "title": "ABCB Housing Provisions Part 11.2 Stairway and ramp construction",
+        "edition": "NCC 2022",
+        "clause": "11.2.3",
+        "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/11-safe-movement-and-access/part-112-stairway-and-ramp-construction"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read 11.2.3 on ncc.abcb.gov.au, 2026-12-04."
+    },
+    {
+      "id": "AU-STAIRWIDTH-1",
+      "topic": "stair_width",
+      "op": "info",
+      "value": "NCC 2022 Housing Provisions Part 11.2 sets no minimum stair width for Class 1 houses",
+      "unit": "",
+      "applies_to": "stairs in Class 1 dwellings",
+      "conditions": "",
+      "source": {
+        "title": "ABCB Housing Provisions Part 11.2 Stairway and ramp construction",
+        "edition": "NCC 2022",
+        "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/11-safe-movement-and-access/part-112-stairway-and-ramp-construction"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read Part 11.2 on 2026-12-04; only 'unobstructed width' is used to locate the going line on tapered/spiral treads."
+    },
+    {
+      "id": "AU-GUARD-1",
+      "topic": "guard_height",
+      "op": "info",
+      "value": "Continuous barrier required along open sides of stairs, ramps, floors, balconies, decks, verandahs, mezzanines and accessible roofs where a fall of 1 m or more is possible",
+      "unit": "m",
+      "applies_to": "Class 1 and 10",
+      "conditions": "retaining walls exempt unless part of a delineated access path; windows covered separately by 11.3.7/11.3.8",
+      "source": {
+        "title": "ABCB Housing Provisions Part 11.3 Barriers and handrails",
+        "edition": "NCC 2022",
+        "clause": "11.3.3",
+        "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/11-safe-movement-and-access/part-113-barriers-and-handrails"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read 11.3.3 on ncc.abcb.gov.au, 2026-12-04.",
+      "notes": "Trigger is 'fall of 1 m or more' (not strictly greater than 1 m)."
+    },
+    {
+      "id": "AU-GUARD-2",
+      "topic": "guard_height",
+      "op": ">=",
+      "value": 1.0,
+      "unit": "m",
+      "applies_to": "barrier at landings, corridors, balconies, decks and similar",
+      "conditions": "where barrier required by 11.3.3; 865 mm allowed at a landing inside edge where barrier length <=500 mm, with a transition zone permitted (11.3.4(3))",
+      "source": {
+        "title": "ABCB Housing Provisions Part 11.3 Barriers and handrails",
+        "edition": "NCC 2022",
+        "clause": "11.3.4(2)",
+        "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/11-safe-movement-and-access/part-113-barriers-and-handrails"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read 11.3.4(2)-(3) on ncc.abcb.gov.au, 2026-12-04."
+    },
+    {
+      "id": "AU-GUARD-3",
+      "topic": "guard_height",
+      "op": ">=",
+      "value": 865,
+      "unit": "mm",
+      "applies_to": "barrier on stairs and ramps",
+      "conditions": "measured vertically above stair nosings or ramp floor",
+      "source": {
+        "title": "ABCB Housing Provisions Part 11.3 Barriers and handrails",
+        "edition": "NCC 2022",
+        "clause": "11.3.4(2)",
+        "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/11-safe-movement-and-access/part-113-barriers-and-handrails"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read 11.3.4(2) on ncc.abcb.gov.au, 2026-12-04."
+    },
+    {
+      "id": "AU-GUARDOPEN-1",
+      "topic": "guard_opening",
+      "op": "<=",
+      "value": 125,
+      "unit": "mm",
+      "applies_to": "openings in required barriers",
+      "conditions": "must not permit a 125 mm sphere; gap between barrier and adjoining face <=40 mm; stairs to non-habitable rooms may use 300 mm sphere or rails with gaps <=460 mm",
+      "source": {
+        "title": "ABCB Housing Provisions Part 11.3 Barriers and handrails",
+        "edition": "NCC 2022",
+        "clause": "11.3.4(4)-(7)",
+        "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/11-safe-movement-and-access/part-113-barriers-and-handrails"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read 11.3.4(4)-(7) on ncc.abcb.gov.au, 2026-12-04.",
+      "notes": "Strictly: a 125 mm sphere must not pass (op '<=' used because the schema has no '<')."
+    },
+    {
+      "id": "AU-GUARDOPEN-2",
+      "topic": "guard_opening",
+      "op": "info",
+      "value": "Where fall exceeds 4 m, horizontal or near-horizontal elements between 150 mm and 760 mm above floor must not facilitate climbing",
+      "unit": "mm",
+      "applies_to": "required barriers",
+      "conditions": "fall > 4 m",
+      "source": {
+        "title": "ABCB Housing Provisions Part 11.3 Barriers and handrails",
+        "edition": "NCC 2022",
+        "clause": "11.3.4(8)",
+        "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/11-safe-movement-and-access/part-113-barriers-and-handrails"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read 11.3.4(8) on ncc.abcb.gov.au, 2026-12-04."
+    },
+    {
+      "id": "AU-HANDRAIL-1",
+      "topic": "handrail_height",
+      "op": ">=",
+      "value": 865,
+      "unit": "mm",
+      "applies_to": "handrail on stairway or ramp flight",
+      "conditions": "required on at least one side, full length; not required where change in elevation <1 m, on landings, or on winders with a newel post handhold",
+      "source": {
+        "title": "ABCB Housing Provisions Part 11.3 Barriers and handrails",
+        "edition": "NCC 2022",
+        "clause": "11.3.5",
+        "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/11-safe-movement-and-access/part-113-barriers-and-handrails"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read 11.3.5 on ncc.abcb.gov.au, 2026-12-04."
+    },
+    {
+      "id": "AU-OTHER-4",
+      "topic": "other",
+      "op": "info",
+      "value": "Bedroom openable window where floor is >=2 m above surface below: if openable part is <1.7 m above floor, fit restrictor/screen that blocks a 125 mm sphere and resists 250 N; if removable, also an 865 mm barrier with no climbable elements 150-760 mm. Other rooms: same barrier where floor >=4 m above surface below",
+      "unit": "mm",
+      "applies_to": "openable windows",
+      "conditions": "",
+      "source": {
+        "title": "ABCB Housing Provisions Part 11.3 Barriers and handrails",
+        "edition": "NCC 2022",
+        "clause": "11.3.7, 11.3.8",
+        "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/11-safe-movement-and-access/part-113-barriers-and-handrails"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read 11.3.7 and 11.3.8 on ncc.abcb.gov.au, 2026-12-04."
+    },
+    {
+      "id": "AU-WINDOW-1",
+      "topic": "window_area_ratio",
+      "op": ">=",
+      "value": 10,
+      "unit": "%",
+      "applies_to": "habitable room natural light, windows (light transmitting area / room floor area)",
+      "conditions": "windows open to sky, court or open verandah/carport; roof lights alternative >=3% (10.5.1(2)(b)) or proportional combination; borrowed light per 10.5.1(4)",
+      "source": {
+        "title": "ABCB Housing Provisions Part 10.5 Natural light",
+        "edition": "NCC 2022",
+        "clause": "10.5.1(2)(a)",
+        "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/10-health-and-amenity/part-105-light"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read 10.5.1(2)-(5) on ncc.abcb.gov.au, 2026-12-04."
+    },
+    {
+      "id": "AU-WINDOW-2",
+      "topic": "window_area_ratio",
+      "op": ">=",
+      "value": 3,
+      "unit": "%",
+      "applies_to": "habitable room natural light via roof lights only",
+      "conditions": "open to the sky",
+      "source": {
+        "title": "ABCB Housing Provisions Part 10.5 Natural light",
+        "edition": "NCC 2022",
+        "clause": "10.5.1(2)(b)",
+        "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/10-health-and-amenity/part-105-light"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read 10.5.1(2)(b) on ncc.abcb.gov.au, 2026-12-04."
+    },
+    {
+      "id": "AU-SETBACK-1",
+      "topic": "setback",
+      "op": ">=",
+      "value": 900,
+      "unit": "mm",
+      "applies_to": "window required for natural light that faces an allotment boundary",
+      "conditions": "horizontal distance from the window to the boundary; building planning setbacks are set by state/council, not the NCC",
+      "source": {
+        "title": "ABCB Housing Provisions Part 10.5 Natural light",
+        "edition": "NCC 2022",
+        "clause": "10.5.1(3)",
+        "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/10-health-and-amenity/part-105-light"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read 10.5.1(3) on ncc.abcb.gov.au, 2026-12-04."
+    },
+    {
+      "id": "AU-VENT-1",
+      "topic": "ventilation_ratio",
+      "op": ">=",
+      "value": 5,
+      "unit": "%",
+      "applies_to": "habitable rooms, sanitary compartments, bathrooms, shower rooms, laundries and other occupied rooms (openable area / floor area)",
+      "conditions": "openings to a court/open space, open verandah/carport or adjoining room; borrowed ventilation (not for sanitary compartments) needs 5% of combined floor area in the adjoining room; exhaust fan allowed for sanitary, laundry, kitchen, bathroom (10.6.2(3))",
+      "source": {
+        "title": "ABCB Housing Provisions Part 10.6 Ventilation",
+        "edition": "NCC 2022",
+        "clause": "10.6.2(1)-(3)",
+        "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/10-health-and-amenity/part-106-ventilation"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read 10.6.2 on ncc.abcb.gov.au, 2026-12-04."
+    },
+    {
+      "id": "AU-OTHER-1",
+      "topic": "other",
+      "op": "info",
+      "value": "NCC 2025 published 1 May 2026. Mandatory dates vary: NSW 1 May 2027, QLD 1 May 2027, ACT voluntary from 1 May 2026 and mandatory 1 May 2027, Victoria reported 1 May 2026, Tasmania reinstated NCC 2022, NT no date. Ask which edition applies to the permit date.",
+      "unit": "",
+      "applies_to": "all",
+      "conditions": "",
+      "source": {
+        "title": "NSW Government media release: NSW to adopt new National Construction Code in May 2027",
+        "url": "https://www.nsw.gov.au/ministerial-releases/nsw-to-adopt-new-national-construction-code-may-2027"
+      },
+      "confidence": "secondary",
+      "evidence": "Web search summaries on 2026-12-04 (nsw.gov.au, planning.act.gov.au, housing.qld.gov.au newsflash, industry bodies). Individual state pages not each opened.",
+      "notes": "Housing Provisions room heights, stairs and barriers were not checked against NCC 2025 text."
+    },
+    {
+      "id": "AU-NSW-1",
+      "topic": "other",
+      "op": "info",
+      "value": "NSW Housing Pattern Book Semis 01 (Anthony Gill Architects): minimum lot area 450 m2, minimum lot width 12 m, 2 storeys, FSR 0.75, 3-4 bedrooms per dwelling",
+      "unit": "m2",
+      "applies_to": "NSW only, semi-detached pattern design Semis 01",
+      "conditions": "council LEP minimum lot size for the housing type also applies (stricter governs)",
+      "source": {
+        "title": "NSW Housing Pattern Book - Semis 01 by Anthony Gill Architects",
+        "edition": "2025",
+        "url": "https://www.planning.nsw.gov.au/government-architect-nsw/housing-design/nsw-housing-pattern-book/pattern-designs/semis-01-by-anthony-gill-architects"
+      },
+      "confidence": "secondary",
+      "evidence": "Read the pattern web page on planning.nsw.gov.au, 2026-12-04.",
+      "notes": "CONFLICT: the task brief quoted 565 m2 / 15 m from the July 2025 PDF; the PDF was too large to fetch. A search summary said the PDF shows both 450 m2/12 m and 565 m2/15 m variants. See AU-NSW-2."
+    },
+    {
+      "id": "AU-NSW-2",
+      "topic": "other",
+      "op": "info",
+      "value": "Semis 01 variant: minimum lot area 565 m2, minimum lot width 15 m",
+      "unit": "m2",
+      "applies_to": "NSW only, Semis 01 pattern design (possibly a larger-lot variant)",
+      "conditions": "",
+      "source": {
+        "title": "Semis 01 by Anthony Gill Architects (PDF)",
+        "edition": "July 2025",
+        "url": "https://www.planning.nsw.gov.au/sites/default/files/2025-07/semis-01-by-anthony-gill-architects.pdf"
+      },
+      "confidence": "unverified",
+      "evidence": "PDF exceeded fetch size limit on 2026-12-04; figure comes from the brief and a search-result summary only.",
+      "notes": "Ask the user which Semis 01 variant / lot they have."
+    },
+    {
+      "id": "AU-NSW-3",
+      "topic": "building_height",
+      "op": "<=",
+      "value": 2,
+      "unit": "count",
+      "applies_to": "NSW Low Rise Housing Diversity Code complying development: dual occupancies, manor houses, terraces (storeys)",
+      "conditions": "R1, R2, R3, RU5 zones where the LEP permits the use; not on heritage items/conservation areas, battle-axe lots, unsewered land",
+      "source": {
+        "title": "Low Rise Housing Diversity Code - Frequently asked questions (NSW DPIE, July 2020)",
+        "edition": "July 2020",
+        "url": "https://www.planning.nsw.gov.au/sites/default/files/2023-03/low-rise-housing-diversity-code-faq.pdf"
+      },
+      "confidence": "secondary",
+      "evidence": "Read the NSW DPIE FAQ PDF on 2026-12-04 ('up to two storeys'); the Code text (Codes SEPP Part 3B) itself not read.",
+      "notes": "Lot size, width and setback numbers live in Codes SEPP Part 3B and the Design Guide; not read this session. A 2026 EIE proposes changes."
+    },
+    {
+      "id": "AU-NSW-4",
+      "topic": "other",
+      "op": ">=",
+      "value": 600,
+      "unit": "m2",
+      "applies_to": "NSW dual occupancy under the Low Rise Housing Diversity Code, minimum lot size where the council LEP sets none",
+      "conditions": "council LEP minimum lot size overrides",
+      "source": {
+        "title": "NSW Planning Portal - Low Rise Housing Diversity Code",
+        "url": "https://www.planningportal.nsw.gov.au/development-and-assessment/codes-sepp/low-rise-housing-diversity-code"
+      },
+      "confidence": "unverified",
+      "evidence": "Seen only in a search-result snippet on 2026-12-04; page redirected and the redirected page did not state it.",
+      "notes": "Ask the user for the LEP minimum lot size."
+    }
+  ]
+}
