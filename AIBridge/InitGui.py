@@ -36,10 +36,13 @@ def _start():
     except Exception as e:
         import FreeCAD
         FreeCAD.Console.PrintError("AIBridge failed to start: %s\n" % e)
-    # BIM's IFC observer imports IfcOpenShell on the first deleted object (9 s frozen UI); load it off the UI thread.
-    # (FreeCAD runs InitGui so module-level helpers aren't visible here, hence inline.)
-    import threading
-    threading.Thread(target=lambda: __import__("ifcopenshell"), daemon=True).start()
+    # BIM's IFC observer imported IfcOpenShell on the first deleted object (9 s frozen UI). A warm-up thread did not
+    # help (the import holds Python's lock: the UI froze ~10 s at start-up instead); guards answers it without the import.
+    try:
+        from aibridge import guards as _g
+        _g.install_ifc_guard()
+    except Exception:
+        pass
 
 
 from PySide import QtCore

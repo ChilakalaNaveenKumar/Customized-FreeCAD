@@ -603,6 +603,9 @@ def gear_pair(module=2, teeth1=20, teeth2=40, width="10mm", type="spur", helix=N
     pre = name or "Gear"
     _label(g1, "%s 1" % pre, "%s 1" % pre)
     _label(g2, "%s 2" % pre, "%s 2" % pre)
+    for a_, b_ in ((g1, g2), (g2, g1)):   # gear_edit keeps the pair in mesh
+        a_.addProperty("App::PropertyString", "AIMate", "AI", "the gear this one meshes with")
+        a_.AIMate = b_.Name
     d.recompute()
     return {"id": g1.Label, "mate": g2.Label, "centre_distance": round(a, 3), "ratio": round(z2 / float(z1), 4),
             "summary": "%s pair m%g: %d/%d teeth (ratio %.3g:1), centre distance %s, pitch dias %s and %s" % (

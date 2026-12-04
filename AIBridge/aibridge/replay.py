@@ -62,6 +62,28 @@ def restore_snapshot(doc):
     return True
 
 
+LISTENERS = []    # called (once, on the event loop) after anything that can change a timeline or the active doc
+_due = [False]
+
+
+def changed(*_a):
+    """The timeline or the active document may have changed: tell the panel, coalesced; no polling."""
+    if not LISTENERS or _due[0] or not FreeCAD.GuiUp:
+        return
+    _due[0] = True
+    from PySide import QtCore
+    QtCore.QTimer.singleShot(0, _notify)
+
+
+def _notify():
+    _due[0] = False
+    for fn in list(LISTENERS):
+        try:
+            fn()
+        except Exception as e:
+            _log("listener failed: %s" % e)
+
+
 class _Observer:
     """Undo/redo done outside replay.goto (Ctrl+Z, the undo tool) takes the step off / back on the timeline;
     saving snapshots the timeline, opening restores the snapshot that matches the file."""
@@ -73,14 +95,21 @@ class _Observer:
                 snapshot(doc)
         except Exception as e:
             _log("snapshot failed: %s" % e)
+        changed()
 
     def slotCreatedDocument(self, doc):
         _tokens.pop(doc.Name, None)
+        changed()
 
     def slotDeletedDocument(self, doc):
         _tokens.pop(doc.Name, None)
+        changed()
+
+    def slotActivateDocument(self, doc):
+        changed()
 
     def slotUndoDocument(self, doc):
+        changed()
         if _quiet[0]:
             return
         if rewound_at(doc) is not None:
@@ -92,6 +121,7 @@ class _Observer:
             _rewrite(doc, st)
 
     def slotRedoDocument(self, doc):
+        changed()
         if _quiet[0]:
             return
         if rewound_at(doc) is not None:
@@ -394,6 +424,7 @@ def goto(doc, n):
 
 def _ai_steps(st):
     from . import registry
+    registry.ensure()
     return [s for s in st if registry.TOOLS.get(s["tool"], {}).get("mutates")]
 
 

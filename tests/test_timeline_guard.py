@@ -58,6 +58,9 @@ ARGS = {
     "surface_analysis": {"ref": W}, "task_panel": {}, "undo": None, "undo_steps": {"n": 0},
     "verify": {"views": "iso,top"}, "walkthrough": {"eye": "10m"}, "window_shot": {"path": os.path.join(TMP, "x.txt")},
     "workbench": {},
+    "compare_levels": {}, "describe": {"ref": W}, "edit_options": {"ref": W}, "levels": {},
+    "objects_at": {"at": "1m,1m"}, "relation": {"a": W, "b": "Living label"}, "room_summary": {"room": "Living"},
+    "storey_check": {}, "where": {"refs": W}, "perf_settings": {"action": "show"},
 }
 # by design these move the model or the active document; they are only called with arguments they refuse above
 SKIP = {"new_doc": "makes a new active document", "undo": "takes the last step off on purpose"}

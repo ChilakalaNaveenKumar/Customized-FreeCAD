@@ -119,6 +119,9 @@ def _claude():
     return None
 
 
+_KEY_EVENTS = frozenset((QtCore.QEvent.ShortcutOverride, QtCore.QEvent.KeyPress))
+
+
 class Chat(QtWidgets.QWidget):
     def __init__(self):
         super().__init__()
@@ -245,8 +248,11 @@ class Chat(QtWidgets.QWidget):
         for b in (self.b_first, self.b_prev, self.b_play, self.b_next, self.b_last, self.b_apply, self.b_change):
             b.setSizePolicy(QtWidgets.QSizePolicy.Ignored, b.sizePolicy().verticalPolicy())
             b.setMinimumWidth(30)
-        self.refresh = QtCore.QTimer(self, interval=1000, timeout=lambda: (self.refresh_steps(), self._poll_outbox()))
-        self.refresh.start()
+        # nothing polls at idle: the timeline/stage refresh on replay change notices (every bridge call, undo/redo,
+        # save, document switch); the dev-session outbox is read only while a request waits for its reply
+        self.outbox_timer = QtCore.QTimer(self, interval=1000, timeout=self._poll_outbox)
+        replay.LISTENERS.append(self._replay_changed)
+        QtCore.QTimer.singleShot(0, self.refresh_steps)
         self.say("AI", "Hi. Tell me what to build, e.g. <i>a 30 x 44 ft ranch house, 3 bedrooms</i>. "
                        "Every change I make becomes a step below: scrub back, change something, and the later "
                        "steps can be re-applied on top.")
@@ -254,6 +260,21 @@ class Chat(QtWidgets.QWidget):
         voice.attach(self)  # Speak button + Cmd+Shift+Space
 
     # ---------------------------------------------------------------- chat
+    def _replay_changed(self):
+        try:
+            self.refresh_steps()
+        except RuntimeError:  # panel deleted
+            if self._replay_changed in replay.LISTENERS:
+                replay.LISTENERS.remove(self._replay_changed)
+
+    def _set_waiting(self, on):
+        # the dev connector's outbox is read while a reply is awaited (and in session mode, where it may speak later)
+        self.waiting = on
+        if (on or self.mode == "session") and not self.outbox_timer.isActive():
+            self.outbox_timer.start()
+        elif not on and self.mode != "session":
+            self.outbox_timer.stop()
+
     def say(self, who, html, detail=False):
         if detail and not FreeCAD.ParamGet(PARAM).GetBool("ShowDetails", False):
             return  # each command is already shown in the model and the command line; the chat stays readable
@@ -265,8 +286,8 @@ class Chat(QtWidgets.QWidget):
         self.log.verticalScrollBar().setValue(self.log.verticalScrollBar().maximum())
 
     def eventFilter(self, obj, ev):
-        if not hasattr(self, "input"):
-            return False  # still building the panel
+        if ev.type() not in _KEY_EVENTS or not hasattr(self, "input"):
+            return False  # paints, hovers...; or still building the panel
         if obj is not self.input and ev.type() in (QtCore.QEvent.ShortcutOverride, QtCore.QEvent.KeyPress):
             # typing anywhere in the panel goes to the input box, never to FreeCAD shortcuts (L,E = Leader...)
             mods = ev.modifiers() & (QtCore.Qt.ControlModifier | QtCore.Qt.MetaModifier | QtCore.Qt.AltModifier)
@@ -292,6 +313,8 @@ class Chat(QtWidgets.QWidget):
         self.session = None
         self.ctx_tokens = 0
         self.mode = "cli"
+        if not self.waiting:
+            self.outbox_timer.stop()
         self.log.clear()
         self.say("AI", "New chat. The model stays as it is.")
 
@@ -349,7 +372,7 @@ class Chat(QtWidgets.QWidget):
             with open(INBOX, "a", encoding="utf-8") as f:
                 f.write(json.dumps({"t": time.time(), "cancel": True,
                                     "doc": self._doc().Name if self._doc() else None}) + "\n")
-            self.waiting = False
+            self._set_waiting(False)
             self.status.setText("")
             self.stop_btn.setEnabled(False)
             self.say("tool", "request withdrawn")
@@ -452,7 +475,7 @@ class Chat(QtWidgets.QWidget):
         import time
         with open(INBOX, "a", encoding="utf-8") as f:
             f.write(json.dumps({"t": time.time(), "text": text, "doc": self._doc().Name if self._doc() else None}) + "\n")
-        self.waiting = True
+        self._set_waiting(True)
         self.sent_at = time.time()
         self.status.setText("sent to Claude Code session, waiting...")
         self.stop_btn.setEnabled(True)
@@ -491,7 +514,7 @@ class Chat(QtWidgets.QWidget):
             self.say(m.get("who", "AI"), _md(m.get("text", "")))
             if m.get("done"):
                 self._fit()
-                self.waiting = False
+                self._set_waiting(False)
                 self.status.setText("")
                 self.stop_btn.setEnabled(False)
 
@@ -502,6 +525,7 @@ class Chat(QtWidgets.QWidget):
     def _waiting(self, d):
         """Pending steps that re-apply will run, in order: they sit on the timeline after the last done step."""
         from . import registry
+        registry.ensure()
         return [s for s in replay.pending(d) if s["result"].get("ok") and registry.TOOLS.get(s["tool"], {}).get("mutates")]
 
     def _swap_log(self, d):

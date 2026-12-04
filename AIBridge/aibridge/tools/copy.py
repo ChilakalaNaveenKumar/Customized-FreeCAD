@@ -245,6 +245,12 @@ def _one_copy(objs, v, how="offset"):
     moved = set()
     for o, c in pairs:
         _translate(c, v, new_names, moved)
+    own = {c.Name for _o, c in pairs}
+    for _o, c in pairs:   # copied voids/additions (a slab's lift void) travel with their copy
+        for x in (getattr(c, "Subtractions", None) or []) + (getattr(c, "Additions", None) or []):
+            if x.Name in new_names and x.Name not in moved and x.Name not in own and hasattr(x, "Placement"):
+                x.Placement = FreeCAD.Placement(x.Placement.Base + v, x.Placement.Rotation)
+                moved.add(x.Name)
     d.recompute()
     problems, colors_seen = _verify(pairs, v)
     if problems:
@@ -282,9 +288,29 @@ def copy(refs, offset=None, to=None):
         _fail("offset is zero; the copy would sit on the original", "use e.g. offset='5m,0'")
     with _guard(d):
         pairs, nextra, colors_seen = _one_copy(objs, v)
+        moved = _restorey(pairs)
     ids = [c.Label for o, c in pairs if o in objs]
-    return {"id": ids[0], "ids": ids, "summary": "Copied " + _describe(pairs, objs, nextra, colors_seen, v),
-            "openings_copied": nextra}
+    summ = "Copied " + _describe(pairs, objs, nextra, colors_seen, v)
+    if moved:
+        summ += "; put on the storey they now sit on: " + ", ".join(moved[:6])
+    return {"id": ids[0], "ids": ids, "summary": summ, "openings_copied": nextra}
+
+
+def _restorey(pairs):
+    """A copy that lands on another storey's elevation joins that storey instead of the original's."""
+    from . import storey
+    S = storey._storeys(pairs[0][0].Document) if pairs else []
+    out = []
+    for o, c in pairs if len(S) > 1 else []:
+        ps = storey._parent_storeys(o)
+        sh = storey._shape(c)
+        if not ps or sh is None:
+            continue
+        h = storey._home(S, storey._zref(c, sh))
+        if h is not ps[0]:
+            storey._put(c, h)
+            out.append("%s on %s" % (c.Label, h.Label))
+    return out
 
 
 @tool("array", "Rectangular array of verified copies: rows along +y (dy), cols along +x (dx); original is row0/col0")

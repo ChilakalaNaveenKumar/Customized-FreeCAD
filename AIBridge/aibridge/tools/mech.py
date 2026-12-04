@@ -632,16 +632,15 @@ def explode(refs="all", factor=1.0, axis="auto"):
                     and not c.Shape.isNull() and c.Shape.Solids and hasattr(c, "Placement")]
         if not kids:
             continue
-        for c in kids if plain else []:
+        for c in kids:   # parts keep their own placement (links, moved shapes): put back returns to it
             if "AIHome" not in c.PropertiesList:
                 c.addProperty("App::PropertyPlacement", "AIHome", "AI", "placement before explode")
                 c.setEditorMode("AIHome", 2)
                 c.AIHome = c.Placement
 
-        def home_bb(c):  # where the part sits when put back (an exploded plain part is only shifted)
+        def home_bb(c):  # where the part sits when put back (an exploded part is only shifted)
             b = FreeCAD.BoundBox(c.Shape.BoundBox)
-            if plain:
-                b.move(c.AIHome.Base - c.Placement.Base)
+            b.move(c.AIHome.Base - c.Placement.Base)
             return b
         bb = FreeCAD.BoundBox()
         for c in kids:
@@ -658,12 +657,9 @@ def explode(refs="all", factor=1.0, axis="auto"):
                 off = Vector(v.x, v.y, 0) * f
             else:
                 off = Vector(v.x * 0.6, v.y * 0.6, v.z * 1.5 + (i - len(order) / 2.0) * span * 0.02) * f
-            if plain:
-                c.Placement = FreeCAD.Placement(c.AIHome.Base + off, c.AIHome.Rotation)
-                if not f:  # put back: the next explode starts from wherever the part is then
-                    c.removeProperty("AIHome")
-            else:
-                c.Placement = FreeCAD.Placement(off, FreeCAD.Rotation())
+            c.Placement = FreeCAD.Placement(c.AIHome.Base + off, c.AIHome.Rotation)
+            if not f:  # put back: the next explode starts from wherever the part is then
+                c.removeProperty("AIHome")
             moved += 1
     return {"summary": "%s %d parts of %d assemblies%s" % ("Exploded" if f else "Put back", moved, len(asms),
                                                            (" (factor %g, %s)" % (f, axis)) if f else "")}

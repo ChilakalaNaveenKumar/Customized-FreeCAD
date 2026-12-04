@@ -1530,13 +1530,24 @@ def _expected(ka, kb):
 
 def _world(o, sh):
     try:
-        gp = o.getGlobalPlacement()
+        gp = o.getGlobalPlacement() if hasattr(o, "getGlobalPlacement") else _chain(o)
         if hasattr(o, "Placement") and not gp.isSame(o.Placement, 1e-9):
             sh = sh.copy()
             sh.Placement = gp.multiply(o.Placement.inverse()).multiply(sh.Placement)
     except Exception:
         pass
     return sh
+
+
+def _chain(o):
+    """Global placement of an object without getGlobalPlacement (App::Link): its own times its parents'."""
+    pl, p = FreeCAD.Placement(o.Placement), o
+    for _ in range(20):
+        p = p.getParentGeoFeatureGroup()
+        if p is None:
+            break
+        pl = p.Placement.multiply(pl)
+    return pl
 
 
 def _clash_items(d, refs, hardware):

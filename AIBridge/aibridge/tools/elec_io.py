@@ -1214,8 +1214,11 @@ def export_file(path, refs=None, page=None):
             import importSVG
             importSVG.export(objs, p)
     elif ext == "ifc":
-        from importers import exportIFC
-        exportIFC.export(objs, p)
+        # linked floors and furniture parts become real elements in a scratch copy; the file is read back
+        from . import storey
+        rep = storey.ifc_export(d, p, [o.Name for o in objs] if refs else None)
+        rep["objects"] = len(objs)
+        return rep
     elif ext in ("step", "stp", "iges", "igs"):
         import Import
         Import.export([o for o in objs if not o.TypeId.startswith("Mesh::")], p)
@@ -1369,6 +1372,10 @@ DOCS = {
                     "refs": "objects or groups to export (default every visible top-level object); for pdf a "
                             "page or the sheet it was made from",
                     "page": "TechDraw page (or its sheet) for pdf/svg; may be left out when there is one page",
+                    "result": "for .ifc the model is copied to a scratch document first: linked floors (repeat_storey), "
+                           "furniture parts and finishes become real IFC elements in their storey (your model is "
+                           "not changed); the file is read back and the walls, slabs, doors, windows, stairs, "
+                           "railings and furniture per storey are compared with the model",
                     "example": "export_file path=~/Desktop/schematic.pdf page='Flight controller F405 - schematic'"},
     "undo_steps": {"n": "how many steps (each AI tool call is one step)",
                    "redo": "1 = redo instead of undo",

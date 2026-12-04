@@ -4,6 +4,7 @@ import importlib
 import json
 import os
 import pkgutil
+import sys
 import time
 import traceback
 
@@ -41,6 +42,7 @@ def dispatch(req):
     if not isinstance(req, dict) or "tool" not in req:
         return {"id": rid, "result": {"ok": False, "error": "request must be {\"id\",\"tool\",\"args\"}"}}
     name, args = req["tool"], req.get("args") or {}
+    registry.ensure()
     if not isinstance(args, dict):
         return {"id": rid, "result": {"ok": False, "error": "args must be an object"}}
     if name == "ping":
@@ -90,6 +92,7 @@ def handle_line(line):
         return {"id": req.get("id"), "result": {"ok": False, "error": "the step timeline is replaying right now",
                                                 "hint": "try again in a few seconds"}}
     show = None
+    registry.ensure()
     if isinstance(req, dict) and registry.TOOLS.get(req.get("tool"), {}).get("mutates"):
         from . import showcase  # the user watches each AI change being made, step by step
         show = showcase.before(req["tool"], req.get("args") or {})
@@ -102,6 +105,19 @@ def handle_line(line):
         log(traceback.format_exc())
         return {"id": req.get("id") if isinstance(req, dict) else None,
                 "result": {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}}
+    finally:
+        _after_call()
+
+
+def _after_call():
+    """A bridge call may have moved the timeline, the stage or the view: push it to the GUI (nothing polls)."""
+    replay.changed()
+    pulse = sys.modules.get("acadfeel.pulse")  # AutoCAD Feel, when loaded: ribbon/prompt follow the change
+    if pulse is not None and FreeCAD.GuiUp:
+        try:
+            pulse.kick()
+        except Exception:
+            pass
 
 
 class Server:
@@ -160,7 +176,7 @@ def start(port=None):
     doc_p = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document")
     if doc_p.GetInt("MaxUndoSize", 20) < 300:  # the name FreeCAD reads; step timelines walk undo/redo
         doc_p.SetInt("MaxUndoSize", 300)
-    loaded, failed = load_tools()
+    registry._LOADER[0] = load_tools  # tool modules load on the first call (~0.4 s), not during start-up
     err = None
     for p_try in range(port, port + 10):  # a second FreeCAD gets the next free port, not someone else's model
         try:
@@ -173,5 +189,5 @@ def start(port=None):
         log("server start failed: %s" % err)
         return None
     os.environ["AIBRIDGE_PORT"] = str(port)  # fcad started by this FreeCAD's chat talks to this FreeCAD
-    log("listening on 127.0.0.1:%d tools=%s failed=%s" % (port, loaded, list(failed)))
+    log("listening on 127.0.0.1:%d (tools load on first use)" % port)
     return _server

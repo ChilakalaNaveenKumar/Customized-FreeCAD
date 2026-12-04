@@ -834,6 +834,7 @@ def furniture(kind, at=None, facing=None, room=None, against=None, along=None, w
     rname, rpts, rz, _rh = None, None, 0.0, None
     if room is not None:
         rname, (rpts, rz, _rh) = finish._room(d, room)
+        rz, _rh = _room_level_z(d, rname, rz, _rh)
     if kind == "swing" and height is None:
         h = _rh or h
     if against is not None:
@@ -860,7 +861,7 @@ def furniture(kind, at=None, facing=None, room=None, against=None, along=None, w
     else:
         p = units.point(at)
     facing = facing or "south"
-    z = units.length(elevation) if elevation is not None else (rz or 0.0) + (15.0 if _has_floor(d, rname) else 0.0)
+    z = units.length(elevation) if elevation is not None else _floor_top(d, rname, rz or 0.0)
     if kind == "upper_cabinets" and elevation is None:
         z += 1450.0
     if elevation is None and kind in MOUNT:
@@ -908,31 +909,140 @@ def make_assembly(d, kind, kit, pl, name, args, mat, size_text, group_label):
         asm.addProperty("App::PropertyString", prop, "AI", doc)
         setattr(asm, prop, val)
     lbl = _name(d, asm, name, kind)
+    kids = fill_parts(d, asm, lbl, kit, mat)
+    asm.Placement = pl
+    finish.group(d, group_label).addObject(asm)
+    d.recompute()
+    return asm, lbl, kids
+
+
+INSTANCE = [True]  # repeated part geometry is stored once; the other copies are App::Links to it
+
+
+def fill_parts(d, asm, lbl, kit, mat):
+    """One object per kit part inside asm (also used by furniture_edit to rebuild a piece in place). Parts that
+    repeat (screws, hinges, legs, slats, chairs) share one stored shape: the first is the source, the rest link it."""
     kids = []
-    for part in kit.parts:
-        o = d.addObject("Part::Feature", "Component")
-        o.Shape = part["shape"]
-        for prop, val, doc in (("AIPart", part["name"], "part name"),
-                               ("AIMaterial", mat.get(part["role"], (0, part["role"]))[1], "material"),
+    share = _instances(kit) if INSTANCE[0] else {}
+    sources = {}
+    for i, part in enumerate(kit.parts):
+        col, mname = mat.get(part["role"], (finish.rgb("grey"), part["role"]))
+        how = share.get(i)
+        if how is None or how[0] == i:   # a source keeps its own shape exactly as built
+            o = d.addObject("Part::Feature", "Component")
+            o.Shape = part["shape"]
+            sources[i] = o
+            how = None
+        else:
+            o = d.addObject("App::Link", "Component")
+            o.LinkedObject = sources[how[0]]
+            o.Placement = how[1]
+        for prop, val, doc in (("AIPart", part["name"], "part name"), ("AIMaterial", mname, "material"),
                                ("AISpec", part["spec"] or "", "hardware spec")):
             o.addProperty("App::PropertyString", prop, "AI", doc)
             setattr(o, prop, str(val))
         o.addProperty("App::PropertyBool", "AIHardware", "AI", "screw, bolt, hinge, bracket...")
         o.AIHardware = bool(part["hw"])
+        o.addProperty("App::PropertyColor", "AIColor", "AI", "colour (also used by headless renders)")
+        o.AIColor = tuple(col)[:3]
         o.Label = "%s %s" % (lbl, part["name"])
         vo = getattr(o, "ViewObject", None)
-        if vo is not None:
-            vo.ShapeColor = mat.get(part["role"], (finish.rgb("grey"), ""))[0]
+        if vo is not None and o.TypeId != "App::Link":  # a link shows its source's colours and lines
+            vo.ShapeColor = col
             vo.LineColor = (0.22, 0.22, 0.22)
             vo.LineWidth = 1.0
             if part["glass"]:
                 vo.Transparency = part["glass"] if isinstance(part["glass"], int) and part["glass"] > 1 else 75
         kids.append(o)
     asm.addObjects(kids)
-    asm.Placement = pl
-    finish.group(d, group_label).addObject(asm)
-    d.recompute()
-    return asm, lbl, kids
+    return kids
+
+
+def part_shape(o):
+    """A part's shape in its assembly's coordinates (a plain part or a link to a shared one), or None."""
+    sh = getattr(o, "Shape", None)
+    try:
+        return None if sh is None or sh.isNull() else sh
+    except Exception:
+        return None
+
+
+def _centre(sh):
+    """Volume centre: it moves exactly with the part, unlike a bounding box around curved faces."""
+    sol = sh.Solids
+    if not sol:
+        return sh.BoundBox.Center
+    v = sum(x.Volume for x in sol)
+    if v <= 0:
+        return sh.BoundBox.Center
+    return sum((x.CenterOfMass * x.Volume for x in sol), Vector()) * (1.0 / v)
+
+
+def _sig(sh):
+    bb = sh.BoundBox
+    return (sh.ShapeType, len(sh.Solids), len(sh.Faces), len(sh.Edges), len(sh.Vertexes), round(sh.Volume, 1),
+            round(sh.Area, 1)) + tuple(sorted(round(x, 1) for x in (bb.XLength, bb.YLength, bb.ZLength)))
+
+
+def _marks(sh, c):
+    """Vertices, face centres and edge midpoints relative to c: equal sets mean the same part, same orientation."""
+    pts = [v.Point - c for v in sh.Vertexes]
+    pts += [f.CenterOfMass - c for f in sh.Faces]
+    for e in sh.Edges:
+        try:
+            pts.append(e.valueAt((e.FirstParameter + e.LastParameter) / 2.0) - c)
+        except Exception:
+            pass
+    return pts
+
+
+def _key(pts):
+    return sorted((round(q.x, 2), round(q.y, 2), round(q.z, 2)) for q in pts)
+
+
+_TURNS = [FreeCAD.Rotation(Vector(0, 0, 1), a) for a in (0, 90, 180, 270)]
+
+
+def _instances(kit):
+    """{part index: (source index, link placement)} for parts whose geometry repeats exactly (same faces after a
+    move and a quarter turn about z). The source keeps its shape; glass stays its own (transparency is per object)."""
+    groups = {}
+    for i, p in enumerate(kit.parts):
+        if p["glass"]:
+            continue
+        try:
+            groups.setdefault((_sig(p["shape"]), p["role"], bool(p["hw"]), p["spec"]), []).append(i)
+        except Exception:
+            continue
+    out = {}
+    for idx in groups.values():
+        if len(idx) < 2:
+            continue
+        srcs = []  # [source index, centre, source marks, [(part, link placement)]]
+        for i in idx:
+            sh = kit.parts[i]["shape"]
+            c = _centre(sh)
+            mk = _key(_marks(sh, c))
+            hit = None
+            for s in srcs:
+                for r in _TURNS:
+                    if _key([r.multVec(q) for q in s[2]]) == mk:
+                        hit = (s, r)
+                        break
+                if hit:
+                    break
+            if hit:   # the link shows the source's shape turned by r about its centre, moved onto this centre
+                s, r = hit
+                s[3].append((i, FreeCAD.Placement(c - r.multVec(s[1]), r)))
+            else:
+                srcs.append([i, c, _marks(sh, c), [(i, None)]])
+        for s in srcs:
+            if len(s[3]) < 2:
+                continue
+            loc = kit.parts[s[0]]["shape"].Placement   # a link replaces its source's own placement: keep it
+            for i, pl in s[3]:
+                out[i] = (s[0], pl.multiply(loc) if pl is not None else None)
+    return out
 
 
 def world(asm, hardware=True):
@@ -949,6 +1059,47 @@ def world(asm, hardware=True):
     return c
 
 
+def world_parts(asm, hardware=True):
+    """The assembly's parts as separate shapes in model coordinates."""
+    out = []
+    for o in asm.Group:
+        sh = part_shape(o)
+        if sh is None or (not hardware and getattr(o, "AIHardware", False)):
+            continue
+        sh = sh.copy(False)
+        sh.Placement = asm.Placement.multiply(sh.Placement)
+        out.append(sh)
+    return out
+
+
+def _bound(shapes):
+    if not shapes:
+        return None
+    bb = FreeCAD.BoundBox(shapes[0].BoundBox)
+    for s in shapes[1:]:
+        bb.add(s.BoundBox)
+    return bb
+
+
+def overlap_volume(a, b, stop=None):
+    """Shared volume of two part lists, part by part: one boolean on whole compounds of a furnished room
+    held over 1 GB; small pairwise booleans give the same volume. stop: return once it is above this."""
+    v = 0.0
+    bbs = [sb.BoundBox for sb in b]   # each .BoundBox read leaks a weakref in FreeCAD 1.1 (PyObjectBase tracking)
+    for sa in a:
+        ba = sa.BoundBox
+        for sb, bb in zip(b, bbs):
+            if _box_overlap(ba, bb) <= 0:
+                continue
+            try:
+                v += sa.common(sb).Volume
+            except Exception:
+                continue
+            if stop is not None and v > stop:
+                return v
+    return v
+
+
 def _shrink(pts, by):
     c = sum(pts, Vector()) * (1.0 / len(pts))
     return [q + (c - q).normalize() * by for q in pts]
@@ -956,6 +1107,24 @@ def _shrink(pts, by):
 
 def _has_floor(d, rname):
     return bool(rname) and finish._thing(d, rname, "floor") is not None
+
+
+def _room_level_z(d, rname, rz, rh):
+    """A plan room drawn on a level stands on that level (finish.rooms gives every plan room the lowest wall base)."""
+    for o in d.Objects:
+        if getattr(o, "PlanRoom", None) == rname and getattr(o, "PlanLevel", ""):
+            lv = d.getObject(o.PlanLevel)
+            if lv is not None:
+                return lv.Placement.Base.z, (lv.Height.Value or rh)
+    return rz, rh
+
+
+def _floor_top(d, rname, z):
+    """Furniture stands on the room's floor finish when it has one (its top), else on the level."""
+    f = finish._thing(d, rname, "floor") if rname else None
+    if f is not None and not f.Shape.isNull() and -1.0 < f.Shape.BoundBox.ZMax - z < 300.0:
+        return f.Shape.BoundBox.ZMax
+    return z + (15.0 if f is not None else 0.0)
 
 
 def _name(d, o, name, kind):
@@ -969,17 +1138,8 @@ def _clear_wall(d, asm, away):
     stands half its thickness inside the room outline)."""
     walls = [x for x in d.Objects if Draft.getType(x) == "Wall" and not x.Shape.isNull()]
     for _ in range(40):
-        sh = world(asm, hardware=False)
-        hit = False
-        for w in walls:
-            if _box_overlap(sh.BoundBox, w.Shape.BoundBox) > 1e3:
-                try:
-                    if sh.common(w.Shape).Volume > 1e3:
-                        hit = True
-                        break
-                except Exception:
-                    pass
-        if not hit:
+        pieces = world_parts(asm, hardware=False)
+        if not any(overlap_volume(pieces, [w.Shape], 1e3) > 1e3 for w in walls):
             return
         asm.Placement.Base = asm.Placement.Base + away * 10.0
 
@@ -995,22 +1155,22 @@ def _clashes(d, asm):
     out = []
     if asm.AIKind == "rug":
         return out
-    sh = world(asm, hardware=False)
+    mine = world_parts(asm, hardware=False)
+    bb = _bound(mine)
     for x in d.Objects:
         if x is asm:
             continue
         if Draft.getType(x) == "Wall" and not x.Shape.isNull():
-            other = x.Shape
+            other = [x.Shape]
         elif x.TypeId == "App::Part" and "AIKind" in x.PropertiesList and x.AIKind != "rug":
-            other = world(x, hardware=False)
+            if bb is None or _box_overlap(bb, Part.getShape(x).BoundBox) <= 2e5:
+                continue   # far apart: skip listing its parts
+            other = world_parts(x, hardware=False)
         else:
             continue
-        if _box_overlap(sh.BoundBox, other.BoundBox) <= 2e5:  # the common can't be bigger than the boxes' overlap
+        if bb is None or _box_overlap(bb, _bound(other) or bb) <= 2e5:  # common can't beat the boxes' overlap
             continue
-        try:
-            v = sh.common(other).Volume
-        except Exception:
-            continue
+        v = overlap_volume(mine, other)
         if v > 2e5:
             out.append("overlaps %s (%.1f L)" % (x.Label, v / 1e6))
     return out

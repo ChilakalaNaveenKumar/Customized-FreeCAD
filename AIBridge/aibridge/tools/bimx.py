@@ -86,6 +86,17 @@ def stair_data(o, riser, tread, width):
         setattr(o, prop, float(val))
 
 
+def remember(o, args, made=None):
+    """Keep the call that built o (and the other objects it made) so edit tools can rebuild it cleanly."""
+    import json
+    for prop, val in (("AIArgs", {k: v for k, v in args.items() if v is not None}), ("AIMade", made)):
+        if val is None:
+            continue
+        if prop not in o.PropertiesList:
+            o.addProperty("App::PropertyString", prop, "AI", "the call that made it / objects made with it")
+        setattr(o, prop, json.dumps(val))
+
+
 def _hide(o):
     o.Visibility = False
     vo = getattr(o, "ViewObject", None)
@@ -520,6 +531,8 @@ def _inset_run(pts, run, off, closed):
       "(edges='all' or '0,2'); height (default 1.0 m railing / 1.05 m balcony / 1.0 m parapet); level or elevation")
 def railing(points=None, ref=None, edges="all", kind="railing", height=None, thickness=None, level=None,
             elevation=None, closed=False, material=None, name=None):
+    call = dict(points=points, ref=ref, edges=edges, kind=kind, height=height, thickness=thickness, level=level,
+                elevation=elevation, closed=closed, material=material, name=name)
     d = _doc()
     kind = str(kind).strip().lower().replace("balcony edge", "balcony")
     if kind not in ("railing", "parapet", "balcony"):
@@ -577,6 +590,8 @@ def railing(points=None, ref=None, edges="all", kind="railing", height=None, thi
                 _fail("%s came out invalid" % o.Label, "check the points")
             if abs(o.Shape.BoundBox.ZMax - (z + h)) > 2.0 and getattr(o, "AIBimx", "") != "railing glass":
                 _fail("%s top is at %s, expected %s" % (o.Label, fl(o.Shape.BoundBox.ZMax), fl(z + h)))
+        for o in made:
+            remember(o, call, [x.Name for x in made])
     return {"id": made[0].Label, "ids": [o.Label for o in made],
             "summary": "%s %s long, %s high, top at %s (%s)%s" % (
                 kind.capitalize(), fl(total), fl(h), fl(z + h), mat,
@@ -770,6 +785,9 @@ def _place(shapes, origin, ang, flip=False):
 def stairs_shaped(shape, start="0,0", direction="+x", width="1m", height=None, steps=None, tread="280mm",
                   turn="left", split=None, landing=None, gap="100mm", radius=None, inner="150mm", rotation=None,
                   level=None, material="RCC", name=None):
+    call = dict(shape=shape, start=start, direction=direction, width=width, height=height, steps=steps, tread=tread,
+                turn=turn, split=split, landing=landing, gap=gap, radius=radius, inner=inner, rotation=rotation,
+                level=level, material=material, name=name)
     d = _doc()
     shape = str(shape).strip().upper().replace("DOG-LEG", "U").replace("DOGLEG", "U")
     if shape not in ("L", "U", "SPIRAL"):
@@ -792,7 +810,9 @@ def stairs_shaped(shape, start="0,0", direction="+x", width="1m", height=None, s
     flip = t == "right"
     waist = 150.0
     if shape == "SPIRAL":
-        return _spiral(d, p, ang, n, riser, h, w, radius, inner, rotation, flip, lv, material, name)
+        res = _spiral(d, p, ang, n, riser, h, w, radius, inner, rotation, flip, lv, material, name)
+        remember(d.getObjectsByLabel(res["id"])[0], call)
+        return res
     k1 = int(split) if split is not None else n // 2
     k2 = n - k1
     if k1 < 2 or k2 < 2:
@@ -818,6 +838,7 @@ def stairs_shaped(shape, start="0,0", direction="+x", width="1m", height=None, s
     with _guard(d):
         s, lbl = _struct(d, solid, name, "Stairs", "Stair", "stairs", material, lv, (0.78, 0.76, 0.72))
         stair_data(s, riser, tr, w)
+        remember(s, call)
         d.recompute()
         if s.Shape.isNull() or not s.Shape.isValid() or not s.Shape.Solids:
             _fail("stairs shape is invalid")

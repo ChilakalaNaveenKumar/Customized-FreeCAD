@@ -230,6 +230,9 @@ def _mesh_objects(d, skip_covers):
         nparts += len(pieces)
         nfaces += len(sh.Faces)
         nobj += 1
+    live, names = set(FreeCAD.listDocuments()), {o.Name for o in d.Objects}
+    for k in [k for k in _MESH if k[0] not in live or (k[0] == d.Name and k[1] not in names)]:
+        del _MESH[k]   # meshes of deleted objects (a rebuilt piece gets new parts) and closed models
     LAST_EXPORT.clear()
     LAST_EXPORT.update({"objects": nobj, "parts": nparts, "faces": nfaces, "meshes": len(out),
                         "skipped": skipped})
