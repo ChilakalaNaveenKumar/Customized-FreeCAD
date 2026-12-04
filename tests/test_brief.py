@@ -46,6 +46,7 @@ a = brief.claude_args("hi", "SID", call, "PROMPT", ["Bash(fcad:*)"], "claude-x")
 sysp = a[a.index("--append-system-prompt") + 1]
 check("--strict-mcp-config" in a and "--disable-slash-commands" in a and a[a.index("--setting-sources") + 1] == "project,local",
       "lean launch: no user plugins, skills or MCP servers")
+check(a[a.index("--effort") + 1] == "high", "AI always runs at high effort")
 check(sysp.startswith("PROMPT") and "plan_room(" in sysp and "schematic(" in sysp, "tool list in the system prompt")
 check(a[a.index("--resume") + 1] == "SID" and a[a.index("--model") + 1] == "claude-x", "resume and model passed on")
 print("ALL OK" if not bad else "FAILS: %s" % bad)

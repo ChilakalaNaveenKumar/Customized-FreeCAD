@@ -126,7 +126,8 @@ def for_message(text, call, n_tools=5, n_recipes=2):
 # Only what this panel needs: the user's own plugins, hooks, skills, MCP servers and CLAUDE.md are for their other
 # work and cost ~35k tokens on every request.
 LEAN = ["--setting-sources", "project,local", "--strict-mcp-config", "--disable-slash-commands",
-        "--tools", "Bash,Read,Edit,Write,Grep,Glob,WebSearch,WebFetch"]
+        "--tools", "Bash,Read,Edit,Write,Grep,Glob,WebSearch,WebFetch",
+        "--effort", "high"]   # the CLI default is medium; the user wants high on every call
 _tools_cache = {}
 
 
