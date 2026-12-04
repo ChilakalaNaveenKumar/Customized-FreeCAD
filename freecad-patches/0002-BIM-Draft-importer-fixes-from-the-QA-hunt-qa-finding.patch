@@ -1,0 +1,945 @@
+From 425573a2645a499db239c2e0d94911bf9db39615 Mon Sep 17 00:00:00 2001
+From: Naveen Chilakala <nchilakala.c@lifevantage.com>
+Date: Wed, 2 Dec 2026 11:06:11 -0500
+Subject: [PATCH 2/4] BIM/Draft/importer fixes from the QA hunt
+ (qa/findings_bim.jsonl)
+
+- slab from walls uses their footprint; IFC observer skips the 9 s IfcOpenShell import for non-IFC objects
+- makeStructure height, Space from 2D outline, roof default run + unrecomputed base, schedules with spaces
+- IFC export: PredefinedType NOTDEFINED, IfcRelFillsElement, finite elevations, material layer sets;
+  legacy importer IfcOpenShell 0.8 check; OBJ winding, DAE per-solid, gbXML, JSON, SVG escaping,
+  DWG export return value, DXF error path, MTEXT line breaks
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/Mod/BIM/Arch.py                         | 26 +++++++--
+ src/Mod/BIM/ArchIFC.py                      |  2 +
+ src/Mod/BIM/ArchRoof.py                     | 31 ++++++++--
+ src/Mod/BIM/ArchSchedule.py                 |  2 +-
+ src/Mod/BIM/ArchSpace.py                    | 28 +++++++++
+ src/Mod/BIM/ArchStairs.py                   | 13 ++++-
+ src/Mod/BIM/ArchWall.py                     |  7 +++
+ src/Mod/BIM/bimcommands/BimSlab.py          | 44 +++++++++++++-
+ src/Mod/BIM/importers/exportIFC.py          | 44 ++++++++++++++
+ src/Mod/BIM/importers/importDAE.py          |  5 +-
+ src/Mod/BIM/importers/importGBXML.py        | 63 ++++++++++-----------
+ src/Mod/BIM/importers/importIFC.py          | 13 ++++-
+ src/Mod/BIM/importers/importIFCmulticore.py |  9 ++-
+ src/Mod/BIM/importers/importJSON.py         | 12 +++-
+ src/Mod/BIM/importers/importOBJ.py          | 15 ++++-
+ src/Mod/BIM/nativeifc/ifc_observer.py       | 13 ++++-
+ src/Mod/Draft/draftutils/gui_utils.py       |  1 +
+ src/Mod/Draft/importDWG.py                  | 12 ++--
+ src/Mod/Draft/importDXF.py                  |  7 ++-
+ src/Mod/Draft/importSVG.py                  | 28 +++++----
+ 20 files changed, 301 insertions(+), 74 deletions(-)
+
+diff --git a/src/Mod/BIM/Arch.py b/src/Mod/BIM/Arch.py
+index 1b5e532..b1d06b8 100644
+--- a/src/Mod/BIM/Arch.py
++++ b/src/Mod/BIM/Arch.py
+@@ -1101,7 +1101,7 @@ def makeRoof(
+     baseobj=None,
+     facenr=0,
+     angles=[45.0],
+-    run=[250.0],
++    run=None,
+     idrel=[-1],
+     thickness=[50.0],
+     overhang=[100.0],
+@@ -1119,7 +1119,8 @@ def makeRoof(
+     angles : list of float, optional
+         The angles for each edge of the roof. Defaults to [45.0].
+     run : list of float, optional
+-        The run distances for each edge. Defaults to [250.0].
++        The run distances for each edge. Defaults to None: a run long enough
++        for the slopes to meet, derived from the footprint.
+     idrel : list of int, optional
+         The relative IDs for each edge. Defaults to [-1].
+     thickness : list of float, optional
+@@ -1176,11 +1177,20 @@ def makeRoof(
+                     roof.Base.ViewObject.hide()
+                 edges = Part.__sortEdges__(baseWire.Edges)
+                 ln = len(edges)
++                if not run:
++                    run = [ArchRoof.default_run(baseWire)]
+                 roof.Angles = ArchRoof.adjust_list_len(angles, ln, angles[0])
+                 roof.Runs = ArchRoof.adjust_list_len(run, ln, run[0])
+                 roof.IdRel = ArchRoof.adjust_list_len(idrel, ln, idrel[0])
+                 roof.Thickness = ArchRoof.adjust_list_len(thickness, ln, thickness[0])
+                 roof.Overhang = ArchRoof.adjust_list_len(overhang, ln, overhang[0])
++        if not baseWire:
++            # base not computed yet: keep the values, execute() sizes the lists
++            roof.Angles = angles
++            roof.Runs = run or []
++            roof.IdRel = idrel
++            roof.Thickness = thickness
++            roof.Overhang = overhang
+ 
+     roof.Face = facenr
+ 
+@@ -2542,6 +2552,7 @@ def makeStructure(baseobj=None, length=None, width=None, height=None, name=None)
+     # extrusion direction is provided by supplying either length or height: the supplied value is
+     # the extrusion span, and the profile's dimensions fill in the remaining cross-section
+     # properties (Width and the unsupplied one of Length/Height).
++    slab = False
+     if baseobj:
+         baseobj_width = 0
+         baseobj_height = 0
+@@ -2563,11 +2574,18 @@ def makeStructure(baseobj=None, length=None, width=None, height=None, name=None)
+                 structure_obj.Height = baseobj_height
+             elif height and not length:
+                 structure_obj.Width = baseobj_width
+-                structure_obj.Length = baseobj_height
++                if baseobj_height < height:
++                    structure_obj.Length = baseobj_height
++                else:
++                    # plan bigger than the extrusion height: a slab, extruded by height
++                    slab = True
+ 
+     # Classify as Beam or Column based on aspect ratio. When Length == Height, the default IfcType
+     # from _Structure.__init__ ("Beam") is preserved.
+-    if structure_obj.Length > structure_obj.Height:
++    if slab:
++        structure_obj.IfcType = "Slab"
++        structure_obj.Label = name if name else translate("Arch", "Slab")
++    elif structure_obj.Length > structure_obj.Height:
+         structure_obj.IfcType = "Beam"
+         structure_obj.Label = name if name else translate("Arch", "Beam")
+     elif structure_obj.Height > structure_obj.Length:
+diff --git a/src/Mod/BIM/ArchIFC.py b/src/Mod/BIM/ArchIFC.py
+index ab6f75d..2c2a09f 100644
+--- a/src/Mod/BIM/ArchIFC.py
++++ b/src/Mod/BIM/ArchIFC.py
+@@ -321,6 +321,8 @@ class IfcRoot:
+                 ),
+             )
+             setattr(obj, attribute["name"], attribute["enum_values"])
++            if "NOTDEFINED" in attribute["enum_values"]:
++                setattr(obj, attribute["name"], "NOTDEFINED")
+         else:
+             propertyType = "App::" + ArchIFCSchema.IfcTypes[attribute["type"]]["property"]
+             obj.addProperty(
+diff --git a/src/Mod/BIM/ArchRoof.py b/src/Mod/BIM/ArchRoof.py
+index 28bda75..b060501 100644
+--- a/src/Mod/BIM/ArchRoof.py
++++ b/src/Mod/BIM/ArchRoof.py
+@@ -68,6 +68,21 @@ def adjust_list_len(lst, newLn, val):
+         return lst[:] + ([val] * (newLn - ln))
+ 
+ 
++def default_run(wire):
++    """Returns the inscribed radius of the wire (found by inward offsets),
++    the run at which opposite slopes meet over its widest part"""
++    face = Part.Face(wire)
++    lo, hi = 0.0, wire.BoundBox.DiagonalLength / 2
++    while hi - lo > 1.0:
++        mid = (lo + hi) / 2
++        try:
++            inside = face.makeOffset2D(-mid).Area > 1e-6
++        except Exception:  # the offset collapsed
++            inside = False
++        lo, hi = (mid, hi) if inside else (lo, mid)
++    return hi
++
++
+ def find_inters(edge1, edge2, infinite1=True, infinite2=True):
+     """Future wrapper for DraftGeomUtils.findIntersection. The function now
+     contains a modified copy of getLineIntersections from that function.
+@@ -704,11 +719,17 @@ class _Roof(ArchComponent.Component):
+ 
+                 ln = len(edges)
+ 
+-                obj.Angles = adjust_list_len(obj.Angles, ln, obj.Angles[0])
+-                obj.Runs = adjust_list_len(obj.Runs, ln, obj.Runs[0])
+-                obj.IdRel = adjust_list_len(obj.IdRel, ln, obj.IdRel[0])
+-                obj.Thickness = adjust_list_len(obj.Thickness, ln, obj.Thickness[0])
+-                obj.Overhang = adjust_list_len(obj.Overhang, ln, obj.Overhang[0])
++                if not obj.Runs:
++                    obj.Runs = [default_run(baseWire)]
++                for prop, val in (
++                    ("Angles", 45.0),
++                    ("Runs", None),
++                    ("IdRel", -1),
++                    ("Thickness", 50.0),
++                    ("Overhang", 100.0),
++                ):
++                    lst = getattr(obj, prop)
++                    setattr(obj, prop, adjust_list_len(lst, ln, lst[0] if lst else val))
+ 
+                 for i in range(ln):
+                     self.makeRoofProfilsDic(
+diff --git a/src/Mod/BIM/ArchSchedule.py b/src/Mod/BIM/ArchSchedule.py
+index 24c3e23..d850412 100644
+--- a/src/Mod/BIM/ArchSchedule.py
++++ b/src/Mod/BIM/ArchSchedule.py
+@@ -342,7 +342,7 @@ class _ArchSchedule:
+                     # remove object itself if the object is a group
+                     if objs[0].isDerivedFrom("App::DocumentObjectGroup"):
+                         objs = objs[0].Group
+-                objs = Draft.get_group_contents(objs)
++                objs = Draft.get_group_contents(objs, spaces=True)
+                 objs = self.expandArrays(objs)
+                 # Remove included objects (e.g. walls that are part of another wall,
+                 # base geometry, etc)
+diff --git a/src/Mod/BIM/ArchSpace.py b/src/Mod/BIM/ArchSpace.py
+index 4c6e230..77a0903 100644
+--- a/src/Mod/BIM/ArchSpace.py
++++ b/src/Mod/BIM/ArchSpace.py
+@@ -357,6 +357,14 @@ class _Space(ArchComponent.Component):
+         # if not self.ensureBase(obj):
+         #    return
+         self.getShape(obj)
++        if hasattr(obj, "ElevationWithFlooring") and not obj.Shape.isNull():
++            # an expression on its own Shape lags one recompute behind: set it here
++            exprs = dict(obj.ExpressionEngine)
++            if exprs.get("ElevationWithFlooring") == "Shape.BoundBox.ZMin":
++                obj.setExpression("ElevationWithFlooring", None)
++                exprs.pop("ElevationWithFlooring")
++            if "ElevationWithFlooring" not in exprs:
++                obj.ElevationWithFlooring = obj.Shape.BoundBox.ZMin
+ 
+     def onChanged(self, obj, prop):
+ 
+@@ -430,6 +438,8 @@ class _Space(ArchComponent.Component):
+             if obj.Base.Shape.Solids:
+                 shape = obj.Base.Shape.copy()
+                 shape = shape.removeSplitter()
++            else:
++                shape = self.extrudeOutline(obj, obj.Base.Shape)
+ 
+         # 2: if not, add all bounding boxes of considered objects and build a first shape
+         if shape:
+@@ -500,6 +510,24 @@ class _Space(ArchComponent.Component):
+ 
+         print("Arch: error computing space boundary for", obj.Label)
+ 
++    def extrudeOutline(self, obj, base):
++        """Extrudes closed planar faces or wires of a 2D base upwards, by the
++        height of the parent level or the default wall height"""
++        import Part
++
++        faces = base.Faces or [Part.Face(w) for w in base.Wires if w.isClosed()]
++        faces = [f for f in faces if f.Surface.isPlanar()] if faces else []
++        if not faces:
++            return None
++        height = self.getParentHeight(obj) or params.get_param_arch("WallHeight")
++        solids = []
++        for f in faces:
++            n = f.normalAt(0, 0)
++            if n.z < 0:
++                n = n.negative()
++            solids.append(f.extrude(n.multiply(height)))
++        return Part.makeCompound(solids) if len(solids) > 1 else solids[0]
++
+     def getArea(self, obj, notouch=False):
+         "returns the horizontal area at the center of the space"
+ 
+diff --git a/src/Mod/BIM/ArchStairs.py b/src/Mod/BIM/ArchStairs.py
+index 477a88e..4f1937a 100644
+--- a/src/Mod/BIM/ArchStairs.py
++++ b/src/Mod/BIM/ArchStairs.py
+@@ -41,6 +41,7 @@ import Part
+ 
+ from FreeCAD import Vector
+ from draftutils import params
++from draftutils.translate import translate
+ 
+ if FreeCAD.GuiUp:
+     from PySide.QtCore import QT_TRANSLATE_NOOP
+@@ -786,6 +787,17 @@ class _Stairs(ArchComponent.Component):
+                     # Sort the edges so each vertex tested of its tangent direction in order
+                     # TODO - Found Part.sortEdges() occasionally return less edges then 'input'
+                     edgeL = [Part.sortEdges(obj.Base.Shape.Edges)[0]]
++                    if obj.NumberOfSteps > 1:
++                        FreeCAD.Console.PrintWarning(
++                            obj.Label
++                            + ": "
++                            + translate(
++                                "Arch",
++                                "a base with several edges only makes a flat landing; "
++                                "use one base line per flight to get steps",
++                            )
++                            + "\n"
++                        )
+                 else:  # Should not happen?
+                     edgeL = []
+                 # lenAxis = len(flightAxis) + len(landingAxis)
+@@ -2141,7 +2153,6 @@ class _Stairs(ArchComponent.Component):
+             return
+         else:  # elif obj.NumberOfSteps >= 2:  #elif numOfSteps is None and obj.NumberOfSteps >= 2:
+             numOfSteps = obj.NumberOfSteps
+-            print(" numOfSteps = obj.NumberOfSteps - ", numOfSteps)
+ 
+         # setup landingStep - step number of landing, if present
+         if landings == "At center" or obj.Landings == "At center":
+diff --git a/src/Mod/BIM/ArchWall.py b/src/Mod/BIM/ArchWall.py
+index 2c02df2..1cc64b0 100644
+--- a/src/Mod/BIM/ArchWall.py
++++ b/src/Mod/BIM/ArchWall.py
+@@ -555,6 +555,13 @@ class _Wall(ArchComponent.Component):
+                 # else:  # Seems no need ...
+                 # obj.PropertySet = 'Default'
+ 
++        # a multi-material without a variable (0) layer sets the wall thickness
++        mat = getattr(obj, "Material", None)
++        if mat and hasattr(mat, "Materials") and mat.Thicknesses and all(mat.Thicknesses):
++            total = sum(abs(t) for t in mat.Thicknesses)
++            if abs(obj.Width.Value - total) > 1e-7:
++                obj.Width = total
++
+         extdata = self.getExtrusionData(obj)
+         if extdata:
+             base_faces = extdata[0]
+diff --git a/src/Mod/BIM/bimcommands/BimSlab.py b/src/Mod/BIM/bimcommands/BimSlab.py
+index 615df20..1146620 100644
+--- a/src/Mod/BIM/bimcommands/BimSlab.py
++++ b/src/Mod/BIM/bimcommands/BimSlab.py
+@@ -28,6 +28,38 @@ QT_TRANSLATE_NOOP = FreeCAD.Qt.QT_TRANSLATE_NOOP
+ translate = FreeCAD.Qt.translate
+ 
+ 
++def _is_solid(obj):
++    shape = getattr(obj, "Shape", None)
++    return shape is not None and not shape.isNull() and bool(shape.Solids)
++
++
++def footprint(obj):
++    """Outline object under a solid or a list of solids (the outer edge of their lowest horizontal
++    faces), for a slab."""
++    import Part
++
++    objs = obj if isinstance(obj, (list, tuple)) else [obj]
++    obj = objs[0]
++    shape = Part.makeCompound([o.Shape for o in objs])
++    z = shape.BoundBox.ZMin
++    tol = 1e-6
++    low = [
++        f
++        for f in shape.Faces
++        if abs(f.BoundBox.ZMin - z) < tol and abs(f.BoundBox.ZMax - z) < tol
++    ]
++    if not low:
++        raise ValueError("no horizontal bottom face under " + ", ".join(o.Label for o in objs))
++    merged = low[0].fuse(low[1:]).removeSplitter() if len(low) > 1 else low[0]
++    outer = max(merged.Faces, key=lambda f: f.Area).OuterWire
++    out = obj.Document.addObject("Part::Feature", "SlabOutline")
++    out.Label = (obj.Label if len(objs) == 1 else "Walls") + " footprint"
++    out.Shape = Part.Face(outer)
++    if FreeCAD.GuiUp:
++        out.ViewObject.Visibility = False
++    return out
++
++
+ class BIM_Slab:
+ 
+     def __init__(self):
+@@ -76,9 +108,15 @@ class BIM_Slab:
+         if obj:
+             FreeCADGui.addModule("Arch")
+             FreeCAD.ActiveDocument.openTransaction("Create Slab")
+-            FreeCADGui.doCommand(
+-                "s = Arch.makeStructure(FreeCAD.ActiveDocument." + obj.Name + ",height=200)"
+-            )
++            if _is_solid(obj):
++                # a wall (or any solid) gives its footprint; extruding the solid itself made a wall-tall "slab"
++                FreeCADGui.addModule("bimcommands.BimSlab")
++                FreeCADGui.doCommand(
++                    "base = bimcommands.BimSlab.footprint(FreeCAD.ActiveDocument." + obj.Name + ")"
++                )
++            else:
++                FreeCADGui.doCommand("base = FreeCAD.ActiveDocument." + obj.Name)
++            FreeCADGui.doCommand("s = Arch.makeStructure(base, height=200)")
+             FreeCADGui.doCommand("s.Label = " + repr(translate("BIM", "Slab")))
+             FreeCADGui.doCommand('s.IfcType = "Slab"')
+             FreeCADGui.doCommand("s.Normal = FreeCAD.Vector(0,0,-1)")
+diff --git a/src/Mod/BIM/importers/exportIFC.py b/src/Mod/BIM/importers/exportIFC.py
+index b0bef72..a8c20b3 100644
+--- a/src/Mod/BIM/importers/exportIFC.py
++++ b/src/Mod/BIM/importers/exportIFC.py
+@@ -459,6 +459,7 @@ def export(exportList, filename, colors=None, preferences=None):
+     )  # store used UIDs to avoid reuse (some FreeCAD objects might have same IFC UID, ex. copy/pasted objects
+     classifications = {}  # {Name:IfcEntity, ... }
+     curvestyles = {}
++    fillings = []  # [(IfcOpeningElement, window or door Name), ...]
+ 
+     # build clones table
+ 
+@@ -758,6 +759,8 @@ def export(exportList, filename, colors=None, preferences=None):
+                 ifcfile.createIfcRelVoidsElement(
+                     ifcopenshell.guid.new(), history, "Subtraction", "", product, prod2
+                 )
++                if Draft.getType(o) in ["Window", "Door"]:
++                    fillings.append((prod2, o.Name))
+ 
+         # properties
+ 
+@@ -1078,6 +1081,12 @@ def export(exportList, filename, colors=None, preferences=None):
+ 
+         count += 1
+ 
++    for opening, name in fillings:
++        if name in products:
++            ifcfile.createIfcRelFillsElement(
++                ifcopenshell.guid.new(), history, "Filling", "", opening, products[name]
++            )
++
+     # relate structural analysis objects to the struct model
+ 
+     if preferences["EXPORT_MODEL"] in ["struct", "hybrid"]:
+@@ -1407,6 +1416,39 @@ def export(exportList, filename, colors=None, preferences=None):
+                 ifcopenshell.guid.new(), history, "MaterialLink", "", relobjs, mat
+             )
+ 
++    # multimaterials, exported as layer sets
++    for mm in FreeCAD.ActiveDocument.Objects:
++        if Draft.getType(mm) != "MultiMaterial":
++            continue
++        users = [o for o in mm.InList if getattr(o, "Material", None) == mm and o.Name in products]
++        if not users:
++            continue
++        thicknesses = [abs(t) for t in mm.Thicknesses]
++        rest = getattr(users[0], "Width", FreeCAD.Units.Quantity(0)).Value - sum(thicknesses)
++        if rest > 0 and thicknesses.count(0):
++            thicknesses = [t or rest / thicknesses.count(0) for t in thicknesses]
++        layers = []
++        for m, t in zip(mm.Materials, thicknesses):
++            if not t:
++                continue
++            if m.Label not in materials:
++                materials[m.Label] = ifcfile.createIfcMaterial(m.Label)
++            layers.append(
++                ifcfile.createIfcMaterialLayer(
++                    materials[m.Label], t * preferences["SCALE_FACTOR"], None
++                )
++            )
++        if layers:
++            layerset = ifcfile.createIfcMaterialLayerSet(layers, mm.Label)
++            ifcfile.createIfcRelAssociatesMaterial(
++                ifcopenshell.guid.new(),
++                history,
++                "MaterialLink",
++                "",
++                [products[o.Name] for o in users],
++                layerset,
++            )
++
+     # 2D objects
+ 
+     annos = {}
+@@ -1782,6 +1824,8 @@ def exportIfcAttributes(obj, kwargs, scale=0.001):
+                 value = float(value)
+                 if "Elevation" in property:
+                     value = value * scale  # some properties must be changed to meters
++                if not math.isfinite(value):
++                    continue
+             if (ifctype == "IfcFurnishingElement") and (property == "PredefinedType"):
+                 pass  # IFC2x3 Furniture objects get converted to IfcFurnishingElement and have no PredefinedType anymore
+             else:
+diff --git a/src/Mod/BIM/importers/importDAE.py b/src/Mod/BIM/importers/importDAE.py
+index 78d3c4b..830cd9e 100644
+--- a/src/Mod/BIM/importers/importDAE.py
++++ b/src/Mod/BIM/importers/importDAE.py
+@@ -254,7 +254,10 @@ def export(
+             )
+             shape = real_obj.Shape.copy()
+             shape.Placement = global_pl
+-            m = Mesh.Mesh(triangulate(shape))
++            # mesh each solid on its own: one mesh of a compound drops touching facets
++            m = Mesh.Mesh()
++            for sub in shape.Solids or [shape]:
++                m.addMesh(Mesh.Mesh(triangulate(sub)))
+         elif real_obj.isDerivedFrom("Mesh::Feature"):
+             FreeCAD.Console.PrintMessage(
+                 f'Exporting mesh of object {obj.Name} ("{obj.Label}")' + "\n"
+diff --git a/src/Mod/BIM/importers/importGBXML.py b/src/Mod/BIM/importers/importGBXML.py
+index 55c41b5..12bedbc 100644
+--- a/src/Mod/BIM/importers/importGBXML.py
++++ b/src/Mod/BIM/importers/importGBXML.py
+@@ -58,14 +58,12 @@ def export(objectslist, filename):
+         )
+         return
+ 
+-    filestream = pyopen(filename, "wb")
++    filestream = pyopen(filename, "w", encoding="utf-8")
+ 
+     # header
+     filestream.write('<?xml version="1.0"?>\n')
+     filestream.write(
+-        "<!-- Exported by FreeCAD %s -->\n" % FreeCAD.Version()[0]
+-        + FreeCAD.Version()[1]
+-        + FreeCAD.Version()[2]
++        "<!-- Exported by FreeCAD %s -->\n" % ".".join(FreeCAD.Version()[0:3])
+     )
+     filestream.write("<gbXML\n")
+     filestream.write('  xmlns="http://www.gbxml.org/schema"\n')
+@@ -85,7 +83,7 @@ def export(objectslist, filename):
+     filestream.write("    <ZipcodeOrPostalCode>%s</ZipcodeOrPostalCode>\n" % site.PostalCode)
+     filestream.write("    <Longitude>%f</Longitude>\n" % site.Longitude)
+     filestream.write("    <Latitude>%f</Latitude>\n" % site.Latitude)
+-    filestream.write("    <Elevation>%f/Elevation>\n" % site.Elevation.Value)
++    filestream.write("    <Elevation>%f</Elevation>\n" % site.Elevation.Value)
+     filestream.write("    <Name>%s</Name>\n" % site.Label)
+     # filestream.write( '    <CADModelAzimuth>0</CADModelAzimuth>\n' )
+     # filestream.write( '    <StationId IDType="WMO">53158_2004</StationId>\n' )
+@@ -93,27 +91,29 @@ def export(objectslist, filename):
+ 
+     # buildings
+     for building in site.Group:
+-        if Draft.getType(building) == "Building":
++        if Draft.getType(building) == "Building" or getattr(building, "IfcType", "") == "Building":
+             filestream.write(
+-                '    <Building id="$s" buildingType="$s">\n'
+-                % (building.Name, building.BuildingType)
++                '    <Building id="%s" buildingType="%s">\n'
++                % (building.Name, getattr(building, "BuildingType", "Unknown"))
+             )
+-            filestream.write("        <Area>$f</Area>\n" % str(building.Area.getValueAs("m^2")))
++            if hasattr(building, "Area"):
++                filestream.write("        <Area>%f</Area>\n" % building.Area.getValueAs("m^2"))
+ 
+             # spaces
+             for space in Draft.getObjectsOfType(
+                 Draft.get_group_contents(building.Group, addgroups=True), "Space"
+             ):
+-                if not space.Zone:
+-                    FreeCAD.Console.PrintError(
+-                        translate("Arch", "Error: Space '%s' has no Zone. Aborting.") % space.Label
+-                        + "\n"
+-                    )
+-                    return
++                zone = getattr(space, "Zone", None)
+                 filestream.write(
+-                    '        <Space id="%s" spaceType="%s" zoneIdRef="%s" conditionType="%f">\n'
+-                    % (space.Name, space.SpaceType, space.Zone.Name, space.Conditioning)
++                    '        <Space id="%s" spaceType="%s"%s conditionType="%s">\n'
++                    % (
++                        space.Name,
++                        space.SpaceType,
++                        ' zoneIdRef="%s"' % zone.Name if zone else "",
++                        space.Conditioning,
++                    )
+                 )
++                area = space.Area.getValueAs("m^2") or 1.0  # avoid dividing by zero
+                 # filestream.write( '            <CADObjectId>%s</CADObjectId>\n' % space.Name ) # not sure what this is used for?
+                 filestream.write("            <Name>%s</Name>\n" % space.Label)
+                 filestream.write("            <Description>%s</Description>\n" % space.Description)
+@@ -123,17 +123,15 @@ def export(objectslist, filename):
+                 )
+                 filestream.write(
+                     '            <LightPowerPerArea unit="WattPerSquareMeter">%f</LightPowerPerArea>\n'
+-                    % space.LightingPower
+-                    / space.Area.getValueAs("m^2")
++                    % (space.LightingPower / area)
+                 )
+                 filestream.write(
+                     '            <EquipPowerPerArea unit="WattPerSquareMeter">%f</EquipPowerPerArea>\n'
+-                    % space.EquipmentPower
+-                    / space.Area.getValueAs("m^2")
++                    % (space.EquipmentPower / area)
+                 )
+-                filestream.write("            <Area>$f</Area>\n" % space.Area.getValueAs("m^2"))
++                filestream.write("            <Area>%f</Area>\n" % space.Area.getValueAs("m^2"))
+                 filestream.write(
+-                    "            <Volume>$f</Volume>\n"
++                    "            <Volume>%f</Volume>\n"
+                     % FreeCAD.Units.Quantity(space.Shape.Volume, FreeCAD.Units.Volume).getValueAs(
+                         "m^3"
+                     )
+@@ -149,41 +147,39 @@ def export(objectslist, filename):
+                             filestream.write("                        <CartesianPoint>\n")
+                             filestream.write(
+                                 "                            <Coordinate>%f</Coordinate>\n"
+-                                % v.Point.x
++                                % (v.Point.x / 1000)
+                             )
+                             filestream.write(
+                                 "                            <Coordinate>%f</Coordinate>\n"
+-                                % v.Point.y
++                                % (v.Point.y / 1000)
+                             )
+                             filestream.write(
+                                 "                            <Coordinate>%f</Coordinate>\n"
+-                                % v.Point.z
++                                % (v.Point.z / 1000)
+                             )
+                             filestream.write("                        </CartesianPoint>\n")
+                         filestream.write("                    </PolyLoop>\n")
+                     filestream.write("                </ClosedShell>\n")
+                 filestream.write("            </ShellGeometry>\n")
+-                filestream.write("        </Space>\n")
+ 
+                 # surfaces
+                 for i, face in enumerate(space.Shape.Faces):
+                     filestream.write(
+-                        '            <SpaceBoundary isSecondLevelBoundary="false" surfaceIdRef="%s_Face%i"\n'
+-                        % space.Name,
+-                        i,
++                        '            <SpaceBoundary isSecondLevelBoundary="false" surfaceIdRef="%s_Face%i">\n'
++                        % (space.Name, i)
+                     )
+                     filestream.write("                <PlanarGeometry>\n")
+                     filestream.write("                    <PolyLoop>\n")
+                     for v in face.OuterWire.Vertexes:
+                         filestream.write("                        <CartesianPoint>\n")
+                         filestream.write(
+-                            "                            <Coordinate>%f</Coordinate>\n" % v.Point.x
++                            "                            <Coordinate>%f</Coordinate>\n" % (v.Point.x / 1000)
+                         )
+                         filestream.write(
+-                            "                            <Coordinate>%f</Coordinate>\n" % v.Point.y
++                            "                            <Coordinate>%f</Coordinate>\n" % (v.Point.y / 1000)
+                         )
+                         filestream.write(
+-                            "                            <Coordinate>%f</Coordinate>\n" % v.Point.z
++                            "                            <Coordinate>%f</Coordinate>\n" % (v.Point.z / 1000)
+                         )
+                         filestream.write("                        </CartesianPoint>\n")
+                     filestream.write("                    </PolyLoop>\n")
+@@ -197,6 +193,7 @@ def export(objectslist, filename):
+     filestream.write("</Campus>\n")
+ 
+     filestream.write("</gbXML>")
++    filestream.close()
+ 
+ 
+ """
+diff --git a/src/Mod/BIM/importers/importIFC.py b/src/Mod/BIM/importers/importIFC.py
+index 94c786b..5d74a70 100644
+--- a/src/Mod/BIM/importers/importIFC.py
++++ b/src/Mod/BIM/importers/importIFC.py
+@@ -236,8 +236,13 @@ def insert(srcfile, docname, skip=[], only=[], root=None, preferences=None):
+ 
+     # Set default ifcopenshell options to work in brep mode
+     settings = geom.settings()
+-    settings.set(settings.USE_BREP_DATA, True)
+-    settings.set(settings.SEW_SHELLS, True)
++    if hasattr(settings, "USE_BREP_DATA"):
++        # IfcOpenShell 0.7
++        settings.set(settings.USE_BREP_DATA, True)
++        settings.set(settings.SEW_SHELLS, True)
++    elif hasattr(settings, "ITERATOR_OUTPUT"):
++        # IfcOpenShell 0.8
++        settings.set("ITERATOR_OUTPUT", ifcopenshell.ifcopenshell_wrapper.SERIALIZED)
+     settings.set(settings.USE_WORLD_COORDS, True)
+     if preferences["SEPARATE_OPENINGS"]:
+         settings.set(settings.DISABLE_OPENING_SUBTRACTIONS, True)
+@@ -459,6 +464,10 @@ def insert(srcfile, docname, skip=[], only=[], root=None, preferences=None):
+                 settings.set(settings.INCLUDE_CURVES, True)
+             else:
+                 settings.set(settings.INCLUDE_CURVES, False)
++        elif hasattr(settings, "DIMENSIONALITY"):
++            wrapper = ifcopenshell.ifcopenshell_wrapper
++            dim = wrapper.CURVES_SURFACES_AND_SOLIDS if structobj else wrapper.SURFACES_AND_SOLIDS
++            settings.set("DIMENSIONALITY", dim)
+         try:
+             cr = geom.create_shape(settings, product)
+             brep = cr.geometry.brep_data
+diff --git a/src/Mod/BIM/importers/importIFCmulticore.py b/src/Mod/BIM/importers/importIFCmulticore.py
+index 55178f1..4a4f5d9 100644
+--- a/src/Mod/BIM/importers/importIFCmulticore.py
++++ b/src/Mod/BIM/importers/importIFCmulticore.py
+@@ -77,8 +77,13 @@ def insert(filename, docname=None, preferences=None):
+     if not preferences:
+         preferences = importIFCHelper.getPreferences()
+     settings = ifcopenshell.geom.settings()
+-    settings.set(settings.USE_BREP_DATA, True)
+-    settings.set(settings.SEW_SHELLS, True)
++    if hasattr(settings, "USE_BREP_DATA"):
++        # IfcOpenShell 0.7
++        settings.set(settings.USE_BREP_DATA, True)
++        settings.set(settings.SEW_SHELLS, True)
++    elif hasattr(settings, "ITERATOR_OUTPUT"):
++        # IfcOpenShell 0.8
++        settings.set("ITERATOR_OUTPUT", ifcopenshell.ifcopenshell_wrapper.SERIALIZED)
+     settings.set(settings.USE_WORLD_COORDS, True)
+     if preferences["SEPARATE_OPENINGS"]:
+         settings.set(settings.DISABLE_OPENING_SUBTRACTIONS, True)
+diff --git a/src/Mod/BIM/importers/importJSON.py b/src/Mod/BIM/importers/importJSON.py
+index 310061f..ce04f16 100644
+--- a/src/Mod/BIM/importers/importJSON.py
++++ b/src/Mod/BIM/importers/importJSON.py
+@@ -25,6 +25,7 @@ import json
+ from builtins import open as pyopen
+ 
+ import FreeCAD
++import Arch
+ import Draft
+ import Mesh
+ import Part
+@@ -47,9 +48,13 @@ def export(exportList, filename):
+     data = {
+         "version": "0.0.1",
+         "description": "Mesh data exported from FreeCAD",
+-        "objects": [getObjectData(obj) for obj in exportList],
++        "objects": [],
+     }
+ 
++    objs = Draft.get_group_contents(exportList, walls=True)
++    objs = Arch.pruneIncluded(objs, strict=True, silent=True)
++    data["objects"] = [d for d in (getObjectData(obj) for obj in objs) if d]
++
+     # Write file
+     outfile = pyopen(filename, "w")
+     json.dump(data, outfile, separators=(",", ":"))
+@@ -60,7 +65,7 @@ def export(exportList, filename):
+ 
+ 
+ def getObjectData(obj):
+-    result = {"name": str(obj.Label.encode("utf8"))}
++    result = {"name": obj.Label}
+     if hasattr(obj, "Description"):
+         result["description"] = str(obj.Description)
+ 
+@@ -82,6 +87,9 @@ def getObjectData(obj):
+     elif obj.isDerivedFrom("Mesh::Feature"):
+         mesh = obj.Mesh
+ 
++    else:
++        return None
++
+     # Add vertices
+     count = 0
+     vertices = []
+diff --git a/src/Mod/BIM/importers/importOBJ.py b/src/Mod/BIM/importers/importOBJ.py
+index ec50cb4..e9fc449 100644
+--- a/src/Mod/BIM/importers/importOBJ.py
++++ b/src/Mod/BIM/importers/importOBJ.py
+@@ -140,6 +140,8 @@ def getIndices(obj, shape, offsetv, offsetvn):
+                 tris = f.tessellate(1)
+                 for fdata in tris[1]:
+                     fi = ""
++                    if isReversed(f, [tris[0][vi] for vi in fdata]):
++                        fdata = list(reversed(fdata))
+                     for vi in fdata:
+                         vdata = Part.Vertex(tris[0][vi])
+                         fi += " " + str(findVert(vdata, shape.Vertexes) + offsetv)
+@@ -148,7 +150,7 @@ def getIndices(obj, shape, offsetv, offsetvn):
+                 fi = ""
+                 verts = f.OuterWire.OrderedVertexes
+                 # Avoid flipped normals:
+-                if f.Orientation == "Reversed":
++                if isReversed(f, [v.Point for v in verts]):
+                     verts.reverse()
+                 for vert in verts:
+                     ind = findVert(vert, shape.Vertexes)
+@@ -160,6 +162,17 @@ def getIndices(obj, shape, offsetv, offsetvn):
+     return vlist, vnlist, elist, flist
+ 
+ 
++def isReversed(face, points):
++    """True if the polygon winding of points is opposite to the face normal"""
++    normal = FreeCAD.Vector()
++    for a, b in zip(points, points[1:] + points[:1]):  # Newell's method
++        normal += FreeCAD.Vector(
++            (a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y)
++        )
++    center = sum(points, FreeCAD.Vector()) * (1.0 / len(points))
++    return normal.dot(face.normalAt(*face.Surface.parameter(center))) < 0
++
++
+ def export(exportList, filename, colors=None):
+     """export(exportList,filename,colors=None):
+     Called when freecad exports a file. exportList is a list
+diff --git a/src/Mod/BIM/nativeifc/ifc_observer.py b/src/Mod/BIM/nativeifc/ifc_observer.py
+index 824c141..d9b8554 100644
+--- a/src/Mod/BIM/nativeifc/ifc_observer.py
++++ b/src/Mod/BIM/nativeifc/ifc_observer.py
+@@ -45,6 +45,17 @@ def remove_observer():
+         del FreeCAD.BIMobserver
+ 
+ 
++def _may_belong_to_ifc(obj):
++    """Same tests as ifc_tools.get_project for a document object, without importing ifcopenshell
++    (that import takes several seconds and froze the first delete in every non-IFC document)."""
++    proj_types = ("IfcProject", "IfcProjectLibrary")
++    if hasattr(obj, "IfcFilePath") or hasattr(getattr(obj, "Document", None), "IfcFilePath"):
++        return True
++    if getattr(obj, "Class", None) in proj_types:
++        return True
++    return any(getattr(p, "Class", None) in proj_types for p in getattr(obj, "InListRecursive", []))
++
++
+ class ifc_observer:
+     """A general document observer that handles IFC objects"""
+ 
+@@ -69,7 +80,7 @@ class ifc_observer:
+ 
+     def slotDeletedObject(self, obj):
+         """Deletes the corresponding object in the IFC document"""
+-        if not has_ifcopenshell():
++        if not has_ifcopenshell() or not _may_belong_to_ifc(obj):
+             return
+ 
+         from . import ifc_tools  # lazy loading
+diff --git a/src/Mod/Draft/draftutils/gui_utils.py b/src/Mod/Draft/draftutils/gui_utils.py
+index f5ed465..2a112fc 100644
+--- a/src/Mod/Draft/draftutils/gui_utils.py
++++ b/src/Mod/Draft/draftutils/gui_utils.py
+@@ -958,6 +958,7 @@ def get_bbox(obj, debug=False):
+         or not hasattr(obj.ViewObject, "RootNode")
+     ):
+         _err(translate("draft", "Does not have 'ViewObject.RootNode'."))
++        return None
+ 
+     # For Draft Dimensions
+     # node = obj.ViewObject.Proxy.node
+diff --git a/src/Mod/Draft/importDWG.py b/src/Mod/Draft/importDWG.py
+index 8ceba7e..360b83f 100644
+--- a/src/Mod/Draft/importDWG.py
++++ b/src/Mod/Draft/importDWG.py
+@@ -121,19 +121,23 @@ def export(objectslist, filename):
+ 
+     Returns
+     -------
+-    str
+-        The same `filename` input.
++    str or None
++        The same `filename` input, or None if no DWG file was written.
+     """
+     import importDXF
+     import os
++    import shutil
+     import tempfile
+ 
+     outdir = tempfile.mkdtemp()
+     _basename = os.path.splitext(os.path.basename(filename))[0]
+     dxf = outdir + os.sep + _basename + ".dxf"
+     importDXF.export(objectslist, dxf)
+-    convertToDwg(dxf, filename)
+-    return filename
++    result = convertToDwg(dxf, filename)
++    shutil.rmtree(outdir, ignore_errors=True)
++    if result and os.path.exists(filename):
++        return filename
++    return None
+ 
+ 
+ def get_libredwg_converter(typ):
+diff --git a/src/Mod/Draft/importDXF.py b/src/Mod/Draft/importDXF.py
+index 2424ee0..be9a25a 100644
+--- a/src/Mod/Draft/importDXF.py
++++ b/src/Mod/Draft/importDXF.py
+@@ -2905,7 +2905,7 @@ def _import_dxf_file(filename, doc_name=None):
+             processdxf(doc, filename)
+         else:
+             errorDXFLib(gui)
+-            return None, None
++            return None, None, None, None
+     else:  # Modern C++ Importer
+         if gui:
+             import ImportGui
+@@ -4946,7 +4946,10 @@ class DxfDraftPostProcessor:
+                             dim.Direction = direction_vector
+ 
+                 elif placeholder.DxfEntityType == "TEXT":
+-                    text_obj = make_text.make_text(placeholder.Text)
++                    text = placeholder.Text
++                    text = [text] if isinstance(text, str) else text
++                    # MTEXT paragraph breaks (\\P) become separate lines
++                    text_obj = make_text.make_text([s for line in text for s in line.split("\\P")])
+                     text_obj.Placement = placeholder.Placement
+                     if FreeCAD.GuiUp:
+                         text_obj.addProperty("App::PropertyFloat", "DxfTextHeight", "Internal")
+diff --git a/src/Mod/Draft/importSVG.py b/src/Mod/Draft/importSVG.py
+index cde665c..f4c3e22 100644
+--- a/src/Mod/Draft/importSVG.py
++++ b/src/Mod/Draft/importSVG.py
+@@ -67,7 +67,7 @@ from draftutils import params
+ from draftutils import utils
+ from draftutils.utils import svg_precision
+ from draftutils.translate import translate
+-from draftutils.messages import _err, _msg, _wrn
++from draftutils.messages import _err, _log, _msg, _wrn
+ from draftutils.utils import pyopen
+ from SVGPath import SvgPathParser
+ import xml.etree.ElementTree as ET
+@@ -594,9 +594,9 @@ class svgHandler(xml.sax.ContentHandler):
+         self.count += 1
+         precision = svg_precision()
+ 
+-        _msg("processing element {0}: {1}".format(self.count, name))
+-        _msg("existing group transform: {}".format(self.grouptransform))
+-        _msg("existing group style: {}".format(self.groupstyles))
++        _log("processing element {0}: {1}".format(self.count, name))
++        _log("existing group transform: {}".format(self.grouptransform))
++        _log("existing group style: {}".format(self.groupstyles))
+ 
+         data = {}
+         for keyword, content in list(attrs.items()):
+@@ -800,13 +800,13 @@ class svgHandler(xml.sax.ContentHandler):
+         pathname = None
+         if "id" in data:
+             pathname = data["id"][0]
+-            _msg("name: {}".format(pathname))
++            _log("name: {}".format(pathname))
+ 
+         # Process paths
+         if name == "path":
+             if not pathname:
+                 pathname = "Path"
+-            _msg("data: {}".format(data))
++            _log("data: {}".format(data))
+ 
+             if "freecad:basepoint1" in data:
+                 p1 = data["freecad:basepoint1"]
+@@ -1004,7 +1004,7 @@ class svgHandler(xml.sax.ContentHandler):
+         # Process texts
+         if name in ["text", "tspan"]:
+             if "freecad:skip" not in data:
+-                _msg("processing a text")
++                _log("processing a text")
+                 if "x" in data:
+                     self.x = data["x"]
+                 else:
+@@ -1023,14 +1023,14 @@ class svgHandler(xml.sax.ContentHandler):
+                     _font_size = int(getsize(data["font-size"]))
+                     self.lastdim.ViewObject.FontSize = _font_size
+ 
+-        _msg("done processing element {}".format(self.count))
++        _log("done processing element {}".format(self.count))
+ 
+     # startElement()
+ 
+     def characters(self, content):
+         """Read characters from the given string."""
+         if self.text:
+-            _msg("reading characters {}".format(content))
++            _log("reading characters {}".format(content))
+             obj = self.doc.addObject("App::Annotation", "Text")
+             # use ignore to not break import if char is not found in latin1
+             obj.LabelText = content.encode("latin1", "ignore")
+@@ -1062,7 +1062,7 @@ class svgHandler(xml.sax.ContentHandler):
+             self.transform = None
+             self.text = None
+         if name == "g" or name == "a" or name == "svg" or name == "freecad:used":
+-            _msg("closing group")
++            _log("closing group")
+             self.grouptransform.pop()
+             if self.groupstyles:
+                 self.groupstyles.pop()
+@@ -1362,7 +1362,11 @@ def export(exportList, filename):
+         else:
+             # if utils.get_type(obj) in ("Text", "LinearDimension", ...)
+             _wrn("'{}': no Shape, " "calculate manual bounding box".format(obj.Label))
+-            bb.add(gui_utils.get_bbox(obj))
++            obj_bb = gui_utils.get_bbox(obj)
++            if obj_bb:
++                bb.add(obj_bb)
++            elif hasattr(obj, "Placement"):
++                bb.add(obj.Placement.Base)  # no GUI: use the anchor point
+ 
+     if not bb.isValid():
+         _err(
+@@ -1432,7 +1436,7 @@ def export(exportList, filename):
+ 
+         svg.write(get_svg(ob, override=False))
+         _label_enc = ob.Label
+-        _label = _label_enc.replace("<", "&lt;").replace(">", "&gt;")
++        _label = _label_enc.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+         # replace('"', "&quot;")
+         svg.write("<title>%s</title>\n" % _label)
+         svg.write("</g>\n")
+-- 
+2.45.0
+

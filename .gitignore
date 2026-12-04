@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+.testcfg/
+.fc_test.lock
+aibridge/voice/listen

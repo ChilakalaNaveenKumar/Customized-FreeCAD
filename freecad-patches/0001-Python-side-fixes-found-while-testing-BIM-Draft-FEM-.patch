@@ -1,0 +1,1431 @@
+From b82ae3ac6eea6b8f46ec8a70db0fb1974d5ba89c Mon Sep 17 00:00:00 2001
+From: Naveen Chilakala <nchilakala.c@lifevantage.com>
+Date: Wed, 2 Dec 2026 09:47:44 -0500
+Subject: [PATCH 1/4] Python-side fixes found while testing
+ BIM/Draft/FEM/OpenSCAD/Spreadsheet/CAM
+
+Includes ArchComponent area calculator: flatten straight-edged faces (rounded coords)
+before FaceMakerCheese so roofs no longer raise 'Failed to validate broken face'.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/Mod/BIM/ArchComponent.py                  | 32 +++++--
+ src/Mod/BIM/ArchWall.py                       | 34 ++++----
+ src/Mod/BIM/ArchWindow.py                     |  2 +
+ src/Mod/BIM/bimcommands/BimIfcProperties.py   |  9 +-
+ src/Mod/BIM/bimtests/TestArchComponent.py     | 36 ++++++++
+ src/Mod/BIM/bimtests/TestArchWall.py          | 16 ++++
+ src/Mod/BIM/bimtests/TestArchWindow.py        | 20 +++++
+ src/Mod/CAM/CAMTests/TestCAMInit.py           | 76 +++++++++++++++++
+ src/Mod/CAM/CMakeLists.txt                    |  1 +
+ src/Mod/CAM/Init.py                           | 17 ++--
+ src/Mod/Draft/Resources/ui/preferences-svg.ui | 45 ----------
+ src/Mod/Draft/draftfunctions/offset.py        | 13 ++-
+ src/Mod/Draft/draftfunctions/svgshapes.py     | 19 ++---
+ src/Mod/Draft/drafttests/test_modification.py | 24 ++++++
+ src/Mod/Draft/drafttests/test_svg.py          | 18 ++++
+ src/Mod/Draft/importSVG.py                    |  2 +-
+ src/Mod/Fem/feminout/importCcxFrdResults.py   | 30 ++++---
+ src/Mod/Fem/feminout/writeFenicsXDMF.py       | 29 +++++--
+ src/Mod/Fem/femtest/app/test_mesh.py          | 27 ++++++
+ src/Mod/Fem/femtest/app/test_result.py        | 48 +++++++++++
+ src/Mod/OpenSCAD/CMakeLists.txt               |  3 +
+ src/Mod/OpenSCAD/Init.py                      |  4 +-
+ src/Mod/OpenSCAD/OpenSCADPath.py              | 35 ++++++++
+ .../OpenSCADTest/app/test_importCSG.py        | 13 +++
+ .../OpenSCADTest/app/test_openscad_path.py    | 50 +++++++++++
+ .../OpenSCADTest/app/test_replaceobj.py       | 50 +++++++++++
+ src/Mod/OpenSCAD/OpenSCADUtils.py             | 11 ++-
+ src/Mod/OpenSCAD/TestOpenSCADApp.py           |  4 +
+ src/Mod/OpenSCAD/importCSG.py                 |  5 +-
+ src/Mod/OpenSCAD/replaceobj.py                | 11 ++-
+ .../SpreadsheetTests/TestImportXLSX.py        | 57 ++++++++++++-
+ src/Mod/Spreadsheet/TestSpreadsheetApp.py     |  2 +-
+ src/Mod/Spreadsheet/importXLSX.py             | 84 +++++++++++++++----
+ 33 files changed, 689 insertions(+), 138 deletions(-)
+ create mode 100644 src/Mod/CAM/CAMTests/TestCAMInit.py
+ create mode 100644 src/Mod/OpenSCAD/OpenSCADPath.py
+ create mode 100644 src/Mod/OpenSCAD/OpenSCADTest/app/test_openscad_path.py
+ create mode 100644 src/Mod/OpenSCAD/OpenSCADTest/app/test_replaceobj.py
+
+diff --git a/src/Mod/BIM/ArchComponent.py b/src/Mod/BIM/ArchComponent.py
+index 6f22c6f..55938fb 100644
+--- a/src/Mod/BIM/ArchComponent.py
++++ b/src/Mod/BIM/ArchComponent.py
+@@ -1495,6 +1495,23 @@ class AreaCalculator:
+         if horizontalAreaFaces and hasattr(self.obj, "HorizontalArea"):
+             self._computeHorizontalAreaAndPerimeter(horizontalAreaFaces)
+ 
++    def _flattenFace(self, face):
++        """Fallback projection: drop Z from the discretized wires (planar, non-vertical faces only).
++        Coordinates are rounded: sub-nanometre noise from the roof solver makes OCC reject the face."""
++        import Part
++
++        try:
++            wires = []
++            for w in face.Wires:
++                pts = [FreeCAD.Vector(round(p.x, 4), round(p.y, 4), 0) for p in w.discretize(Deflection=0.1)]
++                if (pts[0] - pts[-1]).Length > 1e-6:
++                    pts.append(pts[0])
++                wires.append(Part.makePolygon(pts))
++            f = Part.makeFace(wires, "Part::FaceMakerCheese")
++            return f if f.isValid() and f.Area > 0 else None
++        except Part.OCCError:
++            return None
++
+     def _computeHorizontalAreaAndPerimeter(self, horizontalAreaFaces):
+         """Compute the horizontal area and perimeter length.
+ 
+@@ -1544,6 +1561,8 @@ class AreaCalculator:
+                         "Part::FaceMakerSimple",
+                         noElementMap=True,
+                     )
++                elif all(e.Curve.TypeId == "Part::GeomLine" for e in face.Edges) and self._flattenFace(face):
++                    projectedFace = self._flattenFace(face)
+                 else:
+                     edges = TechDraw.project(face, direction)[0].Edges
+                     wires = DraftGeomUtils.findWires(edges)
+@@ -1556,6 +1575,10 @@ class AreaCalculator:
+                 # Part.show(projectedFace)
+                 projectedFaces.append(projectedFace)
+             except Part.OCCError:
++                projectedFace = self._flattenFace(face)
++                if projectedFace is not None:
++                    projectedFaces.append(projectedFace)
++                    continue
+                 FreeCAD.Console.PrintWarning(
+                     translate(
+                         "Arch",
+@@ -2515,11 +2538,7 @@ class ComponentTaskPanel:
+                 reader = csv.reader(csvfile, delimiter=";")
+                 for row in reader:
+                     self.psetdefs[row[0]] = row[1:]
+-        self.psetkeys = [
+-            "".join(map(lambda x: x if x.islower() else " " + x, t[5:]))[1:]
+-            for t in self.psetdefs.keys()
+-        ]
+-        self.psetkeys.sort()
++        self.psetkeys = sorted(self.psetdefs.keys())
+         self.ifcEditor = FreeCADGui.PySideUic.loadUi(":/ui/dialogIfcPropertiesRedux.ui")
+ 
+         # center the dialog over FreeCAD window
+@@ -2740,8 +2759,7 @@ class ComponentTaskPanel:
+                 top.setToolTip("PropertySet")
+                 self.ifcModel.appendRow([top, QtGui.QStandardItem(), QtGui.QStandardItem()])
+             elif idx > 1:
+-                psetlabel = self.psetkeys[idx - 2]
+-                psetdef = "Pset_" + psetlabel.replace(" ", "")
++                psetdef = self.psetkeys[idx - 2]
+                 if psetdef in self.psetdefs:
+                     top = QtGui.QStandardItem(psetdef)
+                     top.setDragEnabled(False)
+diff --git a/src/Mod/BIM/ArchWall.py b/src/Mod/BIM/ArchWall.py
+index 62787ab..2c02df2 100644
+--- a/src/Mod/BIM/ArchWall.py
++++ b/src/Mod/BIM/ArchWall.py
+@@ -600,7 +600,7 @@ class _Wall(ArchComponent.Component):
+                     if not obj.Base.Shape.Solids:
+                         # let pass invalid objects if they have solids...
+                         return
+-                elif obj.Base.Shape.Solids:
++                elif obj.Base.Shape.Solids and not (obj.Face > 0 and extdata):
+                     base = Part.Shape(obj.Base.Shape)
+ 
+             elif obj.Base.isDerivedFrom("Mesh::Feature"):
+@@ -1007,31 +1007,35 @@ class _Wall(ArchComponent.Component):
+         if self.ensureBase(obj):
+             if hasattr(obj.Base, "Shape"):
+                 if obj.Base.Shape:
+-                    if obj.Base.Shape.Solids:
++                    # A solid base is only used as is when no face is selected
++                    if obj.Base.Shape.Solids and not (
++                        obj.Face > 0 and len(obj.Base.Shape.Faces) >= obj.Face
++                    ):
+                         return None
+ 
+                     # If the user has defined a specific face of the Base
+-                    # object to build the wall from, extrude from that face,
+-                    # and return the extrusion moved to (0,0,0), normal of the
+-                    # face, and placement to move the extrusion back to its
+-                    # original position.
++                    # object to build the wall from, return that face moved to
++                    # (0,0,0), its extrusion vector, and the placement to move
++                    # it back to its original position.
+                     elif obj.Face > 0:
+                         if len(obj.Base.Shape.Faces) >= obj.Face:
+                             face = obj.Base.Shape.Faces[obj.Face - 1]
+-                            if obj.Normal != Vector(0, 0, 0):
++                            if obj.Normal == Vector(0, 0, 0):
+                                 normal = face.normalAt(0, 0)
++                            normal = Vector(normal).normalize()
+                             if normal.getAngle(Vector(0, 0, 1)) > math.pi / 4:
+-                                normal.multiply(width)
+-                                base = face.extrude(normal)
++                                distance = width
+                                 if obj.Align == "Center":
+-                                    base.translate(normal.negative().multiply(0.5))
++                                    face.translate(Vector(normal).multiply(-0.5 * width))
+                                 elif obj.Align == "Right":
+-                                    base.translate(normal.negative())
++                                    face.translate(Vector(normal).multiply(-width))
+                             else:
+-                                normal.multiply(height)
+-                                base = face.extrude(normal)
+-                            base, placement = self.rebase(base)
+-                            return (base, normal, placement)
++                                distance = height
++                            base, placement = self.rebase(face)
++                            extrusion = Vector(normal).multiply(distance)
++                            if placement.Rotation.Angle > 0:
++                                extrusion = placement.inverse().Rotation.multVec(extrusion)
++                            return (base, extrusion, placement)
+ 
+                     # If the Base has faces, but no specific one has been
+                     # selected, rebase the faces and continue.
+diff --git a/src/Mod/BIM/ArchWindow.py b/src/Mod/BIM/ArchWindow.py
+index ffd8ee0..b454dbf 100644
+--- a/src/Mod/BIM/ArchWindow.py
++++ b/src/Mod/BIM/ArchWindow.py
+@@ -851,6 +851,8 @@ class _Window(ArchComponent.Component):
+             )  # always use original's base; clone's base should not be used to supersede original's base
+         else:
+             base = obj.Base
++        if not base or not hasattr(base, "Shape"):
++            return None
+ 
+         # finding which wire to use to drill the hole
+         f = None
+diff --git a/src/Mod/BIM/bimcommands/BimIfcProperties.py b/src/Mod/BIM/bimcommands/BimIfcProperties.py
+index e82369a..c9c00f5 100644
+--- a/src/Mod/BIM/bimcommands/BimIfcProperties.py
++++ b/src/Mod/BIM/bimcommands/BimIfcProperties.py
+@@ -105,11 +105,7 @@ class BIM_IfcProperties:
+         custompath = os.path.join(FreeCAD.getUserAppDataDir(), "BIM", "CustomPsets.csv")
+         self.psetdefs = self.readFromCSV(psetpath)
+         self.psetdefs.update(self.readFromCSV(custompath))
+-        self.psetkeys = [
+-            "".join(map(lambda x: x if x.islower() else " " + x, t[5:]))[1:]
+-            for t in self.psetdefs.keys()
+-        ]
+-        self.psetkeys.sort()
++        self.psetkeys = sorted(self.psetdefs.keys())
+         self.propmodel = QtGui.QStandardItemModel()
+         self.form.treeProperties.setModel(self.propmodel)
+         # self.ifcEditor.treeProperties.setDragDropMode(QtGui.QAbstractItemView.InternalMove)
+@@ -692,8 +688,7 @@ class BIM_IfcProperties:
+             top.setToolTip("PropertySet")
+             self.propmodel.appendRow([top, QtGui.QStandardItem(), QtGui.QStandardItem()])
+         elif idx > 1:
+-            psetlabel = self.psetkeys[idx - 2]
+-            psetdef = "Pset_" + psetlabel.replace(" ", "")
++            psetdef = self.psetkeys[idx - 2]
+             if psetdef in self.psetdefs:
+                 top = QtGui.QStandardItem(psetdef)
+                 top.setDragEnabled(False)
+diff --git a/src/Mod/BIM/bimtests/TestArchComponent.py b/src/Mod/BIM/bimtests/TestArchComponent.py
+index 1229b95..9b238d4 100644
+--- a/src/Mod/BIM/bimtests/TestArchComponent.py
++++ b/src/Mod/BIM/bimtests/TestArchComponent.py
+@@ -925,3 +925,39 @@ class TestArchComponent(TestArchBase.TestArchBase):
+         self.assertAlmostEqual(
+             wall.Shape.Volume, initial_volume, 3, "Wall volume should be restored"
+         )
++
++    def test_ifc_properties_pset_names_are_not_beautified(self):
++        """Custom pset names (no Pset_ prefix) are listed and looked up unchanged."""
++        import importlib.util
++        import os
++        import tempfile
++        from unittest import mock
++
++        with tempfile.TemporaryDirectory() as tmp:
++            os.makedirs(os.path.join(tmp, "BIM"))
++            with open(os.path.join(tmp, "BIM", "CustomPsets.csv"), "w") as f:
++                f.write("FreeCAD;MyProp;IfcLabel\n")
++            path = os.path.join(os.path.dirname(Arch.__file__), "bimcommands")
++            path = os.path.join(path, "BimIfcProperties.py")
++            qt = mock.MagicMock()
++            with mock.patch.dict("sys.modules", {"FreeCADGui": mock.MagicMock()}):
++                spec = importlib.util.spec_from_file_location("BimIfcPropertiesTest", path)
++                module = importlib.util.module_from_spec(spec)
++                spec.loader.exec_module(module)
++            command = module.BIM_IfcProperties()
++            command.rebuildObjectsList = lambda: ({}, [])
++            module.propertiesDelegate = mock.MagicMock()
++            with (
++                mock.patch.dict("sys.modules", {"FreeCADGui": mock.MagicMock()}),
++                mock.patch("PySide.QtGui", qt, create=True),
++                mock.patch.object(App, "getUserAppDataDir", lambda: tmp + os.sep),
++            ):
++                command.Activated()
++                self.assertIn("FreeCAD", command.psetkeys)
++                self.assertIn("Pset_WallCommon", command.psetkeys)
++                command.form.tree.selectedIndexes.return_value = [1]
++                command.propmodel = mock.MagicMock()
++                command.addProperty = mock.MagicMock()
++                command.addPset(command.psetkeys.index("FreeCAD") + 2)
++            qt.QStandardItem.assert_any_call("FreeCAD")
++            command.addProperty.assert_called_once()
+diff --git a/src/Mod/BIM/bimtests/TestArchWall.py b/src/Mod/BIM/bimtests/TestArchWall.py
+index 48a5ad7..507965d 100644
+--- a/src/Mod/BIM/bimtests/TestArchWall.py
++++ b/src/Mod/BIM/bimtests/TestArchWall.py
+@@ -734,3 +734,19 @@ class TestArchWall(TestArchBase.TestArchBase):
+             delta=1e-6,
+             msg="Length expression of wall did not correctly update line",
+         )
++
++    def test_wall_from_solid_face(self):
++        operation = "Checking Arch Wall built from a face of a solid base..."
++        self.printTestMessage(operation)
++
++        box = self.document.addObject("Part::Box", "Box")
++        box.Length, box.Width, box.Height = 4000, 3000, 2500
++        wall = Arch.makeWall(box, width=200)
++        self.document.recompute()
++        self.assertAlmostEqual(wall.Shape.Volume, 4000 * 3000 * 2500, delta=1)
++
++        # Face1 is the vertical face at x=0, thickened by the wall width
++        wall.Face = 1
++        self.document.recompute()
++        self.assertAlmostEqual(wall.Shape.Volume, 200 * 3000 * 2500, delta=1)
++        self.assertAlmostEqual(wall.Shape.BoundBox.XLength, 200, delta=1e-3)
+diff --git a/src/Mod/BIM/bimtests/TestArchWindow.py b/src/Mod/BIM/bimtests/TestArchWindow.py
+index 2da4021..d8dffa5 100644
+--- a/src/Mod/BIM/bimtests/TestArchWindow.py
++++ b/src/Mod/BIM/bimtests/TestArchWindow.py
+@@ -622,6 +622,26 @@ class TestArchWindow(TestArchBase.TestArchBase):
+             msg="The volume removed from the wall by the cloned window is incorrect.",
+         )
+ 
++    def test_cloned_window_without_clone_of_in_wall(self):
++        """Clearing CloneOf on a hosted cloned window must not break the host wall."""
++
++        wall_base = Draft.make_line(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(3000, 0, 0))
++        wall = Arch.makeWall(wall_base, width=200, height=2500, name="WallForOrphanClone")
++        sketch = self._create_sketch_with_wires("OrphanCloneSketch", [(0, 0, 800, 1200)])
++        sketch.Placement.Rotation = FreeCAD.Rotation(FreeCAD.Vector(1, 0, 0), 90)
++        window = Arch.makeWindow(baseobj=sketch, name="OrphanCloneOriginal")
++        clone = Draft.clone(window)
++        clone.Placement.Base = FreeCAD.Vector(1100, 100, 800)
++        Arch.addComponents(clone, host=wall)
++        self.document.recompute()
++
++        clone.CloneOf = None
++        clone.touch()
++        wall.touch()
++        self.document.recompute()
++        self.assertNotIn("Invalid", wall.State, "Wall should recompute without a clone base.")
++        self.assertIsNone(window.Proxy.getSubVolume(clone, host=wall))
++
+     def test_addComponents_window_to_wall(self):
+         """
+         Tests the Arch.addComponents function for adding a window to a wall.
+diff --git a/src/Mod/CAM/CAMTests/TestCAMInit.py b/src/Mod/CAM/CAMTests/TestCAMInit.py
+new file mode 100644
+index 0000000..794f64d
+--- /dev/null
++++ b/src/Mod/CAM/CAMTests/TestCAMInit.py
+@@ -0,0 +1,76 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++
++import os
++import unittest
++from unittest.mock import MagicMock
++
++import FreeCAD
++from CAMTests.PathTestUtils import PathTestBase
++
++
++class FakeParamGroup:
++    """Minimal stand-in for a FreeCAD parameter group that creates groups on GetGroup()."""
++
++    def __init__(self, groups=(), strings=None):
++        self.groups = {name: FakeParamGroup() for name in groups}
++        self.strings = dict(strings or {})
++
++    def HasGroup(self, name):
++        return name in self.groups
++
++    def GetGroup(self, name):
++        return self.groups.setdefault(name, FakeParamGroup())
++
++    def GetGroups(self):
++        return list(self.groups)
++
++    def GetContents(self):
++        return list(self.strings.items()) or None
++
++    def RenameGroup(self, old, new):
++        self.groups[new] = self.groups.pop(old)
++
++    def RemGroup(self, name):
++        self.groups.pop(name, None)
++
++    def SetString(self, key, value):
++        self.strings[key] = value
++
++
++class TestCAMInit(PathTestBase):
++    """Parameter group handling in CAM/Init.py."""
++
++    def runInit(self, mod_group):
++        app = MagicMock()
++        app.ParamGet.side_effect = lambda path: (
++            mod_group if path == "User parameter:BaseApp/Preferences/Mod" else FakeParamGroup()
++        )
++        with open(os.path.join(FreeCAD.getHomePath(), "Mod", "CAM", "Init.py")) as f:
++            code = compile(f.read(), "Init.py", "exec")
++        exec(code, {"App": app, "FreeCAD": MagicMock(__unit_test__=[])})
++
++    def test00(self):
++        """Init does not create an empty Mod/Path group."""
++        mod = FakeParamGroup(["CAM"])
++        self.runInit(mod)
++        self.assertNotIn("Path", mod.groups)
++
++    def test10(self):
++        """An empty leftover Mod/Path group is removed when Mod/CAM exists."""
++        mod = FakeParamGroup(["CAM", "Path"])
++        self.runInit(mod)
++        self.assertNotIn("Path", mod.groups)
++
++    def test20(self):
++        """A Mod/Path group with settings is kept when Mod/CAM exists."""
++        mod = FakeParamGroup(["CAM", "Path"])
++        mod.groups["Path"].SetString("key", "value")
++        self.runInit(mod)
++        self.assertIn("Path", mod.groups)
++
++    def test30(self):
++        """Mod/Path is renamed to Mod/CAM when only the old group exists."""
++        mod = FakeParamGroup(["Path"])
++        self.runInit(mod)
++        self.assertIn("CAM", mod.groups)
++        self.assertNotIn("Path", mod.groups)
+diff --git a/src/Mod/CAM/CMakeLists.txt b/src/Mod/CAM/CMakeLists.txt
+index 7f35f47..3900b7e 100644
+--- a/src/Mod/CAM/CMakeLists.txt
++++ b/src/Mod/CAM/CMakeLists.txt
+@@ -587,6 +587,7 @@ SET(Tests_SRCS
+     CAMTests/TestAreaOperations.py
+     CAMTests/TestArcFitting.py
+     CAMTests/TestSlicer.py
++    CAMTests/TestCAMInit.py
+     CAMTests/TestCAMSanity.py
+     CAMTests/TestCentroidLegacyPost.py
+     CAMTests/TestCentroidPost.py
+diff --git a/src/Mod/CAM/Init.py b/src/Mod/CAM/Init.py
+index 4595566..bcfbbea 100644
+--- a/src/Mod/CAM/Init.py
++++ b/src/Mod/CAM/Init.py
+@@ -33,12 +33,17 @@ if ParGrp.HasGroup("CAM"):
+ elif ParGrp.HasGroup("Path"):
+     ParGrp.RenameGroup("Path", "CAM")
+ 
+-ParGrp = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Path")
+-parent = ParGrp.Parent()
+-if parent.HasGroup("CAM"):
+-    pass
+-elif parent.HasGroup("Path"):
+-    result = parent.RenameGroup("Path", "CAM")
++# GetGroup() creates missing groups, so only touch "Path" if it exists
++parent = App.ParamGet("User parameter:BaseApp/Preferences/Mod")
++if parent.HasGroup("Path"):
++    if not parent.HasGroup("CAM"):
++        parent.RenameGroup("Path", "CAM")
++    else:
++        leftover = parent.GetGroup("Path")
++        is_empty = not leftover.GetContents() and not leftover.GetGroups()
++        del leftover  # a live handle keeps the group from being removed
++        if is_empty:
++            parent.RemGroup("Path")
+ 
+ # Get the Parameter Group of this module
+ ParGrp = App.ParamGet("System parameter:Modules").GetGroup("Path")
+diff --git a/src/Mod/Draft/Resources/ui/preferences-svg.ui b/src/Mod/Draft/Resources/ui/preferences-svg.ui
+index e25a93a..e310df1 100644
+--- a/src/Mod/Draft/Resources/ui/preferences-svg.ui
++++ b/src/Mod/Draft/Resources/ui/preferences-svg.ui
+@@ -308,51 +308,6 @@ Set to zero to disable approximation.</string>
+         </item>
+        </layout>
+       </item>
+-      <item>
+-       <layout class="QHBoxLayout" name="horizontalLayout_2">
+-        <item>
+-         <widget class="QLabel" name="label">
+-          <property name="text">
+-           <string>Maximum segment length for discretized arcs</string>
+-          </property>
+-         </widget>
+-        </item>
+-        <item>
+-         <spacer name="horizontalSpacer">
+-          <property name="orientation">
+-           <enum>Qt::Horizontal</enum>
+-          </property>
+-          <property name="sizeHint" stdset="0">
+-           <size>
+-            <width>40</width>
+-            <height>20</height>
+-           </size>
+-          </property>
+-         </spacer>
+-        </item>
+-        <item>
+-         <widget class="Gui::PrefDoubleSpinBox" name="doubleSpinBox">
+-          <property name="toolTip">
+-           <string>Versions of OpenCASCADE older than version 6.8 don't support arc projection.
+-In this case arcs will be discretized into small line segments.
+-This value is the maximum segment length.</string>
+-          </property>
+-          <property name="suffix">
+-           <string notr="true"> mm</string>
+-          </property>
+-          <property name="maximum">
+-           <double>9999.989999999999782</double>
+-          </property>
+-          <property name="prefEntry" stdset="0">
+-           <cstring>svgDiscretization</cstring>
+-          </property>
+-          <property name="prefPath" stdset="0">
+-           <cstring>Mod/Draft</cstring>
+-          </property>
+-         </widget>
+-        </item>
+-       </layout>
+-      </item>
+      </layout>
+     </widget>
+    </item>
+diff --git a/src/Mod/Draft/draftfunctions/offset.py b/src/Mod/Draft/draftfunctions/offset.py
+index d7a58e4..e2d7f01 100644
+--- a/src/Mod/Draft/draftfunctions/offset.py
++++ b/src/Mod/Draft/draftfunctions/offset.py
+@@ -149,8 +149,19 @@ def offset(obj, delta, copy=False, bind=False, sym=False, occ=False):
+                 else:
+                     p = geo_general.getVerts(newwire)
+     if occ:
++        # offsetWire expects a vector whose length is the offset distance
++        if utils.get_type(obj) == "Circle":
++            dist = abs(delta - obj.Radius.Value)
++        elif isinstance(delta, (list, tuple)):
++            dist = App.Vector(delta[0]).sub(obj.Points[0]).Length
++        else:
++            dist = App.Vector(delta).Length
++        offset_shape = geo_offsets.offsetWire(obj.Shape, App.Vector(dist, 0, 0), occ=True)
++        if offset_shape is None:
++            App.Console.PrintError("Draft.offset: Unable to create an OCC offset of this object\n")
++            return None
+         newobj = App.ActiveDocument.addObject("Part::Feature", "Offset")
+-        newobj.Shape = geo_offsets.offsetWire(obj.Shape, delta, occ=True)
++        newobj.Shape = offset_shape
+         gui_utils.formatObject(newobj, obj)
+         if not copy:
+             delete = obj.Name
+diff --git a/src/Mod/Draft/draftfunctions/svgshapes.py b/src/Mod/Draft/draftfunctions/svgshapes.py
+index d5c72c9..8d686ae 100644
+--- a/src/Mod/Draft/draftfunctions/svgshapes.py
++++ b/src/Mod/Draft/draftfunctions/svgshapes.py
+@@ -93,20 +93,15 @@ def getProj(vec, plane=None):
+ 
+ def get_discretized(edge, plane):
+     """Get a discretized edge on a plane."""
+-    pieces = params.get_param("svgDiscretization")
+-
+-    if pieces == 0:
+-        pieces = 10
+-
+-    d = int(edge.Length / pieces)
+-    if d == 0:
+-        d = 1
++    # "svgDiscretization" is hidden from Preferences but still honoured if set (max segment length, mm)
++    seg = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Draft").GetFloat("svgDiscretization", 0.0)
++    if seg > 0:
++        points = edge.discretize(Number=max(2, int(edge.Length / seg) + 1))
++    else:
++        points = edge.discretize(Deflection=0.01)
+ 
+     edata = ""
+-    for i in range(d + 1):
+-        _length = edge.LastParameter - edge.FirstParameter
+-        _point = edge.FirstParameter + float(i) / d * _length
+-        _vec = edge.valueAt(_point)
++    for _vec in points:
+         v = get_proj(_vec, plane)
+ 
+         if not edata:
+diff --git a/src/Mod/Draft/drafttests/test_modification.py b/src/Mod/Draft/drafttests/test_modification.py
+index 727ea3c..e563b6c 100644
+--- a/src/Mod/Draft/drafttests/test_modification.py
++++ b/src/Mod/Draft/drafttests/test_modification.py
+@@ -198,6 +198,30 @@ class DraftModification(test_base.DraftTestCaseDoc):
+         )
+         self.assertTrue(obj_is_ok, "'{}' failed".format(operation))
+ 
++    def test_offset_occ_arc(self):
++        """Offset an arc with the OCC mode, the delta is the new radius."""
++        arc = Draft.make_circle(10, startangle=0, endangle=90)
++        self.doc.recompute()
++        obj = Draft.offset(arc, 12.0, copy=True, occ=True)
++        self.doc.recompute()
++        self.assertTrue(obj.Shape.isValid())
++        self.assertAlmostEqual(obj.Shape.BoundBox.XMax, 12, places=4)
++
++    def test_offset_occ_bspline(self):
++        """Offset a B-spline with the OCC mode, the delta is a list of vectors."""
++        bs = Draft.make_bspline([Vector(0, 0, 0), Vector(10, 5, 0), Vector(20, 0, 0)])
++        self.doc.recompute()
++        delta = [Vector(0, 2, 0), Vector(10, 7, 0), Vector(20, 2, 0)]
++        obj = Draft.offset(bs, delta, copy=True, occ=True)
++        self.doc.recompute()
++        self.assertTrue(obj.Shape.isValid())
++
++    def test_offset_occ_single_line(self):
++        """A lone straight line has no plane, the OCC offset returns None."""
++        line = Draft.make_line(Vector(0, 0, 0), Vector(10, 0, 0))
++        self.doc.recompute()
++        self.assertIsNone(Draft.offset(line, Vector(0, 2, 0), copy=True, occ=True))
++
+     def test_trim(self):
+         """Trim a line. NOT IMPLEMENTED."""
+         operation = "Draft Trimex trim"
+diff --git a/src/Mod/Draft/drafttests/test_svg.py b/src/Mod/Draft/drafttests/test_svg.py
+index 827a07b..1e834a8 100644
+--- a/src/Mod/Draft/drafttests/test_svg.py
++++ b/src/Mod/Draft/drafttests/test_svg.py
+@@ -201,6 +201,24 @@ class DraftSVGExportRegression(test_base.DraftTestCaseDoc):
+                             svg = svg_file.read()
+                     self._assert_island_svg(svg)
+ 
++    def test_get_svg_from_tilted_circle_is_discretized_finely(self):
++        circle = Part.makeCircle(10, App.Vector(), App.Vector(0, 1, 1))
++        obj = self._add_shape("TiltedCircle", circle)
++
++        svg = Draft.get_svg(obj, direction=App.Vector(0, 0, 1))
++
++        self.assertGreater(svg.count("L "), 20)
++
++    def test_export_svg_title_is_plain_label(self):
++        obj = self._add_shape("TitleBox", Part.makeBox(1, 1, 1))
++        obj.Label = "Cut"
++        with tempfile.TemporaryDirectory() as temp_dir:
++            out_file = os.path.join(temp_dir, "title.svg")
++            importSVG.export([obj], out_file)
++            with open(out_file, "r", encoding="utf-8") as svg_file:
++                svg = svg_file.read()
++        self.assertIn("<title>Cut</title>", svg)
++
+     def test_get_svg_from_circular_face_stays_compact(self):
+         obj = self._add_shape("DiskFace", self._make_circular_face())
+ 
+diff --git a/src/Mod/Draft/importSVG.py b/src/Mod/Draft/importSVG.py
+index ae70823..cde665c 100644
+--- a/src/Mod/Draft/importSVG.py
++++ b/src/Mod/Draft/importSVG.py
+@@ -1431,7 +1431,7 @@ def export(exportList, filename):
+             svg.write('<g id="%s" transform="scale(1,-1)">\n' % ob.Name)
+ 
+         svg.write(get_svg(ob, override=False))
+-        _label_enc = str(ob.Label.encode("utf8"))
++        _label_enc = ob.Label
+         _label = _label_enc.replace("<", "&lt;").replace(">", "&gt;")
+         # replace('"', "&quot;")
+         svg.write("<title>%s</title>\n" % _label)
+diff --git a/src/Mod/Fem/feminout/importCcxFrdResults.py b/src/Mod/Fem/feminout/importCcxFrdResults.py
+index 4c6b648..7993d00 100644
+--- a/src/Mod/Fem/feminout/importCcxFrdResults.py
++++ b/src/Mod/Fem/feminout/importCcxFrdResults.py
+@@ -69,7 +69,8 @@ def setupPipeline(doc, analysis, results_name, result_data):
+ 
+     # create a results pipeline (dependent on user settings)
+     pipeline_name = "Pipeline_" + results_name
+-    pipelines = analysis.getObjectsOfType("Fem::FemPostPipeline")
++    # a pure frd file opened without analysis gets its pipeline in the document
++    pipelines = analysis.getObjectsOfType("Fem::FemPostPipeline") if analysis else []
+     fem_prefs = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Fem/General")
+     keep_results_on_rerun = fem_prefs.GetBool("KeepResultsOnReRun", False)
+ 
+@@ -83,7 +84,7 @@ def setupPipeline(doc, analysis, results_name, result_data):
+         # by default get the last one
+         pipeline_obj = pipelines[-1]
+         # maybe there is one with the correct name
+-        named_pipeline = analysis.getObject(pipeline_name)
++        named_pipeline = analysis.getObject(pipeline_name) if analysis else None
+         if named_pipeline:
+             pipeline_obj = named_pipeline
+ 
+@@ -143,6 +144,7 @@ def importFrd(filename, analysis=None, result_name_prefix="", result_analysis_ty
+ 
+         multistep_result = []
+         multistep_value = []
++        multistep_mode = []
+         if len(m["Results"]) > 0:
+             for result_set in m["Results"]:
+                 if "number" in result_set:
+@@ -152,7 +154,7 @@ def importFrd(filename, analysis=None, result_name_prefix="", result_analysis_ty
+                 step_time = result_set["time"]
+                 if not math.isfinite(step_time):
+                     step_time = 0
+-                step_time = round(step_time, 2)
++                step_name = round(step_time, 2)  # rounded for the name only
+                 if eigenmode_number > 0:
+                     results_name = "{}EigenMode_{}_Results".format(
+                         result_name_prefix, eigenmode_number
+@@ -160,10 +162,10 @@ def importFrd(filename, analysis=None, result_name_prefix="", result_analysis_ty
+                 elif number_of_increments > 1:
+                     if result_analysis_type == "buckling":
+                         results_name = "{}BucklingFactor_{}_Results".format(
+-                            result_name_prefix, step_time
++                            result_name_prefix, step_name
+                         )
+                     else:
+-                        results_name = f"{result_name_prefix}Time_{step_time}_Results"
++                        results_name = f"{result_name_prefix}Time_{step_name}_Results"
+                 else:
+                     results_name = f"{result_name_prefix}Results"
+ 
+@@ -239,10 +241,17 @@ def importFrd(filename, analysis=None, result_name_prefix="", result_analysis_ty
+                     setupPipeline(doc, analysis, results_name, [res_obj])
+                 else:
+                     multistep_value.append(step_time)
++                    multistep_mode.append(eigenmode_number)
+                     multistep_result.append(res_obj)
+ 
+             # we have collected all result objects, lets create the multistep result pipeline
+             if number_of_increments > 1:
++                # frame values must be unique, fall back to the mode number or step index
++                if len(set(multistep_value)) != len(multistep_value):
++                    if len(set(multistep_mode)) == len(multistep_mode):
++                        multistep_value = [float(n) for n in multistep_mode]
++                    else:
++                        multistep_value = [float(i + 1) for i in range(len(multistep_value))]
+                 # figure out type and unit
+                 match result_analysis_type:
+                     case "frequency":
+@@ -381,6 +390,7 @@ def read_frd_result(frd_input):
+     elemType = 0
+     timestep = 0
+     timetemp = 0
++    time_pending = None
+ 
+     for line in frd_file:
+ 
+@@ -650,12 +660,12 @@ def read_frd_result(frd_input):
+             mode_time_found = True
+         if mode_time_found and (line[2:7] == "100CL"):
+             # we found the new time step line
+-            # !!! be careful here, there is timetemp and timestep!
+-            # TODO: use more differ names
+             timetemp = float(line[13:25])
+             if timetemp > timestep:
+                 timestep = timetemp
+                 mode_time_changed = True
++            # every step keeps its own value, even if it does not increase (rigid body modes)
++            time_pending = timetemp
+ 
+         # Check if we found displacement section
+         if line[5:9] == "DISP":
+@@ -866,9 +876,9 @@ def read_frd_result(frd_input):
+             mode_results["number"] = eigenmode
+             mode_eigen_changed = False
+ 
+-        if mode_time_changed:
+-            mode_results["time"] = timestep
+-            # mode_results["time"] = 0  # Don't return time if static  # Why?
++        if mode_time_changed or time_pending is not None:
++            mode_results["time"] = time_pending if time_pending is not None else timestep
++            time_pending = None
+             mode_time_found = False
+             mode_time_changed = False
+ 
+diff --git a/src/Mod/Fem/feminout/writeFenicsXDMF.py b/src/Mod/Fem/feminout/writeFenicsXDMF.py
+index 0217855..f516005 100644
+--- a/src/Mod/Fem/feminout/writeFenicsXDMF.py
++++ b/src/Mod/Fem/feminout/writeFenicsXDMF.py
+@@ -45,7 +45,14 @@ from .importToolsFem import get_MaxDimElementFromList
+ ENCODING_ASCII = "ASCII"
+ ENCODING_HDF5 = "HDF5"
+ 
+-FreeCAD_Group_Dimensions = {"Vertex": 0, "Edge": 1, "Face": 2, "Volume": 3}
++FreeCAD_Group_Dimensions = {
++    "Vertex": 0,
++    "Node": 0,
++    "0DElement": 0,
++    "Edge": 1,
++    "Face": 2,
++    "Volume": 3,
++}
+ 
+ FreeCAD_to_Fenics_XDMF_dict = {
+     ("Node", 1): ("Polyvertex", 1),
+@@ -126,13 +133,16 @@ def write_fenics_mesh_codim_xdmf(
+     ) for (fen_ind, fc_volume_ind) in enumerate(fc_cells)]
+     """
+     writeout_element_dimension = mesh_dimension - codim
++    order = element_order
+ 
+     num_topo, name_topo, dim_topo = (0, "", 0)
+     for num, name, dim in element_types:
+         if writeout_element_dimension == dim:
+             num_topo, name_topo, dim_topo = (num, name, dim)
++            if dim == 0:
++                order = 1  # node topology has no element order
+ 
+-    topology_type, nodes_per_element = FreeCAD_to_Fenics_XDMF_dict[(name_topo, element_order)]
++    topology_type, nodes_per_element = FreeCAD_to_Fenics_XDMF_dict[(name_topo, order)]
+ 
+     topologynode.set("TopologyType", topology_type)
+     topologynode.set("NumberOfElements", str(num_topo))
+@@ -145,17 +155,20 @@ def write_fenics_mesh_codim_xdmf(
+     elif dim_topo == 1:
+         fc_topo = fem_mesh_obj.FemMesh.Edges
+     elif dim_topo == 0:
+-        fc_topo = fem_mesh_obj.FemMesh.Nodes
++        fc_topo = list(fem_mesh_obj.FemMesh.Nodes)
+     else:
+         fc_topo = []
+         Console.PrintError(
+             "Dimension of mesh incompatible with export" + f" XDMF function: {dim_topo}\n"
+         )
+ 
+-    nodeindices = [
+-        (nodes_dict[ind] for ind in fem_mesh_obj.FemMesh.getElementNodes(fc_topo_ind))
+-        for (fen_ind, fc_topo_ind) in enumerate(fc_topo)
+-    ]
++    if dim_topo == 0:
++        nodeindices = [(nodes_dict[ind],) for ind in fc_topo]
++    else:
++        nodeindices = [
++            (nodes_dict[ind] for ind in fem_mesh_obj.FemMesh.getElementNodes(fc_topo_ind))
++            for (fen_ind, fc_topo_ind) in enumerate(fc_topo)
++        ]
+ 
+     if encoding == ENCODING_ASCII:
+         dataitem = ET.SubElement(
+@@ -303,6 +316,8 @@ def write_fenics_mesh_xdmf(fem_mesh_obj, outputfile, group_values_dict={}, encod
+         # which fixes the default value and the mark value
+ 
+         for e in fem_mesh.getGroupElements(g):
++            if mesh_function_type == "0DElement":
++                e = fem_mesh.getElementNodes(e)[0]  # 0D elements are marked by their node
+             elem_dict[e] = elem_mark_group
+ 
+         val_array = np.array(
+diff --git a/src/Mod/Fem/femtest/app/test_mesh.py b/src/Mod/Fem/femtest/app/test_mesh.py
+index 0125fbb..c2ad4e8 100644
+--- a/src/Mod/Fem/femtest/app/test_mesh.py
++++ b/src/Mod/Fem/femtest/app/test_mesh.py
+@@ -667,3 +667,30 @@ class TestMeshGroups(unittest.TestCase):
+             new_fm.getGroupElements(new_fm.Groups[0]),
+             msg="Group elements not retained",
+         )
++
++    # ********************************************************************************************
++    def test_group_xdmf_node_group(self):
++        """
++        Node groups must be written to xdmf as Polyvertex (was KeyError 'Node')
++        """
++
++        from feminout import writeFenicsXDMF
++
++        mesh = Fem.FemMesh()
++        for i, p in enumerate([(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)], 1):
++            mesh.addNode(*p, i)
++        mesh.addVolume([1, 2, 3, 4], 1)
++        for a, b in [(1, 2), (1, 3), (1, 4), (2, 3), (2, 4), (3, 4)]:
++            mesh.addEdge(a, b)
++        group = mesh.addGroup("nodes", "Node")
++        mesh.addGroupElements(group, [2, 3])
++        mesh_obj = self.document.addObject("Fem::FemMeshObject", "Mesh")
++        mesh_obj.FemMesh = mesh
++
++        testfile = join(testtools.get_fem_test_tmp_dir(), "node_group.xdmf")
++        writeFenicsXDMF.write_fenics_mesh_xdmf(mesh_obj, testfile)
++
++        with open(testfile) as f:
++            content = f.read()
++        self.assertIn('TopologyType="Polyvertex"', content, msg="Node group not written")
++        self.assertIn('Name="nodes"', content, msg="Node group attribute missing")
+diff --git a/src/Mod/Fem/femtest/app/test_result.py b/src/Mod/Fem/femtest/app/test_result.py
+index 98bea2a..da176af 100644
+--- a/src/Mod/Fem/femtest/app/test_result.py
++++ b/src/Mod/Fem/femtest/app/test_result.py
+@@ -193,3 +193,51 @@ class TestResult(unittest.TestCase):
+         self.assertEqual(
+             disp_abs, expected_dispabs, "Calculated displacement abs are not the expected values."
+         )
++
++    # ********************************************************************************************
++    def test_frd_close_frequencies(self):
++        """
++        Modes with (near) zero frequencies must keep their own frame value
++        """
++        from os.path import join
++
++        from feminout.importCcxFrdResults import read_frd_result
++
++        src = join(testtools.get_fem_test_home_dir(), "calculix", "box_frequency.frd")
++        with open(src) as f:
++            lines = f.read().split("\n")
++        # nodes and elements, then one mode block (PSTEP .. closing -3)
++        head, block = lines[:553], lines[553:846]
++        frequencies = [0.0, 1.2e-4, 0.0, 5.0]
++        out = list(head)
++        for number, freq in enumerate(frequencies, 1):
++            for line in block:
++                if line.startswith("    1PMODE"):
++                    line = "    1PMODE" + str(number).rjust(26)
++                elif line[2:7] == "100CL":
++                    line = line[:13] + ("%.5E" % freq).ljust(12) + line[25:]
++                out.append(line)
++        out += [" -3", " 9999", ""]
++
++        frd_file = join(testtools.get_fem_test_tmp_dir(), "close_frequencies.frd")
++        with open(frd_file, "w") as f:
++            f.write("\n".join(out))
++
++        results = read_frd_result(frd_file)["Results"]
++        self.assertEqual([r["number"] for r in results], [1, 2, 3, 4])
++        self.assertEqual([r["time"] for r in results], frequencies)
++
++    # ********************************************************************************************
++    def test_frd_open_without_analysis(self):
++        """
++        Opening a pure frd file creates the results and a pipeline in the document
++        """
++        from os.path import join
++
++        from feminout import importCcxFrdResults
++
++        src = join(testtools.get_fem_test_home_dir(), "calculix", "box_frequency.frd")
++        importCcxFrdResults.insert(src, self.document.Name)
++        self.assertTrue(self.document.findObjects("Fem::FemResultObjectPython"))
++        if "BUILD_FEM_VTK" in FreeCAD.__cmake__:
++            self.assertTrue(self.document.findObjects("Fem::FemPostPipeline"))
+diff --git a/src/Mod/OpenSCAD/CMakeLists.txt b/src/Mod/OpenSCAD/CMakeLists.txt
+index 7a4fa4c..09d1118 100644
+--- a/src/Mod/OpenSCAD/CMakeLists.txt
++++ b/src/Mod/OpenSCAD/CMakeLists.txt
+@@ -21,6 +21,7 @@ SET(OpenSCAD_SRCS
+     colorcodeshapes.py
+     expandplacements.py
+     replaceobj.py
++    OpenSCADPath.py
+     TestOpenSCADApp.py
+ )
+ IF (BUILD_GUI)
+@@ -36,6 +37,8 @@ SET(OpenSCADTests_SRCS
+ SET(OpenSCADTestsApp_SRCS
+     OpenSCADTest/app/__init__.py
+     OpenSCADTest/app/test_importCSG.py
++    OpenSCADTest/app/test_openscad_path.py
++    OpenSCADTest/app/test_replaceobj.py
+ )
+ 
+ SET(OpenSCADTestsGui_SRCS
+diff --git a/src/Mod/OpenSCAD/Init.py b/src/Mod/OpenSCAD/Init.py
+index c1a46f9..42ed105 100644
+--- a/src/Mod/OpenSCAD/Init.py
++++ b/src/Mod/OpenSCAD/Init.py
+@@ -21,15 +21,15 @@
+ 
+ # FreeCAD init script of the OpenSCAD module
+ 
+-import os
+ import FreeCAD
++from OpenSCADPath import resolve_openscad_exe
+ 
+ FreeCAD.addImportType("OpenSCAD CSG (*.csg *.CSG)", "importCSG")
+ 
+ param = FreeCAD.ParamGet(\
+         "User parameter:BaseApp/Preferences/Mod/OpenSCAD")
+ openscadfilename = param.GetString('openscadexecutable')
+-openscadbin = openscadfilename and os.path.isfile(openscadfilename)
++openscadbin = resolve_openscad_exe(openscadfilename)
+ 
+ if openscadbin:
+     FreeCAD.addImportType("OpenSCAD (*.scad *.SCAD)", "importCSG")
+diff --git a/src/Mod/OpenSCAD/OpenSCADPath.py b/src/Mod/OpenSCAD/OpenSCADPath.py
+new file mode 100644
+index 0000000..6a057dd
+--- /dev/null
++++ b/src/Mod/OpenSCAD/OpenSCADPath.py
+@@ -0,0 +1,35 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# SPDX-FileNotice: Part of the FreeCAD project.
++
++################################################################################
++#                                                                              #
++#   FreeCAD is free software: you can redistribute it and/or modify            #
++#   it under the terms of the GNU Lesser General Public License as             #
++#   published by the Free Software Foundation, either version 2.1              #
++#   of the License, or (at your option) any later version.                     #
++#                                                                              #
++#   FreeCAD is distributed in the hope that it will be useful,                 #
++#   but WITHOUT ANY WARRANTY; without even the implied warranty                #
++#   of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.                    #
++#   See the GNU Lesser General Public License for more details.                #
++#                                                                              #
++#   You should have received a copy of the GNU Lesser General Public           #
++#   License along with FreeCAD. If not, see https://www.gnu.org/licenses       #
++#                                                                              #
++################################################################################
++
++"""Lightweight helper to locate the OpenSCAD executable (safe to import from Init.py)."""
++
++import os
++
++
++def resolve_openscad_exe(path):
++    """Return the executable file for path, or None if there is none.
++
++    A macOS application bundle (OpenSCAD.app) resolves to Contents/MacOS/OpenSCAD.
++    """
++    if not path:
++        return None
++    if os.path.isdir(path) and path.rstrip("/\\").lower().endswith(".app"):
++        path = os.path.join(path, "Contents", "MacOS", "OpenSCAD")
++    return path if os.path.isfile(path) else None
+diff --git a/src/Mod/OpenSCAD/OpenSCADTest/app/test_importCSG.py b/src/Mod/OpenSCAD/OpenSCADTest/app/test_importCSG.py
+index c2c587f..eee2ba4 100644
+--- a/src/Mod/OpenSCAD/OpenSCADTest/app/test_importCSG.py
++++ b/src/Mod/OpenSCAD/OpenSCADTest/app/test_importCSG.py
+@@ -73,6 +73,19 @@ class TestImportCSG(unittest.TestCase):
+ 
+         FreeCAD.closeDocument("CSG")
+ 
++    def test_open_csg_no_grammar_warnings(self):
++        import io
++        import sys
++
++        err, sys.stderr = sys.stderr, io.StringIO()
++        try:
++            doc = importCSG.open(join(self.test_dir, "CSG.csg"))
++            warnings = sys.stderr.getvalue()
++        finally:
++            sys.stderr = err
++        self.assertEqual(warnings, "")
++        FreeCAD.closeDocument(doc.Name)
++
+     def utility_create_scad(self, scadCode, name):
+         filename = self.temp_dir.name + os.path.sep + name + ".scad"
+         print (f"Creating {filename}")
+diff --git a/src/Mod/OpenSCAD/OpenSCADTest/app/test_openscad_path.py b/src/Mod/OpenSCAD/OpenSCADTest/app/test_openscad_path.py
+new file mode 100644
+index 0000000..25cf9a3
+--- /dev/null
++++ b/src/Mod/OpenSCAD/OpenSCADTest/app/test_openscad_path.py
+@@ -0,0 +1,50 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# SPDX-FileCopyrightText: 2026 FreeCAD project contributors
++# SPDX-FileNotice: Part of the FreeCAD project.
++
++################################################################################
++#                                                                              #
++#   FreeCAD is free software: you can redistribute it and/or modify            #
++#   it under the terms of the GNU Lesser General Public License as             #
++#   published by the Free Software Foundation, either version 2.1              #
++#   of the License, or (at your option) any later version.                     #
++#                                                                              #
++#   FreeCAD is distributed in the hope that it will be useful,                 #
++#   but WITHOUT ANY WARRANTY; without even the implied warranty                #
++#   of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.                    #
++#   See the GNU Lesser General Public License for more details.                #
++#                                                                              #
++#   You should have received a copy of the GNU Lesser General Public           #
++#   License along with FreeCAD. If not, see https://www.gnu.org/licenses       #
++#                                                                              #
++################################################################################
++
++import os
++import stat
++import tempfile
++import unittest
++
++from OpenSCADPath import resolve_openscad_exe
++
++
++class TestOpenSCADPath(unittest.TestCase):
++
++    def test_resolve_app_bundle(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            app = os.path.join(tmp, "OpenSCAD.app")
++            exe = os.path.join(app, "Contents", "MacOS", "OpenSCAD")
++            os.makedirs(os.path.dirname(exe))
++            with open(exe, "w") as f:
++                f.write("#!/bin/sh\n")
++            os.chmod(exe, stat.S_IRWXU)
++            self.assertEqual(resolve_openscad_exe(app), exe)
++            self.assertEqual(resolve_openscad_exe(app + os.sep), exe)
++            self.assertEqual(resolve_openscad_exe(exe), exe)
++
++    def test_resolve_invalid(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            os.makedirs(os.path.join(tmp, "Empty.app"))
++            self.assertIsNone(resolve_openscad_exe(os.path.join(tmp, "Empty.app")))
++            self.assertIsNone(resolve_openscad_exe(os.path.join(tmp, "missing")))
++            self.assertIsNone(resolve_openscad_exe(tmp))
++            self.assertIsNone(resolve_openscad_exe(""))
+diff --git a/src/Mod/OpenSCAD/OpenSCADTest/app/test_replaceobj.py b/src/Mod/OpenSCAD/OpenSCADTest/app/test_replaceobj.py
+new file mode 100644
+index 0000000..4b97b37
+--- /dev/null
++++ b/src/Mod/OpenSCAD/OpenSCADTest/app/test_replaceobj.py
+@@ -0,0 +1,50 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# SPDX-FileCopyrightText: 2026 FreeCAD project contributors
++# SPDX-FileNotice: Part of the FreeCAD project.
++
++################################################################################
++#                                                                              #
++#   FreeCAD is free software: you can redistribute it and/or modify            #
++#   it under the terms of the GNU Lesser General Public License as             #
++#   published by the Free Software Foundation, either version 2.1              #
++#   of the License, or (at your option) any later version.                     #
++#                                                                              #
++#   FreeCAD is distributed in the hope that it will be useful,                 #
++#   but WITHOUT ANY WARRANTY; without even the implied warranty                #
++#   of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.                    #
++#   See the GNU Lesser General Public License for more details.                #
++#                                                                              #
++#   You should have received a copy of the GNU Lesser General Public           #
++#   License along with FreeCAD. If not, see https://www.gnu.org/licenses       #
++#                                                                              #
++################################################################################
++
++import unittest
++
++import FreeCAD
++import replaceobj
++
++
++class TestReplaceObject(unittest.TestCase):
++
++    def setUp(self):
++        self.doc = FreeCAD.newDocument("ReplaceObjectTest")
++        self.doc.UndoMode = 1
++        self.box = self.doc.addObject("Part::Box", "Box")
++        self.cylinder = self.doc.addObject("Part::Cylinder", "Cylinder")
++        self.cone = self.doc.addObject("Part::Cone", "Cone")
++        self.fusion = self.doc.addObject("Part::MultiFuse", "Fusion")
++        self.fusion.Shapes = [self.box, self.cylinder]
++        self.doc.recompute()
++
++    def tearDown(self):
++        FreeCAD.closeDocument(self.doc.Name)
++
++    def test_replace_is_one_undoable_step(self):
++        replaceobj.replaceobjfromselection([self.box, self.cone, self.fusion])
++        self.assertEqual(self.fusion.Shapes, [self.cone, self.cylinder])
++        self.assertIn("Replace object", self.doc.UndoNames)
++
++        self.doc.undo()
++        self.assertEqual(self.fusion.Shapes, [self.box, self.cylinder])
++        self.assertIsNotNone(self.doc.getObject("Cone"))
+diff --git a/src/Mod/OpenSCAD/OpenSCADUtils.py b/src/Mod/OpenSCAD/OpenSCADUtils.py
+index cf1d192..94757d3 100644
+--- a/src/Mod/OpenSCAD/OpenSCADUtils.py
++++ b/src/Mod/OpenSCAD/OpenSCADUtils.py
+@@ -32,6 +32,7 @@ import tempfile
+ import time
+ 
+ from exportCSG import mesh2polyhedron
++from OpenSCADPath import resolve_openscad_exe
+ import FreeCAD
+ import Part
+ import Mesh
+@@ -63,7 +64,8 @@ def getopenscadexe(osfilename=None):
+         osfilename = FreeCAD.ParamGet(\
+             "User parameter:BaseApp/Preferences/Mod/OpenSCAD").\
+             GetString('openscadexecutable')
+-    if osfilename and os.path.isfile(osfilename):
++    osfilename = resolve_openscad_exe(osfilename)
++    if osfilename:
+         return osfilename
+     return searchforopenscadexe()
+ 
+@@ -116,7 +118,8 @@ def searchforopenscadexe():
+ def getopenscadversion(osfilename=None):
+     if not osfilename:
+         osfilename = getopenscadexe()
+-    if osfilename and os.path.isfile(osfilename):
++    osfilename = resolve_openscad_exe(osfilename)
++    if osfilename:
+         with subprocess.Popen([osfilename, '-v'],\
+             stdout = subprocess.PIPE,stderr=subprocess.PIPE, universal_newlines=True) as p:
+             p.wait()
+@@ -156,7 +159,7 @@ def callopenscad(inputfilename,outputfilename=None, outputext='csg', keepname=Fa
+             return stdoutd
+ 
+     preferences = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/OpenSCAD")
+-    osfilename = getopenscadexe()
++    osfilename = resolve_openscad_exe(getopenscadexe())
+     transferMechanism = preferences.GetInt('transfermechanism',0)
+     if transferMechanism == 0: # Use the Python temp-directory creation function
+         transferDirectory = tempfile.gettempdir()
+@@ -167,7 +170,7 @@ def callopenscad(inputfilename,outputfilename=None, outputext='csg', keepname=Fa
+     else:
+         raise OpenSCADError("Invalid transfer mechanism specified")
+ 
+-    if osfilename and os.path.isfile(osfilename):
++    if osfilename:
+         if not outputfilename:
+ 
+             dir1 = transferDirectory
+diff --git a/src/Mod/OpenSCAD/TestOpenSCADApp.py b/src/Mod/OpenSCAD/TestOpenSCADApp.py
+index b5b084a..deffef4 100644
+--- a/src/Mod/OpenSCAD/TestOpenSCADApp.py
++++ b/src/Mod/OpenSCAD/TestOpenSCADApp.py
+@@ -21,6 +21,10 @@
+ 
+ # Unit test for the OpenSCAD module
+ from OpenSCADTest.app.test_importCSG import TestImportCSG as OpenSCADTestImportCSG
++from OpenSCADTest.app.test_openscad_path import TestOpenSCADPath as OpenSCADTestPath
++from OpenSCADTest.app.test_replaceobj import TestReplaceObject as OpenSCADTestReplaceObject
+ 
+ # dummy usage to get flake8 and lgtm quiet
+ False if OpenSCADTestImportCSG.__name__ else True
++False if OpenSCADTestPath.__name__ else True
++False if OpenSCADTestReplaceObject.__name__ else True
+diff --git a/src/Mod/OpenSCAD/importCSG.py b/src/Mod/OpenSCAD/importCSG.py
+index 53da028..f25eda2 100644
+--- a/src/Mod/OpenSCAD/importCSG.py
++++ b/src/Mod/OpenSCAD/importCSG.py
+@@ -165,8 +165,9 @@ def processcsg(filename):
+     # Build the parser
+     if printverbose: print('Load Parser')
+     # Disable generation of debug ('parser.out') and table cache ('parsetab.py'),
+-    # as it requires a writable location
+-    parser = yacc.yacc(debug=False, write_tables=False)
++    # as it requires a writable location. The grammar is static, so its
++    # unused-token warnings are dropped; syntax errors still go through p_error.
++    parser = yacc.yacc(debug=False, write_tables=False, errorlog=yacc.NullLogger())
+     if printverbose: print('Parser Loaded')
+ 
+     f = io.open(filename, 'r', encoding="utf8")
+diff --git a/src/Mod/OpenSCAD/replaceobj.py b/src/Mod/OpenSCAD/replaceobj.py
+index f28539a..04150cb 100644
+--- a/src/Mod/OpenSCAD/replaceobj.py
++++ b/src/Mod/OpenSCAD/replaceobj.py
+@@ -73,8 +73,15 @@ def replaceobjfromselection(objs):
+             raise ValueError("Cannot determine current parent-child relationship")
+     else:
+         raise ValueError("Wrong number of selected objects")
+-    replaceobj(parent,oldchild,newchild)
+-    parent.Document.recompute()
++    doc = parent.Document
++    doc.openTransaction("Replace object")
++    try:
++        replaceobj(parent,oldchild,newchild)
++        doc.recompute()
++    except Exception:
++        doc.abortTransaction()
++        raise
++    doc.commitTransaction()
+ 
+ 
+ if __name__ == '__main__':
+diff --git a/src/Mod/Spreadsheet/SpreadsheetTests/TestImportXLSX.py b/src/Mod/Spreadsheet/SpreadsheetTests/TestImportXLSX.py
+index 7bdcd05..d7b1603 100644
+--- a/src/Mod/Spreadsheet/SpreadsheetTests/TestImportXLSX.py
++++ b/src/Mod/Spreadsheet/SpreadsheetTests/TestImportXLSX.py
+@@ -1,10 +1,14 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # SPDX-FileNotice: Part of the FreeCAD project.
+ 
++import os
++import tempfile
+ import unittest
++import zipfile
+ from unittest.mock import patch, MagicMock
+ 
+-from importXLSX import FormulaTranslator, getText, handleStrings, open
++import FreeCAD
++from importXLSX import FormulaTranslator, getText, handleStrings, open, shiftFormulaRefs
+ 
+ 
+ class TestFormulaTranslator(unittest.TestCase):
+@@ -99,3 +103,54 @@ class TestFormulaTranslator(unittest.TestCase):
+         # Then
+         expected = [f"={expression}" for _, expression in formulas_and_expressions]
+         self.assertListEqual(expected, result)
++
++
++class TestSharedFormulas(unittest.TestCase):
++    SHEET = (
++        '<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/'
++        'spreadsheetml/2006/main"><sheetData>'
++        '<row r="1"><c r="A1"><v>1</v></c><c r="B1"><f t="shared" ref="B1:B3" si="0">'
++        "$A$1+A1</f><v>2</v></c></row>"
++        '<row r="2"><c r="A2"><v>2</v></c><c r="B2"><f t="shared" si="0"/><v>3</v></c></row>'
++        '<row r="3"><c r="A3"><v>3</v></c><c r="B3"><f t="shared" si="0"/><v>4</v></c></row>'
++        "</sheetData></worksheet>"
++    )
++
++    def test_shift_formula_refs(self):
++        self.assertEqual("A3*2", shiftFormulaRefs("A1*2", 2, 0))
++        self.assertEqual("$A$1+C1", shiftFormulaRefs("$A$1+B1", 0, 1))
++        self.assertEqual("B$1+$B2", shiftFormulaRefs("A$1+$B1", 1, 1))
++        self.assertEqual("SUM(B2:C3)+LOG10(2)", shiftFormulaRefs("SUM(A1:B2)+LOG10(2)", 1, 1))
++        self.assertEqual('"A1"&B2', shiftFormulaRefs('"A1"&B1', 1, 0))
++        with self.assertRaises(ValueError):
++            shiftFormulaRefs("A1", -1, 0)
++
++    def test_import_shared_formulas(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            path = os.path.join(tmp, "shared.xlsx")
++            with zipfile.ZipFile(path, "w") as z:
++                z.writestr(
++                    "xl/workbook.xml",
++                    '<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/'
++                    'spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/'
++                    'officeDocument/2006/relationships"><sheets><sheet name="Sheet1" sheetId="1" '
++                    'r:id="rId1"/></sheets></workbook>',
++                )
++                z.writestr(
++                    "xl/_rels/workbook.xml.rels",
++                    '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/'
++                    'package/2006/relationships"><Relationship Id="rId1" Type="worksheet" '
++                    'Target="worksheets/sheet1.xml"/></Relationships>',
++                )
++                z.writestr("xl/worksheets/sheet1.xml", self.SHEET)
++            doc = FreeCAD.newDocument("SharedFormulas")
++            try:
++                import importXLSX
++
++                importXLSX.insert(path, doc.Name)
++                sheet = doc.Objects[0]
++                self.assertEqual("=$A$1 + A1", sheet.getContents("B1"))
++                self.assertEqual("=$A$1 + A2", sheet.getContents("B2"))
++                self.assertEqual("=$A$1 + A3", sheet.getContents("B3"))
++            finally:
++                FreeCAD.closeDocument(doc.Name)
+diff --git a/src/Mod/Spreadsheet/TestSpreadsheetApp.py b/src/Mod/Spreadsheet/TestSpreadsheetApp.py
+index f88ff7d..f84da71 100644
+--- a/src/Mod/Spreadsheet/TestSpreadsheetApp.py
++++ b/src/Mod/Spreadsheet/TestSpreadsheetApp.py
+@@ -5,4 +5,4 @@ from SpreadsheetTests.TestSpreadsheet import (
+     SpreadsheetCases,
+     SpreadsheetFunction,
+ )
+-from SpreadsheetTests.TestImportXLSX import TestFormulaTranslator
++from SpreadsheetTests.TestImportXLSX import TestFormulaTranslator, TestSharedFormulas
+diff --git a/src/Mod/Spreadsheet/importXLSX.py b/src/Mod/Spreadsheet/importXLSX.py
+index 1a43384..cb16c56 100644
+--- a/src/Mod/Spreadsheet/importXLSX.py
++++ b/src/Mod/Spreadsheet/importXLSX.py
+@@ -51,6 +51,7 @@ known issues:
+ """
+ 
+ 
++import re
+ import zipfile
+ import xml.dom.minidom
+ import FreeCAD as App
+@@ -314,11 +315,55 @@ def getText(nodelist):
+ 
+ def handleWorkSheet(theDom, actSheet, strList):
+     rows = theDom.getElementsByTagName("row")
++    sharedFormulas = {}
+     for row in rows:
+-        handleCells(row.getElementsByTagName("c"), actSheet, strList)
++        handleCells(row.getElementsByTagName("c"), actSheet, strList, sharedFormulas)
+ 
+ 
+-def handleCells(cellList, actCellSheet, sList):
++_CELL_REF = re.compile(r"(?<![A-Za-z0-9_.$])(\$?)([A-Za-z]{1,3})(\$?)(\d+)(?![A-Za-z0-9_(])")
++
++
++def _colToNum(col):
++    num = 0
++    for ch in col.upper():
++        num = num * 26 + ord(ch) - 64
++    return num
++
++
++def _numToCol(num):
++    col = ""
++    while num > 0:
++        num, rem = divmod(num - 1, 26)
++        col = chr(65 + rem) + col
++    return col
++
++
++def shiftFormulaRefs(formula, dRow, dCol):
++    """Shift the relative cell references of an Excel formula, keeping $-absolute ones."""
++
++    def shift(match):
++        colAbs, col, rowAbs, row = match.groups()
++        newCol = _colToNum(col) + (0 if colAbs else dCol)
++        newRow = int(row) + (0 if rowAbs else dRow)
++        if newCol < 1 or newRow < 1:
++            raise ValueError("shifted reference is outside the sheet")
++        return colAbs + _numToCol(newCol) + rowAbs + str(newRow)
++
++    # quoted strings and sheet names are left untouched
++    parts = re.split(r"(\"[^\"]*\"|'[^']*')", formula)
++    for i in range(0, len(parts), 2):
++        parts[i] = _CELL_REF.sub(shift, parts[i])
++    return "".join(parts)
++
++
++def _splitRef(ref):
++    match = re.match(r"([A-Za-z]+)(\d+)$", ref)
++    return _colToNum(match.group(1)), int(match.group(2))
++
++
++def handleCells(cellList, actCellSheet, sList, sharedFormulas=None):
++    if sharedFormulas is None:
++        sharedFormulas = {}
+     for cell in cellList:
+         cellAtts = cell.attributes
+         refRef = cellAtts.getNamedItem("r")
+@@ -343,21 +388,30 @@ def handleCells(cellList, actCellSheet, sList):
+                 actCellSheet.set(ref, theString)
+ 
+         formulaRef = cell.getElementsByTagName("f")
++        theFormula = ""
+         if len(formulaRef) == 1:
+             theFormula = getText(formulaRef[0].childNodes)
+-            if theFormula:
+-                # print("theFormula: ", theFormula)
+-                fTrans = FormulaTranslator()
+-                actCellSheet.set(ref, fTrans.translateForm(theFormula))
+-            else:
+-                attrs = formulaRef[0].attributes
+-                attrRef = attrs.getNamedItem("t")
+-                attrName = getText(attrRef.childNodes)
+-                indexRef = attrs.getNamedItem("si")
+-                indexName = getText(indexRef.childNodes)
+-                content = "<f t='{}' si='{}'/>".format(attrName, indexName)
+-                print(f"Unsupported formula in cell {ref}: {content}")
+-
++            fAttrs = formulaRef[0].attributes
++            typeAttr = fAttrs.getNamedItem("t")
++            siAttr = fAttrs.getNamedItem("si")
++            if typeAttr is not None and typeAttr.value == "shared" and siAttr is not None:
++                if theFormula:
++                    sharedFormulas[siAttr.value] = (theFormula, ref)
++                elif siAttr.value in sharedFormulas:
++                    master, anchor = sharedFormulas[siAttr.value]
++                    anchorCol, anchorRow = _splitRef(anchor)
++                    col, row = _splitRef(ref)
++                    try:
++                        theFormula = shiftFormulaRefs(master, row - anchorRow, col - anchorCol)
++                    except ValueError:
++                        pass
++                if not theFormula:
++                    print(f"Unsupported shared formula in cell {ref}, using its cached value")
++
++        if theFormula:
++            # print("theFormula: ", theFormula)
++            fTrans = FormulaTranslator()
++            actCellSheet.set(ref, fTrans.translateForm(theFormula))
+         else:
+             valueRef = cell.getElementsByTagName("v")
+             # print('valueRef: ', valueRef)
+-- 
+2.45.0
+

@@ -1,0 +1,1507 @@
+From 23ed4aff220e9c3c2cb42710697f29ef8e7a53a7 Mon Sep 17 00:00:00 2001
+From: Naveen Chilakala <nchilakala.c@lifevantage.com>
+Date: Wed, 2 Dec 2026 14:12:25 -0500
+Subject: [PATCH 3/4] GitHub P1/P2 fixes (#34752 safe quantity, #31835, #28368,
+ #31879, #32130, #27647, #34731, #18727, #32483, #27982, #26248, #24880,
+ #34380, #24929, #31637, #30773) and BIM restore with empty program version
+
+See qa/github_fixes.md for evidence per issue.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/Mod/BIM/ArchBuildingPart.py               |  33 +++
+ src/Mod/BIM/ArchCommands.py                   |   4 +
+ src/Mod/BIM/ArchCoveringGui.py                |  11 +-
+ src/Mod/BIM/ArchPipe.py                       |   2 +-
+ src/Mod/BIM/ArchSectionPlane.py               |  17 ++
+ src/Mod/BIM/ArchStructure.py                  |  20 +-
+ src/Mod/BIM/ArchVRM.py                        |   4 +
+ src/Mod/BIM/ArchWall.py                       |   2 +-
+ src/Mod/BIM/bimcommands/BimLibrary.py         |  71 +++---
+ src/Mod/BIM/bimcommands/BimProjectManager.py  |  13 +-
+ src/Mod/BIM/bimcommands/BimViews.py           |   5 +-
+ src/Mod/BIM/bimcommands/BimWindow.py          |  27 +-
+ src/Mod/BIM/bimcommands/BimWindows.py         |   5 +-
+ src/Mod/BIM/bimtests/TestArchCoveringGui.py   |  29 +++
+ src/Mod/BIM/importers/exportIFC.py            |   4 +-
+ src/Mod/Draft/DraftGui.py                     |  17 ++
+ src/Mod/Draft/TestDraft.py                    |   2 +
+ src/Mod/Draft/draftguitools/gui_hatch.py      |   2 +-
+ .../Draft/draftguitools/gui_selectplane.py    |   5 +-
+ src/Mod/Draft/draftguitools/gui_setstyle.py   |  43 ++--
+ src/Mod/Draft/draftguitools/gui_snapper.py    |  24 ++
+ src/Mod/Draft/draftobjects/hatch.py           |  26 +-
+ .../Draft/drafttaskpanels/task_shapestring.py |   5 +-
+ src/Mod/Draft/drafttests/test_dwg.py          |  81 ++++++
+ src/Mod/Draft/draftutils/units.py             | 240 ++++++++++++++++++
+ src/Mod/Draft/importDWG.py                    |  25 +-
+ src/Mod/Draft/importDXF.py                    |  13 +-
+ src/Mod/Show/mTempoVis.py                     |  12 +-
+ src/Mod/Tux/InitGui.py                        |  29 +++
+ src/Mod/Tux/NavigationIndicatorGui.py         |  25 +-
+ 30 files changed, 698 insertions(+), 98 deletions(-)
+
+diff --git a/src/Mod/BIM/ArchBuildingPart.py b/src/Mod/BIM/ArchBuildingPart.py
+index fb6a503..759cc43 100644
+--- a/src/Mod/BIM/ArchBuildingPart.py
++++ b/src/Mod/BIM/ArchBuildingPart.py
+@@ -1087,6 +1087,10 @@ class ViewProviderBuildingPart:
+             # turn clipping off when turning the object off
+             if hasattr(vobj, "Visibility") and not (vobj.Visibility) and hasattr(vobj, "CutView"):
+                 vobj.CutView = False
++            if getattr(vobj, "Visibility", True):
++                self.restoreHiddenChildren(vobj)
++            else:
++                self.rememberHiddenChildren(vobj)
+         elif prop == "SaveInventor":
+             self.writeInventor(vobj.Object)
+         elif prop in ["AutogroupBox", "AutogroupSize"]:
+@@ -1110,6 +1114,35 @@ class ViewProviderBuildingPart:
+                     for i in [bbox.XMin, bbox.YMin, bbox.ZMin, bbox.XMax, bbox.YMax, bbox.ZMax]
+                 ]
+ 
++    def rememberHiddenChildren(self, vobj):
++        """Note the children the user had hidden, so showing the level does not show them (#34380).
++        Nothing is noted if they are already all hidden: the group hid them before this call."""
++        children = [
++            o
++            for o in Draft.get_group_contents(vobj.Object.Group, walls=True, addgroups=True)
++            if getattr(o, "ViewObject", None)
++        ]
++        hidden = [o.Name for o in children if not o.ViewObject.Visibility]
++        self.hiddenChildren = hidden if len(hidden) < len(children) else None
++
++    def restoreHiddenChildren(self, vobj):
++        names = getattr(self, "hiddenChildren", None)
++        self.hiddenChildren = None
++        if not names:
++            return
++
++        def rehide():
++            doc = vobj.Object.Document
++            for name in names:
++                o = doc.getObject(name)
++                if o and getattr(o, "ViewObject", None):
++                    o.ViewObject.Visibility = False
++
++        from PySide import QtCore
++
++        # after the group has shown all its children
++        QtCore.QTimer.singleShot(0, rehide)
++
+     def onDelete(self, vobj, subelements):
+ 
+         if self.clip:
+diff --git a/src/Mod/BIM/ArchCommands.py b/src/Mod/BIM/ArchCommands.py
+index 21b3ca2..4082110 100644
+--- a/src/Mod/BIM/ArchCommands.py
++++ b/src/Mod/BIM/ArchCommands.py
+@@ -917,6 +917,10 @@ def pruneIncluded(objectslist, strict=False, silent=False):
+                     if toplevel == False and strict:
+                         if parent not in objectslist and parent not in newlist:
+                             toplevel = True
++                    if not toplevel:
++                        # stop here, otherwise a further parent (for ex. an App::Part
++                        # containing obj) could wrongly make obj toplevel again
++                        break
+         if toplevel:
+             newlist.append(obj)
+         elif not silent:
+diff --git a/src/Mod/BIM/ArchCoveringGui.py b/src/Mod/BIM/ArchCoveringGui.py
+index 3f98897..6dae62d 100644
+--- a/src/Mod/BIM/ArchCoveringGui.py
++++ b/src/Mod/BIM/ArchCoveringGui.py
+@@ -1673,9 +1673,14 @@ if FreeCAD.GuiUp:
+             obj = self.template.buffer
+ 
+             # Sync numeric properties directly from the widget property. Use "value" to get the
+-            # unit-converted float value.
+-            obj.TileLength = self.sb_length.property("value")
+-            obj.TileWidth = self.sb_width.property("value")
++            # unit-converted float value. Monolithic mode has its own Length/Width spinboxes on a
++            # separate page, so read the ones the user can actually see and edit.
++            if self.combo_mode.currentIndex() == self.GEO_PAGE_MONOLITHIC:
++                obj.TileLength = self.sb_length_mono.property("value")
++                obj.TileWidth = self.sb_width_mono.property("value")
++            else:
++                obj.TileLength = self.sb_length.property("value")
++                obj.TileWidth = self.sb_width.property("value")
+             obj.TileThickness = self.sb_thick.property("value")
+             obj.JointWidth = self.sb_joint.property("value")
+             obj.Rotation = self.sb_rot.property("value")
+diff --git a/src/Mod/BIM/ArchPipe.py b/src/Mod/BIM/ArchPipe.py
+index 6d710ac..82621f8 100644
+--- a/src/Mod/BIM/ArchPipe.py
++++ b/src/Mod/BIM/ArchPipe.py
+@@ -189,7 +189,7 @@ class _ArchPipe(ArchComponent.Component):
+         self.setProperties(obj)
+         if (
+             obj.ProfileType == "Rectangle"
+-            and FreeCAD.ActiveDocument.getProgramVersion().split()[0] < "1.1"
++            and (FreeCAD.ActiveDocument.getProgramVersion() or "9").split()[0] < "1.1"
+         ):
+             # in older versions Height and Width are inverted
+             obj.Height, obj.Width = obj.Width, obj.Height
+diff --git a/src/Mod/BIM/ArchSectionPlane.py b/src/Mod/BIM/ArchSectionPlane.py
+index 0bae018..add4eb7 100644
+--- a/src/Mod/BIM/ArchSectionPlane.py
++++ b/src/Mod/BIM/ArchSectionPlane.py
+@@ -799,7 +799,24 @@ def getCameraData(floatlist):
+     return c
+ 
+ 
++_COIN_SVG_BUSY = False
++
++
+ def getCoinSVG(cutplane, objs, cameradata=None, linewidth=0.2, singleface=False, facecolor=None):
++    """Render objs with an offscreen Coin viewer; refuse to re-enter (#24929): the viewer
++    processes events, a page recompute calls back here and the nested recompute crashed."""
++    global _COIN_SVG_BUSY
++    if _COIN_SVG_BUSY:
++        FreeCAD.Console.PrintWarning("ArchSectionPlane: Coin rendering already running, skipped\n")
++        return ""
++    _COIN_SVG_BUSY = True
++    try:
++        return _getCoinSVG(cutplane, objs, cameradata, linewidth, singleface, facecolor)
++    finally:
++        _COIN_SVG_BUSY = False
++
++
++def _getCoinSVG(cutplane, objs, cameradata=None, linewidth=0.2, singleface=False, facecolor=None):
+     """Returns an SVG fragment generated from a coin view"""
+ 
+     if not FreeCAD.GuiUp:
+diff --git a/src/Mod/BIM/ArchStructure.py b/src/Mod/BIM/ArchStructure.py
+index 4f836a2..37c6a57 100644
+--- a/src/Mod/BIM/ArchStructure.py
++++ b/src/Mod/BIM/ArchStructure.py
+@@ -832,6 +832,18 @@ class _CommandStructure:
+         self.vWidth.setText(l)
+ 
+ 
++PLANAR_TYPES = ["Slab", "Footing", "Plate", "Covering", "Roof", "Wall"]
++
++
++def is_frame(obj):
++    """True if obj is built as a beam or column (extruded along its length). Another IfcType keeps
++    that while the axis nodes are a line, so retyping a beam does not move it (#32130)."""
++    ifctype = getattr(obj, "IfcType", None)
++    if ifctype in ["Beam", "Column"]:
++        return True
++    return ifctype not in PLANAR_TYPES and len(getattr(obj, "Nodes", []) or []) == 2
++
++
+ class _Structure(ArchComponent.Component):
+     "The Structure object"
+ 
+@@ -1120,7 +1132,7 @@ class _Structure(ArchComponent.Component):
+                 obj.setEditorMode("ArchSketchPropertySet", ["ReadOnly"])
+ 
+         if (
+-            obj.Document.getProgramVersion().split()[0] < "1.1"
++            (obj.Document.getProgramVersion() or "9").split()[0] < "1.1"
+             and obj.Base is not None
+             and obj.Base.isDerivedFrom("Sketcher::SketchObject")
+             and obj.Normal.Length == 0  # Automatic normal.
+@@ -1385,7 +1397,7 @@ class _Structure(ArchComponent.Component):
+             # profile-based structures should use XY plane orientation
+             use_profile_orientation = hasattr(obj, "Profile") and obj.Profile
+ 
+-            if (length > height) and (IfcType in ["Beam", "Column"]):
++            if (length > height) and is_frame(obj):
+                 h2 = height / 2 or 0.5
+                 w2 = width / 2 or 0.5
+                 if use_profile_orientation:
+@@ -1476,7 +1488,7 @@ class _Structure(ArchComponent.Component):
+                 if not normal.Length:
+                     normal = Vector(0, 0, 1)
+                 extrusion = normal
+-                if (length > height) and (IfcType in ["Beam", "Column"]):
++                if (length > height) and is_frame(obj):
+                     if length:
+                         extrusion = normal.multiply(length)
+                 else:
+@@ -1505,7 +1517,7 @@ class _Structure(ArchComponent.Component):
+             extdata = self.getExtrusionData(obj)
+             if extdata and not isinstance(extdata[0], list):
+                 nodes = extdata[0]
+-                if IfcType in ["Beam", "Column"]:
++                if is_frame(obj):
+                     if not isinstance(extdata[1], FreeCAD.Vector):
+                         nodes = extdata[1]
+                     elif extdata[1].Length > 0:
+diff --git a/src/Mod/BIM/ArchVRM.py b/src/Mod/BIM/ArchVRM.py
+index e106b75..73b5297 100644
+--- a/src/Mod/BIM/ArchVRM.py
++++ b/src/Mod/BIM/ArchVRM.py
+@@ -635,6 +635,10 @@ class Renderer:
+                     print("Too many loops, aborting.")
+                 break
+ 
++        # faces that overlap no other face (objects off the cut, #27647) can never be
++        # compared; keep them under the sorted ones instead of dropping them
++        sfaces = faces + sfaces
++
+         if DEBUG:
+             print(
+                 "done Z sorting. ",
+diff --git a/src/Mod/BIM/ArchWall.py b/src/Mod/BIM/ArchWall.py
+index 1cc64b0..0066e6e 100644
+--- a/src/Mod/BIM/ArchWall.py
++++ b/src/Mod/BIM/ArchWall.py
+@@ -443,7 +443,7 @@ class _Wall(ArchComponent.Component):
+         # instead of towards +Z as before. To avoid this their Normal property is
+         # changed to [0, 0, 1].
+         if (
+-            FreeCAD.ActiveDocument.getProgramVersion() < "0.22"
++            (FreeCAD.ActiveDocument.getProgramVersion() or "9") < "0.22"
+             and obj.Normal == Vector(0, 0, 0)
+             and hasattr(obj.Base, "Shape")
+             and not obj.Base.Shape.Solids
+diff --git a/src/Mod/BIM/bimcommands/BimLibrary.py b/src/Mod/BIM/bimcommands/BimLibrary.py
+index 2096418..38a7640 100644
+--- a/src/Mod/BIM/bimcommands/BimLibrary.py
++++ b/src/Mod/BIM/bimcommands/BimLibrary.py
+@@ -573,42 +573,47 @@ class BIM_Library_TaskPanel:
+         before = FreeCAD.ActiveDocument.Objects
+         self.name = os.path.splitext(os.path.basename(path))[0]
+         ext = os.path.splitext(path.lower())[1]
+-        if ext in [".stp", ".step", ".brp", ".brep"]:
+-            self.place(path)
+-        elif ext == ".fcstd":
+-            FreeCADGui.ActiveDocument.mergeProject(path)
+-            from draftutils import todo
+-
+-            todo.ToDo.delay(self.reject, None)
+-        elif ext == ".ifc":
+-            from importers import importIFC
+-
+-            importIFC.ZOOMOUT = False
+-            importIFC.insert(path, FreeCAD.ActiveDocument.Name)
+-            from draftutils import todo
+-
+-            todo.ToDo.delay(self.reject, None)
+-        elif ext in [".sat", ".sab"]:
+-            try:
+-                # InventorLoader addon
+-                import importerIL
+-            except ImportError:
++        # one undo step for every insertion path (#31879)
++        FreeCAD.ActiveDocument.openTransaction(translate("BIM", "Insert library object"))
++        try:
++            if ext in [".stp", ".step", ".brp", ".brep"]:
++                self.place(path)
++            elif ext == ".fcstd":
++                FreeCADGui.ActiveDocument.mergeProject(path)
++                from draftutils import todo
++
++                todo.ToDo.delay(self.reject, None)
++            elif ext == ".ifc":
++                from importers import importIFC
++
++                importIFC.ZOOMOUT = False
++                importIFC.insert(path, FreeCAD.ActiveDocument.Name)
++                from draftutils import todo
++
++                todo.ToDo.delay(self.reject, None)
++            elif ext in [".sat", ".sab"]:
+                 try:
+-                    # CADExchanger addon
+-                    import CadExchangerIO
++                    # InventorLoader addon
++                    import importerIL
+                 except ImportError:
+-                    FreeCAD.Console.PrintError(
+-                        translate(
+-                            "BIM",
+-                            "Error: Unable to import SAT files - InventorLoader or CadExchanger addon must be installed",
++                    try:
++                        # CADExchanger addon
++                        import CadExchangerIO
++                    except ImportError:
++                        FreeCAD.Console.PrintError(
++                            translate(
++                                "BIM",
++                                "Error: Unable to import SAT files - InventorLoader or CadExchanger addon must be installed",
++                            )
++                            + "\n"
+                         )
+-                        + "\n"
+-                    )
++                    else:
++                        path = CadExchangerIO.insert(path, FreeCAD.ActiveDocument.Name, returnpath=True)
++                        self.place(path)
+                 else:
+-                    path = CadExchangerIO.insert(path, FreeCAD.ActiveDocument.Name, returnpath=True)
+-                    self.place(path)
+-            else:
+-                path = importerIL.insert(path, FreeCAD.ActiveDocument.Name)
++                    path = importerIL.insert(path, FreeCAD.ActiveDocument.Name)
++        finally:
++            FreeCAD.ActiveDocument.commitTransaction()
+         FreeCADGui.Selection.clearSelection()
+         for o in FreeCAD.ActiveDocument.Objects:
+             if not o in before:
+@@ -728,9 +733,11 @@ class BIM_Library_TaskPanel:
+ 
+             self.box.off()
+             self.shape.translate(point.add(self.getDelta()))
++            FreeCAD.ActiveDocument.openTransaction(translate("BIM", "Insert library object"))
+             obj = Arch.makeEquipment()
+             obj.Shape = self.shape
+             obj.Label = self.name
++            FreeCAD.ActiveDocument.commitTransaction()
+         self.reject()
+ 
+     def getDelta(self):
+diff --git a/src/Mod/BIM/bimcommands/BimProjectManager.py b/src/Mod/BIM/bimcommands/BimProjectManager.py
+index a7173a1..2e537f7 100644
+--- a/src/Mod/BIM/bimcommands/BimProjectManager.py
++++ b/src/Mod/BIM/bimcommands/BimProjectManager.py
+@@ -27,6 +27,7 @@ import re
+ 
+ import FreeCAD
+ import FreeCADGui
++from draftutils.units import safe_quantity
+ 
+ 
+ def _parse_vector(text):
+@@ -180,11 +181,11 @@ class BIM_ProjectManager:
+             self.building = None
+ 
+         # reading form values
+-        buildingWidth = FreeCAD.Units.Quantity(self.form.buildingWidth.text()).Value
+-        buildingLength = FreeCAD.Units.Quantity(self.form.buildingLength.text()).Value
+-        distVAxes = FreeCAD.Units.Quantity(self.form.distVAxes.text()).Value
+-        distHAxes = FreeCAD.Units.Quantity(self.form.distHAxes.text()).Value
+-        levelHeight = FreeCAD.Units.Quantity(self.form.levelHeight.text()).Value
++        buildingWidth = safe_quantity(self.form.buildingWidth.text()).Value
++        buildingLength = safe_quantity(self.form.buildingLength.text()).Value
++        distVAxes = safe_quantity(self.form.distVAxes.text()).Value
++        distHAxes = safe_quantity(self.form.distHAxes.text()).Value
++        levelHeight = safe_quantity(self.form.levelHeight.text()).Value
+         color = self.form.lineColor.property("color").getRgbF()[:3]
+ 
+         # Document creation
+@@ -245,7 +246,7 @@ class BIM_ProjectManager:
+                 self.site.RefLatitude = self.form.siteLatitude.value()
+             if hasattr(self.site, "Declination"):
+                 self.site.Declination = self.form.siteDeclination.value()
+-            elev = FreeCAD.Units.Quantity(self.form.siteElevation.text()).Value
++            elev = safe_quantity(self.form.siteElevation.text()).Value
+             if hasattr(self.site, "Elevation"):
+                 self.site.Elevation = elev
+             elif hasattr(self.site, "RefElevation"):
+diff --git a/src/Mod/BIM/bimcommands/BimViews.py b/src/Mod/BIM/bimcommands/BimViews.py
+index b4b37a1..dd0acee 100644
+--- a/src/Mod/BIM/bimcommands/BimViews.py
++++ b/src/Mod/BIM/bimcommands/BimViews.py
+@@ -25,6 +25,7 @@ import sys
+ 
+ import FreeCAD
+ import FreeCADGui
++from draftutils.units import safe_parse_quantity
+ 
+ QT_TRANSLATE_NOOP = FreeCAD.Qt.QT_TRANSLATE_NOOP
+ translate = FreeCAD.Qt.translate
+@@ -561,10 +562,10 @@ class BIM_Views:
+                 obj.Label = text
+             elif column == 1:
+                 if text:
+-                    setObjectElevation(obj, FreeCAD.Units.parseQuantity(text))
++                    setObjectElevation(obj, safe_parse_quantity(text))
+             elif column == 2:
+                 if text and hasattr(obj, "Height"):
+-                    obj.Height = FreeCAD.Units.parseQuantity(text)
++                    obj.Height = safe_parse_quantity(text)
+         finally:
+             FreeCAD.ActiveDocument.commitTransaction()
+         FreeCAD.ActiveDocument.recompute()
+diff --git a/src/Mod/BIM/bimcommands/BimWindow.py b/src/Mod/BIM/bimcommands/BimWindow.py
+index ff0e9d6..f180165 100644
+--- a/src/Mod/BIM/bimcommands/BimWindow.py
++++ b/src/Mod/BIM/bimcommands/BimWindow.py
+@@ -33,6 +33,20 @@ PARAMS = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/BIM")
+ ALLOWEDHOSTS = ["Wall", "Structure", "Roof"]
+ 
+ 
++def level_objects():
++    """Names of the objects inside the active level, or None when no level is active.
++    Windows only take a host on the active level (#32483)."""
++    import Draft
++
++    try:
++        level = FreeCADGui.ActiveDocument.ActiveView.getActiveObject("Arch")
++    except Exception:
++        return None
++    if Draft.getType(level) != "BuildingPart":
++        return None
++    return {o.Name for o in Draft.get_group_contents([level], walls=True, addgroups=True)}
++
++
+ class Arch_Window:
+     "the Arch Window command definition"
+ 
+@@ -81,6 +95,7 @@ class Arch_Window:
+         self.baseFace = None
+         self.wparams = ["Width", "Height", "H1", "H2", "H3", "W1", "W2", "O1", "O2"]
+         self.wp = None
++        self.levelObjects = level_objects()
+ 
+         # autobuild mode
+         if FreeCADGui.Selection.getSelectionEx():
+@@ -206,6 +221,8 @@ class Arch_Window:
+         # if something was selected, override the underlying object
+         if self.sel:
+             obj = self.sel[0]
++        elif not self.on_level(obj):
++            obj = None
+         point = point.add(FreeCAD.Vector(0, 0, self.SillHeight))
+         self.doc.openTransaction(translate("Arch", "Create Window"))
+ 
+@@ -357,6 +374,12 @@ class Arch_Window:
+         self.tracker.finalize()
+         return
+ 
++    def on_level(self, obj):
++        "True if obj may host the window: no level is active, or obj is on it"
++
++        names = getattr(self, "levelObjects", None)
++        return obj is None or names is None or obj.Name in names
++
+     def update(self, point, info):
+         "this function is called by the Snapper when the mouse is moved"
+ 
+@@ -367,10 +390,10 @@ class Arch_Window:
+             rot = FreeCAD.Rotation(self.wp.u, self.wp.v, -self.wp.axis, "XZY")
+             self.tracker.setRotation(rot)
+         if info:
+-            if "Face" in info["Component"]:
++            o = self.doc.getObject(info["Object"])
++            if "Face" in info["Component"] and self.on_level(o):
+                 import DraftGeomUtils
+ 
+-                o = self.doc.getObject(info["Object"])
+                 self.baseFace = [o, int(info["Component"][4:]) - 1]
+                 # print("switching to ",o.Label," face ",self.baseFace[1])
+                 f = o.Shape.Faces[self.baseFace[1]]
+diff --git a/src/Mod/BIM/bimcommands/BimWindows.py b/src/Mod/BIM/bimcommands/BimWindows.py
+index b87fd4b..6a4316d 100644
+--- a/src/Mod/BIM/bimcommands/BimWindows.py
++++ b/src/Mod/BIM/bimcommands/BimWindows.py
+@@ -23,6 +23,7 @@
+ 
+ import FreeCAD
+ import FreeCADGui
++from draftutils.units import safe_quantity
+ 
+ QT_TRANSLATE_NOOP = FreeCAD.Qt.QT_TRANSLATE_NOOP
+ translate = FreeCAD.Qt.translate
+@@ -170,7 +171,7 @@ class BIM_Windows_TaskPanel:
+             FreeCADGui.ActiveDocument.ActiveView.sendMessage("ViewSelection")
+ 
+     def setWidth(self):
+-        val = FreeCAD.Units.Quantity(self.form.windowWidth.text()).Value
++        val = safe_quantity(self.form.windowWidth.text()).Value
+         if val:
+             for it in self.form.windows.selectedItems():
+                 window = FreeCAD.ActiveDocument.getObject(it.toolTip(0))
+@@ -179,7 +180,7 @@ class BIM_Windows_TaskPanel:
+             self.update()
+ 
+     def setHeight(self):
+-        val = FreeCAD.Units.Quantity(self.form.windowHeight.text()).Value
++        val = safe_quantity(self.form.windowHeight.text()).Value
+         if val:
+             for it in self.form.windows.selectedItems():
+                 window = FreeCAD.ActiveDocument.getObject(it.toolTip(0))
+diff --git a/src/Mod/BIM/bimtests/TestArchCoveringGui.py b/src/Mod/BIM/bimtests/TestArchCoveringGui.py
+index c9da5b5..ef4cf2a 100644
+--- a/src/Mod/BIM/bimtests/TestArchCoveringGui.py
++++ b/src/Mod/BIM/bimtests/TestArchCoveringGui.py
+@@ -416,6 +416,35 @@ class TestArchCoveringGui(TestArchBaseGui.TestArchBaseGui):
+         # accept() cleans up the panel; prevent tearDown from calling reject() again.
+         self.panel = None
+ 
++    def test_edit_mode_accept_monolithic(self):
++        """Verify that Length/Width edited on the Monolithic page are applied on accept.
++
++        Regression test for https://github.com/FreeCAD/FreeCAD/issues/30773
++        """
++        self.printTestMessage("edit mode accept in Monolithic mode...")
++        covering = Arch.makeCovering(self.box)
++        covering.FinishMode = "Monolithic"
++        covering.TileLength = 300.0
++        covering.TileWidth = 300.0
++        self.document.recompute()
++
++        self.panel = ArchCoveringGui.ArchCoveringTaskPanel(obj=covering)
++        self.assertEqual(self.panel.geo_stack.currentIndex(), self.panel.GEO_PAGE_MONOLITHIC)
++
++        # Simulate the user changing Length and Width on the Monolithic page
++        self.panel.sb_length_mono.setProperty("rawValue", 1000.0)
++        self.panel.sb_width_mono.setProperty("rawValue", 2000.0)
++        self.pump_gui_events()
++
++        result = self.panel.accept()
++        self.pump_gui_events()
++
++        self.assertTrue(result, "Edit mode accept should return True.")
++        self.assertAlmostEqual(covering.TileLength.Value, 1000.0, places=3)
++        self.assertAlmostEqual(covering.TileWidth.Value, 2000.0, places=3)
++        # accept() cleans up the panel; prevent tearDown from calling reject() again.
++        self.panel = None
++
+     def test_preference_saving_on_accept(self):
+         """Verify that accepting a creation saves the current values to user preferences."""
+         self.printTestMessage("preference saving on accept...")
+diff --git a/src/Mod/BIM/importers/exportIFC.py b/src/Mod/BIM/importers/exportIFC.py
+index a8c20b3..fbce32f 100644
+--- a/src/Mod/BIM/importers/exportIFC.py
++++ b/src/Mod/BIM/importers/exportIFC.py
+@@ -557,10 +557,12 @@ def export(exportList, filename, colors=None, preferences=None):
+         elif ifctype in assemblyTypes or ifctype == "IfcGroup":
+             if hasattr(obj, "Group"):
+                 group = []
+-                for subobj in obj.Group:
++                # an App::Part also contains the base objects of its children (#28368)
++                for subobj in Arch.pruneIncluded(obj.Group, strict=True, silent=True):
+                     group.extend([subobj] + Draft.get_windows(subobj))
+             else:
+                 group = [FreeCAD.ActiveDocument.getObject(n[:-1]) for n in obj.getSubObjects()]
++                group = Arch.pruneIncluded(group, strict=True, silent=True)
+             assemblyElements.extend(subobj.Name for subobj in group)
+             if ifctype in assemblyTypes or preferences["GROUPS_AS_ASSEMBLIES"]:
+                 ifctype = "IfcElementAssembly"
+diff --git a/src/Mod/Draft/DraftGui.py b/src/Mod/Draft/DraftGui.py
+index fcf6d21..2e90c5d 100644
+--- a/src/Mod/Draft/DraftGui.py
++++ b/src/Mod/Draft/DraftGui.py
+@@ -72,7 +72,23 @@ class DraftBaseWidget(QtWidgets.QWidget):
+     def __init__(self, parent=None):
+         super().__init__(parent)
+ 
++    def _activates_point_button(self, widget, event):
++        # Space/Return on a focused "Enter point" button must click it, not toggle visibility (#26248)
++        if widget.objectName() != "addButton":
++            return False
++        return event.key() in (QtCore.Qt.Key_Space, QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter)
++
+     def eventFilter(self, widget, event):
++        if event.type() == QtCore.QEvent.ShortcutOverride and self._activates_point_button(
++            widget, event
++        ):
++            event.accept()
++            return True
++        if event.type() == QtCore.QEvent.KeyPress and self._activates_point_button(widget, event):
++            if widget.isEnabled():
++                widget.click()
++            event.accept()
++            return True
+         if (
+             event.type() == QtCore.QEvent.KeyPress
+             and event.text()
+@@ -511,6 +527,7 @@ class DraftToolBar:
+         )  # Required to detect snap cycling in case of Z constraining.
+         self.zValue.setText(FreeCAD.Units.Quantity(0, FreeCAD.Units.Length).UserString)
+         self.pointButton = self._pushbutton("addButton", bl, icon="Draft_AddPoint")
++        self.pointButton.installEventFilter(self.baseWidget)
+ 
+         # text
+ 
+diff --git a/src/Mod/Draft/TestDraft.py b/src/Mod/Draft/TestDraft.py
+index 9838c2f..0c377a7 100644
+--- a/src/Mod/Draft/TestDraft.py
++++ b/src/Mod/Draft/TestDraft.py
+@@ -109,6 +109,7 @@ from drafttests.test_draftgeomutils import TestDraftGeomUtils as DraftTest04
+ # Handling of file formats tests
+ from drafttests.test_svg import DraftSVGExportRegression as DraftTest05
+ from drafttests.test_dxf import DraftDXF as DraftTest06
++from drafttests.test_dwg import DraftDWGConverterFallback as DraftTest07b
+ 
+ # from drafttests.test_dwg import DraftDWG as DraftTest07
+ # from drafttests.test_oca import DraftOCA as DraftTest08
+@@ -124,6 +125,7 @@ True if DraftTest03 else False
+ True if DraftTest04 else False
+ True if DraftTest05 else False
+ True if DraftTest06 else False
++True if DraftTest07b else False
+ # True if DraftTest07 else False
+ # True if DraftTest08 else False
+ # True if DraftTest09 else False
+diff --git a/src/Mod/Draft/draftguitools/gui_hatch.py b/src/Mod/Draft/draftguitools/gui_hatch.py
+index a1f9197..a3d6f2c 100644
+--- a/src/Mod/Draft/draftguitools/gui_hatch.py
++++ b/src/Mod/Draft/draftguitools/gui_hatch.py
+@@ -142,7 +142,7 @@ class Draft_Hatch_TaskPanel:
+             with open(filename) as patfile:
+                 for line in patfile:
+                     if line.startswith("*"):
+-                        patterns.append(line.split(",")[0][1:])
++                        patterns.append(line.split(",")[0][1:].strip())
+         return patterns
+ 
+ 
+diff --git a/src/Mod/Draft/draftguitools/gui_selectplane.py b/src/Mod/Draft/draftguitools/gui_selectplane.py
+index cd18516..e71579b 100644
+--- a/src/Mod/Draft/draftguitools/gui_selectplane.py
++++ b/src/Mod/Draft/draftguitools/gui_selectplane.py
+@@ -41,6 +41,7 @@ from FreeCAD import Units
+ from drafttaskpanels import task_selectplane
+ from draftutils import gui_utils
+ from draftutils import params
++from draftutils.units import safe_quantity
+ from draftutils import utils
+ from draftutils.messages import _toolmsg
+ from draftutils.todo import todo
+@@ -260,7 +261,7 @@ class Draft_SelectPlane:
+ 
+     def on_set_offset(self, text):
+         try:
+-            q = Units.Quantity(text)
++            q = safe_quantity(text)
+         except Exception:
+             pass
+         else:
+@@ -278,7 +279,7 @@ class Draft_SelectPlane:
+ 
+     def on_set_grid_size(self, text):
+         try:
+-            q = Units.Quantity(text)
++            q = safe_quantity(text)
+         except (TypeError, ValueError):
+             pass
+         else:
+diff --git a/src/Mod/Draft/draftguitools/gui_setstyle.py b/src/Mod/Draft/draftguitools/gui_setstyle.py
+index ebb7493..56f7201 100644
+--- a/src/Mod/Draft/draftguitools/gui_setstyle.py
++++ b/src/Mod/Draft/draftguitools/gui_setstyle.py
+@@ -40,6 +40,7 @@ import FreeCADGui as Gui
+ import Draft_rc
+ from FreeCAD import Units as U
+ from draftutils import params
++from draftutils.units import safe_quantity
+ from draftutils import utils
+ 
+ 
+@@ -196,21 +197,21 @@ class Draft_SetStyle_TaskPanel:
+             "DisplayMode": self.form.DisplayMode.currentIndex(),
+             "TextColor": utils.argb_to_rgba(self.form.TextColor.property("color").rgba()),
+             "TextFont": self.form.TextFont.currentFont().family(),
+-            "TextSize": U.Quantity(self.form.TextSize.text()).Value,
++            "TextSize": safe_quantity(self.form.TextSize.text()).Value,
+             "LineSpacing": self.form.LineSpacing.value(),
+             "ScaleMultiplier": self.form.ScaleMultiplier.value(),
+             "AnnoLineColor": utils.argb_to_rgba(self.form.AnnoLineColor.property("color").rgba()),
+             "AnnoLineWidth": self.form.AnnoLineWidth.value(),
+             "ArrowStyleStart": self.form.ArrowStyleStart.currentIndex(),
+-            "ArrowSizeStart": U.Quantity(self.form.ArrowSizeStart.text()).Value,
++            "ArrowSizeStart": safe_quantity(self.form.ArrowSizeStart.text()).Value,
+             "ArrowStyleEnd": self.form.ArrowStyleEnd.currentIndex(),
+-            "ArrowSizeEnd": U.Quantity(self.form.ArrowSizeEnd.text()).Value,
++            "ArrowSizeEnd": safe_quantity(self.form.ArrowSizeEnd.text()).Value,
+             "ShowUnit": self.form.ShowUnit.isChecked(),
+             "UnitOverride": self.form.UnitOverride.text(),
+-            "DimOvershoot": U.Quantity(self.form.DimOvershoot.text()).Value,
+-            "ExtLines": U.Quantity(self.form.ExtLines.text()).Value,
+-            "ExtOvershoot": U.Quantity(self.form.ExtOvershoot.text()).Value,
+-            "TextSpacing": U.Quantity(self.form.TextSpacing.text()).Value,
++            "DimOvershoot": safe_quantity(self.form.DimOvershoot.text()).Value,
++            "ExtLines": safe_quantity(self.form.ExtLines.text()).Value,
++            "ExtOvershoot": safe_quantity(self.form.ExtOvershoot.text()).Value,
++            "TextSpacing": safe_quantity(self.form.TextSpacing.text()).Value,
+         }
+ 
+     def setValues(self, preset):
+@@ -373,7 +374,7 @@ class Draft_SetStyle_TaskPanel:
+             "DefaultTextColor", utils.argb_to_rgba(self.form.TextColor.property("color").rgba())
+         )
+         params.set_param("textfont", self.form.TextFont.currentFont().family())
+-        params.set_param("textheight", U.Quantity(self.form.TextSize.text()).Value)
++        params.set_param("textheight", safe_quantity(self.form.TextSize.text()).Value)
+         params.set_param("LineSpacing", self.form.LineSpacing.value())
+         params.set_param("DefaultAnnoScaleMultiplier", self.form.ScaleMultiplier.value())
+ 
+@@ -383,15 +384,15 @@ class Draft_SetStyle_TaskPanel:
+         )
+         params.set_param("DefaultAnnoLineWidth", self.form.AnnoLineWidth.value())
+         params.set_param("dimsymbolstart", self.form.ArrowStyleStart.currentIndex())
+-        params.set_param("arrowsizestart", U.Quantity(self.form.ArrowSizeStart.text()).Value)
++        params.set_param("arrowsizestart", safe_quantity(self.form.ArrowSizeStart.text()).Value)
+         params.set_param("dimsymbolend", self.form.ArrowStyleEnd.currentIndex())
+-        params.set_param("arrowsizeend", U.Quantity(self.form.ArrowSizeEnd.text()).Value)
++        params.set_param("arrowsizeend", safe_quantity(self.form.ArrowSizeEnd.text()).Value)
+         params.set_param("showUnit", self.form.ShowUnit.isChecked())
+         params.set_param("overrideUnit", self.form.UnitOverride.text())
+-        params.set_param("dimovershoot", U.Quantity(self.form.DimOvershoot.text()).Value)
+-        params.set_param("extlines", U.Quantity(self.form.ExtLines.text()).Value)
+-        params.set_param("extovershoot", U.Quantity(self.form.ExtOvershoot.text()).Value)
+-        params.set_param("dimspacing", U.Quantity(self.form.TextSpacing.text()).Value)
++        params.set_param("dimovershoot", safe_quantity(self.form.DimOvershoot.text()).Value)
++        params.set_param("extlines", safe_quantity(self.form.ExtLines.text()).Value)
++        params.set_param("extovershoot", safe_quantity(self.form.ExtOvershoot.text()).Value)
++        params.set_param("dimspacing", safe_quantity(self.form.TextSpacing.text()).Value)
+ 
+         self.reject()
+ 
+@@ -458,7 +459,7 @@ class Draft_SetStyle_TaskPanel:
+             if "FontName" in properties:
+                 vobj.FontName = self.form.TextFont.currentFont().family()
+             if "FontSize" in properties:
+-                vobj.FontSize = U.Quantity(self.form.TextSize.text()).Value
++                vobj.FontSize = safe_quantity(self.form.TextSize.text()).Value
+             if "LineSpacing" in properties:
+                 vobj.LineSpacing = self.form.LineSpacing.value()
+             if "ScaleMultiplier" in properties:
+@@ -470,23 +471,23 @@ class Draft_SetStyle_TaskPanel:
+             if "ArrowTypeStart" in properties:
+                 vobj.ArrowTypeStart = utils.ARROW_TYPES[self.form.ArrowStyleStart.currentIndex()]
+             if "ArrowSizeStart" in properties:
+-                vobj.ArrowSizeStart = U.Quantity(self.form.ArrowSizeStart.text()).Value
++                vobj.ArrowSizeStart = safe_quantity(self.form.ArrowSizeStart.text()).Value
+             if "ArrowTypeEnd" in properties:
+                 vobj.ArrowTypeEnd = utils.ARROW_TYPES[self.form.ArrowStyleEnd.currentIndex()]
+             if "ArrowSizeEnd" in properties:
+-                vobj.ArrowSizeEnd = U.Quantity(self.form.ArrowSizeEnd.text()).Value
++                vobj.ArrowSizeEnd = safe_quantity(self.form.ArrowSizeEnd.text()).Value
+             if "ShowUnit" in properties:
+                 vobj.ShowUnit = self.form.ShowUnit.isChecked()
+             if "UnitOverride" in properties:
+                 vobj.UnitOverride = self.form.UnitOverride.text()
+             if "DimOvershoot" in properties:
+-                vobj.DimOvershoot = U.Quantity(self.form.DimOvershoot.text()).Value
++                vobj.DimOvershoot = safe_quantity(self.form.DimOvershoot.text()).Value
+             if "ExtLines" in properties:
+-                vobj.ExtLines = U.Quantity(self.form.ExtLines.text()).Value
++                vobj.ExtLines = safe_quantity(self.form.ExtLines.text()).Value
+             if "ExtOvershoot" in properties:
+-                vobj.ExtOvershoot = U.Quantity(self.form.ExtOvershoot.text()).Value
++                vobj.ExtOvershoot = safe_quantity(self.form.ExtOvershoot.text()).Value
+             if "TextSpacing" in properties:
+-                vobj.TextSpacing = U.Quantity(self.form.TextSpacing.text()).Value
++                vobj.TextSpacing = safe_quantity(self.form.TextSpacing.text()).Value
+ 
+     def onLoadStyle(self, index):
+ 
+diff --git a/src/Mod/Draft/draftguitools/gui_snapper.py b/src/Mod/Draft/draftguitools/gui_snapper.py
+index 9b3c60b..3c83a44 100644
+--- a/src/Mod/Draft/draftguitools/gui_snapper.py
++++ b/src/Mod/Draft/draftguitools/gui_snapper.py
+@@ -94,6 +94,7 @@ class Snapper:
+     """
+ 
+     def __init__(self):
++        self._restore_long_press()
+         self.activeview = None
+         self.toolbar = None
+         self.lastObj = []
+@@ -1494,6 +1495,7 @@ class Snapper:
+             pass
+         self.callbackClick = None
+         self.callbackMove = None
++        self._restore_long_press()
+         self.view = gui_utils.get_3d_view()
+ 
+         def move(event_cb):
+@@ -1553,6 +1555,7 @@ class Snapper:
+                 pass
+             self.callbackClick = None
+             self.callbackMove = None
++            self._restore_long_press()
+             Gui.Snapper.off()
+             self.ui.offUi()
+             if hints:
+@@ -1585,6 +1588,7 @@ class Snapper:
+                 pass
+             self.callbackClick = None
+             self.callbackMove = None
++            self._restore_long_press()
+             Gui.Snapper.off()
+             self.ui.offUi()
+             if hints:
+@@ -1609,6 +1613,7 @@ class Snapper:
+                 )
+             else:
+                 interface(cancel=cancel, getcoords=getcoords, extra=extradlg, rel=bool(last))
++            self._suspend_long_press()
+             self.callbackClick = self.view.addEventCallbackPivy(
+                 coin.SoMouseButtonEvent.getClassTypeId(), click
+             )
+@@ -1627,6 +1632,25 @@ class Snapper:
+ 
+         QtCore.QTimer.singleShot(0, _show)
+ 
++    def _suspend_long_press(self):
++        """Turn off long-press Clarify Selection while picking a point (#27982: it froze FreeCAD).
++        The user value is kept in the Draft parameters so a crash cannot leave it off."""
++        view = App.ParamGet("User parameter:BaseApp/Preferences/View")
++        draft = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Draft")
++        if draft.GetInt("SuspendedLongPressClarify", -1) == -1:
++            enabled = view.GetBool("EnableLongPressClarifySelection", True)
++            draft.SetInt("SuspendedLongPressClarify", int(enabled))
++        view.SetBool("EnableLongPressClarifySelection", False)
++
++    def _restore_long_press(self):
++        """Give back the long-press Clarify Selection setting, see _suspend_long_press."""
++        draft = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Draft")
++        saved = draft.GetInt("SuspendedLongPressClarify", -1)
++        if saved != -1:
++            view = App.ParamGet("User parameter:BaseApp/Preferences/View")
++            view.SetBool("EnableLongPressClarifySelection", bool(saved))
++            draft.RemInt("SuspendedLongPressClarify")
++
+     def get_snap_toolbar(self):
+         """Get the snap toolbar."""
+         if self.toolbar is None:
+diff --git a/src/Mod/Draft/draftobjects/hatch.py b/src/Mod/Draft/draftobjects/hatch.py
+index 0c888f1..229654e 100644
+--- a/src/Mod/Draft/draftobjects/hatch.py
++++ b/src/Mod/Draft/draftobjects/hatch.py
+@@ -154,9 +154,10 @@ class Hatch(DraftObject):
+         if os.path.splitext(pat_file)[1].lower() != ".pat":
+             _err(obj.Label + ": " + translate("draft", "Specified file type is not supported"))
+             return
+-        if not obj.Pattern in self.getPatterns(pat_file):
++        if not obj.Pattern.strip() in self.getPatterns(pat_file):
+             _err(obj.Label + ": " + translate("draft", "Pattern not found in PAT file"))
+             return
++        pat_file = self.normalized_pat_file(pat_file)
+ 
+         import Part
+         import TechDraw
+@@ -223,7 +224,10 @@ class Hatch(DraftObject):
+                 if obj.Rotation.Value:
+                     face.rotate(App.Vector(), App.Vector(0, 0, 1), -obj.Rotation)
+ 
+-                shape = TechDraw.makeGeomHatch(face, obj.Scale, obj.Pattern, pat_file)
++                shape = TechDraw.makeGeomHatch(face, obj.Scale, obj.Pattern.strip(), pat_file)
++                if shape is None:
++                    _err(obj.Label + ": " + translate("draft", "Pattern not found in PAT file"))
++                    continue
+ 
+                 if obj.Rotation.Value:
+                     shape.rotate(App.Vector(), App.Vector(0, 0, 1), obj.Rotation)
+@@ -246,6 +250,22 @@ class Hatch(DraftObject):
+ 
+         self.props_changed_store(prop)
+ 
++    def normalized_pat_file(self, pat_file):
++        """Return a PAT file the TechDraw reader accepts: headers without a description
++        ("*name", from pattycake.io and others) or CRLF endings break it (#34731)."""
++        import tempfile
++
++        with open(pat_file, newline="") as f:
++            text = f.read()
++        lines = text.splitlines()
++        fixed = [l + ", " + l[1:].strip() if l.startswith("*") and "," not in l else l for l in lines]
++        if fixed == lines and "\r" not in text:
++            return pat_file
++        tmp = os.path.join(tempfile.gettempdir(), "draft_hatch_" + os.path.basename(pat_file))
++        with open(tmp, "w", newline="\n") as f:
++            f.write("\n".join(fixed) + "\n")
++        return tmp
++
+     def getPatterns(self, filename):
+         """returns a list of pattern names found in a PAT file"""
+         patterns = []
+@@ -253,7 +273,7 @@ class Hatch(DraftObject):
+             with open(filename) as patfile:
+                 for line in patfile:
+                     if line.startswith("*"):
+-                        patterns.append(line.split(",")[0][1:])
++                        patterns.append(line.split(",")[0][1:].strip())
+         return patterns
+ 
+     def add_faces(self, obj, face_links):
+diff --git a/src/Mod/Draft/drafttaskpanels/task_shapestring.py b/src/Mod/Draft/drafttaskpanels/task_shapestring.py
+index 7d71fe6..e21cfc5 100644
+--- a/src/Mod/Draft/drafttaskpanels/task_shapestring.py
++++ b/src/Mod/Draft/drafttaskpanels/task_shapestring.py
+@@ -41,6 +41,7 @@ import Draft_rc
+ import WorkingPlane
+ from draftguitools import gui_tool_utils
+ from draftutils import params
++from draftutils.units import safe_quantity
+ from draftutils.translate import translate
+ from DraftVecUtils import toString
+ 
+@@ -173,7 +174,7 @@ class ShapeStringTaskPanel:
+         self.display_point(self.point)
+ 
+     def set_height(self, val):
+-        self.height = App.Units.Quantity(val).Value
++        self.height = safe_quantity(val).Value
+         params.set_param("ShapeStringHeight", self.height)
+ 
+     def set_point_coord(self, coord, val):
+@@ -187,7 +188,7 @@ class ShapeStringTaskPanel:
+             point = self.point
+         else:
+             point = self.wp.get_local_coords(self.point)
+-        setattr(point, coord, App.Units.Quantity(val).Value)
++        setattr(point, coord, safe_quantity(val).Value)
+         if self.global_mode:
+             self.point = point
+         else:
+diff --git a/src/Mod/Draft/drafttests/test_dwg.py b/src/Mod/Draft/drafttests/test_dwg.py
+index 72e8527..dc4fa21 100644
+--- a/src/Mod/Draft/drafttests/test_dwg.py
++++ b/src/Mod/Draft/drafttests/test_dwg.py
+@@ -34,6 +34,11 @@
+ # @{
+ 
+ import os
++import shutil
++import tempfile
++import types
++import unittest
++from unittest import mock
+ 
+ import FreeCAD as App
+ import Draft
+@@ -73,4 +78,80 @@ class DraftDWG(test_base.DraftTestCaseDoc):
+         self.assertTrue(obj, "'{}' failed".format(operation))
+ 
+ 
++class DraftDWGConverterFallback(unittest.TestCase):
++    """Test the converter fallback of importDWG.convertToDwg (issue #31835)."""
++
++    def setUp(self):
++        self.tmpdir = tempfile.mkdtemp()
++        self.dxf = os.path.join(self.tmpdir, "drawing.dxf").replace("\\", "/")
++        self.dwg = os.path.join(self.tmpdir, "drawing.dwg").replace("\\", "/")
++        with open(self.dxf, "w") as f:
++            f.write("0\nEOF\n")
++        self.calls = []
++
++    def tearDown(self):
++        shutil.rmtree(self.tmpdir, ignore_errors=True)
++
++    def _convert(self, writes_output, stale_output=False):
++        """Run convertToDwg in automatic mode with fake LibreDWG and ODA converters.
++
++        `writes_output` lists the fake converters that produce the DWG file.
++        """
++        import importDWG
++
++        if stale_output:
++            with open(self.dwg, "w") as f:
++                f.write("old")
++            old = os.path.getmtime(self.dwg) - 100
++            os.utime(self.dwg, (old, old))
++
++        calls = self.calls
++        dwg = self.dwg
++
++        class FakePopen:
++            def __init__(self, cmdline, **kwargs):
++                calls.append(cmdline[0])
++                if cmdline[0] in writes_output:
++                    with open(dwg, "w") as f:
++                        f.write("dwg")
++
++            def communicate(self):
++                return (None, None)
++
++        params = types.SimpleNamespace(get_param=lambda entry, *args, **kwargs: 0)
++        with mock.patch.object(importDWG, "params", params), mock.patch.object(
++            importDWG, "get_libredwg_converter", lambda typ: "libredwg"
++        ), mock.patch.object(importDWG, "get_oda_converter", lambda: "oda"), mock.patch.object(
++            importDWG, "get_qcad_converter", lambda: None
++        ), mock.patch(
++            "subprocess.Popen", FakePopen
++        ):
++            return importDWG.convertToDwg(self.dxf, self.dwg)
++
++    def test_fallback_when_first_converter_fails(self):
++        """A failing LibreDWG conversion falls back to the ODA converter."""
++        result = self._convert(writes_output=["oda"])
++        self.assertEqual(self.calls, ["libredwg", "oda"])
++        self.assertEqual(result, self.dwg)
++        self.assertTrue(os.path.exists(self.dwg))
++
++    def test_first_converter_success_stops(self):
++        """A successful LibreDWG conversion does not run the other converters."""
++        result = self._convert(writes_output=["libredwg"])
++        self.assertEqual(self.calls, ["libredwg"])
++        self.assertEqual(result, self.dwg)
++
++    def test_all_converters_fail(self):
++        """No output file means the conversion is reported as failed."""
++        result = self._convert(writes_output=[])
++        self.assertEqual(self.calls, ["libredwg", "oda"])
++        self.assertIsNone(result)
++
++    def test_stale_output_is_not_success(self):
++        """An existing, unchanged output file is not taken as a successful conversion."""
++        result = self._convert(writes_output=["oda"], stale_output=True)
++        self.assertEqual(self.calls, ["libredwg", "oda"])
++        self.assertEqual(result, self.dwg)
++
++
+ ## @}
+diff --git a/src/Mod/Draft/draftutils/units.py b/src/Mod/Draft/draftutils/units.py
+index 9825636..df0054d 100644
+--- a/src/Mod/Draft/draftutils/units.py
++++ b/src/Mod/Draft/draftutils/units.py
+@@ -138,4 +138,244 @@ def display_external(internal_value, decimals=None, dim="Length", showUnit=True,
+ 
+ displayExternal = display_external
+ 
++
++# Quantity strings the C++ parser cannot report safely (#34752): mixed units
++# ("1 metre" = 1 m + e*t) or exponents beyond +-8 throw through Python and crash.
++_QTY_UNITS = (
++    "nm um µm mm cm dm m km l ml Hz kHz MHz GHz THz ug µg mg g kg t s min h A nA uA µA mA kA MA "
++    "K mK µK uK mol nmol umol µmol mmol cd in \" ft ' thou mil yd mi mph sqft cft lb lbm oz st cwt "
++    "lbf N mN kN MN Pa kPa MPa GPa bar mbar Torr mTorr uTorr µTorr psi ksi Mpsi W nW uW µW mW kW "
++    "VA V kV mV MS kS S mS µS uS Ohm kOhm MOhm C T mT G Wb F mF µF uF nF pF H mH µH uH nH J mJ kJ "
++    "Nm Nmm VAs CV Ws kWh eV keV MeV cal kcal ° deg rad gon M ′ AS ″"
++).split()
++_QTY_FUNCS = {
++    "acos": "acos", "asin": "asin", "atan": "atan", "abs": "fabs", "exp": "exp", "log": "log",
++    "log10": "log10", "sin": "sin", "sinh": "sinh", "tan": "tan", "tanh": "tanh",
++    "sqrt": "sqrt", "cos": "cos", "atan2": None, "mod": None, "pow": None,
++}
++_QTY_DIMS = {}
++
++
++def _qty_dims(sym):
++    if sym not in _QTY_DIMS:
++        _QTY_DIMS[sym] = tuple(App.Units.Quantity("1 " + sym).Unit.Signature)
++    return _QTY_DIMS[sym]
++
++
++def _qty_tokens(text):
++    import re
++
++    nums = [re.compile(p + r"([eE][-+]?\d+)?") for p in (r"\d+\.?\d*", r"\.\d+", r"\d+,?\d*", r",\d+")]
++    words = sorted(_QTY_UNITS + list(_QTY_FUNCS) + ["pi", "e"], key=len, reverse=True)
++    out, i = [], 0
++    while i < len(text):
++        c = text[i]
++        if c in " \t\n":
++            i += 1
++            continue
++        if c == "[":
++            j = text.find("]", i)
++            if j < 0:
++                raise ValueError("Unterminated quantity comment")
++            i = j + 1
++            continue
++        m = max((p.match(text, i) for p in nums), key=lambda r: r.end() if r else -1)
++        best = max((w for w in words if text.startswith(w, i)), key=len, default="")
++        if m and m.end() - i >= len(best):
++            out.append(("num", float(m.group(0).replace(",", "."))))
++            i = m.end()
++        elif best in ("pi", "e"):
++            out.append(("num", 3.141592653589793 if best == "pi" else 2.718281828459045))
++            i += len(best)
++        elif best in _QTY_FUNCS:
++            out.append(("fn", best))
++            i += len(best)
++        elif best:
++            out.append(("unit", best))
++            i += len(best)
++        elif c in "+-−*/^()":
++            out.append(("op", "-" if c == "−" else c))
++            i += 1
++        else:
++            raise ValueError("syntax error")
++    return out
++
++
++class _QtyParser:
++    """Dimension-only mirror of src/Base/Quantity.y; raises ValueError on anything unsafe."""
++
++    def __init__(self, toks):
++        self.t, self.i = toks, 0
++
++    def peek(self, k=0):
++        return self.t[self.i + k] if self.i + k < len(self.t) else (None, None)
++
++    def take(self, kind, val=None):
++        tk = self.peek()
++        if tk[0] != kind or (val is not None and tk[1] != val):
++            raise ValueError("syntax error")
++        self.i += 1
++        return tk[1]
++
++    def is_op(self, val, k=0):
++        return self.peek(k) == ("op", val)
++
++    def unit_starts(self, k=0):
++        tk = self.peek(k)
++        if tk[0] == "unit":
++            return True
++        if tk == ("op", "("):
++            return self.unit_starts(k + 1)
++        return tk == ("num", 1.0) and self.is_op("/", k + 1) and self.unit_starts(k + 2)
++
++    # num: arithmetic on plain numbers
++    def num_sum(self):
++        v = self.num_prod()
++        while self.is_op("+") or self.is_op("-"):
++            op = self.take("op")
++            w = self.num_prod()
++            v = v + w if op == "+" else v - w
++        return v
++
++    def num_prod(self):
++        v = self.num_unary()
++        while (self.is_op("*") or self.is_op("/")) and not self.unit_starts(1):
++            op = self.take("op")
++            w = self.num_unary()
++            v = v * w if op == "*" else (v / w if w else float("inf"))
++        return v
++
++    def num_unary(self):
++        if self.is_op("-"):
++            self.i += 1
++            return -self.num_unary()
++        if self.is_op("+"):
++            self.i += 1
++            return self.num_unary()
++        return self.num_pow()
++
++    def num_pow(self):
++        v = self.num_atom()
++        if self.is_op("^"):
++            self.i += 1
++            w = self.num_unary()
++            try:
++                v = float(v**w)
++            except (OverflowError, ZeroDivisionError, TypeError):
++                v = float("nan")
++        return v
++
++    def num_atom(self):
++        import math
++
++        kind, val = self.peek()
++        if kind == "num":
++            self.i += 1
++            return val
++        if kind == "fn":
++            if not _QTY_FUNCS[val]:
++                raise ValueError("syntax error")
++            self.i += 1
++            self.take("op", "(")
++            v = self.num_sum()
++            self.take("op", ")")
++            f = getattr(math, _QTY_FUNCS[val])
++            if val in ("sin", "cos", "tan"):
++                v = math.radians(v)
++            try:
++                v = f(v)
++            except (ValueError, OverflowError):
++                return float("nan")
++            return math.degrees(v) if val in ("acos", "asin", "atan") else v
++        if self.is_op("(") and not self.unit_starts():
++            self.i += 1
++            v = self.num_sum()
++            self.take("op", ")")
++            return v
++        raise ValueError("syntax error")
++
++    # unit: products, quotients and integer powers of unit symbols
++    def unit_expr(self):
++        d = self.unit_pow()
++        while (self.is_op("*") or self.is_op("/")) and self.unit_starts(1):
++            op = self.take("op")
++            e = self.unit_pow()
++            d = _qty_check(a + (b if op == "*" else -b) for a, b in zip(d, e))
++        return d
++
++    def unit_pow(self):
++        d = self.unit_atom()
++        while self.is_op("^"):
++            self.i += 1
++            n = self.num_unary()
++            if n != n or n != int(n):
++                raise ValueError("Unit exponent must be an integer")
++            d = _qty_check(a * int(n) for a in d)
++        return d
++
++    def unit_atom(self):
++        kind, val = self.peek()
++        if kind == "unit":
++            self.i += 1
++            return _qty_dims(val)
++        if self.is_op("("):
++            self.i += 1
++            d = self.unit_expr()
++            self.take("op", ")")
++            return d
++        if (kind, val) == ("num", 1.0) and self.is_op("/", 1):
++            self.i += 2
++            return tuple(-a for a in self.unit_expr())
++        raise ValueError("syntax error")
++
++    def run(self):
++        if not self.t:
++            return
++        if self.unit_starts() and self.peek() != ("num", 1.0):
++            self.unit_expr()
++        else:
++            dims = []
++            while self.peek()[0] is not None:
++                self.num_sum()
++                if self.is_op("/") and self.unit_starts(1):
++                    self.i += 1
++                    dims.append(tuple(-a for a in self.unit_pow()))
++                elif self.unit_starts():
++                    dims.append(self.unit_expr())
++                elif dims or self.peek()[0] is not None:
++                    raise ValueError("syntax error")
++            if len(dims) > 3 or len(set(dims)) > 1:
++                raise ValueError("Unit mismatch")
++        if self.peek()[0] is not None:
++            raise ValueError("syntax error")
++
++
++def _qty_check(dims):
++    dims = tuple(dims)
++    if any(a >= 8 or a < -8 for a in dims):
++        raise ValueError("Unit exponent out of range")
++    return dims
++
++
++def check_quantity_string(text):
++    """Raise ValueError if `text` must not reach App.Units.Quantity (#34752).
++
++    Typos such as "1 metre" or "300 K^9" make the C++ parser throw an exception
++    that Python cannot catch and that later crashes FreeCAD.
++    """
++    _QtyParser(_qty_tokens(str(text))).run()
++
++
++def safe_quantity(text, *args):
++    """App.Units.Quantity(text, *args) that refuses unsafe strings with ValueError."""
++    if isinstance(text, str):
++        check_quantity_string(text)
++    return App.Units.Quantity(text, *args)
++
++
++def safe_parse_quantity(text):
++    """App.Units.parseQuantity(text) that refuses unsafe strings with ValueError."""
++    check_quantity_string(text)
++    return App.Units.parseQuantity(text)
++
+ ## @}
+diff --git a/src/Mod/Draft/importDWG.py b/src/Mod/Draft/importDWG.py
+index 360b83f..0e0c9b8 100644
+--- a/src/Mod/Draft/importDWG.py
++++ b/src/Mod/Draft/importDWG.py
+@@ -364,7 +364,8 @@ https://wiki.freecad.org/Import_Export_Preferences""",
+ def convertToDwg(dxffilename, dwgfilename):
+     """Convert a DXF file to a DWG file.
+ 
+-    If the converter is found it is used, otherwise the conversion fails.
++    The configured converter is used. In automatic mode the next available
++    converter is tried if one fails to produce the output file.
+ 
+     Parameters
+     ----------
+@@ -376,7 +377,7 @@ def convertToDwg(dxffilename, dwgfilename):
+     Returns
+     -------
+     str
+-        The same `dwgfilename` file path.
++        The same `dwgfilename` file path, or None if the conversion failed.
+     """
+     import os
+     import subprocess
+@@ -384,6 +385,17 @@ def convertToDwg(dxffilename, dwgfilename):
+     dxffilename = dxffilename.replace("\\", "/")
+     dwgfilename = dwgfilename.replace("\\", "/")
+     conv = params.get_param("DWGConversion")
++    error_msg = translate("draft", "Error during DWG conversion.") + "\n"
++
++    # An existing output file must not be mistaken for a successful conversion.
++    old_mtime = os.path.getmtime(dwgfilename) if os.path.exists(dwgfilename) else None
++
++    def converted():
++        if os.path.exists(dwgfilename) and os.path.getmtime(dwgfilename) != old_mtime:
++            FCC.PrintMessage(translate("draft", "Conversion successful") + "\n")
++            return True
++        FCC.PrintError(error_msg)
++        return False
+ 
+     if conv in [0, 1]:  # LibreDWG
+         libredwg = get_libredwg_converter("dxf2dwg")
+@@ -392,7 +404,8 @@ def convertToDwg(dxffilename, dwgfilename):
+             FCC.PrintMessage(translate("draft", "Converting:") + " " + str(cmdline) + "\n")
+             proc = subprocess.Popen(cmdline)
+             proc.communicate()
+-            return dwgfilename
++            if converted():
++                return dwgfilename
+         elif conv != 0:
+             FCC.PrintError(translate("draft", "LibreDWG converter not found") + "\n")
+ 
+@@ -406,7 +419,8 @@ def convertToDwg(dxffilename, dwgfilename):
+             FCC.PrintMessage(translate("draft", "Converting:") + " " + str(cmdline) + "\n")
+             proc = subprocess.Popen(cmdline)
+             proc.communicate()
+-            return dwgfilename
++            if converted():
++                return dwgfilename
+         elif conv != 0:
+             FCC.PrintError(translate("draft", "ODA converter not found") + "\n")
+ 
+@@ -417,7 +431,8 @@ def convertToDwg(dxffilename, dwgfilename):
+             FCC.PrintMessage(translate("draft", "Converting:") + " " + str(cmdline) + "\n")
+             proc = subprocess.Popen(cmdline, cwd=os.path.dirname(qcad))  # cwd required for Windows
+             proc.communicate()
+-            return dwgfilename
++            if converted():
++                return dwgfilename
+         elif conv != 0:
+             FCC.PrintError(translate("draft", "QCAD converter not found") + "\n")
+ 
+diff --git a/src/Mod/Draft/importDXF.py b/src/Mod/Draft/importDXF.py
+index be9a25a..93ec4f2 100644
+--- a/src/Mod/Draft/importDXF.py
++++ b/src/Mod/Draft/importDXF.py
+@@ -2834,6 +2834,13 @@ def warn(dxfobject, num=None):
+     badobjects.append(dxfobject)
+ 
+ 
++def _wait_cursor_active():
++    from PySide import QtCore, QtWidgets
++
++    cursor = QtWidgets.QApplication.overrideCursor()
++    return cursor is not None and cursor.shape() == QtCore.Qt.WaitCursor
++
++
+ def _import_dxf_file(filename, doc_name=None):
+     """
+     Internal helper to handle the core logic for both open and insert.
+@@ -2843,8 +2850,10 @@ def _import_dxf_file(filename, doc_name=None):
+     readPreferences()
+ 
+     # --- Dialog Workflow ---
++    # From a macro no wait cursor runs, and resuming one would never end (#31637)
++    busy = gui and _wait_cursor_active()
+     try:
+-        if gui:
++        if busy:
+             FreeCADGui.suspendWaitCursor()
+ 
+         if gui and not use_legacy and hGrp.GetBool("dxfShowDialog", True):
+@@ -2874,7 +2883,7 @@ def _import_dxf_file(filename, doc_name=None):
+             else:
+                 return None, None, None, None  # Return None to indicate cancellation
+     finally:
+-        if gui:
++        if busy:
+             FreeCADGui.resumeWaitCursor()
+ 
+     import_mode = hGrp.GetInt("DxfImportMode", 2)
+diff --git a/src/Mod/Show/mTempoVis.py b/src/Mod/Show/mTempoVis.py
+index fce5426..aa11855 100644
+--- a/src/Mod/Show/mTempoVis.py
++++ b/src/Mod/Show/mTempoVis.py
+@@ -366,7 +366,17 @@ class TempoVis(object):
+             ]
+         else:
+             cnt_chain = Containers.ContainerChain(doc_obj)
+-        return [o for o in getAllDependent(doc_obj) if not o in cnt_chain]
++        # Hiding a plain group (Std_Group, BIM level) hides its other children too, and showing it
++        # again un-hides children the user had hidden (#18727). Their 3D members are hidden one by one.
++        return [
++            o
++            for o in getAllDependent(doc_obj)
++            if not o in cnt_chain
++            and not (
++                o.hasExtension("App::GroupExtension")
++                and not o.hasExtension("App::OriginGroupExtension")
++            )
++        ]
+ 
+     def hide_all_dependent(self, doc_obj):
+         """hide_all_dependent(doc_obj): hides all objects that depend on doc_obj. Groups, Parts and Bodies are not hidden by this."""
+diff --git a/src/Mod/Tux/InitGui.py b/src/Mod/Tux/InitGui.py
+index d808e2b..e4cde06 100644
+--- a/src/Mod/Tux/InitGui.py
++++ b/src/Mod/Tux/InitGui.py
+@@ -37,6 +37,35 @@ if p.GetGroup("PersistentToolbars").GetBool("Enabled", 1):
+ else:
+     pass
+ 
++
++# macOS Finder "Open With" / double-click: Core only opens .FCStd from a QFileOpenEvent (#34675)
++def _install_file_open_handler():
++    import sys
++
++    if sys.platform != "darwin":
++        return
++    from PySide import QtCore, QtWidgets
++
++    class FileOpenFilter(QtCore.QObject):
++        def eventFilter(self, obj, event):
++            if event.type() != QtCore.QEvent.FileOpen:
++                return False
++            path = event.file()
++            if not path or path.lower().endswith(".fcstd"):
++                return False
++            if not FreeCADGui.getMainWindow().property("eventLoop"):
++                return False  # Core posts the event again once the main window is ready
++            QtCore.QTimer.singleShot(0, lambda: FreeCADGui.open(path))
++            return True
++
++    app = QtWidgets.QApplication.instance()
++    if app is not None:
++        FreeCADGui._fileOpenFilter = FileOpenFilter(app)
++        app.installEventFilter(FreeCADGui._fileOpenFilter)
++
++
++_install_file_open_handler()
++
+ # Temporary - for FreeCAD v1.0
+ # Detect a possible clash between the built-in BIM WB in v1.0
+ # and the BIM addon. Resolve this by renaming the BIM add-on path
+diff --git a/src/Mod/Tux/NavigationIndicatorGui.py b/src/Mod/Tux/NavigationIndicatorGui.py
+index bb95fcb..829d818 100644
+--- a/src/Mod/Tux/NavigationIndicatorGui.py
++++ b/src/Mod/Tux/NavigationIndicatorGui.py
+@@ -58,6 +58,7 @@ class IndicatorButton(QtGui.QPushButton):
+             setCurrent()
+ 
+     def mousePressEvent(self, event):
++        reconnectSignals()
+         RePopulateIcons()
+         setCurrent()
+         return super(IndicatorButton, self).mousePressEvent(event)
+@@ -990,10 +991,20 @@ mdiArea = mw.findChild(mdiAreaClass) if mdiAreaClass else None
+ if mdiArea:
+     mdiArea.subWindowActivated.connect(onActiveWindowChanged)
+ 
+-gStyle.triggered.connect(onMenu)
+-gOrbit.triggered.connect(onOrbit)
+-aCompact.triggered.connect(onCompact)
+-aTooltip.triggered.connect(onTooltip)
+-menu.aboutToShow.connect(setCurrent)
+-menuOrbit.aboutToShow.connect(onOrbitShow)
+-menu.aboutToHide.connect(indicator.clearFocus)
++def reconnectSignals():
++    """Connect the menu signals that are not connected (any more).
++    PySide 6.8 drops them when the Preferences dialog closes on macOS (#24880)."""
++    for owner, signal, slot in (
++        (gStyle, gStyle.triggered, onMenu),
++        (gOrbit, gOrbit.triggered, onOrbit),
++        (aCompact, aCompact.triggered, onCompact),
++        (aTooltip, aTooltip.triggered, onTooltip),
++        (menu, menu.aboutToShow, setCurrent),
++        (menuOrbit, menuOrbit.aboutToShow, onOrbitShow),
++        (menu, menu.aboutToHide, indicator.clearFocus),
++    ):
++        if not owner.isSignalConnected(QtCore.QMetaMethod.fromSignal(signal)):
++            signal.connect(slot)
++
++
++reconnectSignals()
+-- 
+2.45.0
+

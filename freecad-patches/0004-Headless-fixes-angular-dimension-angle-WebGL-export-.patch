@@ -1,0 +1,298 @@
+From 801dd55dcf585922b3645efc9a0fcdb2d2ac8a2a Mon Sep 17 00:00:00 2001
+From: Naveen Chilakala <nchilakala.c@lifevantage.com>
+Date: Wed, 2 Dec 2026 14:49:06 -0500
+Subject: [PATCH 4/4] Headless fixes: angular dimension angle, WebGL export
+ camera, SH3D import, ArchVRM colours
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/Mod/BIM/ArchVRM.py                    | 10 +++-
+ src/Mod/BIM/importers/importSH3DHelper.py | 69 +++++++++++++++--------
+ src/Mod/BIM/importers/importWebGL.py      | 26 +++++++--
+ src/Mod/Draft/draftobjects/dimension.py   |  5 ++
+ 4 files changed, 78 insertions(+), 32 deletions(-)
+
+diff --git a/src/Mod/BIM/ArchVRM.py b/src/Mod/BIM/ArchVRM.py
+index 73b5297..12e729f 100644
+--- a/src/Mod/BIM/ArchVRM.py
++++ b/src/Mod/BIM/ArchVRM.py
+@@ -49,6 +49,10 @@ MAXLOOP = 10  # the max number of loop before abort
+ DEBUG = params.get_param_arch("ShowVRMDebug")
+ 
+ 
++# shape colour used when there is no GUI (no ViewObject), e.g. batch sheet generation
++NOGUI_COLOR = (0.8, 0.8, 0.8, 1.0)
++
++
+ class Renderer:
+     "A renderer object"
+ 
+@@ -121,7 +125,7 @@ class Renderer:
+         for o in objs:
+             if o.isDerivedFrom("Part::Feature"):
+                 self.objects.append(o)
+-                color = o.ViewObject.ShapeColor
++                color = o.ViewObject.ShapeColor if o.ViewObject else NOGUI_COLOR
+                 if o.Shape.Faces:
+                     colors = getattr(o.ViewObject, "DiffuseColor", [])
+                     solids = o.Shape.Solids
+@@ -507,7 +511,7 @@ class Renderer:
+             if g:
+                 if DEBUG:
+                     print("group:", g)
+-                col = g[0].ViewObject.DiffuseColor[0]
++                col = g[0].ViewObject.DiffuseColor[0] if g[0].ViewObject else NOGUI_COLOR
+                 s = g[0].Shape
+                 for o in g[1:]:
+                     try:
+@@ -515,7 +519,7 @@ class Renderer:
+                         fs = fs.removeSplitter()
+                     except Part.OCCError:
+                         print("shape fusion failed")
+-                        objs.append([o.Shape, o.ViewObject.DiffuseColor[0]])
++                        objs.append([o.Shape, o.ViewObject.DiffuseColor[0] if o.ViewObject else NOGUI_COLOR])
+                     else:
+                         s = fs
+                 objs.append([s, col])
+diff --git a/src/Mod/BIM/importers/importSH3DHelper.py b/src/Mod/BIM/importers/importSH3DHelper.py
+index 0ec6d98..c47c192 100644
+--- a/src/Mod/BIM/importers/importSH3DHelper.py
++++ b/src/Mod/BIM/importers/importSH3DHelper.py
+@@ -711,7 +711,8 @@ class SH3DImporter:
+             self.set_property(ground, "App::PropertyString", "id", "The ground's id", "ground")
+ 
+         set_color_and_transparency(ground, self.site.groundColor)
+-        ground.ViewObject.Transparency = 50
++        if ground.ViewObject:
++            ground.ViewObject.Transparency = 50
+ 
+         self.add_fc_objects(ground)
+ 
+@@ -1126,8 +1127,9 @@ class BaseHandler:
+     def _debug_point(self, coord, label, color=RED):
+         part = Draft.make_point(coord)
+         part.Label = label
+-        part.ViewObject.PointSize = 5
+-        part.ViewObject.PointColor = color
++        if part.ViewObject:
++            part.ViewObject.PointSize = 5
++            part.ViewObject.PointColor = color
+         App.ActiveDocument.DEBUG_GEOMETRY.addObject(part)
+         return part
+ 
+@@ -1136,8 +1138,9 @@ class BaseHandler:
+         if placement:
+             part.Placement = placement
+         part.Label = label
+-        part.ViewObject.LineWidth = 5
+-        part.ViewObject.LineColor = color
++        if part.ViewObject:
++            part.ViewObject.LineWidth = 5
++            part.ViewObject.LineColor = color
+         App.ActiveDocument.DEBUG_GEOMETRY.addObject(part)
+         return part
+ 
+@@ -1146,12 +1149,13 @@ class BaseHandler:
+         if placement:
+             part.Placement = placement
+         part.Label = label
+-        part.ViewObject.LineColor = color
+-        part.ViewObject.PointSize = 5
+-        material = part.ViewObject.ShapeAppearance[0]
+-        material.DiffuseColor = color
+-        material.Transparency = transparency
+-        part.ViewObject.ShapeAppearance = material
++        if part.ViewObject:
++            part.ViewObject.LineColor = color
++            part.ViewObject.PointSize = 5
++            material = part.ViewObject.ShapeAppearance[0]
++            material.DiffuseColor = color
++            material.Transparency = transparency
++            part.ViewObject.ShapeAppearance = material
+         App.ActiveDocument.DEBUG_GEOMETRY.addObject(part)
+         return part
+ 
+@@ -1235,12 +1239,14 @@ class LevelHandler(BaseHandler):
+         group = self._create_group(floor, "ReferenceFacesGroupName", f"References-{floor.Label}")
+         if not self.importer.preferences["DEBUG_GEOMETRY"]:
+             group.Visibility = False
+-            group.ViewObject.ShowInTree = False
++            if group.ViewObject:
++                group.ViewObject.ShowInTree = False
+ 
+         group = self._create_group(floor, "SlabObjectsGroupName", f"SlabObjects-{floor.Label}")
+         if not self.importer.preferences["DEBUG_GEOMETRY"]:
+             group.Visibility = False
+-            group.ViewObject.ShowInTree = False
++            if group.ViewObject:
++                group.ViewObject.ShowInTree = False
+ 
+         if self.importer.preferences["DECORATE_SURFACES"]:
+             self._create_group(floor, "DecorationWallsGroupName", f"Decoration-{floor.Label}-Walls")
+@@ -1315,7 +1321,8 @@ class LevelHandler(BaseHandler):
+             part.Label = f"{floor.Label}-{obj_to_extrude.Label}-extrusion"
+             part.recompute(True)
+             part.Visibility = False
+-            part.ViewObject.ShowInTree = False
++            if part.ViewObject:
++                part.ViewObject.ShowInTree = False
+ 
+             if progress_bar:
+                 progress_bar.next()
+@@ -1360,7 +1367,7 @@ class LevelHandler(BaseHandler):
+ 
+             slab.Label = f"{floor.Label}-slab"
+ 
+-            if self.importer.preferences["DEBUG_GEOMETRY"]:
++            if self.importer.preferences["DEBUG_GEOMETRY"] and slab.ViewObject:
+                 slab.ViewObject.DisplayMode = "Wireframe"
+                 slab.ViewObject.DrawStyle = "Dotted"
+                 slab.ViewObject.LineColor = ORANGE
+@@ -1868,10 +1875,11 @@ class WallHandler(BaseHandler):
+             wall = Arch.makeWall(sweep)
+ 
+         if debug_geometry:
+-            wall.ViewObject.DisplayMode = "Wireframe"
+-            wall.ViewObject.DrawStyle = "Dotted"
+-            wall.ViewObject.LineColor = ORANGE
+-            wall.ViewObject.LineWidth = 2
++            if wall.ViewObject:
++                wall.ViewObject.DisplayMode = "Wireframe"
++                wall.ViewObject.DrawStyle = "Dotted"
++                wall.ViewObject.LineColor = ORANGE
++                wall.ViewObject.LineWidth = 2
+             self._debug_point(spine.Start, f"{wall.Name}-start")
+ 
+         reference_face = self._get_reference_face(wall, is_wall_straight)
+@@ -2779,10 +2787,12 @@ class DoorOrWindowHandler(BaseFurnitureHandler):
+             window.Opening = 30
+ 
+         # Adjust symbol plan, Sweet Home has the opening in the opposite side by default
+-        window.ViewObject.Proxy.invertOpening()
++        # the inversions only edit WindowParts, so run them without a view provider when headless
++        vp = window.ViewObject.Proxy if window.ViewObject else _headless_window_vp(window)
++        vp.invertOpening()
+         mirrored = bool(elm.get("modelMirrored", False))
+         if mirrored:
+-            window.ViewObject.Proxy.invertHinge()
++            vp.invertHinge()
+ 
+         # Finally make sure all the walls are properly cut by the doorOrWndow.
+         window.Hosts = [main_wall, *extra_walls] if main_wall else extra_walls
+@@ -2951,7 +2961,8 @@ class FurnitureHandler(BaseFurnitureHandler):
+         color = elm.get("color", self.importer.preferences["DEFAULT_FURNITURE_COLOR"])
+         set_color_and_transparency(furniture, color)
+ 
+-        furniture.ViewObject.DisplayMode = "Flat Lines"
++        if furniture.ViewObject:
++            furniture.ViewObject.DisplayMode = "Flat Lines"
+ 
+         self.setp(
+             furniture, "App::PropertyString", "shType", "The element type", "pieceOfFurniture"
+@@ -3385,8 +3396,16 @@ def norm_rad_ang(angle: float):
+     return (float(angle) % TWO_PI + TWO_PI) % TWO_PI
+ 
+ 
++def _headless_window_vp(window):
++    import ArchWindow
++
++    vp = ArchWindow._ViewProviderWindow.__new__(ArchWindow._ViewProviderWindow)
++    vp.Object = window
++    return vp
++
++
+ def set_color_and_transparency(obj, color):
+-    if not App.GuiUp or not color:
++    if not App.GuiUp or not color or not obj.ViewObject:
+         return
+ 
+     view_object = obj.ViewObject
+@@ -3439,6 +3458,8 @@ def _hex2transparency(hexcode):
+ 
+ def _color_section(section):
+     view = section.ViewObject
++    if view is None:
++        return
+     line_colors = [view.LineColor] * len(section.Shape.Edges)
+     for i in range(0, len(line_colors)):
+         line_colors[i] = hex2rgb(DEBUG_EDGES_COLORS[i % len(DEBUG_EDGES_COLORS)])
+@@ -3453,7 +3474,7 @@ def _color_section(section):
+ def set_shininess(obj, shininess):
+     # TODO: it seems a shininess of 0 means the wall looses its
+     # color. We'll leave it at the default setting until a later time
+-    if not App.GuiUp or not shininess:
++    if not App.GuiUp or not shininess or not obj.ViewObject:
+         return
+     if hasattr(obj.ViewObject, "ShapeAppearance"):
+         obj.ViewObject.ShapeAppearance[0].Shininess = float(shininess)
+diff --git a/src/Mod/BIM/importers/importWebGL.py b/src/Mod/BIM/importers/importWebGL.py
+index 25e474c..5c66f19 100644
+--- a/src/Mod/BIM/importers/importWebGL.py
++++ b/src/Mod/BIM/importers/importWebGL.py
+@@ -199,7 +199,7 @@ def export(
+ 
+     data = {"camera": {}, "file": {}, "objects": []}
+ 
+-    populate_camera(data["camera"], camera)
++    populate_camera(data["camera"], camera, exportList)
+ 
+     # Take the objects out of groups
+     objectslist = Draft.get_group_contents(exportList, walls=True, addgroups=False)
+@@ -393,9 +393,11 @@ class CameraDict(TypedDict):
+     position_z: NotRequired[str]
+ 
+ 
+-def populate_camera(data: CameraDict, camera: str | None):
+-    if not FreeCADGui and not camera:
+-        camera = OfflineRenderingUtils.getCamera(FreeCAD.ActiveDocument.FileName)
++def populate_camera(data: CameraDict, camera: str | None, objects=None):
++    doc = FreeCAD.ActiveDocument
++    if not FreeCADGui and not camera and doc and doc.FileName and os.path.isfile(doc.FileName):
++        camera = OfflineRenderingUtils.getCamera(doc.FileName)
++    gui_view = getattr(getattr(FreeCADGui, "ActiveDocument", None), "ActiveView", None)
+ 
+     if camera:
+         # REF: src/Mod/BIM/OfflineRenderingUtils.py
+@@ -408,8 +410,22 @@ def populate_camera(data: CameraDict, camera: str | None):
+         data["position_x"] = cameraPosition[0]
+         data["position_y"] = cameraPosition[1]
+         data["position_z"] = cameraPosition[2]
++    elif gui_view is None:
++        # no GUI view and no saved camera: look at the exported objects from the front-right, above
++        bb = FreeCAD.BoundBox()
++        for o in objects or (doc.Objects if doc else []):
++            shape = getattr(o, "Shape", None)
++            if shape is not None and not shape.isNull():
++                bb.add(shape.BoundBox)
++        center = bb.Center if bb.isValid() else FreeCAD.Vector()
++        dist = max(bb.DiagonalLength if bb.isValid() else 0, 1000.0) * 1.5
++        data["type"] = "Perspective"
++        data["focalDistance"] = dist
++        data["position_x"] = center.x + dist * 0.577
++        data["position_y"] = center.y - dist * 0.577
++        data["position_z"] = center.z + dist * 0.577
+     else:
+-        v = FreeCADGui.ActiveDocument.ActiveView
++        v = gui_view
+         data["type"] = v.getCameraType()
+         data["focalDistance"] = v.getCameraNode().focalDistance.getValue()
+         data["position_x"] = v.viewPosition().Base.x
+diff --git a/src/Mod/Draft/draftobjects/dimension.py b/src/Mod/Draft/draftobjects/dimension.py
+index 4193287..55a83cf 100644
+--- a/src/Mod/Draft/draftobjects/dimension.py
++++ b/src/Mod/Draft/draftobjects/dimension.py
+@@ -619,6 +619,11 @@ class AngularDimension(DimensionBase):
+         # The viewprovider should modify visual properties only, not real
+         # properties. It can react to real properties by using the 'updateData'
+         # method.
++        # Angle is a real value: set it here too so it is right without the GUI
++        first, last = obj.FirstAngle.Value, obj.LastAngle.Value
++        angle = last - first if last > first else (360 - first) + last
++        if abs(obj.Angle.Value - angle) > 1e-9:
++            obj.Angle = angle
+         if App.GuiUp and obj.ViewObject:
+             obj.ViewObject.update()
+ 
+-- 
+2.45.0
+
