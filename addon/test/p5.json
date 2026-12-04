@@ -1,0 +1,23 @@
+{
+ "before": "Name=\"OverlayRight\">\n            <FCText Name=\"Widgets\">Tasks,</FCText>\n            <FCText Name=\"Sizes\">0</FCText>\n            <FCInt Name=\"Width\" Value=\"434\"/>\n            <FCInt Name=\"Height\" Value=\"410\"/>\n          </FCParamGroup>\n          <FCParamGroup Name=\"OverlayTop\">\n            <FCText Name=\"Widgets\"></FCText>\n            <FCText Name=\"Sizes\"></FCText>\n            <FCInt Name=\"Width\" Value=\"1086\"/>\n            <FCInt Name=\"Height\" Value=\"359\"/>\n          </FCParamGroup>\n          <FCP",
+ "w0": [
+  100,
+  false
+ ],
+ "after_auto": "Name=\"OverlayRight\">\n            <FCText Name=\"Widgets\">Tasks,</FCText>\n            <FCText Name=\"Sizes\">0</FCText>\n            <FCInt Name=\"Width\" Value=\"434\"/>\n            <FCInt Name=\"Height\" Value=\"357\"/>\n          </FCParamGroup>\n          <FCParamGroup Name=\"OverlayTop\">\n            <FCText Name=\"Widgets\"></FCText>\n            <FCText Name=\"Sizes\"></FCText>\n            <FCInt Name=\"Width\" Value=\"794\"/>\n            <FCInt Name=\"Height\" Value=\"359\"/>\n          </FCParamGroup>\n          <FCPa",
+ "w1": [
+  434,
+  true
+ ],
+ "after_auto2": "Name=\"OverlayRight\">\n            <FCText Name=\"Widgets\">Tasks,</FCText>\n            <FCText Name=\"Sizes\">0</FCText>\n            <FCInt Name=\"Width\" Value=\"434\"/>\n            <FCInt Name=\"Height\" Value=\"357\"/>\n          </FCParamGroup>\n          <FCParamGroup Name=\"OverlayTop\">\n            <FCText Name=\"Widgets\"></FCText>\n            <FCText Name=\"Sizes\"></FCText>\n            <FCInt Name=\"Width\" Value=\"794\"/>\n            <FCInt Name=\"Height\" Value=\"359\"/>\n          </FCParamGroup>\n          <FCPa",
+ "w2": [
+  434,
+  true
+ ],
+ "after_param": "Name=\"OverlayRight\">\n              <FCInt Name=\"Width\" Value=\"380\"/>\n            </FCParamGroup>\n          </FCParamGroup>\n        </FCParamGroup>\n        <FCParamGroup Name=\"Themes\">\n          <FCParamGroup Name=\"UserTokens\"/>\n          <FCParamGroup Name=\"UserParameters\"/>\n          <FCUInt Name=\"ThemeAccentColor1\" Value=\"1252392959\"/>\n          <FCUInt Name=\"ThemeAccentColor2\" Value=\"3027763199\"/>\n          <FCUInt Name=\"ThemeAccentColor3\" Value=\"1434171135\"/>\n        </FCParamGroup>\n        ",
+ "cmds": [
+  "Std_TreeSyncView",
+  "Std_TreeViewActions"
+ ],
+ "wbsig": "<PySide6.QtCore.SignalInstance workbenchActivated(QString) at 0x132642bd0>"
+}

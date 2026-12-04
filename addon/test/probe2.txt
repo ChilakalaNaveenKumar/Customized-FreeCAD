@@ -1,0 +1,20 @@
+LE Search ['QLineEdit:', 'QWidget:Selection view', 'QDockWidget:Selection view', 'QMainWindow:'] False
+LE Search ['QLineEdit:', 'QWidget:', 'QSplitter:', 'QWidget:Model', 'QDockWidget:Model'] False
+ACT  Search Objects 
+TOP [('QMenu', ''), ('QComboBoxPrivateContainer', ''), ('QComboBoxPrivateContainer', ''), ('QComboBoxPrivateContainer', ''), ('QMenu', ''), ('QComboBoxPrivateContainer', ''), ('QComboBoxPrivateContainer', ''), ('QComboBoxPrivateContainer', ''), ('QMenu', ''), ('QMenu', ''), ('QMenu', ''), ('QComboBoxPrivateContainer', ''), ('QComboBoxPrivateContainer', ''), ('QMenu', ''), ('QComboBoxPrivateContainer', ''), ('QComboBoxPrivateContainer', ''), ('QMenu', ''), ('QComboBoxPrivateContainer', ''), ('QMenu', ''), ('QMenu', ''), ('QMenu', ''), ('QComboBoxPrivateContainer', ''), ('QMenu', ''), ('QMenu', ''), ('QMenu', ''), ('QComboBoxPrivateContainer', ''), ('QMenu', ''), ('QMenu', ''), ('QMdi::ControllerWidget', ''), ('QMenu', ''), ('QMenu', ''), ('QComboBoxPrivateContainer', ''), ('QMenu', ''), ('QMenu', ''), ('QComboBoxPrivateContainer', ''), ('QComboBoxPrivateContainer', ''), ('QMenu', ''), ('QComboBoxPrivateContainer', ''), ('QComboBoxPrivateContainer', ''), ('QMenu', ''), ('QMenu', ''), ('QMenu', ''), ('QMdi::ControlLabel', ''), ('QComboBoxPrivateContainer', ''), ('Gui::Dialog::DlgPreferencesImp', 'Preferences'), ('QComboBoxPrivateContainer', ''), ('QMenu', ''), ('QMenu', ''), ('QMenu', ''), ('QComboBoxPrivateContainer', ''), ('QComboBoxPrivateContainer', ''), ('QMenu', ''), ('QComboBoxPrivateContainer', ''), ('QComboBoxPrivateContainer', ''), ('QMenu', ''), ('QMenu', ''), ('QComboBoxPrivateContainer', ''), ('QMenu', ''), ('QComboBoxPrivateContainer', ''), ('QComboBoxPrivateContainer', ''), ('QComboBoxPrivateContainer', ''), ('QMenu', ''), ('QPushButton', ''), ('QMenu', ''), ('QComboBoxPrivateContainer', ''), ('QComboBoxPrivateContainer', ''), ('QComboBoxPrivateContainer', ''), ('QComboBoxPrivateContainer', ''), ('QComboBoxPrivateContainer', ''), ('QMenu', ''), ('QComboBoxPrivateContainer', ''), ('QMenu', ''), ('QMenu', ''), ('QComboBoxPrivateContainer', ''), ('QMenu', ''), ('QComboBoxPrivateContainer', ''), ('QMenu', ''), ('QPushButton', ''), ('QMenu', ''), ('QComboBoxPrivateContainer', ''), ('QComboBoxPrivateContainer', ''), ('QMenu', ''), ('QComboBoxPrivateContainer', ''), ('QMenu', ''), ('QMenu', ''), ('QComboBoxPrivateContainer', ''), ('QMenu', ''), ('QMenu', ''), ('Gui::MainWindow', 'FreeCAD 1.1.4'), ('QMenu', ''), ('QMenu', ''), ('QMenu', ''), ('QComboBoxPrivateContainer', ''), ('QComboBoxPrivateContainer', ''), ('QComboBoxPrivateContainer', ''), ('QMenu', ''), ('QMenu', ''), ('QMenu', ''), ('Gui::Dialog::RedoDialog', ''), ('QMenu', ''), ('QComboBoxPrivateContainer', ''), ('QComboBoxPrivateContainer', ''), ('QMenu', ''), ('QMenu', ''), ('QPushButton', ''), ('QComboBoxPrivateContainer', ''), ('QComboBoxPrivateContainer', ''), ('QComboBoxPrivateContainer', ''), ('QMenu', ''), ('QComboBoxPrivateContainer', ''), ('QListWidget', ''), ('QComboBoxPrivateContainer', ''), ('QMenu', ''), ('QComboBoxPrivateContainer', ''), ('QMenu', ''), ('QComboBoxPrivateContainer', ''), ('QMenu', ''), ('QComboBoxPrivateContainer', ''), ('QComboBoxPrivateContainer', ''), ('QComboBoxPrivateContainer', ''), ('QComboBoxPrivateContainer', ''), ('QComboBoxPrivateContainer', ''), ('QComboBoxPrivateContainer', ''), ('QMenu', ''), ('Gui::Dialog::UndoDialog', ''), ('QMenu', '')]
+PREF b'CubeSize' b'NaviCube' Gui::PrefSpinBox 
+PREF b'NewDocumentCameraScale' b'View' Gui::PrefUnitSpinBox 
+PREF b'ZoomAtCursor' b'View' Gui::PrefCheckBox 
+PREF b'ZoomStep' b'View' Gui::PrefDoubleSpinBox 
+PREF b'InvertZoom' b'View' Gui::PrefCheckBox 
+PREF b'PickRadius' b'View' Gui::PrefDoubleSpinBox 
+PICK b'ColladaSegsPerRadius' b'Mod/Arch'
+PICK b'DockOverlayAlphaRadius' b'View'
+PICK b'EnableLongPressClarifySelection' b'View'
+PICK b'SelectionColor' b'View'
+PICK b'EnableSelection' b'View'
+PICK b'PickRadius' b'View'
+PICK b'PreSelection' b'TreeView'
+PICK b'SyncSelection' b'TreeView'
+PICK b'RecordSelection' b'TreeView'
+PICK b'CheckBoxesSelection' b'TreeView'

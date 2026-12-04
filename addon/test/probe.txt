@@ -1,0 +1,19 @@
+NCMDS 455
+SEARCHish ['Std_CommandLine']
+USERHOME /Users/chilakalanaveenkumar/workarea/ai-cad/addon/test/home/ /Users/chilakalanaveenkumar/workarea/ai-cad/addon/test/home/ 
+VER ['1', '1', '4', '20260928 (Git shallow)', 'Unknown', '2026/09/28 13:46:34', '(HEAD detached at 4fd3bf320)', '4fd3bf320d9566a27e60069fc8387448aaa3a094']
+SHORTCUT [('Std_Delete', 'Backspace'), ('Std_Undo', 'Ctrl+Z'), ('Std_ViewFitAll', 'V, F'), ('Std_Redo', 'Ctrl+Shift+Z')]
+LE  Search QWidget
+LE  Search QWidget
+NavigationStyle [('String', 'NavigationStyle', 'Gui::CADNavigationStyle')]
+ZoomAtCursor []
+InvertZoom []
+ZoomStep []
+PickRadius []
+NewDocumentCameraOrientation []
+RotationMode []
+SelectionStyle []
+ShowNaviCube []
+Gesture []
+NAVSTYLES n/a
+GUIATTRS []

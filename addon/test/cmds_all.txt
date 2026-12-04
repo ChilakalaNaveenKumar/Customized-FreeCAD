@@ -1,0 +1,743 @@
+ACADFeel_Apply|Apply AutoCAD feel|
+ACADFeel_Cycle|Cycle selection|
+ACADFeel_FocusCommandLine|Focus command line|
+ACADFeel_Grid|Grid on/off (F7)|
+ACADFeel_Orbit|Orbit|
+ACADFeel_Ortho|Ortho on/off (F8)|
+ACADFeel_Osnap|Object snap on/off (F3)|
+ACADFeel_Pan|Pan (hand)|
+ACADFeel_PickAdd|Plain clicks add to selection|
+ACADFeel_Restore|Restore previous settings|
+ACADFeel_Search|Command search|
+ACADFeel_SelectPrevious|Select previous|
+ACADFeel_ToggleSelect|Window / crossing selection|
+Arch_Add|Add Component|
+Arch_Axis|Axis|A, X
+Arch_AxisSystem|Axis System|X, S
+Arch_AxisTools|Axis Tools|
+Arch_Building|Building|B, U
+Arch_Check|Check|
+Arch_CloneComponent|Clone Component|
+Arch_CloseHoles|Close Holes|
+Arch_Component|Component|C, M
+Arch_CurtainWall|Curtain Wall|C, W
+Arch_CutPlane|Cut With Plane|
+Arch_Equipment|Equipment|E, Q
+Arch_Fence|Fence|
+Arch_Frame|Frame|F, R
+Arch_Grid|Grid|A, X
+Arch_IfcSpreadsheet|New IFC Spreadsheet|I, S
+Arch_Level|Level|L, V
+Arch_Material|Material|
+Arch_MaterialTools|Material Tools|
+Arch_MergeWalls|Merge Walls|
+Arch_MeshToShape|Mesh to Shape|
+Arch_MultiMaterial|Multi-Material|
+Arch_Nest|Nest|
+Arch_Panel|Panel|P, A
+Arch_PanelTools|Panel Tools|
+Arch_Panel_Cut|Panel Cut|
+Arch_Panel_Sheet|Panel Sheet|
+Arch_Pipe|Pipe|P, I
+Arch_PipeConnector|Connector|P, C
+Arch_PipeTools|Pipe Tools|
+Arch_Profile|Profile|P, F
+Arch_Rebar|Custom Rebar|R, B
+Arch_Reference|External Reference|E, X
+Arch_Remove|Remove Component|
+Arch_RemoveShape|Remove Shape From BIM|
+Arch_Roof|Roof|R, F
+Arch_Schedule|Schedule|
+Arch_SectionPlane|Section Plane|S, E
+Arch_SelectNonSolidMeshes|Select Non-Manifold Meshes|
+Arch_Site|Site|S, I
+Arch_Space|Space|S, A
+Arch_SplitMesh|Split Mesh|
+Arch_Stairs|Stairs|S, R
+Arch_StructuralSystem|Structural System|
+Arch_Structure|Structure|
+Arch_StructureTools|Structure Tools|
+Arch_StructuresFromSelection|Multiple Structures|
+Arch_Survey|Survey|
+Arch_ToggleIfcBrepFlag|Toggle IFC B-Rep Flag|
+Arch_ToggleSubs|Toggle Subcomponents|Ctrl+Space
+Arch_Truss|Truss|T, U
+Arch_Wall|Wall|W, A
+Arch_Window|Window|W, N
+BIM_Background|Toggle Background|
+BIM_Beam|Beam|B, M
+BIM_Box|Box|
+BIM_Builder|Shape Builder|
+BIM_Classification|Manage Classification|
+BIM_Clone|Clone|C, L
+BIM_Column|Column|C, O
+BIM_Common|Intersection|
+BIM_Compound|Create Compound|
+BIM_Convert|Convert to BIM|
+BIM_Copy|Copy|C, P
+BIM_Create2DViews|Create 2D Views|
+BIM_Cut|Difference|
+BIM_Diff|IFC Diff|
+BIM_DimensionAligned|Aligned Dimension|D, I
+BIM_DimensionHorizontal|Horizontal Dimension|D, H
+BIM_DimensionVertical|Vertical Dimension|D, V
+BIM_Door|Door|D, O
+BIM_DrawingView|2D Drawing|V, D
+BIM_EmptyTrash|Empty Trash|
+BIM_Examples|BIM Examples|
+BIM_Extrude|Extrude|
+BIM_Fuse|Union|
+BIM_GenericTools|Generic 3D Tools|
+BIM_Glue|Glue|
+BIM_Help|BIM Help|
+BIM_IfcElements|Manage IFC Elements|
+BIM_IfcExplorer|IFC Explorer|
+BIM_IfcProperties|Manage IFC Properties|
+BIM_IfcQuantities|Manage IFC Quantities|
+BIM_ImagePlane|Image Plane|
+BIM_Layers|Manage Layers|
+BIM_Leader|Leader|L, E
+BIM_Library|Objects Library|
+BIM_Material|Material|M, A
+BIM_MoveView|Move View|
+BIM_Nudge_Down|Nudge Down|Ctrl+Down
+BIM_Nudge_Extend|Nudge Extend|Ctrl+PgUp
+BIM_Nudge_Left|Nudge Left|Ctrl+Left
+BIM_Nudge_Right|Nudge Right|Ctrl+Right
+BIM_Nudge_RotateLeft|Nudge Rotate Left|Ctrl+,
+BIM_Nudge_RotateRight|Nudge Rotate Right|Ctrl+.
+BIM_Nudge_Shrink|Nudge Shrink|Ctrl+PgDown
+BIM_Nudge_Switch|Nudge Switch|Ctrl+/
+BIM_Nudge_Up|Nudge Up|Ctrl+Up
+BIM_Offset2D|2D Offset|
+BIM_Preflight|Preflight Checks|
+BIM_Project|IFC Project|
+BIM_ProjectManager|Setup Project|
+BIM_Reextrude|Re-Extrude|
+BIM_Reorder|Reorder Children|
+BIM_ResetCloneColors|Reset Colors|
+BIM_Rewire|Rewire|R, W
+BIM_SetWPFront|Working Plane Front|W, P, 1
+BIM_SetWPSide|Working Plane Side|W, P, 3
+BIM_SetWPTop|Working Plane Top|W, P, 2
+BIM_Setup|BIM Setup|
+BIM_Shape2DCut|Section Cut|V, C
+BIM_Shape2DView|Section View|V, V
+BIM_SimpleCopy|Create Simple Copy|
+BIM_Sketch|Sketch|S, K
+BIM_Slab|Slab|S, B
+BIM_TDPage|New Page|T, P
+BIM_TDView|New View|V, I
+BIM_Text|Text|T, E
+BIM_TogglePanels|Toggle Bottom Panels|Ctrl+0
+BIM_Trash|Move to Trash|Shift+Del
+BIM_Tutorial|BIM Tutorial|
+BIM_Unclone|Unclone|
+BIM_Ungroup|Remove From Group|
+BIM_Views|Views Manager|Ctrl+9
+BIM_WPView|Working Plane View|9
+BIM_Welcome|BIM Welcome Screen|
+BIM_Windows|Manage Doors and Windows|
+CAM_Adaptive|Adaptive|
+CAM_Area|Area|
+CAM_Area_Workplane|Area Workplane|
+CAM_Array|Array|
+CAM_Comment|Comment|
+CAM_Compound|Compound|
+CAM_Custom|Custom|
+CAM_Deburr|Deburr|
+CAM_DressupArray|Array|
+CAM_DressupAxisMap|Axis Map|
+CAM_DressupDogbone|Dogbone|
+CAM_DressupDragKnife|Drag Knife|
+CAM_DressupLeadInOut|Lead In/Out|
+CAM_DressupPathBoundary|Boundary|
+CAM_DressupRampEntry|Ramp Entry|
+CAM_DressupTag|Tag|
+CAM_DressupTools|Dressup Operations|
+CAM_DressupZCorrect|Z Depth Correction|
+CAM_Drilling|Drilling|
+CAM_Engrave|Engrave|
+CAM_EngraveTools|Engraving Operations|
+CAM_ExportTemplate|Export Template|
+CAM_Fixture|Fixture|
+CAM_Helix|Helix|
+CAM_Inspect|Inspect Toolpath|P, I
+CAM_Job|New Job|P, J
+CAM_MillFace|Face|
+CAM_OpActiveToggle|Toggle Operation|P, X
+CAM_OperationCopy|Copy Operation|
+CAM_PathShapeTC|Path From Shape TC|
+CAM_Pocket3D|3D Pocket|
+CAM_Pocket_Shape|Pocket Shape|
+CAM_Post|Post Process|P, P
+CAM_Probe|Probe|
+CAM_Profile|Profile|
+CAM_PropertyBag|Property Bag|
+CAM_Sanity|Sanity Check|P, S
+CAM_SelectLoop|Finish Selecting Loop|P, L
+CAM_SetStartPoint|Start Point Selection|
+CAM_Shape|From Shape|
+CAM_SimTools|Simulators|
+CAM_SimpleCopy|Simple Copy|
+CAM_Simulator|Legacy CAM Simulator|P, M
+CAM_SimulatorGL|CAM Simulator|P, N
+CAM_Slot|Slot|
+CAM_Stop|Stop|
+CAM_Tapping|Tapping|
+CAM_ThreadMilling|Thread Milling|
+CAM_ToolBitCreate|New Toolbit|
+CAM_ToolBitDock|Add toolbit…|P, T
+CAM_ToolBitLibraryOpen|Toolbit Library Manager|
+CAM_ToolBitLoad|Load Tool|
+CAM_ToolBitSave|Save Tool|
+CAM_ToolBitSaveAs|Save Tool As…|
+CAM_ToolController|Tool Controller|
+CAM_Vcarve|Vcarve|
+Draft_AddConstruction|Add to Construction Group|
+Draft_AddNamedGroup|New Named Group|
+Draft_AddToGroup|Add to Group|
+Draft_AddToLayer|Add to Layer|
+Draft_AnnotationStyleEditor|Annotation Styles|
+Draft_ApplyStyle|Apply Current Style|
+Draft_Arc|Arc|A, R
+Draft_ArcTools|Arc Tools|
+Draft_Arc_3Points|Arc From 3 Points|A, T
+Draft_ArrayTools|Array Tools|
+Draft_AutoGroup|Auto-Group|
+Draft_BSpline|B-Spline|B, S
+Draft_BezCurve|Bézier Curve|B, Z
+Draft_BezierTools|Bézier Tools|
+Draft_Circle|Circle|C, I
+Draft_CircularArray|Circular Array|
+Draft_Clone|Clone|C, L
+Draft_CubicBezCurve|Cubic Bézier Curve|
+Draft_Dimension|Dimension|D, I
+Draft_Downgrade|Downgrade|D, N
+Draft_Draft2Sketch|Draft to Sketch|
+Draft_Edit|Edit|D, E
+Draft_Ellipse|Ellipse|E, L
+Draft_Facebinder|Facebinder|F, F
+Draft_Fillet|Fillet|F, I
+Draft_FlipDimension|Flip Dimension|
+Draft_Hatch|Hatch|H, A
+Draft_Heal|Heal|
+Draft_Join|Join|J, O
+Draft_Label|Label|D, L
+Draft_Layer|New Layer|
+Draft_LayerManager|Manage Layers|
+Draft_Line|Line|L, I
+Draft_Mirror|Mirror|M, I
+Draft_Move|Move|M, V
+Draft_Offset|Offset|O, S
+Draft_OrthoArray|Array|
+Draft_PathArray|Path Array|
+Draft_PathLinkArray|Path Link Array|
+Draft_PathTwistedArray|Twisted Path Array|
+Draft_PathTwistedLinkArray|Twisted Path Link Array|
+Draft_Point|Point|
+Draft_PointArray|Point Array|
+Draft_PointLinkArray|Point Link Array|
+Draft_PolarArray|Polar Array|
+Draft_Polygon|Polygon|P, G
+Draft_Rectangle|Rectangle|R, E
+Draft_Rotate|Rotate|R, O
+Draft_Scale|Scale|S, C
+Draft_SelectGroup|Select Group|
+Draft_SelectPlane|Working Plane|W, P
+Draft_SetStyle|Set Style|S, S
+Draft_Shape2DView|Shape 2D View|
+Draft_ShapeString|Shape From Text|
+Draft_ShowSnapBar|Show Snap Toolbar|
+Draft_Slope|Set Slope|
+Draft_Snap_Angle|Snap Angle|
+Draft_Snap_Center|Snap Center|
+Draft_Snap_Dimensions|Snap Dimensions|
+Draft_Snap_Endpoint|Snap Endpoint|
+Draft_Snap_Extension|Snap Extension|
+Draft_Snap_Grid|Snap Grid|
+Draft_Snap_Intersection|Snap Intersection|
+Draft_Snap_Lock|Snap Lock|Shift+S
+Draft_Snap_Midpoint|Snap Midpoint|
+Draft_Snap_Near|Snap Near|
+Draft_Snap_Ortho|Snap Ortho|
+Draft_Snap_Parallel|Snap Parallel|
+Draft_Snap_Perpendicular|Snap Perpendicular|
+Draft_Snap_Special|Snap Special|
+Draft_Snap_WorkingPlane|Snap Working Plane|
+Draft_Split|Split|S, P
+Draft_Stretch|Stretch|S, H
+Draft_SubelementHighlight|Highlight Subelements|H, S
+Draft_Text|Text|T, E
+Draft_ToggleConstructionMode|Toggle Construction Mode|C, M
+Draft_ToggleDisplayMode|Toggle Wireframe|Shift+Space
+Draft_ToggleGrid|Toggle Grid|G, R
+Draft_Trimex|Trimex|T, R
+Draft_Upgrade|Upgrade|U, P
+Draft_Wire|Polyline|P, L
+Draft_WireToBSpline|Convert Wire/B-Spline|
+Draft_WorkingPlaneProxy|Working Plane Proxy|
+IFC_ConvertDocument|Convert Document|
+IFC_Diff|IFC Diff|I, D
+IFC_Expand|IFC Expand|I, E
+IFC_MakeProject|Convert to IFC Project|I, P
+IFC_Save|Save IFC File|
+IFC_SaveAs|Save IFC File As…|
+IFC_UpdateIOS|IfcOpenShell Update|
+Material_Edit|Edit|
+Materials_InspectAppearance|Inspect Appearance|
+Materials_InspectMaterial|Inspect Material|
+NaviCubeDraggableCmd|Movable Navigation Cube|
+PartDesign_AdditiveHelix|Additive Helix|
+PartDesign_AdditiveLoft|Additive Loft|
+PartDesign_AdditivePipe|Additive Pipe|
+PartDesign_Body|New Body|
+PartDesign_Boolean|Boolean Operation|
+PartDesign_Chamfer|Chamfer|
+PartDesign_Clone|Clone|
+PartDesign_CompDatums|Create Datum|
+PartDesign_CompPrimitiveAdditive|Additive Primitive|
+PartDesign_CompPrimitiveSubtractive|Subtractive Primitive|
+PartDesign_CompSketches|Create Datum|
+PartDesign_CoordinateSystem|Local Coordinate System|
+PartDesign_Draft|Draft|
+PartDesign_DuplicateSelection|Duplicate &Object|
+PartDesign_Fillet|Fillet|
+PartDesign_Groove|Groove|
+PartDesign_Hole|Hole|
+PartDesign_InvoluteGear|Involute Gear|
+PartDesign_Line|Datum Line|
+PartDesign_LinearPattern|Linear Pattern|
+PartDesign_Migrate|Migrate|
+PartDesign_Mirrored|Mirror|
+PartDesign_MoveFeature|Move Object To…|
+PartDesign_MoveFeatureInTree|Move Feature After…|
+PartDesign_MoveTip|Set Tip|
+PartDesign_MultiTransform|Multi-Transform|
+PartDesign_NewSketch|New Sketch|
+PartDesign_Pad|Pad|
+PartDesign_Plane|Datum Plane|
+PartDesign_Pocket|Pocket|
+PartDesign_Point|Datum Point|
+PartDesign_PolarPattern|Polar Pattern|
+PartDesign_Revolution|Revolve|
+PartDesign_ShapeBinder|Shape Binder|
+PartDesign_Sprocket|Sprocket|
+PartDesign_SubShapeBinder|Sub-Shape Binder|
+PartDesign_SubtractiveHelix|Subtractive Helix|
+PartDesign_SubtractiveLoft|Subtractive Loft|
+PartDesign_SubtractivePipe|Subtractive Pipe|
+PartDesign_Thickness|Thickness|
+PartDesign_WizardShaft|Shaft Design Wizard|
+PartDesign_WizardShaftCallBack|Shaft design wizard...|
+Part_Boolean|Boolean Operation|
+Part_Box|Cube|
+Part_BoxSelection|Box Selection|
+Part_Builder|Shape Builder|
+Part_Chamfer|Chamfer|
+Part_CheckGeometry|Check Geometry|
+Part_ColorPerFace|Appearance per &Face|
+Part_Common|Intersection|
+Part_CompCompoundTools|Compound Tools|
+Part_CompJoinFeatures|Join Shapes|
+Part_CompOffset|Offset|
+Part_CompSplitFeatures|Split Shapes|
+Part_Compound|Compound|
+Part_Cone|Cone|
+Part_CoordinateSystem|Coordinate System|
+Part_CrossSections|Cross-Sections|
+Part_Cut|Cut|
+Part_Cylinder|Cylinder|
+Part_DatumLine|Datum Line|
+Part_DatumPlane|Datum Plane|
+Part_DatumPoint|Datum Point|
+Part_Datums|Datums|
+Part_Defeaturing|Defeaturing|
+Part_EdgeSelection|Edge Selection|
+Part_EditAttachment|Attachment|
+Part_ElementCopy|Shape Element Copy|
+Part_Export|Export CAD File|
+Part_Extrude|Extrude|
+Part_FaceSelection|Face Selection|
+Part_Fillet|Fillet|
+Part_Fuse|Union|
+Part_Import|Import CAD File|
+Part_ImportCurveNet|Import Curve Network|
+Part_Loft|Loft|
+Part_MakeFace|Face From Wires|
+Part_MakeSolid|Convert to Solid|
+Part_Mirror|Mirror|
+Part_Offset|3D Offset|
+Part_Offset2D|2D Offset|
+Part_PickCurveNet|Pick Curve Network|
+Part_PointsFromMesh|Points From Shape|
+Part_Primitives|Primitive|
+Part_ProjectionOnSurface|Project on Surface|
+Part_RefineShape|Refine Shape|
+Part_RemoveSelectionGate|No Selection Filters|
+Part_ReverseShape|Reverse Shapes|
+Part_Revolve|Revolve|
+Part_RuledSurface|Ruled Surface|
+Part_Scale|Scale|
+Part_Section|Section|
+Part_SectionCut|Persiste&nt Section Cut|
+Part_SelectFilter|Selection Filter|
+Part_ShapeFromMesh|Shape From Mesh|
+Part_ShapeInfo|Shape Info|
+Part_SimpleCopy|Simple Copy|
+Part_SimpleCylinder|Cylinder|
+Part_Sphere|Sphere|
+Part_Sweep|Sweep|
+Part_Thickness|Thickness|
+Part_Torus|Torus|
+Part_TransformedCopy|Transformed Copy|
+Part_VertexSelection|Vertex Selection|
+Sketcher_ArcOverlay|Toggle Circular Helper for Arcs|
+Sketcher_BSplineComb|Toggle B-Spline Curvature Comb|
+Sketcher_BSplineConvertToNURBS|Geometry to B-Spline|
+Sketcher_BSplineDecreaseDegree|Decrease B-Spline Degree|
+Sketcher_BSplineDecreaseKnotMultiplicity|Decrease Knot Multiplicity|
+Sketcher_BSplineDegree|Toggle B-Spline Degree|
+Sketcher_BSplineIncreaseDegree|Increase B-Spline Degree|
+Sketcher_BSplineIncreaseKnotMultiplicity|Increase Knot Multiplicity|
+Sketcher_BSplineInsertKnot|Insert Knot|
+Sketcher_BSplineKnotMultiplicity|Toggle B-spline knot multiplicity|
+Sketcher_BSplinePoleWeight|Toggle B-Spline Control Point Weight|
+Sketcher_BSplinePolygon|Toggle B-Spline Control Polygon|
+Sketcher_CarbonCopy|Carbon Copy|G, W
+Sketcher_ChangeDimensionConstraint|Edit Value|
+Sketcher_Clone|Clone|
+Sketcher_CompBSplineShowHideGeometryInformation|Toggle B-Spline Information Layer|
+Sketcher_CompConstrainRadDia|Radius/Diameter Dimension|
+Sketcher_CompConstrainTools|Constrain|
+Sketcher_CompCopy|Clone|
+Sketcher_CompCreateArc|Arc|G, A
+Sketcher_CompCreateBSpline|B-Spline|G, B, B
+Sketcher_CompCreateConic|Conic|G, C
+Sketcher_CompCreateFillets|Fillet/Chamfer|G, F, F
+Sketcher_CompCreateRectangles|Rectangle|G, R
+Sketcher_CompCreateRegularPolygon|Polygon|G, P, 3
+Sketcher_CompCurveEdition|Edit Edges|G, T
+Sketcher_CompDimensionTools|Dimension|
+Sketcher_CompExternal|External Geometry|G, X
+Sketcher_CompHorVer|Horizontal/Vertical Constraint|
+Sketcher_CompLine|Polyline|
+Sketcher_CompModifyKnotMultiplicity|Modify Knot Multiplicity|
+Sketcher_CompSlot|Slot|G, S
+Sketcher_CompToggleConstraints|Toggle Constraints|
+Sketcher_ConstrainAngle|Angle Dimension|K, A
+Sketcher_ConstrainBlock|Block Constraint|K, B
+Sketcher_ConstrainCoincident|Coincident Constraint|
+Sketcher_ConstrainCoincidentUnified|Coincident Constraint|C
+Sketcher_ConstrainDiameter|Diameter Dimension|K, O
+Sketcher_ConstrainDistance|Distance Dimension|K, D
+Sketcher_ConstrainDistanceX|Horizontal Dimension|L
+Sketcher_ConstrainDistanceY|Vertical Dimension|I
+Sketcher_ConstrainEqual|Equal Constraint|E
+Sketcher_ConstrainHorVer|Horizontal/Vertical Constraint|A
+Sketcher_ConstrainHorizontal|Horizontal Constraint|H
+Sketcher_ConstrainLock|Lock Position|K, L
+Sketcher_ConstrainParallel|Parallel Constraint|P
+Sketcher_ConstrainPerpendicular|Perpendicular Constraint|N
+Sketcher_ConstrainPointOnObject|Point-On-Object Constraint|
+Sketcher_ConstrainRadiam|Radius/Diameter Dimension|K, S
+Sketcher_ConstrainRadius|Radius Dimension|K, R
+Sketcher_ConstrainSnellsLaw|Refraction Constraint|K, W
+Sketcher_ConstrainSymmetric|Symmetric Constraint|S
+Sketcher_ConstrainTangent|Tangent/Collinear Constraint|T
+Sketcher_ConstrainVertical|Vertical Constraint|V
+Sketcher_Copy|Copy|
+Sketcher_CopyClipboard|C&opy Elements|Ctrl+C
+Sketcher_Create3PointArc|Arc From 3 Points|G, 3, A
+Sketcher_Create3PointCircle|Circle From 3 Points|G, 3, C
+Sketcher_CreateArc|Arc From Center|G, A
+Sketcher_CreateArcOfEllipse|Elliptical Arc|G, E, A
+Sketcher_CreateArcOfHyperbola|Hyperbolic Arc|G, H
+Sketcher_CreateArcOfParabola|Parabolic Arc|G, J
+Sketcher_CreateArcSlot|Arc Slot|G, S, 2
+Sketcher_CreateBSpline|B-Spline|G, B, B
+Sketcher_CreateBSplineByInterpolation|B-Spline From Knots|G, B, I
+Sketcher_CreateChamfer|Chamfer|G, F, C
+Sketcher_CreateCircle|Circle From Center|G, C
+Sketcher_CreateEllipseBy3Points|Ellipse From 3 Points|G, 3, E
+Sketcher_CreateEllipseByCenter|Ellipse From Center|G, E, E
+Sketcher_CreateFillet|Fillet|G, F, F
+Sketcher_CreateHeptagon|Heptagon|G, P, 7
+Sketcher_CreateHexagon|Hexagon|G, P, 6
+Sketcher_CreateLine|Line|G, L
+Sketcher_CreateOblong|Rounded Rectangle|G, O
+Sketcher_CreateOctagon|Octagon|G, P, 8
+Sketcher_CreatePentagon|Pentagon|G, P, 5
+Sketcher_CreatePeriodicBSpline|Periodic B-Spline|G, B, P
+Sketcher_CreatePeriodicBSplineByInterpolation|Periodic B-Spline From Knots|G, B, O
+Sketcher_CreatePoint|Point|G, Y
+Sketcher_CreatePolyline|Polyline|G, M
+Sketcher_CreateRectangle|Rectangle|G, R
+Sketcher_CreateRectangle_Center|Centered Rectangle|G, V
+Sketcher_CreateRegularPolygon|Polygon|G, P, R
+Sketcher_CreateSlot|Slot|G, S
+Sketcher_CreateSquare|Square|G, P, 4
+Sketcher_CreateTriangle|Triangle|G, P, 3
+Sketcher_Cut|C&ut Elements|Ctrl+X
+Sketcher_DeleteAllConstraints|Delete All Constraints|
+Sketcher_DeleteAllGeometry|Delete All Geometry|
+Sketcher_Dimension|Dimension|D
+Sketcher_EditSketch|Edit Sketch|
+Sketcher_Extend|Extend Edge|G, Q
+Sketcher_Grid|Toggle Grid|
+Sketcher_Intersection|External Intersection|G, I
+Sketcher_JoinCurves|Join Curves|
+Sketcher_LeaveSketch|Leave Sketch|
+Sketcher_MapSketch|Attach Sketch|
+Sketcher_MergeSketches|Merge Sketches|
+Sketcher_MirrorSketch|Mirror Sketch|
+Sketcher_Move|Move|
+Sketcher_NewSketch|New Sketch|
+Sketcher_Offset|Offset|Z, T
+Sketcher_Paste|P&aste Elements|Ctrl+V
+Sketcher_ProfilesHexagon1|Creates a hexagonal profile|
+Sketcher_Projection|External Projection|G, X
+Sketcher_RectangularArray|Rectangular Array|
+Sketcher_RemoveAxesAlignment|Remove Axes Alignment|Z, R
+Sketcher_RenderingOrder|Rendering Order|
+Sketcher_ReorientSketch|Reorient Sketch|
+Sketcher_RestoreInternalAlignmentGeometry|Toggle Internal Geometry|Z, I
+Sketcher_Rotate|Rotate / Polar Transform|Z, P
+Sketcher_Scale|Scale|Z, P, S
+Sketcher_SelectConflictingConstraints|Select Conflicting Constraints|Z, P, C
+Sketcher_SelectConstraints|Select Associated Constraints|Z, K
+Sketcher_SelectElementsAssociatedWithConstraints|Select Associated Geometry|Z, E
+Sketcher_SelectElementsWithDoFs|Select Under-Constrained Elements|Z, F
+Sketcher_SelectHorizontalAxis|Select Horizontal Axis|Z, H
+Sketcher_SelectMalformedConstraints|Select Malformed Constraints|
+Sketcher_SelectOrigin|Select Origin|Z, O
+Sketcher_SelectPartiallyRedundantConstraints|Select Partially Redundant Constraints|
+Sketcher_SelectRedundantConstraints|Select Redundant Constraints|Z, P, R
+Sketcher_SelectVerticalAxis|Select Vertical Axis|Z, V
+Sketcher_Snap|Toggle Snap|
+Sketcher_Split|Split Edge|G, Z
+Sketcher_StopOperation|Stop Operation|
+Sketcher_SwitchVirtualSpace|Switch Virtual Space|Z, Z
+Sketcher_Symmetry|Mirror|Z, S
+Sketcher_ToggleActiveConstraint|Toggle Constraints|K, Z
+Sketcher_ToggleConstruction|Toggle Construction Geometry|G, N
+Sketcher_ToggleDrivingConstraint|Toggle Driving/Reference Constraints|K, X
+Sketcher_Translate|Move / Array Transform|W
+Sketcher_Trimming|Trim Edge|G, T
+Sketcher_ValidateSketch|Validate Sketch|
+Sketcher_ViewSection|Toggle Section View|Q, S
+Sketcher_ViewSketch|Align View to Sketch|Q, P
+Start_Start|&Start Page|
+Std_About|&About %1|
+Std_AboutQt|About &Qt|
+Std_ActivateNextWindow|&Next|Ctrl+}
+Std_ActivatePrevWindow|&Previous|Ctrl+Shift+}
+Std_AddonMgr|&Addon Manager|
+Std_AlignToSelection|&Align to Selection|
+Std_Alignment|Ali&gn To…|
+Std_AxisCross|Toggle A&xis Cross|A, C
+Std_BoxElementSelection|Bo&x Element Selection|Shift+E
+Std_BoxSelection|&Box Selection|Shift+B
+Std_CascadeWindows|&Cascade|
+Std_ClarifySelection|Clarify Selection|G, G
+Std_CloseActiveWindow|&Close|Ctrl+W
+Std_CloseAllWindows|Close A&ll|
+Std_CommandLine|Command &Line|
+Std_Copy|&Copy|Ctrl+C
+Std_Cut|Cu&t|Ctrl+X
+Std_Delete|&Delete|Backspace
+Std_DemoMode|View &Turntable|
+Std_DependencyGraph|Dependency Gra&ph|
+Std_DevHandbook|Developers Handbook|
+Std_DlgCustomize|Cu&stomize…|
+Std_DlgMacroExecute|Ma&cros|
+Std_DlgMacroExecuteDirect|&Execute Macro|Ctrl+F6
+Std_DlgMacroRecord|Record &Macro|
+Std_DlgParameter|E&dit Parameters|
+Std_DlgPreferences|Prefere&nces|Ctrl+,
+Std_DockOverlay|Overlay Docked Panel|
+Std_DockOverlayAll|Toggle Overl&ay for All Panels|
+Std_DockOverlayMouseTransparent|Bypass &Mouse Events in Overlay Panels|T, T
+Std_DockOverlayToggle|Toggle &Overlay|
+Std_DockOverlayToggleBottom|Toggle &Bottom|Ctrl+Down
+Std_DockOverlayToggleLeft|Toggle &Left|Ctrl+Left
+Std_DockOverlayToggleRight|Toggle &Right|Ctrl+Right
+Std_DockOverlayToggleTop|Toggle &Top|Ctrl+Up
+Std_DockOverlayToggleTransparent|Toggle Tran&sparent Mode|
+Std_DockOverlayTransparentAll|Toggle Tra&nsparent Panels|
+Std_DockViewMenu|&Panels|
+Std_DrawStyle|&Draw Style|
+Std_DuplicateSelection|Duplicate Selecti&on|
+Std_Edit|Toggle &Edit Mode|
+Std_Export|&Export…|Ctrl+E
+Std_ExportDependencyGraph|Export Dependency &Graph|
+Std_Expressions|Expression Actions|
+Std_FreeCADDonation|Donate to FreeCA&D|
+Std_FreeCADForum|FreeCAD &Forum|
+Std_FreeCADUserHub|&User Documentation|
+Std_FreeCADWebsite|FreeCAD W&ebsite|
+Std_FreezeViews|F&reeze Display|
+Std_Group|New Group|
+Std_HideObjects|Hide All &Objects|
+Std_HideSelection|&Hide Selection|
+Std_Import|&Import…|Ctrl+Shift+I
+Std_LinkActions|Link Actions|
+Std_LinkImport|Import Links|
+Std_LinkImportAll|Import All Links|
+Std_LinkMake|Make Link|
+Std_LinkMakeGroup|Link Group|
+Std_LinkMakeRelative|Make Sub-Link|
+Std_LinkReplace|Replace With Link|
+Std_LinkSelectActions|&Link Navigation|
+Std_LinkSelectAllLinks|Select &All Links|
+Std_LinkSelectLinked|&Go to Linked Object|S, G
+Std_LinkSelectLinkedFinal|Go to &Deepest Linked Object|S, D
+Std_LinkUnlink|Unlink|
+Std_MDITest1|Remove MDI 1|
+Std_MDITest2|Remove MDI 2|
+Std_MDITest3|Remove MDI 3|
+Std_MacroAttachDebugger|&Attach to Remote Debugger|
+Std_MacroStartDebug|&Debug Macro|F6
+Std_MacroStepInto|Step &Into|F11
+Std_MacroStepOver|Step &Over|F10
+Std_MacroStopDebug|&Stop Debugging|Shift+F6
+Std_MainFullscreen|Fullscreen|Alt+F11
+Std_Measure|&Measure|
+Std_MergeProjects|&Merge Document|
+Std_New|&New Document|Ctrl+N
+Std_OnlineHelp|&Help|Ctrl+?
+Std_OnlineHelpWebsite|Help Website|
+Std_Open|&Open…|Ctrl+O
+Std_OpenMacrosFolder|Open Macro Folder|
+Std_OrthographicCamera|Orthographic View|V, O
+Std_Part|New Part|
+Std_Paste|&Paste|Ctrl+V
+Std_PerspectiveCamera|Perspective View|V, P
+Std_Placement|P&lacement|
+Std_Print|&Print|Ctrl+P
+Std_PrintPdf|Export P&DF|
+Std_PrintPreview|Print Previe&w|
+Std_ProjectInfo|Doc&ument Information|
+Std_ProjectUtil|Do&cument Utility|
+Std_Properties|Propert&ies|Alt+Return
+Std_PythonHelp|Python &Modules Documentation|
+Std_Quit|E&xit|Ctrl+Q
+Std_RandomColor|Random &Color|
+Std_RecallWorkingView|R&ecall Working View|End
+Std_RecentFiles|Open &Recent|
+Std_RecentMacros|&Recent Macros|
+Std_Recompute|&Recompute|
+Std_Redo|&Redo|Ctrl+Shift+Z
+Std_Refresh|Recompute|Ctrl+R
+Std_ReloadStyleSheet|&Reload Stylesheet|
+Std_ReportBug|Report an &Issue|
+Std_RestartInSafeMode|Restart in Safe Mode|
+Std_Revert|Rever&t|
+Std_Save|&Save|Ctrl+S
+Std_SaveAll|Sa&ve All|
+Std_SaveAs|Save &As…|Ctrl+Shift+S
+Std_SaveCopy|Save Cop&y|
+Std_SceneInspector|Scene I&nspector|
+Std_SelBack|Selection &Back|S, B
+Std_SelBoundingBox|&Bounding Box|
+Std_SelForward|Selection &Forward|S, F
+Std_SelectAll|Select &All|Ctrl+A
+Std_SelectVisibleObjects|&Select Visible Objects|
+Std_SendToPythonConsole|&Send to Python Console|Ctrl+Shift+P
+Std_SetAppearance|&Appearance|Ctrl+D
+Std_SetMaterial|&Material|
+Std_ShowObjects|Show &All Objects|
+Std_ShowSelection|Sho&w Selection|
+Std_StoreWorkingView|St&ore Working View|Shift+End
+Std_Test1|Test1|
+Std_Test2|Test2|
+Std_Test3|Test3|
+Std_Test4|Test4|
+Std_Test5|Test5|
+Std_Test6|Test6|
+Std_TestCmdFuncs|Test Functions|
+Std_TestConsoleOutput|Test Console Output|
+Std_TestProgress1|Breakable Bar|
+Std_TestProgress2|Unbreakable Bar|
+Std_TestProgress3|Nested Progress Bar|
+Std_TestProgress4|Mixed Nested Bar|
+Std_TestProgress5|From Thread|
+Std_TestQM|Test Translation Files|
+Std_TestReloadQM|Reload Translation Files|
+Std_TextDocument|Te&xt Document|
+Std_TextureMapping|Text&ure Mapping|
+Std_TileWindows|&Tile|
+Std_ToggleBreakpoint|Toggle &Breakpoint|F9
+Std_ToggleClipPlane|Clippin&g View|
+Std_ToggleFreeze|Toggle Freeze|
+Std_ToggleNavigation|Toggle Navigation/&Edit Mode|Esc
+Std_ToggleObjects|To&ggle All Objects|
+Std_ToggleSelectability|Toggle Se&lectability|
+Std_ToggleSkipRecompute|Skip Recomputes|
+Std_ToggleToolBarLock|Lock Toolbars|
+Std_ToggleTransparency|Toggle Transparenc&y|V, T
+Std_ToggleVisibility|Toggle &Visibility|Space
+Std_ToolBarMenu|&Toolbars|
+Std_Transform|Transform|
+Std_TransformManip|Trans&form|
+Std_TreeCollapse|Collapse Selected Items|
+Std_TreeCollapseDocument|Collapse/E&xpand|
+Std_TreeDrag|Initiate &Dragging|T, D
+Std_TreeExpand|Expand Selected Items|
+Std_TreeMultiDocument|&Multi Document|
+Std_TreePreSelection|&4 Preselection|T, 4
+Std_TreeRecordSelection|&5 Record Selection|T, 5
+Std_TreeSelectAllInstances|Select All Instances|
+Std_TreeSelection|&Go to Selection|T, G
+Std_TreeSingleDocument|&Single Document|
+Std_TreeSyncPlacement|&3 Sync Placement|T, 3
+Std_TreeSyncSelection|&2 Sync Selection|T, 2
+Std_TreeSyncView|&1 Sync View|T, 1
+Std_TreeViewActions|Tree View Actions|
+Std_Undo|&Undo|Ctrl+Z
+Std_UnitsCalculator|&Units Converter|
+Std_UserEditMode|Edit &Mode|
+Std_UserInterface|Dock Views|
+Std_VarSet|Variable Set|
+Std_ViewBottom|&5 Bottom|5
+Std_ViewBoxZoom|&Box Zoom|Ctrl+B
+Std_ViewCreate|New 3D View|
+Std_ViewDimetric|&Dimetric|
+Std_ViewDock|&Docked|V, D
+Std_ViewDockUndockFullscreen|D&ocument Window|
+Std_ViewExample1|Inventor Example #1|
+Std_ViewExample2|Inventor Example #2|
+Std_ViewExample3|Inventor Example #3|
+Std_ViewFitAll|&Fit All|V, F
+Std_ViewFitSelection|Fit &Selection|V, S
+Std_ViewFront|&1 Front|1
+Std_ViewFullscreen|&Fullscreen|F11
+Std_ViewGroup|Standard &Views|
+Std_ViewHome|&Home|Home
+Std_ViewIsometric|&Isometric|0
+Std_ViewIvIssueCamPos|Issue Camera &Position|
+Std_ViewIvStereoInterleavedColumns|Stereo Interleaved &Columns|
+Std_ViewIvStereoInterleavedRows|Stereo Interleaved &Rows|
+Std_ViewIvStereoOff|Stereo &Off|
+Std_ViewIvStereoQuadBuff|Stereo &Quad Buffer|
+Std_ViewIvStereoRedGreen|Stereo Re&d/Cyan|
+Std_ViewLeft|&6 Left|6
+Std_ViewLoadImage|&Load Image…|
+Std_ViewRear|&4 Rear|4
+Std_ViewRestoreCamera|Restore Saved Camera|
+Std_ViewRight|&3 Right|3
+Std_ViewRotateLeft|Rotate &Left|Shift+Left
+Std_ViewRotateRight|Rotates &Right|Shift+Right
+Std_ViewSaveCamera|Save Current Camera|
+Std_ViewScreenShot|Save &Image…|
+Std_ViewStatusBar|Status Bar|
+Std_ViewTop|&2 Top|2
+Std_ViewTrimetric|&Trimetric|
+Std_ViewUndock|&Undocked|V, U
+Std_ViewVR|FreeCAD VR|
+Std_ViewZoomIn|Zoom &In|Ctrl++
+Std_ViewZoomOut|Zoom &Out|Ctrl+-
+Std_WhatsThis|&What's This?|Shift+F1
+Std_Windows|Choose Open &Window|
+Std_WindowsMenu|Activate Window|
+Std_Workbench|&Workbench|

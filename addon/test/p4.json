@@ -1,0 +1,1282 @@
+{
+ "ov_children": [
+  [
+   "QStackedWidget",
+   "qt_tabwidget_stackedwidget"
+  ],
+  [
+   "QWidget",
+   ""
+  ],
+  [
+   "QTabBar",
+   "qt_tabwidget_tabbar"
+  ],
+  [
+   "QToolButton",
+   "ScrollLeftButton"
+  ],
+  [
+   "QToolButton",
+   "ScrollRightButton"
+  ],
+  [
+   "Gui::OverlaySplitter",
+   ""
+  ],
+  [
+   "QDockWidget",
+   "Tasks"
+  ],
+  [
+   "QDockWidgetTitleButton",
+   "qt_dockwidget_floatbutton"
+  ],
+  [
+   "QDockWidgetTitleButton",
+   "qt_dockwidget_closebutton"
+  ],
+  [
+   "Gui::TaskView::TaskView",
+   "Tasks"
+  ],
+  [
+   "QScrollArea",
+   ""
+  ],
+  [
+   "QWidget",
+   "qt_scrollarea_viewport"
+  ],
+  [
+   "Gui::TaskView::TaskPanel",
+   ""
+  ],
+  [
+   "Gui::TaskView::TaskBox",
+   ""
+  ],
+  [
+   "QSint::TaskHeader",
+   ""
+  ],
+  [
+   "QSint::ActionLabel",
+   ""
+  ],
+  [
+   "QLabel",
+   ""
+  ],
+  [
+   "QFrame",
+   ""
+  ],
+  [
+   "QFrame",
+   ""
+  ],
+  [
+   "QSint::ActionLabel",
+   ""
+  ],
+  [
+   "QSint::ActionLabel",
+   ""
+  ],
+  [
+   "QSint::ActionLabel",
+   ""
+  ],
+  [
+   "QSint::ActionLabel",
+   ""
+  ],
+  [
+   "QSint::ActionLabel",
+   ""
+  ],
+  [
+   "QSint::ActionLabel",
+   ""
+  ],
+  [
+   "QSint::ActionLabel",
+   ""
+  ],
+  [
+   "QSint::ActionLabel",
+   ""
+  ],
+  [
+   "QSint::ActionLabel",
+   ""
+  ],
+  [
+   "QSint::ActionLabel",
+   ""
+  ],
+  [
+   "QSint::ActionLabel",
+   ""
+  ],
+  [
+   "QSint::ActionLabel",
+   ""
+  ],
+  [
+   "QSint::ActionLabel",
+   ""
+  ],
+  [
+   "QSint::ActionLabel",
+   ""
+  ],
+  [
+   "QSint::ActionLabel",
+   ""
+  ],
+  [
+   "QSint::ActionLabel",
+   ""
+  ],
+  [
+   "QSint::ActionLabel",
+   ""
+  ],
+  [
+   "QSint::ActionLabel",
+   ""
+  ],
+  [
+   "QSint::ActionLabel",
+   ""
+  ],
+  [
+   "QSint::ActionLabel",
+   ""
+  ],
+  [
+   "QSint::ActionLabel",
+   ""
+  ]
+ ],
+ "menus": [],
+ "tb": [
+  [
+   "ScrollLeftButton",
+   "",
+   []
+  ],
+  [
+   "ScrollRightButton",
+   "",
+   []
+  ],
+  [
+   "",
+   "",
+   []
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Sketch</b> (S, K)</p><p style='white-space:pre; margin:0;'>Creates a new sketch in the current working plane</p><p style='white-space:pre; margin-top:0.5em;'><i>BIM_Sketch</i></p>",
+   [
+    [
+     "Sketch",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Line</b> (L, I)</p><p style='white-space:pre; margin:0;'>Creates a 2-point line</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_Line</i></p>",
+   [
+    [
+     "Line",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Polyline</b> (P, L)</p><p style='white-space:pre; margin:0;'>Creates a polyline</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_Wire</i></p>",
+   [
+    [
+     "Polyline",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Circle</b> (C, I)</p><p style='white-space:pre; margin:0;'>Creates a circle (full circular arc)</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_Circle</i></p>",
+   [
+    [
+     "Circle",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Arc</b> (A, R)</p><p style='white-space:pre; margin:0;'>Creates a circular arc from a center point and a radius</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_Arc</i></p>",
+   [
+    [
+     "Arc",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Arc From 3 Points</b> (A, T)</p><p style='white-space:pre; margin:0;'>Creates a circular arc from 3 points</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_Arc_3Points</i></p>",
+   [
+    [
+     "Arc From 3 Points",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Fillet</b> (F, I)</p><p style='white-space:pre; margin:0;'>Creates a fillet between 2 selected edges</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_Fillet</i></p>",
+   [
+    [
+     "Fillet",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Ellipse</b> (E, L)</p><p style='white-space:pre; margin:0;'>Creates an ellipse</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_Ellipse</i></p>",
+   [
+    [
+     "Ellipse",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Polygon</b> (P, G)</p><p style='white-space:pre; margin:0;'>Creates a regular polygon (triangle, square, pentagon\u2026)</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_Polygon</i></p>",
+   [
+    [
+     "Polygon",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Rectangle</b> (R, E)</p><p style='white-space:pre; margin:0;'>Creates a 2-point rectangle</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_Rectangle</i></p>",
+   [
+    [
+     "Rectangle",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>B-Spline</b> (B, S)</p><p style='white-space:pre; margin:0;'>Creates a multiple-point B-spline</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_BSpline</i></p>",
+   [
+    [
+     "B-Spline",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>B\u00e9zier Curve</b> (B, Z)</p><p style='white-space:pre; margin:0;'>Creates an n-degree B\u00e9zier curve. The more points, the higher the</p>degree.<p style='white-space:pre; margin-top:0.5em;'><i>Draft_BezCurve</i></p>",
+   [
+    [
+     "B\u00e9zier Curve",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Cubic B\u00e9zier Curve</b></p><p style='white-space:pre; margin:0;'>Creates a B\u00e9zier curve made of 2nd degree (quadratic) and 3rd degree (cubic) segments. Clicking and dragging allows to define segments.\nControl points and properties of each knot can be edited after creation.</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_CubicBezCurve</i></p>",
+   [
+    [
+     "Cubic B\u00e9zier Curve",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Point</b></p><p style='white-space:pre; margin:0;'>Creates a point</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_Point</i></p>",
+   [
+    [
+     "Point",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Text</b> (T, E)</p><p style='white-space:pre; margin:0;'>Create a text in the current 3D view or TechDraw page</p><p style='white-space:pre; margin-top:0.5em;'><i>BIM_Text</i></p>",
+   [
+    [
+     "Text",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Shape From Text</b></p><p style='white-space:pre; margin:0;'>Creates a shape from a text string and a specified font</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_ShapeString</i></p>",
+   [
+    [
+     "Shape From Text",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Aligned Dimension</b> (D, I)</p><p style='white-space:pre; margin:0;'>Creates an aligned dimension</p><p style='white-space:pre; margin-top:0.5em;'><i>BIM_DimensionAligned</i></p>",
+   [
+    [
+     "Aligned Dimension",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Horizontal Dimension</b> (D, H)</p><p style='white-space:pre; margin:0;'>Creates an horizontal dimension</p><p style='white-space:pre; margin-top:0.5em;'><i>BIM_DimensionHorizontal</i></p>",
+   [
+    [
+     "Horizontal Dimension",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Vertical Dimension</b> (D, V)</p><p style='white-space:pre; margin:0;'>Creates a vertical dimension</p><p style='white-space:pre; margin-top:0.5em;'><i>BIM_DimensionVertical</i></p>",
+   [
+    [
+     "Vertical Dimension",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Leader</b> (L, E)</p><p style='white-space:pre; margin:0;'>Creates a polyline with an arrow at its endpoint</p><p style='white-space:pre; margin-top:0.5em;'><i>BIM_Leader</i></p>",
+   [
+    [
+     "Leader",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Label</b> (D, L)</p><p style='white-space:pre; margin:0;'>Creates a label, optionally attached to a selected object or subelement</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_Label</i></p>",
+   [
+    [
+     "Label",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Hatch</b> (H, A)</p><p style='white-space:pre; margin:0;'>Creates hatches on the faces of a selected object</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_Hatch</i></p>",
+   [
+    [
+     "Hatch",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Axis</b> (A, X)</p><p style='white-space:pre; margin:0;'>Creates a set of axes</p><p style='white-space:pre; margin-top:0.5em;'><i>Arch_Axis</i></p>",
+   [
+    [
+     "Axis",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Axis System</b> (X, S)</p><p style='white-space:pre; margin:0;'>Creates an axis system from a set of axes</p><p style='white-space:pre; margin-top:0.5em;'><i>Arch_AxisSystem</i></p>",
+   [
+    [
+     "Axis System",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Grid</b> (A, X)</p><p style='white-space:pre; margin:0;'>Creates a customizable grid object</p><p style='white-space:pre; margin-top:0.5em;'><i>Arch_Grid</i></p>",
+   [
+    [
+     "Grid",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Section Plane</b> (S, E)</p><p style='white-space:pre; margin:0;'>Creates a section plane object, including the selected objects</p><p style='white-space:pre; margin-top:0.5em;'><i>Arch_SectionPlane</i></p>",
+   [
+    [
+     "Section Plane",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>2D Drawing</b> (V, D)</p><p style='white-space:pre; margin:0;'>Creates a drawing container to contain elements of a 2D view</p><p style='white-space:pre; margin-top:0.5em;'><i>BIM_DrawingView</i></p>",
+   [
+    [
+     "2D Drawing",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Section View</b> (V, V)</p><p style='white-space:pre; margin:0;'>Creates a 2D projection of the selected objects on the XY-plane.\nThe initial projection direction is the opposite of the current active view direction.</p><p style='white-space:pre; margin-top:0.5em;'><i>BIM_Shape2DView</i></p>",
+   [
+    [
+     "Section View",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Section Cut</b> (V, C)</p><p style='white-space:pre; margin:0;'>Creates a 2D projection of the selected objects on the XY-plane.\nThe initial projection direction is the opposite of the current active view direction.</p><p style='white-space:pre; margin-top:0.5em;'><i>BIM_Shape2DCut</i></p>",
+   [
+    [
+     "Section Cut",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>New Page</b> (T, P)</p><p style='white-space:pre; margin:0;'>Creates a new TechDraw page from a template</p><p style='white-space:pre; margin-top:0.5em;'><i>BIM_TDPage</i></p>",
+   [
+    [
+     "New Page",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>New View</b> (V, I)</p><p style='white-space:pre; margin:0;'>Inserts a drawing view on a page.\nTo choose where to insert the view when multiple pages are available,\nselect both the view and the page before executing the command.</p><p style='white-space:pre; margin-top:0.5em;'><i>BIM_TDView</i></p>",
+   [
+    [
+     "New View",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "",
+   []
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Site</b> (S, I)</p><p style='white-space:pre; margin:0;'>Creates a site including selected objects</p><p style='white-space:pre; margin-top:0.5em;'><i>Arch_Site</i></p>",
+   [
+    [
+     "Site",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Building</b> (B, U)</p><p style='white-space:pre; margin:0;'>Creates a building object</p><p style='white-space:pre; margin-top:0.5em;'><i>Arch_Building</i></p>",
+   [
+    [
+     "Building",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Level</b> (L, V)</p><p style='white-space:pre; margin:0;'>Creates a building part object that represents a level</p><p style='white-space:pre; margin-top:0.5em;'><i>Arch_Level</i></p>",
+   [
+    [
+     "Level",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Space</b> (S, A)</p><p style='white-space:pre; margin:0;'>Creates a space object from selected boundary objects</p><p style='white-space:pre; margin-top:0.5em;'><i>Arch_Space</i></p>",
+   [
+    [
+     "Space",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Wall</b> (W, A)</p><p style='white-space:pre; margin:0;'>Creates a wall object from scratch or from a selected object (wire, face</p>or solid)<p style='white-space:pre; margin-top:0.5em;'><i>Arch_Wall</i></p>",
+   [
+    [
+     "Wall",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Curtain Wall</b> (C, W)</p><p style='white-space:pre; margin:0;'>Creates a curtain wall object from selected line or from scratch</p><p style='white-space:pre; margin-top:0.5em;'><i>Arch_CurtainWall</i></p>",
+   [
+    [
+     "Curtain Wall",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Column</b> (C, O)</p><p style='white-space:pre; margin:0;'>Creates a column at a specified location</p><p style='white-space:pre; margin-top:0.5em;'><i>BIM_Column</i></p>",
+   [
+    [
+     "Column",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Beam</b> (B, M)</p><p style='white-space:pre; margin:0;'>Creates a beam between two points</p><p style='white-space:pre; margin-top:0.5em;'><i>BIM_Beam</i></p>",
+   [
+    [
+     "Beam",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Slab</b> (S, B)</p><p style='white-space:pre; margin:0;'>Creates a slab from a planar shape</p><p style='white-space:pre; margin-top:0.5em;'><i>BIM_Slab</i></p>",
+   [
+    [
+     "Slab",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Door</b> (D, O)</p><p style='white-space:pre; margin:0;'>Places a door at a given location</p><p style='white-space:pre; margin-top:0.5em;'><i>BIM_Door</i></p>",
+   [
+    [
+     "Door",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Window</b> (W, N)</p><p style='white-space:pre; margin:0;'>Creates a window object from a selected object (wire, rectangle or</p>sketch)<p style='white-space:pre; margin-top:0.5em;'><i>Arch_Window</i></p>",
+   [
+    [
+     "Window",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Pipe</b> (P, I)</p><p style='white-space:pre; margin:0;'>Creates a pipe object from a given wire or line</p><p style='white-space:pre; margin-top:0.5em;'><i>Arch_Pipe</i></p>",
+   [
+    [
+     "Pipe",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Connector</b> (P, C)</p><p style='white-space:pre; margin:0;'>Creates a connector between 2 or 3 selected pipes</p><p style='white-space:pre; margin-top:0.5em;'><i>Arch_PipeConnector</i></p>",
+   [
+    [
+     "Connector",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Stairs</b> (S, R)</p><p style='white-space:pre; margin:0;'>Creates a flight of stairs</p><p style='white-space:pre; margin-top:0.5em;'><i>Arch_Stairs</i></p>",
+   [
+    [
+     "Stairs",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Roof</b> (R, F)</p><p style='white-space:pre; margin:0;'>Creates a roof object from the selected wire.</p><p style='white-space:pre; margin-top:0.5em;'><i>Arch_Roof</i></p>",
+   [
+    [
+     "Roof",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Panel</b> (P, A)</p><p style='white-space:pre; margin:0;'>Creates a panel object from scratch or from a selected object (sketch,</p>wire, face or solid)<p style='white-space:pre; margin-top:0.5em;'><i>Arch_Panel</i></p>",
+   [
+    [
+     "Panel",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Frame</b> (F, R)</p><p style='white-space:pre; margin:0;'>Creates a frame object from a planar 2D object (the extrusion path(s))</p>and a profile. Make sure objects are selected in that order.<p style='white-space:pre; margin-top:0.5em;'><i>Arch_Frame</i></p>",
+   [
+    [
+     "Frame",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Fence</b></p><p style='white-space:pre; margin:0;'>Creates a fence object from a selected section, post and path</p><p style='white-space:pre; margin-top:0.5em;'><i>Arch_Fence</i></p>",
+   [
+    [
+     "Fence",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Truss</b> (T, U)</p><p style='white-space:pre; margin:0;'>Creates a truss object from the selected line or from scratch</p><p style='white-space:pre; margin-top:0.5em;'><i>Arch_Truss</i></p>",
+   [
+    [
+     "Truss",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Equipment</b> (E, Q)</p><p style='white-space:pre; margin:0;'>Creates an equipment from a selected object (Part or Mesh)</p><p style='white-space:pre; margin-top:0.5em;'><i>Arch_Equipment</i></p>",
+   [
+    [
+     "Equipment",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Custom Rebar</b> (R, B)</p><p style='white-space:pre; margin:0;'>Creates a reinforcement bar from the selected face of solid object</p>and/or a sketch<p style='white-space:pre; margin-top:0.5em;'><i>Arch_Rebar</i></p>",
+   [
+    [
+     "Custom Rebar",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Profile</b> (P, F)</p><p style='white-space:pre; margin:0;'>Creates a profile</p><p style='white-space:pre; margin-top:0.5em;'><i>Arch_Profile</i></p>",
+   [
+    [
+     "Profile",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Box</b></p><p style='white-space:pre; margin:0;'>Graphically creates a generic box in the current document</p><p style='white-space:pre; margin-top:0.5em;'><i>BIM_Box</i></p>",
+   [
+    [
+     "Box",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Shape Builder</b></p><p style='white-space:pre; margin:0;'>Advanced utility to create shapes</p><p style='white-space:pre; margin-top:0.5em;'><i>BIM_Builder</i></p>",
+   [
+    [
+     "Shape Builder",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Facebinder</b> (F, F)</p><p style='white-space:pre; margin:0;'>Creates a facebinder from the selected faces</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_Facebinder</i></p>",
+   [
+    [
+     "Facebinder",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Objects Library</b></p><p style='white-space:pre; margin:0;'>Opens the objects library</p><p style='white-space:pre; margin-top:0.5em;'><i>BIM_Library</i></p>",
+   [
+    [
+     "Objects Library",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Component</b> (C, M)</p><p style='white-space:pre; margin:0;'>Creates an undefined architectural component</p><p style='white-space:pre; margin-top:0.5em;'><i>Arch_Component</i></p>",
+   [
+    [
+     "Component",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>External Reference</b> (E, X)</p><p style='white-space:pre; margin:0;'>Creates an external reference object</p><p style='white-space:pre; margin-top:0.5em;'><i>Arch_Reference</i></p>",
+   [
+    [
+     "External Reference",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "",
+   []
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Move</b> (M, V)</p><p style='white-space:pre; margin:0;'>Moves the selected objects.\nIf the &quot;Copy&quot; option is active, it creates displaced copies.</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_Move</i></p>",
+   [
+    [
+     "Move",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Copy</b> (C, P)</p><p style='white-space:pre; margin:0;'>Copies selected objects to another location</p><p style='white-space:pre; margin-top:0.5em;'><i>BIM_Copy</i></p>",
+   [
+    [
+     "Copy",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Rotate</b> (R, O)</p><p style='white-space:pre; margin:0;'>Rotates the selected objects.\nIf the &quot;Copy&quot; option is active, it will create rotated copies.</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_Rotate</i></p>",
+   [
+    [
+     "Rotate",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Clone</b> (C, L)</p><p style='white-space:pre; margin:0;'>Clones selected objects to another location</p><p style='white-space:pre; margin-top:0.5em;'><i>BIM_Clone</i></p>",
+   [
+    [
+     "Clone",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Create Simple Copy</b></p><p style='white-space:pre; margin:0;'>Creates a simple non-parametric copy</p><p style='white-space:pre; margin-top:0.5em;'><i>BIM_SimpleCopy</i></p>",
+   [
+    [
+     "Create Simple Copy",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Create Compound</b></p><p style='white-space:pre; margin:0;'>Create a compound of several shapes</p><p style='white-space:pre; margin-top:0.5em;'><i>BIM_Compound</i></p>",
+   [
+    [
+     "Create Compound",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Offset</b> (O, S)</p><p style='white-space:pre; margin:0;'>Offsets the selected object.\nIt can also create an offset copy of the original object.</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_Offset</i></p>",
+   [
+    [
+     "Offset",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>2D Offset</b></p><p style='white-space:pre; margin:0;'>Utility to offset planar shapes</p><p style='white-space:pre; margin-top:0.5em;'><i>BIM_Offset2D</i></p>",
+   [
+    [
+     "2D Offset",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Trimex</b> (T, R)</p><p style='white-space:pre; margin:0;'>Trims or extends the selected object, or extrudes single faces</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_Trimex</i></p>",
+   [
+    [
+     "Trimex",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Join</b> (J, O)</p><p style='white-space:pre; margin:0;'>Joins the selected lines or polylines into a single object.\nThe lines must share a common point at the start or at the end.</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_Join</i></p>",
+   [
+    [
+     "Join",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Split</b> (S, P)</p><p style='white-space:pre; margin:0;'>Splits the selected line or polyline at a specified point</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_Split</i></p>",
+   [
+    [
+     "Split",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Scale</b> (S, C)</p><p style='white-space:pre; margin:0;'>Scales the selected objects from a base point</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_Scale</i></p>",
+   [
+    [
+     "Scale",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Stretch</b> (S, H)</p><p style='white-space:pre; margin:0;'>Stretches the selected objects</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_Stretch</i></p>",
+   [
+    [
+     "Stretch",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Draft to Sketch</b></p><p style='white-space:pre; margin:0;'>Converts bidirectionally between Draft objects and sketches.\nMultiple selected Draft objects are converted into a single sketch.\nHowever, a single sketch with disconnected traces is converted into several individual Draft objects.</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_Draft2Sketch</i></p>",
+   [
+    [
+     "Draft to Sketch",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Upgrade</b> (U, P)</p><p style='white-space:pre; margin:0;'>Upgrades the selected objects into more complex shapes.\nThe result of the operation depends on the types of objects, which may be able to be upgraded several times in a row.\nFor example, it can join the selected objects into one, convert simple edges into parametric polylines,\nconvert closed edges into filled faces and parametric polygons, and merge faces into a single face.</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_Upgrade</i></p>",
+   [
+    [
+     "Upgrade",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Downgrade</b> (D, N)</p><p style='white-space:pre; margin:0;'>Downgrades the selected objects into simpler shapes.\nThe result of the operation depends on the types of objects, which may be downgraded several times in a row.\nFor example, a 3D solid is deconstructed into separate faces, wires, and then edges. Faces can also be subtracted.</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_Downgrade</i></p>",
+   [
+    [
+     "Downgrade",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Add Component</b></p><p style='white-space:pre; margin:0;'>Adds the selected components to the active object</p><p style='white-space:pre; margin-top:0.5em;'><i>Arch_Add</i></p>",
+   [
+    [
+     "Add Component",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Remove Component</b></p><p style='white-space:pre; margin:0;'>Removes the selected components from their parents, or creates a</p>hole in a component<p style='white-space:pre; margin-top:0.5em;'><i>Arch_Remove</i></p>",
+   [
+    [
+     "Remove Component",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Array</b></p><p style='white-space:pre; margin:0;'>Creates copies of the selected object in an orthogonal pattern</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_OrthoArray</i></p>",
+   [
+    [
+     "Array",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Path Array</b></p><p style='white-space:pre; margin:0;'>Creates copies of the selected object along a selected path</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_PathArray</i></p>",
+   [
+    [
+     "Path Array",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Polar Array</b></p><p style='white-space:pre; margin:0;'>Creates copies of the selected object in a polar pattern</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_PolarArray</i></p>",
+   [
+    [
+     "Polar Array",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Point Array</b></p><p style='white-space:pre; margin:0;'>Creates copies of the selected object at the points of a point object</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_PointArray</i></p>",
+   [
+    [
+     "Point Array",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Cut With Plane</b></p><p style='white-space:pre; margin:0;'>Cut an object with a plane</p><p style='white-space:pre; margin-top:0.5em;'><i>Arch_CutPlane</i></p>",
+   [
+    [
+     "Cut With Plane",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Mirror</b> (M, I)</p><p style='white-space:pre; margin:0;'>Mirrors the selected objects along a line defined by 2 points</p><p style='white-space:pre; margin-top:0.5em;'><i>Draft_Mirror</i></p>",
+   [
+    [
+     "Mirror",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Extrude</b></p><p style='white-space:pre; margin:0;'>Extrudes a selected 2D shape</p><p style='white-space:pre; margin-top:0.5em;'><i>BIM_Extrude</i></p>",
+   [
+    [
+     "Extrude",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Difference</b></p><p style='white-space:pre; margin:0;'>Creates a difference between two shapes</p><p style='white-space:pre; margin-top:0.5em;'><i>BIM_Cut</i></p>",
+   [
+    [
+     "Difference",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Union</b></p><p style='white-space:pre; margin:0;'>Creates a union of several shapes</p><p style='white-space:pre; margin-top:0.5em;'><i>BIM_Fuse</i></p>",
+   [
+    [
+     "Union",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Intersection</b></p><p style='white-space:pre; margin:0;'>Creates an intersection of two shapes</p><p style='white-space:pre; margin-top:0.5em;'><i>BIM_Common</i></p>",
+   [
+    [
+     "Intersection",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "OBTN Overlay",
+   "Toggle overlay",
+   [
+    [
+     "",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "OBTN Close",
+   "Close dock window",
+   [
+    [
+     "",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "Toggle floating window",
+   [
+    [
+     "",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "OBTN Transparent",
+   "Toggle transparent mode",
+   [
+    [
+     "",
+     true,
+     true
+    ]
+   ]
+  ],
+  [
+   "OBTN AutoMode",
+   "Auto show task view for any current task, and hide the view when there is no task.",
+   [
+    [
+     "",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "OBTN Overlay",
+   "Toggle overlay",
+   [
+    [
+     "",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Toggle Right</b> (\u2318\u2192)</p><p style='white-space:pre; margin:0;'>Toggles the visibility of the right overlay panel</p><p style='white-space:pre; margin-top:0.5em;'><i>Std_DockOverlayToggleRight</i></p>",
+   [
+    [
+     "Toggle &Right",
+     false,
+     false
+    ]
+   ]
+  ]
+ ],
+ "acts": [
+  [
+   "",
+   "Toggle transparent mode",
+   true,
+   true
+  ],
+  [
+   "",
+   "Auto show task view for any current task, and hide the view when there is no task.",
+   false,
+   false
+  ],
+  [
+   "",
+   "Toggle overlay",
+   false,
+   false
+  ],
+  [
+   "Toggle &Right",
+   "<p style='white-space:pre; margin-bottom:0.5em;'><b>Toggle Right</b> (\u2318\u2192)</p><p style='white-space:pre; margin:0;'>Toggles the visibility of the right overlay panel</p><p style='white-space:pre; margin-top:0.5em;'><i>Std_DockOverlayToggleRight</i></p>",
+   false,
+   false
+  ]
+ ],
+ "tasksdock": [
+  false,
+  216,
+  "Gui::OverlaySplitter"
+ ],
+ "titlebar": [
+  [
+   "Gui::OverlayToolButton",
+   "Toggle overlay",
+   [
+    [
+     "",
+     false,
+     false
+    ]
+   ]
+  ],
+  [
+   "Gui::OverlayToolButton",
+   "Close dock window",
+   [
+    [
+     "",
+     false,
+     false
+    ]
+   ]
+  ]
+ ],
+ "cfg": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\" ?>\n<FCParameters>\n\n  <FCParamGroup Name=\"Root\">\n    <FCParamGroup Name=\"BaseApp\">\n      <FCParamGroup Name=\"LogLevels\">\n        <FCInt Name=\"Default\" Value=\"2\"/>\n      </FCParamGroup>\n      <FCParamGroup Name=\"Preferences\">\n        <FCParamGroup Name=\"General\">\n          <FCText Name=\"FileOpenSavePath\">/Users/chilakalanaveenkumar/workarea/ai-cad/addon/test</FCText>\n          <FCParamGroup Name=\"HiddenPreferencePacks\"/>\n          <FCText Name=\"AutoloadModule\">PartDesignWorkbench</FCText>\n          <FCText Name=\"LastModule\">BIMWorkbench</FCText>\n        </FCParamGroup>\n        <FCParamGroup Name=\"Units\">\n          <FCInt Name=\"UserSchema\" Value=\"0\"/>\n        </FCParamGroup>\n        <FCParamGroup Name=\"Macro\">\n          <FCBool Name=\"MacroPathCheckedForMigrationTov1-1\" Value=\"1\"/>\n        </FCParamGroup>\n        <FCParamGroup Name=\"Mod\">\n          <FCParamGroup Name=\"OpenSCAD\"/>\n          <FCParamGroup Name=\"Start\">\n            <FCBool Name=\"ShowOnStartup\" Value=\"1\"/>\n            <FCBool Name=\"ShowExamples\" Value=\"1\"/>\n            <FCBool Name=\"CloseStart\" Value=\"0\"/>\n            <FCText Name=\"CustomFolder\"></FCText>\n            <FCBool Name=\"Migration2024Complete\" Value=\"1\"/>\n          </FCParamGroup>\n          <FCParamGroup Name=\"Part\">\n            <FCParamGroup Name=\"General\"/>\n            <FCParamGroup Name=\"STEP\"/>\n            <FCParamGroup Name=\"IGES\"/>\n            <FCParamGroup Name=\"Boolean\"/>\n          </FCParamGroup>\n          <FCParamGroup Name=\"Help\"/>\n          <FCParamGroup Name=\"Sketcher\">\n            <FCParamGroup Name=\"Snap\"/>\n            <FCParamGroup Name=\"General\">\n              <FCUInt Name=\"GridDivLineColor\" Value=\"1230002175\"/>\n              <FCUInt Name=\"GridLineColor\" Value=\"1230002175\"/>\n            </FCParamGroup>\n            <FCParamGroup Name=\"Constraints\"/>\n          </FCParamGroup>\n          <FCParamGroup Name=\"PartDesign\"/>\n          <FCParamGroup Name=\"BIM\">\n            <FCBool Name=\"FirstTime\" Value=\"0\"/>\n            <FCBool Name=\"RestoreBimViews\" Value=\"1\"/>\n            <FCInt Name=\"ViewManagerColumnWidth\" Value=\"100\"/>\n            <FCBool Name=\"ViewManagerFloating\" Value=\"0\"/>\n          </FCParamGroup>\n          <FCParamGroup Name=\"Arch\">\n            <FCUInt Name=\"ColorHelpers\" Value=\"1347440895\"/>\n            <FCUInt Name=\"defaultSpaceColor\" Value=\"4280090879\"/>\n            <FCUInt Name=\"PanelColor\" Value=\"3416289279\"/>\n            <FCUInt Name=\"RebarColor\" Value=\"3111475967\"/>\n            <FCUInt Name=\"StructureColor\" Value=\"2527705855\"/>\n            <FCUInt Name=\"WallColor\" Value=\"3604403967\"/>\n            <FCUInt Name=\"WindowColor\" Value=\"556614399\"/>\n            <FCUInt Name=\"WindowGlassColor\" Value=\"1572326399\"/>\n          </FCParamGroup>\n          <FCParamGroup Name=\"CAM\">\n            <FCUInt Name=\"DefaultBBoxNormalColor\" Value=\"4059297279\"/>\n            <FCUInt Name=\"DefaultBBoxSelectionColor\" Value=\"582537215\"/>\n            <FCUInt Name=\"DefaultHighlightPathColor\" Value=\"4252898303\"/>\n            <FCUInt Name=\"DefaultNormalPathColor\" Value=\"1086347263\"/>\n            <FCUInt Name=\"DefaultPathMarkerColor\" Value=\"1958221567\"/>\n            <FCUInt Name=\"DefaultProbePathColor\" Value=\"4240710143\"/>\n            <FCUInt Name=\"DefaultRapidPathColor\" Value=\"4199699199\"/>\n          </FCParamGroup>\n          <FCParamGroup Name=\"Draft\">\n            <FCInt Name=\"gridTransparency\" Value=\"0\"/>\n            <FCUInt Name=\"constructioncolor\" Value=\"746455039\"/>\n            <FCUInt Name=\"gridColor\" Value=\"1230002175\"/>\n            <FCUInt Name=\"snapcolor\" Value=\"4289331455\"/>\n            <FCText Name=\"textfont\">Helvetica</FCText>\n          </FCParamGroup>\n          <FCParamGroup Name=\"Measure\">\n            <FCParamGroup Name=\"Appearance\">\n              <FCUInt Name=\"DefaultLineColor\" Value=\"4177132287\"/>\n              <FCUInt Name=\"DefaultTextBackgroundColor\" Value=\"556083711\"/>\n              <FCUInt Name=\"DefaultTextColor\" Value=\"4177132287\"/>\n            </FCParamGroup>\n          </FCParamGroup>\n          <FCParamGroup Name=\"Spreadsheet\">\n            <FCText Name=\"AliasedCellBackgroundColor\">#1864ab</FCText>\n            <FCText Name=\"NegativeNumberColor\">#f8f9fa</FCText>\n            <FCText Name=\"PositiveNumberColor\">#f8f9fa</FCText>\n            <FCText Name=\"TextColor\">#f8f9fa</FCText>\n          </FCParamGroup>\n          <FCParamGroup Name=\"TechDraw\">\n            <FCParamGroup Name=\"Colors\">\n              <FCUInt Name=\"Background\" Value=\"556083711\"/>\n              <FCUInt Name=\"CutSurfaceColor\" Value=\"3470056191\"/>\n              <FCUInt Name=\"FaceColor\" Value=\"4059297279\"/>\n              <FCUInt Name=\"GeomHatch\" Value=\"255\"/>\n              <FCUInt Name=\"Hatch\" Value=\"255\"/>\n              <FCUInt Name=\"HiddenColor\" Value=\"255\"/>\n              <FCUInt Name=\"NormalColor\" Value=\"255\"/>\n              <FCUInt Name=\"PreSelectColor\" Value=\"4240710143\"/>\n              <FCUInt Name=\"SelectColor\" Value=\"1958221567\"/>\n              <FCUInt Name=\"LightTextColor\" Value=\"4294967295\"/>\n            </FCParamGroup>\n            <FCParamGroup Name=\"Decorations\">\n              <FCUInt Name=\"CenterColor\" Value=\"255\"/>\n              <FCUInt Name=\"HighlightColor\" Value=\"255\"/>\n              <FCUInt Name=\"SectionColor\" Value=\"255\"/>\n              <FCUInt Name=\"VertexColor\" Value=\"255\"/>\n            </FCParamGroup>\n          </FCParamGroup>\n          <FCParamGroup Name=\"AutoCADFeel\"/>\n          <FCParamGroup Name=\"NativeIFC\"/>\n        </FCParamGroup>\n        <FCParamGroup Name=\"HighDPI\"/>\n        <FCParamGroup Name=\"OpenGL\"/>\n        <FCParamGroup Name=\"Bitmaps\">\n          <FCParamGroup Name=\"Theme\"/>\n        </FCParamGroup>\n        <FCParamGroup Name=\"DockWindows\">\n          <FCParamGroup Name=\"ComboView\"/>\n          <FCParamGroup Name=\"TreeView\"/>\n          <FCParamGroup Name=\"PropertyView\"/>\n          <FCParamGroup Name=\"DAGView\"/>\n          <FCParamGroup Name=\"TaskView\"/>\n          <FCParamGroup Name=\"TaskWatcher\">\n            <FCBool Name=\"Enabled\" Value=\"0\"/>\n          </FCParamGroup>\n        </FCParamGroup>\n        <FCParamGroup Name=\"View\">\n          <FCText Name=\"GestureRollFwdCommand\">Std_SelForward</FCText>\n          <FCText Name=\"GestureRollBackCommand\">Std_SelBack</FCText>\n          <FCText Name=\"NavigationStyle\">Gui::CADNavigationStyle</FCText>\n          <FCBool Name=\"Gradient\" Value=\"0\"/>\n          <FCBool Name=\"RadialGradient\" Value=\"0\"/>\n          <FCBool Name=\"Simple\" Value=\"1\"/>\n          <FCBool Name=\"UseBackgroundColorMid\" Value=\"0\"/>\n          <FCUInt Name=\"AnnotationTextColor\" Value=\"2914369023\"/>\n          <FCUInt Name=\"AxisLetterColor\" Value=\"3301229823\"/>\n          <FCUInt Name=\"BackgroundColor\" Value=\"522133503\"/>\n          <FCUInt Name=\"BoundingBoxColor\" Value=\"4059297279\"/>\n          <FCUInt Name=\"CbLabelColor\" Value=\"2914369023\"/>\n          <FCUInt Name=\"ConstrainedDimColor\" Value=\"4199699199\"/>\n          <FCUInt Name=\"ConstrainedIcoColor\" Value=\"4199699199\"/>\n          <FCUInt Name=\"ConstructionColor\" Value=\"865792255\"/>\n          <FCUInt Name=\"CreateLineColor\" Value=\"4059297279\"/>\n          <FCUInt Name=\"CursorCrosshairColor\" Value=\"4059297279\"/>\n          <FCUInt Name=\"CursorTextColor\" Value=\"2914369023\"/>\n          <FCUInt Name=\"DeactivatedConstrDimColor\" Value=\"2257491711\"/>\n          <FCUInt Name=\"DefaultShapeColor\" Value=\"1920565503\"/>\n          <FCUInt Name=\"EditedEdgeColor\" Value=\"4059297279\"/>\n          <FCUInt Name=\"EditedVertexColor\" Value=\"4199699199\"/>\n          <FCUInt Name=\"ExprBasedConstrDimColor\" Value=\"4252898559\"/>\n          <FCUInt Name=\"ExternalColor\" Value=\"3428706559\"/>\n          <FCUInt Name=\"FullyConstrainedColor\" Value=\"1958221567\"/>\n          <FCUInt Name=\"FullyConstraintConstructionElementColor\" Value=\"2462511359\"/>\n          <FCUInt Name=\"FullyConstraintConstructionPointColor\" Value=\"4205291519\"/>\n          <FCUInt Name=\"FullyConstraintElementColor\" Value=\"11173887\"/>\n          <FCUInt Name=\"FullyConstraintInternalAlignmentColor\" Value=\"2462511359\"/>\n          <FCUInt Name=\"HighlightColor\" Value=\"611232767\"/>\n          <FCUInt Name=\"InternalAlignedGeoColor\" Value=\"865792255\"/>\n          <FCUInt Name=\"InvalidSketchColor\" Value=\"4252898559\"/>\n          <FCUInt Name=\"NonDrivingConstrDimColor\" Value=\"865792255\"/>\n          <FCUInt Name=\"SelectionColor\" Value=\"899696639\"/>\n          <FCUInt Name=\"SketchEdgeColor\" Value=\"4059297279\"/>\n          <FCUInt Name=\"SketchVertexColor\" Value=\"4059297279\"/>\n          <FCParamGroup Name=\"LightSources\"/>\n        </FCParamGroup>\n        <FCParamGroup Name=\"MainWindow\">\n          <FCBool Name=\"InputHintEnabled\" Value=\"1\"/>\n          <FCBool Name=\"QuickMeasureEnabled\" Value=\"1\"/>\n          <FCText Name=\"OverlayActiveStyleSheet\">Freecad Overlay.qss</FCText>\n          <FCText Name=\"QtStyle\">FreeCAD</FCText>\n          <FCText Name=\"StyleSheet\">FreeCAD.qss</FCText>\n          <FCText Name=\"Theme\">FreeCAD Dark</FCText>\n          <FCBool Name=\"Maximized\" Value=\"1\"/>\n          <FCBool Name=\"StatusBar\" Value=\"1\"/>\n          <FCText Name=\"MainWindowState\">AAAA/wAAAAD9AAAAAwAAAAAAAAEGAAACvvwCAAAAAvsAAAAcAFMAZQBsAGUAYwB0AGkAbwBuACAAdgBpAGUAdwAAAAAA/////wAAAIMA////+wAAAAoATQBvAGQAZQBsAQAAAGwAAAK+AAAAwgD///8AAAABAAAA2AAAAr78AgAAAAH7AAAACgBUAGEAcwBrAHMBAAAAbAAAAr4AAAAAAAAAAAAAAAMAAAAAAAAAAPwBAAAAAfwAAAAA/////wAAAAAA////+v////8BAAAAAvsAAAAWAFIAZQBwAG8AcgB0ACAAdgBpAGUAdwAAAAAA/////wAAAEYA////+wAAABwAUAB5AHQAaABvAG4AIABjAG8AbgBzAG8AbABlAAAAAAD/////AAAARgD///8AAATMAAACvgAAAAQAAAAEAAAACAAAAAj8AAAAAwAAAAIAAAAGAAAACABGAGkAbABlAQAAAAD/////AAAAAAAAAAAAAAAIAEUAZABpAHQBAAAAe/////8AAAAAAAAAAAAAABIAQwBsAGkAcABiAG8AYQByAGQAAAAAAP////8AAAAAAAAAAAAAABIAVwBvAHIAawBiAGUAbgBjAGgBAAABEv////8AAAAAAAAAAAAAAAoATQBhAGMAcgBvAAAAAAD/////AAAAAAAAAAAAAAAIAFYAaQBlAHcBAAAB4/////8AAAAAAAAAAAAAAAIAAAAEAAAAIABJAG4AZABpAHYAaQBkAHUAYQBsACAAVgBpAGUAdwBzAAAAAAD/////AAAAAAAAAAAAAAASAFMAdAByAHUAYwB0AHUAcgBlAQAAAAD/////AAAAAAAAAAAAAAAIAEgAZQBsAHABAAAA2f////8AAAAAAAAAAAAAADYAUABhAHIAdAAgAEQAZQBzAGkAZwBuACAASABlAGwAcABlAHIAIABGAGUAYQB0AHUAcgBlAHMBAAABCP////8AAAAAAAAAAAAAAAIAAAADAAAAOgBQAGEAcgB0ACAARABlAHMAaQBnAG4AIABNAG8AZABlAGwAaQBuAGcAIABGAGUAYQB0AHUAcgBlAHMBAAAAAP////8AAAAAAAAAAAAAADoAUABhAHIAdAAgAEQAZQBzAGkAZwBuACAARAByAGUAcwBzAC0AVQBwACAARgBlAGEAdAB1AHIAZQBzAQAAAkP/////AAAAAAAAAAAAAABGAFAAYQByAHQAIABEAGUAcwBpAGcAbgAgAFQAcgBhAG4AcwBmAG8AcgBtAGEAdABpAG8AbgAgAEYAZQBhAHQAdQByAGUAcwEAAALk/////wAAAAAAAAAA</FCText>\n          <FCText Name=\"Geometry\">0 28 1496 851</FCText>\n        </FCParamGroup>\n        <FCParamGroup Name=\"Themes\">\n          <FCParamGroup Name=\"UserTokens\"/>\n          <FCParamGroup Name=\"UserParameters\"/>\n          <FCUInt Name=\"ThemeAccentColor1\" Value=\"1252392959\"/>\n          <FCUInt Name=\"ThemeAccentColor2\" Value=\"3027763199\"/>\n          <FCUInt Name=\"ThemeAccentColor3\" Value=\"1434171135\"/>\n        </FCParamGroup>\n        <FCParamGroup Name=\"Document\"/>\n        <FCParamGroup Name=\"OutputWindow\">\n          <FCBool Name=\"RedirectPythonOutput\" Value=\"1\"/>\n          <FCBool Name=\"RedirectPythonErrors\" Value=\"1\"/>\n          <FCUInt Name=\"colorText\" Value=\"3570717951\"/>\n          <FCUInt Name=\"colorError\" Value=\"4252787200\"/>\n          <FCUInt Name=\"colorLogging\" Value=\"1437270015\"/>\n          <FCUInt Name=\"colorWarning\" Value=\"4287913983\"/>\n        </FCParamGroup>\n        <FCParamGroup Name=\"NotificationArea\"/>\n        <FCParamGroup Name=\"Editor\">\n          <FCUInt Name=\"Text\" Value=\"3570717696\"/>\n          <FCUInt Name=\"Block comment\" Value=\"3465639936\"/>\n          <FCUInt Name=\"Bookmark\" Value=\"16776960\"/>\n          <FCUInt Name=\"Breakpoint\" Value=\"4278190080\"/>\n          <FCUInt Name=\"Character\" Value=\"4278190080\"/>\n          <FCUInt Name=\"Class name\" Value=\"1321840640\"/>\n          <FCUInt Name=\"Comment\" Value=\"1788433664\"/>\n          <FCUInt Name=\"Current line highlight\" Value=\"524114944\"/>\n          <FCUInt Name=\"Define name\" Value=\"3705448960\"/>\n          <FCUInt Name=\"Keyword\" Value=\"1453118976\"/>\n          <FCUInt Name=\"Number\" Value=\"3050219520\"/>\n          <FCUInt Name=\"Operator\" Value=\"3570717696\"/>\n          <FCUInt Name=\"Python error\" Value=\"4252787200\"/>\n          <FCUInt Name=\"Python output\" Value=\"2863300352\"/>\n          <FCUInt Name=\"String\" Value=\"3465639936\"/>\n        </FCParamGroup>\n        <FCParamGroup Name=\"Shortcut\">\n          <FCParamGroup Name=\"Priorities\"/>\n          <FCParamGroup Name=\"Settings\"/>\n        </FCParamGroup>\n        <FCParamGroup Name=\"PythonConsole\"/>\n        <FCParamGroup Name=\"TreeView\">\n          <FCInt Name=\"ColumnSize1\" Value=\"278\"/>\n          <FCInt Name=\"ColumnSize2\" Value=\"0\"/>\n          <FCInt Name=\"ColumnSize3\" Value=\"0\"/>\n          <FCInt Name=\"FontSize\" Value=\"11\"/>\n          <FCInt Name=\"ItemBackgroundPadding\" Value=\"11\"/>\n          <FCUInt Name=\"TreeActiveColor\" Value=\"899696639\"/>\n          <FCUInt Name=\"TreeEditColor\" Value=\"1434171135\"/>\n        </FCParamGroup>\n        <FCParamGroup Name=\"Expression\"/>\n        <FCParamGroup Name=\"PropertyView\"/>\n        <FCParamGroup Name=\"Workbenches\"/>\n        <FCParamGroup Name=\"Commands\"/>\n        <FCParamGroup Name=\"RecentFiles\"/>\n        <FCParamGroup Name=\"RecentMacros\"/>\n        <FCParamGroup Name=\"Migration\"/>\n        <FCParamGroup Name=\"NaviCube\">\n          <FCUInt Name=\"Color\" Value=\"3503345919\"/>\n        </FCParamGroup>\n        <FCParamGroup Name=\"CacheDirectory\"/>\n      </FCParamGroup>\n      <FCParamGroup Name=\"Macro\"/>\n      <FCParamGroup Name=\"MainWindow\">\n        <FCParamGroup Name=\"DockWindows\">\n          <FCParamGroup Name=\"OverlayLeft\">\n            <FCText Name=\"Widgets\"></FCText>\n            <FCText Name=\"Sizes\"></FCText>\n            <FCInt Name=\"Width\" Value=\"564\"/>\n            <FCInt Name=\"Height\" Value=\"552\"/>\n          </FCParamGroup>\n          <FCParamGroup Name=\"OverlayRight\">\n            <FCText Name=\"Widgets\">Tasks,</FCText>\n            <FCText Name=\"Sizes\">0</FCText>\n            <FCInt Name=\"Width\" Value=\"434\"/>\n            <FCInt Name=\"Height\" Value=\"410\"/>\n          </FCParamGroup>\n          <FCParamGroup Name=\"OverlayTop\">\n            <FCText Name=\"Widgets\"></FCText>\n            <FCText Name=\"Sizes\"></FCText>\n            <FCInt Name=\"Width\" Value=\"1088\"/>\n            <FCInt Name=\"Height\" Value=\"359\"/>\n          </FCParamGroup>\n          <FCParamGroup Name=\"OverlayBottom\">\n            <FCText Name=\"Widgets\"></FCText>\n            <FCText Name=\"Sizes\"></FCText>\n            <FCInt Name=\"Width\" Value=\"1220\"/>\n            <FCInt Name=\"Height\" Value=\"359\"/>\n          </FCParamGroup>\n          <FCBool Name=\"Std_ReportView\" Value=\"0\"/>\n          <FCBool Name=\"Std_SelectionView\" Value=\"0\"/>\n          <FCBool Name=\"Std_ComboView\" Value=\"1\"/>\n          <FCBool Name=\"Std_TaskView\" Value=\"0\"/>\n          <FCBool Name=\"Std_PythonView\" Value=\"0\"/>\n        </FCParamGroup>\n        <FCParamGroup Name=\"StatusBar\"/>\n        <FCParamGroup Name=\"MenuBarRight\"/>\n        <FCParamGroup Name=\"MenuBarLeft\"/>\n        <FCParamGroup Name=\"Toolbars\">\n          <FCBool Name=\"File\" Value=\"1\"/>\n          <FCBool Name=\"Edit\" Value=\"1\"/>\n          <FCBool Name=\"Clipboard\" Value=\"0\"/>\n          <FCBool Name=\"Workbench\" Value=\"1\"/>\n          <FCBool Name=\"Macro\" Value=\"0\"/>\n          <FCBool Name=\"View\" Value=\"1\"/>\n          <FCBool Name=\"Individual Views\" Value=\"0\"/>\n          <FCBool Name=\"Structure\" Value=\"1\"/>\n          <FCBool Name=\"Help\" Value=\"1\"/>\n          <FCBool Name=\"Part Design Helper Features\" Value=\"1\"/>\n          <FCBool Name=\"Part Design Modeling Features\" Value=\"1\"/>\n          <FCBool Name=\"Part Design Dress-Up Features\" Value=\"1\"/>\n          <FCBool Name=\"Part Design Transformation Features\" Value=\"1\"/>\n          <FCBool Name=\"Drafting Tools\" Value=\"1\"/>\n          <FCBool Name=\"Draft Snap\" Value=\"1\"/>\n          <FCBool Name=\"3D/BIM Tools\" Value=\"1\"/>\n          <FCBool Name=\"Annotation Tools\" Value=\"1\"/>\n          <FCBool Name=\"General Tools\" Value=\"1\"/>\n          <FCBool Name=\"2D Tools\" Value=\"1\"/>\n          <FCBool Name=\"Object Tools\" Value=\"1\"/>\n          <FCBool Name=\"3D Tools\" Value=\"1\"/>\n          <FCBool Name=\"Manage Tools\" Value=\"1\"/>\n        </FCParamGroup>\n      </FCParamGroup>\n      <FCParamGroup Name=\"Workbench\"/>\n    </FCParamGroup>\n    <FCParamGroup Name=\"Tux\">\n      <FCParamGroup Name=\"PersistentToolbars\">\n        <FCParamGroup Name=\"User\">\n          <FCParamGroup Name=\"PartDesignWorkbench\"/>\n          <FCParamGroup Name=\"BIMWorkbench\"/>\n        </FCParamGroup>\n        <FCParamGroup Name=\"System\">\n          <FCParamGroup Name=\"PartDesignWorkbench\"/>\n          <FCParamGroup Name=\"BIMWorkbench\"/>\n        </FCParamGroup>\n      </FCParamGroup>\n      <FCParamGroup Name=\"NavigationIndicator\">\n        <FCBool Name=\"Compact\" Value=\"0\"/>\n        <FCBool Name=\"Tooltip\" Value=\"1\"/>\n      </FCParamGroup>\n    </FCParamGroup>\n  </FCParamGroup>\n\n</FCParameters>\n"
+}

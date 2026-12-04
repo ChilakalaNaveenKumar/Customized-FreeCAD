@@ -1,0 +1,20 @@
+widget PySide6.QtCore.QSize(1230, 634) 2.0 vp (2460, 1268)
+PVP (0, 0, 0) (663, 350) (663, 350)
+PVP (1000, 0, 0) (1797, 350) (1797, 350)
+PVP (0, 500, 0) (663, 918) (663, 918)
+PVP (1000, 500, 0) (1797, 918) (1797, 918)
+child QWidget PySide6.QtCore.QSize(100, 14)
+child QScrollBar PySide6.QtCore.QSize(100, 14)
+child QWidget PySide6.QtCore.QSize(14, 30)
+child QScrollBar PySide6.QtCore.QSize(14, 30)
+child QOpenGLWidget PySide6.QtCore.QSize(1230, 634)
+vps ['QWidget', 'QWidget']
+TARGET QWidget
+BTN 1 1 [200, 1066] 0
+MOVE [260, 1026]
+MOVE [320, 986]
+MOVE [380, 946]
+MOVE [440, 906]
+MOVE [500, 866]
+BTN 1 0 [500, 866] 0
+sel []
