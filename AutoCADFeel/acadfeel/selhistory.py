@@ -53,10 +53,21 @@ def restore():
     return names
 
 
+_due = {"on": False}
+
+
+def _snap_once():
+    _due["on"] = False
+    snapshot()
+
+
 class _Observer:
     def _poke(self, *a):
-        from PySide import QtCore
-        QtCore.QTimer.singleShot(0, snapshot)
+        # one snapshot per burst: selecting 500 objects is 500 notifications, not 500 full re-reads
+        if not _due["on"]:
+            _due["on"] = True
+            from PySide import QtCore
+            QtCore.QTimer.singleShot(0, _snap_once)
 
     addSelection = removeSelection = setSelection = clearSelection = _poke
 

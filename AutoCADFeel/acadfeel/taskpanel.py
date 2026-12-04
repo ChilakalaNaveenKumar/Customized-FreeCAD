@@ -2,7 +2,9 @@
 import FreeCADGui as Gui
 from PySide import QtCore, QtWidgets
 
-_timer = None
+from . import pulse
+
+_on = {"v": False}
 
 
 def needed():
@@ -17,9 +19,10 @@ def needed():
     return False
 
 
-def _tick():
+def _tick(_busy=None):
     mw = Gui.getMainWindow()
-    tasks = mw.findChild(QtWidgets.QDockWidget, "Tasks") if mw else None
+    cached = pulse.tasks_docks()
+    tasks = cached[0] if cached else (mw.findChild(QtWidgets.QDockWidget, "Tasks") if mw else None)
     if tasks is None:
         return
     want = needed()
@@ -46,17 +49,17 @@ def _stretch(mw, tasks):
 
 
 def install():
-    global _timer
-    if _timer is None:
-        _timer = QtCore.QTimer(interval=250, timeout=_tick)
-        _timer.start()
+    # runs on pulse ticks (only while a command/dialog is active, plus a short tail), not on a timer
+    if not _on["v"]:
+        _on["v"] = True
+        pulse.subscribe(_tick)
+        pulse.install()
+        pulse.kick()
 
 
 def uninstall():
-    global _timer
-    if _timer is not None:
-        _timer.stop()
-        _timer = None
+    _on["v"] = False
+    pulse.unsubscribe(_tick)
     mw = Gui.getMainWindow()
     tasks = mw.findChild(QtWidgets.QDockWidget, "Tasks") if mw else None
     if tasks is not None:

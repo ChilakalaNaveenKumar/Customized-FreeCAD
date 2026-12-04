@@ -130,7 +130,7 @@ def uninstall(mw=None, persist=True):
     if _s["hidden"]:
         _defer_restore(mw)
     _lock(mw, False)
-    _s["ribbon"].timer.stop()
+    _s["ribbon"].stop()
     from . import tidy
     tidy.undo(mw)
     mw.removeToolBar(_s["tb"])

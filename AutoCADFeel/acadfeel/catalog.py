@@ -25,6 +25,11 @@ def entries(refresh=False):
     return _cache
 
 
+def invalidate():
+    global _cache
+    _cache = None
+
+
 def alias_map():
     """command name -> aliases (shortest first); built-in functions appear as 'fn:<target>'."""
     from . import aliases

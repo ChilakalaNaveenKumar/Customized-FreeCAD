@@ -1,16 +1,23 @@
 """Idle clutter while the ribbon is on: empty Tasks header, BIM dock, BIM status icons, tiny new-document zoom."""
+import time
+
 import FreeCADGui as Gui
 from PySide import QtWidgets
 
 from . import finish
 
-_s = {"hidden": [], "zoomed": set(), "pending": 20}
+_s = {"hidden": [], "zoomed": set(), "until": time.time() + 6.0}
 HIDE_DOCKS = ("BIM",)
 HIDE_TOOLBARS = ("BIMStatusWidget",)
 NEW_DOC_HEIGHT = 20000.0  # mm visible in a fresh plan view, like an architectural sheet
 
 
 def _docks(mw, title):
+    if title == "Tasks":
+        from .. import pulse
+        cached = pulse.tasks_docks()
+        if cached is not None:
+            return cached
     return [d for d in mw.findChildren(QtWidgets.QDockWidget) if d.windowTitle() == title]
 
 
@@ -63,7 +70,7 @@ def _busy():
 
 def request_hide():
     """Hide the idle Tasks dock whenever FreeCAD shows it during the next ~6 s (workbench load)."""
-    _s["pending"] = 20
+    _s["until"] = time.time() + 6.0
 
 
 def tick(mw):
@@ -72,13 +79,12 @@ def tick(mw):
     was = _s.get("busy")
     _s["busy"] = busy
     if busy:
-        _s["pending"] = 0
-    elif _s["pending"]:
-        _s["pending"] -= 1
+        _s["until"] = 0.0
+    pending = time.time() < _s["until"]
     edge = bool(was) and not busy
     for d in _docks(mw, "Tasks"):
         if busy and not d.isVisible():
             d.setVisible(True)
-        elif not busy and d.isVisible() and (edge or _s["pending"]):
+        elif not busy and d.isVisible() and (edge or pending):
             d.setVisible(False)
     _fresh_zoom()
