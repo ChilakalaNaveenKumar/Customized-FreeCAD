@@ -1,0 +1,111 @@
+#!/usr/bin/python3 -I
+"""fc <tool> key=value ... | fc tools | fc help <tool> | fc ping  -- CLI for the FreeCAD AI bridge.
+fcad batch <<'EOF' ... EOF : one command per line (same syntax, # comments); stops at the first failure."""
+import json
+import os
+import socket
+import sys
+
+HOST, PORT = "127.0.0.1", int(os.environ.get("AIBRIDGE_PORT", "47800"))
+
+
+def rpc(tool, args=None, timeout=300):
+    try:
+        s = socket.create_connection((HOST, PORT), timeout=5)
+    except OSError:
+        sys.stdout.write(json.dumps({"ok": False, "error": "FreeCAD AI bridge not reachable on %s:%d" % (HOST, PORT),
+                                     "hint": "start FreeCAD with the AIBridge add-on (server starts ~2 s after launch)"}) + "\n")
+        sys.exit(1)
+    s.settimeout(timeout)
+    s.sendall(json.dumps({"id": 1, "tool": tool, "args": args or {}}).encode() + b"\n")
+    buf = b""
+    while not buf.endswith(b"\n"):
+        chunk = s.recv(65536)
+        if not chunk:
+            break
+        buf += chunk
+    s.close()
+    return json.loads(buf)["result"]
+
+
+def parse(v):
+    try:
+        return json.loads(v)
+    except ValueError:
+        return v
+
+
+def out(res):
+    print(json.dumps(res, separators=(",", ":"), ensure_ascii=False))
+    sys.exit(0 if res.get("ok", True) else 1)
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__)
+        return
+    tool, rest = argv[0], argv[1:]
+    if tool == "tools":
+        r = rpc("tools")
+        for n, t in r["tools"].items():
+            print("%s(%s) - %s" % (n, ",".join(t["args"]), t["summary"]))
+        return
+    if tool == "help":
+        out(rpc("help", {"tool": rest[0] if rest else None}))
+    if tool == "python" and not any(a.startswith(("code=", "file=")) for a in rest):
+        out(rpc("python", {"code": sys.stdin.read()}, timeout=600))
+    if tool == "batch":
+        batch(sys.stdin.read(), "keep_going=1" in rest)
+        return
+    out(rpc(tool, parse_args(rest)))
+
+
+def parse_args(rest):
+    args = {}
+    last = None
+    for a in rest:
+        if "=" not in a and last is not None and isinstance(args[last], str):
+            args[last] += " " + a  # width=3ft 10in typed without quotes: the piece belongs to the previous value
+            continue
+        if "=" not in a:
+            out({"ok": False, "error": "argument %r must be key=value" % a,
+                 "hint": "quote values with spaces: width=\"3ft 10in\""})
+        k, v = a.split("=", 1)
+        args[k] = parse(v)
+        last = k
+    return args
+
+
+def batch(text, keep_going):
+    """Many tool calls in one go; each is still its own step (and shown one by one)."""
+    import shlex
+    n = bad = 0
+    for i, line in enumerate(text.splitlines(), 1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        try:
+            words = shlex.split(line)
+        except ValueError as e:
+            print(json.dumps({"line": i, "ok": False, "error": "cannot read line: %s" % e}))
+            bad += 1
+            if not keep_going:
+                break
+            continue
+        if words and words[0] == "fcad":
+            words = words[1:]
+        res = rpc(words[0], parse_args(words[1:]))
+        n += 1
+        short = {k: res[k] for k in ("ok", "id", "summary", "error", "hint", "warnings") if k in res}
+        print(json.dumps(dict(line=i, tool=words[0], **short), separators=(",", ":"), ensure_ascii=False))
+        if not res.get("ok", True):
+            bad += 1
+            if not keep_going:
+                print(json.dumps({"ok": False, "summary": "stopped at line %d after %d call(s); fix it and send the "
+                                  "rest (keep_going=1 runs past failures)" % (i, n)}))
+                sys.exit(1)
+    print(json.dumps({"ok": bad == 0, "summary": "%d call(s), %d failed" % (n, bad)}))
+    sys.exit(0 if bad == 0 else 1)
+
+
+main(sys.argv[1:])

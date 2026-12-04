@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>org.aicad.voice.listen</string>
+	<key>CFBundleName</key>
+	<string>AI CAD Voice</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>The FreeCAD AI chat listens to your voice so you can speak requests instead of typing.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>The FreeCAD AI chat turns your speech into text on this Mac.</string>
+</dict>
+</plist>

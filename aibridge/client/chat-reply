@@ -1,0 +1,7 @@
+#!/usr/bin/env python3
+"""chat-reply "text" [--done] : show a reply in FreeCAD's AI panel (dev connector)."""
+import json, os, sys
+args = [a for a in sys.argv[1:] if a != "--done"]
+p = os.path.expanduser("~/workarea/ai-cad/chat/outbox.jsonl")
+with open(p, "a") as f:
+    f.write(json.dumps({"who": "AI", "text": " ".join(args), "done": "--done" in sys.argv}) + "\n")
