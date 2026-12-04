@@ -972,7 +972,7 @@ def _clear_wall(d, asm, away):
         sh = world(asm, hardware=False)
         hit = False
         for w in walls:
-            if sh.BoundBox.intersect(w.Shape.BoundBox):
+            if _box_overlap(sh.BoundBox, w.Shape.BoundBox) > 1e3:
                 try:
                     if sh.common(w.Shape).Volume > 1e3:
                         hit = True
@@ -982,6 +982,12 @@ def _clear_wall(d, asm, away):
         if not hit:
             return
         asm.Placement.Base = asm.Placement.Base + away * 10.0
+
+
+def _box_overlap(a, b):
+    dx, dy = min(a.XMax, b.XMax) - max(a.XMin, b.XMin), min(a.YMax, b.YMax) - max(a.YMin, b.YMin)
+    dz = min(a.ZMax, b.ZMax) - max(a.ZMin, b.ZMin)
+    return dx * dy * dz if dx > 0 and dy > 0 and dz > 0 else 0.0
 
 
 def _clashes(d, asm):
@@ -999,7 +1005,7 @@ def _clashes(d, asm):
             other = world(x, hardware=False)
         else:
             continue
-        if not sh.BoundBox.intersect(other.BoundBox):
+        if _box_overlap(sh.BoundBox, other.BoundBox) <= 2e5:  # the common can't be bigger than the boxes' overlap
             continue
         try:
             v = sh.common(other).Volume

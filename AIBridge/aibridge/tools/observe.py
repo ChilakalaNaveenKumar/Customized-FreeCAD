@@ -658,12 +658,15 @@ def _check_geometry(f, d, bim):
         for b in walls[i + 1:]:
             if not a.Shape.BoundBox.intersect(b.Shape.BoundBox):
                 continue
+            ta, tb = _val(a, "Width") or 200, _val(b, "Width") or 200
+            allow = ta * tb * min(_dims(a)[2], _dims(b)[2]) * 1.3
+            ia = FreeCAD.BoundBox(a.Shape.BoundBox).intersected(b.Shape.BoundBox)
+            if ia.isValid() and ia.XLength * ia.YLength * ia.ZLength <= max(allow, 1e6):
+                continue  # the overlap can't exceed what a corner joint allows
             try:
                 v = a.Shape.common(b.Shape).Volume
             except Exception:
                 continue
-            ta, tb = _val(a, "Width") or 200, _val(b, "Width") or 200
-            allow = ta * tb * min(_dims(a)[2], _dims(b)[2]) * 1.3
             if v > allow and v > 1e6:
                 f.add("warn", "walls overlap by %.3f m3 (more than a corner joint)" % (v / 1e9),
                       "%s / %s" % (a.Label, b.Label), "move or shorten one wall, or merge them")

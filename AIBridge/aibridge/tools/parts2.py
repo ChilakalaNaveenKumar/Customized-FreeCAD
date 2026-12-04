@@ -2583,7 +2583,10 @@ def motion_study(joint, start=None, end=None, steps=8, frames=None, assembly=Non
             d.recompute()
             c = mover.Shape.BoundBox.Center
             clash = []
+            mb = mover.Shape.BoundBox
             for o in others:
+                if not mb.intersect(o.Shape.BoundBox):  # box test first: a whole house must not mean 1000 booleans
+                    continue
                 ov = mover.Shape.common(o.Shape).Volume
                 if ov > 1e-3:
                     clash.append("%s %s" % (o.Label, _vol(ov)))
@@ -3676,6 +3679,8 @@ def notch_slots(refs, axis="z", clearance="0mm", name=None):
             if rank[a] == rank[b]:
                 continue
             top, bot = (a, b) if rank[a] < rank[b] else (b, a)
+            if not objs[top][1].BoundBox.intersect(objs[bot][1].BoundBox):
+                continue
             inter = objs[top][1].common(objs[bot][1])
             if inter.isNull() or inter.Volume < 1e-6:
                 continue

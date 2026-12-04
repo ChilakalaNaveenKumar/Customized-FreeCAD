@@ -670,7 +670,11 @@ def _build_walls(d, key, lv, elev, lh, height, thickness, exterior_thickness):
         for i in range(len(walls)):
             for j in range(i + 1, len(walls)):
                 a, b = walls[i].Shape, walls[j].Shape
-                if not a.BoundBox.intersect(b.BoundBox):
+                ab, bb_ = a.BoundBox, b.BoundBox
+                dx = min(ab.XMax, bb_.XMax) - max(ab.XMin, bb_.XMin)
+                dy = min(ab.YMax, bb_.YMax) - max(ab.YMin, bb_.YMin)
+                dz = min(ab.ZMax, bb_.ZMax) - max(ab.ZMin, bb_.ZMin)
+                if dx <= 0 or dy <= 0 or dz <= 0 or dx * dy * dz <= 1e4:  # overlap can't reach 1e4 mm3
                     continue
                 v = a.common(b).Volume
                 if v > 1e4:
