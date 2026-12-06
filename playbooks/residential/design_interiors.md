@@ -11,6 +11,9 @@ exit_condition: furniture plan per room with walkways and door swings clear, mea
 
 ## Steps (one default tool each)
 
+0. **Room by room, asked.** Bring the room into view (`fcad focus_area at=x,y width=6m`, and `fcad look room=<room>` for your own check), ask
+   what the client wants in it, and place only what was asked. Fill rooms on your own only when the client
+   says to use your creativity. Real people, plants and decor: `fcad asset_find` + `fcad asset_place`.
 1. **Brief per room**: users (elderly, walker, kids), budget band, finish (laminate/veneer/PU),
    existing items. For a renovation, model the existing condition first and mark protected or
    structural elements (structure rule B12).

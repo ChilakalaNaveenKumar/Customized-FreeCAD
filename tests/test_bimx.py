@@ -2,6 +2,7 @@
 statement, section at any line, site, takeoff, sun study, textures, light fixtures, render arg checks, walkthrough."""
 import json, os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 from aibridge import replay, server
 loaded, failed = server.load_tools()
@@ -27,7 +28,7 @@ NEW = ["column", "beam", "curtain_wall", "railing", "opening", "stairs_shaped", 
        "walkthrough"]
 for n in NEW:
     dd = tooldocs.for_tool(n)
-    args = [a for a in registry.TOOLS[n]["args"]]
+    args = [a for a in registry.TOOLS.get(n, {"args": []})["args"]]
     miss = [a for a in args if a not in dd]
     check(n in registry.TOOLS and "example" in dd and not miss, "%s: docs for every argument + example (missing %s)" % (n, miss))
 
@@ -251,3 +252,4 @@ r = rpc("walkthrough", rooms="Hall,Garage", frames=2)
 check(fails(r, "no room Garage"), "unknown room refused: %s" % S(r))
 
 print("ALL OK" if not bad else "FAILS: %s" % bad)
+_harness.finish(bad)

@@ -1,6 +1,7 @@
 """edit / typed edits / move_with / align_to on models built by our own tools: before -> after numbers and refusals."""
 import json, os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 from aibridge import replay, server
 server.load_tools()
@@ -193,6 +194,14 @@ check(not r["ok"] and g1.num_teeth == 30, "3 teeth refused: %s" % S(r))
 r = rpc("edit", ref="Gear 2", values="teeth=44")
 check(r["ok"] and g2.num_teeth == 44, "generic edit alias teeth -> num_teeth: %s" % S(r))
 
+# ---- a timing pulley has no module: gear_edit still changes its teeth and width
+r = rpc("drive_part", kind="pulley", belt="gt2", teeth=20, width="7mm", name="Pul")
+r = rpc("gear_edit", ref="Pul", teeth=24, width="9mm")
+check(r["ok"] and O("Pul").num_teeth == 24 and abs(O("Pul").height.Value - 9) < 1e-9 and "z24" in S(r),
+      "gear_edit on a timing pulley: %s" % S(r))
+r = rpc("gear_edit", ref="Pul", module=2)
+check(not r["ok"] and "no module" in S(r) and "teeth" in S(r), "a pulley has no module: %s" % S(r))
+
 # ---- steel frame profiles
 r = rpc("steel_frame", profile="IPE200", points="20m,0,0; 20m,0,3m; 24m,0,3m", name="Frame")
 kg0 = r.get("weight_kg")
@@ -222,3 +231,4 @@ check(fl_ and abs(O("NS").Placement.Base.z - fl_[0].Shape.BoundBox.ZMax) < 1e-6,
       "piece in a finished room stands on the floor finish (z %.0f)" % O("NS").Placement.Base.z)
 
 print("ALL OK" if not bad else "FAILS: %s" % bad)
+_harness.finish(bad)

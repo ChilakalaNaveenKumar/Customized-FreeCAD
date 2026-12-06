@@ -15,7 +15,7 @@ does not compute chemistry, terrain or anatomy. Ask once: print or view/animate?
 ## Molecules (RDKit)
 
 1. Source of coordinates: a supplied SDF/PDB (PubChem 3D conformer) or RDKit: SMILES → AddHs →
-   EmbedMolecule → MMFF optimise → coordinates. `fcad molecule smiles=... `† (planned RDKit tool);
+   EmbedMolecule → MMFF optimise → coordinates. `fcad molecule smiles=...` (or a common name);
    today run RDKit through `fcad python` only to read coordinates, then build with tools.
 2. Build: atoms as spheres (CPK colours, radius scaled), bonds as cylinders, one definition per
    element + links; scale 1 Å = 10 mm for prints (state it).

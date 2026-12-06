@@ -2,6 +2,7 @@
 assembly and expected contacts (walls/slabs/doors meeting, furniture on the floor, rugs), still finds a real overlap."""
 import json, os, resource, sys, tempfile, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 from aibridge import replay, server
 server.load_tools()
@@ -98,3 +99,4 @@ r = rpc("clash", refs=sofa.Label)
 check(not r["ok"] and "at least 2" in S(r), "one assembly alone refused: %s" % S(r))
 
 print("ALL OK" if not bad else "FAILS: %s" % bad)
+_harness.finish(bad)

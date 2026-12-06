@@ -103,6 +103,8 @@ def _copy_group(objs):
         for g in _groups(o):
             g.Group = g.Group + [c]
         _copy_view(o, c)
+    from . import assets
+    assets.share(d)   # a copied person or library model shows the stored meshes, not its own copy of them
     return pairs, len(extra)
 
 

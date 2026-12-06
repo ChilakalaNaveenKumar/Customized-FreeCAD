@@ -160,6 +160,99 @@ def _label_point(f, pts):
     return Vector((a + b) / 2.0, c.y, 0)
 
 
+def _text_box(t, at):
+    """XY box a centred room label covers when its anchor sits at `at` (first baseline there, lines go down)."""
+    lines = [str(x) for x in (getattr(t, "Text", None) or [""])]
+    vo = getattr(t, "ViewObject", None)
+    size = None
+    if vo is not None and "FontSize" in vo.PropertiesList:
+        size = getattr(vo.FontSize, "Value", vo.FontSize)
+    if not size:
+        from .sheetpage import _MEM
+        size = float(_MEM.get((t.Document.Name, t.Name), {}).get("size") or 200.0)
+    w = max(len(x) for x in lines) * size * 0.7
+    lh = size * 1.5
+    return (at.x - w / 2.0, at.y - lh * (len(lines) - 1) - size * 0.4, at.x + w / 2.0, at.y + size * 1.4)
+
+
+def _obstacles(d, room, pts):
+    """XY boxes of furniture (plan symbols and 3D pieces) standing in this room."""
+    import Part as _P
+    out = []
+    z = room.Shape.BoundBox.ZMin if not room.Shape.isNull() else 0.0
+    for o in d.Objects:
+        if "AIPlanFurniture" not in o.PropertiesList and not (o.TypeId == "App::Part" and "AIKind" in o.PropertiesList):
+            continue
+        try:
+            bb = (o.Shape if "AIPlanFurniture" in o.PropertiesList else _P.getShape(o)).BoundBox
+        except Exception:
+            continue
+        if not bb.isValid() or abs(bb.ZMin - z) > 2500:
+            continue   # another floor
+        if _inside(Vector(bb.Center.x, bb.Center.y, 0), pts):
+            out.append((bb.XMin, bb.YMin, bb.XMax, bb.YMax))
+    return out
+
+
+def _overlap(a, b):
+    dx = min(a[2], b[2]) - max(a[0], b[0])
+    dy = min(a[3], b[3]) - max(a[1], b[1])
+    return dx * dy if dx > 0 and dy > 0 else 0.0
+
+
+def fit_label(d, room):
+    """Put a room's name/size/area where it reads: inside the room, off the furniture, as near the middle as that
+    allows (the middle is where furniture goes too, so the name was printed over the sofa)."""
+    t = d.getObject(getattr(room, "PlanLabel", "") or "")
+    if t is None or room.Shape.isNull() or not room.Shape.Wires:
+        return False
+    pts = [v.Point for v in room.Shape.Wires[0].OrderedVertexes]
+    f = room.Shape.Faces[0] if room.Shape.Faces else None
+    if f is None:
+        return False
+    gap = (_text_box(t, Vector())[3] - _text_box(t, Vector())[1]) / max(1, len(getattr(t, "Text", None) or [1])) * 0.6
+    obs = [(a - gap, b - gap, c + gap, e + gap) for a, b, c, e in _obstacles(d, room, pts)]   # breathing room
+    bb = room.Shape.BoundBox
+    mid = _label_point(f, pts)
+    z = t.Placement.Base.z
+    pad = min(bb.XLength, bb.YLength) * 0.04
+    best = None
+    n = 9
+    cands = [mid] + [Vector(bb.XMin + bb.XLength * (i + 0.5) / n, bb.YMin + bb.YLength * (j + 0.5) / n, 0)
+                     for i in range(n) for j in range(n)]
+    for p in cands:
+        box = _text_box(t, p)
+        corners = [Vector(box[0] - pad, box[1] - pad, 0), Vector(box[2] + pad, box[1] - pad, 0),
+                   Vector(box[2] + pad, box[3] + pad, 0), Vector(box[0] - pad, box[3] + pad, 0)]
+        outside = sum(1 for c in corners if not _inside(c, pts))
+        hit = sum(_overlap(box, o) for o in obs)
+        score = (outside, hit, (p - mid).Length)
+        if best is None or score < best[0]:
+            best = (score, p)
+    if best is None:
+        return False
+    lines = list(getattr(t, "Text", None) or [])
+    if (best[0][0] or best[0][1]) and len(lines) == 3 and not getattr(fit_label, "_short", False):
+        t.Text = [lines[0], lines[2]]   # no clear spot for all three lines: name and area, as drafters do
+        fit_label._short = True
+        try:
+            return fit_label(d, room)
+        finally:
+            fit_label._short = False
+    p = best[1]
+    t.Placement.Base = Vector(p.x, p.y, z)
+    return True
+
+
+def fit_labels_at(d, x, y):
+    """After furniture lands at (x, y): re-place the label of the room it stands in."""
+    for r in d.Objects:
+        if "PlanRoom" in r.PropertiesList and "PlanLabel" in r.PropertiesList and not r.Shape.isNull() and r.Shape.Wires:
+            pts = [v.Point for v in r.Shape.Wires[0].OrderedVertexes]
+            if _inside(Vector(x, y, 0), pts):
+                fit_label(d, r)
+
+
 def _is_rect(pts):
     if len(pts) != 4:
         return False
@@ -193,6 +286,31 @@ def _level_group(d, lv):
         sub.Label = lbl
         g.addObject(sub)
     return sub
+
+
+ROOM_FILL = (0.97, 0.95, 0.90)   # pale paper tone: black names and sizes stay readable on it
+ROOM_EDGE = (0.15, 0.15, 0.15)
+
+
+def _room_look(w):
+    vo = getattr(w, "ViewObject", None)
+    if vo is None:
+        return
+    try:
+        vo.ShapeColor = ROOM_FILL
+        vo.LineColor = ROOM_EDGE
+        vo.LineWidth = 2.0
+        if hasattr(vo, "Lighting"):
+            vo.Lighting = "Two side"     # seen from above, one-sided lighting turned the fill dark grey
+        if hasattr(vo, "ShapeAppearance"):
+            ms = list(vo.ShapeAppearance)
+            for m in ms:                 # a little self-glow: the fill shows at its true paper tone, not shaded
+                m.DiffuseColor = ROOM_FILL + (1.0,)
+                m.EmissiveColor = (0.55, 0.54, 0.51, 1.0)
+                m.AmbientColor = (0.5, 0.5, 0.5, 1.0)
+            vo.ShapeAppearance = ms
+    except Exception:
+        pass
 
 
 @tool("plan_room", "2D room outline for the floor plan (no height): name + polygon or corner+width+depth; labels "
@@ -240,6 +358,7 @@ def plan_room(name, polygon=None, corner=None, width=None, depth=None, label=Tru
             w.addProperty("App::PropertyString", "PlanLevel", "Plan", "Level (internal name) this room is drawn on")
             w.PlanLevel = lkey
         g.addObject(w)
+        _room_look(w)
         made = [lbl]
         if units.boolean(label, "label"):
             lines = [lbl] + ([size] if _is_rect(pts) else []) + [_sq(f.Area, True)]
@@ -254,6 +373,8 @@ def plan_room(name, polygon=None, corner=None, width=None, depth=None, label=Tru
         sh = w.Shape
         if sh.isNull() or not sh.isValid() or not sh.Faces or abs(sh.Area - f.Area) > 1e-3 * f.Area + 1.0:
             _fail("room outline could not be built", "check the points")
+        if units.boolean(label, "label"):
+            fit_label(d, w)   # a room drawn around furniture already on the plan keeps its name off it
     res = {"id": lbl, "summary": "Plan room %s %s, %s%s, in %s" % (
         lbl, size, _sq(f.Area), (", %d corner(s) snapped to neighbours" % snapped) if snapped else "", g.Label),
         "area": _sq(f.Area), "size": size, "made": made}

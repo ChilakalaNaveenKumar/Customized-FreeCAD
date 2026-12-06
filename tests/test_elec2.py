@@ -3,6 +3,7 @@ kicad_model, spice_sim, wire_harness; plus pcb's real 3D packages (legs on their
 value->footprint table and background backup/restore."""
 import csv, json, math, os, sys, tempfile, zipfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 from aibridge import replay, server
 loaded, failed = server.load_tools()
@@ -317,3 +318,4 @@ check(r["ok"] and not p.GetBool("Gradient") and p.GetUnsigned("BackgroundColor")
       "BackgroundColor4" not in p.GetUnsigneds() and not os.path.isfile(bk), "previous puts back exactly the user's own")
 
 print("ALL OK" if not bad else "FAILS: %s" % bad)
+_harness.finish(bad)

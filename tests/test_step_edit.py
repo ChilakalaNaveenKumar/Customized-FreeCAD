@@ -1,6 +1,7 @@
 """step_edit / step_delete: change or drop an earlier step, later steps follow and differences are reported."""
 import json, os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 from aibridge import replay, server
 server.load_tools()
@@ -56,3 +57,4 @@ check(r["ok"] and d.getObjectsByLabel("Roof") and abs(w.Shape.BoundBox.XMin - 40
       "edit from an earlier view brings the model back and applies offset (at dropped): %s" % r.get("summary", r.get("error"))[:160])
 check("at the latest step" in rpc("replay_list")["summary"], "back at the latest step")
 print("FAILED: %s" % bad if bad else "ALL OK")
+_harness.finish(bad)

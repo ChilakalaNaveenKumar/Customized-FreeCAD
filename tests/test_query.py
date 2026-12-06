@@ -2,6 +2,7 @@
 compare_levels, describe - read-only, answers in the document's units, failures give hints."""
 import json, os, sys, tempfile, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 from aibridge import replay, server, registry
 server.load_tools()
@@ -234,3 +235,4 @@ for t, a in (("levels", {}), ("where", {"refs": "Bed"}), ("objects_at", {"at": "
     check(r["ok"] and r["ms"] < 4000, "%s on %d objects: %d ms" % (t, len(d.Objects), r.get("ms", -1)))
 check(len(json.dumps(rpc("levels"))) < 6000, "levels output stays compact with 1200 extra solids")
 print("ALL OK" if not bad else "FAILS: %s" % bad)
+_harness.finish(bad)

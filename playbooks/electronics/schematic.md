@@ -20,11 +20,11 @@ checkers decide. Never invent pad geometry or pin numbers.
 3. **Real parts.** For each block a real MPN (+ LCSC C-number, JLC Basic first) and its datasheet
    application circuit: decoupling, pull-ups, crystal, CC resistors. Footprint = a KiCad library name
    (`fcad footprint_lib action=search query='SOT-23-5'`). Resolver from the KiCad install / easyeda2kicad
-   is planned†; until then mark every footprint you could not resolve.
-4. **Netlist DSL†** (parts with ref, value, MPN, footprint; nets pin-level). Today: draw it with
+   is `fcad kicad_footprint` (real pads from the KiCad library); until then mark every footprint you could not resolve.
+4. **Netlist** (parts with ref, value, MPN, footprint; nets pin-level). Today: draw it with
    `fcad schematic parts='[...]' nets='[...]'` via `fcad batch < file` (JSON in a file), every pin
    numbered and named; then `fcad netlist format=kicad`.
-5. **ERC.** `kicad-cli sch erc` when KiCad is installed†; else `fcad erc` — label the result "approximate".
+5. **ERC.** `fcad kicad_write` then `fcad kicad_check` (kicad-cli ERC); else `fcad erc` — label the result "approximate".
 6. **Gate:** parts table (ref, value, MPN/LCSC, footprint, why) + net summary; `fcad stage name=brief
    waiting=1` (netlist gate); one question. 30 s silence = approved → `electronics/pcb_fab`.
 

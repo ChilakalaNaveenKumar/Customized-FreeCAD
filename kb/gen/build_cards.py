@@ -126,7 +126,7 @@ for mod, items in sorted(api.items()):
             src = used[k]; py = snips.O.get(src) or snips.Cm.get(src)
         ok, vs, err = ver("api:" + k, py)
         card = {"id": "api:" + k, "kind": "api", "title": "%s.%s%s" % (mod, name, "" if it["kind"] == "function" else " (class)"),
-                "workbench": {"Arch": "BIM", "ArchCommands": "BIM", "ArchComponent": "BIM", "importIFC": "BIM", "exportIFC": "BIM", "Draft": "Draft", "DraftVecUtils": "Draft", "DraftGeomUtils": "Draft", "importDXF": "Draft", "FreeCAD": "Core", "Units": "Core", "Part": "Part", "Sketcher": "Sketcher", "TechDraw": "TechDraw", "CAM": "CAM", "Mesh": "Mesh", "Import": "Core", "Spreadsheet": "Spreadsheet", "Measure": "Core"}.get(mod.split(".")[0], "Core"),
+                "workbench": {"Arch": "BIM", "ArchCommands": "BIM", "ArchComponent": "BIM", "importers": "BIM", "Draft": "Draft", "DraftVecUtils": "Draft", "DraftGeomUtils": "Draft", "importDXF": "Draft", "FreeCAD": "Core", "Units": "Core", "Part": "Part", "Sketcher": "Sketcher", "TechDraw": "TechDraw", "CAM": "CAM", "Mesh": "Mesh", "Import": "Core", "Spreadsheet": "Spreadsheet", "Measure": "Core"}.get(mod.split(".")[0], "Core"),
                 "what": short(it["doc"], 260) or "%s in %s" % (it["kind"], mod), "inputs": sig[:200],
                 "python": py or "", "related": [], "pitfalls": [], "tags": ("%s %s %s" % (mod, name, re.sub("([a-z])([A-Z])", r"\1 \2", name).replace("_", " "))).lower(),
                 "source": "FreeCAD 1.1.4 runtime inspect", "verified": ok, "verify": vs}

@@ -1,6 +1,7 @@
 """Regression checks for AUDIT_2026-12-02 timeline findings (4, 8, 9, 10, 11, 12, 19)."""
 import json, os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 from aibridge import replay, server
 server.load_tools()
@@ -67,3 +68,4 @@ d.openTransaction("Manual"); d.getObject("Wall").Height = 3500; d.commitTransact
 r = rpc("replay_goto", n=1)
 check(not r["ok"] and r.get("code") != "history_gone", "manual edit stops goto without asking for a rebuild: %s" % r.get("error"))
 print("FAILED: %s" % bad if bad else "ALL OK")
+_harness.finish(bad)

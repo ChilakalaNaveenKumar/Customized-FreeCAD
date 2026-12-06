@@ -4,6 +4,8 @@ import json
 import math
 import time
 
+import os
+
 import FreeCAD
 
 PARAM = "User parameter:BaseApp/Preferences/Mod/AIBridge"
@@ -33,7 +35,12 @@ COMMANDS = {
 
 
 def enabled():
-    return FreeCAD.GuiUp and FreeCAD.ParamGet(PARAM).GetBool("ShowSteps", True)
+    # the hidden worker shows nobody anything: the window animates the steps when they land there
+    if FreeCAD.GuiUp:
+        from . import view3d
+        if view3d.walking():
+            return False   # the person is walking inside: the AI's edits land, its camera stays out of the way
+    return FreeCAD.GuiUp and not os.environ.get("AIBRIDGE_WORKER") and FreeCAD.ParamGet(PARAM).GetBool("ShowSteps", True)
 
 
 def speed():
@@ -718,6 +725,26 @@ def _keep_in_view(doc, changed=None):
         grown.enlarge(max(bb.XLength, bb.YLength, 1000.0) * 0.25)
         _framed[doc.Name] = grown
         Gui.SendMsgToActiveView("ViewFit")
+
+
+def cancel(state):
+    """The step did not land: take the show down (drawn path, lit button, pointer) without animating anything."""
+    if not state:
+        return
+    try:
+        if state.get("sketch"):
+            state["sketch"].cur = None
+            state["sketch"].close()
+        for a in state.get("gone") or []:
+            a.done()
+        if state.get("btn") is not None:
+            state["btn"].setStyleSheet(getattr(state["btn"], "_show_old_css", ""))
+        __import__("FreeCADGui").Selection.clearSelection()
+    except Exception as e:
+        FreeCAD.Console.PrintLog("AIBridge showcase: %s\n" % e)
+    finally:
+        if state.get("cur") is not None:
+            state["cur"].close()
 
 
 def after(state, result):

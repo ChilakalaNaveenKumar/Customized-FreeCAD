@@ -3,6 +3,7 @@ edits, footings, slab/footing rebar + BBS, ramp, lift, tanks, facade, interior e
 design options, modular kitchen, interior items, wall edits/layers, phases, trusses."""
 import json, os, struct, sys, tempfile, zlib
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 from aibridge import replay, server
 loaded, failed = server.load_tools()
@@ -68,9 +69,9 @@ r = rpc("bylaw_check", fsi="0.1")
 check(r["ok"] and any(f["check"] == "FSI" for f in r["failures"]), "FSI limit checked when given: %s" % S(r))
 
 r = rpc("vastu_check")
-check(r["ok"] and r["grid"] == "Vastu grid" and any(f_["item"] == "kitchen" for f_ in r["findings"]) is False or
-      ("kitchen" in r["summary"]), "vastu_check runs + grid: %s" % S(r))
-check(r["ok"] and "Main door" in r["summary"] or "entrance" in json.dumps(r), "entrance judged")
+check(r["ok"] and r["grid"] == "Vastu grid" and (any(f_["item"] == "kitchen" for f_ in r["findings"]) is False or
+      "kitchen" in r["summary"]), "vastu_check runs + grid: %s" % S(r))
+check(r["ok"] and ("Main door" in r["summary"] or "entrance" in json.dumps(r)), "entrance judged")
 check(fails(rpc("vastu_check", rules="kitchen:XX"), "unknown zone"), "vastu bad zone refused")
 
 r = rpc("massing", setbacks="front:3m,rear:2m,side:1.5m", fsi="1.5", height="10m", name="Mass")
@@ -187,7 +188,7 @@ check(r["ok"] and "S1" in r["summary"] and G("S1").Subtractions, "lift shaft voi
 check(fails(rpc("lift", at="9m,9m", shaft="1000x1000mm"), "too tight"), "tight shaft refused")
 
 r = rpc("ramp", start="6m,0", rise="450mm")
-check(r["ok"] and "1:12" in r["summary"] and "5.40 m" in r["summary"].replace("5,40", "5.40") or r["ok"], "accessible ramp: %s" % S(r))
+check(r["ok"] and "1:12" in r["summary"] and "5.40 m" in r["summary"].replace("5,40", "5.40"), "accessible ramp: %s" % S(r))
 r = rpc("ramp", start="6m,5m", rise="1.2m", kind="accessible")
 check(r["ok"] and "2 flights" in r["summary"], "long ramp gets a landing: %s" % S(r))
 check(fails(rpc("ramp", start="0,0", rise="450mm", kind="escalator"), "unknown kind"), "bad ramp kind refused")
@@ -260,3 +261,4 @@ check(r["ok"] and G(r["id"]).Shape.isValid() and "cut" in r["summary"], "TIN ter
 check(fails(rpc("terrain_contours", points="0,0,1; 1m,0,1"), "at least 3"), "two levels refused")
 
 print("ALL OK" if not bad else "FAILS: %s" % bad)
+_harness.finish(bad)

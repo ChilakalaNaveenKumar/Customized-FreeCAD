@@ -14,15 +14,15 @@ exit_condition: IFC4 file written; parsed back with per-storey counts of each IF
 1. **Purpose.** Who receives it and what for (structure: columns/beams/slabs/core walls/stairs;
    MEP: spaces, ceilings, openings; coordination: everything). Ask for their storey names,
    elevations and origin if they have a model; match them.
-2. **Pre-check.** `fcad check scope=ifc`† — elements outside storeys, missing IfcType, Links,
+2. **Pre-check.** `fcad check scope=ifc` — elements outside storeys, missing IfcType, Links,
    App::Parts and PartDesign Bodies (the exporter does not fully support them), furniture as proxies.
    Today: `fcad find kind=solid` outside storeys, `fcad inspect deep=1`, `fcad state detail=full ref=<x>`
    for IfcType.
 3. **Fix the source**, not the file: set IfcType on columns/beams/slabs (Arch Structure), put strays in
    their storey, convert Part boxes that stand for building elements into BIM objects.
 4. **Expand links.** Linked typical floors must come out as real elements in each IfcBuildingStorey.
-   `fcad export_file path=...ifc expand_links=1`† (today: export to a temporary copy where links are
-   made real, never in the user's working model).
+   `fcad export_file path=...ifc` does this: it exports from a scratch copy whose links are made real
+   (never the user's working model) and reads the file back to compare counts per storey.
 5. **Subset** if asked ("just the structure"): `fcad export_file path=... refs=<structural objects>`
    — export a selection; never delete things from the model to export.
 6. **Grids.** `fcad axis_grid x='6m,6m' y='6m,6m'` named A–C / 1–3 at column centres if asked;

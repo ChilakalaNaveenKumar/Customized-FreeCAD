@@ -13,6 +13,9 @@ Goal: turn one sentence into a spec a professional would sign off, without drawi
 
 ## Steps (one default tool each)
 
+0. **Where and what is normal there.** Ask (or read from the plot) the city/country; if the code set
+   (`fcad playbook name=codes/<locale>`) lacks a number, search the web for local norms (floor-to-floor
+   height, stair and room widths, setbacks) and cite the source. Ask where to start; state every assumption.
 1. **Locale and code set.** From the text, units or plot ("Bangalore", "Fresno", "council",
    "HDB", Portuguese text). Load `codes/<locale>.json` and name the rule set and edition.
    Unknown → ask, or state "assuming <X>, tell me if not". Tool: read the codes file.
@@ -29,7 +32,7 @@ Goal: turn one sentence into a spec a professional would sign off, without drawi
    climate moves (chajjas, deep eaves, cross-ventilation, shading).
 6. **Write the spec** as a compact table: rooms × target size (both units) × storey, totals vs
    limits, assumptions, open questions (max 3–5, only ones that change the design).
-   Store it: `fcad spec set`† (today: `fcad params set="plot_w=9.14m; plot_d=12.19m; ftf=3.1m; ..."`).
+   Store it: `fcad spec action=set data=<file.json>` (driving numbers also in `fcad params`).
 7. **Gate:** `fcad stage name=brief waiting=1`, end with one question. 30 s silence = approved.
 
 ## Worked example (test set IN-01, turns 1–2)

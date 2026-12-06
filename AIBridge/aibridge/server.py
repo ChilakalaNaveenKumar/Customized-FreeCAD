@@ -33,6 +33,11 @@ def load_tools():
         except Exception:
             failed[m.name] = traceback.format_exc()
             log("tool module %s failed:\n%s" % (m.name, failed[m.name]))
+    try:
+        from . import bimfast
+        bimfast.install()
+    except Exception:
+        failed["bimfast"] = traceback.format_exc()
     return loaded, failed
 
 
@@ -42,6 +47,10 @@ def dispatch(req):
     if not isinstance(req, dict) or "tool" not in req:
         return {"id": rid, "result": {"ok": False, "error": "request must be {\"id\",\"tool\",\"args\"}"}}
     name, args = req["tool"], req.get("args") or {}
+    if isinstance(name, str) and name.startswith("_pipe_"):   # the window <-> hidden worker FreeCAD
+        from . import pipeline
+        res = (pipeline.worker_request if pipeline.WORKER else pipeline.gui_request)(name, args)
+        return {"id": rid, "result": res}
     registry.ensure()
     if not isinstance(args, dict):
         return {"id": rid, "result": {"ok": False, "error": "args must be an object"}}
@@ -88,11 +97,22 @@ def handle_line(line):
     except ValueError as e:
         return {"id": None, "result": {"ok": False, "error": "bad JSON: %s" % e}}
     from . import replay
-    if replay.BUSY[0] and isinstance(req, dict) and req.get("tool") not in ("ping", "tools", "help"):
+    # while the timeline replays, steps from the AI's worker still queue (dropping one would lose it) and the
+    # worker may ask how far the window is; everything else waits
+    quiet = isinstance(req, dict) and (req.get("tool") == "_pipe_step" or (
+        req.get("tool") == "_pipe_gui" and (req.get("args") or {}).get("tool") == "window_status"))
+    if replay.BUSY[0] and isinstance(req, dict) and req.get("tool") not in ("ping", "tools", "help") and not quiet:
         return {"id": req.get("id"), "result": {"ok": False, "error": "the step timeline is replaying right now",
                                                 "hint": "try again in a few seconds"}}
     show = None
     registry.ensure()
+    from . import pipeline
+    if pipeline.WORKER and isinstance(req, dict) and not str(req.get("tool", "")).startswith("_pipe_"):
+        try:
+            return pipeline.worker_call(req, dispatch)   # hidden worker: run, check, hand the result to the window
+        except Exception as e:
+            log(traceback.format_exc())
+            return {"id": req.get("id"), "result": {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}}
     if isinstance(req, dict) and registry.TOOLS.get(req.get("tool"), {}).get("mutates"):
         from . import showcase  # the user watches each AI change being made, step by step
         show = showcase.before(req["tool"], req.get("args") or {})
@@ -166,16 +186,26 @@ class Server:
         self.srv.close()
 
 
+# each undo step keeps the changed shapes: ~1.4 MB a step on the G+3 house (~68 MB before bimfast's storey fix),
+# so 50 steps hold ~70 MB; the timeline rebuilds anything older
+UNDO_STEPS = 50
+WORKER_UNDO_STEPS = 10   # the window keeps the long timeline
+
+
 def start(port=None):
     global _server
     if _server is not None:
         return _server
-    from . import replay as _r  # noqa: F401
     p = FreeCAD.ParamGet(PARAM)
-    port = port or p.GetInt("Port", DEFAULT_PORT)
+    from . import pipeline
+    if pipeline.WORKER:
+        port = int(os.environ["AIBRIDGE_PORT"])   # the window chose it and waits for it
+    # AIBRIDGE_WINDOW_PORT: a test instance keeps its window port away from the person's own FreeCAD
+    port = port or int(os.environ.get("AIBRIDGE_WINDOW_PORT") or 0) or p.GetInt("Port", DEFAULT_PORT)
     doc_p = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document")
-    if doc_p.GetInt("MaxUndoSize", 20) < 300:  # the name FreeCAD reads; step timelines walk undo/redo
-        doc_p.SetInt("MaxUndoSize", 300)
+    want = WORKER_UNDO_STEPS if pipeline.WORKER else UNDO_STEPS
+    if doc_p.GetInt("MaxUndoSize", 20) != want:  # the name FreeCAD reads; step timelines walk undo/redo
+        doc_p.SetInt("MaxUndoSize", want)
     registry._LOADER[0] = load_tools  # tool modules load on the first call (~0.4 s), not during start-up
     err = None
     for p_try in range(port, port + 10):  # a second FreeCAD gets the next free port, not someone else's model

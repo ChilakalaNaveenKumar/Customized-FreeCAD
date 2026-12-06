@@ -556,6 +556,8 @@ def _look_in(view, room, size, return_path, path):
     if path is None:
         os.makedirs(os.path.join(tempfile.gettempdir(), "aibridge_looks"), exist_ok=True)
         path = os.path.join(tempfile.gettempdir(), "aibridge_looks", "look_%d.png" % int(time.time() * 1000))
+    if view3d.walking():
+        raise ToolFailed("the user is walking through the model", "ask them to press Esc first")
     cam0, type0, mod0 = av.getCamera(), av.getCameraType(), gd.Modified
     was = view3d.is_dollhouse(d)
     try:
@@ -694,9 +696,10 @@ def _edge_of(host, c):
     return best
 
 
-def _subvol(o):
+def _subvol(o, host=None):
+    """The volume the opening cuts; with host, only through that wall (Arch's own cut), not across a narrow shaft."""
     try:
-        sv = o.Proxy.getSubVolume(o)
+        sv = o.Proxy.getSubVolume(o, host=host) if host is not None else o.Proxy.getSubVolume(o)
         return sv if sv is not None and not sv.isNull() else None
     except Exception:
         return None
@@ -704,6 +707,7 @@ def _subvol(o):
 
 def _check_openings(f, d, bim):
     spans = {}
+    levels = sorted({o.Placement.Base.z for o in d.Objects if getattr(o, "IfcType", "") == "Building Storey"})
     for o, k in bim:
         if k not in _OPENINGS:
             continue
@@ -712,7 +716,7 @@ def _check_openings(f, d, bim):
             f.add("warn", "%s is not hosted in any wall" % k, o.Label, "set its Hosts to the wall it belongs to")
             continue
         host = hs[0]
-        sv = _subvol(o)
+        sv = _subvol(o, host)
         if sv is None:
             continue
         hb = host.Shape.BoundBox
@@ -728,8 +732,13 @@ def _check_openings(f, d, bim):
         # the subvolume runs far past the wall, so compare with the hole the opening should make
         hole = (_val(o, "Width") or _dims(o)[1]) * (_val(o, "Height") or _dims(o)[2]) * (_val(host, "Width") or 200.0)
         if hole > 0 and rest > 0.25 * hole:
+            from .edit import _lift_of
+            lf = _lift_of(host, quiet=True)
             f.add("error", "%s is hosted but does not cut the wall (wall volume unchanged)" % k,
-                  "%s -> %s" % (o.Label, host.Label), "recompute the wall; make sure the opening is inside the wall thickness")
+                  "%s -> %s" % (o.Label, host.Label),
+                  ("the lift came apart (parts moved by hand): run lift_edit ref=%s with no changes to rebuild it "
+                   "with its doors and voids" % lf.Label) if lf is not None else
+                  "recompute the wall; make sure the opening is inside the wall thickness")
         H = hb.ZLength
         z0, z1 = sb.ZMin - hb.ZMin, sb.ZMax - hb.ZMin
         if z1 > H + 1:
@@ -738,8 +747,12 @@ def _check_openings(f, d, bim):
         if z0 < -1:
             f.add("error", "%s starts %s below the wall base" % (k, M(-z0)), "%s -> %s" % (o.Label, host.Label),
                   "raise the opening to sill 0 or more")
-        if k == "Door" and z0 > 100:
-            f.add("warn", "door sill is %s above the floor" % M(z0), o.Label, "set the door bottom to 0")
+        if k == "Door":
+            # a wall can span several storeys (a lift shaft): the sill counts from the floor level below the door
+            fl = [z for z in levels if z <= sb.ZMin + 1.0 and z >= hb.ZMin - 1.0]
+            sill = sb.ZMin - (max(fl) if fl else hb.ZMin)
+            if sill > 100:
+                f.add("warn", "door sill is %s above the floor" % M(sill), o.Label, "set the door bottom to 0")
         e = _edge_of(host, _shape(o).BoundBox.Center if _shape(o) else sb.Center)
         if e is None:
             continue
@@ -752,15 +765,62 @@ def _check_openings(f, d, bim):
         elif min(t0, L - t1) < 100:
             f.add("warn", "%s is only %s from a wall end/corner" % (k, M(min(t0, L - t1))),
                   "%s -> %s" % (o.Label, host.Label), "keep openings at least 100 mm from corners")
-        spans.setdefault((host.Name, i), []).append((t0, t1, o.Label))
+        spans.setdefault((host.Name, i), []).append((t0, t1, o.Label, sb.ZMin, sb.ZMax))
     for (hn, _), lst in spans.items():
         lst.sort()
-        for (a0, a1, an), (b0, b1, bn) in zip(lst, lst[1:]):
-            if b0 < a1:
-                f.add("error", "openings overlap", "%s / %s on %s" % (an, bn, d.getObject(hn).Label), "move one of them")
-            elif b0 - a1 < 100:
-                f.add("warn", "openings only %s apart" % M(b0 - a1), "%s / %s on %s" % (an, bn, d.getObject(hn).Label),
-                      "keep at least 100 mm between openings")
+        for j, (a0, a1, an, az0, az1) in enumerate(lst):
+            for (b0, b1, bn, bz0, bz1) in lst[j + 1:]:
+                if b0 - a1 >= 100:
+                    break
+                if bz0 >= az1 - 1 or az0 >= bz1 - 1:
+                    continue   # one above the other (landing doors on a shaft wall)
+                if b0 < a1:
+                    f.add("error", "openings overlap", "%s / %s on %s" % (an, bn, d.getObject(hn).Label),
+                          "move one of them")
+                else:
+                    f.add("warn", "openings only %s apart" % M(b0 - a1), "%s / %s on %s" % (
+                        an, bn, d.getObject(hn).Label), "keep at least 100 mm between openings")
+
+
+def _check_lifts(f, d):
+    """Lifts made by the lift tool: shaft, car and landing doors still where the lift call put them."""
+    import json as _j
+    import Draft
+    from .. import units as _u
+    from .bim import _uncut
+    for sh in d.Objects:
+        a = getattr(sh, "AIArgs", "") if "AIMade" in sh.PropertiesList else ""
+        try:
+            a = _j.loads(a) if a else {}
+        except ValueError:
+            continue
+        if a.get("car") is None or sh.Shape.isNull():
+            continue
+        c = _u.point(a["at"])
+        made = [d.getObject(n) for n in _j.loads(sh.AIMade)]
+        bad = []
+        sc = sh.Shape.BoundBox.Center
+        if abs(sc.x - c.x) > 5 or abs(sc.y - c.y) > 5:
+            bad.append("shaft is off its centre by %s" % M(((sc.x - c.x) ** 2 + (sc.y - c.y) ** 2) ** 0.5))
+        for o in made:
+            if o is None or getattr(o, "Shape", None) is None or o.Shape.isNull():
+                continue
+            if " car" in o.Label and Draft.getType(o) == "Structure":
+                cc = o.Shape.BoundBox.Center
+                if abs(cc.x - sc.x) > 5 or abs(cc.y - sc.y) > 5:
+                    bad.append("car %s is not centred in the shaft" % o.Label)
+            if Draft.getType(o) == "Window":
+                if sh not in (o.Hosts or []):
+                    bad.append("%s lost its shaft" % o.Label)
+                elif _uncut(o, sh):
+                    bad.append("%s does not cut the shaft" % o.Label)
+        gone = [n for n, o in zip(_j.loads(sh.AIMade), made) if o is None]
+        if gone:
+            bad.append("%d lift part(s) deleted" % len(gone))
+        if bad:
+            f.add("error", "lift came apart: " + "; ".join(bad[:6]), sh.Label,
+                  "run lift_edit ref=%s with no changes: it rebuilds the shaft, car, doors and slab voids from the "
+                  "lift call (generic move/python on lift parts breaks it)" % sh.Label)
 
 
 def _check_rooms(f, d, bim, min_area):
@@ -956,7 +1016,7 @@ def analyze(checks="all", ref=None, min_room_m2=6.0):
     if bad:
         return {"ok": False, "error": "unknown check %s" % bad, "hint": "use " + ", ".join(_CHECKS)}
     f = _F()
-    fns = {"geometry": lambda: _check_geometry(f, d, bim), "openings": lambda: _check_openings(f, d, bim),
+    fns = {"geometry": lambda: _check_geometry(f, d, bim), "openings": lambda: (_check_openings(f, d, bim), _check_lifts(f, d)),
            "rooms": lambda: _check_rooms(f, d, bim, float(min_room_m2)),
            "roof_slab": lambda: _check_roof_slab(f, d, bim), "units": lambda: _check_units(f, d, bim),
            "stairs": lambda: _check_stairs(f, d, bim)}

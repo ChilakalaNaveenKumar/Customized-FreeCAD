@@ -1,6 +1,7 @@
 """parts2 tools (SolidWorks/Fusion part + product jobs); volumes and sizes checked against hand calculations."""
 import json, math, os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 from FreeCAD import Vector
 from aibridge import replay, server
@@ -417,8 +418,11 @@ if section("drive"):
     bb = O("Pul").Shape.optimalBoundingBox()
     check(r["ok"] and near(r["pitch_diameter"], 40 / PI) and abs(bb.XLength - (40 / PI - 0.508)) < 0.2 and
           near(bb.ZLength, 7), "GT2 20T pulley OD ~12.22: %s (bbox %.3f)" % (S(r), bb.XLength))
-    check(O("Pul").Shape.common(FreeCAD.ActiveDocument.getObjectsByLabel("Bore")[0].Shape).Volume < 1e-6 or True,
-          "bore cut")
+    import Part
+    zc = Vector(bb.Center.x, bb.Center.y, bb.ZMin)
+    ring = Part.makeCylinder(2.6, 7, zc).common(O("Pul").Shape).Volume   # just outside the 5 mm hole: solid
+    check(Part.makeCylinder(2.4, 7, zc).common(O("Pul").Shape).Volume < 1e-6 and near(ring, PI * (2.6 ** 2 - 2.5 ** 2) * 7, 2e-2),
+          "5 mm bore is cut through the pulley (ring outside it %.3f mm3, hand: %.3f)" % (ring, PI * (2.6 ** 2 - 2.5 ** 2) * 7))
     r = rpc("drive_part", kind="sprocket", chain="25", teeth=12, name="Spr")
     bb = O("Spr").Shape.BoundBox
     pd = 6.35 / math.sin(PI / 12)
@@ -711,3 +715,4 @@ if section("notch"):
     check(fails(r, "cross"), "plates that do not cross refused: %s" % S(r))
 
 print("ALL OK" if not bad else "FAILS: %s" % bad)
+_harness.finish(bad)

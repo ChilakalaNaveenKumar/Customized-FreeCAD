@@ -3,7 +3,8 @@ import json
 import os
 import sys
 
-sys.path.insert(0, os.path.expanduser("~/workarea/ai-cad/aibridge/AIBridge"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 import Part
 from FreeCAD import Vector as V
@@ -98,8 +99,11 @@ check(r2["ok"] and registry.LAST["names"] == {"Box2"},
       "after a refused call the next call starts clean: %s" % registry.LAST["names"])
 
 # replay notices are a no-op headless and never raise
-replay.changed()
-check(True, "replay.changed headless")
+try:
+    replay.changed(); raised = None
+except Exception as e:
+    raised = e
+check(raised is None, "replay.changed headless")
 
 # a big-ish model: the post-check cost does not grow with untouched objects
 import time
@@ -151,3 +155,4 @@ p.Kids = [child]
 check(not guards._no_ifc_project(child), "an object under an IfcProject is still handed to BIM")
 del sys.modules["nativeifc"], sys.modules["nativeifc.ifc_observer"]
 print("FAILS: %s" % fails if fails else "ALL OK")
+_harness.finish(fails)

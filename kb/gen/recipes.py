@@ -446,14 +446,27 @@ doc.recompute()
 area = w.Shape.Area
 """, tags="polyline closed face outline polygon", wb="Draft", pitfalls=["pitfall:wire_makeface_solid"], check="assert abs(area-15e6)<1")
 
-r("array_walls_floors", "Repeat a floor upward", "Copy objects with doc.copyObject and raise by storey height.",
+r("array_walls_floors", "Repeat a floor upward (same plan on several floors)",
+  "Typical floors are linked storeys: fcad repeat_storey (mode=link, the default) places App::Links of the floor's "
+  "walls, doors, windows, slabs and furniture on each level. They follow every edit of the typical floor, cost "
+  "almost no memory, and expand into real elements on IFC export. Never deep-copy floors with copyObject or "
+  "mode=copy: every copy is recomputed and stored again (a 3-storey furnished house went from 1 GB to 4.5 GB). "
+  "If one floor must differ, unlink only that floor with fcad unlink_storey level=... and edit it.",
 """
 line = Draft.makeWire([V(0,0,0), V(4000,0,0)], face=False)
 wall = Arch.makeWall(line, width=200, height=3000)
 doc.recompute()
-up = doc.copyObject(wall, True)
-up.Base.Placement.Base = up.Base.Placement.Base + V(0,0,3000)
-""", bridge="copy(refs=[...], offset='0,0,3m')", pitfalls=["pitfall:clones_unreliable"], tags="copy floor storey upward repeat level multi", related=["recipe:copy_object"])
+up = doc.addObject("App::Link", "WallFirstFloor")
+up.LinkedObject = wall
+up.Placement.Base = V(0, 0, 3000)
+doc.recompute()
+""", steps=["fcad repeat_storey source=Ground levels='First floor, Second floor' (mode=link is the default)",
+            "edit the typical floor once: every linked floor follows",
+            "a floor that must differ: fcad unlink_storey level='Second floor', then edit it"],
+bridge="repeat_storey(source='Ground', levels='First floor, Second floor')", pitfalls=["pitfall:clones_unreliable"],
+tags="copy floor storey upward repeat level multi same plan all floors typical floor link", related=["recipe:copy_object"],
+check="assert up.Shape.BoundBox.ZMin > 2999 and abs(up.Shape.Volume - wall.Shape.Volume) < 1",
+when="the same floor plan on several floors (G+1, G+2, an apartment block); any request to repeat or copy a floor")
 
 
 # engineering workbenches and add-ons

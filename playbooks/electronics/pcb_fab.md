@@ -22,17 +22,17 @@ whenever they produced the result.
    offer the nearest legal ones.
 2. **Outline and holes** from the enclosure or the host board drawing (binder to the master sketch,
    structure rule E4): e.g. Pi HAT holes on 58 x 49 mm.
-3. **Board file.** `fcad pcb ...` (today, approximate) or write `.kicad_pcb`† via `fcad kicad_board action=write`.
+3. **Board file.** `fcad pcb ...` (today, approximate) or, better, the real KiCad board: `fcad kicad_write` (library footprints, rule-based placement).
 4. **Placement rules:** connectors on edges facing their cut-outs, decaps ≤ 2 mm from power pins,
    crystal next to the MCU, switching loop tight, sensors away from heat sources, courtyards not
    overlapping, all SMD on one side when asked (cheaper assembly).
 5. **Routing.** Power first and wide (`currents='VBAT=2A'`), ground pour, then signals:
-   `fcad pcb_route plane=GND clearance=0.15mm` (approximate) or Freerouting†.
-6. **DRC.** `kicad-cli pcb drc` with the fab rule file†; else `fcad drc` (approximate).
+   `fcad pcb_route plane=GND clearance=0.15mm` (approximate) or `fcad kicad_route` (Freerouting, then DRC).
+6. **DRC.** `fcad kicad_check` (kicad-cli ERC + DRC with schematic parity); else `fcad drc` (approximate).
 7. **3D board** in FreeCAD from the board file: substrate 1.6 mm, mask colour, copper pads, plated
    holes, silkscreen ref-des and pin-1 marks, real STEP bodies (KiCad packages3D) as links per package.
 8. **Fit.** Enclosure/host check with `fcad clash`; stacking height from the header.
-9. **Fab outputs.** `kicad-cli` gerbers/drill/pos/bom† or `fcad gerber_export path=...` (approximate):
+9. **Fab outputs.** `fcad kicad_fab` (Gerbers, drill, pos, BOM, STEP, fab zip) or `fcad gerber_export path=...` (approximate); 3D board: `fcad board_3d`:
    Gerber RS-274X, Excellon, BOM (Comment, Designator, Footprint, LCSC#), CPL (Designator, Mid X, Mid Y,
    Layer, Rotation), zipped.
 

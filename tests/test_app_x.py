@@ -3,6 +3,7 @@ preferences, macro, recover_files, doc_diff, depends, xref, recent_files, copy_t
 workbench, addons. Headless: GUI tools must validate and say what they would do."""
 import json, os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 from aibridge import replay, server, voice
 server.load_tools()
@@ -222,6 +223,21 @@ r = rpc("macro", action="save", name=mname, code="x = 1")
 check(not r["ok"] and "overwrite" in r["hint"], "macro save refuses overwrite: %s" % S(r))
 r = rpc("macro", action="save", name=mname + " bad", code="def (:")
 check(not r["ok"] and "compile" in r["error"], "macro bad code: %s" % S(r))
+# peek runs on a copy: nothing reaches the model, also when its code commits a transaction, saves or opens a model
+n_obj, n_undo = len(FreeCAD.ActiveDocument.Objects), FreeCAD.ActiveDocument.UndoCount
+r = rpc("peek", code="doc.addObject('Part::Box', 'PeekA'); doc.commitTransaction()\n"
+                     "doc.openTransaction('own'); doc.addObject('Part::Box', 'PeekB'); doc.commitTransaction()\n"
+                     "App.newDocument('PeekDoc'); result = 5")
+dd_ = FreeCAD.ActiveDocument
+check(r["ok"] and r.get("result") == 5 and len(dd_.Objects) == n_obj and dd_.getObject("PeekA") is None
+      and dd_.getObject("PeekB") is None and dd_.UndoCount == n_undo and "PeekDoc" not in FreeCAD.listDocuments(),
+      "peek keeps nothing of code that commits its own transactions or opens a model: %s" % S(r))
+fname = dd_.FileName
+r = rpc("peek", code="doc.saveAs(%r)" % os.path.join(TMP, "peek_copy.FCStd"))
+check(r["ok"] and dd_.FileName == fname and dd_.UndoCount == n_undo and FreeCAD.ActiveDocument is dd_,
+      "a save in peek writes its copy; the model keeps its own file: %s" % S(r))
+r = rpc("peek", code="result = len(doc.Objects)")
+check(r["ok"] and r.get("result") == n_obj, "a plain peek still works: %s" % S(r))
 r = rpc("python", code="result = 6*7")
 r = rpc("macro", action="save", name=mname + " step", from_step="last", button=1)
 check(r["ok"] and "6*7" in open(r["path"]).read() and "would add a toolbar button" in r["summary"],
@@ -362,3 +378,4 @@ missing = ["%s.%s" % (n, a) for n in mine for a in list(registry.TOOLS[n]["args"
            if a not in app_x.DOCS.get(n, {})]
 check(len(mine) == 20 and not missing, "20 tools, all args documented: %d %s" % (len(mine), missing))
 print("ALL OK" if not bad else "FAILS: %s" % bad)
+_harness.finish(bad)

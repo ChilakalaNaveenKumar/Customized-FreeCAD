@@ -3,6 +3,7 @@ attributes, fields, replace, purge, legend, guides) and sheet editing (sheet set
 revisions, symbols, plotting, centre lines/notes). One success and one failure check per tool at least."""
 import json, os, re, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD, Draft, Part
 from FreeCAD import Vector
 from aibridge import replay, server
@@ -212,7 +213,7 @@ bx.Label = "Roombox"
 d.recompute()
 r = rpc("field_text", text="LEN {Roombox.Length:m} m", at="1m,40m", name="LenField")
 f = O("LenField")
-check(r["ok"] and f.Text[0] == "LEN 4.0 m" or (f and f.Text[0].startswith("LEN 4")), "field reads: %s" % S(r))
+check(r["ok"] and f.Text[0].startswith("LEN 4"), "field reads: %s" % S(r))
 bx.Length = 6000
 d.recompute()
 check(f is not None and f.Text[0].startswith("LEN 6"), "field updated with the model: %s" % (f.Text if f else None))
@@ -299,7 +300,7 @@ try:
     r = rpc("sheet_view", page="P1 Bracket", action="image", image=png, width="30mm", at="380,80")
     check(r["ok"] and "30.0 x 15.0" in S(r), "logo image keeps its aspect: %s" % S(r))
 except ImportError:
-    print("skip image (no PIL)")
+    _harness.skip("logo image (no PIL)")
 r = rpc("sheet_view", page="P1 Bracket", action="list")
 check(r["ok"] and len(r["views"]) >= 4, "list views: %s" % S(r))
 r = rpc("sheet_view", page="P1 Bracket", action="move", view="Nope", at="1,1")
@@ -456,4 +457,4 @@ r = rpc("print_sheet", pages=rp["pages"][0], weights='{"Walls": 0.7}', path=os.p
 check(r["ok"] and "pen widths" in S(r), "pen width by layer: %s" % S(r))
 syms = draft2._plot_symbols(O(rp["pages"][0]), '{"Walls": 0.7}')
 check(any('stroke-width="0.700"' in s for s in syms.values()), "the layer's lines plot at 0.7 mm")
-print("ALL OK" if not bad else ascii("FAILS: %s" % bad))
+_harness.summary(bad, ascii("FAILS: %s" % bad))

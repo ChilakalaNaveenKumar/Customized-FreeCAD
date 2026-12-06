@@ -11,6 +11,9 @@ exit_condition: plan rooms on every storey with labelled sizes and areas, no gap
 
 ## Steps (one default tool each)
 
+0. **One floor at a time.** Ask where the client wants to start; draw that storey's plan, get it approved,
+   then the next. Show each floor on its own: `fcad isolate_view refs=<storey>` in the view and
+   `fcad drawing_set sheets=plan` (one sheet per storey, side by side) — never floors stacked over each other.
 1. **Storeys.** `fcad level name=GF elevation=0m height=3.1m` per storey (plinth stated separately).
    For repeated floors, plan only the typical floor once (see `residential/multistorey`).
 2. **Plot and buildable area.** `fcad terrain width=9.14m depth=12.19m` (plot) and the setback

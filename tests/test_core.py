@@ -5,6 +5,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 
 from aibridge import registry, replay, server
@@ -52,7 +53,7 @@ check(rl["ok"] and len(rl["steps"]) == 3, "replay_list")
 h = {s["n"]: s for s in replay.steps(d)}
 n_h = [s["n"] for s in h.values() if s["tool"] == "set_prop" and s["result"]["ok"]][0]
 r = rpc("replay_goto", n=n_h)
-check(r["ok"] and abs(b.Height.Value - 2500) < 1e-6 and abs(b.Width.Value - 100) < 1e-6 or b.Width.Value != 500, "goto first set_prop: %s" % r)
+check(r["ok"] and abs(b.Height.Value - 2500) < 1e-6 and abs(b.Width.Value - 10) < 1e-6, "goto first set_prop: %s" % r)
 r = rpc("replay_goto", n=0)
 check(r["ok"] and abs(b.Height.Value - 10) < 1e-6, "goto 0 restores original height %s" % b.Height.Value)
 last = [s["n"] for s in replay.steps(d) if s["tool"] == "set_prop" and s["result"]["ok"]][-1]
@@ -61,7 +62,11 @@ check(r["ok"] and abs(b.Width.Value - 500) < 1e-6, "goto last: %s" % r)
 d.openTransaction("manual edit"); b.Label = "Manual"; d.commitTransaction()
 r = rpc("replay_goto", n=n_h)
 check(not r["ok"] and "manual" in r["error"].lower(), "manual edit stops goto: %s" % r.get("error"))
-check(rpc("undo")["ok"] and rpc("redo")["ok"], "undo/redo")
+r = rpc("undo")
+check(not r["ok"] and "user" in r["error"] and b.Label == "Manual", "undo refuses the person's edit: %s" % r.get("error"))
+rpc("set_prop", ref="Manual", prop="Width", value="600mm")
+check(rpc("undo")["ok"] and abs(b.Width.Value - 500) < 1e-6 and rpc("redo")["ok"] and abs(b.Width.Value - 600) < 1e-6,
+      "undo/redo of an AI step")
 check(rpc("delete", refs=["Manual"])["ok"] and d.getObject("Box") is None, "delete")
 p = os.path.join(tmp, "x", "m.FCStd")
 r = rpc("save_doc", path=p)
@@ -70,3 +75,4 @@ check(rpc("recompute")["ok"], "recompute")
 check(rpc("nope")["ok"] is False, "unknown tool")
 shutil.rmtree(tmp)
 print("FAILED" if check.failed else "ALL PASS")
+_harness.finish(check.failed)

@@ -1,6 +1,7 @@
 """Play guard: the panel's Play/goto stop while the AI uses the bridge."""
 import os, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 from aibridge import replay
 bad = []
@@ -8,7 +9,6 @@ def check(c, m):
     print(("ok   " if c else "FAIL ") + m)
     if not c: bad.append(m)
 
-check(replay.panel_blocked() is None or replay._rpc_at[0] > 0, "baseline readable")
 replay._rpc_at[0] = 0
 check(replay.panel_blocked() is None, "idle: not blocked")
 replay._rpc_at[0] = time.time()
@@ -18,9 +18,9 @@ check(replay.panel_blocked() is None, "after the quiet window: free again")
 
 try:
     from aibridge import chat
-except Exception as e:
+except ImportError as e:
     chat = None
-    print("chat not importable headless: %r" % e)
+    _harness.skip("panel guard checks: aibridge.chat does not import here (%r)" % e)
 if chat is not None:
     replay._rpc_at[0] = time.time()
     b, m = chat.panel_guard()
@@ -58,4 +58,4 @@ if chat is not None:
         check(src.index("_stop_play()") < src.index("Popen") if "Popen" in src else "_stop_play()" in src, "send stops Play before launching claude")
         check("_blocked()" in inspect.getsource(cls._forward_into_waiting), "waiting-step apply path is guarded")
         check("_blocked()" in inspect.getsource(cls._play_tick) and "_blocked()" in inspect.getsource(cls.goto), "tick and goto are guarded")
-print("ALL OK" if not bad else "FAILS: %s" % bad)
+_harness.summary(bad, "FAILS: %s" % bad)

@@ -520,7 +520,8 @@ def _result(o, changes, m0, before, extra="", skip=()):
 
 def _valid(o):
     sh = _shape(o)
-    if o.TypeId != "App::Part" and getattr(o, "Shape", None) is not None:
+    container = type(getattr(o, "Proxy", None)).__name__ in ("BuildingPart", "_Site")  # no own shape (bimfast)
+    if o.TypeId != "App::Part" and getattr(o, "Shape", None) is not None and not container:
         if sh is None or not sh.isValid():
             _fail("%s came out invalid" % o.Label, "it was undone; try other values")
     st = o.State
@@ -1478,8 +1479,11 @@ def gear_edit(ref, module=None, teeth=None, width=None, helix=None, bore=None, p
     mate = d.getObject(g.AIMate) if "AIMate" in g.PropertiesList else None
     before, m0 = snapshot(d), measure(g)
 
-    def desc(x):
-        s = "m%g z%d width %s" % (x.module.Value, x.num_teeth, fl(x.height.Value))
+    def desc(x):   # timing pulleys have a belt type instead of a module
+        pl = x.PropertiesList
+        s = " ".join((["m%g" % x.module.Value] if "module" in pl else [str(x.type)] if "type" in pl else [])
+                     + (["z%d" % x.num_teeth] if "num_teeth" in pl else [])
+                     + (["width %s" % fl(x.height.Value)] if "height" in pl else []))
         if "helix_angle" in x.PropertiesList and abs(x.helix_angle.Value) > 1e-9:
             s += " helix %s" % units.fmt_angle(x.helix_angle.Value)
         return s
@@ -1507,6 +1511,10 @@ def gear_edit(ref, module=None, teeth=None, width=None, helix=None, bore=None, p
         if abs(hx) >= 60:
             _fail("helix angle %g deg is too steep" % hx, "use 5deg ... 45deg")
         vals["helix_angle"] = hx
+    hx = vals.get("helix_angle", g.helix_angle.Value if "helix_angle" in g.PropertiesList else 0.0)
+    if math.cos(math.radians(hx)) < 0.01:   # sizes below divide by cos(helix)
+        _fail("%s carries a helix angle of %g deg: a gear cannot be sized at about 90 deg or past it" % (g.Label, hx),
+              "give a real helix in the same call, e.g. helix=20deg (0 for straight teeth)")
     if pressure_angle is not None:
         pa = units.angle(pressure_angle)
         if not 10 <= pa <= 35:
@@ -1516,15 +1524,20 @@ def gear_edit(ref, module=None, teeth=None, width=None, helix=None, bore=None, p
         b = units.length(bore)
         if "axle_hole" not in g.PropertiesList:
             _fail("%s cannot take a bore" % g.Label)
-        m_ = vals.get("module", g.module.Value)
-        z_ = vals.get("num_teeth", g.num_teeth)
-        if b >= m_ * (z_ - 2.5):
+        m_ = vals.get("module", g.module.Value if "module" in g.PropertiesList else None)
+        z_ = vals.get("num_teeth", getattr(g, "num_teeth", None))
+        if m_ and z_ and b >= m_ * (z_ - 2.5):
             _fail("bore %s is bigger than the gear's root circle" % fl(b), "use a smaller bore or more teeth")
         g.axle_hole = b > 0
         if b > 0:
             g.axle_holesize = b
     if not vals and bore is None:
         _fail("nothing to change", "give module, teeth, width, helix, bore or pressure_angle")
+    names = {"module": "module", "num_teeth": "teeth", "height": "width", "pressure_angle": "pressure_angle"}
+    no = [names[p] for p in vals if p in names and p not in g.PropertiesList]
+    if no:
+        _fail("%s (%s) has no %s" % (g.Label, type_id(g).split("::")[-1], ", ".join(no)),
+              "it takes: " + ", ".join(v for k, v in names.items() if k in g.PropertiesList))
     for p, v in vals.items():
         setattr(g, p, v)
     extra = ""
@@ -1553,7 +1566,8 @@ def gear_edit(ref, module=None, teeth=None, width=None, helix=None, bore=None, p
         _valid(mate)
     out = _result(g, ["%s -> %s" % (old, desc(g))], m0, before, extra)
     k = math.cos(math.radians(g.helix_angle.Value)) if "helix_angle" in g.PropertiesList else 1.0
-    out["pitch_diameter"] = round(g.module.Value * g.num_teeth / k, 3)
+    if "module" in g.PropertiesList and "num_teeth" in g.PropertiesList:
+        out["pitch_diameter"] = round(g.module.Value * g.num_teeth / k, 3)
     return out
 
 

@@ -55,7 +55,7 @@ def parse(name):
     f = C + name + ".wiki"
     if not os.path.exists(f): return None
     raw = open(f, errors="replace").read()
-    if len(raw) < 80: return None
+    if len(raw) < 80 or re.match(r"\s*#REDIRECT", raw, re.I): return None
     code = code_blocks(raw)
     secs = {k: clean(v) for k, v in sections(raw).items()}
     d = {}

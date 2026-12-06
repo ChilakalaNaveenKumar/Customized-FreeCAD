@@ -1,6 +1,7 @@
 """move / reshape tools and inch-mark point lists."""
 import json, os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 from aibridge import replay, server
 server.load_tools()
@@ -28,3 +29,4 @@ check(abs(wb.Center.x - 609.6) < 150 and 1000 < wb.Center.y < 3000, "its window 
 r = rpc("move", refs=["A"], by="0,0")
 check(not r["ok"], "zero move refused")
 print("FAILED: %s" % bad if bad else "ALL OK")
+_harness.finish(bad)

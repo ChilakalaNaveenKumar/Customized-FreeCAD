@@ -2,6 +2,7 @@
 and clash; memory bounds for a furnished 4-room house and a 3-storey furnished apartment; perf_settings."""
 import json, os, subprocess, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 if getattr(FreeCAD, "_test_perf_ran", False):  # freecadcmd may run a script twice in one process
     raise SystemExit
@@ -166,3 +167,4 @@ check(not r["ok"] and "show" in (r.get("hint") or ""), "bad action refused with 
 p.RemInt("RenderCache")
 
 print("ALL OK" if not bad else "FAILS: %s" % bad)
+_harness.finish(bad)

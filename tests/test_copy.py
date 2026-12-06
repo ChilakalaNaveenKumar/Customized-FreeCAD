@@ -1,7 +1,8 @@
 import os
 import sys
 
-sys.path.insert(0, os.path.expanduser("~/workarea/ai-cad/aibridge/AIBridge"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 import Draft
 from aibridge import registry
@@ -182,3 +183,4 @@ cp._copy_view(o, c)
 check("colours copied over", cp._color_diffs(o, c) == ([], True) and c.ViewObject.ShapeColor == (1.0, 0.0, 0.0))
 
 print("FAILS:", F)
+_harness.finish(F)

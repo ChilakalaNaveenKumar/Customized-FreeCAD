@@ -1,6 +1,7 @@
 """geom tools: 2D primitives, extrude/revolve/boolean/fillet, validation + imperial echo."""
 import json, math, os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 from aibridge import replay, server
 loaded, failed = server.load_tools()
@@ -153,3 +154,4 @@ check(not r["ok"] and "not a curve" in r["error"], "band of a solid refused")
 r = rpc("band", ref="PathLine", width="0")
 check(not r["ok"], "zero width refused")
 print("FAILED: %s" % bad if bad else "ALL OK")
+_harness.finish(bad)

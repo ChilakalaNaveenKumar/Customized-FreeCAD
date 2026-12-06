@@ -191,6 +191,12 @@ def refresh(d):
         vo = getattr(w, "ViewObject", None)
         if vo is None:
             continue
+        if getattr(w, "AIPaint", None):   # the person or AI painted this wall: their colour stays
+            try:
+                vo.DiffuseColor = [tuple(w.AIPaint)[:3]] * len(w.Shape.Faces)
+            except Exception:
+                pass
+            continue
         z = w.Shape.BoundBox.ZMin + 1000.0
         fp = None if rs else _footprint(d, z)
         cols = []
@@ -226,7 +232,8 @@ def refresh(d):
         for o in d.Objects:
             t = Draft.getType(o)
             vo = getattr(o, "ViewObject", None)
-            if vo is None or "AIFinish" in o.PropertiesList or "AIKind" in o.PropertiesList:
+            if vo is None or "AIFinish" in o.PropertiesList or "AIKind" in o.PropertiesList or \
+                    getattr(o, "AIPaint", None):
                 continue
             try:
                 if t == "Roof":
@@ -495,5 +502,8 @@ def paint(refs, color):
                 vo.DiffuseColor = [c] * len(o.Shape.Faces)
             except Exception:
                 pass
+        if "AIPaint" not in o.PropertiesList:
+            o.addProperty("App::PropertyColor", "AIPaint", "AI", "colour chosen with paint (palette refresh keeps it)")
+        o.AIPaint = tuple(c)[:3]
         done.append(o.Label)
     return {"summary": "Painted %s %s" % (", ".join(done), color)}

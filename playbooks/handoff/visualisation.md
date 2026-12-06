@@ -19,7 +19,7 @@ only the asset id is sent.
 1. **What output.** Still, panorama, walkthrough video, turntable, exploded animation; light (sun at
    time/date, HDRI, studio); quality draft/final.
 2. **Materials.** `fcad render_material` / `fcad finish` on the FreeCAD objects (real names, not colours only).
-3. **Markers.** `fcad entourage ...` for plants/people (marker in FreeCAD, real mesh in Blender†);
+3. **Markers.** `fcad entourage ...` for plants/people (light copy in FreeCAD, full mesh in Blender); real people, plants and decor: `fcad asset_find` then `fcad asset_place`;
    cars/furniture stay real parametric parts where they exist.
 4. **Camera.** `fcad render_camera eye=... target=...`; for a walkthrough, a camera path through named
    rooms (`fcad walkthrough`).

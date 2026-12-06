@@ -89,6 +89,9 @@ def _prop_type(o, prop):
 @tool("new_doc", "Create a new empty document and make it active", mutates=False)
 def new_doc(name="Untitled"):
     d = FreeCAD.newDocument(name)
+    # FreeCAD renumbers a label that ends in a digit (X2 -> X, E2Eb2 -> E2Eb1): give the name that was asked for
+    if d.Label != name and name not in [x.Label for x in FreeCAD.listDocuments().values()]:
+        d.Label = name
     d.UndoMode = 1
     replay.fresh(d)
     try:
@@ -97,7 +100,7 @@ def new_doc(name="Untitled"):
     except Exception:
         pass
     FreeCAD.setActiveDocument(d.Name)
-    return {"summary": "new document %s" % d.Name, "doc": d.Name}
+    return {"summary": "new document %s" % d.Label, "doc": d.Name}
 
 
 @tool("open_doc", "Open a .FCStd file and make it active", mutates=False)
@@ -140,6 +143,10 @@ def save(d, path=None, copy=False):
         os.makedirs(os.path.dirname(os.path.abspath(p)), exist_ok=True)
         if copy:
             d.saveCopy(p)
+            try:
+                replay.copy_to(d, p)
+            except Exception as e:
+                FreeCAD.Console.PrintWarning("step history not copied: %s\n" % e)
             return p, None
     old = replay.replay_dir(d)
     if path:
@@ -155,6 +162,11 @@ def save(d, path=None, copy=False):
     new = replay.relocate(d, old)
     replay.snapshot(d)  # the folder moved after the save event fired
     mark_saved(d)
+    if FreeCAD.GuiUp:   # only the window's own Save command clears its 'modified' mark; save()/saveAs() do not
+        import FreeCADGui as Gui
+        gd = Gui.getDocument(d.Name)
+        if gd is not None:
+            gd.Modified = False
     return d.FileName, new
 
 
@@ -167,6 +179,13 @@ def save_doc(path=None):
     return {"summary": "saved %s" % fn, "replay": new}
 
 
+def own_step(name):
+    """The AI undoes only its own steps; the person's edit on top of the stack stays unless they ask."""
+    if not str(name).startswith("AI: "):
+        raise ToolFailed("the newest change is the user's own edit (%s), not an AI step" % name,
+                         "ask the user before undoing their work; they can press Ctrl+Z themselves")
+
+
 def _undo_redo(kind):
     d = FreeCAD.ActiveDocument
     if d is None:
@@ -175,6 +194,7 @@ def _undo_redo(kind):
         if not d.UndoCount:
             raise ToolFailed("nothing to undo")
         name = d.UndoNames[0]
+        own_step(name)
         d.undo()
     else:
         if not d.RedoCount:
@@ -227,6 +247,12 @@ def delete(refs):
         if users:
             raise ToolFailed("%s is used by %s" % (o.Label, ", ".join(users)),
                              "delete %s instead (its baseline goes with it), or reshape it" % users[0])
+        if "AIAssetSource" in o.PropertiesList:   # the stored mesh every placement of a library asset shows
+            shows = [x.getParentGeoFeatureGroup() or x for x in o.InList if x.TypeId == "App::Link" and x not in objs]
+            shows = sorted({x.Label for x in shows if x not in objs})
+            if shows:
+                raise ToolFailed("%s is the stored shape of %s" % (o.Label, ", ".join(shows[:8])),
+                                 "delete %s instead; a stored shape goes with the last asset that shows it" % shows[0])
     # doors/windows go with their wall
     extra = _unique(x for o in objs for x in o.InList if o in (getattr(x, "Hosts", None) or []) and x not in objs)
     extra_names = [x.Label for x in extra]
@@ -247,7 +273,11 @@ def delete(refs):
     left = [lb for nm, lb in gone if d.getObject(nm) is not None]
     if left:
         raise ToolFailed("could not delete %s" % ", ".join(left))
+    from . import assets
+    swept = assets.sweep(d)
     res = {"summary": "deleted %d: %s" % (len(names), ", ".join(names)), "count": len(gone)}
+    if swept:
+        res["summary"] += " (and %d stored asset mesh(es) nothing shows any more)" % swept
     if inside:
         res["summary"] += " (with %d object(s) inside %s)" % (len(inside), ", ".join(g.Label for g in groups))
     if pages:

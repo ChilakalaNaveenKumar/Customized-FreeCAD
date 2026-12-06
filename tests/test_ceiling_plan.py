@@ -2,6 +2,7 @@
 draws tray edges/LED coves/beams, room-type fixtures, heights and a legend, and goes on a TechDraw page."""
 import json, os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 from aibridge import replay, server
 server.load_tools()
@@ -45,3 +46,4 @@ check(not r["ok"], "unknown style rejected: %s" % S(r))
 r = rpc("drawing_set", sheets="plan")
 check(not r["ok"] and "walls" in S(r), "the other sheets still need walls")
 print("ALL OK" if not bad else "FAILS: %s" % bad)
+_harness.finish(bad)

@@ -2,6 +2,7 @@
 the drawing as one vector SVG, a fitting paper/scale and a filled title block; paper sits well below the lines."""
 import json, os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 from aibridge import replay, server
 loaded, failed = server.load_tools()
@@ -67,6 +68,18 @@ check(r["ok"] and pg is not None and ">BRACKET 6 mm AL</text>" in sym and " A " 
       "hand-built sheet: outline, circle arc path, text and dimension value: %s" % S(r))
 check(pg is not None and ":" in pg.Template.EditableTexts.get("scale", ""), "true scale on the title block: %s" % (
     pg.Template.EditableTexts.get("scale") if pg else None))
+# another sheet with the same title keeps the first sheet's page; a re-run still replaces its own
+g2 = d.addObject("App::DocumentObjectGroup", "OtherSheet")
+g2.Label = "Other sheet"
+g2.addObject(Draft.make_wire([Vector(0, 200, 0), Vector(50, 200, 0), Vector(50, 230, 0)], closed=True))
+d.recompute()
+r = rpc("sheet_page", refs="Other sheet", title="Bracket sheet")
+both = [o for o in d.Objects if o.TypeId == "TechDraw::DrawPage" and o.Label.startswith("Bracket sheet page")]
+check(r["ok"] and len(both) == 2 and page("Bracket sheet page") is pg and {o.AISheet for o in both} == {g.Name, g2.Name},
+      "a second sheet with the same title gets its own page: %s" % S(r))
+r = rpc("sheet_page", refs="Other sheet", title="Bracket sheet")
+both = [o for o in d.Objects if o.TypeId == "TechDraw::DrawPage" and o.Label.startswith("Bracket sheet page")]
+check(r["ok"] and len(both) == 2, "and running it again does not pile up pages: %s" % [o.Label for o in both])
 r = rpc("sheet_page", refs="Nope")
 check(not r["ok"], "unknown group refused")
 
@@ -109,3 +122,4 @@ from aibridge.tools import observe
 check(observe._parse_size("1800") == (1800, 1200) and observe._parse_size("800x500") == (800, 500),
       "look size takes one number (3:2) or WxH")
 print("ALL OK" if not bad else "FAILS: %s" % bad)
+_harness.finish(bad)

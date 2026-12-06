@@ -15,7 +15,7 @@ exit_condition: typical floor modelled once; other storeys hold links (or clones
    typical floors, terrace, machine room. Floor-to-floor from the spec (e.g. 3.1 m).
 2. **Typical floor once.** Build the typical floor fully (walls, openings, slabs, furniture) in one
    BuildingPart, e.g. `L1`.
-3. **Repeat by link.** `fcad repeat_storey source=L1 count=2 height=3.1m`† — storeys that hold a Link
+3. **Repeat by link.** `fcad repeat_storey source=L1 count=2 height=3.1m` — storeys that hold a Link
    to `L1` with only a Z offset. Today: `fcad clone refs=L1 offset=0,0,3.1m count=2`, then check each
    clone sits in its own storey with the right elevation.
 4. **Per-floor differences** (ground floor parking, top-floor terrace) are added beside the link in
@@ -42,7 +42,7 @@ GF unchanged; reply names the floors.
 
 ## Check
 
-- No hand-copied floors: `check`† duplicate-shape lint is empty (today: `fcad inspect deep=1` shows Links).
+- No hand-copied floors: `fcad check scope=structure` is clean and `fcad inspect deep=1` shows Links.
 - Every storey's elevation = previous + height; no gaps or overlaps between slabs and walls.
 - Lift shaft and stair at the same XY on every storey (`fcad measure` between shaft and a grid line).
 - Furniture and fixtures inside the typical floor container, so linked floors show them.

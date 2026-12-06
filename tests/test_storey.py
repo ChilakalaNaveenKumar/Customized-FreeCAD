@@ -2,6 +2,7 @@
 floor 5 ft (stairs re-fit, lift shaft stretches), storey_check, and IFC export read back per storey."""
 import json, os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 import Part
 from aibridge import replay, server
@@ -208,3 +209,4 @@ rpc("box", corner="0,0", length="1m", width="1m", height="1m")
 r = rpc("storey_check")
 check(not r["ok"] and "level" in (r.get("hint") or ""), "no storeys: %s" % S(r))
 print("ALL OK" if not bad else "FAILS: %s" % bad)
+_harness.finish(bad)

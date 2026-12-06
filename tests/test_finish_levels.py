@@ -1,6 +1,7 @@
 """finish on upper levels: floor, ceiling and wall finish sit on the room's own level; ground floor unchanged."""
 import json, os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 from aibridge import replay, server
 server.load_tools()
@@ -37,3 +38,4 @@ for nm, z in (("Hall", 0.0), ("Bed", 3000.0), ("Loft", 6000.0)):
 r = rpc("finish", room="Nowhere", floor="oak")
 check(not r.get("ok", True) or "error" in r, "unknown room fails")
 print("ALL OK" if not bad else "FAILS: %s" % bad)
+_harness.finish(bad)

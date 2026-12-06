@@ -5,6 +5,7 @@ import os
 from ..registry import tool
 
 _kb = None
+_warned = []
 
 
 def _load():
@@ -28,5 +29,21 @@ def _load():
 @tool("how_to", "Ask the FreeCAD knowledge base how to do something (recipes, pitfalls, commands, properties, API). Returns top cards, ~600 tokens.", mutates=False)
 def how_to(query, k=3):
     m = _load()
-    r = m.how_to(str(query), max(1, min(int(k), 6)))
-    return {"ok": True, "ids": r["ids"], "text": r["text"]}
+    k = max(1, min(int(k), 6))
+    hits = m.search(str(query), k)
+    try:   # the bridge tools the hybrid search ranks first lead the answer
+        from .. import brief
+        ix = m.index()
+        have = {c["id"] for _s, c, _v in hits}
+        lead = []
+        for t in brief.kbsql().find_tools(str(query), 3):
+            j = ix["byid"].get("tool:" + t)
+            if j is not None and "tool:" + t not in have:
+                lead.append((1.0, ix["cards"][j], ""))
+        hits = lead + hits
+    except Exception as e:   # the cards still answer without the tool lead; say once why it is off
+        if not _warned:
+            _warned.append(repr(e))
+            import FreeCAD
+            FreeCAD.Console.PrintWarning("how_to: tool search is off: %r\n" % (e,))
+    return {"ok": True, "ids": [c["id"] for _s, c, _v in hits], "text": m.render(hits, 2400)}

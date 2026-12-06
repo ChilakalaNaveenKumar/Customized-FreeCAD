@@ -1,5 +1,6 @@
 import sys, os
-sys.path.insert(0, os.path.expanduser("~/workarea/ai-cad/aibridge/AIBridge"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 from aibridge import voice as v
 F = []
 def check(n, c, d=""):
@@ -47,6 +48,8 @@ if os.access(v.HELPER, os.X_OK):
         msgs = v.LineBuffer().feed(out.stdout)
         check("missing permission is a JSON error", out.returncode == 2 and msgs and msgs[-1].get("code", "").endswith(
             "not_determined") and "Speech Recognition" in v.error_html(msgs[-1]), (out.returncode, msgs))
+else:
+    _harness.skip("helper process checks: %s is not built" % v.HELPER)
 
 # panel wiring on an offscreen Qt app with a stand-in chat (no FreeCAD GUI)
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -103,4 +106,6 @@ if QtCore and os.access(v.HELPER, os.X_OK):
     while vo.listening() and t.elapsed() < 8000:
         app.processEvents(QtCore.QEventLoop.AllEvents, 50)
     check("stop ends the take", not vo.listening() and t.elapsed() < 2000, t.elapsed())
-print("FAILS:", F)
+else:
+    _harness.skip("panel wiring checks: %s" % ("PySide is missing" if not QtCore else "the helper is not built"))
+_harness.summary(F, "FAILS: %s" % F)

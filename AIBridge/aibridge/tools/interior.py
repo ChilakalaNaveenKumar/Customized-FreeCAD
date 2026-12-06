@@ -875,7 +875,9 @@ def furniture(kind, at=None, facing=None, room=None, against=None, along=None, w
     kit = build(kind, w, dp, h, opts)
     pl = FreeCAD.Placement(Vector(p.x, p.y, z), FreeCAD.Rotation(Vector(0, 0, 1), rot))
     if plan_only and str(plan_only).lower() not in ("0", "false", "no"):
-        return _plan_symbol(d, kind, kit, pl, args, name, rname, w, dp, facing)
+        res = _plan_symbol(d, kind, kit, pl, args, name, rname, w, dp, facing)
+        _relabel(d, pl.Base)
+        return res
     mat = materials(d, color, accent)
     asm, lbl, kids = make_assembly(d, kind, kit, pl, name, args, mat, "%s x %s x %s" % (fl(w), fl(dp), fl(h)),
                                    "Furniture")
@@ -898,7 +900,18 @@ def furniture(kind, at=None, facing=None, room=None, against=None, along=None, w
         fl(asm.Placement.Base.y), where, facing, len(kids) - nhw, nhw)
     if warn:
         s += ". CHECK: " + "; ".join(warn)
+    _relabel(d, asm.Placement.Base)
     return {"id": lbl, "summary": s, "warnings": warn, "parts": len(kids) - nhw, "fixings": nhw}
+
+
+def _relabel(d, at):
+    """The room's name moves off the piece just placed (it was printed over the sofa)."""
+    try:
+        from .plan import fit_labels_at
+        d.recompute()
+        fit_labels_at(d, at.x, at.y)
+    except Exception as e:
+        FreeCAD.Console.PrintLog("room label not re-placed: %s\n" % e)
 
 
 def make_assembly(d, kind, kit, pl, name, args, mat, size_text, group_label):
@@ -1133,13 +1146,30 @@ def _name(d, o, name, kind):
     return _label(o, name, base)
 
 
+def _near_piece(shape, bb, margin=10.0):
+    """The part of a big shape (a whole wall with its openings) inside a box around bb: exact booleans against
+    that small piece cost milliseconds instead of ~80 ms each against the whole wall. None when nothing is there."""
+    g = FreeCAD.BoundBox(bb)
+    g.enlarge(margin)
+    if _box_overlap(g, shape.BoundBox) <= 0:
+        return None
+    try:
+        box = Part.makeBox(g.XLength, g.YLength, g.ZLength, Vector(g.XMin, g.YMin, g.ZMin))
+        piece = shape.common(box)
+    except Exception:
+        return shape
+    return piece if piece.Volume > 1e-6 else None
+
+
 def _clear_wall(d, asm, away):
     """Back against a wall: step away from it until the piece no longer cuts into it (a centred interior wall
     stands half its thickness inside the room outline)."""
     walls = [x for x in d.Objects if Draft.getType(x) == "Wall" and not x.Shape.isNull()]
     for _ in range(40):
         pieces = world_parts(asm, hardware=False)
-        if not any(overlap_volume(pieces, [w.Shape], 1e3) > 1e3 for w in walls):
+        bb = _bound(pieces)
+        near = [w for w in (_near_piece(x.Shape, bb) for x in walls) if w is not None] if bb else []
+        if not any(overlap_volume(pieces, [w], 1e3) > 1e3 for w in near):
             return
         asm.Placement.Base = asm.Placement.Base + away * 10.0
 
@@ -1161,7 +1191,10 @@ def _clashes(d, asm):
         if x is asm:
             continue
         if Draft.getType(x) == "Wall" and not x.Shape.isNull():
-            other = [x.Shape]
+            near = _near_piece(x.Shape, bb) if bb is not None else x.Shape
+            if near is None:
+                continue
+            other = [near]
         elif x.TypeId == "App::Part" and "AIKind" in x.PropertiesList and x.AIKind != "rug":
             if bb is None or _box_overlap(bb, Part.getShape(x).BoundBox) <= 2e5:
                 continue   # far apart: skip listing its parts
@@ -1216,8 +1249,10 @@ def _plan_symbol(d, kind, kit, pl, args, name, rname, w, dp, facing):
     from .bim import _label
     lbl = _label(sym, None, "%s (plan)" % base)
     if getattr(sym, "ViewObject", None) is not None:
-        sym.ViewObject.LineColor = (0.1, 0.35, 0.65)
-        sym.ViewObject.LineWidth = 1.5
+        sym.ViewObject.LineColor = (0.55, 0.55, 0.55)   # furniture is below the cut: thin and grey (halftone),
+        sym.ViewObject.LineWidth = 1.0                   # walls and room names read first
+        sym.ViewObject.PointSize = 1.0                   # no corner dots: a drafted symbol is lines only
+        sym.ViewObject.PointColor = (0.55, 0.55, 0.55)
     grp = next((o for o in d.Objects if o.TypeId == "App::DocumentObjectGroup" and o.Label == "Floor plan"), None)
     (grp or finish.group(d, "Floor plan")).addObject(sym)
     return {"id": lbl, "summary": "Furniture plan: %s %s x %s%s facing %s at (%s, %s)" % (

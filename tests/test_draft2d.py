@@ -2,6 +2,7 @@
 layers, clone, blocks, measure, rename, group, align, revision cloud, scale bar, axis grid, north arrow."""
 import json, os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 import Part
 from FreeCAD import Vector
@@ -286,3 +287,4 @@ for n, t in registry.TOOLS.items():
         miss = [a for a in t["args"] if a not in doc]
         check(not miss and "example" in doc, "docs for %s%s" % (n, (": missing %s" % miss) if miss else ""))
 print("ALL OK" if not bad else "FAILS: %s" % bad)
+_harness.finish(bad)

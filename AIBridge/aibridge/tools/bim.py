@@ -846,7 +846,7 @@ def _members(g):
 def _uncut(win, wall):
     """True when the wall is still solid where the opening sits (hole not cut there)."""
     try:
-        sv = win.Proxy.getSubVolume(win)
+        sv = win.Proxy.getSubVolume(win, host=wall)   # through this wall only, as Arch cuts it
         if sv is None or sv.isNull():
             return False
         hole = win.Width.Value * win.Height.Value * max(wall.Width.Value, 1.0)
@@ -875,6 +875,20 @@ def move(refs, by):
     v = units.point(by)
     if v.Length == 0:
         _fail("by is zero", "e.g. by=\"2ft,0\"")
+    from . import edit
+    lifts = {}
+    for o in objs:   # a lift part moves the whole lift, so its doors keep cutting the shaft
+        lf = edit._lift_of(o, quiet=True)
+        if lf is not None:
+            lifts[lf.Name] = lf
+    if lifts:
+        if abs(v.z) > 1e-6:
+            _fail("a lift cannot move up or down", "lift_edit changes its pit or overrun")
+        rest = [o for o in objs if edit._lift_of(o, quiet=True) is None]
+        sums = [edit.lift_edit.__wrapped__(ref=lf.Label, by="%fmm,%fmm" % (v.x, v.y))["summary"] for lf in lifts.values()]
+        if rest:
+            sums.append(move.__wrapped__([o.Label for o in rest], by)["summary"])
+        return {"id": objs[0].Label, "summary": "via lift_edit (whole lift, doors and slab voids): " + "; ".join(sums)}
     moved, done = [], set()
     for lv in [o for o in objs if getattr(o, "IfcType", "") == "Building Storey"]:
         mem = [m for m in _members(lv) if hasattr(m, "Placement")]
@@ -906,7 +920,7 @@ def move(refs, by):
         h.touch()
     if pairs:
         d.recompute()
-    bad = [o.Label for o in objs if hasattr(o, "Shape") and not o.Shape.isValid()]
+    bad = [o.Label for o in objs if hasattr(o, "Shape") and not o.Shape.isNull() and not o.Shape.isValid()]
     if bad:
         _fail("invalid after move: " + ", ".join(bad))
     stuck = ["%s in %s" % (o.Label, h.Label) for o, h in pairs if _uncut(o, h)]

@@ -1,6 +1,7 @@
 """Regression checks for QA findings pass 2: tools-11/25/30/32/33/36/38 and headless bim-17/29/30/39."""
 import json, os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 from aibridge import replay, server
 server.load_tools()
@@ -189,3 +190,4 @@ check("Invalid" not in v.State and "<path" in v.Symbol and "fill:#cccccc" in v.S
 
 print("FAILS:", bad)
 print("ALL OK" if not bad else "SOME FAILED")
+_harness.finish(bad)

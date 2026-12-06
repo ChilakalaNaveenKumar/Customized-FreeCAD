@@ -2,6 +2,7 @@
 user's own plugins/skills/MCP, and the tool list sits in the system prompt."""
 import json, os, sys, tempfile, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 from aibridge import brief, replay, server
 server.load_tools()
@@ -50,3 +51,4 @@ check(a[a.index("--effort") + 1] == "high", "AI always runs at high effort")
 check(sysp.startswith("PROMPT") and "plan_room(" in sysp and "schematic(" in sysp, "tool list in the system prompt")
 check(a[a.index("--resume") + 1] == "SID" and a[a.index("--model") + 1] == "claude-x", "resume and model passed on")
 print("ALL OK" if not bad else "FAILS: %s" % bad)
+_harness.finish(bad)

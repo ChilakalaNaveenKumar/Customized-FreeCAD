@@ -1702,7 +1702,10 @@ def scan_tools():
             out += closure(k, depth + 1, seen)
         return out
 
-    bt = json.load(open(os.path.join(KB, "raw/bridge_tools.json")))
+    btp = os.path.join(KB, "raw/bridge_tools.json")
+    bt = json.load(open(btp)) if os.path.exists(btp) else {}
+    if not bt:
+        print("WARNING: %s is missing; tool rows are written without parameter docs and required lists" % rel(btp))
     for tname, summ, mut, modname, node, path in sorted(tools, key=lambda x: x[0]):
         keys = closure((modname, node.name))
         agg = FnFacts()
@@ -2164,6 +2167,9 @@ def addon_versions():
 def input_digest(files):
     h = hashlib.sha256()
     for f in files:
+        if not os.path.exists(f):   # e.g. raw/bridge_tools.json before the first tool dump
+            h.update(("%s|missing\n" % rel(f)).encode())
+            continue
         st = os.stat(f)
         h.update(("%s|%d|%d\n" % (rel(f), st.st_size, int(st.st_mtime))).encode())
     return h.hexdigest()[:16]
@@ -2775,10 +2781,19 @@ def write_report(kdb=OUT, rdb=REF_OUT, path=REPORT):
         f.write("\n".join(L))
 
 # ================================================================== main
+def side_files(out):
+    """(is the live build, reference db, run summary) for a build written to out, however the live path is spelled."""
+    if os.path.realpath(out) == os.path.realpath(OUT):
+        return True, REF_OUT, os.path.join(KB, "gen/build_knowledge.last.json")
+    stem = os.path.splitext(out)[0]
+    return False, stem + ".reference.sqlite", stem + ".last.json"
+
+
 def main():
     out = OUT
     if "--out" in sys.argv:
         out = sys.argv[sys.argv.index("--out") + 1]
+    live, ref_out, last_json = side_files(out)
     if sys.version_info < (3, 10):
         sys.exit("needs Python >= 3.10 (FreeCAD source uses match statements); run with FreeCAD's bin/python")
     t0 = time.time()
@@ -2852,14 +2867,14 @@ def main():
     t = time.time()
     write_db(out, created_by, edited_by, exposed, tprops, wiki_cmd, wiki_obj, input_hash)
     D.counts["sec_write"] = round(time.time() - t, 1)
-    if "--skip-reference" not in sys.argv:
-        build_reference(tprops)
+    if "--skip-reference" not in sys.argv:   # with --out the reference layer goes next to it, never over the live one
+        build_reference(tprops, ref_out)
     D.counts["sec_total"] = round(time.time() - t0, 1)
-    if out == OUT:
+    if live:
         write_report()
     D.counts["sec_total"] = round(time.time() - t0, 1)
     gaps = {k: (len(v), v[:15]) for k, v in sorted(D.gaps.items())}
-    with open(os.path.join(KB, "gen/build_knowledge.last.json"), "w") as f:
+    with open(last_json, "w") as f:
         json.dump({"counts": dict(sorted(D.counts.items())), "gaps": gaps}, f, indent=1, sort_keys=True)
     print(json.dumps(dict(sorted(D.counts.items()))))
     for k, (n, ex) in gaps.items():

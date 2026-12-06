@@ -10,6 +10,22 @@ import re
 _kb = None
 
 
+_kbs = None
+
+
+def kbsql():
+    """Hybrid search over knowledge.sqlite (kb/kbsql.py); measured better than pick_tools on the chat eval set."""
+    global _kbs
+    if _kbs is None:
+        here = os.path.dirname(os.path.realpath(__file__))
+        d = os.environ.get("AIBRIDGE_KB") or os.path.normpath(os.path.join(here, "..", "..", "kb"))
+        spec = importlib.util.spec_from_file_location("aibridge_kbsql", os.path.join(d, "kbsql.py"))
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        _kbs = m
+    return _kbs
+
+
 def _kbmod():
     global _kb
     if _kb is None:
@@ -25,7 +41,13 @@ def _kbmod():
 
 def tool_list(call):
     tools = call("tools", {}).get("tools") or {}
-    return "\n".join("%s(%s) - %s" % (n, ",".join(t["args"]), t["summary"]) for n, t in sorted(tools.items()))
+    return "\n".join("%s(%s) - %s" % (n, ",".join(t["args"]), _first(t["summary"])) for n, t in sorted(tools.items()))
+
+
+def _first(s, n=120):
+    """First clause of a tool summary: the list is ~10k tokens instead of ~24k; `fcad help` has the rest."""
+    s = re.split(r"(?<=[a-z0-9)])[:;.] ", s)[0]
+    return s if len(s) <= n else s[:n].rsplit(" ", 1)[0] + "..."
 
 
 _STOP = set("a an the of in on at to for and or with me my is it be by as from into this that some give make draw put add need want please can you i we do does how what are about all each per".split())
@@ -96,17 +118,30 @@ def pick_tools(text, m, hits, n):
     return [nm for s, nm in sc[:n] if s > 0]
 
 
-def for_message(text, call, n_tools=5, n_recipes=2):
+def for_message(text, call, n_tools=5, n_recipes=2, session=None):
     out = []
     st = call("state", {})
     out.append("Model now (`fcad state`): " + json.dumps({k: v for k, v in st.items() if k not in ("ok", "ms")})[:2000])
+    try:
+        from .tools import playbook
+        pb = playbook.push(text, st, session) if session else (
+            lambda k: k and "Playbook `%s` (how to work this stage):\n%s" % (k, playbook._all()[k]["body"].strip()))(
+            playbook.choose(text, st)[0])
+        if pb:
+            out.append(pb)
+    except Exception:
+        pass
     try:
         m = _kbmod()
         hits = m.search(text, 5000)   # every match (a few ms), so tool cards aren't crowded out
     except Exception:
         hits = []
     try:
-        tools = pick_tools(text, m, hits, n_tools)
+        tools = kbsql().find_tools(text, n_tools)
+    except Exception:
+        tools = []
+    try:
+        tools = tools or pick_tools(text, m, hits, n_tools)
     except Exception:
         tools = [c["id"].split(":", 1)[1] for _s, c, _v in hits if c["kind"] == "bridge tool"][:n_tools]
     for t in tools:
@@ -131,6 +166,21 @@ LEAN = ["--setting-sources", "project,local", "--strict-mcp-config", "--disable-
 _tools_cache = {}
 
 
+_core = []
+
+
+def core():
+    """playbooks/core.md: how to work, structure rules, hand-offs, playbook index (byte-stable, so it caches)."""
+    if not _core:
+        try:
+            from .tools import playbook
+            txt = open(os.path.join(playbook.ROOT, "core.md"), encoding="utf-8").read()
+            _core.append("\n\n" + re.sub(r"^---\n.*?\n---\n", "", txt, flags=re.S).strip())
+        except Exception:
+            _core.append("")
+    return _core[0]
+
+
 def claude_args(text, session, call, prompt, allowed, model=None):
     if "list" not in _tools_cache:
         try:
@@ -138,11 +188,11 @@ def claude_args(text, session, call, prompt, allowed, model=None):
         except Exception:
             _tools_cache["list"] = ""
     try:
-        msg = text + for_message(text, call)
+        msg = text + for_message(text, call, session=session)
     except Exception:
         msg = text
-    sysp = prompt + ("\n\nTools (`fcad <tool> arg=value ...`):\n" + _tools_cache["list"] if _tools_cache["list"] else "")
-    args = ["-p", msg, "--output-format", "stream-json", "--verbose", *LEAN,
+    sysp = prompt + core() + ("\n\nTools (`fcad <tool> arg=value ...`; first line of each, `fcad help <tool>` for the rest):\n" + _tools_cache["list"] if _tools_cache["list"] else "")
+    args = ["-p", msg, "--output-format", "stream-json", "--verbose", "--include-partial-messages", *LEAN,
             "--allowedTools", *allowed, "--disallowedTools", "Agent", "--append-system-prompt", sysp]
     if model:
         args += ["--model", model]

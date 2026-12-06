@@ -2,6 +2,7 @@
 ThreadProfile, OpenSCAD, Robot, Woodworking."""
 import json, math, os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 import Part
 from FreeCAD import Vector
@@ -38,8 +39,15 @@ def feat(label, shape):
     return o
 
 
+SEEN = set()
+
+
 def section(name):
-    return ONLY is None or name in ONLY
+    SEEN.add(name)
+    if ONLY is None or name in ONLY:
+        return True
+    _harness.skip("section " + name)
+    return False
 
 
 from aibridge.tools import extra_wb
@@ -262,7 +270,10 @@ if section("thread"):
 
 if section("scad"):
     r = rpc("openscad_run", code="cube(10);")
-    check(r["ok"] or "not installed" in r["error"], "openscad_run runs or says the program is missing: %s" % S(r))
+    if not r["ok"] and "not installed" in r["error"]:
+        _harness.skip("openscad_run (OpenSCAD is not installed): %s" % S(r))
+    else:
+        check(r["ok"], "openscad_run runs or says the program is missing: %s" % S(r))
     r = rpc("openscad_run")
     check(not r["ok"] and "code=" in r["error"], "openscad_run needs code or file: %s" % S(r))
     feat("Ball A", Part.makeSphere(10))
@@ -321,4 +332,5 @@ if section("wood"):
     r = rpc("wood_joint", panel1="Left side", panel2="Right side")
     check(not r["ok"] and "touch" in r["error"], "panels apart refused: %s" % S(r))
 
-print("ALL OK" if not bad else "FAILS: %s" % bad)
+check(ONLY is None or ONLY <= SEEN, "XWB_ONLY names real sections: %s" % sorted((ONLY or set()) - SEEN))
+_harness.summary(bad, "FAILS: %s" % bad)

@@ -1,6 +1,7 @@
 """More AI steps than FreeCAD's undo limit: Play / goto must not mis-step (state mismatch) but rebuild."""
 import json, os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt("MaxUndoSize", 5)
 from aibridge import replay, server
@@ -33,3 +34,4 @@ r = rpc("replay_apply")
 check(r["ok"] and d.getObjectsByLabel("Slab") and len([o for o in d.Objects if o.Label.startswith("B")]) == 6,
       "everything back after re-apply: %s" % r.get("summary", r.get("error")))
 print("FAILED: %s" % bad if bad else "ALL OK")
+_harness.finish(bad)

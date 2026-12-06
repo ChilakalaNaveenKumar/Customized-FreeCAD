@@ -13,9 +13,9 @@ Source: `analysis/research/02_model_structure_grouping.md` §2–§8 (cited as 0
 `DECISION_architecture.md` §2. Each rule is "if → then".
 
 **Enforcement column**
-- **TOOL** = a tool must guarantee it (creating tools do it by default; `check`† fails when it is broken).
+- **TOOL** = a tool must guarantee it (creating tools do it by default; `check` fails when it is broken).
   Until the tool exists, the AI does it and verifies it.
-- **CHECK** = the tool cannot prevent it, but `check`† / lint reports it.
+- **CHECK** = the tool cannot prevent it, but `check` / lint reports it.
 - **AI** = judgement; stays in playbooks.
 
 Four separate axes, never one folder tree (02 §1): **where** it is (storey/space, Part), **how it
@@ -42,7 +42,7 @@ displays** (layer), **what it is** (IfcType/classification), **how it is organis
 | U15 | Display or drawing control is needed | Draft Layer, independent of containers. | AI |
 | U16 | Placing a sketch or datum | Attach to Origin planes or datums with offsets; to a generated face only with an explicit reason. | TOOL default (02 §8.9) |
 | U17 | Adding fillets/chamfers | Last in the Body. | AI |
-| U18 | Before saying "done" | Run the structure report (`check`†; today `fcad verify` + `fcad inspect deep=1`): tree, links → sources, orphans, duplicates. | TOOL (02 §8.11) |
+| U18 | Before saying "done" | Run the structure report (`fcad check` + `fcad verify`): tree, links → sources, orphans, duplicates. | TOOL (02 §8.11) |
 
 ## B. Mechanical
 
@@ -62,7 +62,7 @@ displays** (layer), **what it is** (IfcType/classification), **how it is organis
 | B1 | Starting a building | Site → Building → one BuildingPart per storey, IfcType Building Storey, correct elevation and height. | TOOL (`level`) |
 | B2 | Creating a wall, slab, door, window, column, beam, stair, furniture | It is in exactly one storey; the tool sets it from elevation if not given. | TOOL (02 §8.4) |
 | B3 | A room | An Arch Space in its storey (`room`), named, so schedules and area statements count it. | AI |
-| B4 | Several identical floors | Model the typical floor once (one BuildingPart); other storeys hold a Link to it with only the Z offset (`repeat_storey`†). | TOOL (02 §8.3) |
+| B4 | Several identical floors | Model the typical floor once (one BuildingPart); other storeys hold a Link to it with only the Z offset (`repeat_storey`). | TOOL (02 §8.3) |
 | B5 | A floor differs slightly from the typical floor | Typical link + per-floor additions beside the link in that storey; never a full copy that is then edited. | AI |
 | B6 | An edit is asked on a linked floor | Decide: edit the typical source (all linked floors) or add a per-floor override. Say which floors change. | AI |
 | B7 | Repeated doors, windows, chajjas, fixtures, furniture | One definition per type + links; type data (size, IfcType) on the definition. | TOOL default (clone) |
@@ -78,7 +78,7 @@ displays** (layer), **what it is** (IfcType/classification), **how it is organis
 |---|---|---|---|
 | E1 | A PCB is involved | `App::Part` `PCB_<name>` with a Body for the substrate (outline sketch + thickness + holes). | AI |
 | E2 | Components | One package definition per footprint/3D model; links named by reference designator (R1, U3), placed by x/y/rotation/side. | AI |
-| E3 | Pad, footprint, 3D package geometry | From a library file (KiCad footprint/STEP, easyeda2kicad), never invented. | TOOL (resolver)† |
+| E3 | Pad, footprint, 3D package geometry | From a library file (KiCad footprint/STEP, easyeda2kicad), never invented. | TOOL (`kicad_footprint`) |
 | E4 | An enclosure must fit a board | The enclosure references the board outline/holes through a binder; the board never references the enclosure. | AI |
 | E5 | KiCad round-trip | Keep the board outline as a sketch so it can be pushed back (`kicad_board action=push`). | AI |
 
