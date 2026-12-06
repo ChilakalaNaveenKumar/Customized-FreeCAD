@@ -1,0 +1,35 @@
+diff --git a/BillOfMaterial/BillOfMaterial_SVG.py b/BillOfMaterial/BillOfMaterial_SVG.py
+index 87db7ea..15f3808 100644
+--- a/BillOfMaterial/BillOfMaterial_SVG.py
++++ b/BillOfMaterial/BillOfMaterial_SVG.py
+@@ -942,26 +942,26 @@ def makeBillOfMaterialSVG(
+                     "Total length in "
+                     + column_units["RebarsTotalLength"]
+                     + "/Diameter",
+-                    "multi_column",
++                    first_txt_column_offset,
+                     y_offset,
+                     column_width * (len(column_headers) - 1),
+                     row_height,
+                     font_family,
+                     font_size,
+-                    "bom_table_cell_column_{}".format(first_txt_column_offset),
++                    "bom_table_cell_column_multi_column",
+                     "bold",
+                 )
+             )
+             bom_data_total_svg.append(
+                 getSVGDataCell(
+                     "Weight in Kg/" + column_units["RebarsTotalLength"],
+-                    "multi_column",
++                    first_txt_column_offset,
+                     y_offset + row_height,
+                     column_width * (len(column_headers) - 1),
+                     row_height,
+                     font_family,
+                     font_size,
+-                    "bom_table_cell_column_{}".format(first_txt_column_offset),
++                    "bom_table_cell_column_multi_column",
+                     "bold",
+                 )
+             )

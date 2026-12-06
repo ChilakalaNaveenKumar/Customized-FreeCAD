@@ -1,0 +1,1624 @@
+Phase 0 FreeCAD-Python fixes (issue plan 2026-12-06, area freecad_python).
+Plain unified diff of the installed Mod files against their state before this pass
+(which already carries patches 0001-0004). Apply from the FreeCAD source root with: patch -p1
+See analysis/issue_plan_2026-12-06/phase0_results/freecad_python.md for the row-by-row list.
+Updated by the review fixes of 2026-12-06 (analysis/review_2026-12-06/fixes_freecad_python.md).
+
+diff --git a/src/Mod/AddonManager/AddonManagerOptions.py b/src/Mod/AddonManager/AddonManagerOptions.py
+--- a/src/Mod/AddonManager/AddonManagerOptions.py
++++ b/src/Mod/AddonManager/AddonManagerOptions.py
+@@ -248,7 +248,8 @@
+                 self.form.proxyPortLineEdit.setEnabled(True)
+ 
+     def fill_proxy_host_settings_from_preferences(self):
+-        proxy_type = fci.Preferences().get("proxy_type")
++        # the preference is stored as a string
++        proxy_type = AddonManagerOptions.ProxyType.from_string(fci.Preferences().get("proxy_type"))
+         if proxy_type == AddonManagerOptions.ProxyType.none:
+             self.form.proxyHostLineEdit.setText(translate("AddonsInstaller", "No proxy"))
+             self.form.proxyPortLineEdit.setText("8080")
+@@ -413,7 +414,10 @@
+         determined and stored."""
+         proxy_type = str(self._proxy_type_from_ui())
+         host = self.form.proxyHostLineEdit.text() if proxy_type == "custom" else ""
+-        port = int(self.form.proxyPortLineEdit.text()) if proxy_type == "custom" else 8080
++        try:
++            port = int(self.form.proxyPortLineEdit.text()) if proxy_type == "custom" else 8080
++        except ValueError:
++            port = 8080
+ 
+         if (
+             fci.Preferences().get("proxy_type") != proxy_type
+@@ -421,8 +425,8 @@
+             or fci.Preferences().get("proxy_port") != port
+         ):
+             fci.Preferences().set("proxy_type", proxy_type)
+-            fci.Preferences().set("proxy_host", self.form.proxyHostLineEdit.text())
+-            fci.Preferences().set("proxy_port", int(self.form.proxyPortLineEdit.text()))
++            fci.Preferences().set("proxy_host", host)
++            fci.Preferences().set("proxy_port", port)
+             ForceReinitializeNetworkManager()
+ 
+     def loadSettings(self):
+diff --git a/src/Mod/AddonManager/NetworkManager.py b/src/Mod/AddonManager/NetworkManager.py
+--- a/src/Mod/AddonManager/NetworkManager.py
++++ b/src/Mod/AddonManager/NetworkManager.py
+@@ -477,7 +477,7 @@
+                 proxy_authentication.labelProxyRealm.hide()
+                 proxy_authentication.labelRealmCaption.hide()
+             result = proxy_authentication.exec()
+-            if result == QtWidgets.QDialogButtonBox.Ok:
++            if result:  # exec() returns QDialog.Accepted (1), not a button code
+                 authenticator.setUser(proxy_authentication.lineEditUsername.text())
+                 authenticator.setPassword(proxy_authentication.lineEditPassword.text())
+         else:
+diff --git a/src/Mod/AddonManager/addonmanager_uninstaller.py b/src/Mod/AddonManager/addonmanager_uninstaller.py
+--- a/src/Mod/AddonManager/addonmanager_uninstaller.py
++++ b/src/Mod/AddonManager/addonmanager_uninstaller.py
+@@ -134,17 +134,28 @@
+             manifest = InstallationManifest()
+             manifest.remove(self.addon_to_remove.name)
+             self.success.emit(self.addon_to_remove)
++            self.addon_to_remove.set_status(Addon.Status.NOT_INSTALLED)
+         else:
+             self.failure.emit(self.addon_to_remove, error_message)
+-        self.addon_to_remove.set_status(Addon.Status.NOT_INSTALLED)
+         self.finished.emit()
+         return success
+ 
+     @staticmethod
+     def run_uninstall_script(path_to_remove):
+-        """Run the addon's uninstaller.py script, if it exists"""
++        """Run the addon's uninstaller.py script, if it exists and the user allowed it"""
+         uninstall_script = os.path.join(path_to_remove, "uninstall.py")
+         if os.path.exists(uninstall_script):
++            # Addon-supplied code: off unless Preferences/Addons/RunUninstallScripts is set
++            prefs = fci.ParamGet("User parameter:BaseApp/Preferences/Addons")
++            if not prefs.GetBool("RunUninstallScripts", False):
++                fci.Console.PrintWarning(
++                    translate(
++                        "AddonsInstaller",
++                        "Skipped the addon's uninstall.py script (not enabled in preferences).",
++                    )
++                    + "\n"
++                )
++                return
+             # pylint: disable=broad-exception-caught
+             try:
+                 with open(uninstall_script, encoding="utf-8") as f:
+@@ -166,11 +177,33 @@
+         digest = os.path.join(path_to_remove, "AM_INSTALLATION_DIGEST.txt")
+         if not os.path.exists(digest):
+             return
++        # The digest is addon content: only macro files in the macro directory that the
++        # installer copied there (same file name inside the addon) may be removed
++        macro_dir = os.path.realpath(fci.DataPaths().macro_dir)
++        addon_macros = {
++            f.lower()
++            for _, _, files in os.walk(path_to_remove)
++            for f in files
++            if f.lower().endswith(".fcmacro")
++        }
+         with open(digest, encoding="utf-8") as f:
+             lines = f.readlines()
+             for line in lines:
+                 stripped = line.strip()
+                 if len(stripped) > 0 and stripped[0] != "#" and os.path.exists(stripped):
++                    if (
++                        os.path.basename(stripped).lower() not in addon_macros
++                        or os.path.isdir(stripped)
++                        or os.path.realpath(os.path.dirname(os.path.abspath(stripped))) != macro_dir
++                    ):
++                        fci.Console.PrintWarning(
++                            translate(
++                                "AddonsInstaller",
++                                "Not removing {}: it is not a macro file installed by this addon",
++                            ).format(stripped)
++                            + "\n"
++                        )
++                        continue
+                     try:
+                         os.unlink(stripped)
+                         fci.Console.PrintMessage(
+diff --git a/src/Mod/BIM/ArchComponent.py b/src/Mod/BIM/ArchComponent.py
+--- a/src/Mod/BIM/ArchComponent.py
++++ b/src/Mod/BIM/ArchComponent.py
+@@ -1499,51 +1499,53 @@
+ 
+         direction = FreeCAD.Vector(0, 0, 1)
+         projectedFaces = []
+-        for face in horizontalAreaFaces:
+-            try:
+-                if face.findPlane() is None:
+-                    if len(face.Wires) > 1:
+-                        # Non-planar faces with holes are not handled properly
+-                        FreeCAD.Console.PrintWarning(
+-                            translate(
+-                                "Arch",
+-                                f"Error computing areas for {self.obj.Label}: unable to project "
+-                                "non-planar faces with holes. Area values will be reset to 0.\n",
++        try:
++            for face in horizontalAreaFaces:
++                try:
++                    if face.findPlane() is None:
++                        if len(face.Wires) > 1:
++                            # Non-planar faces with holes are not handled properly
++                            FreeCAD.Console.PrintWarning(
++                                translate(
++                                    "Arch",
++                                    f"Error computing areas for {self.obj.Label}: unable to project "
++                                    "non-planar faces with holes. Area values will be reset to 0.\n",
++                                )
+                             )
+-                        )
+-                        self.resetAreas()
+-                        return
+-                    wire = TechDraw.findShapeOutline(face, 1, direction)
+-                    projectedFace = Part.makeFace([wire], "Part::FaceMakerSimple")
+-                elif all(e.Curve.TypeId == "Part::GeomLine" for e in face.Edges) and self._flattenFace(face):
+-                    projectedFace = self._flattenFace(face)
+-                else:
+-                    edges = TechDraw.project(face, direction)[0].Edges
+-                    wires = DraftGeomUtils.findWires(edges)
+-                    # Using "Part::FaceMakerCheese" as the face can have holes
+-                    projectedFace = Part.makeFace(wires, "Part::FaceMakerCheese")
+-                # Part.show(projectedFace)
+-                projectedFaces.append(projectedFace)
+-            except Part.OCCError:
+-                projectedFace = self._flattenFace(face)
+-                if projectedFace is not None:
++                            self.resetAreas()
++                            return
++                        wire = TechDraw.findShapeOutline(face, 1, direction)
++                        projectedFace = Part.makeFace([wire], "Part::FaceMakerSimple")
++                    elif all(e.Curve.TypeId == "Part::GeomLine" for e in face.Edges) and self._flattenFace(face):
++                        projectedFace = self._flattenFace(face)
++                    else:
++                        edges = TechDraw.project(face, direction)[0].Edges
++                        wires = DraftGeomUtils.findWires(edges)
++                        # Using "Part::FaceMakerCheese" as the face can have holes
++                        projectedFace = Part.makeFace(wires, "Part::FaceMakerCheese")
++                    # Part.show(projectedFace)
+                     projectedFaces.append(projectedFace)
+-                    continue
+-                FreeCAD.Console.PrintWarning(
+-                    translate(
+-                        "Arch",
+-                        f"Error computing areas for {self.obj.Label}: unable to project or "
+-                        f"make face with normal {face.normalAt(0, 0)}. "
+-                        "Area values will be reset to 0.\n",
++                except Part.OCCError:
++                    projectedFace = self._flattenFace(face)
++                    if projectedFace is not None:
++                        projectedFaces.append(projectedFace)
++                        continue
++                    FreeCAD.Console.PrintWarning(
++                        translate(
++                            "Arch",
++                            f"Error computing areas for {self.obj.Label}: unable to project or "
++                            f"make face with normal {face.normalAt(0, 0)}. "
++                            "Area values will be reset to 0.\n",
++                        )
+                     )
+-                )
+-                self.resetAreas()
+-                return
+-
+-        if old_allow_crazy_edge is None:
+-            param_grp.RemBool("allowCrazyEdge")
+-        else:
+-            param_grp.SetBool("allowCrazyEdge", old_allow_crazy_edge)
++                    self.resetAreas()
++                    return
++        finally:
++            # restore the preference on every exit path
++            if old_allow_crazy_edge is None:
++                param_grp.RemBool("allowCrazyEdge")
++            else:
++                param_grp.SetBool("allowCrazyEdge", old_allow_crazy_edge)
+ 
+         if projectedFaces:
+             fusedFace = projectedFaces.pop()
+diff --git a/src/Mod/BIM/ArchMaterial.py b/src/Mod/BIM/ArchMaterial.py
+--- a/src/Mod/BIM/ArchMaterial.py
++++ b/src/Mod/BIM/ArchMaterial.py
+@@ -118,19 +118,17 @@
+             for mat in mats:
+                 orig = None
+                 for om in mats:
++                    if om.Name == mat.Name:
++                        # only an earlier material can be the original
++                        break
+                     if om.Label == mat.Label:
+                         orig = om
+                         break
+-                else:
+-                    if (
+-                        mat.Label[-1].isdigit()
+-                        and mat.Label[-2].isdigit()
+-                        and mat.Label[-3].isdigit()
+-                    ):
+-                        for om in mats:
+-                            if om.Label == mat.Label[:-3].strip():
+-                                orig = om
+-                                break
++                if orig is None and len(mat.Label) > 3 and mat.Label[-3:].isdigit():
++                    for om in mats:
++                        if om.Name != mat.Name and om.Label == mat.Label[:-3].strip():
++                            orig = om
++                            break
+                 if orig:
+                     for par in mat.InList:
+                         for prop in par.PropertiesList:
+diff --git a/src/Mod/BIM/bimcommands/BimIfcExplorer.py b/src/Mod/BIM/bimcommands/BimIfcExplorer.py
+--- a/src/Mod/BIM/bimcommands/BimIfcExplorer.py
++++ b/src/Mod/BIM/bimcommands/BimIfcExplorer.py
+@@ -591,18 +591,21 @@
+             self.shapeAction.setEnabled(True)
+         else:
+             self.shapeAction.setEnabled(False)
++        # work on copies: the cached meshes must not grow on each selection
+         if eid in self.omeshes:
+-            omesh = self.omeshes[eid]
++            omesh = self.omeshes[eid].copy()
+         else:
+             omesh = None
++        nproducts = len(self.products)
+         children = self.getChildren(entity, keys=True)
++        del self.products[nproducts:]
+         for k in children:
+             if k in self.omeshes:
+                 kmesh = self.omeshes[k]
+                 if omesh:
+                     omesh.addMesh(kmesh)
+                 else:
+-                    omesh = kmesh
++                    omesh = kmesh.copy()
+         if omesh:
+             if not self.currentmesh:
+                 self.currentmesh = FreeCAD.ActiveDocument.addObject(
+diff --git a/src/Mod/BIM/bimcommands/BimIfcProperties.py b/src/Mod/BIM/bimcommands/BimIfcProperties.py
+--- a/src/Mod/BIM/bimcommands/BimIfcProperties.py
++++ b/src/Mod/BIM/bimcommands/BimIfcProperties.py
+@@ -403,7 +403,7 @@
+                     elif not hasattr(obj, "IfcProperties"):
+                         obj.addProperty(
+                             "App::PropertyMap",
+-                            "IfcPRoperties",
++                            "IfcProperties",
+                             "IFC",
+                             QT_TRANSLATE_NOOP("App::Property", "IFC properties of this object"),
+                             locked=True,
+@@ -595,7 +595,7 @@
+                                         self.objectslist[name][1][prop + ";;" + pset] = ptype + ";;"
+                                 else:
+                                     pval = ptype + ";;" + pvalue
+-                                    if prop in self.objectslist[name][1]:
++                                    if prop + ";;" + pset in self.objectslist[name][1]:
+                                         if self.objectslist[name][1][prop + ";;" + pset] != pval:
+                                             # print("modifying",prop)
+                                             self.objectslist[name][1][prop + ";;" + pset] = pval
+diff --git a/src/Mod/BIM/bimcommands/BimIfcQuantities.py b/src/Mod/BIM/bimcommands/BimIfcQuantities.py
+--- a/src/Mod/BIM/bimcommands/BimIfcQuantities.py
++++ b/src/Mod/BIM/bimcommands/BimIfcQuantities.py
+@@ -62,6 +62,13 @@
+     "IfcQuantityVolume": "App::PropertyVolume",
+     "IfcQuantityWeight": "App::PropertyMass",
+ }
++# Qto quantity name -> dialog column, where the name differs from the column
++QTO_COLUMNS = {
++    "GrossArea": "Area",
++    "NetArea": "Area",
++    "GrossVolume": "Volume",
++    "NetVolume": "Volume",
++}
+ 
+ 
+ class BIM_IfcQuantities:
+@@ -176,11 +183,12 @@
+         custompath = os.path.join(FreeCAD.getUserAppDataDir(), "BIM", "CustomQtos.csv")
+         self.qtodefs = read_csv(qtopath)
+         self.qtodefs.update(read_csv(custompath))
+-        self.qtokeys = [
+-            "".join(map(lambda x: x if x.islower() else " " + x, t[4:]))[1:]
++        # combo label -> qto key (the combo is sorted by label, the dict is not)
++        self.qtolabels = {
++            "".join(map(lambda x: x if x.islower() else " " + x, t[4:]))[1:]: t
+             for t in self.qtodefs.keys()
+-        ]
+-        self.qtokeys.sort()
++        }
++        self.qtokeys = sorted(self.qtolabels)
+         self.form.comboQto.addItems(
+             [
+                 translate("BIM", "Add quantity set..."),
+@@ -197,7 +205,7 @@
+         if len(FreeCADGui.Selection.getSelection()) != 1:
+             return
+         obj = FreeCADGui.Selection.getSelection()[0]
+-        qto = list(self.qtodefs.keys())[index - 1]
++        qto = self.qtolabels[self.qtokeys[index - 1]]
+         self.ifcqtolist.setdefault(obj.Name, []).append(qto)
+         self.update_line(obj.Name, qto)
+         FreeCAD.Console.PrintMessage(translate("BIM", "Adding quantity set") + ": " + qto + "\n")
+@@ -221,14 +229,19 @@
+             if not qname in obj.PropertiesList:
+                 obj.addProperty(qtype, qname, "Quantities", val[i + 1], locked=True)
+                 qval = 0
+-                i = self.get_row(obj.Name)
+-                if i > -1:
+-                    for j, p in enumerate(QPROPS):
+-                        it = self.qmodel.item(i, j + 1)
+-                        t = it.text()
+-                        if t:
+-                            t = t.replace("²", "^2").replace("³", "^3")
+-                            qval = FreeCAD.Units.Quantity(t).Value
++                row = self.get_row(obj.Name)
++                # only the column that holds this quantity may fill it
++                col = QTO_COLUMNS.get(qname, qname)
++                if row > -1 and col in QPROPS:
++                    t = self.qmodel.item(row, QPROPS.index(col) + 1).text()
++                    if t:
++                        from draftutils.units import safe_quantity
++
++                        t = t.replace("²", "^2").replace("³", "^3")
++                        try:
++                            qval = safe_quantity(t).Value
++                        except ValueError:
++                            qval = 0
+                 if qval:
+                     setattr(obj, qname, qval)
+                 if hasattr(obj, "StepId") and qset:
+@@ -256,8 +269,8 @@
+         for name, role in self.objectslist.items():
+             groups.setdefault(role, []).append(name)
+         for names in groups.values():
+-            suffix = ""
+             for name in names:
++                suffix = ""
+                 if "+array" in name:
+                     name = name.split("+array")[0]
+                     suffix = " (duplicate)"
+diff --git a/src/Mod/BIM/bimcommands/BimLayers.py b/src/Mod/BIM/bimcommands/BimLayers.py
+--- a/src/Mod/BIM/bimcommands/BimLayers.py
++++ b/src/Mod/BIM/bimcommands/BimLayers.py
+@@ -248,7 +248,7 @@
+ 
+             # line color
+             color = self.model.item(row, 4).data(QtCore.Qt.UserRole)
+-            if color is not None and vobj.LineColor[3:] != color:
++            if color is not None and tuple(vobj.LineColor[:3]) != tuple(color[:3]):
+                 if not changed:
+                     doc.openTransaction("Layers change")
+                     changed = True
+@@ -256,7 +256,7 @@
+ 
+             # shape color
+             color = self.model.item(row, 5).data(QtCore.Qt.UserRole)
+-            if color is not None and vobj.ShapeColor[3:] != color:
++            if color is not None and tuple(vobj.ShapeColor[:3]) != tuple(color[:3]):
+                 if not changed:
+                     doc.openTransaction("Layers change")
+                     changed = True
+@@ -272,7 +272,7 @@
+ 
+             # line print color
+             color = self.model.item(row, 7).data(QtCore.Qt.UserRole)
+-            if color is not None and vobj.LinePrintColor[3:] != color:
++            if color is not None and tuple(vobj.LinePrintColor[:3]) != tuple(color[:3]):
+                 if not changed:
+                     doc.openTransaction("Layers change")
+                     changed = True
+diff --git a/src/Mod/BIM/bimcommands/BimPanel.py b/src/Mod/BIM/bimcommands/BimPanel.py
+--- a/src/Mod/BIM/bimcommands/BimPanel.py
++++ b/src/Mod/BIM/bimcommands/BimPanel.py
+@@ -338,8 +338,6 @@
+             for obj in FreeCADGui.Selection.getSelection():
+                 l += "FreeCAD.ActiveDocument." + obj.Name + ","
+             l += "]"
+-            FreeCAD.ActiveDocument.commitTransaction()
+-            FreeCAD.ActiveDocument.recompute()
+             FreeCADGui.doCommand("__objs__ = " + l)
+             FreeCADGui.doCommand("Arch.makePanelSheet(__objs__)")
+             FreeCADGui.doCommand("del __objs__")
+diff --git a/src/Mod/BIM/bimcommands/BimPreflight.py b/src/Mod/BIM/bimcommands/BimPreflight.py
+--- a/src/Mod/BIM/bimcommands/BimPreflight.py
++++ b/src/Mod/BIM/bimcommands/BimPreflight.py
+@@ -140,7 +140,7 @@
+                             row = lay.rowCount()
+                             lay.addWidget(lab, row, 0)
+                             lay.addWidget(but, row, 1)
+-                            but.clicked.connect(lambda: self.testCustom(butname))
++                            but.clicked.connect(lambda checked=False, b=butname: self.testCustom(b))
+                             self.customTests[butname] = func
+ 
+     def getStandardButtons(self):
+diff --git a/src/Mod/BIM/bimcommands/BimProjectManager.py b/src/Mod/BIM/bimcommands/BimProjectManager.py
+--- a/src/Mod/BIM/bimcommands/BimProjectManager.py
++++ b/src/Mod/BIM/bimcommands/BimProjectManager.py
+@@ -664,7 +664,7 @@
+         )
+         if filename:
+             filename = filename[0]
+-            if not filename.lower().endswith(".FCStd"):
++            if not filename.lower().endswith(".fcstd"):
+                 filename += ".FCStd"
+             d.saveCopy(filename)
+             FreeCAD.Console.PrintMessage(translate("BIM", "Template saved successfully") + "\n")
+diff --git a/src/Mod/BIM/bimcommands/BimRewire.py b/src/Mod/BIM/bimcommands/BimRewire.py
+--- a/src/Mod/BIM/bimcommands/BimRewire.py
++++ b/src/Mod/BIM/bimcommands/BimRewire.py
+@@ -63,7 +63,7 @@
+         for wire in wires:
+             if DraftGeomUtils.hasCurves(wire):
+                 nobj = FreeCAD.ActiveDocument.addObject("Part::Feature", "Wire")
+-                nobj.shape = wire
++                nobj.Shape = wire
+                 selectlist.append(nobj)
+             else:
+                 selectlist.append(Draft.makeWire([v.Point for v in wire.OrderedVertexes]))
+diff --git a/src/Mod/BIM/importers/exportIFC.py b/src/Mod/BIM/importers/exportIFC.py
+--- a/src/Mod/BIM/importers/exportIFC.py
++++ b/src/Mod/BIM/importers/exportIFC.py
+@@ -472,6 +472,9 @@
+             b = Draft.getCloneBase(o, strict=True)
+             if b:
+                 clones.setdefault(b.Name, []).append(o.Name)
++            elif isPlainLink(o, preferences, colors):
++                # links share the representation of their linked object (#32883)
++                clones.setdefault(o.getLinkedObject(True).Name, []).append(o.Name)
+ 
+     # print("clones table: ",clones)
+     # print(objectslist)
+@@ -505,7 +508,11 @@
+ 
+         name = getText("Name", obj)
+         description = getText("Description", obj)
+-        uid = getUID(obj, preferences)
++        if obj.isDerivedFrom("App::Link"):
++            # a link shows the IfcData of its linked object: never reuse or overwrite that UID
++            uid = getLinkUID(obj)
++        else:
++            uid = getUID(obj, preferences)
+         ifctype = getIfcTypeFromObj(obj)
+         # print(ifctype)
+ 
+@@ -550,11 +557,15 @@
+                         preferences=preferences,
+                         forceclone=delta,
+                     )
++                    if obj.Base.isDerivedFrom("App::Link"):
++                        baseuid = getLinkUID(obj.Base)
++                    else:
++                        baseuid = getUID(obj.Base, preferences)
+                     subproduct = createProduct(
+                         ifcfile,
+                         obj.Base,
+                         getIfcTypeFromObj(obj.Base),
+-                        getUID(obj.Base, preferences),
++                        baseuid,
+                         history,
+                         getText("Name", obj.Base),
+                         getText("Description", obj.Base),
+@@ -582,19 +593,26 @@
+                 if subobj.Name in products:
+                     subproduct = products[subobj.Name]
+                 else:
+-                    representation, placement, shapetype = getRepresentation(
+-                        ifcfile,
+-                        context,
+-                        subobj,
+-                        forcebrep=(getBrepFlag(subobj, preferences)),
+-                        colors=colors,
+-                        preferences=preferences,
+-                    )
++                    if subobj.isDerivedFrom("App::Link"):
++                        representation, placement, shapetype = getLinkRepresentation(
++                            ifcfile, context, subobj, colors, preferences
++                        )
++                        subuid = getLinkUID(subobj)
++                    else:
++                        representation, placement, shapetype = getRepresentation(
++                            ifcfile,
++                            context,
++                            subobj,
++                            forcebrep=(getBrepFlag(subobj, preferences)),
++                            colors=colors,
++                            preferences=preferences,
++                        )
++                        subuid = getUID(subobj, preferences)
+                     subproduct = createProduct(
+                         ifcfile,
+                         subobj,
+                         getIfcTypeFromObj(subobj),
+-                        getUID(subobj, preferences),
++                        subuid,
+                         history,
+                         getText("Name", subobj),
+                         getText("Description", subobj),
+@@ -712,15 +730,20 @@
+             # print("Assembly object: {}, thus own Shape will have no representation.".format(obj.Name))
+             skipshape = True
+ 
+-        representation, placement, shapetype = getRepresentation(
+-            ifcfile,
+-            context,
+-            obj,
+-            forcebrep=(getBrepFlag(obj, preferences)),
+-            colors=colors,
+-            preferences=preferences,
+-            skipshape=skipshape,
+-        )
++        if obj.isDerivedFrom("App::Link") and not skipshape:
++            representation, placement, shapetype = getLinkRepresentation(
++                ifcfile, context, obj, colors, preferences
++            )
++        else:
++            representation, placement, shapetype = getRepresentation(
++                ifcfile,
++                context,
++                obj,
++                forcebrep=(getBrepFlag(obj, preferences)),
++                colors=colors,
++                preferences=preferences,
++                skipshape=skipshape,
++            )
+         if preferences["GET_STANDARD"]:
+             if isStandardCase(obj, ifctype):
+                 ifctype += "StandardCase"
+@@ -767,6 +790,7 @@
+ 
+         # additions
+ 
++        additionprods = []  # [(addition object, IfcEntity), ...]
+         if hasattr(obj, "Additions") and (shapetype in ["extrusion", "no shape"]):
+             for o in obj.Additions:
+                 r2, p2, c2 = getRepresentation(
+@@ -779,6 +803,7 @@
+                     ifcopenshell.guid.new(), history, l, None, None, p2, r2, None, "ELEMENT"
+                 )
+                 subproducts[o.Name] = prod2
++                additionprods.append((o, prod2))
+                 ifcfile.createIfcRelAggregates(
+                     ifcopenshell.guid.new(), history, "Addition", "", product, [prod2]
+                 )
+@@ -809,6 +834,19 @@
+                 )
+                 if Draft.getType(o) in ["Window", "Door"]:
+                     fillings.append((prod2, o.Name))
++                # an opening voids one element only: additions it crosses get their own (#30614)
++                for addobj, addprod in additionprods:
++                    if not shapesIntersect(o, addobj):
++                        continue
++                    r3, p3, _ = getRepresentation(
++                        ifcfile, context, o, subtraction=True, colors=colors, preferences=preferences
++                    )
++                    prod3 = ifcfile.createIfcOpeningElement(
++                        ifcopenshell.guid.new(), history, l, None, None, p3, r3, None
++                    )
++                    ifcfile.createIfcRelVoidsElement(
++                        ifcopenshell.guid.new(), history, "Subtraction", "", addprod, prod3
++                    )
+ 
+         # properties
+ 
+@@ -1140,6 +1178,8 @@
+     floors = []
+     treated = []
+     defaulthost = []
++    hostedfloors = []  # storeys already aggregated to their own building
++    hostedbuildings = []  # buildings already aggregated to their own site
+ 
+     # buildingParts can be exported as any "normal" IFC type. In that case, gather their elements first
+     # if ifc type is "Undefined" gather elements too
+@@ -1212,6 +1252,12 @@
+             children = []
+             childfloors = []
+             for c in objs:
++                # storeys are already treated above: give each to its own building (#21399)
++                if c.Name in products and products[c.Name] in floors:
++                    if products[c.Name] not in hostedfloors:
++                        childfloors.append(products[c.Name])
++                        hostedfloors.append(products[c.Name])
++                    continue
+                 if c.Name not in treated and c.Name in products:
+                     if Draft.getType(c) in ["Floor", "BuildingPart", "Space"]:
+                         childfloors.append(products[c.Name])
+@@ -1240,10 +1286,15 @@
+         children = []
+         childbuildings = []
+         for c in objs:
+-            if c.Name not in treated and c.Name in products:
+-                if Draft.getType(c) == "Building":
++            # buildings are already treated above: give each to its own site (#21399)
++            if c.Name in products and products[c.Name] in buildings:
++                if products[c.Name] not in hostedbuildings:
+                     childbuildings.append(products[c.Name])
+-                    treated.append(c.Name)
++                    hostedbuildings.append(products[c.Name])
++        if childbuildings:
++            ifcfile.createIfcRelAggregates(
++                ifcopenshell.guid.new(), history, "SiteLink", "", sites[-1], childbuildings
++            )
+ 
+     # add default site, building and storey as required
+ 
+@@ -1297,13 +1348,16 @@
+         ifcfile.createIfcRelAggregates(
+             ifcopenshell.guid.new(), history, "ProjectLink", "", project, buildings
+         )
+-    if floors and buildings:
++    # storeys and buildings outside any building or site go to the first one
++    loosefloors = [f for f in floors if f not in hostedfloors]
++    if loosefloors and buildings:
+         ifcfile.createIfcRelAggregates(
+-            ifcopenshell.guid.new(), history, "BuildingLink", "", buildings[0], floors
++            ifcopenshell.guid.new(), history, "BuildingLink", "", buildings[0], loosefloors
+         )
+-    if sites and buildings:
++    loosebuildings = [b for b in buildings if b not in hostedbuildings]
++    if sites and loosebuildings:
+         ifcfile.createIfcRelAggregates(
+-            ifcopenshell.guid.new(), history, "SiteLink", "", sites[0], buildings
++            ifcopenshell.guid.new(), history, "SiteLink", "", sites[0], loosebuildings
+         )
+ 
+     # treat objects that are not related to any site, building or storey
+@@ -2113,6 +2167,9 @@
+         if obj.Shape:
+             if not obj.Shape.Solids:
+                 forcebrep = True
++    # a link has no extrusion data or global placement of its own: use its shape
++    if obj.isDerivedFrom("App::Link"):
++        forcebrep = True
+ 
+     # check for clones
+ 
+@@ -2120,12 +2177,16 @@
+         if forceclone:
+             if obj.Name not in clones:
+                 clones[obj.Name] = []
++        # a link used as array base is its own clone base, not a copy of its linked object
++        ownbase = obj.isDerivedFrom("App::Link")
+         for k, v in clones.items():
+-            if (obj.Name == k) or (obj.Name in v):
++            if (obj.Name == k) or (obj.Name in v and not ownbase):
+                 if k in sharedobjects:
+                     # base shape already exists
+                     repmap = sharedobjects[k]
+-                    pla = obj.getGlobalPlacement()
++                    pla = getGlobalPlacement(obj)
++                    if isinstance(forceclone, FreeCAD.Placement):
++                        pla = FreeCAD.Placement(forceclone)
+                     pos = FreeCAD.Vector(pla.Base)
+                     if isinstance(forceclone, FreeCAD.Vector):
+                         pos += forceclone
+@@ -2257,7 +2318,7 @@
+                                     shapes.append(shape)
+                                     solidType = "SweptSolid"
+                                     shapetype = "extrusion"
+-        if (not shapes) and obj.isDerivedFrom("Part::Extrusion"):
++        if (not shapes) and obj.isDerivedFrom("Part::Extrusion") and isPlainExtrusion(obj):
+             import ArchComponent
+ 
+             pstr = str([v.Point for v in obj.Base.Shape.Vertexes])
+@@ -2322,9 +2383,18 @@
+                             if not obj.Shape.isNull():
+                                 fcshape = obj.Shape.copy()
+                                 fcshape.Placement = obj.getGlobalPlacement()
++                elif obj.isDerivedFrom("App::Link"):
++                    # the link's own shape: holds its placement, scale and array elements
++                    fcshape = Part.getShape(obj)
++                    if fcshape.isNull():
++                        fcshape = None
++                    else:
++                        fcshape = fcshape.copy()
++                        fcshape.Placement = getParentPlacement(obj).multiply(fcshape.Placement)
+             if fcshape:
+                 shapedef = str([v.Point for v in fcshape.Vertexes])
+-                if shapedef in shapedefs:
++                # shapes stored for another object are in global position: not usable as clone base
++                if shapedef in shapedefs and not tostore:
+                     shapes = shapedefs[shapedef]
+                     shapetype = "reusing brep"
+                 else:
+@@ -2396,6 +2466,10 @@
+                             curves = False
+                             shapetype = "brep"
+                             for fcface in fcsolid.Faces:
++                                if len(fcface.OuterWire.Edges) < 3:
++                                    # not a polygon, whatever the curvature test says: tessellate
++                                    curves = True
++                                    break
+                                 for e in fcface.Edges:
+                                     if DraftGeomUtils.geomType(e) != "Line":
+                                         from FreeCAD import Base
+@@ -2449,7 +2523,7 @@
+                                 loops = []
+                                 verts = [v.Point for v in fcface.OuterWire.OrderedVertexes]
+                                 c = fcface.CenterOfMass
+-                                if len(verts) < 1:
++                                if len(verts) < 3:
+                                     print(
+                                         "Warning: OuterWire returned no ordered Vertexes in ",
+                                         obj.Label,
+@@ -2497,7 +2571,9 @@
+                                 shape = ifcfile.createIfcFacetedBrep(shell)
+                                 shapes.append(shape)
+ 
+-                        shapedefs[shapedef] = shapes
++                        # a clone base is stored in null position: not reusable by this key
++                        if not tostore:
++                            shapedefs[shapedef] = shapes
+ 
+     if shapes:
+ 
+@@ -2506,9 +2582,11 @@
+             subrep = ifcfile.createIfcShapeRepresentation(context, "Body", solidType, shapes)
+             gpl = ifcbin.createIfcAxis2Placement3D()
+             repmap = ifcfile.createIfcRepresentationMap(gpl, subrep)
+-            pla = obj.getGlobalPlacement()
++            pla = getGlobalPlacement(obj)
+             if isinstance(forceclone, FreeCAD.Vector):
+                 pla.Base += forceclone
++            elif isinstance(forceclone, FreeCAD.Placement):
++                pla = FreeCAD.Placement(forceclone)
+             axis1 = ifcbin.createIfcDirection(tuple(pla.Rotation.multVec(FreeCAD.Vector(1, 0, 0))))
+             axis2 = ifcbin.createIfcDirection(tuple(pla.Rotation.multVec(FreeCAD.Vector(0, 1, 0))))
+             origin = ifcbin.createIfcCartesianPoint(
+@@ -2537,6 +2615,10 @@
+                     # this is a diffusecolor. For now, use the first color - #TODO: Support per-face colors
+                     diffusecolor = color
+                     shapecolor = color[0]
++        elif (not subtraction) and obj.isDerivedFrom("App::Link") and getLinkColor(obj):
++            # the color set on the link itself, not the one of its linked object
++            shapecolor = getLinkColor(obj)[:3]
++            transparency = getLinkColor(obj)[3]
+         elif FreeCAD.GuiUp and (not subtraction) and hasattr(obj.ViewObject, "ShapeColor"):
+             # every object gets a surface style. If the obj has a material, the surfstyle
+             # is named after it. Revit will treat surfacestyles as materials (and discard
+@@ -2587,15 +2669,175 @@
+         placement = ifcbin.createIfcLocalPlacement()
+         representation = [ifcfile.createIfcShapeRepresentation(context, "Body", solidType, shapes)]
+         # additional representations?
+-        if Draft.getType(obj) in ["Wall", "Structure"]:
++        if Draft.getType(obj) in ["Wall", "Structure"] and not isinstance(
++            forceclone, FreeCAD.Placement
++        ):
+             addrepr = createAxis(ifcfile, obj, preferences, forceclone)
+             if addrepr:
+                 representation = representation + [addrepr]
+         productdef = ifcfile.createIfcProductDefinitionShape(None, None, representation)
+ 
+     return productdef, placement, shapetype
++
++
++def isPlainExtrusion(obj):
++    """Tells if extruding the base of a Part::Extrusion along Dir by LengthFwd gives its shape.
++    Reversed, symmetric, two-length, tapered or moved extrusions do not: they need a Brep (#30614)"""
+ 
++    import Part
+ 
++    try:
++        ev = FreeCAD.Vector(obj.Dir)
++        if obj.LengthFwd.Value:
++            ev = ev.normalize().multiply(obj.LengthFwd.Value)
++        base = obj.Base.Shape
++        if not base.Faces:
++            base = Part.makeFace(base.Wires, "Part::FaceMakerBullseye")
++        test = base.extrude(ev)
++        if not obj.getGlobalPlacement().isSame(obj.Placement, 1e-6):
++            return False
++        return (
++            abs(test.Volume - obj.Shape.Volume) <= 1e-6 * max(obj.Shape.Volume, 1.0)
++            and test.CenterOfMass.distanceToPoint(obj.Shape.CenterOfMass) < 1e-3
++        )
++    except Exception:
++        return False
++
++
++def shapesIntersect(obj1, obj2):
++    """Tells if the volume an opening object removes has a part in common with the shape of
++    another object"""
++
++    import Part
++
++    try:
++        shape = None
++        if hasattr(getattr(obj1, "Proxy", None), "getSubVolume"):
++            shape = obj1.Proxy.getSubVolume(obj1)
++        if not shape:
++            shape = obj1.Shape
++        if not shape.BoundBox.intersect(obj2.Shape.BoundBox):
++            return False
++        return shape.common(obj2.Shape).Volume > 1e-6
++    except (Part.OCCError, AttributeError):
++        # no usable shape on one side: nothing to void
++        return False
++
++
++def getParentPlacement(obj):
++    """Returns the combined placement of the App::Part containers of an object"""
++
++    pla = FreeCAD.Placement()
++    parent = obj.getParentGeoFeatureGroup()
++    while parent:
++        pla = parent.Placement.multiply(pla)
++        parent = parent.getParentGeoFeatureGroup()
++    return pla
++
++
++def getGlobalPlacement(obj):
++    """Returns the global placement of an object. An App::Link has no getGlobalPlacement:
++    the placement of its shape inside its App::Part containers is used"""
++
++    if obj.isDerivedFrom("App::Link"):
++        import Part
++
++        return getParentPlacement(obj).multiply(Part.getShape(obj).Placement)
++    return obj.getGlobalPlacement()
++
++
++def getLinkColor(obj, colors=None):
++    """Returns (r, g, b, transparency) when an App::Link has a color of its own, different from
++    its linked object, or None. colors is the dict given to export()"""
++
++    if colors:
++        color = colors.get(obj.Name)
++        if color and isinstance(color[0], tuple):
++            color = color[0]
++        if color and color != colors.get(obj.getLinkedObject(True).Name):
++            return tuple(color[:3]) + (0.0,)
++        return None
++    if FreeCAD.GuiUp and getattr(obj.ViewObject, "OverrideMaterial", False):
++        mat = obj.ViewObject.ShapeMaterial
++        return tuple(mat.DiffuseColor[:3]) + (mat.Transparency,)
++    return None
++
++
++def isPlainLink(obj, preferences, colors=None):
++    """Tells if an App::Link can share the IFC representation of its linked object: one unscaled,
++    direct link in the same document, without a color of its own, to a shape object that has
++    no openings or additions of its own"""
++
++    if not obj.isDerivedFrom("App::Link"):
++        return False
++    if not preferences["CREATE_CLONES"] or preferences["SERIALIZE"]:
++        return False
++    linked = obj.getLinkedObject(True)
++    if not linked or linked == obj or not linked.isDerivedFrom("Part::Feature"):
++        return False
++    # a link to a link has the placement and scale of the middle link in its shape
++    if obj.getLinkedObject(False) != linked:
++        return False
++    # the clones table is keyed by Name: unique in one document only
++    if linked.Document != obj.Document:
++        return False
++    if getLinkColor(obj, colors):
++        return False
++    if getattr(obj, "ElementCount", 0):
++        return False
++    scale = getattr(obj, "ScaleVector", FreeCAD.Vector(1, 1, 1))
++    if not scale.isEqual(FreeCAD.Vector(1, 1, 1), 1e-9):
++        return False
++    if getattr(linked, "Additions", None) or getattr(linked, "Subtractions", None):
++        return False
++    if [o for o in linked.InList if linked in getattr(o, "Hosts", [])]:
++        return False
++    if getattr(linked, "Axis", None) or getIfcTypeFromObj(linked) == "IfcArray":
++        return False
++    return True
++
++
++def getLinkRepresentation(ifcfile, context, obj, colors, preferences):
++    """Like getRepresentation, for an App::Link (#32883). A plain link reuses the representation
++    of its linked object at the link's placement, any other link gets a Brep of its own shape"""
++
++    if isPlainLink(obj, preferences, colors):
++        linked = obj.getLinkedObject(True)
++        target = getParentPlacement(obj).multiply(obj.Placement)
++        if getattr(obj, "LinkTransform", False):
++            target = target.multiply(linked.Placement)
++        representation, placement, shapetype = getRepresentation(
++            ifcfile,
++            context,
++            linked,
++            forcebrep=getBrepFlag(linked, preferences),
++            colors=colors,
++            preferences=preferences,
++            forceclone=target,
++        )
++        return representation, placement, "clone"
++    representation, placement, shapetype = getRepresentation(
++        ifcfile, context, obj, forcebrep=True, colors=colors, preferences=preferences
++    )
++    return representation, placement, "brep"
++
++
++def getLinkUID(obj):
++    """Returns a UID for an App::Link that stays the same between exports"""
++
++    import uuid
++
++    global uids
++    uid = ifcopenshell.guid.compress(
++        uuid.uuid5(uuid.NAMESPACE_URL, str(obj.Document.Uid) + "/" + obj.Name).hex
++    )
++    if "uids" in globals():
++        if uid in uids:
++            uid = ifcopenshell.guid.new()
++        uids.append(uid)
++    return uid
++
++
+ def getBrepFlag(obj, preferences):
+     """returns True if the object must be exported as BREP"""
+     brepflag = False
+diff --git a/src/Mod/BIM/importers/importIFCHelper.py b/src/Mod/BIM/importers/importIFCHelper.py
+--- a/src/Mod/BIM/importers/importIFCHelper.py
++++ b/src/Mod/BIM/importers/importIFCHelper.py
+@@ -984,8 +984,50 @@
+     if abs(v4.getAngle(v3) - math.pi / 2) > 0.01:
+         return False
+     return True
++
++
++def getFreeCADClass(value):
++    """Return the Arch/Draft proxy class named by an IFC FreeCADAppObject or
++    FreeCADGuiObject value, or None. Only FreeCAD's own BIM and Draft classes are allowed."""
++
++    import importlib
++    import importlib.util
++    import inspect
++    import os
++    import re
++
++    match = re.fullmatch(r"(?:<class ')?((?:[A-Za-z_]\w*\.)+)([A-Za-z_]\w*)(?:'>)?", str(value).strip())
++    if not match:
++        return None
++    modname, claname = match.group(1)[:-1], match.group(2)
++    allowed = [
++        os.path.realpath(os.path.join(FreeCAD.getHomePath(), "Mod", d)) + os.sep
++        for d in ("BIM", "Draft")
++    ]
+ 
++    def is_allowed(path):
++        return bool(path) and os.path.realpath(path).startswith(tuple(allowed))
+ 
++    # check where each package level lives before importing it: importing runs its code
++    parts = modname.split(".")
++    for i in range(1, len(parts) + 1):
++        try:
++            spec = importlib.util.find_spec(".".join(parts[:i]))
++        except (ImportError, ValueError):
++            spec = None
++        if spec is None or not is_allowed(spec.origin):
++            return None
++    cla = getattr(importlib.import_module(modname), claname, None)
++    if not inspect.isclass(cla):
++        return None
++    try:
++        if not is_allowed(inspect.getfile(cla)):
++            return None
++    except (TypeError, OSError):
++        return None
++    return cla
++
++
+ def createFromProperties(propsets, ifcfile, parametrics):
+     """
+     Creates a FreeCAD parametric object from a set of properties.
+@@ -1011,30 +1053,27 @@
+         otype = None
+         if "FreeCADType" in appset:
+             if "FreeCADName" in appset:
+-                obj = FreeCAD.ActiveDocument.addObject(appset["FreeCADType"], appset["FreeCADName"])
++                appcla = None
+                 if "FreeCADAppObject" in appset:
+-                    mod, cla = appset["FreeCADAppObject"].split(".")
+-                    if "'" in mod:
+-                        mod = mod.split("'")[-1]
+-                    if "'" in cla:
+-                        cla = cla.split("'")[0]
+-                    import importlib
+-
+-                    mod = importlib.import_module(mod)
+-                    getattr(mod, cla)(obj)
++                    # the class name comes from the file: allow-list it
++                    appcla = getFreeCADClass(appset["FreeCADAppObject"])
++                    if appcla is None:
++                        FreeCAD.Console.PrintWarning(
++                            "IFC import: ignoring parametric definition with class "
++                            + repr(appset["FreeCADAppObject"])[:80]
++                            + " (not a FreeCAD BIM/Draft class)\n"
++                        )
++                        return None, parametrics
++                obj = FreeCAD.ActiveDocument.addObject(appset["FreeCADType"], appset["FreeCADName"])
++                if appcla:
++                    appcla(obj)
+                 sets.append(("App", appset))
+                 if FreeCAD.GuiUp:
+                     if guiset:
+                         if "FreeCADGuiObject" in guiset:
+-                            mod, cla = guiset["FreeCADGuiObject"].split(".")
+-                            if "'" in mod:
+-                                mod = mod.split("'")[-1]
+-                            if "'" in cla:
+-                                cla = cla.split("'")[0]
+-                            import importlib
+-
+-                            mod = importlib.import_module(mod)
+-                            getattr(mod, cla)(obj.ViewObject)
++                            guicla = getFreeCADClass(guiset["FreeCADGuiObject"])
++                            if guicla:
++                                guicla(obj.ViewObject)
+                         sets.append(("Gui", guiset))
+     if obj and sets:
+         for realm, pset in sets:
+diff --git a/src/Mod/BIM/nativeifc/ifc_observer.py b/src/Mod/BIM/nativeifc/ifc_observer.py
+--- a/src/Mod/BIM/nativeifc/ifc_observer.py
++++ b/src/Mod/BIM/nativeifc/ifc_observer.py
+@@ -68,9 +68,19 @@
+     def slotStartSaveDocument(self, doc, value):
+         """Save all IFC documents in this doc"""
+ 
++        if getattr(self, "resaving", False):
++            return
++        self.docname = doc.Name
++        # Nothing to ask: save the IFC files now, so the FCStd is written with
++        # Modified=False and the document is not marked as changed afterwards (#16410)
++        projects = self.get_modified_projects(doc)
++        ask = FreeCAD.GuiUp and params.GetBool("AskBeforeSaving", True)
++        if not ask and all(p.IfcFilePath for p in projects):
++            self.save()
++            return
++
+         from PySide import QtCore  # lazy loading
+ 
+-        self.docname = doc.Name
+         # delay execution to not get caught under the wait sursor
+         # that occurs when the saveAs file dialog is shown
+         # TODO find a more solid way
+@@ -165,15 +175,7 @@
+             return
+         doc = FreeCAD.getDocument(self.docname)
+         del self.docname
+-        projects = []
+-        if hasattr(doc, "IfcFilePath") and hasattr(doc, "Modified"):
+-            if doc.Modified:
+-                projects.append(doc)
+-        else:
+-            for obj in doc.findObjects(Type="Part::FeaturePython"):
+-                if hasattr(obj, "IfcFilePath") and hasattr(obj, "Modified"):
+-                    if obj.Modified:
+-                        projects.append(obj)
++        projects = self.get_modified_projects(doc)
+         if projects:
+             from . import ifc_tools  # lazy loading
+             from . import ifc_viewproviders
+@@ -190,14 +192,48 @@
+                 ask = dlg.checkAskBeforeSaving.isChecked()
+                 params.SetBool("AskBeforeSaving", ask)
+ 
++            gdoc = None
++            if FreeCAD.GuiUp:
++                import FreeCADGui
++
++                gdoc = FreeCADGui.getDocument(doc.Name)
++            # True when the FCStd was just saved and nothing changed since
++            was_saved = bool(gdoc) and not gdoc.Modified
++            newpath = False
+             for project in projects:
+                 if getattr(project.Proxy, "ifcfile", None):
+-                    if project.IfcFilePath:
+-                        ifc_tools.save(project)
+-                    else:
+-                        ifc_viewproviders.get_filepath(project)
+-                        ifc_tools.save(project)
++                    if not project.IfcFilePath:
++                        if not ifc_viewproviders.get_filepath(project):
++                            # no file chosen: nothing is written, the project stays unsaved
++                            continue
++                        newpath = True
++                    ifc_tools.save(project)
++            if was_saved and newpath and doc.FileName:
++                # the FCStd on disk does not hold the new IFC path: write it again
++                self.resaving = True
++                try:
++                    doc.save()
++                finally:
++                    self.resaving = False
++                newpath = False
++            if was_saved and not newpath:
++                # only our own Modified=False touched the document (#16410)
++                gdoc.Modified = False
+ 
++    def get_modified_projects(self, doc):
++        """Returns the IFC projects of this document that have unsaved changes"""
++
++        projects = []
++        if hasattr(doc, "IfcFilePath") and hasattr(doc, "Modified"):
++            if doc.Modified:
++                projects.append(doc)
++        else:
++            for obj in doc.findObjects(Type="Part::FeaturePython"):
++                if hasattr(obj, "IfcFilePath") and hasattr(obj, "Modified"):
++                    if obj.Modified:
++                        projects.append(obj)
++        return projects
++
+     def convert(self):
+         """Converts an object to IFC"""
+ 
+diff --git a/src/Mod/Draft/draftfunctions/scale.py b/src/Mod/Draft/draftfunctions/scale.py
+--- a/src/Mod/Draft/draftfunctions/scale.py
++++ b/src/Mod/Draft/draftfunctions/scale.py
+@@ -169,7 +169,7 @@
+             else:
+                 pla = parent_place * obj.Placement
+             pla = App.Placement(_get_scaled_matrix(pla, scale, center))
+-            scale = pla.Rotation.inverted().multVec(scale)
++            img_scale = pla.Rotation.inverted().multVec(scale)
+             if copy:
+                 newobj = make_copy.make_copy(obj)
+                 newobj.Placement = pla
+@@ -179,8 +179,8 @@
+                     newobj.Placement = pla
+                 else:
+                     newobj.Placement = parent_place.inverse() * pla
+-            newobj.XSize = newobj.XSize * abs(scale.x)
+-            newobj.YSize = newobj.YSize * abs(scale.y)
++            newobj.XSize = newobj.XSize * abs(img_scale.x)
++            newobj.YSize = newobj.YSize * abs(img_scale.y)
+ 
+         elif clone:
+             if not hasattr(obj, "Placement"):
+diff --git a/src/Mod/Draft/draftguitools/gui_trackers.py b/src/Mod/Draft/draftguitools/gui_trackers.py
+--- a/src/Mod/Draft/draftguitools/gui_trackers.py
++++ b/src/Mod/Draft/draftguitools/gui_trackers.py
+@@ -1679,10 +1679,11 @@
+     def setColor(self, color=None):
+         """Set the color."""
+         if color is None:
+-            self.color = utils.get_rgba_tuple(params.get_param("snapcolor"))[:3]
+-        else:
++            color = utils.get_rgba_tuple(params.get_param("snapcolor"))[:3]
++        # self.color (SoBaseColor) only exists after Tracker.__init__
++        if hasattr(self, "color"):
+             self.color.rgb = color
+-        self.dimnode.textColor.setValue(coin.SbVec3f(self.color))
++        self.dimnode.textColor.setValue(coin.SbVec3f(color))
+ 
+     def setSize(self):
+         """Set the text size."""
+diff --git a/src/Mod/Draft/drafttaskpanels/task_circulararray.py b/src/Mod/Draft/drafttaskpanels/task_circulararray.py
+--- a/src/Mod/Draft/drafttaskpanels/task_circulararray.py
++++ b/src/Mod/Draft/drafttaskpanels/task_circulararray.py
+@@ -40,6 +40,7 @@
+ from draftutils import params
+ from draftutils.messages import _err, _log, _msg, _wrn
+ from draftutils.translate import translate
++from draftutils.units import safe_quantity
+ 
+ # The module is used to prevent complaints from code checkers (flake8)
+ bool(Draft_rc.__name__)
+@@ -49,7 +50,7 @@
+     # workaround for improper handling of plus sign
+     # in Building US unit system
+     # https://github.com/FreeCAD/FreeCAD/issues/11345
+-    return U.Quantity(st.replace("+", "--")).Value
++    return safe_quantity(st.replace("+", "--")).Value
+ 
+ 
+ class TaskPanelCircularArray:
+@@ -149,12 +150,16 @@
+         """Execute when clicking the OK button or Enter key."""
+         self.selection = Gui.Selection.getSelection()
+ 
+-        (self.r_distance, self.tan_distance) = self.get_distances()
++        try:
++            (self.r_distance, self.tan_distance) = self.get_distances()
++            self.center = self.get_center()
++        except ValueError as exc:
++            _err(str(exc))
++            return
+ 
+         (self.number, self.symmetry) = self.get_number_symmetry()
+ 
+         self.axis = self.get_axis()
+-        self.center = self.get_center()
+ 
+         self.valid_input = self.validate_input(
+             self.selection,
+diff --git a/src/Mod/Draft/drafttaskpanels/task_orthoarray.py b/src/Mod/Draft/drafttaskpanels/task_orthoarray.py
+--- a/src/Mod/Draft/drafttaskpanels/task_orthoarray.py
++++ b/src/Mod/Draft/drafttaskpanels/task_orthoarray.py
+@@ -40,6 +40,7 @@
+ from draftutils import params
+ from draftutils.messages import _err, _log, _msg
+ from draftutils.translate import translate
++from draftutils.units import safe_quantity
+ 
+ # The module is used to prevent complaints from code checkers (flake8)
+ bool(Draft_rc.__name__)
+@@ -49,7 +50,7 @@
+     # workaround for improper handling of plus sign
+     # in Building US unit system
+     # https://github.com/FreeCAD/FreeCAD/issues/11345
+-    return U.Quantity(st.replace("+", "--")).Value
++    return safe_quantity(st.replace("+", "--")).Value
+ 
+ 
+ class TaskPanelOrthoArray:
+@@ -180,7 +181,11 @@
+         """Execute when clicking the OK button or Enter key."""
+         self.selection = Gui.Selection.getSelection()
+ 
+-        (self.v_x, self.v_y, self.v_z) = self.get_intervals()
++        try:
++            (self.v_x, self.v_y, self.v_z) = self.get_intervals()
++        except ValueError as exc:
++            _err(str(exc))
++            return
+ 
+         (self.n_x, self.n_y, self.n_z) = self.get_numbers()
+ 
+diff --git a/src/Mod/Draft/drafttaskpanels/task_polararray.py b/src/Mod/Draft/drafttaskpanels/task_polararray.py
+--- a/src/Mod/Draft/drafttaskpanels/task_polararray.py
++++ b/src/Mod/Draft/drafttaskpanels/task_polararray.py
+@@ -40,6 +40,7 @@
+ from draftutils import params
+ from draftutils.messages import _err, _log, _msg, _wrn
+ from draftutils.translate import translate
++from draftutils.units import safe_quantity
+ 
+ # The module is used to prevent complaints from code checkers (flake8)
+ bool(Draft_rc.__name__)
+@@ -49,7 +50,7 @@
+     # workaround for improper handling of plus sign
+     # in Building US unit system
+     # https://github.com/FreeCAD/FreeCAD/issues/11345
+-    return U.Quantity(st.replace("+", "--")).Value
++    return safe_quantity(st.replace("+", "--")).Value
+ 
+ 
+ class TaskPanelPolarArray:
+@@ -142,9 +143,12 @@
+         """Execute when clicking the OK button or Enter key."""
+         self.selection = Gui.Selection.getSelection()
+ 
+-        (self.number, self.angle) = self.get_number_angle()
+-
+-        self.center = self.get_center()
++        try:
++            (self.number, self.angle) = self.get_number_angle()
++            self.center = self.get_center()
++        except ValueError as exc:
++            _err(str(exc))
++            return
+ 
+         self.valid_input = self.validate_input(self.selection, self.number, self.angle, self.center)
+         if self.valid_input:
+diff --git a/src/Mod/Draft/drafttaskpanels/task_shapestring.py b/src/Mod/Draft/drafttaskpanels/task_shapestring.py
+--- a/src/Mod/Draft/drafttaskpanels/task_shapestring.py
++++ b/src/Mod/Draft/drafttaskpanels/task_shapestring.py
+@@ -81,8 +81,6 @@
+ 
+         # Prevent cyclic processing of point values:
+         self.display_point_active = False
+-        # Default for the "DontUseNativeFontDialog" preference:
+-        self.font_dialog_pref = False
+         # Dummy attribute used by gui_tool_utils.getPoint in action method
+         self.node = None
+ 
+@@ -146,10 +144,16 @@
+                 # initialize nonexisting one
+                 ParamGroup.SetBool("DontUseNativeFontDialog", True)
+             param = ParamGroup.GetBool("DontUseNativeFontDialog")
+-            self.font_dialog_pref = ParamGroup.GetBool("DontUseNativeDialog")
++            # None = the user never set this preference
++            self.font_dialog_pref = None
++            if "DontUseNativeDialog" in ParamGroup.GetBools():
++                self.font_dialog_pref = ParamGroup.GetBool("DontUseNativeDialog")
+             ParamGroup.SetBool("DontUseNativeDialog", param)
+         elif flag == "Restore":
+-            ParamGroup.SetBool("DontUseNativeDialog", self.font_dialog_pref)
++            if getattr(self, "font_dialog_pref", None) is None:
++                ParamGroup.RemBool("DontUseNativeDialog")
++            else:
++                ParamGroup.SetBool("DontUseNativeDialog", self.font_dialog_pref)
+ 
+     def reset_point(self):
+         """Reset the selected point and display new point in the task panel."""
+diff --git a/src/Mod/Draft/draftutils/gui_utils.py b/src/Mod/Draft/draftutils/gui_utils.py
+--- a/src/Mod/Draft/draftutils/gui_utils.py
++++ b/src/Mod/Draft/draftutils/gui_utils.py
+@@ -170,7 +170,7 @@
+             # do not autogroup if obj points to active_part to prevent cyclic references
+             return
+         matrix = parent.getSubObject(sub, retType=4)
+-        if matrix.hasScale() == App.ScaleType.Uniform:
++        if matrix.hasScale() != App.ScaleType.NoScaling:
+             err = translate("draft", "Unable to insert new object into " "a scaled part")
+             App.Console.PrintMessage(err)
+             return
+diff --git a/src/Mod/Draft/draftutils/init_draft_statusbar.py b/src/Mod/Draft/draftutils/init_draft_statusbar.py
+--- a/src/Mod/Draft/draftutils/init_draft_statusbar.py
++++ b/src/Mod/Draft/draftutils/init_draft_statusbar.py
+@@ -42,6 +42,7 @@
+ from draftutils import params
+ from draftutils.init_tools import get_draft_snap_commands
+ from draftutils.translate import translate
++from draftutils.units import safe_quantity
+ 
+ # ----------------------------------------------------------------------------
+ # SCALE WIDGET FUNCTIONS
+@@ -161,8 +162,8 @@
+             return None
+         if len(f) == 2:
+             try:
+-                num = App.Units.Quantity(f[0]).Value
+-                den = App.Units.Quantity(f[1]).Value
++                num = safe_quantity(f[0]).Value
++                den = safe_quantity(f[1]).Value
+                 scale = num / den
+                 return scale
+             except Exception:
+@@ -185,7 +186,6 @@
+         dialog_text = translate("draft", "Set custom annotation scale in format x:x, x=x")
+         custom_scale = QtWidgets.QInputDialog.getText(None, title_text, dialog_text)
+         if custom_scale[1]:
+-            print(custom_scale[0])
+             scale = label_to_scale(custom_scale[0])
+             if scale is None:
+                 return
+@@ -198,6 +198,8 @@
+         text_scale = action.text()
+         scale_widget.scaleLabel.setText(text_scale)
+         scale = label_to_scale(text_scale)
++        if not scale or scale <= 0:
++            return
+         params.set_param("DefaultAnnoScaleMultiplier", 1 / scale)
+ 
+ 
+diff --git a/src/Mod/Draft/draftutils/todo.py b/src/Mod/Draft/draftutils/todo.py
+--- a/src/Mod/Draft/draftutils/todo.py
++++ b/src/Mod/Draft/draftutils/todo.py
+@@ -168,6 +168,11 @@
+                         func()
+                     App.activeDocument().commitTransaction()
+                 except Exception:
++                    # close the transaction so it cannot swallow later commands
++                    try:
++                        App.activeDocument().commitTransaction()
++                    except Exception:
++                        pass
+                     _log(traceback.format_exc())
+                     _err(traceback.format_exc())
+                     wrn = (
+@@ -258,7 +263,8 @@
+         if _DEBUG:
+             _msg("Debug: delaying commit.\n" "commitlist: {}\n".format(cl))
+         QtCore.QTimer.singleShot(0, ToDo.doTasks)
+-        ToDo.commitlist = cl
++        # keep commits that are still waiting for doTasks
++        ToDo.commitlist = ToDo.commitlist + list(cl)
+ 
+     @staticmethod
+     def delayAfter(f, arg):
+diff --git a/src/Mod/Draft/draftutils/utils.py b/src/Mod/Draft/draftutils/utils.py
+--- a/src/Mod/Draft/draftutils/utils.py
++++ b/src/Mod/Draft/draftutils/utils.py
+@@ -692,7 +692,7 @@
+                 else:
+                     # some TD pattern files have no <pattern> definition but can still be used by Draft
+                     p = {f[:-4]: ["<pattern></pattern>", file]}
+-                    App.svgpatterns.update(p)
++                App.svgpatterns.update(p)
+ 
+ 
+ loadSvgPatterns = load_svg_patterns
+diff --git a/src/Mod/Draft/importDXF.py b/src/Mod/Draft/importDXF.py
+--- a/src/Mod/Draft/importDXF.py
++++ b/src/Mod/Draft/importDXF.py
+@@ -2825,6 +2825,7 @@
+             if dlg.exec_():
+                 # Save the integer mode from the pop-up dialog.
+                 hGrp.SetInt("DxfImportMode", dlg.get_selected_mode())
++                hGrp.SetInt("DxfImportModeSynced", dlg.get_selected_mode())
+ 
+                 # Keep the main preferences booleans
+                 # in sync with the choice just made in the pop-up dialog.
+@@ -4330,7 +4331,20 @@
+         import_mode = 3
+     else:  # Default to "Individual part shapes"
+         import_mode = 2
++    # A DxfImportMode set directly (scripts) since our last sync wins over the booleans
++    ints, stored = hGrp.GetInts(), hGrp.GetInt("DxfImportMode", 2)
++    if "DxfImportModeSynced" in ints:
++        direct = stored != hGrp.GetInt("DxfImportModeSynced", 2)
++    else:
++        direct = not [b for b in hGrp.GetBools() if b.startswith("dxfImportAs")]
++    if direct and "DxfImportMode" in ints and stored in (0, 1, 2, 3) and stored != import_mode:
++        import_mode = stored
++        hGrp.SetBool("dxfImportAsDraft", import_mode == 0)
++        hGrp.SetBool("dxfImportAsPrimitives", import_mode == 1)
++        hGrp.SetBool("dxfImportAsShapes", import_mode == 2)
++        hGrp.SetBool("dxfImportAsFused", import_mode == 3)
+     hGrp.SetInt("DxfImportMode", import_mode)
++    hGrp.SetInt("DxfImportModeSynced", import_mode)
+ 
+     # The legacy importer logic now reads the unified import_mode integer.
+     # The modern importer reads its settings directly in C++.
+diff --git a/src/Mod/Draft/importSVG.py b/src/Mod/Draft/importSVG.py
+--- a/src/Mod/Draft/importSVG.py
++++ b/src/Mod/Draft/importSVG.py
+@@ -1379,7 +1379,7 @@
+     svg.close()
+     if hidden_doc is not None:
+         try:
+-            App.closeDocument(hidden_doc.Name)
++            FreeCAD.closeDocument(hidden_doc.Name)
+         except:
+             pass
+ 
+diff --git a/src/Mod/Fem/feminout/exportNastranMesh.py b/src/Mod/Fem/feminout/exportNastranMesh.py
+--- a/src/Mod/Fem/feminout/exportNastranMesh.py
++++ b/src/Mod/Fem/feminout/exportNastranMesh.py
+@@ -81,8 +81,11 @@
+     femelement_table = meshtools.get_femelement_table(fem_mesh)
+     export_element_type = get_export_element_type(fem_mesh, femelement_table)
+ 
+-    model = BDF()
+     mesh_pynas_code = get_pynastran_mesh(femnodes_mesh, femelement_table, export_element_type)
++    if mesh_pynas_code is None:
++        Console.PrintError("Nastran mesh export: this element type is not supported.\n")
++        return
++    model = BDF()
+     mesh_pynas_code += missing_code_pnynasmesh
+ 
+     # pynas file
+@@ -99,7 +102,7 @@
+     # execute pyNastran code to add grid to the model
+     # print(model)
+     # print(model.get_bdf_stats())
+-    exec(mesh_pynas_code)
++    add_mesh_to_model(model, femnodes_mesh, femelement_table, export_element_type)
+     # print(model)
+     # print(model.get_bdf_stats())
+ 
+@@ -175,6 +178,35 @@
+     return mesh_pynas_code
+ 
+ 
++def add_mesh_to_model(model, femnodes_mesh, femelement_table, export_element_type):
++    """Do what the code written by write() does, on the model, without exec."""
++    add_mesh_cards(model, femnodes_mesh, femelement_table, export_element_type)
++    model.sol = 101
++    from pyNastran.bdf.bdf import CaseControlDeck
++
++    model.case_control_deck = CaseControlDeck(
++        ["TITLE = pyNastran for generating solverinput for for Mystran"]
++    )
++
++
++def add_mesh_cards(model, femnodes_mesh, femelement_table, export_element_type):
++    """Do what the code from get_pynastran_mesh does, on the model, without exec."""
++    for node in femnodes_mesh:
++        vec = femnodes_mesh[node]
++        model.add_grid(node, [vec.x, vec.y, vec.z])
++    for element in femelement_table:
++        nodes = femelement_table[element]
++        if export_element_type == "cbar":
++            model.add_cbar(element, 1, nodes, x=[0.0, 0.0, 1.0], g0=None)
++        elif export_element_type == "ctetra4":
++            model.add_ctetra(element, 1, [nodes[0], nodes[2], nodes[1], nodes[3]])
++        elif export_element_type == "ctetra10":
++            order = (0, 2, 1, 3, 6, 5, 4, 7, 9, 8)
++            model.add_ctetra(element, 1, [nodes[i] for i in order])
++        else:
++            getattr(model, "add_" + export_element_type)(element, 1, nodes)
++
++
+ # Helper
+ def get_export_element_type(femmesh, femelement_table=None):
+     return nastran_ele_types[meshtools.get_femmesh_eletype(femmesh, femelement_table)]
+diff --git a/src/Mod/Fem/femsolver/mystran/add_mesh.py b/src/Mod/Fem/femsolver/mystran/add_mesh.py
+--- a/src/Mod/Fem/femsolver/mystran/add_mesh.py
++++ b/src/Mod/Fem/femsolver/mystran/add_mesh.py
+@@ -52,10 +52,10 @@
+     # write the pyNastran code
+     f.write(mesh_pynas_code)
+ 
+-    # execute pyNastran code to add grid to the model
+-    # print(model.get_bdf_stats())
+-    exec(mesh_pynas_code)
+-    # print(model.get_bdf_stats())
++    # add grid and elements to the model: the same calls as the code written above
++    exportNastranMesh.add_mesh_cards(
++        model, mystran_writer.femnodes_mesh, mystran_writer.femelement_table, mesh_eletype
++    )
+ 
+     return model
+ 
+diff --git a/src/Mod/Import/Init.py b/src/Mod/Import/Init.py
+--- a/src/Mod/Import/Init.py
++++ b/src/Mod/Import/Init.py
+@@ -33,6 +33,8 @@
+ # FreeCAD.addExportType("IGES files (*.iges *.igs)","ImportGui")
+ FreeCAD.addImportType("PLMXML files (*.plmxml *.PLMXML)", "PlmXmlParser")
+ FreeCAD.addImportType("STEPZ Zip File Type (*.stpZ *.stpz *.STPZ)", "stepZ")
+-FreeCAD.addImportType("glTF (*.gltf *.GLTF *.glb *.GLB)", "ImportGui")
++# ImportGui cannot be loaded in console mode (freecadcmd); Import reads/writes glTF too
++_gltf_module = "ImportGui" if FreeCAD.ConfigGet("RunMode") == "Gui" else "Import"
++FreeCAD.addImportType("glTF (*.gltf *.GLTF *.glb *.GLB)", _gltf_module)
+ FreeCAD.addExportType("STEPZ zip File Type (*.stpZ *.stpz)", "stepZ")
+-FreeCAD.addExportType("glTF (*.gltf *.glb)", "ImportGui")
++FreeCAD.addExportType("glTF (*.gltf *.glb)", _gltf_module)
+diff --git a/src/Mod/Import/stepZ.py b/src/Mod/Import/stepZ.py
+--- a/src/Mod/Import/stepZ.py
++++ b/src/Mod/Import/stepZ.py
+@@ -14,16 +14,18 @@
+ 
+ 
+ import FreeCAD
+-import FreeCADGui
+ import shutil
+ import os
+ import re
+-import ImportGui
+-import PySide
+-from PySide import QtCore
+-from PySide import QtGui
+ import tempfile
+ 
++# ImportGui needs the GUI; in console mode (freecadcmd) use Import
++if FreeCAD.GuiUp:
++    import FreeCADGui
++    import ImportGui
++else:
++    import Import as ImportGui
++
+ ___stpZversion___ = "1.4.0"
+ # support both gz and zipfile archives
+ # Catia seems to use gz, Inventor zipfile
+@@ -96,7 +98,8 @@
+         ImportGui.open(tempfilepath)
+     else:
+         ImportGui.open(tempfilepath, doc.Name)
+-    FreeCADGui.SendMsgToActiveView("ViewFit")
++    if FreeCAD.GuiUp:
++        FreeCADGui.SendMsgToActiveView("ViewFit")
+     try:
+         os.remove(tempfilepath)
+     except OSError:
+diff --git a/src/Mod/OpenSCAD/importCSG.py b/src/Mod/OpenSCAD/importCSG.py
+--- a/src/Mod/OpenSCAD/importCSG.py
++++ b/src/Mod/OpenSCAD/importCSG.py
+@@ -652,6 +652,9 @@
+         if printverbose: print("Multi Common")
+         mycommon = doc.addObject('Part::MultiCommon',p[1])
+         mycommon.Shapes = p[5]
++        for subobj in mycommon.Shapes:
++            checkObjShape(subobj)
++        mycommon.recompute()
+         if gui:
+             for subobj in mycommon.Shapes:
+                 subobj.ViewObject.hide()
+@@ -662,14 +665,14 @@
+         mycommon.Tool = p[5][1]
+         checkObjShape(mycommon.Base)
+         checkObjShape(mycommon.Tool)
++        mycommon.Shape = mycommon.Base.Shape.common(mycommon.Tool.Shape)
+         if gui:
+             mycommon.Base.ViewObject.hide()
+             mycommon.Tool.ViewObject.hide()
+     elif (len(p[5]) == 1):
+         mycommon = p[5][0]
+-    else : # 1 child
++    else : # no child
+         mycommon = placeholder('group',[],'{}')
+-    mycommon.Shape = mycommon.Base.Shape.common(mycommon.Tool.Shape)
+     p[0] = [mycommon]
+     if printverbose: print("End Intersection")
+ 

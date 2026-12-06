@@ -1,0 +1,136 @@
+diff --git a/CurvedArray.py b/CurvedArray.py
+index ba68f4c..859f42c 100644
+--- a/CurvedArray.py
++++ b/CurvedArray.py
+@@ -137,7 +137,7 @@ class CurvedArray:
+ 
+         if self.extract:
+             CompoundTools.Explode.explodeCompound(obj)
+-            obj.ViewObject.hide()
++            obj.Visibility = False
+ 
+ 
+     def makeRibRotate(self, obj, posvec, x, d, ribs):
+diff --git a/CurvedPathArray.py b/CurvedPathArray.py
+index e1de9bf..c811fe0 100644
+--- a/CurvedPathArray.py
++++ b/CurvedPathArray.py
+@@ -146,7 +146,7 @@ class CurvedPathArray:
+ 
+         if self.extract:
+             CompoundTools.Explode.explodeCompound(obj)
+-            obj.ViewObject.hide()
++            obj.Visibility = False
+ 
+ 
+     def execute(self, prop):
+diff --git a/CurvedSegment.py b/CurvedSegment.py
+index 30a8721..f2a6e8b 100644
+--- a/CurvedSegment.py
++++ b/CurvedSegment.py
+@@ -42,7 +42,7 @@ class CurvedSegment:
+         CurvedShapes.addObjectProperty(fp,"App::PropertyLink", "Shape2", "CurvedSegment", QT_TRANSLATE_NOOP("App::Property", "The last object of the segment")).Shape2 = shape2
+         CurvedShapes.addObjectProperty(fp,"App::PropertyLinkList", "Hullcurves", "CurvedSegment", QT_TRANSLATE_NOOP("App::Property", "Bounding curves")).Hullcurves = hullcurves        
+         CurvedShapes.addObjectProperty(fp,"App::PropertyVector", "NormalShape1", "CurvedSegment", QT_TRANSLATE_NOOP("App::Property", "Direction axis of Shape1")).NormalShape1 = normalShape1 
+-        CurvedShapes.addObjectProperty(fp,"App::PropertyVector", "NormalShape2", "CurvedSegment", QT_TRANSLATE_NOOP("App::Property", "Direction axis of Shape2")).NormalShape1 = normalShape2
++        CurvedShapes.addObjectProperty(fp,"App::PropertyVector", "NormalShape2", "CurvedSegment", QT_TRANSLATE_NOOP("App::Property", "Direction axis of Shape2")).NormalShape2 = normalShape2
+         CurvedShapes.addObjectProperty(fp,"App::PropertyInteger", "Items", "CurvedSegment", QT_TRANSLATE_NOOP("App::Property", "Nr. of items between the segments")).Items = items
+         CurvedShapes.addObjectProperty(fp,"App::PropertyBool", "makeSurface","CurvedSegment", QT_TRANSLATE_NOOP("App::Property", "Make a surface")).makeSurface = surface
+         CurvedShapes.addObjectProperty(fp,"App::PropertyBool", "makeSolid","CurvedSegment", QT_TRANSLATE_NOOP("App::Property", "Make a solid")).makeSolid = solid
+diff --git a/CurvedShapes.py b/CurvedShapes.py
+index 7e230e6..8d7ec31 100644
+--- a/CurvedShapes.py
++++ b/CurvedShapes.py
+@@ -350,7 +350,7 @@ def makeCurvedArray(Base = None,
+         return obj
+ 
+     bang = CompoundTools.Explode.explodeCompound(obj)
+-    obj.ViewObject.hide()
++    obj.Visibility = False
+     return bang[1]
+ 
+ 
+diff --git a/InterpolatedMiddle.py b/InterpolatedMiddle.py
+index 3ac8d60..d93d7eb 100644
+--- a/InterpolatedMiddle.py
++++ b/InterpolatedMiddle.py
+@@ -35,7 +35,7 @@ class InterpolatedMiddle:
+         CurvedShapes.addObjectProperty(fp,"App::PropertyLink", "Shape1", "InterpolatedMiddle", QT_TRANSLATE_NOOP("App::Property", "The first object of the segment")).Shape1 = shape1
+         CurvedShapes.addObjectProperty(fp,"App::PropertyLink", "Shape2", "InterpolatedMiddle", QT_TRANSLATE_NOOP("App::Property", "The last object of the segment")).Shape2 = shape2
+         CurvedShapes.addObjectProperty(fp,"App::PropertyVector", "NormalShape1", "InterpolatedMiddle", QT_TRANSLATE_NOOP("App::Property", "Direction axis of Shape1")).NormalShape1 = normalShape1 
+-        CurvedShapes.addObjectProperty(fp,"App::PropertyVector", "NormalShape2", "InterpolatedMiddle", QT_TRANSLATE_NOOP("App::Property", "Direction axis of Shape2")).NormalShape1 = normalShape2
++        CurvedShapes.addObjectProperty(fp,"App::PropertyVector", "NormalShape2", "InterpolatedMiddle", QT_TRANSLATE_NOOP("App::Property", "Direction axis of Shape2")).NormalShape2 = normalShape2
+         CurvedShapes.addObjectProperty(fp,"App::PropertyBool", "makeSurface", "InterpolatedMiddle", QT_TRANSLATE_NOOP("App::Property", "make a surface")).makeSurface = surface
+         CurvedShapes.addObjectProperty(fp,"App::PropertyBool", "makeSolid", "InterpolatedMiddle", QT_TRANSLATE_NOOP("App::Property", "make a solid")).makeSolid = solid
+         CurvedShapes.addObjectProperty(fp,"App::PropertyInteger", "InterpolationPoints", "InterpolatedMiddle", QT_TRANSLATE_NOOP("App::Property", "Unequal edges will be split into this number of points")).InterpolationPoints = InterpolationPoints
+diff --git a/NotchConnector.py b/NotchConnector.py
+index 2ca6e0f..a47a490 100644
+--- a/NotchConnector.py
++++ b/NotchConnector.py
+@@ -46,39 +46,40 @@ class NotchConnector:
+             return 
+ 
+         fp.Proxy = None
+-        if fp.CutDirection == Vector(0.0,0.0,0.0):
+-            bbox1 = self.extractCompounds([fp.Base])[0].Shape.BoundBox
+-            bbox2 = self.extractCompounds(fp.Tools)[0].Shape.BoundBox
+-            v = Vector(1,1,1)
+-
+-            if abs(bbox1.XLength - bbox2.XLength) > epsilon:
+-                v.x = 0
+-            if abs(bbox1.YLength - bbox2.YLength) > epsilon:
+-                v.y = 0
+-            if abs(bbox1.ZLength - bbox2.ZLength) > epsilon:
+-                v.z = 0
+-
+-            if v.Length < epsilon:
++        try:
++            if fp.CutDirection == Vector(0.0,0.0,0.0):
++                bbox1 = self.extractCompounds([fp.Base])[0].Shape.BoundBox
++                bbox2 = self.extractCompounds(fp.Tools)[0].Shape.BoundBox
+                 v = Vector(1,1,1)
+-                if bbox1.XLength < bbox1.YLength and bbox1.XLength < bbox1.ZLength:
++
++                if abs(bbox1.XLength - bbox2.XLength) > epsilon:
+                     v.x = 0
+-                elif bbox1.YLength <= bbox1.XLength and bbox1.YLength < bbox1.ZLength:
++                if abs(bbox1.YLength - bbox2.YLength) > epsilon:
+                     v.y = 0
+-                else:
++                if abs(bbox1.ZLength - bbox2.ZLength) > epsilon:
+                     v.z = 0
+-                    
+-                if bbox2.XLength < bbox2.YLength and bbox2.XLength < bbox2.ZLength:
+-                    v.x = 0
+-                elif bbox2.YLength <= bbox2.XLength and bbox2.YLength < bbox2.ZLength:
+-                    v.y = 0
+-                else:
+-                    v.z = 0            
+ 
+-            fp.CutDirection = v * fp.CutDepth / 50
++                if v.Length < epsilon:
++                    v = Vector(1,1,1)
++                    if bbox1.XLength < bbox1.YLength and bbox1.XLength < bbox1.ZLength:
++                        v.x = 0
++                    elif bbox1.YLength <= bbox1.XLength and bbox1.YLength < bbox1.ZLength:
++                        v.y = 0
++                    else:
++                        v.z = 0
++                    
++                    if bbox2.XLength < bbox2.YLength and bbox2.XLength < bbox2.ZLength:
++                        v.x = 0
++                    elif bbox2.YLength <= bbox2.XLength and bbox2.YLength < bbox2.ZLength:
++                        v.y = 0
++                    else:
++                        v.z = 0            
+ 
+-        fp.Proxy = self
++                fp.CutDirection = v * fp.CutDepth / 50
++        finally:
++            fp.Proxy = self
+         self.cutNotches(fp)
+-        fp.Base.ViewObject.hide()
++        fp.Base.Visibility = False
+ 
+ 
+     def extractCompounds(self, obj):

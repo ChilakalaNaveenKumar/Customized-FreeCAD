@@ -1,0 +1,8 @@
+# add-on  commit each <AddOn>-phase0.patch was made against (git -C <folder> rev-parse HEAD)
+CurvedShapes 3bc573d1fc020179fa59035fc44c112802f45b80
+FrameForge 06fa92a2d90de4494f3c31fd2bc1e3e9836af9c8
+LCInterlocking ea738145af29b32afe55e029104caa758853b295
+Reinforcement 9f424aca0b0ada2521fab3927108af4e23eccdc0
+kicadStepUpMod 3db98be23aae40413eab041f19de5ab2e168157e
+pcb 6dd9f09fa2a1bde2520eb062eee048b44cf85ad1
+sheetmetal fdb37c35780a9544238ad12448953fc1098a48d7

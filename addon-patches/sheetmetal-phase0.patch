@@ -1,0 +1,23 @@
+diff --git a/SheetMetalNewUnfolder.py b/SheetMetalNewUnfolder.py
+index 63e1d5f..f9bccba 100644
+--- a/SheetMetalNewUnfolder.py
++++ b/SheetMetalNewUnfolder.py
+@@ -1577,7 +1577,8 @@ def getUnfoldSketches(
+             existing_sketches,
+             bend_sketch_color,
+         )
+-        bend_lines_doc_obj.ViewObject.DrawStyle = "Dashdot"
++        if FreeCAD.GuiUp:
++            bend_lines_doc_obj.ViewObject.DrawStyle = "Dashdot"
+         sketch_objects_list.append(bend_lines_doc_obj)
+     # Inner lines are sometimes not present.
+     if inner_wires:
+@@ -1605,6 +1606,7 @@ def getUnfoldSketches(
+             existing_sketches,
+             bend_label_color,
+         )
+-        bend_labels_doc_obj.ViewObject.PointSize = 0
++        if FreeCAD.GuiUp:
++            bend_labels_doc_obj.ViewObject.PointSize = 0
+         sketch_objects_list.append(bend_labels_doc_obj)
+     return sketch_objects_list

@@ -1,0 +1,1101 @@
+Phase 0 C++ source fixes for FreeCAD 1.1.4 (ai-cad). UNBUILT: never compiled or run.
+Apply from the FreeCAD root: patch -p1 --binary < this-file   (23 of the 44 files use CRLF line endings; the hunks keep them)
+Per-row notes: analysis/issue_plan_2026-12-06/phase0_results/freecad_cpp.md
+
+--- a/src/App/AutoTransaction.cpp
++++ b/src/App/AutoTransaction.cpp
+@@ -201,7 +201,7 @@
+ 
+     if (_TransactionLock) {
+         if (_TransactionClosed >= 0) {
+-            _TransactionLock = abort ? -1 : 1;
++            _TransactionClosed = abort ? -1 : 1;
+         }
+         FC_LOG("pending " << (abort ? "abort" : "close") << " transaction");
+         return;
+--- a/src/App/ExtensionPython.h
++++ b/src/App/ExtensionPython.h
+@@ -100,7 +100,7 @@
+ 
+ #define EXTENSION_PROXY_ONEARG(function, arg)                                                      \
+     EXTENSION_PROXY_FIRST(function)                                                                \
+-    Py::Tuple args;                                                                                \
++    Py::Tuple args(1);                                                                             \
+     args.setItem(0, arg);                                                                          \
+     EXTENSION_PROXY_SECOND(function)                                                               \
+     Py::Tuple args(2);                                                                             \
+--- a/src/App/GeoFeatureGroupExtension.cpp
++++ b/src/App/GeoFeatureGroupExtension.cpp
+@@ -124,7 +124,7 @@
+     GeoFeatureGroupExtension* group,
+     std::unordered_set<GeoFeatureGroupExtension*>& history)
+ {
+-    history.insert(this);
++    history.insert(group);
+ 
+     auto inList = group->getExtendedObject()->getInList();
+     for (auto* link : inList) {
+--- a/src/App/MappedName.h
++++ b/src/App/MappedName.h
+@@ -67,6 +67,9 @@
+         }
+         if (boost::starts_with(name, ELEMENT_MAP_PREFIX)) {
+             name += ELEMENT_MAP_PREFIX_SIZE;
++            if (size >= static_cast<int>(ELEMENT_MAP_PREFIX_SIZE)) {
++                size -= static_cast<int>(ELEMENT_MAP_PREFIX_SIZE);
++            }
+         }
+ 
+         data = size < 0 ? QByteArray(name) : QByteArray(name, size);
+--- a/src/Base/FileInfo.cpp
++++ b/src/Base/FileInfo.cpp
+@@ -291,7 +291,9 @@
+ bool FileInfo::exists() const
+ {
+     fs::path path(stringToPath(FileName));
+-    return fs::exists(path);
++    // non-throwing: an over-long name (e.g. code passed with -c) is just "not a file"
++    std::error_code ec;
++    return fs::exists(path, ec);
+ }
+ 
+ bool FileInfo::isReadable() const
+@@ -428,8 +430,9 @@
+ bool FileInfo::isSymlink() const
+ {
+     fs::path path = stringToPath(FileName);
+-    if (fs::exists(path)) {
+-        return fs::is_symlink(path);
++    std::error_code ec;
++    if (fs::exists(path, ec)) {
++        return fs::is_symlink(path, ec);
+     }
+ 
+     return false;
+--- a/src/Base/PersistencePyImp.cpp
++++ b/src/Base/PersistencePyImp.cpp
+@@ -103,6 +103,8 @@
+     PyObject_GetBuffer(ba, &buf, PyBUF_WRITABLE);
+     try {
+         if (!stream.read((char*)buf.buf, offset)) {
++            PyBuffer_Release(&buf);
++            Py_DECREF(ba);
+             PyErr_SetString(PyExc_IOError, "Error copying data into byte array");
+             return nullptr;
+         }
+@@ -110,6 +112,7 @@
+     }
+     catch (...) {
+         PyBuffer_Release(&buf);
++        Py_DECREF(ba);
+         PyErr_SetString(PyExc_IOError, "Error copying data into byte array");
+         return nullptr;
+     }
+@@ -136,6 +139,7 @@
+     }
+ 
+     if (!PyBuffer_IsContiguous(&buf, 'C')) {
++        PyBuffer_Release(&buf);
+         PyErr_SetString(PyExc_TypeError, "Buffer must be contiguous");
+         return nullptr;
+     }
+@@ -147,10 +151,12 @@
+         getPersistencePtr()->restoreFromStream(stream);
+     }
+     catch (...) {
++        PyBuffer_Release(&buf);
+         PyErr_SetString(PyExc_IOError, "Unable to restore content");
+         return nullptr;
+     }
+ 
++    PyBuffer_Release(&buf);
+     Py_Return;
+ }
+ 
+--- a/src/Base/QuantityPyImp.cpp
++++ b/src/Base/QuantityPyImp.cpp
+@@ -129,7 +129,7 @@
+         try {
+             *self = Quantity::parse(str);
+         }
+-        catch (const ParserError& e) {
++        catch (const Base::Exception& e) {
+             PyErr_SetString(PyExc_ValueError, e.what());
+             return -1;
+         }
+@@ -144,7 +144,7 @@
+         try {
+             *self = Quantity(f, str);
+         }
+-        catch (const ParserError& e) {
++        catch (const Base::Exception& e) {
+             PyErr_SetString(PyExc_ValueError, e.what());
+             return -1;
+         }
+--- a/src/Base/UnitPyImp.cpp
++++ b/src/Base/UnitPyImp.cpp
+@@ -76,7 +76,7 @@
+             *self = Quantity::parse(str).getUnit();
+             return 0;
+         }
+-        catch (const ParserError& e) {
++        catch (const Base::Exception& e) {
+             PyErr_SetString(PyExc_ValueError, e.what());
+             return -1;
+         }
+--- a/src/Base/UnitsApiPy.cpp
++++ b/src/Base/UnitsApiPy.cpp
+@@ -87,7 +87,7 @@
+     try {
+         return new QuantityPy(new Quantity(Quantity::parse(str)));
+     }
+-    catch (const ParserError&) {
++    catch (const Base::Exception&) {
+         PyErr_Format(PyExc_ValueError, "invalid unit expression: '%s'\n", str.c_str());
+         return nullptr;
+     }
+--- a/src/Gui/ActiveObjectList.cpp
++++ b/src/Gui/ActiveObjectList.cpp
+@@ -142,7 +142,7 @@
+                 // hierarchies.
+                 unsigned long cnt = v.first->getSubObjectList(v.second.c_str()).size();
+                 if (v.first->getLinkedObject(false) != v.first) {
+-                    cnt &= 0x8000000;
++                    cnt |= 0x8000000;
+                 }
+                 if (cnt < count) {
+                     count = cnt;
+--- a/src/Gui/BitmapFactory.cpp
++++ b/src/Gui/BitmapFactory.cpp
+@@ -708,7 +708,7 @@
+     overlayedIcon.addPixmap(
+         Gui::BitmapFactory().merge(base.pixmap(w, w, QIcon::Normal, QIcon::On), px, position),
+         QIcon::Normal,
+-        QIcon::Off
++        QIcon::On
+     );
+ 
+     return overlayedIcon;
+--- a/src/Gui/CommandDoc.cpp
++++ b/src/Gui/CommandDoc.cpp
+@@ -2164,6 +2164,10 @@
+ 
+     bool isActive() override
+     {
++        // the actions only exist once createAction() has run
++        if (!pcActionCopyAll || !pcActionCopySel || !pcActionCopyActive || !pcActionPaste) {
++            return true;
++        }
+         if (!App::GetApplication().getActiveDocument()) {
+             pcActionCopyAll->setEnabled(false);
+             pcActionCopySel->setEnabled(false);
+--- a/src/Gui/DAGView/DAGModel.cpp
++++ b/src/Gui/DAGView/DAGModel.cpp
+@@ -124,7 +124,7 @@
+ #ifndef Q_OS_MAC
+     renameAction->setShortcut(Qt::Key_F2);
+ #endif
+-    connect(renameAction, &QAction::triggered, this, &Model::renameAcceptedSlot);
++    connect(renameAction, &QAction::triggered, this, &Model::onRenameSlot);
+ 
+     editingFinishedAction = new QAction(this);
+     editingFinishedAction->setText(tr("Finish Editing"));
+--- a/src/Gui/Navigation/GestureNavigationStyle.cpp
++++ b/src/Gui/Navigation/GestureNavigationStyle.cpp
+@@ -1140,9 +1140,10 @@
+ void GestureNavigationStyle::EventQueue::forwardAll()
+ {
+     while (!this->empty()) {
++        // pop first: handling the event can re-enter and empty the queue
+         auto v = this->front();
+-        this->ns.processSoEvent_bypass(&v);
+         this->pop();
++        this->ns.processSoEvent_bypass(&v);
+     }
+ }
+ 
+--- a/src/Gui/Navigation/NavigationStyle.cpp
++++ b/src/Gui/Navigation/NavigationStyle.cpp
+@@ -44,6 +44,7 @@
+ #include <limits>
+ 
+ #include <Base/Interpreter.h>
++#include <Base/Sequencer.h>
+ #include <App/Application.h>
+ 
+ #include "Navigation/NavigationStyle.h"
+@@ -2076,6 +2077,11 @@
+ 
+ void NavigationStyle::openPopupMenu(const SbVec2s& position)
+ {
++    // clicks delivered by a running progress loop (recompute on load) must not open a menu
++    if (Base::Sequencer().isRunning()) {
++        return;
++    }
++
+     // store the right-click position for potential use by Clarify Selection
+     rightClickPosition = position;
+ 
+--- a/src/Gui/Selection/Selection.cpp
++++ b/src/Gui/Selection/Selection.cpp
+@@ -884,13 +884,19 @@
+ 
+             if (getMainWindow()) {
+                 getMainWindow()->showMessage(msg);
+-                Gui::MDIView* mdi = Gui::Application::Instance->activeDocument()->getActiveView();
+-                mdi->setOverrideCursor(QCursor(Qt::ForbiddenCursor));
++                auto guiDoc = Gui::Application::Instance->activeDocument();
++                Gui::MDIView* mdi = guiDoc ? guiDoc->getActiveView() : nullptr;
++                if (mdi) {
++                    mdi->setOverrideCursor(QCursor(Qt::ForbiddenCursor));
++                }
+             }
+             return 0;
+         }
+-        Gui::MDIView* mdi = Gui::Application::Instance->activeDocument()->getActiveView();
+-        mdi->restoreOverrideCursor();
++        auto guiDoc = Gui::Application::Instance->activeDocument();
++        Gui::MDIView* mdi = guiDoc ? guiDoc->getActiveView() : nullptr;
++        if (mdi) {
++            mdi->restoreOverrideCursor();
++        }
+     }
+ 
+     DocName = pDocName;
+@@ -1059,8 +1065,11 @@
+     hz = 0;
+ 
+     if (ActiveGate && getMainWindow()) {
+-        Gui::MDIView* mdi = Gui::Application::Instance->activeDocument()->getActiveView();
+-        mdi->restoreOverrideCursor();
++        auto guiDoc = Gui::Application::Instance->activeDocument();
++        Gui::MDIView* mdi = guiDoc ? guiDoc->getActiveView() : nullptr;
++        if (mdi) {
++            mdi->restoreOverrideCursor();
++        }
+     }
+ 
+     FC_TRACE("rmv preselect");
+@@ -1235,8 +1244,11 @@
+                     );
+                 }
+                 getMainWindow()->showMessage(msg);
+-                Gui::MDIView* mdi = Gui::Application::Instance->activeDocument()->getActiveView();
+-                mdi->setOverrideCursor(Qt::ForbiddenCursor);
++                auto guiDoc = Gui::Application::Instance->activeDocument();
++                Gui::MDIView* mdi = guiDoc ? guiDoc->getActiveView() : nullptr;
++                if (mdi) {
++                    mdi->setOverrideCursor(Qt::ForbiddenCursor);
++                }
+             }
+             ActiveGate->notAllowedReason.clear();
+             QApplication::beep();
+--- a/src/Gui/Selection/SelectionFilter.cpp
++++ b/src/Gui/Selection/SelectionFilter.cpp
+@@ -89,8 +89,8 @@
+     try {
+         if (this->gate.hasAttr(std::string("allow"))) {
+             Py::Callable method(this->gate.getAttr(std::string("allow")));
+-            Py::Object pyDoc = Py::asObject(doc->getPyObject());
+-            Py::Object pyObj = Py::asObject(obj->getPyObject());
++            Py::Object pyDoc = doc ? Py::asObject(doc->getPyObject()) : Py::None();
++            Py::Object pyObj = obj ? Py::asObject(obj->getPyObject()) : Py::None();
+             Py::Object pySub = Py::None();
+             if (sub) {
+                 pySub = Py::String(sub);
+--- a/src/Gui/Selection/SoFCUnifiedSelection.cpp
++++ b/src/Gui/Selection/SoFCUnifiedSelection.cpp
+@@ -390,7 +390,9 @@
+             }
+ 
+             App::Document* doc = App::GetApplication().getDocument(preselectAction->SelChange.pDocName);
+-            App::DocumentObject* obj = doc->getObject(preselectAction->SelChange.pObjectName);
++            App::DocumentObject* obj = doc
++                ? doc->getObject(preselectAction->SelChange.pObjectName)
++                : nullptr;
+             ViewProvider* vp = Application::Instance->getViewProvider(obj);
+ 
+             // use getDetailPath() like selection does, instead of just getDetail()
+@@ -415,7 +417,7 @@
+                     }
+                 }
+             }
+-            else {
++            else if (vp) {
+                 detail = vp->getDetail(subName);
+                 pathToHighlight = static_cast<SoFullPath*>(new SoPath(2));
+                 pathToHighlight->ref();
+@@ -453,7 +455,9 @@
+                 || selectionAction->SelChange.Type == SelectionChanges::RmvSelection)) {
+             // selection changes inside the 3d view are handled in handleEvent()
+             App::Document* doc = App::GetApplication().getDocument(selectionAction->SelChange.pDocName);
+-            App::DocumentObject* obj = doc->getObject(selectionAction->SelChange.pObjectName);
++            App::DocumentObject* obj = doc
++                ? doc->getObject(selectionAction->SelChange.pObjectName)
++                : nullptr;
+             ViewProvider* vp = Application::Instance->getViewProvider(obj);
+             if (vp && (useNewSelection.getValue() || vp->useNewSelectionModel())
+                 && vp->isSelectable()) {
+@@ -535,7 +539,9 @@
+         else if (selectionAction->SelChange.Type == SelectionChanges::SetPreselectSignal) {
+             // selection changes inside the 3d view are handled in handleEvent()
+             App::Document* doc = App::GetApplication().getDocument(selectionAction->SelChange.pDocName);
+-            App::DocumentObject* obj = doc->getObject(selectionAction->SelChange.pObjectName);
++            App::DocumentObject* obj = doc
++                ? doc->getObject(selectionAction->SelChange.pObjectName)
++                : nullptr;
+             ViewProvider* vp = Application::Instance->getViewProvider(obj);
+             if (vp && vp->isDerivedFrom(ViewProviderDocumentObject::getClassTypeId())
+                 && (useNewSelection.getValue() || vp->useNewSelectionModel()) && vp->isSelectable()) {
+--- a/src/Gui/SoFCOffscreenRenderer.cpp
++++ b/src/Gui/SoFCOffscreenRenderer.cpp
+@@ -673,6 +673,9 @@
+     this->renderaction->setCacheContext(oldcontext);  // restore old
+ 
+     glImage = framebuffer->toImage();
++    // the FBO belongs to this local context, so it must not outlive it
++    delete framebuffer;
++    framebuffer = nullptr;
+     context.doneCurrent();
+ 
+     return true;
+--- a/src/Gui/TaskElementColors.cpp
++++ b/src/Gui/TaskElementColors.cpp
+@@ -287,7 +287,7 @@
+                     if (editDoc == msg.pDocName && editObj == msg.pObjectName
+                         && boost::starts_with(msg.pSubName, editSub)) {
+                         const auto items = ui->elementList->findItems(
+-                            QString::fromLatin1(msg.pSubName - editSub.size()),
++                            QString::fromLatin1(msg.pSubName + editSub.size()),
+                             Qt::MatchExactly
+                         );
+                         for (auto item : items) {
+--- a/src/Gui/Tree.cpp
++++ b/src/Gui/Tree.cpp
+@@ -1168,11 +1168,17 @@
+             contextMenu.addAction(this->reloadDocAction);
+         }
+         else {
+-            for (auto d : doc->getDependentDocuments()) {
+-                if (d->testStatus(App::Document::PartialDoc)) {
+-                    contextMenu.addAction(this->reloadDocAction);
+-                    break;
++            try {
++                for (auto d : doc->getDependentDocuments()) {
++                    if (d->testStatus(App::Document::PartialDoc)) {
++                        contextMenu.addAction(this->reloadDocAction);
++                        break;
++                    }
+                 }
++            }
++            catch (Base::Exception& e) {
++                // thrown for cyclic dependencies between documents
++                e.reportException();
+             }
+             contextMenu.addAction(this->selectDependentsAction);
+             if (doc == App::GetApplication().getActiveDocument()
+--- a/src/Gui/View3DInventor.cpp
++++ b/src/Gui/View3DInventor.cpp
+@@ -591,6 +591,18 @@
+     SoCamera* CamViewer = _viewer->getSoRenderManager()->getCamera();
+     if (!CamViewer) {
+         throw Base::RuntimeError("No camera set so far…");
++    }
++
++    // a camera node is flat; deep nesting would overflow Coin's recursive parser
++    const int maxCameraNesting = 16;
++    int depth = 0;
++    for (const char* c = pCamera; *c != '\0'; ++c) {
++        if (*c == '{' && ++depth > maxCameraNesting) {
++            throw Base::RuntimeError("Camera settings are nested too deeply");
++        }
++        if (*c == '}') {
++            --depth;
++        }
+     }
+ 
+     SoInput in;
+--- a/src/Mod/Assembly/Gui/ViewProviderAssemblyPyImp.cpp
++++ b/src/Mod/Assembly/Gui/ViewProviderAssemblyPyImp.cpp
+@@ -167,7 +167,7 @@
+     auto mode = static_cast<ViewProviderAssembly::IsolateMode>(modeInt);
+     getViewProviderAssemblyPtr()->isolateComponents(partsSet, mode);
+ 
+-    Py_DECREF(Py_None);
++    Py_INCREF(Py_None);
+     return Py_None;
+ }
+ 
+--- a/src/Mod/Import/App/dxf/ImpExpDxf.cpp
++++ b/src/Mod/Import/App/dxf/ImpExpDxf.cpp
+@@ -1548,7 +1548,7 @@
+ }
+ void ImpExpDxfRead::MoveToLayer(App::DocumentObject* object) const
+ {
+-    if (m_preserveLayers) {
++    if (m_preserveLayers && m_entityAttributes.m_Layer) {
+         static_cast<Layer*>(m_entityAttributes.m_Layer)->Contents.push_back(object);
+     }
+     // TODO: else Hide the object if it is in a Hidden layer? That won't work because we've
+--- a/src/Mod/Measure/App/MeasureBase.cpp
++++ b/src/Mod/Measure/App/MeasureBase.cpp
+@@ -65,7 +65,11 @@
+     if (!prop) {
+         return Py::None();
+     }
+-    return dynamic_cast<App::PropertyPythonObject*>(prop)->getValue();
++    auto proxy = dynamic_cast<App::PropertyPythonObject*>(prop);
++    if (!proxy) {
++        return Py::None();
++    }
++    return proxy->getValue();
+ };
+ 
+ std::vector<App::DocumentObject*> MeasureBase::getSubject() const
+@@ -76,7 +80,7 @@
+ 
+     // Pass the feature object to the proxy
+     Py::Tuple args(1);
+-    args.setItem(0, Py::Object(const_cast<MeasureBase*>(this)->getPyObject()));
++    args.setItem(0, Py::asObject(const_cast<MeasureBase*>(this)->getPyObject()));
+ 
+     Py::Object ret;
+     try {
+@@ -91,6 +95,9 @@
+     Py::Sequence retTuple(ret);
+     std::vector<App::DocumentObject*> retVec;
+     for (Py::Object o : retTuple) {
++        if (!PyObject_TypeCheck(o.ptr(), &App::DocumentObjectPy::Type)) {
++            continue;
++        }
+         retVec.push_back(static_cast<App::DocumentObjectPy*>(o.ptr())->getDocumentObjectPtr());
+     }
+ 
+@@ -110,7 +117,7 @@
+     Py::Tuple args(2);
+ 
+     // Pass the feature object to the proxy
+-    args.setItem(0, Py::Object(const_cast<MeasureBase*>(this)->getPyObject()));
++    args.setItem(0, Py::asObject(const_cast<MeasureBase*>(this)->getPyObject()));
+     args.setItem(1, selectionPy);
+ 
+     // Call the parseSelection method of the proxy object
+@@ -156,14 +163,14 @@
+ 
+ QString MeasureBase::getResultString()
+ {
+-    Py::Object proxy = getProxyObject();
+     Base::PyGILStateLocker lock;
++    Py::Object proxy = getProxyObject();
+ 
+     if (!proxy.isNone()) {
+ 
+         // Pass the feature object to the proxy
+         Py::Tuple args(1);
+-        args.setItem(0, Py::Object(const_cast<MeasureBase*>(this)->getPyObject()));
++        args.setItem(0, Py::asObject(const_cast<MeasureBase*>(this)->getPyObject()));
+ 
+         Py::Object ret;
+         try {
+--- a/src/Mod/Mesh/App/Core/IO/ReaderOBJ.cpp
++++ b/src/Mod/Mesh/App/Core/IO/ReaderOBJ.cpp
+@@ -27,6 +27,7 @@
+ #include <boost/tokenizer.hpp>
+ #include <istream>
+ #include <map>
++#include <sstream>
+ 
+ #include "Core/MeshIO.h"
+ #include "Core/MeshKernel.h"
+@@ -58,6 +59,11 @@
+             return;
+         }
+ 
++        if (line.size() > 1 && line[0] == 'f' && (line[1] == ' ' || line[1] == '\t')) {
++            LoadPolygon(line);
++            return;
++        }
++
+         boost::char_separator<char> sep(" /\t");
+         boost::tokenizer<boost::char_separator<char>> tokens(line, sep);
+         token_results.assign(tokens.begin(), tokens.end());
+@@ -80,12 +86,6 @@
+         else if (MatchUseMaterial(token_results)) {
+             LoadUseMaterial(token_results);
+         }
+-        else if (MatchFace(token_results)) {
+-            LoadFace(token_results);
+-        }
+-        else if (MatchQuad(token_results)) {
+-            LoadQuad(token_results);
+-        }
+     }
+ 
+     void SetupMaterial()
+@@ -134,7 +134,8 @@
+ 
+     bool MatchVertex(const string_list& tokens) const
+     {
+-        return tokens[0] == "v" && tokens.size() == 4;
++        // a fifth value is the optional w, which is not used
++        return tokens[0] == "v" && (tokens.size() == 4 || tokens.size() == 5);  // NOLINT
+     }
+ 
+     void LoadVertex(const string_list& tokens)
+@@ -147,7 +148,8 @@
+ 
+     bool MatchVertexWithColor(const string_list& tokens) const
+     {
+-        return tokens[0] == "v" && tokens.size() == 7;  // NOLINT
++        // an eighth value is alpha, which is not used
++        return tokens[0] == "v" && (tokens.size() == 7 || tokens.size() == 8);  // NOLINT
+     }
+ 
+     void LoadVertexWithColor(const string_list& tokens)
+@@ -212,84 +214,32 @@
+         countMaterialFacets = 0;
+     }
+ 
+-    bool MatchFace(const string_list& tokens) const
++    // Each corner is "v", "v/vt", "v//vn" or "v/vt/vn"; only v is used.
++    void LoadPolygon(const std::string& line)
+     {
+-        // NOLINTBEGIN
+-        const auto num = tokens.size();
+-        return tokens[0] == "f" && (num == 4 || num == 7 || num == 10);
+-        // NOLINTEND
+-    }
+-
+-    void LoadFace(const string_list& tokens)
+-    {
+-        StartNewSegment();
+-
+-        // NOLINTBEGIN
+-        int index1 = 1;
+-        int index2 = 2;
+-        int index3 = 3;
+-        if (tokens.size() == 7) {
+-            index2 = 3;
+-            index3 = 5;
++        std::vector<int> corners;
++        std::istringstream str(line.substr(1));
++        std::string corner;
++        while (str >> corner) {
++            int index = std::stoi(corner);
++            corners.push_back(index > 0 ? index - 1 : index + static_cast<int>(meshPoints.size()));
+         }
+-        else if (tokens.size() == 10) {
+-            index2 = 4;
+-            index3 = 7;
+-        }
+-        // NOLINTEND
+ 
+-        // 3-vertex face
+-        int i1 = std::stoi(tokens[index1]);
+-        i1 = i1 > 0 ? i1 - 1 : i1 + static_cast<int>(meshPoints.size());
+-        int i2 = std::stoi(tokens[index2]);
+-        i2 = i2 > 0 ? i2 - 1 : i2 + static_cast<int>(meshPoints.size());
+-        int i3 = std::stoi(tokens[index3]);
+-        i3 = i3 > 0 ? i3 - 1 : i3 + static_cast<int>(meshPoints.size());
++        const std::size_t num = corners.size();
++        if (num < 3) {
++            return;
++        }
+ 
+-        AddFace(i1, i2, i3);
+-    }
+-
+-    bool MatchQuad(const string_list& tokens) const
+-    {
+-        // NOLINTBEGIN
+-        const auto num = tokens.size();
+-        return tokens[0] == "f" && (num == 5 || num == 9 || num == 13);
+-        // NOLINTEND
+-    }
+-
+-    void LoadQuad(const string_list& tokens)
+-    {
+         StartNewSegment();
+-
+-        // NOLINTBEGIN
+-        int index1 = 1;
+-        int index2 = 2;
+-        int index3 = 3;
+-        int index4 = 4;
+-        if (tokens.size() == 9) {
+-            index2 = 3;
+-            index3 = 5;
+-            index4 = 7;
++        if (num == 4) {  // NOLINT
++            AddFace(corners[0], corners[1], corners[2]);
++            AddFace(corners[2], corners[3], corners[0]);
++            return;
+         }
+-        else if (tokens.size() == 13) {
+-            index2 = 4;
+-            index3 = 7;
+-            index4 = 10;
++        // triangle, or a fan for polygons with more than four corners
++        for (std::size_t i = 1; i + 1 < num; i++) {
++            AddFace(corners[0], corners[i], corners[i + 1]);
+         }
+-        // NOLINTEND
+-
+-        // 4-vertex face
+-        int i1 = std::stoi(tokens[index1]);
+-        i1 = i1 > 0 ? i1 - 1 : i1 + static_cast<int>(meshPoints.size());
+-        int i2 = std::stoi(tokens[index2]);
+-        i2 = i2 > 0 ? i2 - 1 : i2 + static_cast<int>(meshPoints.size());
+-        int i3 = std::stoi(tokens[index3]);
+-        i3 = i3 > 0 ? i3 - 1 : i3 + static_cast<int>(meshPoints.size());
+-        int i4 = std::stoi(tokens[index4]);
+-        i4 = i4 > 0 ? i4 - 1 : i4 + static_cast<int>(meshPoints.size());
+-
+-        AddFace(i1, i2, i3);
+-        AddFace(i3, i4, i1);
+     }
+ 
+     void StartNewSegment()
+--- a/src/Mod/Part/App/AppPart.cpp
++++ b/src/Mod/Part/App/AppPart.cpp
+@@ -273,7 +273,7 @@
+ 
+     // dimension error
+     PartExceptionOCCDimensionError = PyErr_NewException("Part.OCCDimensionError", PartExceptionOCCDomainError, nullptr);
+-    Py_INCREF(PartExceptionOCCConstructionError);
++    Py_INCREF(PartExceptionOCCDimensionError);
+     PyModule_AddObject(partModule, "OCCDimensionError", PartExceptionOCCDimensionError);
+ 
+     //rename the types properly to pickle and unpickle them
+--- a/src/Mod/Part/App/BSplineCurvePyImp.cpp
++++ b/src/Mod/Part/App/BSplineCurvePyImp.cpp
+@@ -1241,7 +1241,7 @@
+     int degree = 3;
+     PyObject* periodic = Py_False;
+     PyObject* interpolate = Py_False;
+-    if (!PyArg_ParseTuple(args, "O|O!iO!", &obj, &PyBool_Type, &periodic, &degree, &PyBool_Type, interpolate)) {
++    if (!PyArg_ParseTuple(args, "O|O!iO!", &obj, &PyBool_Type, &periodic, &degree, &PyBool_Type, &interpolate)) {
+         return nullptr;
+     }
+     try {
+--- a/src/Mod/Part/App/ChFi2d/ChFi2d_ChamferAPIPyImp.cpp
++++ b/src/Mod/Part/App/ChFi2d/ChFi2d_ChamferAPIPyImp.cpp
+@@ -69,8 +69,7 @@
+     PyErr_SetString(
+         PyExc_TypeError,
+         "Wrong arguments:\n"
+-        "-- ChamferAPI()\n"
+-        "-- ChamferAPI(wire)"
++        "-- ChamferAPI(wire)\n"
+         "-- ChamferAPI(edge, edge)\n"
+     );
+     return -1;
+--- a/src/Mod/Part/App/Geom2d/BSplineCurve2dPyImp.cpp
++++ b/src/Mod/Part/App/Geom2d/BSplineCurve2dPyImp.cpp
+@@ -1145,7 +1145,7 @@
+     int degree = 3;
+     PyObject* periodic = Py_False;
+     PyObject* interpolate = Py_False;
+-    if (!PyArg_ParseTuple(args, "O|O!iO!", &obj, &PyBool_Type, &periodic, &degree, &PyBool_Type, interpolate)) {
++    if (!PyArg_ParseTuple(args, "O|O!iO!", &obj, &PyBool_Type, &periodic, &degree, &PyBool_Type, &interpolate)) {
+         return nullptr;
+     }
+     try {
+--- a/src/Mod/PartDesign/Gui/Command.cpp
++++ b/src/Mod/PartDesign/Gui/Command.cpp
+@@ -1347,7 +1347,7 @@
+     }
+ 
+     Gui::Command* cmd = this;
+-    auto worker = [cmd, &pcActiveBody](Part::Feature* sketch, App::DocumentObject* Feat) {
++    auto worker = [cmd, pcActiveBody](Part::Feature* sketch, App::DocumentObject* Feat) {
+         if (!Feat) {
+             return;
+         }
+@@ -1409,7 +1409,7 @@
+     }
+ 
+     Gui::Command* cmd = this;
+-    auto worker = [cmd, &pcActiveBody](Part::Feature* sketch, App::DocumentObject* Feat) {
++    auto worker = [cmd, pcActiveBody](Part::Feature* sketch, App::DocumentObject* Feat) {
+         if (!Feat) {
+             return;
+         }
+@@ -1678,7 +1678,7 @@
+     }
+ 
+     Gui::Command* cmd = this;
+-    auto worker = [cmd, &pcActiveBody](Part::Feature* sketch, App::DocumentObject* Feat) {
++    auto worker = [cmd, pcActiveBody](Part::Feature* sketch, App::DocumentObject* Feat) {
+         if (!Feat) {
+             return;
+         }
+@@ -1762,7 +1762,7 @@
+     }
+ 
+     Gui::Command* cmd = this;
+-    auto worker = [cmd, &pcActiveBody](Part::Feature* sketch, App::DocumentObject* Feat) {
++    auto worker = [cmd, pcActiveBody](Part::Feature* sketch, App::DocumentObject* Feat) {
+         if (!Feat) {
+             return;
+         }
+--- a/src/Mod/Sketcher/Gui/Command.cpp
++++ b/src/Mod/Sketcher/Gui/Command.cpp
+@@ -1137,6 +1137,10 @@
+ 
+ void GridSpaceAction::updateWidget()
+ {
++    // the widgets only exist once createWidget() has run
++    if (!gridShow) {
++        return;
++    }
+     auto* sketchView = getView();
+ 
+     if (sketchView) {
+@@ -1170,6 +1174,10 @@
+ 
+ void GridSpaceAction::languageChange()
+ {
++    // the widgets only exist once createWidget() has run
++    if (!gridShow) {
++        return;
++    }
+     gridShow->setText(tr("Display grid"));
+     gridShow->setToolTip(tr("Toggles the visibility of the grid in the active sketch"));
+     gridShow->setStatusTip(gridAutoSpacing->toolTip());
+@@ -1383,6 +1391,10 @@
+ 
+ void SnapSpaceAction::updateWidget(bool snapenabled)
+ {
++    // the widgets only exist once createWidget() has run
++    if (!snapToObjects) {
++        return;
++    }
+ 
+     auto updateCheckBox = [](QCheckBox* checkbox, bool value) {
+         auto checked = checkbox->checkState() == Qt::Checked;
+@@ -1415,6 +1427,10 @@
+ 
+ void SnapSpaceAction::languageChange()
+ {
++    // the widgets only exist once createWidget() has run
++    if (!snapToObjects) {
++        return;
++    }
+     snapToObjects->setText(tr("Snap to objects"));
+     snapToObjects->setToolTip(tr("New points will snap to the currently preselected object. It "
+                                     "will also snap to the middle of lines and arcs."));
+@@ -1607,6 +1623,10 @@
+ 
+ void RenderingOrderAction::updateWidget()
+ {
++    // the widgets only exist once createWidget() has run
++    if (!list) {
++        return;
++    }
+     auto hGrp = getParameterPath();
+ 
+     // 1->Normal Geometry, 2->Construction, 3->External
+--- a/src/Mod/Sketcher/Gui/Command.h
++++ b/src/Mod/Sketcher/Gui/Command.h
+@@ -65,11 +65,11 @@
+     ParameterGrp::handle getParameterPath();
+ 
+ private:
+-    QCheckBox* gridShow;
+-    QCheckBox* gridAutoSpacing;
+-    QCheckBox* snapToGrid;
+-    QLabel* sizeLabel;
+-    Gui::QuantitySpinBox* gridSizeBox;
++    QCheckBox* gridShow {nullptr};
++    QCheckBox* gridAutoSpacing {nullptr};
++    QCheckBox* snapToGrid {nullptr};
++    QLabel* sizeLabel {nullptr};
++    Gui::QuantitySpinBox* gridSizeBox {nullptr};
+ };
+ 
+ 
+@@ -90,9 +90,9 @@
+     ParameterGrp::handle getParameterPath();
+ 
+ private:
+-    QCheckBox* snapToObjects;
+-    QLabel* angleLabel;
+-    Gui::QuantitySpinBox* snapAngle;
++    QCheckBox* snapToObjects {nullptr};
++    QLabel* angleLabel {nullptr};
++    Gui::QuantitySpinBox* snapAngle {nullptr};
+ };
+ 
+ 
+@@ -113,7 +113,7 @@
+     ParameterGrp::handle getParameterPath();
+ 
+ private:
+-    QListWidget* list;
++    QListWidget* list {nullptr};
+ };
+ 
+ }  // namespace SketcherGui
+--- a/src/Mod/Spreadsheet/App/SheetPyImp.cpp
++++ b/src/Mod/Spreadsheet/App/SheetPyImp.cpp
+@@ -360,11 +360,13 @@
+             // check on the key:
+             if (PyUnicode_Check(item)) {
+                 style.insert(PyUnicode_AsUTF8(item));
++                Py_DECREF(item);
+             }
+             else {
+                 std::string error = std::string("type of the set need to be a string, not ")
+                     + item->ob_type->tp_name;
+                 PyErr_SetString(PyExc_TypeError, error.c_str());
++                Py_DECREF(item);
+                 Py_DECREF(copy);
+                 return nullptr;
+             }
+@@ -407,12 +409,11 @@
+                 cell->getStyle(oldStyle);
+             }
+ 
+-            for (const auto& it : oldStyle) {
+-                style.insert(it);
+-            }
++            // merge per cell, so one cell's styles do not leak into the next
++            oldStyle.insert(style.begin(), style.end());
+ 
+             // Set new style
+-            getSheetPtr()->setStyle(*rangeIter, style);
++            getSheetPtr()->setStyle(*rangeIter, oldStyle);
+         } while (rangeIter.next());
+     }
+     else if (strcmp(options, "remove") == 0) {
+--- a/src/Mod/TechDraw/App/DrawPage.cpp
++++ b/src/Mod/TechDraw/App/DrawPage.cpp
+@@ -424,12 +424,18 @@
+     std::string pageName = getNameInDocument();
+ 
+     try {
+-        for (auto& v : Views.getValues()) {
++        // take the names first: removing one view can remove others and change Views
++        std::vector<std::string> viewNames;
++        for (auto* v : Views.getValues()) {
++            if (v && v->isAttachedToDocument()) {
++                viewNames.emplace_back(v->getNameInDocument());
++            }
++        }
++        for (const auto& viewName : viewNames) {
+             //NOTE: the order of objects in Page.Views does not reflect the object hierarchy
+             //      this means that a ProjGroup could be deleted before its child ProjGroupItems.
+             //      this causes problems when removing objects from document
+-            if (v->isAttachedToDocument()) {
+-                std::string viewName = v->getNameInDocument();
++            if (doc->getObject(viewName.c_str())) {
+                 Base::Interpreter().runStringArg("App.getDocument(\"%s\").removeObject(\"%s\")",
+                                                  docName.c_str(), viewName.c_str());
+             }
+--- a/src/Mod/TechDraw/App/DrawPagePyImp.cpp
++++ b/src/Mod/TechDraw/App/DrawPagePyImp.cpp
+@@ -87,23 +87,8 @@
+ 
+     Py::List ret;
+     for (auto v: allViews) {
+-        auto dvp = freecad_cast<DrawViewPart*>(v);
+-        if (dvp && DrawView::isProjGroupItem(dvp)) {
+-            TechDraw::DrawProjGroupItem* dpgi = static_cast<TechDraw::DrawProjGroupItem*>(v);
+-            ret.append(Py::asObject(new TechDraw::DrawProjGroupItemPy(dpgi)));
+-        }
+-        else if (v->isDerivedFrom<TechDraw::DrawViewPart>()) {
+-            TechDraw::DrawViewPart* dvp = static_cast<TechDraw::DrawViewPart*>(v);
+-            ret.append(Py::asObject(new TechDraw::DrawViewPartPy(dvp)));
+-        }
+-        else if (v->isDerivedFrom<TechDraw::DrawViewAnnotation>()) {
+-            TechDraw::DrawViewAnnotation* dva = static_cast<TechDraw::DrawViewAnnotation*>(v);
+-            ret.append(Py::asObject(new TechDraw::DrawViewAnnotationPy(dva)));
+-        }
+-        else {
+-            TechDraw::DrawView* dv = static_cast<TechDraw::DrawView*>(v);
+-            ret.append(Py::asObject(new TechDraw::DrawViewPy(dv)));
+-        }
++        // the object's own wrapper keeps the real subclass and identity
++        ret.append(Py::asObject(v->getPyObject()));
+     }
+ 
+     return Py::new_reference_to(ret);
+@@ -120,23 +105,8 @@
+ 
+     Py::List ret;
+     for (auto v: allViews) {
+-        auto dvp = freecad_cast<DrawViewPart*>(v);
+-        if (dvp && DrawView::isProjGroupItem(dvp)) {
+-            TechDraw::DrawProjGroupItem* dpgi = static_cast<TechDraw::DrawProjGroupItem*>(v);
+-            ret.append(Py::asObject(new TechDraw::DrawProjGroupItemPy(dpgi)));
+-        }
+-        else if (v->isDerivedFrom<TechDraw::DrawViewPart>()) {
+-            TechDraw::DrawViewPart* dvp = static_cast<TechDraw::DrawViewPart*>(v);
+-            ret.append(Py::asObject(new TechDraw::DrawViewPartPy(dvp)));
+-        }
+-        else if (v->isDerivedFrom<TechDraw::DrawViewAnnotation>()) {
+-            TechDraw::DrawViewAnnotation* dva = static_cast<TechDraw::DrawViewAnnotation*>(v);
+-            ret.append(Py::asObject(new TechDraw::DrawViewAnnotationPy(dva)));
+-        }
+-        else {
+-            TechDraw::DrawView* dv = static_cast<TechDraw::DrawView*>(v);
+-            ret.append(Py::asObject(new TechDraw::DrawViewPy(dv)));
+-        }
++        // the object's own wrapper keeps the real subclass and identity
++        ret.append(Py::asObject(v->getPyObject()));
+     }
+ 
+     return Py::new_reference_to(ret);
+--- a/src/Mod/TechDraw/App/DrawView.cpp
++++ b/src/Mod/TechDraw/App/DrawView.cpp
+@@ -721,6 +721,12 @@
+     if (Preferences::reportProgress()) {
+         signalProgressMessage(this, featureName, text);
+     }
++}
++
++void DrawView::showProgressMessage(const char* featureName, std::string text)
++{
++    // the name is null while the view is being removed from its document
++    showProgressMessage(std::string(featureName ? featureName : ""), text);
+ }
+ 
+ //! get a translated label string from the context (ex TaskActiveView), the base name (ex ActiveView) and
+--- a/src/Mod/TechDraw/App/DrawView.h
++++ b/src/Mod/TechDraw/App/DrawView.h
+@@ -105,6 +105,7 @@
+     boost::signals2::signal<void (const DrawView*, std::string, std::string)> signalProgressMessage;
+     void requestPaint(void);
+     void showProgressMessage(std::string featureName, std::string text);
++    void showProgressMessage(const char* featureName, std::string text);
+ 
+     virtual double getScale(void) const;
+     virtual int getScaleType() const { return ScaleType.getValue(); };
+--- a/src/Mod/TechDraw/App/PropertyCenterLineList.cpp
++++ b/src/Mod/TechDraw/App/PropertyCenterLineList.cpp
+@@ -153,6 +153,11 @@
+         reader.readElement("CenterLine");
+         const char* TypeName = reader.getAttribute<const char*>("type");
+         CenterLine *newG = static_cast<CenterLine *>(Base::Type::fromName(TypeName).createInstance());
++        if (!newG) {
++            // unknown type name in the file: skip this entry
++            reader.readEndElement("CenterLine");
++            continue;
++        }
+         newG->Restore(reader);
+ 
+         if(reader.testStatus(Base::XMLReader::ReaderStatus::PartialRestoreInObject)) {
+--- a/src/Mod/TechDraw/App/PropertyCosmeticEdgeList.cpp
++++ b/src/Mod/TechDraw/App/PropertyCosmeticEdgeList.cpp
+@@ -157,6 +157,11 @@
+         reader.readElement("CosmeticEdge");
+         const char* TypeName = reader.getAttribute<const char*>("type");
+         CosmeticEdge *newG = static_cast<CosmeticEdge *>(Base::Type::fromName(TypeName).createInstance());
++        if (!newG) {
++            // unknown type name in the file: skip this entry
++            reader.readEndElement("CosmeticEdge");
++            continue;
++        }
+         newG->Restore(reader);
+ 
+         if(reader.testStatus(Base::XMLReader::ReaderStatus::PartialRestoreInObject)) {
+--- a/src/Mod/TechDraw/Gui/CommandDecorate.cpp
++++ b/src/Mod/TechDraw/Gui/CommandDecorate.cpp
+@@ -172,7 +172,7 @@
+             QMessageBox::StandardButton rc =
+                     QMessageBox::question(Gui::getMainWindow(), QObject::tr("Replace hatch?"),
+                             QObject::tr("Some faces in the selection are already hatched. Replace?"));
+-            if (rc == QMessageBox::StandardButton::NoButton) {
++            if (rc != QMessageBox::StandardButton::Yes) {
+                 return;
+             }
+ 
+--- a/src/Mod/TechDraw/Gui/MDIViewPage.cpp
++++ b/src/Mod/TechDraw/Gui/MDIViewPage.cpp
+@@ -496,6 +496,9 @@
+     std::string docLabel{doc->Label.getValue()};
+     std::string pageLabel{getPage()->Label.getValue()};
+     auto pageTemplate = dynamic_cast<TechDraw::DrawTemplate*>(getPage()->Template.getValue());
++    if (!pageTemplate) {
++        return QString::fromStdString(docLabel + separator + pageLabel);
++    }
+     auto textMap = pageTemplate->EditableTexts.getValues();
+     auto drawingNumber = textMap["drawing_number"];
+     auto revision = textMap["revision_index"];
+--- a/src/Mod/TechDraw/Gui/TaskCustomizeFormat.cpp
++++ b/src/Mod/TechDraw/Gui/TaskCustomizeFormat.cpp
+@@ -21,6 +21,7 @@
+  ***************************************************************************/
+ 
+ # include <cmath>
++# include <cstring>
+ 
+ 
+ #include <App/DocumentObject.h>
+@@ -162,16 +163,43 @@
+     {
+         QString pbText = pressedButton->text();
+         ui->leFormat->insert(pbText);
++    }
++}
++
++namespace
++{
++// true if the text has at most one printf conversion and it takes a double
++bool isSafeDoubleFormat(const QByteArray& fmt)
++{
++    int specs = 0;
++    for (int i = 0; i < fmt.size(); ++i) {
++        if (fmt[i] != '%') {
++            continue;
++        }
++        ++i;
++        if (i < fmt.size() && fmt[i] == '%') {
++            continue;
++        }
++        while (i < fmt.size() && fmt[i] != '\0' && std::strchr("-+ #0123456789.", fmt[i])) {
++            ++i;
++        }
++        if (i >= fmt.size() || fmt[i] == '\0' || !std::strchr("eEfFgGaA", fmt[i])) {
++            return false;
++        }
++        ++specs;
+     }
++    return specs <= 1;
+ }
++}  // namespace
+ 
+ void TaskCustomizeFormat::onFormatChanged()
+ {
+     // Slot: the LineEdit field has been changed
+     QString formatPreview = ui->leFormat->text();
+-    if (isDimension)
++    const QByteArray formatUtf8 = formatPreview.toUtf8();
++    if (isDimension && isSafeDoubleFormat(formatUtf8))
+     {
+-        formatPreview = QString::asprintf(formatPreview.toUtf8(), dimRawValue);
++        formatPreview = QString::asprintf(formatUtf8.constData(), dimRawValue);
+     }
+     ui->lbShowPreview->setText(formatPreview);
+ }
+--- a/src/Mod/TechDraw/Gui/TaskHatch.cpp
++++ b/src/Mod/TechDraw/Gui/TaskHatch.cpp
+@@ -130,7 +130,7 @@
+ void TaskHatch::restoreHatchState()
+ {
+ //    Base::Console().message("TH::restoreHatchState()\n");
+-    if (m_hatch) {
++    if (m_hatch && m_vp) {
+         m_hatch->HatchPattern.setValue(m_saveFile);
+         m_vp->HatchScale.setValue(m_saveScale);
+         m_vp->HatchColor.setValue(m_saveColor);
+@@ -225,6 +225,8 @@
+         m_vp->HatchRotation.setValue(ui->dsbRotation->value());
+         Base::Vector3d offset(ui->dsbOffsetX->value(), ui->dsbOffsetY->value(), 0.0);
+         m_vp->HatchOffset.setValue(offset);
++        // so that cancel restores real values, not uninitialised ones
++        saveHatchState();
+     } else {
+         Base::Console().error("TaskHatch - hatch has no ViewProvider\n");
+     }

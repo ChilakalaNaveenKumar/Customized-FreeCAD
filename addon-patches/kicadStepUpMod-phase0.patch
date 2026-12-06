@@ -1,0 +1,13 @@
+diff --git a/fcad_parser/sexp_parser/sexp_parser.py b/fcad_parser/sexp_parser/sexp_parser.py
+index 79452e2..048f5a4 100644
+--- a/fcad_parser/sexp_parser/sexp_parser.py
++++ b/fcad_parser/sexp_parser/sexp_parser.py
+@@ -767,7 +767,7 @@ def parseSexp(sexp, quote_no_parse=None):
+     lines = []
+     count = 0
+     if isinstance(sexp,string_types):
+-        sexp = sexp.splitlines(False)
++        sexp = sexp.splitlines(True)  # keep line ends so tokens stay separated
+     sexpb=[] # maui
+     for l in iter(sexp):
+         count += len(l)

@@ -1,0 +1,57 @@
+diff --git a/freecad/frameforge/extruded_cutout.py b/freecad/frameforge/extruded_cutout.py
+index a1b07a5..ce11158 100644
+--- a/freecad/frameforge/extruded_cutout.py
++++ b/freecad/frameforge/extruded_cutout.py
+@@ -197,10 +197,10 @@ class ExtrudedCutout:
+         obj.Length = length_along_normal(trim_prof if trim_prof else prof)
+ 
+         cut_angles = get_readable_cutting_angles(
+-            getattr(prof, "BevelACutY", "N/A"),
+-            getattr(prof, "BevelACutX", "N/A"),
+-            getattr(prof, "BevelBCutY", "N/A"),
+-            getattr(prof, "BevelBCutX", "N/A"),
++            getattr(prof, "BevelACutY", getattr(prof, "BevelStartCut", 0.0)),
++            getattr(prof, "BevelACutX", 0.0),
++            getattr(prof, "BevelBCutY", getattr(prof, "BevelEndCut", 0.0)),
++            getattr(prof, "BevelBCutX", 0.0),
+             *angles,
+         )
+ 
+diff --git a/freecad/frameforge/profile.py b/freecad/frameforge/profile.py
+index fdcd47e..7096d4d 100644
+--- a/freecad/frameforge/profile.py
++++ b/freecad/frameforge/profile.py
+@@ -1107,10 +1107,10 @@ class Profile:
+ 
+         obj.Length = length_along_normal(obj)
+         cut_angles = get_readable_cutting_angles(
+-            getattr(obj, "BevelACutY", "N/A"),
+-            getattr(obj, "BevelACutX", "N/A"),
+-            getattr(obj, "BevelBCutY", "N/A"),
+-            getattr(obj, "BevelBCutX", "N/A"),
++            getattr(obj, "BevelACutY", getattr(obj, "BevelStartCut", 0.0)),
++            getattr(obj, "BevelACutX", 0.0),
++            getattr(obj, "BevelBCutY", getattr(obj, "BevelEndCut", 0.0)),
++            getattr(obj, "BevelBCutX", 0.0),
+         )
+ 
+         obj.CuttingAngleA = cut_angles[0]
+diff --git a/freecad/frameforge/trimmed_profile.py b/freecad/frameforge/trimmed_profile.py
+index 0c28262..7ad721f 100644
+--- a/freecad/frameforge/trimmed_profile.py
++++ b/freecad/frameforge/trimmed_profile.py
+@@ -221,10 +221,10 @@ class TrimmedProfile:
+         obj.Length = length_along_normal(obj)
+ 
+         cut_angles = get_readable_cutting_angles(
+-            getattr(prof, "BevelACutY", "N/A"),
+-            getattr(prof, "BevelACutX", "N/A"),
+-            getattr(prof, "BevelBCutY", "N/A"),
+-            getattr(prof, "BevelBCutX", "N/A"),
++            getattr(prof, "BevelACutY", getattr(prof, "BevelStartCut", 0.0)),
++            getattr(prof, "BevelACutX", 0.0),
++            getattr(prof, "BevelBCutY", getattr(prof, "BevelEndCut", 0.0)),
++            getattr(prof, "BevelBCutX", 0.0),
+             *angles,
+         )
+ 

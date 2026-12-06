@@ -1,0 +1,1091 @@
+diff --git a/OpenSCAD2Dgeom.py b/PCBOpenSCAD2Dgeom.py
+similarity index 100%
+rename from OpenSCAD2Dgeom.py
+rename to PCBOpenSCAD2Dgeom.py
+diff --git a/PCBboard.py b/PCBboard.py
+index d52c6a0..5c00282 100644
+--- a/PCBboard.py
++++ b/PCBboard.py
+@@ -27,7 +27,7 @@
+ 
+ import FreeCAD
+ import Part
+-import OpenSCAD2Dgeom
++import PCBOpenSCAD2Dgeom as OpenSCAD2Dgeom
+ from math import degrees, atan2
+ #
+ from PCBfunctions import sketcherGetGeometry
+diff --git a/PCBdataBase.py b/PCBdataBase.py
+index 5de1756..bc3d395 100644
+--- a/PCBdataBase.py
++++ b/PCBdataBase.py
+@@ -25,6 +25,8 @@
+ #*                                                                          *
+ #****************************************************************************
+ import os.path
++import sys
++import ast
+ import shutil
+ import copy
+ try:
+@@ -33,6 +35,11 @@ except:
+     import ConfigParser as configparser
+ import FreeCAD
+ from PySide import QtGui
++try:
++    import sqlalchemy
++except ImportError:
++    # bundled copy goes last on sys.path so it never shadows another one
++    sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "_vendor"))
+ from sqlalchemy.ext.declarative import declarative_base
+ from sqlalchemy import Column, Integer, String, Boolean, Float
+ from sqlalchemy import create_engine
+@@ -342,9 +349,9 @@ class dataBase:
+                 result["datasheet"] = self.clearString(data["datasheet"])
+                 result["description"] = self.clearString(data["description"])
+                 result["path3DModels"] = self.clearString(data["path"])
+-                result["isSocket"] = eval(self.clearString(data["socket"]))[0]
+-                result["isSocketHeight"] = float(eval(self.clearString(data["socket"]))[1])
+-                result["socketIDSocket"] = eval(self.clearString(data["add_socket"]))[0]
++                result["isSocket"] = ast.literal_eval(self.clearString(data["socket"]))[0]
++                result["isSocketHeight"] = float(ast.literal_eval(self.clearString(data["socket"]))[1])
++                result["socketIDSocket"] = ast.literal_eval(self.clearString(data["add_socket"]))[0]
+                 #
+                 categoryID = int(data["category"])
+                 if categoryID in categoriesList.keys():
+@@ -366,7 +373,7 @@ class dataBase:
+                     result["socketID"] = 0
+                 # packages
+                 result["software"] = []
+-                for p in eval(data["soft"]):
++                for p in ast.literal_eval(data["soft"]):
+                     packageData = {}
+                     packageData['name'] = self.clearString(p[0])
+                     packageData['software'] = self.clearString(p[1])
+@@ -830,13 +837,13 @@ class dataBase:
+             color = self.clearString(str(data['color']))
+             align = self.clearString(data['align'])
+             active = bool(data['active'])
+-            display = bool(eval(data['display']))
++            display = bool(ast.literal_eval(data['display']))
+             x = float(data['x'])
+             y = float(data['y'])
+             z = float(data['z'])
+             rz = float(data['rz'])
+             size = float(data['size'])
+-            spin = bool(eval(data['spin']))
++            spin = bool(ast.literal_eval(data['spin']))
+             #
+             param = modelsParam(modelID, name, color, align, active, display, x, y, z, rz, size, spin)
+             self.session.add(param)
+@@ -853,7 +860,7 @@ class dataBase:
+             #
+             self.session.query(modelsParam).filter(modelsParam.id == paramID).update({
+                     "active": bool(data['active']),
+-                    "display": bool(eval(data['display'])),
++                    "display": bool(ast.literal_eval(data['display'])),
+                     "x": float(data["x"]),
+                     "y": float(data["y"]),
+                     "z": float(data["z"]),
+@@ -861,7 +868,7 @@ class dataBase:
+                     "size": float(data["size"]),
+                     "color": self.clearString(str(data['color'])),
+                     "align": self.clearString(data['align']),
+-                    "spin": bool(eval(data['spin'])),
++                    "spin": bool(ast.literal_eval(data['spin'])),
+             })
+             #
+             self.session.commit()
+diff --git a/PCBfunctions.py b/PCBfunctions.py
+index c7de746..48c3324 100644
+--- a/PCBfunctions.py
++++ b/PCBfunctions.py
+@@ -27,6 +27,7 @@
+ 
+ import FreeCAD
+ import random
++import ast
+ try:
+     import builtins
+ except:
+@@ -832,7 +833,7 @@ class importScriptCopy(QtGui.QDialog):
+                 self.archiveFile = zipfile.ZipFile(fileName)
+                 self.archiveFile.extractall(self.tmpDir)
+ 
+-                self.importSettings = eval(self.archiveFile.read('dataFreeCAD_pcb'))
++                self.importSettings = ast.literal_eval(self.archiveFile.read('dataFreeCAD_pcb').decode('utf-8'))
+                 #
+                 return True
+             else:
+diff --git a/PCBobjects.py b/PCBobjects.py
+index 0ec4506..bf7d15e 100644
+--- a/PCBobjects.py
++++ b/PCBobjects.py
+@@ -31,7 +31,7 @@ import Draft
+ from pivy.coin import *
+ from math import sqrt, atan2, degrees, sin, cos, radians, pi, hypot
+ try:
+-    import OpenSCAD2Dgeom
++    import PCBOpenSCAD2Dgeom as OpenSCAD2Dgeom
+ except:
+     pass
+ from PySide import QtGui
+diff --git a/PCBpartManaging.py b/PCBpartManaging.py
+index 3c38077..301a934 100644
+--- a/PCBpartManaging.py
++++ b/PCBpartManaging.py
+@@ -30,6 +30,7 @@ import FreeCADGui
+ import Part
+ import os
+ import re
++import ast
+ try:
+     import builtins
+ except:
+@@ -141,12 +142,12 @@ class partsManaging(mathFunctions):
+                     step_model.Shape = newShape
+                     
+                     if colorizeElements:
+-                        step_model.ViewObject.DiffuseColor = eval(colFileData[1].strip())
++                        step_model.ViewObject.DiffuseColor = ast.literal_eval(colFileData[1].strip())
+                     else:
+                         step_model.ViewObject.DiffuseColor = standardColor
+                     
+                     self.objColors[filePath]['shape'] = newShape
+-                    self.objColors[filePath]['col'] = eval(colFileData[1].strip())
++                    self.objColors[filePath]['col'] = ast.literal_eval(colFileData[1].strip())
+                     
+                     if len(colFileData[2:]) > 20:
+                         return step_model
+@@ -588,7 +589,7 @@ class partsManaging(mathFunctions):
+                         annotation.X = x
+                         annotation.Y = y
+                         annotation.Z = paramData[0].z + step_model.Socket.Value + pcb[1]
+-                        annotation.Color = eval(paramData[0].color)
++                        annotation.Color = ast.literal_eval(paramData[0].color)
+                         annotation.Visibility = paramData[0].display
+                         annotation.Size = paramData[0].size
+                         annotation.Align = paramData[0].align
+@@ -649,7 +650,7 @@ class partsManaging(mathFunctions):
+                         annotation.X = x
+                         annotation.Y = y
+                         annotation.Z = paramData[0].z + step_model.Socket.Value + pcb[1]
+-                        annotation.Color = eval(paramData[0].color)
++                        annotation.Color = ast.literal_eval(paramData[0].color)
+                         annotation.Visibility = paramData[0].display
+                         annotation.Size = paramData[0].size
+                         annotation.Align = paramData[0].align
+@@ -817,8 +818,8 @@ class partsManaging(mathFunctions):
+                 if len(header) >= 2 and header[0] == "2" and str(os.path.getmtime(filePath)) == header[1]:  # col file version
+                 #if str(os.path.getmtime(filePath)) == colFileData[0].strip():
+                     try:
+-                        step_model.ViewObject.DiffuseColor = eval(colFileData[1].strip())
+-                        self.objColors[filePath] = eval(colFileData[1].strip())
++                        step_model.ViewObject.DiffuseColor = ast.literal_eval(colFileData[1].strip())
++                        self.objColors[filePath] = ast.literal_eval(colFileData[1].strip())
+                         return step_model
+                     except:
+                         pass
+@@ -889,8 +890,8 @@ class partsManaging(mathFunctions):
+                 if len(header) >= 2 and header[0] == "2" and str(os.path.getmtime(filePath)) == header[1]:  # col file version
+                 #if str(os.path.getmtime(filePath)) == colFileData[0].strip():
+                     try:
+-                        step_model.ViewObject.DiffuseColor = eval(colFileData[1].strip())
+-                        self.objColors[filePath] = eval(colFileData[1].strip())
++                        step_model.ViewObject.DiffuseColor = ast.literal_eval(colFileData[1].strip())
++                        self.objColors[filePath] = ast.literal_eval(colFileData[1].strip())
+                         return step_model
+                     except:
+                         pass
+diff --git a/sqlalchemy/__init__.py b/_vendor/sqlalchemy/__init__.py
+similarity index 100%
+rename from sqlalchemy/__init__.py
+rename to _vendor/sqlalchemy/__init__.py
+diff --git a/sqlalchemy/cextension/processors.c b/_vendor/sqlalchemy/cextension/processors.c
+similarity index 100%
+rename from sqlalchemy/cextension/processors.c
+rename to _vendor/sqlalchemy/cextension/processors.c
+diff --git a/sqlalchemy/cextension/resultproxy.c b/_vendor/sqlalchemy/cextension/resultproxy.c
+similarity index 100%
+rename from sqlalchemy/cextension/resultproxy.c
+rename to _vendor/sqlalchemy/cextension/resultproxy.c
+diff --git a/sqlalchemy/cextension/utils.c b/_vendor/sqlalchemy/cextension/utils.c
+similarity index 100%
+rename from sqlalchemy/cextension/utils.c
+rename to _vendor/sqlalchemy/cextension/utils.c
+diff --git a/sqlalchemy/connectors/__init__.py b/_vendor/sqlalchemy/connectors/__init__.py
+similarity index 100%
+rename from sqlalchemy/connectors/__init__.py
+rename to _vendor/sqlalchemy/connectors/__init__.py
+diff --git a/sqlalchemy/connectors/mxodbc.py b/_vendor/sqlalchemy/connectors/mxodbc.py
+similarity index 100%
+rename from sqlalchemy/connectors/mxodbc.py
+rename to _vendor/sqlalchemy/connectors/mxodbc.py
+diff --git a/sqlalchemy/connectors/pyodbc.py b/_vendor/sqlalchemy/connectors/pyodbc.py
+similarity index 100%
+rename from sqlalchemy/connectors/pyodbc.py
+rename to _vendor/sqlalchemy/connectors/pyodbc.py
+diff --git a/sqlalchemy/connectors/zxJDBC.py b/_vendor/sqlalchemy/connectors/zxJDBC.py
+similarity index 100%
+rename from sqlalchemy/connectors/zxJDBC.py
+rename to _vendor/sqlalchemy/connectors/zxJDBC.py
+diff --git a/sqlalchemy/databases/__init__.py b/_vendor/sqlalchemy/databases/__init__.py
+similarity index 100%
+rename from sqlalchemy/databases/__init__.py
+rename to _vendor/sqlalchemy/databases/__init__.py
+diff --git a/sqlalchemy/dialects/__init__.py b/_vendor/sqlalchemy/dialects/__init__.py
+similarity index 100%
+rename from sqlalchemy/dialects/__init__.py
+rename to _vendor/sqlalchemy/dialects/__init__.py
+diff --git a/sqlalchemy/dialects/firebird/__init__.py b/_vendor/sqlalchemy/dialects/firebird/__init__.py
+similarity index 100%
+rename from sqlalchemy/dialects/firebird/__init__.py
+rename to _vendor/sqlalchemy/dialects/firebird/__init__.py
+diff --git a/sqlalchemy/dialects/firebird/base.py b/_vendor/sqlalchemy/dialects/firebird/base.py
+similarity index 100%
+rename from sqlalchemy/dialects/firebird/base.py
+rename to _vendor/sqlalchemy/dialects/firebird/base.py
+diff --git a/sqlalchemy/dialects/firebird/fdb.py b/_vendor/sqlalchemy/dialects/firebird/fdb.py
+similarity index 100%
+rename from sqlalchemy/dialects/firebird/fdb.py
+rename to _vendor/sqlalchemy/dialects/firebird/fdb.py
+diff --git a/sqlalchemy/dialects/firebird/kinterbasdb.py b/_vendor/sqlalchemy/dialects/firebird/kinterbasdb.py
+similarity index 100%
+rename from sqlalchemy/dialects/firebird/kinterbasdb.py
+rename to _vendor/sqlalchemy/dialects/firebird/kinterbasdb.py
+diff --git a/sqlalchemy/dialects/mssql/__init__.py b/_vendor/sqlalchemy/dialects/mssql/__init__.py
+similarity index 100%
+rename from sqlalchemy/dialects/mssql/__init__.py
+rename to _vendor/sqlalchemy/dialects/mssql/__init__.py
+diff --git a/sqlalchemy/dialects/mssql/adodbapi.py b/_vendor/sqlalchemy/dialects/mssql/adodbapi.py
+similarity index 100%
+rename from sqlalchemy/dialects/mssql/adodbapi.py
+rename to _vendor/sqlalchemy/dialects/mssql/adodbapi.py
+diff --git a/sqlalchemy/dialects/mssql/base.py b/_vendor/sqlalchemy/dialects/mssql/base.py
+similarity index 100%
+rename from sqlalchemy/dialects/mssql/base.py
+rename to _vendor/sqlalchemy/dialects/mssql/base.py
+diff --git a/sqlalchemy/dialects/mssql/information_schema.py b/_vendor/sqlalchemy/dialects/mssql/information_schema.py
+similarity index 100%
+rename from sqlalchemy/dialects/mssql/information_schema.py
+rename to _vendor/sqlalchemy/dialects/mssql/information_schema.py
+diff --git a/sqlalchemy/dialects/mssql/mxodbc.py b/_vendor/sqlalchemy/dialects/mssql/mxodbc.py
+similarity index 100%
+rename from sqlalchemy/dialects/mssql/mxodbc.py
+rename to _vendor/sqlalchemy/dialects/mssql/mxodbc.py
+diff --git a/sqlalchemy/dialects/mssql/provision.py b/_vendor/sqlalchemy/dialects/mssql/provision.py
+similarity index 100%
+rename from sqlalchemy/dialects/mssql/provision.py
+rename to _vendor/sqlalchemy/dialects/mssql/provision.py
+diff --git a/sqlalchemy/dialects/mssql/pymssql.py b/_vendor/sqlalchemy/dialects/mssql/pymssql.py
+similarity index 100%
+rename from sqlalchemy/dialects/mssql/pymssql.py
+rename to _vendor/sqlalchemy/dialects/mssql/pymssql.py
+diff --git a/sqlalchemy/dialects/mssql/pyodbc.py b/_vendor/sqlalchemy/dialects/mssql/pyodbc.py
+similarity index 100%
+rename from sqlalchemy/dialects/mssql/pyodbc.py
+rename to _vendor/sqlalchemy/dialects/mssql/pyodbc.py
+diff --git a/sqlalchemy/dialects/mssql/zxjdbc.py b/_vendor/sqlalchemy/dialects/mssql/zxjdbc.py
+similarity index 100%
+rename from sqlalchemy/dialects/mssql/zxjdbc.py
+rename to _vendor/sqlalchemy/dialects/mssql/zxjdbc.py
+diff --git a/sqlalchemy/dialects/mysql/__init__.py b/_vendor/sqlalchemy/dialects/mysql/__init__.py
+similarity index 100%
+rename from sqlalchemy/dialects/mysql/__init__.py
+rename to _vendor/sqlalchemy/dialects/mysql/__init__.py
+diff --git a/sqlalchemy/dialects/mysql/base.py b/_vendor/sqlalchemy/dialects/mysql/base.py
+similarity index 100%
+rename from sqlalchemy/dialects/mysql/base.py
+rename to _vendor/sqlalchemy/dialects/mysql/base.py
+diff --git a/sqlalchemy/dialects/mysql/cymysql.py b/_vendor/sqlalchemy/dialects/mysql/cymysql.py
+similarity index 100%
+rename from sqlalchemy/dialects/mysql/cymysql.py
+rename to _vendor/sqlalchemy/dialects/mysql/cymysql.py
+diff --git a/sqlalchemy/dialects/mysql/dml.py b/_vendor/sqlalchemy/dialects/mysql/dml.py
+similarity index 100%
+rename from sqlalchemy/dialects/mysql/dml.py
+rename to _vendor/sqlalchemy/dialects/mysql/dml.py
+diff --git a/sqlalchemy/dialects/mysql/enumerated.py b/_vendor/sqlalchemy/dialects/mysql/enumerated.py
+similarity index 100%
+rename from sqlalchemy/dialects/mysql/enumerated.py
+rename to _vendor/sqlalchemy/dialects/mysql/enumerated.py
+diff --git a/sqlalchemy/dialects/mysql/gaerdbms.py b/_vendor/sqlalchemy/dialects/mysql/gaerdbms.py
+similarity index 100%
+rename from sqlalchemy/dialects/mysql/gaerdbms.py
+rename to _vendor/sqlalchemy/dialects/mysql/gaerdbms.py
+diff --git a/sqlalchemy/dialects/mysql/json.py b/_vendor/sqlalchemy/dialects/mysql/json.py
+similarity index 100%
+rename from sqlalchemy/dialects/mysql/json.py
+rename to _vendor/sqlalchemy/dialects/mysql/json.py
+diff --git a/sqlalchemy/dialects/mysql/mysqlconnector.py b/_vendor/sqlalchemy/dialects/mysql/mysqlconnector.py
+similarity index 100%
+rename from sqlalchemy/dialects/mysql/mysqlconnector.py
+rename to _vendor/sqlalchemy/dialects/mysql/mysqlconnector.py
+diff --git a/sqlalchemy/dialects/mysql/mysqldb.py b/_vendor/sqlalchemy/dialects/mysql/mysqldb.py
+similarity index 100%
+rename from sqlalchemy/dialects/mysql/mysqldb.py
+rename to _vendor/sqlalchemy/dialects/mysql/mysqldb.py
+diff --git a/sqlalchemy/dialects/mysql/oursql.py b/_vendor/sqlalchemy/dialects/mysql/oursql.py
+similarity index 100%
+rename from sqlalchemy/dialects/mysql/oursql.py
+rename to _vendor/sqlalchemy/dialects/mysql/oursql.py
+diff --git a/sqlalchemy/dialects/mysql/provision.py b/_vendor/sqlalchemy/dialects/mysql/provision.py
+similarity index 100%
+rename from sqlalchemy/dialects/mysql/provision.py
+rename to _vendor/sqlalchemy/dialects/mysql/provision.py
+diff --git a/sqlalchemy/dialects/mysql/pymysql.py b/_vendor/sqlalchemy/dialects/mysql/pymysql.py
+similarity index 100%
+rename from sqlalchemy/dialects/mysql/pymysql.py
+rename to _vendor/sqlalchemy/dialects/mysql/pymysql.py
+diff --git a/sqlalchemy/dialects/mysql/pyodbc.py b/_vendor/sqlalchemy/dialects/mysql/pyodbc.py
+similarity index 100%
+rename from sqlalchemy/dialects/mysql/pyodbc.py
+rename to _vendor/sqlalchemy/dialects/mysql/pyodbc.py
+diff --git a/sqlalchemy/dialects/mysql/reflection.py b/_vendor/sqlalchemy/dialects/mysql/reflection.py
+similarity index 100%
+rename from sqlalchemy/dialects/mysql/reflection.py
+rename to _vendor/sqlalchemy/dialects/mysql/reflection.py
+diff --git a/sqlalchemy/dialects/mysql/types.py b/_vendor/sqlalchemy/dialects/mysql/types.py
+similarity index 100%
+rename from sqlalchemy/dialects/mysql/types.py
+rename to _vendor/sqlalchemy/dialects/mysql/types.py
+diff --git a/sqlalchemy/dialects/mysql/zxjdbc.py b/_vendor/sqlalchemy/dialects/mysql/zxjdbc.py
+similarity index 100%
+rename from sqlalchemy/dialects/mysql/zxjdbc.py
+rename to _vendor/sqlalchemy/dialects/mysql/zxjdbc.py
+diff --git a/sqlalchemy/dialects/oracle/__init__.py b/_vendor/sqlalchemy/dialects/oracle/__init__.py
+similarity index 100%
+rename from sqlalchemy/dialects/oracle/__init__.py
+rename to _vendor/sqlalchemy/dialects/oracle/__init__.py
+diff --git a/sqlalchemy/dialects/oracle/base.py b/_vendor/sqlalchemy/dialects/oracle/base.py
+similarity index 100%
+rename from sqlalchemy/dialects/oracle/base.py
+rename to _vendor/sqlalchemy/dialects/oracle/base.py
+diff --git a/sqlalchemy/dialects/oracle/cx_oracle.py b/_vendor/sqlalchemy/dialects/oracle/cx_oracle.py
+similarity index 100%
+rename from sqlalchemy/dialects/oracle/cx_oracle.py
+rename to _vendor/sqlalchemy/dialects/oracle/cx_oracle.py
+diff --git a/sqlalchemy/dialects/oracle/provision.py b/_vendor/sqlalchemy/dialects/oracle/provision.py
+similarity index 100%
+rename from sqlalchemy/dialects/oracle/provision.py
+rename to _vendor/sqlalchemy/dialects/oracle/provision.py
+diff --git a/sqlalchemy/dialects/oracle/zxjdbc.py b/_vendor/sqlalchemy/dialects/oracle/zxjdbc.py
+similarity index 100%
+rename from sqlalchemy/dialects/oracle/zxjdbc.py
+rename to _vendor/sqlalchemy/dialects/oracle/zxjdbc.py
+diff --git a/sqlalchemy/dialects/postgresql/__init__.py b/_vendor/sqlalchemy/dialects/postgresql/__init__.py
+similarity index 100%
+rename from sqlalchemy/dialects/postgresql/__init__.py
+rename to _vendor/sqlalchemy/dialects/postgresql/__init__.py
+diff --git a/sqlalchemy/dialects/postgresql/array.py b/_vendor/sqlalchemy/dialects/postgresql/array.py
+similarity index 100%
+rename from sqlalchemy/dialects/postgresql/array.py
+rename to _vendor/sqlalchemy/dialects/postgresql/array.py
+diff --git a/sqlalchemy/dialects/postgresql/base.py b/_vendor/sqlalchemy/dialects/postgresql/base.py
+similarity index 100%
+rename from sqlalchemy/dialects/postgresql/base.py
+rename to _vendor/sqlalchemy/dialects/postgresql/base.py
+diff --git a/sqlalchemy/dialects/postgresql/dml.py b/_vendor/sqlalchemy/dialects/postgresql/dml.py
+similarity index 100%
+rename from sqlalchemy/dialects/postgresql/dml.py
+rename to _vendor/sqlalchemy/dialects/postgresql/dml.py
+diff --git a/sqlalchemy/dialects/postgresql/ext.py b/_vendor/sqlalchemy/dialects/postgresql/ext.py
+similarity index 100%
+rename from sqlalchemy/dialects/postgresql/ext.py
+rename to _vendor/sqlalchemy/dialects/postgresql/ext.py
+diff --git a/sqlalchemy/dialects/postgresql/hstore.py b/_vendor/sqlalchemy/dialects/postgresql/hstore.py
+similarity index 100%
+rename from sqlalchemy/dialects/postgresql/hstore.py
+rename to _vendor/sqlalchemy/dialects/postgresql/hstore.py
+diff --git a/sqlalchemy/dialects/postgresql/json.py b/_vendor/sqlalchemy/dialects/postgresql/json.py
+similarity index 100%
+rename from sqlalchemy/dialects/postgresql/json.py
+rename to _vendor/sqlalchemy/dialects/postgresql/json.py
+diff --git a/sqlalchemy/dialects/postgresql/pg8000.py b/_vendor/sqlalchemy/dialects/postgresql/pg8000.py
+similarity index 100%
+rename from sqlalchemy/dialects/postgresql/pg8000.py
+rename to _vendor/sqlalchemy/dialects/postgresql/pg8000.py
+diff --git a/sqlalchemy/dialects/postgresql/provision.py b/_vendor/sqlalchemy/dialects/postgresql/provision.py
+similarity index 100%
+rename from sqlalchemy/dialects/postgresql/provision.py
+rename to _vendor/sqlalchemy/dialects/postgresql/provision.py
+diff --git a/sqlalchemy/dialects/postgresql/psycopg2.py b/_vendor/sqlalchemy/dialects/postgresql/psycopg2.py
+similarity index 100%
+rename from sqlalchemy/dialects/postgresql/psycopg2.py
+rename to _vendor/sqlalchemy/dialects/postgresql/psycopg2.py
+diff --git a/sqlalchemy/dialects/postgresql/psycopg2cffi.py b/_vendor/sqlalchemy/dialects/postgresql/psycopg2cffi.py
+similarity index 100%
+rename from sqlalchemy/dialects/postgresql/psycopg2cffi.py
+rename to _vendor/sqlalchemy/dialects/postgresql/psycopg2cffi.py
+diff --git a/sqlalchemy/dialects/postgresql/pygresql.py b/_vendor/sqlalchemy/dialects/postgresql/pygresql.py
+similarity index 100%
+rename from sqlalchemy/dialects/postgresql/pygresql.py
+rename to _vendor/sqlalchemy/dialects/postgresql/pygresql.py
+diff --git a/sqlalchemy/dialects/postgresql/pypostgresql.py b/_vendor/sqlalchemy/dialects/postgresql/pypostgresql.py
+similarity index 100%
+rename from sqlalchemy/dialects/postgresql/pypostgresql.py
+rename to _vendor/sqlalchemy/dialects/postgresql/pypostgresql.py
+diff --git a/sqlalchemy/dialects/postgresql/ranges.py b/_vendor/sqlalchemy/dialects/postgresql/ranges.py
+similarity index 100%
+rename from sqlalchemy/dialects/postgresql/ranges.py
+rename to _vendor/sqlalchemy/dialects/postgresql/ranges.py
+diff --git a/sqlalchemy/dialects/postgresql/zxjdbc.py b/_vendor/sqlalchemy/dialects/postgresql/zxjdbc.py
+similarity index 100%
+rename from sqlalchemy/dialects/postgresql/zxjdbc.py
+rename to _vendor/sqlalchemy/dialects/postgresql/zxjdbc.py
+diff --git a/sqlalchemy/dialects/sqlite/__init__.py b/_vendor/sqlalchemy/dialects/sqlite/__init__.py
+similarity index 100%
+rename from sqlalchemy/dialects/sqlite/__init__.py
+rename to _vendor/sqlalchemy/dialects/sqlite/__init__.py
+diff --git a/sqlalchemy/dialects/sqlite/base.py b/_vendor/sqlalchemy/dialects/sqlite/base.py
+similarity index 100%
+rename from sqlalchemy/dialects/sqlite/base.py
+rename to _vendor/sqlalchemy/dialects/sqlite/base.py
+diff --git a/sqlalchemy/dialects/sqlite/json.py b/_vendor/sqlalchemy/dialects/sqlite/json.py
+similarity index 100%
+rename from sqlalchemy/dialects/sqlite/json.py
+rename to _vendor/sqlalchemy/dialects/sqlite/json.py
+diff --git a/sqlalchemy/dialects/sqlite/provision.py b/_vendor/sqlalchemy/dialects/sqlite/provision.py
+similarity index 100%
+rename from sqlalchemy/dialects/sqlite/provision.py
+rename to _vendor/sqlalchemy/dialects/sqlite/provision.py
+diff --git a/sqlalchemy/dialects/sqlite/pysqlcipher.py b/_vendor/sqlalchemy/dialects/sqlite/pysqlcipher.py
+similarity index 100%
+rename from sqlalchemy/dialects/sqlite/pysqlcipher.py
+rename to _vendor/sqlalchemy/dialects/sqlite/pysqlcipher.py
+diff --git a/sqlalchemy/dialects/sqlite/pysqlite.py b/_vendor/sqlalchemy/dialects/sqlite/pysqlite.py
+similarity index 100%
+rename from sqlalchemy/dialects/sqlite/pysqlite.py
+rename to _vendor/sqlalchemy/dialects/sqlite/pysqlite.py
+diff --git a/sqlalchemy/dialects/sybase/__init__.py b/_vendor/sqlalchemy/dialects/sybase/__init__.py
+similarity index 100%
+rename from sqlalchemy/dialects/sybase/__init__.py
+rename to _vendor/sqlalchemy/dialects/sybase/__init__.py
+diff --git a/sqlalchemy/dialects/sybase/base.py b/_vendor/sqlalchemy/dialects/sybase/base.py
+similarity index 100%
+rename from sqlalchemy/dialects/sybase/base.py
+rename to _vendor/sqlalchemy/dialects/sybase/base.py
+diff --git a/sqlalchemy/dialects/sybase/mxodbc.py b/_vendor/sqlalchemy/dialects/sybase/mxodbc.py
+similarity index 100%
+rename from sqlalchemy/dialects/sybase/mxodbc.py
+rename to _vendor/sqlalchemy/dialects/sybase/mxodbc.py
+diff --git a/sqlalchemy/dialects/sybase/pyodbc.py b/_vendor/sqlalchemy/dialects/sybase/pyodbc.py
+similarity index 100%
+rename from sqlalchemy/dialects/sybase/pyodbc.py
+rename to _vendor/sqlalchemy/dialects/sybase/pyodbc.py
+diff --git a/sqlalchemy/dialects/sybase/pysybase.py b/_vendor/sqlalchemy/dialects/sybase/pysybase.py
+similarity index 100%
+rename from sqlalchemy/dialects/sybase/pysybase.py
+rename to _vendor/sqlalchemy/dialects/sybase/pysybase.py
+diff --git a/sqlalchemy/dialects/type_migration_guidelines.txt b/_vendor/sqlalchemy/dialects/type_migration_guidelines.txt
+similarity index 100%
+rename from sqlalchemy/dialects/type_migration_guidelines.txt
+rename to _vendor/sqlalchemy/dialects/type_migration_guidelines.txt
+diff --git a/sqlalchemy/engine/__init__.py b/_vendor/sqlalchemy/engine/__init__.py
+similarity index 100%
+rename from sqlalchemy/engine/__init__.py
+rename to _vendor/sqlalchemy/engine/__init__.py
+diff --git a/sqlalchemy/engine/base.py b/_vendor/sqlalchemy/engine/base.py
+similarity index 100%
+rename from sqlalchemy/engine/base.py
+rename to _vendor/sqlalchemy/engine/base.py
+diff --git a/sqlalchemy/engine/default.py b/_vendor/sqlalchemy/engine/default.py
+similarity index 100%
+rename from sqlalchemy/engine/default.py
+rename to _vendor/sqlalchemy/engine/default.py
+diff --git a/sqlalchemy/engine/interfaces.py b/_vendor/sqlalchemy/engine/interfaces.py
+similarity index 100%
+rename from sqlalchemy/engine/interfaces.py
+rename to _vendor/sqlalchemy/engine/interfaces.py
+diff --git a/sqlalchemy/engine/reflection.py b/_vendor/sqlalchemy/engine/reflection.py
+similarity index 100%
+rename from sqlalchemy/engine/reflection.py
+rename to _vendor/sqlalchemy/engine/reflection.py
+diff --git a/sqlalchemy/engine/result.py b/_vendor/sqlalchemy/engine/result.py
+similarity index 100%
+rename from sqlalchemy/engine/result.py
+rename to _vendor/sqlalchemy/engine/result.py
+diff --git a/sqlalchemy/engine/strategies.py b/_vendor/sqlalchemy/engine/strategies.py
+similarity index 100%
+rename from sqlalchemy/engine/strategies.py
+rename to _vendor/sqlalchemy/engine/strategies.py
+diff --git a/sqlalchemy/engine/threadlocal.py b/_vendor/sqlalchemy/engine/threadlocal.py
+similarity index 100%
+rename from sqlalchemy/engine/threadlocal.py
+rename to _vendor/sqlalchemy/engine/threadlocal.py
+diff --git a/sqlalchemy/engine/url.py b/_vendor/sqlalchemy/engine/url.py
+similarity index 100%
+rename from sqlalchemy/engine/url.py
+rename to _vendor/sqlalchemy/engine/url.py
+diff --git a/sqlalchemy/engine/util.py b/_vendor/sqlalchemy/engine/util.py
+similarity index 100%
+rename from sqlalchemy/engine/util.py
+rename to _vendor/sqlalchemy/engine/util.py
+diff --git a/sqlalchemy/event/__init__.py b/_vendor/sqlalchemy/event/__init__.py
+similarity index 100%
+rename from sqlalchemy/event/__init__.py
+rename to _vendor/sqlalchemy/event/__init__.py
+diff --git a/sqlalchemy/event/api.py b/_vendor/sqlalchemy/event/api.py
+similarity index 100%
+rename from sqlalchemy/event/api.py
+rename to _vendor/sqlalchemy/event/api.py
+diff --git a/sqlalchemy/event/attr.py b/_vendor/sqlalchemy/event/attr.py
+similarity index 100%
+rename from sqlalchemy/event/attr.py
+rename to _vendor/sqlalchemy/event/attr.py
+diff --git a/sqlalchemy/event/base.py b/_vendor/sqlalchemy/event/base.py
+similarity index 100%
+rename from sqlalchemy/event/base.py
+rename to _vendor/sqlalchemy/event/base.py
+diff --git a/sqlalchemy/event/legacy.py b/_vendor/sqlalchemy/event/legacy.py
+similarity index 100%
+rename from sqlalchemy/event/legacy.py
+rename to _vendor/sqlalchemy/event/legacy.py
+diff --git a/sqlalchemy/event/registry.py b/_vendor/sqlalchemy/event/registry.py
+similarity index 100%
+rename from sqlalchemy/event/registry.py
+rename to _vendor/sqlalchemy/event/registry.py
+diff --git a/sqlalchemy/events.py b/_vendor/sqlalchemy/events.py
+similarity index 100%
+rename from sqlalchemy/events.py
+rename to _vendor/sqlalchemy/events.py
+diff --git a/sqlalchemy/exc.py b/_vendor/sqlalchemy/exc.py
+similarity index 100%
+rename from sqlalchemy/exc.py
+rename to _vendor/sqlalchemy/exc.py
+diff --git a/sqlalchemy/ext/__init__.py b/_vendor/sqlalchemy/ext/__init__.py
+similarity index 100%
+rename from sqlalchemy/ext/__init__.py
+rename to _vendor/sqlalchemy/ext/__init__.py
+diff --git a/sqlalchemy/ext/associationproxy.py b/_vendor/sqlalchemy/ext/associationproxy.py
+similarity index 100%
+rename from sqlalchemy/ext/associationproxy.py
+rename to _vendor/sqlalchemy/ext/associationproxy.py
+diff --git a/sqlalchemy/ext/automap.py b/_vendor/sqlalchemy/ext/automap.py
+similarity index 100%
+rename from sqlalchemy/ext/automap.py
+rename to _vendor/sqlalchemy/ext/automap.py
+diff --git a/sqlalchemy/ext/baked.py b/_vendor/sqlalchemy/ext/baked.py
+similarity index 100%
+rename from sqlalchemy/ext/baked.py
+rename to _vendor/sqlalchemy/ext/baked.py
+diff --git a/sqlalchemy/ext/compiler.py b/_vendor/sqlalchemy/ext/compiler.py
+similarity index 100%
+rename from sqlalchemy/ext/compiler.py
+rename to _vendor/sqlalchemy/ext/compiler.py
+diff --git a/sqlalchemy/ext/declarative/__init__.py b/_vendor/sqlalchemy/ext/declarative/__init__.py
+similarity index 100%
+rename from sqlalchemy/ext/declarative/__init__.py
+rename to _vendor/sqlalchemy/ext/declarative/__init__.py
+diff --git a/sqlalchemy/ext/declarative/api.py b/_vendor/sqlalchemy/ext/declarative/api.py
+similarity index 100%
+rename from sqlalchemy/ext/declarative/api.py
+rename to _vendor/sqlalchemy/ext/declarative/api.py
+diff --git a/sqlalchemy/ext/declarative/base.py b/_vendor/sqlalchemy/ext/declarative/base.py
+similarity index 100%
+rename from sqlalchemy/ext/declarative/base.py
+rename to _vendor/sqlalchemy/ext/declarative/base.py
+diff --git a/sqlalchemy/ext/declarative/clsregistry.py b/_vendor/sqlalchemy/ext/declarative/clsregistry.py
+similarity index 100%
+rename from sqlalchemy/ext/declarative/clsregistry.py
+rename to _vendor/sqlalchemy/ext/declarative/clsregistry.py
+diff --git a/sqlalchemy/ext/horizontal_shard.py b/_vendor/sqlalchemy/ext/horizontal_shard.py
+similarity index 100%
+rename from sqlalchemy/ext/horizontal_shard.py
+rename to _vendor/sqlalchemy/ext/horizontal_shard.py
+diff --git a/sqlalchemy/ext/hybrid.py b/_vendor/sqlalchemy/ext/hybrid.py
+similarity index 100%
+rename from sqlalchemy/ext/hybrid.py
+rename to _vendor/sqlalchemy/ext/hybrid.py
+diff --git a/sqlalchemy/ext/indexable.py b/_vendor/sqlalchemy/ext/indexable.py
+similarity index 100%
+rename from sqlalchemy/ext/indexable.py
+rename to _vendor/sqlalchemy/ext/indexable.py
+diff --git a/sqlalchemy/ext/instrumentation.py b/_vendor/sqlalchemy/ext/instrumentation.py
+similarity index 100%
+rename from sqlalchemy/ext/instrumentation.py
+rename to _vendor/sqlalchemy/ext/instrumentation.py
+diff --git a/sqlalchemy/ext/mutable.py b/_vendor/sqlalchemy/ext/mutable.py
+similarity index 100%
+rename from sqlalchemy/ext/mutable.py
+rename to _vendor/sqlalchemy/ext/mutable.py
+diff --git a/sqlalchemy/ext/orderinglist.py b/_vendor/sqlalchemy/ext/orderinglist.py
+similarity index 100%
+rename from sqlalchemy/ext/orderinglist.py
+rename to _vendor/sqlalchemy/ext/orderinglist.py
+diff --git a/sqlalchemy/ext/serializer.py b/_vendor/sqlalchemy/ext/serializer.py
+similarity index 100%
+rename from sqlalchemy/ext/serializer.py
+rename to _vendor/sqlalchemy/ext/serializer.py
+diff --git a/sqlalchemy/inspection.py b/_vendor/sqlalchemy/inspection.py
+similarity index 100%
+rename from sqlalchemy/inspection.py
+rename to _vendor/sqlalchemy/inspection.py
+diff --git a/sqlalchemy/interfaces.py b/_vendor/sqlalchemy/interfaces.py
+similarity index 100%
+rename from sqlalchemy/interfaces.py
+rename to _vendor/sqlalchemy/interfaces.py
+diff --git a/sqlalchemy/log.py b/_vendor/sqlalchemy/log.py
+similarity index 100%
+rename from sqlalchemy/log.py
+rename to _vendor/sqlalchemy/log.py
+diff --git a/sqlalchemy/orm/__init__.py b/_vendor/sqlalchemy/orm/__init__.py
+similarity index 100%
+rename from sqlalchemy/orm/__init__.py
+rename to _vendor/sqlalchemy/orm/__init__.py
+diff --git a/sqlalchemy/orm/attributes.py b/_vendor/sqlalchemy/orm/attributes.py
+similarity index 100%
+rename from sqlalchemy/orm/attributes.py
+rename to _vendor/sqlalchemy/orm/attributes.py
+diff --git a/sqlalchemy/orm/base.py b/_vendor/sqlalchemy/orm/base.py
+similarity index 100%
+rename from sqlalchemy/orm/base.py
+rename to _vendor/sqlalchemy/orm/base.py
+diff --git a/sqlalchemy/orm/collections.py b/_vendor/sqlalchemy/orm/collections.py
+similarity index 100%
+rename from sqlalchemy/orm/collections.py
+rename to _vendor/sqlalchemy/orm/collections.py
+diff --git a/sqlalchemy/orm/dependency.py b/_vendor/sqlalchemy/orm/dependency.py
+similarity index 100%
+rename from sqlalchemy/orm/dependency.py
+rename to _vendor/sqlalchemy/orm/dependency.py
+diff --git a/sqlalchemy/orm/deprecated_interfaces.py b/_vendor/sqlalchemy/orm/deprecated_interfaces.py
+similarity index 100%
+rename from sqlalchemy/orm/deprecated_interfaces.py
+rename to _vendor/sqlalchemy/orm/deprecated_interfaces.py
+diff --git a/sqlalchemy/orm/descriptor_props.py b/_vendor/sqlalchemy/orm/descriptor_props.py
+similarity index 100%
+rename from sqlalchemy/orm/descriptor_props.py
+rename to _vendor/sqlalchemy/orm/descriptor_props.py
+diff --git a/sqlalchemy/orm/dynamic.py b/_vendor/sqlalchemy/orm/dynamic.py
+similarity index 100%
+rename from sqlalchemy/orm/dynamic.py
+rename to _vendor/sqlalchemy/orm/dynamic.py
+diff --git a/sqlalchemy/orm/evaluator.py b/_vendor/sqlalchemy/orm/evaluator.py
+similarity index 100%
+rename from sqlalchemy/orm/evaluator.py
+rename to _vendor/sqlalchemy/orm/evaluator.py
+diff --git a/sqlalchemy/orm/events.py b/_vendor/sqlalchemy/orm/events.py
+similarity index 100%
+rename from sqlalchemy/orm/events.py
+rename to _vendor/sqlalchemy/orm/events.py
+diff --git a/sqlalchemy/orm/exc.py b/_vendor/sqlalchemy/orm/exc.py
+similarity index 100%
+rename from sqlalchemy/orm/exc.py
+rename to _vendor/sqlalchemy/orm/exc.py
+diff --git a/sqlalchemy/orm/identity.py b/_vendor/sqlalchemy/orm/identity.py
+similarity index 100%
+rename from sqlalchemy/orm/identity.py
+rename to _vendor/sqlalchemy/orm/identity.py
+diff --git a/sqlalchemy/orm/instrumentation.py b/_vendor/sqlalchemy/orm/instrumentation.py
+similarity index 100%
+rename from sqlalchemy/orm/instrumentation.py
+rename to _vendor/sqlalchemy/orm/instrumentation.py
+diff --git a/sqlalchemy/orm/interfaces.py b/_vendor/sqlalchemy/orm/interfaces.py
+similarity index 100%
+rename from sqlalchemy/orm/interfaces.py
+rename to _vendor/sqlalchemy/orm/interfaces.py
+diff --git a/sqlalchemy/orm/loading.py b/_vendor/sqlalchemy/orm/loading.py
+similarity index 100%
+rename from sqlalchemy/orm/loading.py
+rename to _vendor/sqlalchemy/orm/loading.py
+diff --git a/sqlalchemy/orm/mapper.py b/_vendor/sqlalchemy/orm/mapper.py
+similarity index 100%
+rename from sqlalchemy/orm/mapper.py
+rename to _vendor/sqlalchemy/orm/mapper.py
+diff --git a/sqlalchemy/orm/path_registry.py b/_vendor/sqlalchemy/orm/path_registry.py
+similarity index 100%
+rename from sqlalchemy/orm/path_registry.py
+rename to _vendor/sqlalchemy/orm/path_registry.py
+diff --git a/sqlalchemy/orm/persistence.py b/_vendor/sqlalchemy/orm/persistence.py
+similarity index 100%
+rename from sqlalchemy/orm/persistence.py
+rename to _vendor/sqlalchemy/orm/persistence.py
+diff --git a/sqlalchemy/orm/properties.py b/_vendor/sqlalchemy/orm/properties.py
+similarity index 100%
+rename from sqlalchemy/orm/properties.py
+rename to _vendor/sqlalchemy/orm/properties.py
+diff --git a/sqlalchemy/orm/query.py b/_vendor/sqlalchemy/orm/query.py
+similarity index 100%
+rename from sqlalchemy/orm/query.py
+rename to _vendor/sqlalchemy/orm/query.py
+diff --git a/sqlalchemy/orm/relationships.py b/_vendor/sqlalchemy/orm/relationships.py
+similarity index 100%
+rename from sqlalchemy/orm/relationships.py
+rename to _vendor/sqlalchemy/orm/relationships.py
+diff --git a/sqlalchemy/orm/scoping.py b/_vendor/sqlalchemy/orm/scoping.py
+similarity index 100%
+rename from sqlalchemy/orm/scoping.py
+rename to _vendor/sqlalchemy/orm/scoping.py
+diff --git a/sqlalchemy/orm/session.py b/_vendor/sqlalchemy/orm/session.py
+similarity index 100%
+rename from sqlalchemy/orm/session.py
+rename to _vendor/sqlalchemy/orm/session.py
+diff --git a/sqlalchemy/orm/state.py b/_vendor/sqlalchemy/orm/state.py
+similarity index 100%
+rename from sqlalchemy/orm/state.py
+rename to _vendor/sqlalchemy/orm/state.py
+diff --git a/sqlalchemy/orm/strategies.py b/_vendor/sqlalchemy/orm/strategies.py
+similarity index 100%
+rename from sqlalchemy/orm/strategies.py
+rename to _vendor/sqlalchemy/orm/strategies.py
+diff --git a/sqlalchemy/orm/strategy_options.py b/_vendor/sqlalchemy/orm/strategy_options.py
+similarity index 100%
+rename from sqlalchemy/orm/strategy_options.py
+rename to _vendor/sqlalchemy/orm/strategy_options.py
+diff --git a/sqlalchemy/orm/sync.py b/_vendor/sqlalchemy/orm/sync.py
+similarity index 100%
+rename from sqlalchemy/orm/sync.py
+rename to _vendor/sqlalchemy/orm/sync.py
+diff --git a/sqlalchemy/orm/unitofwork.py b/_vendor/sqlalchemy/orm/unitofwork.py
+similarity index 100%
+rename from sqlalchemy/orm/unitofwork.py
+rename to _vendor/sqlalchemy/orm/unitofwork.py
+diff --git a/sqlalchemy/orm/util.py b/_vendor/sqlalchemy/orm/util.py
+similarity index 100%
+rename from sqlalchemy/orm/util.py
+rename to _vendor/sqlalchemy/orm/util.py
+diff --git a/sqlalchemy/pool/__init__.py b/_vendor/sqlalchemy/pool/__init__.py
+similarity index 100%
+rename from sqlalchemy/pool/__init__.py
+rename to _vendor/sqlalchemy/pool/__init__.py
+diff --git a/sqlalchemy/pool/base.py b/_vendor/sqlalchemy/pool/base.py
+similarity index 100%
+rename from sqlalchemy/pool/base.py
+rename to _vendor/sqlalchemy/pool/base.py
+diff --git a/sqlalchemy/pool/dbapi_proxy.py b/_vendor/sqlalchemy/pool/dbapi_proxy.py
+similarity index 100%
+rename from sqlalchemy/pool/dbapi_proxy.py
+rename to _vendor/sqlalchemy/pool/dbapi_proxy.py
+diff --git a/sqlalchemy/pool/impl.py b/_vendor/sqlalchemy/pool/impl.py
+similarity index 100%
+rename from sqlalchemy/pool/impl.py
+rename to _vendor/sqlalchemy/pool/impl.py
+diff --git a/sqlalchemy/processors.py b/_vendor/sqlalchemy/processors.py
+similarity index 100%
+rename from sqlalchemy/processors.py
+rename to _vendor/sqlalchemy/processors.py
+diff --git a/sqlalchemy/schema.py b/_vendor/sqlalchemy/schema.py
+similarity index 100%
+rename from sqlalchemy/schema.py
+rename to _vendor/sqlalchemy/schema.py
+diff --git a/sqlalchemy/sql/__init__.py b/_vendor/sqlalchemy/sql/__init__.py
+similarity index 100%
+rename from sqlalchemy/sql/__init__.py
+rename to _vendor/sqlalchemy/sql/__init__.py
+diff --git a/sqlalchemy/sql/annotation.py b/_vendor/sqlalchemy/sql/annotation.py
+similarity index 100%
+rename from sqlalchemy/sql/annotation.py
+rename to _vendor/sqlalchemy/sql/annotation.py
+diff --git a/sqlalchemy/sql/base.py b/_vendor/sqlalchemy/sql/base.py
+similarity index 100%
+rename from sqlalchemy/sql/base.py
+rename to _vendor/sqlalchemy/sql/base.py
+diff --git a/sqlalchemy/sql/compiler.py b/_vendor/sqlalchemy/sql/compiler.py
+similarity index 100%
+rename from sqlalchemy/sql/compiler.py
+rename to _vendor/sqlalchemy/sql/compiler.py
+diff --git a/sqlalchemy/sql/crud.py b/_vendor/sqlalchemy/sql/crud.py
+similarity index 100%
+rename from sqlalchemy/sql/crud.py
+rename to _vendor/sqlalchemy/sql/crud.py
+diff --git a/sqlalchemy/sql/ddl.py b/_vendor/sqlalchemy/sql/ddl.py
+similarity index 100%
+rename from sqlalchemy/sql/ddl.py
+rename to _vendor/sqlalchemy/sql/ddl.py
+diff --git a/sqlalchemy/sql/default_comparator.py b/_vendor/sqlalchemy/sql/default_comparator.py
+similarity index 100%
+rename from sqlalchemy/sql/default_comparator.py
+rename to _vendor/sqlalchemy/sql/default_comparator.py
+diff --git a/sqlalchemy/sql/dml.py b/_vendor/sqlalchemy/sql/dml.py
+similarity index 100%
+rename from sqlalchemy/sql/dml.py
+rename to _vendor/sqlalchemy/sql/dml.py
+diff --git a/sqlalchemy/sql/elements.py b/_vendor/sqlalchemy/sql/elements.py
+similarity index 100%
+rename from sqlalchemy/sql/elements.py
+rename to _vendor/sqlalchemy/sql/elements.py
+diff --git a/sqlalchemy/sql/expression.py b/_vendor/sqlalchemy/sql/expression.py
+similarity index 100%
+rename from sqlalchemy/sql/expression.py
+rename to _vendor/sqlalchemy/sql/expression.py
+diff --git a/sqlalchemy/sql/functions.py b/_vendor/sqlalchemy/sql/functions.py
+similarity index 100%
+rename from sqlalchemy/sql/functions.py
+rename to _vendor/sqlalchemy/sql/functions.py
+diff --git a/sqlalchemy/sql/naming.py b/_vendor/sqlalchemy/sql/naming.py
+similarity index 100%
+rename from sqlalchemy/sql/naming.py
+rename to _vendor/sqlalchemy/sql/naming.py
+diff --git a/sqlalchemy/sql/operators.py b/_vendor/sqlalchemy/sql/operators.py
+similarity index 100%
+rename from sqlalchemy/sql/operators.py
+rename to _vendor/sqlalchemy/sql/operators.py
+diff --git a/sqlalchemy/sql/schema.py b/_vendor/sqlalchemy/sql/schema.py
+similarity index 100%
+rename from sqlalchemy/sql/schema.py
+rename to _vendor/sqlalchemy/sql/schema.py
+diff --git a/sqlalchemy/sql/selectable.py b/_vendor/sqlalchemy/sql/selectable.py
+similarity index 100%
+rename from sqlalchemy/sql/selectable.py
+rename to _vendor/sqlalchemy/sql/selectable.py
+diff --git a/sqlalchemy/sql/sqltypes.py b/_vendor/sqlalchemy/sql/sqltypes.py
+similarity index 100%
+rename from sqlalchemy/sql/sqltypes.py
+rename to _vendor/sqlalchemy/sql/sqltypes.py
+diff --git a/sqlalchemy/sql/type_api.py b/_vendor/sqlalchemy/sql/type_api.py
+similarity index 100%
+rename from sqlalchemy/sql/type_api.py
+rename to _vendor/sqlalchemy/sql/type_api.py
+diff --git a/sqlalchemy/sql/util.py b/_vendor/sqlalchemy/sql/util.py
+similarity index 100%
+rename from sqlalchemy/sql/util.py
+rename to _vendor/sqlalchemy/sql/util.py
+diff --git a/sqlalchemy/sql/visitors.py b/_vendor/sqlalchemy/sql/visitors.py
+similarity index 100%
+rename from sqlalchemy/sql/visitors.py
+rename to _vendor/sqlalchemy/sql/visitors.py
+diff --git a/sqlalchemy/testing/__init__.py b/_vendor/sqlalchemy/testing/__init__.py
+similarity index 100%
+rename from sqlalchemy/testing/__init__.py
+rename to _vendor/sqlalchemy/testing/__init__.py
+diff --git a/sqlalchemy/testing/assertions.py b/_vendor/sqlalchemy/testing/assertions.py
+similarity index 100%
+rename from sqlalchemy/testing/assertions.py
+rename to _vendor/sqlalchemy/testing/assertions.py
+diff --git a/sqlalchemy/testing/assertsql.py b/_vendor/sqlalchemy/testing/assertsql.py
+similarity index 100%
+rename from sqlalchemy/testing/assertsql.py
+rename to _vendor/sqlalchemy/testing/assertsql.py
+diff --git a/sqlalchemy/testing/config.py b/_vendor/sqlalchemy/testing/config.py
+similarity index 100%
+rename from sqlalchemy/testing/config.py
+rename to _vendor/sqlalchemy/testing/config.py
+diff --git a/sqlalchemy/testing/engines.py b/_vendor/sqlalchemy/testing/engines.py
+similarity index 100%
+rename from sqlalchemy/testing/engines.py
+rename to _vendor/sqlalchemy/testing/engines.py
+diff --git a/sqlalchemy/testing/entities.py b/_vendor/sqlalchemy/testing/entities.py
+similarity index 100%
+rename from sqlalchemy/testing/entities.py
+rename to _vendor/sqlalchemy/testing/entities.py
+diff --git a/sqlalchemy/testing/exclusions.py b/_vendor/sqlalchemy/testing/exclusions.py
+similarity index 100%
+rename from sqlalchemy/testing/exclusions.py
+rename to _vendor/sqlalchemy/testing/exclusions.py
+diff --git a/sqlalchemy/testing/fixtures.py b/_vendor/sqlalchemy/testing/fixtures.py
+similarity index 100%
+rename from sqlalchemy/testing/fixtures.py
+rename to _vendor/sqlalchemy/testing/fixtures.py
+diff --git a/sqlalchemy/testing/mock.py b/_vendor/sqlalchemy/testing/mock.py
+similarity index 100%
+rename from sqlalchemy/testing/mock.py
+rename to _vendor/sqlalchemy/testing/mock.py
+diff --git a/sqlalchemy/testing/pickleable.py b/_vendor/sqlalchemy/testing/pickleable.py
+similarity index 100%
+rename from sqlalchemy/testing/pickleable.py
+rename to _vendor/sqlalchemy/testing/pickleable.py
+diff --git a/sqlalchemy/testing/plugin/__init__.py b/_vendor/sqlalchemy/testing/plugin/__init__.py
+similarity index 100%
+rename from sqlalchemy/testing/plugin/__init__.py
+rename to _vendor/sqlalchemy/testing/plugin/__init__.py
+diff --git a/sqlalchemy/testing/plugin/bootstrap.py b/_vendor/sqlalchemy/testing/plugin/bootstrap.py
+similarity index 100%
+rename from sqlalchemy/testing/plugin/bootstrap.py
+rename to _vendor/sqlalchemy/testing/plugin/bootstrap.py
+diff --git a/sqlalchemy/testing/plugin/plugin_base.py b/_vendor/sqlalchemy/testing/plugin/plugin_base.py
+similarity index 100%
+rename from sqlalchemy/testing/plugin/plugin_base.py
+rename to _vendor/sqlalchemy/testing/plugin/plugin_base.py
+diff --git a/sqlalchemy/testing/plugin/pytestplugin.py b/_vendor/sqlalchemy/testing/plugin/pytestplugin.py
+similarity index 100%
+rename from sqlalchemy/testing/plugin/pytestplugin.py
+rename to _vendor/sqlalchemy/testing/plugin/pytestplugin.py
+diff --git a/sqlalchemy/testing/profiling.py b/_vendor/sqlalchemy/testing/profiling.py
+similarity index 100%
+rename from sqlalchemy/testing/profiling.py
+rename to _vendor/sqlalchemy/testing/profiling.py
+diff --git a/sqlalchemy/testing/provision.py b/_vendor/sqlalchemy/testing/provision.py
+similarity index 100%
+rename from sqlalchemy/testing/provision.py
+rename to _vendor/sqlalchemy/testing/provision.py
+diff --git a/sqlalchemy/testing/replay_fixture.py b/_vendor/sqlalchemy/testing/replay_fixture.py
+similarity index 100%
+rename from sqlalchemy/testing/replay_fixture.py
+rename to _vendor/sqlalchemy/testing/replay_fixture.py
+diff --git a/sqlalchemy/testing/requirements.py b/_vendor/sqlalchemy/testing/requirements.py
+similarity index 100%
+rename from sqlalchemy/testing/requirements.py
+rename to _vendor/sqlalchemy/testing/requirements.py
+diff --git a/sqlalchemy/testing/schema.py b/_vendor/sqlalchemy/testing/schema.py
+similarity index 100%
+rename from sqlalchemy/testing/schema.py
+rename to _vendor/sqlalchemy/testing/schema.py
+diff --git a/sqlalchemy/testing/suite/__init__.py b/_vendor/sqlalchemy/testing/suite/__init__.py
+similarity index 100%
+rename from sqlalchemy/testing/suite/__init__.py
+rename to _vendor/sqlalchemy/testing/suite/__init__.py
+diff --git a/sqlalchemy/testing/suite/test_cte.py b/_vendor/sqlalchemy/testing/suite/test_cte.py
+similarity index 100%
+rename from sqlalchemy/testing/suite/test_cte.py
+rename to _vendor/sqlalchemy/testing/suite/test_cte.py
+diff --git a/sqlalchemy/testing/suite/test_ddl.py b/_vendor/sqlalchemy/testing/suite/test_ddl.py
+similarity index 100%
+rename from sqlalchemy/testing/suite/test_ddl.py
+rename to _vendor/sqlalchemy/testing/suite/test_ddl.py
+diff --git a/sqlalchemy/testing/suite/test_dialect.py b/_vendor/sqlalchemy/testing/suite/test_dialect.py
+similarity index 100%
+rename from sqlalchemy/testing/suite/test_dialect.py
+rename to _vendor/sqlalchemy/testing/suite/test_dialect.py
+diff --git a/sqlalchemy/testing/suite/test_insert.py b/_vendor/sqlalchemy/testing/suite/test_insert.py
+similarity index 100%
+rename from sqlalchemy/testing/suite/test_insert.py
+rename to _vendor/sqlalchemy/testing/suite/test_insert.py
+diff --git a/sqlalchemy/testing/suite/test_reflection.py b/_vendor/sqlalchemy/testing/suite/test_reflection.py
+similarity index 100%
+rename from sqlalchemy/testing/suite/test_reflection.py
+rename to _vendor/sqlalchemy/testing/suite/test_reflection.py
+diff --git a/sqlalchemy/testing/suite/test_results.py b/_vendor/sqlalchemy/testing/suite/test_results.py
+similarity index 100%
+rename from sqlalchemy/testing/suite/test_results.py
+rename to _vendor/sqlalchemy/testing/suite/test_results.py
+diff --git a/sqlalchemy/testing/suite/test_select.py b/_vendor/sqlalchemy/testing/suite/test_select.py
+similarity index 100%
+rename from sqlalchemy/testing/suite/test_select.py
+rename to _vendor/sqlalchemy/testing/suite/test_select.py
+diff --git a/sqlalchemy/testing/suite/test_sequence.py b/_vendor/sqlalchemy/testing/suite/test_sequence.py
+similarity index 100%
+rename from sqlalchemy/testing/suite/test_sequence.py
+rename to _vendor/sqlalchemy/testing/suite/test_sequence.py
+diff --git a/sqlalchemy/testing/suite/test_types.py b/_vendor/sqlalchemy/testing/suite/test_types.py
+similarity index 100%
+rename from sqlalchemy/testing/suite/test_types.py
+rename to _vendor/sqlalchemy/testing/suite/test_types.py
+diff --git a/sqlalchemy/testing/suite/test_update_delete.py b/_vendor/sqlalchemy/testing/suite/test_update_delete.py
+similarity index 100%
+rename from sqlalchemy/testing/suite/test_update_delete.py
+rename to _vendor/sqlalchemy/testing/suite/test_update_delete.py
+diff --git a/sqlalchemy/testing/util.py b/_vendor/sqlalchemy/testing/util.py
+similarity index 100%
+rename from sqlalchemy/testing/util.py
+rename to _vendor/sqlalchemy/testing/util.py
+diff --git a/sqlalchemy/testing/warnings.py b/_vendor/sqlalchemy/testing/warnings.py
+similarity index 100%
+rename from sqlalchemy/testing/warnings.py
+rename to _vendor/sqlalchemy/testing/warnings.py
+diff --git a/sqlalchemy/types.py b/_vendor/sqlalchemy/types.py
+similarity index 100%
+rename from sqlalchemy/types.py
+rename to _vendor/sqlalchemy/types.py
+diff --git a/sqlalchemy/util/__init__.py b/_vendor/sqlalchemy/util/__init__.py
+similarity index 100%
+rename from sqlalchemy/util/__init__.py
+rename to _vendor/sqlalchemy/util/__init__.py
+diff --git a/sqlalchemy/util/_collections.py b/_vendor/sqlalchemy/util/_collections.py
+similarity index 100%
+rename from sqlalchemy/util/_collections.py
+rename to _vendor/sqlalchemy/util/_collections.py
+diff --git a/sqlalchemy/util/_preloaded.py b/_vendor/sqlalchemy/util/_preloaded.py
+similarity index 100%
+rename from sqlalchemy/util/_preloaded.py
+rename to _vendor/sqlalchemy/util/_preloaded.py
+diff --git a/sqlalchemy/util/compat.py b/_vendor/sqlalchemy/util/compat.py
+similarity index 100%
+rename from sqlalchemy/util/compat.py
+rename to _vendor/sqlalchemy/util/compat.py
+diff --git a/sqlalchemy/util/deprecations.py b/_vendor/sqlalchemy/util/deprecations.py
+similarity index 100%
+rename from sqlalchemy/util/deprecations.py
+rename to _vendor/sqlalchemy/util/deprecations.py
+diff --git a/sqlalchemy/util/langhelpers.py b/_vendor/sqlalchemy/util/langhelpers.py
+similarity index 100%
+rename from sqlalchemy/util/langhelpers.py
+rename to _vendor/sqlalchemy/util/langhelpers.py
+diff --git a/sqlalchemy/util/queue.py b/_vendor/sqlalchemy/util/queue.py
+similarity index 100%
+rename from sqlalchemy/util/queue.py
+rename to _vendor/sqlalchemy/util/queue.py
+diff --git a/sqlalchemy/util/topological.py b/_vendor/sqlalchemy/util/topological.py
+similarity index 100%
+rename from sqlalchemy/util/topological.py
+rename to _vendor/sqlalchemy/util/topological.py
+diff --git a/command/PCBassembly.py b/command/PCBassembly.py
+index 6757e95..ccbba7d 100644
+--- a/command/PCBassembly.py
++++ b/command/PCBassembly.py
+@@ -30,6 +30,7 @@ if FreeCAD.GuiUp:
+     from PySide import QtGui, QtCore
+ import Part
+ import os
++import ast
+ 
+ from PCBboard import getPCBheight
+ 
+@@ -451,7 +452,7 @@ class mainAssemblyObject:
+     def loads(self, state):
+         if state:
+             self.Type = state[0]
+-            self.center = eval(state[1])
++            self.center = ast.literal_eval(state[1])
+     
+     def updateParts(self, obj):
+         if obj.File.strip() != '':
+diff --git a/command/PCBassignModel.py b/command/PCBassignModel.py
+index 1d5d0d2..639c4f2 100644
+--- a/command/PCBassignModel.py
++++ b/command/PCBassignModel.py
+@@ -32,6 +32,7 @@ import glob
+ import sys
+ import copy
+ import re
++import ast
+ #
+ from PCBdataBase import dataBase
+ from PCBconf import defSoftware, partPaths
+@@ -445,14 +446,14 @@ class modelAdjustTable(QtGui.QTableWidget):
+         if key in self.dataParam.keys():
+             row = self.dataParam[key]
+             #
+-            self.cellWidget(row, 0).setChecked(eval(str(data['active'])))
++            self.cellWidget(row, 0).setChecked(ast.literal_eval(str(data['active'])))
+             self.cellWidget(row, 2).setCurrentIndex(self.cellWidget(row, 2).findText(str(data['display'])))
+             self.cellWidget(row, 3).setValue(data['x'])
+             self.cellWidget(row, 4).setValue(data['y'])
+             self.cellWidget(row, 5).setValue(data['z'])
+             self.cellWidget(row, 6).setValue(data['rz'])
+             self.cellWidget(row, 7).setValue(data['size'])
+-            self.cellWidget(row, 8).setColor(self.cellWidget(row, 8).PcbColorToRGB(eval(data['color'])))
++            self.cellWidget(row, 8).setColor(self.cellWidget(row, 8).PcbColorToRGB(ast.literal_eval(data['color'])))
+             self.cellWidget(row, 9).setCurrentIndex(self.cellWidget(row, 9).findText(data['align']))
+             self.cellWidget(row, 10).setCurrentIndex(self.cellWidget(row, 2).findText(str(data['spin'])))
+             self.item(row, 11).setText(str(data['id']))
+@@ -915,7 +916,7 @@ class dodajElement(QtGui.QDialog, partsManaging):
+         try:
+             data = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/PCB").GetString("assignWindow", "").strip()
+             if data != "":
+-                data = eval(data)
++                data = ast.literal_eval(data)
+                 
+                 x = int(data[0])
+                 y = int(data[1]) + 30
+diff --git a/formats/dialogMAIN_FORM.py b/formats/dialogMAIN_FORM.py
+index beaf404..020a8f1 100644
+--- a/formats/dialogMAIN_FORM.py
++++ b/formats/dialogMAIN_FORM.py
+@@ -33,6 +33,7 @@ try:
+ except:
+     import __builtin__ as builtins
+ import importlib
++import ast
+ import unicodedata
+ #
+ import PCBconf
+@@ -303,7 +304,7 @@ class dialogMAIN_FORM(QtGui.QDialog, baseModel):
+         try:
+             data = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/PCB").GetString("openWindow", "").strip()
+             if data != "":
+-                data = eval(data)
++                data = ast.literal_eval(data)
+                 
+                 x = int(data[0])
+                 y = int(data[1]) + 30

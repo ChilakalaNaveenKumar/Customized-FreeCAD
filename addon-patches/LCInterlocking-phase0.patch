@@ -1,0 +1,144 @@
+diff --git a/lasercut/boxproperties.py b/lasercut/boxproperties.py
+index 0f30a2d..1fe135c 100644
+--- a/lasercut/boxproperties.py
++++ b/lasercut/boxproperties.py
+@@ -68,7 +68,7 @@ class BoxProperties(ObjectProperties):
+ 
+ 
+ class TopBottomProperties(ObjectProperties):
+-    _allowed = ('position', 'height_shis notift', 'length_outside', 'width_outside', 'top_type', 'cover_length_tolerance')
++    _allowed = ('position', 'height_shift', 'length_outside', 'width_outside', 'top_type', 'cover_length_tolerance')
+ 
+     POSITION_OUTSIDE = "Outside"
+     POSITION_INSIDE = "Inside"
+diff --git a/lasercut/flextab.py b/lasercut/flextab.py
+index 5d20705..a4e030b 100644
+--- a/lasercut/flextab.py
++++ b/lasercut/flextab.py
+@@ -94,14 +94,14 @@ def make_rounded_shape(material_face, material_plane, width, pos_y, use_laser_ke
+     p7 = FreeCAD.Vector(th, half_width, z)
+     p8 = FreeCAD.Vector(0, half_width, z)
+ 
+-    l1 = Part.Line(p1, p2)
++    l1 = Part.LineSegment(p1, p2)
+     c2 = make_bezier_curve([p2, cp2_1, p3])
+     c3 = make_bezier_curve([p3, cp3_1, cp3_2, p4])
+-    l4 = Part.Line(p4, p5)
++    l4 = Part.LineSegment(p4, p5)
+     c5 = make_bezier_curve([p5, cp5_1, p6])
+-    l6 = Part.Line(p6, p7)
+-    l7 = Part.Line(p7, p8)
+-    l8 = Part.Line(p8, p1)
++    l6 = Part.LineSegment(p6, p7)
++    l7 = Part.LineSegment(p7, p8)
++    l8 = Part.LineSegment(p8, p1)
+ 
+     shape = Part.Shape([l1, c2, c3, l4, c5, l6, l7, l8])
+     wire = Part.Wire(shape.Edges)
+@@ -135,14 +135,14 @@ def make_rounded_shape_for_groove(material_face, material_plane, width, pos_y, u
+     p7 = FreeCAD.Vector(0.7 * th, half_width, z)
+     p8 = FreeCAD.Vector(0, half_width, z)
+ 
+-    l1 = Part.Line(p1, p2)
+-    l2 = Part.Line(p2, p3)
+-    l3 = Part.Line(p3, p4)
++    l1 = Part.LineSegment(p1, p2)
++    l2 = Part.LineSegment(p2, p3)
++    l3 = Part.LineSegment(p3, p4)
+     c4 = make_bezier_curve([p4, cp4_1, p5])
+-    l5 = Part.Line(p5, p6)
++    l5 = Part.LineSegment(p5, p6)
+     c6 = make_bezier_curve([p6, cp6_1, p7])
+-    p7 = Part.Line(p7, p8)
+-    p8 = Part.Line(p8, p1)
++    p7 = Part.LineSegment(p7, p8)
++    p8 = Part.LineSegment(p8, p1)
+ 
+     shape = Part.Shape([l1, l2, l3, c4, l5, c6, p7, p8])
+     wire = Part.Wire(shape.Edges)
+@@ -151,8 +151,6 @@ def make_rounded_shape_for_groove(material_face, material_plane, width, pos_y, u
+     part.translate(FreeCAD.Vector(0, pos_y, 0))
+     #Part.show(part)
+ 
+-    part = helper.make_dog_bone_on_limits_on_xz(part, part_thickness)
+-
+     return part
+ 
+ 
+@@ -193,12 +191,12 @@ def make_flex_slot(material_face, material_plane, width, pos_y, use_laser_kerf =
+     arc_dir_vector.normalize()
+     arc_cp = (rp3 + lp3) * 0.5 + arc_dir_vector * local_axe_tmp.Length * 0.5
+ 
+-    l1 = Part.Line(lp1, lp2)
++    l1 = Part.LineSegment(lp1, lp2)
+     c2 = make_bezier_curve([lp2, lcp2_1, lcp2_2, lp3])
+     a3 = Part.Arc(lp3, arc_cp, rp3)
+     c4 = make_bezier_curve([rp2, rcp2_1, rcp2_2, rp3])
+-    l5 = Part.Line(rp1, rp2)
+-    l6 = Part.Line(rp1, lp1)
++    l5 = Part.LineSegment(rp1, rp2)
++    l6 = Part.LineSegment(rp1, lp1)
+ 
+     shape = Part.Shape([l1, c2, a3, c4, l5, l6])
+     wire = Part.Wire(shape.Edges)
+diff --git a/lasercut/hingesproperties.py b/lasercut/hingesproperties.py
+index 63c1335..ebc807d 100644
+--- a/lasercut/hingesproperties.py
++++ b/lasercut/hingesproperties.py
+@@ -32,7 +32,7 @@ import copy
+ class HingesProperties(helper.ObjectProperties):
+ 
+     _allowed = ('freecad_face_1_name', 'freecad_object_1_name', 'freecad_face_2_name', 'freecad_object_2_name', 'name',
+-                'seg_face_1', 'seg_face_2', 'extrustion_vector', 'rad_angle', 'deg_angle', 'rotation_vector'
++                'seg_face_1', 'seg_face_2', 'extrustion_vector', 'rad_angle', 'deg_angle', 'rotation_vector',
+                 'arc_length', 'arc_inner_radius', 'arc_outer_radius',
+                 'min_links_nb', 'nb_link', 'thickness', 'reversed_angle')
+ 
+@@ -85,7 +85,7 @@ class HingesProperties(helper.ObjectProperties):
+ class GlobalLivingMaterialProperties(helper.ObjectProperties):
+ 
+     _allowed = ('new_name', 'thickness', 'laser_beam_diameter', 'freecad_object_name',
+-                'freecad_object_label'
++                'freecad_object_label',
+                 'generate_solid', 'dog_bone', 'link_clearance', 'solid_name',
+                 'hinge_type', "alternate_nb_hinge", "occupancy_ratio")
+ 
+diff --git a/lasercut/roundedboxproperties.py b/lasercut/roundedboxproperties.py
+index 2f1eba5..5d44b60 100644
+--- a/lasercut/roundedboxproperties.py
++++ b/lasercut/roundedboxproperties.py
+@@ -40,7 +40,7 @@ class RoundedBoxProperties(ObjectProperties):
+             self.height = 30.
+         if not hasattr(self, 'thickness'):
+             self.thickness = 3.
+-        if not hasattr(self, 'cut_nb'):
++        if not hasattr(self, 'cut'):
+             self.cut = int(0)
+ 
+         self.side_length = 0.
+diff --git a/panel/propertieslist.py b/panel/propertieslist.py
+index 9c29036..930b343 100644
+--- a/panel/propertieslist.py
++++ b/panel/propertieslist.py
+@@ -9,6 +9,9 @@ import json
+ class Empty(object):
+     pass
+ 
++# Only these classes may be rebuilt from saved document text
++_RESTORABLE = {c.__name__: c for c in (MaterialProperties, TabProperties, HingesProperties)}
++
+ class PropertiesList():
+     def __init__(self):
+         self.lst = []
+@@ -34,7 +37,10 @@ class PropertiesList():
+         bckp = json.loads(state)
+         for obj in bckp:
+             tmp = Empty()
+-            tmp.__class__ = eval(obj["obj_class"]) # Class defined must be in import
++            cls = _RESTORABLE.get(obj.get("obj_class"))
++            if cls is None:
++                raise ValueError("LCInterlocking: unknown saved class %r" % (obj.get("obj_class"),))
++            tmp.__class__ = cls
+             for k, v in obj.items():
+                 setattr(tmp, k, v)
+             self.lst.append(tmp)
