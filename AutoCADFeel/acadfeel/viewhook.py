@@ -165,7 +165,7 @@ class ViewHook:
         self.saved_sel = None
         self.last = None
         self._want = None
-        self.overlay = overlay.Overlay(view)
+        self.overlay = overlay.Overlay(view, on_lost=self._lost)
         self.filter = _Filter(self)
         self.widgets = []
         self.attach_widgets()
@@ -249,6 +249,13 @@ class ViewHook:
                 self.release(pos, False)
         elif self.start is not None and not self.manual:
             self.move(pos)
+
+    def _lost(self):
+        """The drag ended where this hook never heard the release: forget it, select nothing."""
+        self.start = self.mode = None
+        self.dragging = self.manual = False
+        self._want = None
+        self._want_moves(False)
 
     def _draw(self):
         if self._want is not None:
