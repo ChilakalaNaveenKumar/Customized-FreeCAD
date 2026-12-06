@@ -1,0 +1,163 @@
+batch2 tests+App2: 3 modules, 193649 tokens, 330 s
+batch0 AutoCADFeel: 3 modules, 238428 tokens, 384 s
+batch1 aibridge tools+kb: 3 modules, 212721 tokens, 432 s
+batch3 App3-5: 3 modules, 245851 tokens, 528 s
+v2 deepen tests p1+p2: 2 modules (54 files), 223899 tokens (+ an untracked fork for p2), 649 s
+v2 deepen acadfeel p1,p2 + aibridge core: 3 modules (54 files), 154333 tokens (+ untracked sub-agent for aibridge), 661 s
+v2 deepen tools p1,p2 + kb: 3 modules (58 files), 247438 tokens (+2 untracked forks), 750 s
+v2 deepen App1-3: 3 modules (90 files), 367010 tokens, 933 s
+v2 deepen App4-5+nativeifc: 3 modules (81 files), tokens n/a (forks used), finished
+w1 App6: 1 module (24 files), 155586 tokens, 279 s, no forks
+w1 Base4-5: 2 modules (55 files), 300926 tokens, 642 s, no forks
+w1 Gui1,10,11: 3 modules (90 files), 395817 tokens, 762 s, no forks
+w1 Gui12-14: 3 modules (83 files), 413243 tokens, 691 s, no forks
+w1 Base1-3: 3 modules (90 files), 467155 tokens, 975 s, no forks
+w1 Gui2-4: 3 modules (90 files), 512548 tokens, 1080 s, no forks
+w1 Dialogs3+Inventor: 3 modules (47 files), 289348 tokens, 424 s
+w1 Gui5-7: 3 modules (90 files), 396183 tokens, 769 s
+w1 Gui8-9+3Dconnexion: 3 modules (78 files), 384283 tokens, 670 s
+w1 DAGView+Dialogs1-2: 3 modules (68 files), 442251 tokens, 741 s
+w1 Quarter dev/handlers+Selection: 3 modules (30 files), 276401 tokens, 427 s
+w1 QSint+Quarter: 3 modules (49 files), 239976 tokens, 448 s
+w1 StyleParams+TaskView+propeditor: 3 modules (32 files), 305702 tokens, 470 s
+w1 Navigation+Prefs: 3 modules (60 files), 393748 tokens, 657 s
+w1 BIM utils: 1 module (3 files), 91111 tokens, 122 s
+w1 BIM tests+importers: 3 modules (50 files), 408078 tokens, 686 s
+w1 BIM bimcommands 1-3: 3 modules (81 files), 373589 tokens, 749 s
+w1 Draft core: 3 modules (42 files), 316561 tokens, 648 s
+w1 BIM core+Dice3DS: 3 modules (52 files), 498231 tokens, 1038 s
+w1 Draft geoutils+guitools1-2: 3 modules (78 files), 413528 tokens, 710 s
+w1 Draft viewproviders: 1 module (23 files), 195456 tokens, 368 s
+w1 Draft guitools3+make1+objects: 3 modules (63 files), 320428 tokens, 609 s
+w1 Draft panels+tests+utils: 3 modules (36 files), 269913 tokens, 666 s
+w1 Part/App3-5: 3 modules (90 files), 350453 tokens, 637 s
+w1 Part+Part/App1-2: 3 modules (68 files), 354874 tokens, 762 s
+w1 HLRBRep+ShapeFix+AttachEditor: 3 modules (25 files), 222643 tokens, 456 s
+w1 BOPTools+BasicShapes+CompoundTools: 3 modules (21 files), 179962 tokens, 314 s
+w1 ChFi2d+Geom2d+GeomPlate: 3 modules (24 files), 255125 tokens, 541 s
+w1 Part/App6-8: 3 modules (74 files), 411302 tokens, 926 s
+w1 Part tests: 1 module (10 files), 135099 tokens, 211 s
+w1 Part/Gui4-6: 3 modules (63 files), 254063 tokens, 447 s
+w1 Part/Gui1-3: 3 modules (90 files), 470944 tokens, 3692 s
+w1 PartDesign+App1-2: 3 modules (68 files), 374114 tokens, 3453 s
+w1 PD Gui3-5: 3 modules (78 files), 251708 tokens, 3224 s
+w1 fcgear+fcsprocket: 2 modules (4 files), 118594 tokens, 216 s
+w1 PD Scripts+WizardShaft+Tests: 3 modules (40 files), 294245 tokens, 547 s
+w1 PD App3+Gui1-2: 3 modules (75 files), 482598 tokens, 3661 s
+w1 Sketcher tests: 1 module (7 files), 138795 tokens, 178 s
+w1 Sketcher+App1-2: 3 modules (49 files), 334407 tokens, 737 s
+w1 Sketcher Gui3-4+ProfileLib: 3 modules (63 files), 357502 tokens, 702 s
+w1 planegcs+Sketcher Gui1-2: 3 modules (71 files), 431965 tokens, 944 s
+w1 TechDraw+App1-2: 3 modules (68 files), 431122 tokens, 666 s
+w1 TechDraw App3-5: 3 modules (90 files), 498327 tokens, 719 s
+w1 TechDraw Gui2-4: 3 modules (90 files), 365815 tokens, 563 s
+w1 TechDraw App6+Gui1,10: 3 modules (53 files), 400057 tokens, 659 s
+w1 TechDraw Gui5-7: 3 modules (90 files), 381649 tokens, 588 s
+w1 TechDraw tests+tools: 2 modules (29 files), 174411 tokens, 324 s
+w1 TechDraw Gui8-9+Widgets: 3 modules (66 files), 328138 tokens, 651 s
+w2 root+Ext+Main+Mod: 4 modules (27 files), 191926 tokens, 449 s
+w2 AddonManager tests+Widgets: 3 modules (50 files), 279364 tokens, 479 s
+w2 AddonManager core: 3 modules (49 files), 382461 tokens, 602 s
+w2 Assembly: 3 modules (51 files), 384592 tokens, 638 s
+w2 Assembly Gui: 1 module (20 files), 154632 tokens, 231 s
+w2 CAM+App1-2: 3 modules (49 files), 336104 tokens, 564 s
+w2 CAM Gui+Path+Base: 3 modules (50 files), 277479 tokens, 460 s
+w2 CAM tests 1-3: 3 modules (70 files), 419238 tokens, 797 s
+w2 CAM Tool docobject+library+machine: 3 modules (23 files), 182124 tokens, 346 s
+w2 CAM post scripts2+Tool+assets: 3 modules (31 files), 267444 tokens, 537 s
+w2 CAM Tool shape+toolbit+mixins: 3 modules (32 files), 165156 tokens, 317 s
+w2 CAM Dressup+Main+Op: 3 modules (63 files), 465946 tokens, 965 s
+w2 CAM Op/Gui+Post+scripts1: 3 modules (66 files), 511677 tokens, 971 s
+w2 Cloud: 1 module (11 files), 129891 tokens, 185 s
+w2 CAM toolbit models+serializers+ui: 3 modules (32 files), 189739 tokens, 404 s
+w2 PathScripts+Simulator App+GL1: 3 modules (42 files), 263805 tokens, 521 s
+w2 Simulator GL2+libarea: 2 modules (37 files), 284578 tokens, 509 s
+w2 Fem+App1-2: 3 modules (74 files), 367884 tokens, 622 s
+w2 Fem Gui2-4: 3 modules (90 files), 348108 tokens, 540 s
+w2 Fem App3+VTK+Gui1: 3 modules (65 files), 328310 tokens, 610 s
+w2 Fem Gui5-6+commands: 3 modules (49 files), 281507 tokens, 473 s
+w2 Fem examples1-2+guiutils: 3 modules (69 files), 296965 tokens, 537 s
+w2 Fem objects2+solver+calculix1: 3 modules (55 files), 251384 tokens, 498 s
+w2 calculix2+elmer+mystran: 3 modules (42 files), 244273 tokens, 503 s
+w2 Fem inout+mesh+objects1: 3 modules (53 files), 324383 tokens, 691 s
+w2 z88+Fem taskpanels: 3 modules (39 files), 252672 tokens, 415 s
+w2 Fem viewprovider2: 1 module (12 files), 132137 tokens, 198 s
+w2 Inspection: 1 module (16 files), 143829 tokens, 193 s
+w2 femtest+femtools+viewprovider1: 3 modules (67 files), 270896 tokens, 556 s
+w2 JtReader: 1 module (26 files), 121673 tokens, 202 s
+w2 Import core+App: 3 modules (38 files), 218054 tokens, 378 s
+w2 materialtools: 1 module (4 files), 121477 tokens, 175 s
+w2 Import SCL+dxf+Gui: 3 modules (32 files), 280279 tokens, 555 s
+w2 Material Gui+tests: 3 modules (62 files), 320479 tokens, 498 s
+w2 Measure: 3 modules (48 files), 274320 tokens, 453 s
+w2 Material core+App: 3 modules (67 files), 325908 tokens, 668 s
+w2 Mesh core+App: 3 modules (53 files), 266844 tokens, 504 s
+w2 Mesh Core+IO: 3 modules (70 files), 299069 tokens, 672 s
+w2 OpenSCAD: 1 module (21 files), 228973 tokens, 339 s
+w2 MeshPart: 3 modules (33 files), 268955 tokens, 505 s
+w2 Mesh Gui: 2 modules (59 files), 387704 tokens, 612 s
+w2 Points: 3 modules (33 files), 238338 tokens, 448 s
+w2 Robot core+App: 2 modules (35 files), 179241 tokens, 360 s
+w2 ReverseEngineering: 3 modules (32 files), 230119 tokens, 410 s
+w2 Robot Gui: 2 modules (42 files), 186177 tokens, 329 s
+w2 TemplatePyMod: 1 module (13 files), 132695 tokens, 206 s
+w2 Sandbox+Show: 2 modules (37 files), 271411 tokens, 516 s
+w2 Start: 3 modules (40 files), 165355 tokens, 299 s
+w2 Surface: 3 modules (52 files), 236975 tokens, 419 s
+w2 Tux: 1 module (4 files), 108248 tokens, 160 s
+w2 Test: 1 module (28 files), 208368 tokens, 343 s
+w2 Thumbnail+_TEMPLATEPY_: 2 modules (11 files), 102541 tokens, 127 s
+w2 _TEMPLATE_: 1 module (10 files), 96843 tokens, 136 s
+w2 Web+Tools: 2 modules (27 files), 174919 tokens, 305 s
+w2 Spreadsheet core+App+Gui1: 3 modules (60 files), 374709 tokens, 789 s
+w2 fcbt: 1 module (10 files), 103396 tokens, 135 s
+w2 3D_Printing_Tools: 1 module (5 files), 113701 tokens, 165 s
+w2 Tools plugins: 1 module (6 files), 151006 tokens, 183 s
+w2 Cables top: 1 module (8 files), 115418 tokens, 172 s
+w2 Tools bindings+embedded: 2 modules (32 files), 185336 tokens, 342 s
+w2 Cables examples: 1 module (3 files), 125439 tokens, 205 s
+w2 CurvedShapes: 1 module (12 files), 196318 tokens, 286 s
+w2 A2plus: 2 modules (38 files), 418695 tokens, 640 s
+w2 Cables freecad: 1 module (25 files), 357447 tokens, 592 s
+w2 Defeaturing: 1 module (8 files), 180492 tokens, 264 s
+w2 Curves part4+lib: 2 modules (31 files), 275792 tokens, 506 s
+w2 ExplodedAssembly: 1 module (4 files), 134212 tokens, 223 s
+w2 HistoryWB actions docs/config/history: 3 modules (15 files), 124814 tokens, 255 s
+w2 HistoryWB core+app+diffs: 3 modules (16 files), 142770 tokens, 274 s
+w2 Gridfinity: 1 module (17 files), 215344 tokens, 323 s
+w2 FrameForge: 1 module (25 files), 275689 tokens, 518 s
+w2 HistoryWB git_repo/workflow/settings: 3 modules (13 files), 127435 tokens, 218 s
+w2 Curves parts 1-3: 3 modules (90 files), 538841 tokens, 1091 s
+w2 HistoryWB snapshots/entry/domain: 3 modules (33 files), 213279 tokens, 365 s
+w2 HistoryWB scripts: 1 module (7 files), 114275 tokens, 157 s
+w2 HistoryWB views 1: 3 modules (21 files), 166123 tokens, 313 s
+w2 HistoryWB views 2: 3 modules (13 files), 132512 tokens, 237 s
+w2 HistoryWB infra+ui+presenters: 3 modules (42 files), 238966 tokens, 509 s
+w2 HistoryWB unit tests 1: 3 modules (12 files), 135846 tokens, 203 s
+w2 HistoryWB unit tests 2: 3 modules (13 files), 128815 tokens, 215 s
+w2 HistoryWB tests root/fakes/integration: 3 modules (21 files), 168482 tokens, 338 s
+w2 HistoryWB unit tests 3: 3 modules (12 files), 170498 tokens, 333 s
+w2 LCInterlocking top: 1 module (5 files), 111729 tokens, 184 s
+w2 LCInterlocking lasercut: 1 module (13 files), 179232 tokens, 330 s
+w2 HistoryWB ui tests: 3 modules (53 files), 274136 tokens, 437 s
+w2 LCInterlocking panel: 1 module (14 files), 151570 tokens, 271 s
+w2 HistoryWB unit tests 4: 3 modules (49 files), 321148 tokens, 568 s
+w2 Reinforcement core: 1 module (13 files), 199506 tokens, 376 s
+w2 Reinforcement Drawing+Slab: 2 modules (12 files), 267475 tokens, 428 s
+w2 Reinforcement BBS+Beam+BOM: 3 modules (27 files), 309726 tokens, 530 s
+w2 Silk: 2 modules (43 files), 292157 tokens, 535 s
+w2 Reinforcement Col/Foot/Cut: 3 modules (14 files), 292579 tokens, 701 s
+w2 ThreadProfile+dodo: 2 modules (24 files), 358680 tokens, 642 s
+w2 fasteners part3+tests: 2 modules (18 files), 170615 tokens, 328 s
+w2 gears scripts+tests: 2 modules (19 files), 175869 tokens, 326 s
+w2 gears examples+freecad+pygears: 3 modules (34 files), 280216 tokens, 518 s
+w2 fasteners core+FsF1-2: 3 modules (77 files), 386865 tokens, 816 s
+w2 lattice2 Base+test: 2 modules (11 files), 146516 tokens, 242 s
+w2 pcb generateModels: 1 module (17 files), 128365 tokens, 205 s
+w2 lattice2 parts 1-2: 2 modules (60 files), 358531 tokens, 692 s
+w2 kicadStepUp: 3 modules (34 files), 347264 tokens, 887 s
+w2 sheetmetal: 3 modules (37 files), 370011 tokens, 709 s
+w2 woodworking core+Docs+Tools1: 3 modules (41 files), 284033 tokens, 585 s
+w2 woodworking Tools5: 1 module (27 files), 189974 tokens, 404 s
+w2 pcb core+command+formats: 3 modules (64 files), 429033 tokens, 1069 s
+w2 woodworking Tools2-4: 3 modules (90 files), 332389 tokens, 720 s

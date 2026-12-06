@@ -7,7 +7,9 @@ FreeCAD 1.1.4 with an AI assistant built in, an AutoCAD-style add-on, and fixes 
 | `aibridge/` | The AI bridge: the in-app chat panel, ~318 `fcad` tools the AI uses, the FreeCAD knowledge base (`kb/`) and tests (`tests/`). |
 | `addon/` | AutoCAD Feel workbench: AutoCAD-style ribbon, command line and shortcuts. |
 | `freecad-patches/` | Fixes to FreeCAD's own source, as patches for FreeCAD 1.1.4 (`git am` on the 1.1.4 tag). |
-| `docs/` | Tool gap lists, research and the brief for adding tools. |
+| `addon-patches/` | Our fixes to 7 add-ons, with `check.sh` / `apply.sh` to re-apply them after an add-on update. |
+| `kg/` | `cadkg`: our knowledge graph of FreeCAD, the add-ons and our code (code only; the 600 MB of built data is regenerated locally). |
+| `docs/` | Tool gap lists and research; `project/` (planner, handoff), `issue_plan/` (1,113-issue plan, Phase 0 results), `review/` (code review and fixes), `inventory/` (every command and function). |
 
 ## Run
 1. Build or install FreeCAD 1.1.4 and apply `freecad-patches/`.

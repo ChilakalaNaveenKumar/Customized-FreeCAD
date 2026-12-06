@@ -1,0 +1,359 @@
+# cadkg stale  (checked 2026-12-06 18:11:38)
+# graph built 2026-12-06T18:11:30: 0 file(s) changed, 0 new, 0 deleted since then
+# write-ups: 74 stale module(s), 242 stale file(s); 34 module(s) to analyse without a write-up
+
+## write-ups whose sources changed since they were written
+[module] addons/CurvedShapes  (data/modules/addons_CurvedShapes.md, written 2026-12-06T13:16:48)  6 of 12 file(s)
+   changed  addons/CurvedShapes/CurvedArray.py
+   changed  addons/CurvedShapes/CurvedPathArray.py
+   changed  addons/CurvedShapes/CurvedSegment.py
+   changed  addons/CurvedShapes/CurvedShapes.py
+   changed  addons/CurvedShapes/InterpolatedMiddle.py
+   changed  addons/CurvedShapes/NotchConnector.py
+[module] addons/FrameForge  (data/modules/addons_FrameForge.md, written 2026-12-06T13:28:47)  3 of 25 file(s)
+   changed  addons/FrameForge/freecad/frameforge/extruded_cutout.py
+   changed  addons/FrameForge/freecad/frameforge/profile.py
+   changed  addons/FrameForge/freecad/frameforge/trimmed_profile.py
+[module] addons/LCInterlocking/lasercut  (data/modules/addons_LCInterlocking_lasercut.md, written 2026-12-06T13:44:12)  4 of 13 file(s)
+   changed  addons/LCInterlocking/lasercut/boxproperties.py
+   changed  addons/LCInterlocking/lasercut/flextab.py
+   changed  addons/LCInterlocking/lasercut/hingesproperties.py
+   changed  addons/LCInterlocking/lasercut/roundedboxproperties.py
+[module] addons/LCInterlocking/panel  (data/modules/addons_LCInterlocking_panel.md, written 2026-12-06T13:44:57)  1 of 14 file(s)
+   changed  addons/LCInterlocking/panel/propertieslist.py
+[module] addons/Reinforcement/BillOfMaterial  (data/modules/addons_Reinforcement_BillOfMaterial.md, written 2026-12-06T13:53:10)  1 of 10 file(s)
+   changed  addons/Reinforcement/BillOfMaterial/BillOfMaterial_SVG.py
+[module] addons/kicadStepUpMod/fcad_parser  (data/modules/addons_kicadStepUpMod_fcad_parser.md, written 2026-12-06T14:13:39)  1 of 6 file(s)
+   changed  addons/kicadStepUpMod/fcad_parser/sexp_parser/sexp_parser.py
+[module] addons/pcb  (data/modules/addons_pcb.md, written 2026-12-06T14:20:58)  7 of 17 file(s)
+   deleted  addons/pcb/OpenSCAD2Dgeom.py
+   changed  addons/pcb/PCBboard.py
+   changed  addons/pcb/PCBdataBase.py
+   changed  addons/pcb/PCBfunctions.py
+   changed  addons/pcb/PCBobjects.py
+   changed  addons/pcb/PCBpartManaging.py
+   added    addons/pcb/PCBOpenSCAD2Dgeom.py
+[module] addons/pcb/command  (data/modules/addons_pcb_command.md, written 2026-12-06T14:20:59)  2 of 30 file(s)
+   changed  addons/pcb/command/PCBassembly.py
+   changed  addons/pcb/command/PCBassignModel.py
+[module] addons/pcb/formats  (data/modules/addons_pcb_formats.md, written 2026-12-06T14:21:00)  1 of 17 file(s)
+   changed  addons/pcb/formats/dialogMAIN_FORM.py
+[module] addons/sheetmetal  (data/modules/addons_sheetmetal.md, written 2026-12-06T14:18:06)  1 of 30 file(s)
+   changed  addons/sheetmetal/SheetMetalNewUnfolder.py
+[module] aibridge/AIBridge/aibridge  (data/modules/aibridge_AIBridge_aibridge.md, written 2026-12-06T09:02:00)  9 of 19 file(s)
+   changed  aibridge/AIBridge/aibridge/bimfast.py
+   changed  aibridge/AIBridge/aibridge/chat.py
+   changed  aibridge/AIBridge/aibridge/opening.py
+   changed  aibridge/AIBridge/aibridge/pipeline.py
+   changed  aibridge/AIBridge/aibridge/replay.py
+   changed  aibridge/AIBridge/aibridge/resources.py
+   changed  aibridge/AIBridge/aibridge/server.py
+   changed  aibridge/AIBridge/aibridge/showcase.py
+   changed  aibridge/AIBridge/aibridge/view3d.py
+[module] aibridge/AIBridge/aibridge/tools (part 1/2)  (data/modules/aibridge_AIBridge_aibridge_tools_part_1_2.md, written 2026-12-06T09:03:26)  9 of 30 file(s)
+   changed  aibridge/AIBridge/aibridge/tools/app_x.py
+   changed  aibridge/AIBridge/aibridge/tools/assets.py
+   changed  aibridge/AIBridge/aibridge/tools/copy.py
+   changed  aibridge/AIBridge/aibridge/tools/core.py
+   changed  aibridge/AIBridge/aibridge/tools/edit.py
+   changed  aibridge/AIBridge/aibridge/tools/elec_io.py
+   changed  aibridge/AIBridge/aibridge/tools/kb.py
+   changed  aibridge/AIBridge/aibridge/tools/kicad_backend.py
+   changed  aibridge/AIBridge/aibridge/tools/observe.py
+[module] aibridge/AIBridge/aibridge/tools (part 2/2)  (data/modules/aibridge_AIBridge_aibridge_tools_part_2_2.md, written 2026-12-06T09:03:27)  5 of 11 file(s)
+   changed  aibridge/AIBridge/aibridge/tools/review.py
+   changed  aibridge/AIBridge/aibridge/tools/script.py
+   changed  aibridge/AIBridge/aibridge/tools/sheetpage.py
+   changed  aibridge/AIBridge/aibridge/tools/spec.py
+   changed  aibridge/AIBridge/aibridge/tools/window.py
+[module] aibridge/kb  (data/modules/aibridge_kb.md, written 2026-12-06T09:03:27)  8 of 17 file(s)
+   changed  aibridge/kb/gen/build_cards.py
+   changed  aibridge/kb/gen/build_knowledge.py
+   changed  aibridge/kb/gen/coverage.py
+   changed  aibridge/kb/gen/fetch_wiki.py
+   changed  aibridge/kb/gen/wiki.py
+   changed  aibridge/kb/gen/x_api.py
+   changed  aibridge/kb/gen/x_commands.py
+   changed  aibridge/kb/kbsql.py
+[module] aibridge/tests (part 1/2)  (data/modules/aibridge_tests_part_1_2.md, written 2026-12-06T09:01:45)  29 of 30 file(s)  MODULE REGROUPED -> aibridge/tests (part 1/4); aibridge/tests (part 2/4)
+   changed  aibridge/tests/gui_draft_helpers.py
+   changed  aibridge/tests/gui_open_probe.py
+   changed  aibridge/tests/gui_walk.py
+   changed  aibridge/tests/gui_walk2.py
+   changed  aibridge/tests/test_app_x.py
+   changed  aibridge/tests/test_assets.py
+   changed  aibridge/tests/test_bim.py
+   changed  aibridge/tests/test_bim2.py
+   changed  aibridge/tests/test_bimx.py
+   changed  aibridge/tests/test_brief.py
+   changed  aibridge/tests/test_ceiling_plan.py
+   changed  aibridge/tests/test_chat_rollover.py
+   changed  aibridge/tests/test_clash_scale.py
+   changed  aibridge/tests/test_copy.py
+   changed  aibridge/tests/test_core.py
+   changed  aibridge/tests/test_draft2.py
+   changed  aibridge/tests/test_draft2d.py
+   changed  aibridge/tests/test_edit.py
+   changed  aibridge/tests/test_edit_tools.py
+   changed  aibridge/tests/test_elec2.py
+   changed  aibridge/tests/test_elec_io.py
+   changed  aibridge/tests/test_extra_wb.py
+   changed  aibridge/tests/test_finish_levels.py
+   changed  aibridge/tests/test_geom.py
+   changed  aibridge/tests/test_interior.py
+   changed  aibridge/tests/test_kb.py
+   changed  aibridge/tests/test_kicad_backend.py
+   changed  aibridge/tests/test_lift_doors.py
+   changed  aibridge/tests/test_long_timeline.py
+[module] aibridge/tests (part 2/2)  (data/modules/aibridge_tests_part_2_2.md, written 2026-12-06T09:01:46)  24 of 24 file(s)  MODULE REGROUPED -> aibridge/tests (part 2/4); aibridge/tests (part 3/4); aibridge/tests/e2e
+   changed  aibridge/tests/test_mech_lib.py
+   changed  aibridge/tests/test_mfg.py
+   changed  aibridge/tests/test_observe.py
+   changed  aibridge/tests/test_partdesign.py
+   changed  aibridge/tests/test_parts2.py
+   changed  aibridge/tests/test_perf.py
+   changed  aibridge/tests/test_pipeline.py
+   changed  aibridge/tests/test_plan.py
+   changed  aibridge/tests/test_play_guard.py
+   changed  aibridge/tests/test_qa_fixes.py
+   changed  aibridge/tests/test_qa_fixes2.py
+   changed  aibridge/tests/test_query.py
+   changed  aibridge/tests/test_replay_audit.py
+   changed  aibridge/tests/test_replay_edit.py
+   changed  aibridge/tests/test_runtime_rework.py
+   changed  aibridge/tests/test_science.py
+   changed  aibridge/tests/test_sheet_page.py
+   changed  aibridge/tests/test_spec_check.py
+   changed  aibridge/tests/test_step_edit.py
+   changed  aibridge/tests/test_storey.py
+   changed  aibridge/tests/test_timeline_guard.py
+   changed  aibridge/tests/test_units.py
+   changed  aibridge/tests/test_viz_mfg.py
+   changed  aibridge/tests/test_voice.py
+[module] freecad/App (part 1/6)  (data/modules/freecad_App_part_1_6.md, written 2026-12-06T09:06:29)  1 of 30 file(s)
+   changed  freecad/App/AutoTransaction.cpp
+[module] freecad/App (part 3/6)  (data/modules/freecad_App_part_3_6.md, written 2026-12-06T09:06:30)  2 of 30 file(s)
+   changed  freecad/App/ExtensionPython.h
+   changed  freecad/App/GeoFeatureGroupExtension.cpp
+[module] freecad/App (part 4/6)  (data/modules/freecad_App_part_4_6.md, written 2026-12-06T09:09:29)  1 of 30 file(s)
+   changed  freecad/App/MappedName.h
+[module] freecad/Base (part 2/5)  (data/modules/freecad_Base_part_2_5.md, written 2026-12-06T09:22:27)  2 of 30 file(s)
+   changed  freecad/Base/FileInfo.cpp
+   changed  freecad/Base/PersistencePyImp.cpp
+[module] freecad/Base (part 3/5)  (data/modules/freecad_Base_part_3_5.md, written 2026-12-06T09:22:28)  1 of 30 file(s)
+   changed  freecad/Base/QuantityPyImp.cpp
+[module] freecad/Base (part 4/5)  (data/modules/freecad_Base_part_4_5.md, written 2026-12-06T09:16:52)  1 of 30 file(s)
+   changed  freecad/Base/UnitPyImp.cpp
+[module] freecad/Base (part 5/5)  (data/modules/freecad_Base_part_5_5.md, written 2026-12-06T09:16:53)  1 of 25 file(s)
+   changed  freecad/Base/UnitsApiPy.cpp
+[module] freecad/Gui (part 1/14)  (data/modules/freecad_Gui_part_1_14.md, written 2026-12-06T09:19:20)  2 of 30 file(s)
+   changed  freecad/Gui/ActiveObjectList.cpp
+   changed  freecad/Gui/BitmapFactory.cpp
+[module] freecad/Gui (part 10/14)  (data/modules/freecad_Gui_part_10_14.md, written 2026-12-06T09:19:21)  1 of 30 file(s)
+   changed  freecad/Gui/Tree.cpp
+[module] freecad/Gui (part 11/14)  (data/modules/freecad_Gui_part_11_14.md, written 2026-12-06T09:19:22)  1 of 30 file(s)
+   changed  freecad/Gui/View3DInventor.cpp
+[module] freecad/Gui (part 2/14)  (data/modules/freecad_Gui_part_2_14.md, written 2026-12-06T09:29:01)  1 of 30 file(s)
+   changed  freecad/Gui/CommandDoc.cpp
+[module] freecad/Gui (part 8/14)  (data/modules/freecad_Gui_part_8_14.md, written 2026-12-06T09:30:42)  1 of 30 file(s)
+   changed  freecad/Gui/SoFCOffscreenRenderer.cpp
+[module] freecad/Gui (part 9/14)  (data/modules/freecad_Gui_part_9_14.md, written 2026-12-06T09:30:42)  1 of 30 file(s)
+   changed  freecad/Gui/TaskElementColors.cpp
+[module] freecad/Gui/DAGView  (data/modules/freecad_Gui_DAGView.md, written 2026-12-06T09:33:45)  1 of 8 file(s)
+   changed  freecad/Gui/DAGView/DAGModel.cpp
+[module] freecad/Gui/Navigation  (data/modules/freecad_Gui_Navigation.md, written 2026-12-06T09:40:08)  2 of 23 file(s)
+   changed  freecad/Gui/Navigation/GestureNavigationStyle.cpp
+   changed  freecad/Gui/Navigation/NavigationStyle.cpp
+[module] freecad/Gui/Selection  (data/modules/freecad_Gui_Selection.md, written 2026-12-06T09:37:11)  3 of 23 file(s)
+   changed  freecad/Gui/Selection/Selection.cpp
+   changed  freecad/Gui/Selection/SelectionFilter.cpp
+   changed  freecad/Gui/Selection/SoFCUnifiedSelection.cpp
+[module] freecad/Mod/AddonManager (part 1/2)  (data/modules/freecad_Mod_AddonManager_part_1_2.md, written 2026-12-06T11:49:49)  2 of 30 file(s)
+   changed  freecad/Mod/AddonManager/AddonManagerOptions.py
+   changed  freecad/Mod/AddonManager/NetworkManager.py
+[module] freecad/Mod/AddonManager (part 2/2)  (data/modules/freecad_Mod_AddonManager_part_2_2.md, written 2026-12-06T11:49:50)  1 of 15 file(s)
+   changed  freecad/Mod/AddonManager/addonmanager_uninstaller.py
+[module] freecad/Mod/Assembly/Gui  (data/modules/freecad_Mod_Assembly_Gui.md, written 2026-12-06T11:50:50)  1 of 20 file(s)
+   changed  freecad/Mod/Assembly/Gui/ViewProviderAssemblyPyImp.cpp
+[module] freecad/Mod/BIM (part 1/2)  (data/modules/freecad_Mod_BIM_part_1_2.md, written 2026-12-06T09:51:52)  10 of 30 file(s)
+   changed  freecad/Mod/BIM/Arch.py
+   changed  freecad/Mod/BIM/ArchBuildingPart.py
+   changed  freecad/Mod/BIM/ArchCommands.py
+   changed  freecad/Mod/BIM/ArchComponent.py
+   changed  freecad/Mod/BIM/ArchIFC.py
+   changed  freecad/Mod/BIM/ArchMaterial.py
+   changed  freecad/Mod/BIM/ArchPipe.py
+   changed  freecad/Mod/BIM/ArchRoof.py
+   changed  freecad/Mod/BIM/ArchSchedule.py
+   changed  freecad/Mod/BIM/ArchSectionPlane.py
+[module] freecad/Mod/BIM (part 2/2)  (data/modules/freecad_Mod_BIM_part_2_2.md, written 2026-12-06T09:51:56)  6 of 19 file(s)
+   changed  freecad/Mod/BIM/ArchSpace.py
+   changed  freecad/Mod/BIM/ArchStairs.py
+   changed  freecad/Mod/BIM/ArchStructure.py
+   changed  freecad/Mod/BIM/ArchVRM.py
+   changed  freecad/Mod/BIM/ArchWall.py
+   changed  freecad/Mod/BIM/ArchWindow.py
+[module] freecad/Mod/BIM/bimcommands (part 2/3)  (data/modules/freecad_Mod_BIM_bimcommands_part_2_3.md, written 2026-12-06T09:50:01)  9 of 30 file(s)
+   changed  freecad/Mod/BIM/bimcommands/BimIfcExplorer.py
+   changed  freecad/Mod/BIM/bimcommands/BimIfcProperties.py
+   changed  freecad/Mod/BIM/bimcommands/BimIfcQuantities.py
+   changed  freecad/Mod/BIM/bimcommands/BimLayers.py
+   changed  freecad/Mod/BIM/bimcommands/BimLibrary.py
+   changed  freecad/Mod/BIM/bimcommands/BimPanel.py
+   changed  freecad/Mod/BIM/bimcommands/BimPreflight.py
+   changed  freecad/Mod/BIM/bimcommands/BimProjectManager.py
+   changed  freecad/Mod/BIM/bimcommands/BimRewire.py
+[module] freecad/Mod/BIM/bimcommands (part 3/3)  (data/modules/freecad_Mod_BIM_bimcommands_part_3_3.md, written 2026-12-06T09:50:06)  4 of 21 file(s)
+   changed  freecad/Mod/BIM/bimcommands/BimSlab.py
+   changed  freecad/Mod/BIM/bimcommands/BimViews.py
+   changed  freecad/Mod/BIM/bimcommands/BimWindow.py
+   changed  freecad/Mod/BIM/bimcommands/BimWindows.py
+[module] freecad/Mod/BIM/importers  (data/modules/freecad_Mod_BIM_importers.md, written 2026-12-06T09:49:26)  10 of 17 file(s)
+   changed  freecad/Mod/BIM/importers/exportIFC.py
+   changed  freecad/Mod/BIM/importers/importDAE.py
+   changed  freecad/Mod/BIM/importers/importGBXML.py
+   changed  freecad/Mod/BIM/importers/importIFC.py
+   changed  freecad/Mod/BIM/importers/importIFCHelper.py
+   changed  freecad/Mod/BIM/importers/importIFCmulticore.py
+   changed  freecad/Mod/BIM/importers/importJSON.py
+   changed  freecad/Mod/BIM/importers/importOBJ.py
+   changed  freecad/Mod/BIM/importers/importSH3DHelper.py
+   changed  freecad/Mod/BIM/importers/importWebGL.py
+[module] freecad/Mod/BIM/nativeifc  (data/modules/freecad_Mod_BIM_nativeifc.md, written 2026-12-06T09:09:31)  1 of 21 file(s)
+   changed  freecad/Mod/BIM/nativeifc/ifc_observer.py
+[module] freecad/Mod/CAM  (data/modules/freecad_Mod_CAM.md, written 2026-12-06T11:56:50)  1 of 9 file(s)
+   changed  freecad/Mod/CAM/Init.py
+[module] freecad/Mod/Draft  (data/modules/freecad_Mod_Draft.md, written 2026-12-06T09:51:12)  5 of 19 file(s)
+   changed  freecad/Mod/Draft/DraftGui.py
+   changed  freecad/Mod/Draft/TestDraft.py
+   changed  freecad/Mod/Draft/importDWG.py
+   changed  freecad/Mod/Draft/importDXF.py
+   changed  freecad/Mod/Draft/importSVG.py
+[module] freecad/Mod/Draft/draftfunctions  (data/modules/freecad_Mod_Draft_draftfunctions.md, written 2026-12-06T09:51:21)  3 of 20 file(s)
+   changed  freecad/Mod/Draft/draftfunctions/offset.py
+   changed  freecad/Mod/Draft/draftfunctions/scale.py
+   changed  freecad/Mod/Draft/draftfunctions/svgshapes.py
+[module] freecad/Mod/Draft/draftguitools (part 1/3)  (data/modules/freecad_Mod_Draft_draftguitools_part_1_3.md, written 2026-12-06T09:53:05)  1 of 30 file(s)
+   changed  freecad/Mod/Draft/draftguitools/gui_hatch.py
+[module] freecad/Mod/Draft/draftguitools (part 2/3)  (data/modules/freecad_Mod_Draft_draftguitools_part_2_3.md, written 2026-12-06T09:53:11)  3 of 30 file(s)
+   changed  freecad/Mod/Draft/draftguitools/gui_selectplane.py
+   changed  freecad/Mod/Draft/draftguitools/gui_setstyle.py
+   changed  freecad/Mod/Draft/draftguitools/gui_snapper.py
+[module] freecad/Mod/Draft/draftguitools (part 3/3)  (data/modules/freecad_Mod_Draft_draftguitools_part_3_3.md, written 2026-12-06T10:00:54)  1 of 5 file(s)
+   changed  freecad/Mod/Draft/draftguitools/gui_trackers.py
+[module] freecad/Mod/Draft/draftobjects  (data/modules/freecad_Mod_Draft_draftobjects.md, written 2026-12-06T10:01:07)  2 of 28 file(s)
+   changed  freecad/Mod/Draft/draftobjects/dimension.py
+   changed  freecad/Mod/Draft/draftobjects/hatch.py
+[module] freecad/Mod/Draft/drafttaskpanels  (data/modules/freecad_Mod_Draft_drafttaskpanels.md, written 2026-12-06T10:01:57)  4 of 7 file(s)
+   changed  freecad/Mod/Draft/drafttaskpanels/task_circulararray.py
+   changed  freecad/Mod/Draft/drafttaskpanels/task_orthoarray.py
+   changed  freecad/Mod/Draft/drafttaskpanels/task_polararray.py
+   changed  freecad/Mod/Draft/drafttaskpanels/task_shapestring.py
+[module] freecad/Mod/Draft/drafttests  (data/modules/freecad_Mod_Draft_drafttests.md, written 2026-12-06T10:02:03)  1 of 17 file(s)
+   changed  freecad/Mod/Draft/drafttests/test_dwg.py
+[module] freecad/Mod/Draft/draftutils  (data/modules/freecad_Mod_Draft_draftutils.md, written 2026-12-06T10:02:08)  5 of 12 file(s)
+   changed  freecad/Mod/Draft/draftutils/gui_utils.py
+   changed  freecad/Mod/Draft/draftutils/init_draft_statusbar.py
+   changed  freecad/Mod/Draft/draftutils/todo.py
+   changed  freecad/Mod/Draft/draftutils/units.py
+   changed  freecad/Mod/Draft/draftutils/utils.py
+[module] freecad/Mod/Fem/feminout  (data/modules/freecad_Mod_Fem_feminout.md, written 2026-12-06T12:29:18)  3 of 17 file(s)
+   changed  freecad/Mod/Fem/feminout/exportNastranMesh.py
+   changed  freecad/Mod/Fem/feminout/importCcxFrdResults.py
+   changed  freecad/Mod/Fem/feminout/writeFenicsXDMF.py
+[module] freecad/Mod/Fem/femsolver/mystran  (data/modules/freecad_Mod_Fem_femsolver_mystran.md, written 2026-12-06T12:28:44)  1 of 10 file(s)
+   changed  freecad/Mod/Fem/femsolver/mystran/add_mesh.py
+[module] freecad/Mod/Fem/femtest  (data/modules/freecad_Mod_Fem_femtest.md, written 2026-12-06T12:33:50)  2 of 26 file(s)
+   changed  freecad/Mod/Fem/femtest/app/test_mesh.py
+   changed  freecad/Mod/Fem/femtest/app/test_result.py
+[module] freecad/Mod/Import  (data/modules/freecad_Mod_Import.md, written 2026-12-06T12:35:10)  2 of 5 file(s)
+   changed  freecad/Mod/Import/Init.py
+   changed  freecad/Mod/Import/stepZ.py
+[module] freecad/Mod/Import/App/dxf  (data/modules/freecad_Mod_Import_App_dxf.md, written 2026-12-06T12:38:42)  1 of 4 file(s)
+   changed  freecad/Mod/Import/App/dxf/ImpExpDxf.cpp
+[module] freecad/Mod/Measure/App  (data/modules/freecad_Mod_Measure_App.md, written 2026-12-06T12:42:54)  1 of 27 file(s)
+   changed  freecad/Mod/Measure/App/MeasureBase.cpp
+[module] freecad/Mod/Mesh/App/Core/IO  (data/modules/freecad_Mod_Mesh_App_Core_IO.md, written 2026-12-06T12:50:06)  1 of 12 file(s)
+   changed  freecad/Mod/Mesh/App/Core/IO/ReaderOBJ.cpp
+[module] freecad/Mod/OpenSCAD  (data/modules/freecad_Mod_OpenSCAD.md, written 2026-12-06T12:50:19)  6 of 21 file(s)
+   changed  freecad/Mod/OpenSCAD/Init.py
+   changed  freecad/Mod/OpenSCAD/OpenSCADTest/app/test_importCSG.py
+   changed  freecad/Mod/OpenSCAD/OpenSCADUtils.py
+   changed  freecad/Mod/OpenSCAD/importCSG.py
+   changed  freecad/Mod/OpenSCAD/replaceobj.py
+   added    freecad/Mod/OpenSCAD/OpenSCADPath.py
+[module] freecad/Mod/Part/App (part 1/8)  (data/modules/freecad_Mod_Part_App_part_1_8.md, written 2026-12-06T10:05:34)  2 of 30 file(s)
+   changed  freecad/Mod/Part/App/AppPart.cpp
+   changed  freecad/Mod/Part/App/BSplineCurvePyImp.cpp
+[module] freecad/Mod/Part/App/ChFi2d  (data/modules/freecad_Mod_Part_App_ChFi2d.md, written 2026-12-06T10:11:49)  1 of 4 file(s)
+   changed  freecad/Mod/Part/App/ChFi2d/ChFi2d_ChamferAPIPyImp.cpp
+[module] freecad/Mod/Part/App/Geom2d  (data/modules/freecad_Mod_Part_App_Geom2d.md, written 2026-12-06T10:11:54)  1 of 17 file(s)
+   changed  freecad/Mod/Part/App/Geom2d/BSplineCurve2dPyImp.cpp
+[module] freecad/Mod/PartDesign/Gui (part 1/5)  (data/modules/freecad_Mod_PartDesign_Gui_part_1_5.md, written 2026-12-06T11:16:31)  1 of 30 file(s)
+   changed  freecad/Mod/PartDesign/Gui/Command.cpp
+[module] freecad/Mod/Show  (data/modules/freecad_Mod_Show.md, written 2026-12-06T13:01:35)  1 of 15 file(s)
+   changed  freecad/Mod/Show/mTempoVis.py
+[module] freecad/Mod/Sketcher/Gui (part 1/4)  (data/modules/freecad_Mod_Sketcher_Gui_part_1_4.md, written 2026-12-06T11:26:11)  2 of 30 file(s)
+   changed  freecad/Mod/Sketcher/Gui/Command.cpp
+   changed  freecad/Mod/Sketcher/Gui/Command.h
+[module] freecad/Mod/Spreadsheet  (data/modules/freecad_Mod_Spreadsheet.md, written 2026-12-06T13:07:19)  1 of 9 file(s)
+   changed  freecad/Mod/Spreadsheet/importXLSX.py
+[module] freecad/Mod/Spreadsheet/App  (data/modules/freecad_Mod_Spreadsheet_App.md, written 2026-12-06T13:07:20)  1 of 21 file(s)
+   changed  freecad/Mod/Spreadsheet/App/SheetPyImp.cpp
+[module] freecad/Mod/TechDraw/App (part 2/6)  (data/modules/freecad_Mod_TechDraw_App_part_2_6.md, written 2026-12-06T11:27:46)  2 of 30 file(s)
+   changed  freecad/Mod/TechDraw/App/DrawPage.cpp
+   changed  freecad/Mod/TechDraw/App/DrawPagePyImp.cpp
+[module] freecad/Mod/TechDraw/App (part 3/6)  (data/modules/freecad_Mod_TechDraw_App_part_3_6.md, written 2026-12-06T11:31:10)  2 of 30 file(s)
+   changed  freecad/Mod/TechDraw/App/DrawView.cpp
+   changed  freecad/Mod/TechDraw/App/DrawView.h
+[module] freecad/Mod/TechDraw/App (part 5/6)  (data/modules/freecad_Mod_TechDraw_App_part_5_6.md, written 2026-12-06T11:31:12)  2 of 30 file(s)
+   changed  freecad/Mod/TechDraw/App/PropertyCenterLineList.cpp
+   changed  freecad/Mod/TechDraw/App/PropertyCosmeticEdgeList.cpp
+[module] freecad/Mod/TechDraw/Gui (part 1/10)  (data/modules/freecad_Mod_TechDraw_Gui_part_1_10.md, written 2026-12-06T11:33:32)  1 of 30 file(s)
+   changed  freecad/Mod/TechDraw/Gui/CommandDecorate.cpp
+[module] freecad/Mod/TechDraw/Gui (part 2/10)  (data/modules/freecad_Mod_TechDraw_Gui_part_2_10.md, written 2026-12-06T11:32:54)  1 of 30 file(s)
+   changed  freecad/Mod/TechDraw/Gui/MDIViewPage.cpp
+[module] freecad/Mod/TechDraw/Gui (part 7/10)  (data/modules/freecad_Mod_TechDraw_Gui_part_7_10.md, written 2026-12-06T11:36:09)  2 of 30 file(s)
+   changed  freecad/Mod/TechDraw/Gui/TaskCustomizeFormat.cpp
+   changed  freecad/Mod/TechDraw/Gui/TaskHatch.cpp
+[module] freecad/Mod/Tux  (data/modules/freecad_Mod_Tux.md, written 2026-12-06T13:04:20)  2 of 4 file(s)
+   changed  freecad/Mod/Tux/InitGui.py
+   changed  freecad/Mod/Tux/NavigationIndicatorGui.py
+
+## files changed since the graph was built (run `cadkg build`)
+
+## modules to analyse that have no write-up
+   addons/pcb/_vendor/sqlalchemy
+   addons/pcb/_vendor/sqlalchemy/connectors
+   addons/pcb/_vendor/sqlalchemy/dialects/firebird
+   addons/pcb/_vendor/sqlalchemy/dialects/mssql
+   addons/pcb/_vendor/sqlalchemy/dialects/mysql
+   addons/pcb/_vendor/sqlalchemy/dialects/oracle
+   addons/pcb/_vendor/sqlalchemy/dialects/postgresql
+   addons/pcb/_vendor/sqlalchemy/dialects/sqlite
+   addons/pcb/_vendor/sqlalchemy/dialects/sybase
+   addons/pcb/_vendor/sqlalchemy/engine
+   addons/pcb/_vendor/sqlalchemy/event
+   addons/pcb/_vendor/sqlalchemy/ext
+   addons/pcb/_vendor/sqlalchemy/orm
+   addons/pcb/_vendor/sqlalchemy/pool
+   addons/pcb/_vendor/sqlalchemy/sql
+   addons/pcb/_vendor/sqlalchemy/testing
+   addons/pcb/_vendor/sqlalchemy/testing/plugin
+   addons/pcb/_vendor/sqlalchemy/testing/suite
+   addons/pcb/_vendor/sqlalchemy/util
+   aibridge/tests (part 1/4)
+   aibridge/tests (part 2/4)
+   aibridge/tests (part 3/4)
+   aibridge/tests/e2e
+   freecad/Mod/Mesh/App/WildMagic4 (part 1/6)
+   freecad/Mod/Mesh/App/WildMagic4 (part 2/6)
+   freecad/Mod/Mesh/App/WildMagic4 (part 3/6)
+   freecad/Mod/Mesh/App/WildMagic4 (part 4/6)
+   freecad/Mod/Mesh/App/WildMagic4 (part 5/6)
+   freecad/Mod/Mesh/App/WildMagic4 (part 6/6)
+   freecad/Mod/Robot/App/kdl_cp (part 1/4)
+   freecad/Mod/Robot/App/kdl_cp (part 2/4)
+   freecad/Mod/Robot/App/kdl_cp (part 3/4)
+   freecad/Mod/Robot/App/kdl_cp (part 4/4)
+   freecad/Mod/Robot/App/kdl_cp/utilities

@@ -1,0 +1,14 @@
+cadkg graph: open points (2026-12-06 18:08; the namespace merge noted here before is fixed: GCS::System and
+Wm4::System are separate, every node has a qualified name, `neighbors System` lists the candidates)
+
+- overloads share one node: calls can land on the wrong overload (677 Py::new_reference_to calls hit Base/SmartPtrPy.cpp)
+- header declaration and .cpp definition of a method are separate nodes, no edge between them (lookups prefer the definition)
+- 29 qualified class names occur in more than one file (33 file-local `Private`, per-platform GuiNativeEvent, ...): told apart by path only
+- untyped C++ receivers: auto from complex expressions, lambda parameters, subscripts, template parameters (8,745 + 2,862 calls)
+- Python parameters carry no type: `def f(doc): doc.recompute()` stays unresolved
+- not bound: Gui PyResource and Mod/Cloud module methods (12 registrations), PyObjectBase::Methods, FeaturePythonPyT proxies
+- export macros are blanked by pattern (FooExport, ALL_CAPS_WITH_UNDERSCORE); a class behind another macro style is missed
+- module names shift when files are added (aibridge/tests went from 2 to 4 parts today): the old write-ups stay in data/ but
+  `cadkg module` no longer shows them; see MODULE REGROUPED in waves/stale_2026-12-06.txt
+- freecad `patched_by` flags come from patch file names: 103 Python files are flagged although cpp/FreeCAD/src holds the
+  unpatched 1.1.4 copies (only the 44 files of patch 0006 are really modified there)

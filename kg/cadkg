@@ -1,0 +1,4 @@
+#!/bin/sh
+# cadkg — ai-cad code knowledge graph (own venv, no model calls)
+KG="$(cd "$(dirname "$0")" && pwd)"
+cd "$KG" && exec "$KG/.venv/bin/python" -m cadkg_lib.cli "$@"

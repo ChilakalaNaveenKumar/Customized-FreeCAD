@@ -1,0 +1,229 @@
+[
+[
+"freecad/App (part 6/6)"
+],
+[
+"freecad/Base (part 1/5)",
+"freecad/Base (part 2/5)",
+"freecad/Base (part 3/5)"
+],
+[
+"freecad/Base (part 4/5)",
+"freecad/Base (part 5/5)"
+],
+[
+"freecad/Gui (part 1/14)",
+"freecad/Gui (part 10/14)",
+"freecad/Gui (part 11/14)"
+],
+[
+"freecad/Gui (part 12/14)",
+"freecad/Gui (part 13/14)",
+"freecad/Gui (part 14/14)"
+],
+[
+"freecad/Gui (part 2/14)",
+"freecad/Gui (part 3/14)",
+"freecad/Gui (part 4/14)"
+],
+[
+"freecad/Gui (part 5/14)",
+"freecad/Gui (part 6/14)",
+"freecad/Gui (part 7/14)"
+],
+[
+"freecad/Gui (part 8/14)",
+"freecad/Gui (part 9/14)",
+"freecad/Gui/3Dconnexion"
+],
+[
+"freecad/Gui/DAGView",
+"freecad/Gui/Dialogs (part 1/3)",
+"freecad/Gui/Dialogs (part 2/3)"
+],
+[
+"freecad/Gui/Dialogs (part 3/3)",
+"freecad/Gui/Inventor",
+"freecad/Gui/Inventor/Draggers"
+],
+[
+"freecad/Gui/Navigation",
+"freecad/Gui/PreferencePages (part 1/2)",
+"freecad/Gui/PreferencePages (part 2/2)"
+],
+[
+"freecad/Gui/QSint",
+"freecad/Gui/Quarter (part 1/2)",
+"freecad/Gui/Quarter (part 2/2)"
+],
+[
+"freecad/Gui/Quarter/devices",
+"freecad/Gui/Quarter/eventhandlers",
+"freecad/Gui/Selection"
+],
+[
+"freecad/Gui/StyleParameters",
+"freecad/Gui/TaskView",
+"freecad/Gui/propertyeditor"
+],
+[
+"freecad/Mod/BIM (part 1/2)",
+"freecad/Mod/BIM (part 2/2)",
+"freecad/Mod/BIM/Dice3DS"
+],
+[
+"freecad/Mod/BIM/bimcommands (part 1/3)",
+"freecad/Mod/BIM/bimcommands (part 2/3)",
+"freecad/Mod/BIM/bimcommands (part 3/3)"
+],
+[
+"freecad/Mod/BIM/bimtests (part 1/2)",
+"freecad/Mod/BIM/bimtests (part 2/2)",
+"freecad/Mod/BIM/importers"
+],
+[
+"freecad/Mod/BIM/utils"
+],
+[
+"freecad/Mod/Draft",
+"freecad/Mod/Draft/App",
+"freecad/Mod/Draft/draftfunctions"
+],
+[
+"freecad/Mod/Draft/draftgeoutils",
+"freecad/Mod/Draft/draftguitools (part 1/3)",
+"freecad/Mod/Draft/draftguitools (part 2/3)"
+],
+[
+"freecad/Mod/Draft/draftguitools (part 3/3)",
+"freecad/Mod/Draft/draftmake (part 1/2)",
+"freecad/Mod/Draft/draftobjects"
+],
+[
+"freecad/Mod/Draft/drafttaskpanels",
+"freecad/Mod/Draft/drafttests",
+"freecad/Mod/Draft/draftutils"
+],
+[
+"freecad/Mod/Draft/draftviewproviders"
+],
+[
+"freecad/Mod/Part",
+"freecad/Mod/Part/App (part 1/8)",
+"freecad/Mod/Part/App (part 2/8)"
+],
+[
+"freecad/Mod/Part/App (part 3/8)",
+"freecad/Mod/Part/App (part 4/8)",
+"freecad/Mod/Part/App (part 5/8)"
+],
+[
+"freecad/Mod/Part/App (part 6/8)",
+"freecad/Mod/Part/App (part 7/8)",
+"freecad/Mod/Part/App (part 8/8)"
+],
+[
+"freecad/Mod/Part/App/ChFi2d",
+"freecad/Mod/Part/App/Geom2d",
+"freecad/Mod/Part/App/GeomPlate"
+],
+[
+"freecad/Mod/Part/App/HLRBRep",
+"freecad/Mod/Part/App/ShapeFix",
+"freecad/Mod/Part/AttachmentEditor"
+],
+[
+"freecad/Mod/Part/BOPTools",
+"freecad/Mod/Part/BasicShapes",
+"freecad/Mod/Part/CompoundTools"
+],
+[
+"freecad/Mod/Part/Gui (part 1/6)",
+"freecad/Mod/Part/Gui (part 2/6)",
+"freecad/Mod/Part/Gui (part 3/6)"
+],
+[
+"freecad/Mod/Part/Gui (part 4/6)",
+"freecad/Mod/Part/Gui (part 5/6)",
+"freecad/Mod/Part/Gui (part 6/6)"
+],
+[
+"freecad/Mod/Part/parttests"
+],
+[
+"freecad/Mod/PartDesign",
+"freecad/Mod/PartDesign/App (part 1/3)",
+"freecad/Mod/PartDesign/App (part 2/3)"
+],
+[
+"freecad/Mod/PartDesign/App (part 3/3)",
+"freecad/Mod/PartDesign/Gui (part 1/5)",
+"freecad/Mod/PartDesign/Gui (part 2/5)"
+],
+[
+"freecad/Mod/PartDesign/Gui (part 3/5)",
+"freecad/Mod/PartDesign/Gui (part 4/5)",
+"freecad/Mod/PartDesign/Gui (part 5/5)"
+],
+[
+"freecad/Mod/PartDesign/PartDesignTests",
+"freecad/Mod/PartDesign/Scripts",
+"freecad/Mod/PartDesign/WizardShaft"
+],
+[
+"freecad/Mod/PartDesign/fcgear",
+"freecad/Mod/PartDesign/fcsprocket"
+],
+[
+"freecad/Mod/Sketcher",
+"freecad/Mod/Sketcher/App (part 1/2)",
+"freecad/Mod/Sketcher/App (part 2/2)"
+],
+[
+"freecad/Mod/Sketcher/App/planegcs",
+"freecad/Mod/Sketcher/Gui (part 1/4)",
+"freecad/Mod/Sketcher/Gui (part 2/4)"
+],
+[
+"freecad/Mod/Sketcher/Gui (part 3/4)",
+"freecad/Mod/Sketcher/Gui (part 4/4)",
+"freecad/Mod/Sketcher/ProfileLib"
+],
+[
+"freecad/Mod/Sketcher/SketcherTests"
+],
+[
+"freecad/Mod/TechDraw",
+"freecad/Mod/TechDraw/App (part 1/6)",
+"freecad/Mod/TechDraw/App (part 2/6)"
+],
+[
+"freecad/Mod/TechDraw/App (part 3/6)",
+"freecad/Mod/TechDraw/App (part 4/6)",
+"freecad/Mod/TechDraw/App (part 5/6)"
+],
+[
+"freecad/Mod/TechDraw/App (part 6/6)",
+"freecad/Mod/TechDraw/Gui (part 1/10)",
+"freecad/Mod/TechDraw/Gui (part 10/10)"
+],
+[
+"freecad/Mod/TechDraw/Gui (part 2/10)",
+"freecad/Mod/TechDraw/Gui (part 3/10)",
+"freecad/Mod/TechDraw/Gui (part 4/10)"
+],
+[
+"freecad/Mod/TechDraw/Gui (part 5/10)",
+"freecad/Mod/TechDraw/Gui (part 6/10)",
+"freecad/Mod/TechDraw/Gui (part 7/10)"
+],
+[
+"freecad/Mod/TechDraw/Gui (part 8/10)",
+"freecad/Mod/TechDraw/Gui (part 9/10)",
+"freecad/Mod/TechDraw/Gui/Widgets"
+],
+[
+"freecad/Mod/TechDraw/TDTest",
+"freecad/Mod/TechDraw/TechDrawTools"
+]
+]

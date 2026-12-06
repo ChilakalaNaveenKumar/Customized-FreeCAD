@@ -1,0 +1,484 @@
+[
+[
+"freecad"
+],
+[
+"freecad/Ext"
+],
+[
+"freecad/Main"
+],
+[
+"freecad/Mod"
+],
+[
+"freecad/Mod/AddonManager (part 1/2)",
+"freecad/Mod/AddonManager (part 2/2)",
+"freecad/Mod/AddonManager/AddonManagerTest"
+],
+[
+"freecad/Mod/AddonManager/AddonManagerTest/app",
+"freecad/Mod/AddonManager/AddonManagerTest/gui",
+"freecad/Mod/AddonManager/Widgets"
+],
+[
+"freecad/Mod/Assembly",
+"freecad/Mod/Assembly/App",
+"freecad/Mod/Assembly/AssemblyTests"
+],
+[
+"freecad/Mod/Assembly/Gui"
+],
+[
+"freecad/Mod/CAM",
+"freecad/Mod/CAM/App (part 1/2)",
+"freecad/Mod/CAM/App (part 2/2)"
+],
+[
+"freecad/Mod/CAM/CAMTests (part 1/3)",
+"freecad/Mod/CAM/CAMTests (part 2/3)",
+"freecad/Mod/CAM/CAMTests (part 3/3)"
+],
+[
+"freecad/Mod/CAM/Gui",
+"freecad/Mod/CAM/Path",
+"freecad/Mod/CAM/Path/Base"
+],
+[
+"freecad/Mod/CAM/Path/Dressup",
+"freecad/Mod/CAM/Path/Main",
+"freecad/Mod/CAM/Path/Op"
+],
+[
+"freecad/Mod/CAM/Path/Op/Gui",
+"freecad/Mod/CAM/Path/Post",
+"freecad/Mod/CAM/Path/Post/scripts (part 1/2)"
+],
+[
+"freecad/Mod/CAM/Path/Post/scripts (part 2/2)",
+"freecad/Mod/CAM/Path/Tool",
+"freecad/Mod/CAM/Path/Tool/assets"
+],
+[
+"freecad/Mod/CAM/Path/Tool/docobject",
+"freecad/Mod/CAM/Path/Tool/library",
+"freecad/Mod/CAM/Path/Tool/machine"
+],
+[
+"freecad/Mod/CAM/Path/Tool/shape",
+"freecad/Mod/CAM/Path/Tool/toolbit",
+"freecad/Mod/CAM/Path/Tool/toolbit/mixins"
+],
+[
+"freecad/Mod/CAM/Path/Tool/toolbit/models",
+"freecad/Mod/CAM/Path/Tool/toolbit/serializers",
+"freecad/Mod/CAM/Path/Tool/toolbit/ui"
+],
+[
+"freecad/Mod/CAM/PathScripts",
+"freecad/Mod/CAM/PathSimulator/App",
+"freecad/Mod/CAM/PathSimulator/AppGL (part 1/2)"
+],
+[
+"freecad/Mod/CAM/PathSimulator/AppGL (part 2/2)",
+"freecad/Mod/CAM/libarea"
+],
+[
+"freecad/Mod/Cloud"
+],
+[
+"freecad/Mod/Fem",
+"freecad/Mod/Fem/App (part 1/3)",
+"freecad/Mod/Fem/App (part 2/3)"
+],
+[
+"freecad/Mod/Fem/App (part 3/3)",
+"freecad/Mod/Fem/App/VTKExtensions",
+"freecad/Mod/Fem/Gui (part 1/6)"
+],
+[
+"freecad/Mod/Fem/Gui (part 2/6)",
+"freecad/Mod/Fem/Gui (part 3/6)",
+"freecad/Mod/Fem/Gui (part 4/6)"
+],
+[
+"freecad/Mod/Fem/Gui (part 5/6)",
+"freecad/Mod/Fem/Gui (part 6/6)",
+"freecad/Mod/Fem/femcommands"
+],
+[
+"freecad/Mod/Fem/femexamples (part 1/3)",
+"freecad/Mod/Fem/femexamples (part 2/3)",
+"freecad/Mod/Fem/femguiutils"
+],
+[
+"freecad/Mod/Fem/feminout",
+"freecad/Mod/Fem/femmesh",
+"freecad/Mod/Fem/femobjects (part 1/2)"
+],
+[
+"freecad/Mod/Fem/femobjects (part 2/2)",
+"freecad/Mod/Fem/femsolver",
+"freecad/Mod/Fem/femsolver/calculix (part 1/2)"
+],
+[
+"freecad/Mod/Fem/femsolver/calculix (part 2/2)",
+"freecad/Mod/Fem/femsolver/elmer",
+"freecad/Mod/Fem/femsolver/mystran"
+],
+[
+"freecad/Mod/Fem/femsolver/z88",
+"freecad/Mod/Fem/femtaskpanels (part 1/2)",
+"freecad/Mod/Fem/femtaskpanels (part 2/2)"
+],
+[
+"freecad/Mod/Fem/femtest",
+"freecad/Mod/Fem/femtools",
+"freecad/Mod/Fem/femviewprovider (part 1/2)"
+],
+[
+"freecad/Mod/Fem/femviewprovider (part 2/2)"
+],
+[
+"freecad/Mod/Import",
+"freecad/Mod/Import/App (part 1/2)",
+"freecad/Mod/Import/App (part 2/2)"
+],
+[
+"freecad/Mod/Import/App/SCL",
+"freecad/Mod/Import/App/dxf",
+"freecad/Mod/Import/Gui"
+],
+[
+"freecad/Mod/Inspection"
+],
+[
+"freecad/Mod/JtReader"
+],
+[
+"freecad/Mod/Material",
+"freecad/Mod/Material/App (part 1/2)",
+"freecad/Mod/Material/App (part 2/2)"
+],
+[
+"freecad/Mod/Material/Gui (part 1/2)",
+"freecad/Mod/Material/Gui (part 2/2)",
+"freecad/Mod/Material/materialtests"
+],
+[
+"freecad/Mod/Material/materialtools"
+],
+[
+"freecad/Mod/Measure",
+"freecad/Mod/Measure/App",
+"freecad/Mod/Measure/Gui"
+],
+[
+"freecad/Mod/Mesh",
+"freecad/Mod/Mesh/App (part 1/2)",
+"freecad/Mod/Mesh/App (part 2/2)"
+],
+[
+"freecad/Mod/Mesh/App/Core (part 1/2)",
+"freecad/Mod/Mesh/App/Core (part 2/2)",
+"freecad/Mod/Mesh/App/Core/IO"
+],
+[
+"freecad/Mod/Mesh/App/WildMagic4 (part 1/6)",
+"freecad/Mod/Mesh/App/WildMagic4 (part 2/6)",
+"freecad/Mod/Mesh/App/WildMagic4 (part 3/6)"
+],
+[
+"freecad/Mod/Mesh/Gui (part 1/2)",
+"freecad/Mod/Mesh/Gui (part 2/2)"
+],
+[
+"freecad/Mod/MeshPart",
+"freecad/Mod/MeshPart/App",
+"freecad/Mod/MeshPart/Gui"
+],
+[
+"freecad/Mod/OpenSCAD"
+],
+[
+"freecad/Mod/Points",
+"freecad/Mod/Points/App",
+"freecad/Mod/Points/Gui"
+],
+[
+"freecad/Mod/ReverseEngineering",
+"freecad/Mod/ReverseEngineering/App",
+"freecad/Mod/ReverseEngineering/Gui"
+],
+[
+"freecad/Mod/Robot",
+"freecad/Mod/Robot/App",
+"freecad/Mod/Robot/App/kdl_cp (part 1/4)"
+],
+[
+"freecad/Mod/Robot/Gui (part 1/2)",
+"freecad/Mod/Robot/Gui (part 2/2)"
+],
+[
+"freecad/Mod/Sandbox"
+],
+[
+"freecad/Mod/Show"
+],
+[
+"freecad/Mod/Spreadsheet",
+"freecad/Mod/Spreadsheet/App",
+"freecad/Mod/Spreadsheet/Gui (part 1/2)"
+],
+[
+"freecad/Mod/Start",
+"freecad/Mod/Start/App",
+"freecad/Mod/Start/Gui"
+],
+[
+"freecad/Mod/Surface",
+"freecad/Mod/Surface/App",
+"freecad/Mod/Surface/Gui"
+],
+[
+"freecad/Mod/TemplatePyMod"
+],
+[
+"freecad/Mod/Test"
+],
+[
+"freecad/Mod/Tux"
+],
+[
+"freecad/Mod/Web"
+],
+[
+"freecad/Tools"
+],
+[
+"freecad/Tools/ThumbnailProvider"
+],
+[
+"freecad/Tools/_TEMPLATEPY_"
+],
+[
+"freecad/Tools/_TEMPLATE_"
+],
+[
+"freecad/Tools/bindings"
+],
+[
+"freecad/Tools/embedded"
+],
+[
+"freecad/Tools/fcbt"
+],
+[
+"freecad/Tools/plugins"
+],
+[
+"addons/3D_Printing_Tools"
+],
+[
+"addons/A2plus (part 1/2)",
+"addons/A2plus (part 2/2)"
+],
+[
+"addons/Cables"
+],
+[
+"addons/Cables/examples"
+],
+[
+"addons/Cables/freecad"
+],
+[
+"addons/CurvedShapes"
+],
+[
+"addons/Curves/freecad/Curves (part 1/4)",
+"addons/Curves/freecad/Curves (part 2/4)",
+"addons/Curves/freecad/Curves (part 3/4)"
+],
+[
+"addons/Curves/freecad/Curves (part 4/4)",
+"addons/Curves/freecad/Curves/lib"
+],
+[
+"addons/Defeaturing"
+],
+[
+"addons/ExplodedAssembly"
+],
+[
+"addons/FrameForge"
+],
+[
+"addons/Gridfinity"
+],
+[
+"addons/HistoryWorkbench/freecad/history_wb",
+"addons/HistoryWorkbench/freecad/history_wb/application",
+"addons/HistoryWorkbench/freecad/history_wb/application/actions/diffs"
+],
+[
+"addons/HistoryWorkbench/freecad/history_wb/application/actions/documents",
+"addons/HistoryWorkbench/freecad/history_wb/application/actions/git_config",
+"addons/HistoryWorkbench/freecad/history_wb/application/actions/git_history"
+],
+[
+"addons/HistoryWorkbench/freecad/history_wb/application/actions/git_repo",
+"addons/HistoryWorkbench/freecad/history_wb/application/actions/git_workflow",
+"addons/HistoryWorkbench/freecad/history_wb/application/actions/settings"
+],
+[
+"addons/HistoryWorkbench/freecad/history_wb/application/actions/snapshots",
+"addons/HistoryWorkbench/freecad/history_wb/domain",
+"addons/HistoryWorkbench/freecad/history_wb/entrypoints"
+],
+[
+"addons/HistoryWorkbench/freecad/history_wb/infrastructure",
+"addons/HistoryWorkbench/freecad/history_wb/ui",
+"addons/HistoryWorkbench/freecad/history_wb/ui/presenters"
+],
+[
+"addons/HistoryWorkbench/freecad/history_wb/ui/views/diff_panel",
+"addons/HistoryWorkbench/freecad/history_wb/ui/views/document_diff",
+"addons/HistoryWorkbench/freecad/history_wb/ui/views/history"
+],
+[
+"addons/HistoryWorkbench/freecad/history_wb/ui/views/property_diff",
+"addons/HistoryWorkbench/freecad/history_wb/ui/views/theme",
+"addons/HistoryWorkbench/freecad/history_wb/ui/views/widgets"
+],
+[
+"addons/HistoryWorkbench/scripts"
+],
+[
+"addons/HistoryWorkbench/tests",
+"addons/HistoryWorkbench/tests/fakes",
+"addons/HistoryWorkbench/tests/integration"
+],
+[
+"addons/HistoryWorkbench/tests/unit/application",
+"addons/HistoryWorkbench/tests/unit/application/actions",
+"addons/HistoryWorkbench/tests/unit/application/actions/diffs"
+],
+[
+"addons/HistoryWorkbench/tests/unit/application/actions/documents",
+"addons/HistoryWorkbench/tests/unit/application/actions/git_config",
+"addons/HistoryWorkbench/tests/unit/application/actions/git_history"
+],
+[
+"addons/HistoryWorkbench/tests/unit/application/actions/git_repo",
+"addons/HistoryWorkbench/tests/unit/application/actions/git_workflow",
+"addons/HistoryWorkbench/tests/unit/application/actions/snapshots"
+],
+[
+"addons/HistoryWorkbench/tests/unit/domain",
+"addons/HistoryWorkbench/tests/unit/entrypoints",
+"addons/HistoryWorkbench/tests/unit/infrastructure"
+],
+[
+"addons/HistoryWorkbench/tests/unit/ui",
+"addons/HistoryWorkbench/tests/unit/ui/presenters",
+"addons/HistoryWorkbench/tests/unit/ui/views"
+],
+[
+"addons/LCInterlocking"
+],
+[
+"addons/LCInterlocking/lasercut"
+],
+[
+"addons/LCInterlocking/panel"
+],
+[
+"addons/Reinforcement"
+],
+[
+"addons/Reinforcement/BarBendingSchedule",
+"addons/Reinforcement/BeamReinforcement",
+"addons/Reinforcement/BillOfMaterial"
+],
+[
+"addons/Reinforcement/ColumnReinforcement",
+"addons/Reinforcement/FootingReinforcement",
+"addons/Reinforcement/RebarShapeCutList"
+],
+[
+"addons/Reinforcement/ReinforcementDrawing",
+"addons/Reinforcement/SlabReinforcement"
+],
+[
+"addons/Silk (part 1/2)"
+],
+[
+"addons/Silk (part 2/2)"
+],
+[
+"addons/ThreadProfile"
+],
+[
+"addons/dodo"
+],
+[
+"addons/fasteners",
+"addons/fasteners/FsFunctions (part 1/3)",
+"addons/fasteners/FsFunctions (part 2/3)"
+],
+[
+"addons/fasteners/FsFunctions (part 3/3)",
+"addons/fasteners/tests"
+],
+[
+"addons/freecad.gears/examples",
+"addons/freecad.gears/freecad",
+"addons/freecad.gears/pygears"
+],
+[
+"addons/freecad.gears/scripts",
+"addons/freecad.gears/tests"
+],
+[
+"addons/kicadStepUpMod",
+"addons/kicadStepUpMod/dxf_parser",
+"addons/kicadStepUpMod/fcad_parser"
+],
+[
+"addons/lattice2 (part 1/3)"
+],
+[
+"addons/lattice2 (part 2/3)"
+],
+[
+"addons/lattice2/lattice2Base",
+"addons/lattice2/test"
+],
+[
+"addons/pcb",
+"addons/pcb/command",
+"addons/pcb/formats"
+],
+[
+"addons/pcb/generateModels"
+],
+[
+"addons/sheetmetal",
+"addons/sheetmetal/Resources",
+"addons/sheetmetal/SMTests"
+],
+[
+"addons/woodworking",
+"addons/woodworking/Docs",
+"addons/woodworking/Tools (part 1/5)"
+],
+[
+"addons/woodworking/Tools (part 2/5)",
+"addons/woodworking/Tools (part 3/5)",
+"addons/woodworking/Tools (part 4/5)"
+],
+[
+"addons/woodworking/Tools (part 5/5)"
+]
+]
