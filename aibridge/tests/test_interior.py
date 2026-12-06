@@ -2,6 +2,7 @@
 materials, palette/finish, roof styles, clear room sizes after walls, delete takes the parts."""
 import json, os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 from aibridge import replay, server
 loaded, failed = server.load_tools()
@@ -112,3 +113,4 @@ for st in ("gable", "shed", "flat", "hip"):
         check(rr["ok"] and "2.70 m" in rr["summary"], "ceiling at the eave height, not the gable top: %s" % S(rr))
 
 print("FAILED: %s" % bad if bad else "ALL OK")
+_harness.finish(bad)

@@ -9,13 +9,8 @@ import sys
 HOST, PORT = "127.0.0.1", int(os.environ.get("AIBRIDGE_PORT", "47800"))
 
 
-def rpc(tool, args=None, timeout=300):
-    try:
-        s = socket.create_connection((HOST, PORT), timeout=5)
-    except OSError:
-        sys.stdout.write(json.dumps({"ok": False, "error": "FreeCAD AI bridge not reachable on %s:%d" % (HOST, PORT),
-                                     "hint": "start FreeCAD with the AIBridge add-on (server starts ~2 s after launch)"}) + "\n")
-        sys.exit(1)
+def _once(tool, args, timeout):
+    s = socket.create_connection((HOST, PORT), timeout=5)
     s.settimeout(timeout)
     s.sendall(json.dumps({"id": 1, "tool": tool, "args": args or {}}).encode() + b"\n")
     buf = b""
@@ -26,6 +21,27 @@ def rpc(tool, args=None, timeout=300):
         buf += chunk
     s.close()
     return json.loads(buf)["result"]
+
+
+def rpc(tool, args=None, timeout=300):
+    # the AI's own hidden FreeCAD takes a few seconds to come up: wait for it instead of failing
+    import time
+    t0 = time.time()
+    wait = 90 if os.environ.get("AIBRIDGE_PIPE") else 0   # only the pipeline's worker can be still starting
+    while True:
+        try:
+            res = _once(tool, args, timeout)
+        except OSError:
+            if time.time() - t0 < wait:
+                time.sleep(0.5)
+                continue
+            sys.stdout.write(json.dumps({"ok": False, "error": "FreeCAD AI bridge not reachable on %s:%d" % (HOST, PORT),
+                                         "hint": "start FreeCAD with the AIBridge add-on (server starts ~2 s after launch)"}) + "\n")
+            sys.exit(1)
+        if res.get("code") == "starting" and time.time() - t0 < max(wait, 90):
+            time.sleep(0.5)
+            continue
+        return res
 
 
 def parse(v):
@@ -52,8 +68,8 @@ def main(argv):
         return
     if tool == "help":
         out(rpc("help", {"tool": rest[0] if rest else None}))
-    if tool == "python" and not any(a.startswith(("code=", "file=")) for a in rest):
-        out(rpc("python", {"code": sys.stdin.read()}, timeout=600))
+    if tool in ("python", "peek") and not any(a.startswith(("code=", "file=")) for a in rest):
+        out(rpc(tool, {"code": sys.stdin.read()}, timeout=600))
     if tool == "batch":
         batch(sys.stdin.read(), "keep_going=1" in rest)
         return

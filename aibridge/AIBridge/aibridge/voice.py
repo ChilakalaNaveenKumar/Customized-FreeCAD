@@ -116,6 +116,22 @@ def _camera_args(m, spec):
     return a
 
 
+_NUM = {"one": "1", "two": "2", "three": "3", "four": "4", "five": "5", "first": "1", "second": "2", "third": "3"}
+
+
+def _room_named(words):
+    """A room of the open model matching spoken words ("bedroom one" -> "Bedroom 1"), else None."""
+    try:
+        import FreeCAD
+        from .tools import finish
+        rs = list(finish.rooms(FreeCAD.ActiveDocument)) if FreeCAD.ActiveDocument else []
+    except Exception:
+        return None
+    norm = lambda x: re.sub(r"[^a-z0-9]", "", " ".join(_NUM.get(w, w) for w in x.lower().split()))
+    w = norm(words)
+    return next((r for r in rs if norm(r) == w), None) or next((r for r in rs if w and w in norm(r)), None)
+
+
 def view_command(text):
     """A spoken view command (zoom, pan, orbit, views, dollhouse, focus on X): (key, arg), or None for a normal request.
     Camera moves come back as ("camera", {camera tool args})."""
@@ -128,6 +144,9 @@ def view_command(text):
             continue
         if m:
             return ("camera", _camera_args(m, spec)) if isinstance(spec, dict) else (spec, None)
+    m = re.match(r"^(walk|go|take me|stand|look around)( (inside|into|in|to))? (the )?(?P<room>.+?)( from inside)?$", t)
+    if m and _room_named(m.group("room")):
+        return ("walk", _room_named(m.group("room")))
     m = re.match(r"^(focus on|zoom (in )?(on|to|into)|show me) (.+)$", t)
     if m and len(m.group(4).split()) <= 4 and not m.group(4).startswith(("how", "why", "what", "the whole")):
         return ("focus", re.sub(r"^(the|a) ", "", m.group(4)))
@@ -143,7 +162,8 @@ def run_view_command(cmd):
         view3d._safe_blender(); return "opening in Blender"
     if key == "walk":
         from . import view3d
-        view3d.walk(); return "walking inside (W/S/A/D, Esc to leave)"
+        view3d.walk(arg)
+        return "walking in %s (drag to look around, wheel widens the view, Esc leaves)" % (arg or "the house")
     if key == "camera":
         from . import registry
         r = registry.call("camera", arg)
@@ -153,7 +173,7 @@ def run_view_command(cmd):
         return None
     if key == "doll":
         from . import view3d
-        view3d.dollhouse(not view3d.is_dollhouse())
+        view3d._button_dollhouse(not view3d.is_dollhouse())
     elif key == "focus":
         d = FreeCAD.ActiveDocument
         hits = [o for o in d.Objects if o.Label.lower() == arg] or [o for o in d.Objects if arg in o.Label.lower()]

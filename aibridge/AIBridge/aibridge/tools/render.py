@@ -126,11 +126,28 @@ def Part_compound(faces):
     return Part.makeCompound(faces)
 
 
+def lin(x):
+    """Display (sRGB) colour channel -> linear, as Blender's colour inputs expect."""
+    x = max(0.0, min(1.0, float(x)))
+    return x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4
+
+
 def _tol(piece, floor):
     dia = piece.BoundBox.DiagonalLength
     edges = [e.Length for e in piece.Edges[:400] if e.Length > 1e-7]
     small = min(edges) if edges else dia
-    return max(floor, min(dia / 300.0, 25.0, max(small / 3.0, dia / 3000.0)))
+    return max(floor, min(dia / 600.0, 10.0, max(small / 3.0, dia / 3000.0)))   # finer: curves stay round
+
+
+class _LinkLook:
+    """A link seen as its target for colours, textures and materials, under the link's own name (so each link
+    is its own mesh)."""
+
+    def __init__(self, link, src):
+        self._src, self.Name, self.Label = src, link.Name, link.Label
+
+    def __getattr__(self, k):
+        return getattr(self._src, k)
 
 
 def _mesh_objects(d, skip_covers):
@@ -144,7 +161,20 @@ def _mesh_objects(d, skip_covers):
         skipped[why] = skipped.get(why, 0) + 1
     for o in d.Objects:
         vo = getattr(o, "ViewObject", None)
-        sh = getattr(o, "Shape", None)
+        src = None
+        if o.TypeId == "App::Link":
+            # a link (a repeated floor's contents, an instanced furniture part) has no Shape of its own: take the
+            # linked shape at the link's placement; colour and material come from what it links to
+            src = o.getLinkedObject(True)
+            if src is None or src is o or src.TypeId in ("App::DocumentObjectGroup", "App::Part") or \
+                    "Shape" not in src.PropertiesList:
+                continue
+            try:
+                sh = Part.getShape(o)
+            except Exception:
+                continue
+        else:
+            sh = getattr(o, "Shape", None)
         if sh is None or sh.isNull() or not sh.Faces:
             continue
         if vo is None:
@@ -166,7 +196,13 @@ def _mesh_objects(d, skip_covers):
         par = o.getParentGeoFeatureGroup() if hasattr(o, "getParentGeoFeatureGroup") else None
         if par is not None and par.TypeId == "App::Part" and par.ViewObject is not None and not par.ViewObject.Visibility:
             continue
-        cands.append((o, vo, sh, par))
+        if _asset_of(o) is not None:
+            skip("library asset (its original file is rendered)")
+            continue
+        if src is not None:
+            cands.append((_LinkLook(o, src), getattr(src, "ViewObject", None) or vo, sh, par))
+        else:
+            cands.append((o, vo, sh, par))
     scene = FreeCAD.BoundBox()
     for o, _vo, sh, _p in cands:
         scene.add(sh.BoundBox)
@@ -230,6 +266,9 @@ def _mesh_objects(d, skip_covers):
         nparts += len(pieces)
         nfaces += len(sh.Faces)
         nobj += 1
+    live, names = set(FreeCAD.listDocuments()), {o.Name for o in d.Objects}
+    for k in [k for k in _MESH if k[0] not in live or (k[0] == d.Name and k[1] not in names)]:
+        del _MESH[k]   # meshes of deleted objects (a rebuilt piece gets new parts) and closed models
     LAST_EXPORT.clear()
     LAST_EXPORT.update({"objects": nobj, "parts": nparts, "faces": nfaces, "meshes": len(out),
                         "skipped": skipped})
@@ -374,6 +413,55 @@ def texture_file(name):
     return path
 
 
+def _asset_of(o):
+    """The placed library asset (with a full-detail file) this object belongs to, or None."""
+    p = o
+    for _ in range(8):
+        p = p.getParentGeoFeatureGroup() if hasattr(p, "getParentGeoFeatureGroup") else None
+        if p is None:
+            return None
+        if getattr(p, "AIAssetFile", ""):
+            return p
+    return None
+
+
+def _assets(d, k=1.0):
+    """[{path, m}] for placed library assets: m = 4x4 rows (metres x k) taking the file into the scene."""
+    out = []
+    for o in d.Objects:
+        path = getattr(o, "AIAssetFile", "")
+        if not path or not os.path.exists(path):
+            continue
+        vo = getattr(o, "ViewObject", None)
+        if vo is not None and not vo.Visibility:
+            continue
+        sh = [float(v) for v in (getattr(o, "AIAssetShift", "") or "0,0,0").split(",")]
+        f = float(getattr(o, "AIAssetScale", 1.0) or 1.0)
+        t = FreeCAD.Matrix(); t.move(FreeCAD.Vector(*sh))
+        sc = FreeCAD.Matrix(); sc.scale(f, f, f)
+        pm = o.getGlobalPlacement().toMatrix()
+        pm.A14 /= 1000.0; pm.A24 /= 1000.0; pm.A34 /= 1000.0
+        kk = FreeCAD.Matrix(); kk.scale(k, k, k)
+        m = kk.multiply(pm.multiply(sc.multiply(t)))
+        a = m.A
+        out.append({"path": path, "name": o.Label, "m": [list(a[i * 4:i * 4 + 4]) for i in range(4)],
+                    "figure": getattr(o, "AIKind", "") == "person"})
+    return out
+
+
+def _maps(path):
+    """Roughness / normal images that sit next to a library colour image."""
+    folder, out = os.path.dirname(path), {}
+    for key, pats in (("rough", ("*_rough_*", "*Roughness*")), ("normal", ("*_nor_gl_*", "*NormalGL*"))):
+        for pat in pats:
+            hit = sorted(f for f in glob.glob(os.path.join(folder, pat))
+                         if f.lower().endswith((".jpg", ".png")))
+            if hit:
+                out[key] = hit[0]
+                break
+    return out
+
+
 def _textures(d):
     """{material hint: {path, size m, hint}} for objects with AITexture (missing files are skipped)."""
     out = {}
@@ -388,6 +476,8 @@ def _textures(d):
         c = tuple(getattr(vo, "ShapeColor", (0.8, 0.8, 0.8)))
         out["tx" + o.Name] = {"path": path, "size": max(getattr(o, "AITextureSize", 1000.0), 1.0) / 1000.0,
                               "hint": _hint(o, c, getattr(vo, "Transparency", 0) or 0)}
+        if not key.startswith("builtin:"):
+            out["tx" + o.Name].update(_maps(path))
     return out
 
 
@@ -512,7 +602,8 @@ def _write_obj(meshes, path, k=1.0):
             base += len(v)
     with open(mtl, "w") as f:
         for m, c in mats.items():
-            f.write("newmtl %s\nKd %.4f %.4f %.4f\nd 1.0\n\n" % (m, c[0], c[1], c[2]))
+            k = [lin(x) for x in c[:3]]   # FreeCAD colours are display values; Blender reads Kd as linear light
+            f.write("newmtl %s\nKd %.4f %.4f %.4f\nd 1.0\n\n" % (m, k[0], k[1], k[2]))
     return len(mats)
 
 
@@ -619,6 +710,16 @@ def style(m, textures, rmats=None):
             im.projection = "BOX"; im.projection_blend = 0.25
             nt.links.new(tc.outputs["Object"], mp.inputs["Vector"]); nt.links.new(mp.outputs["Vector"], im.inputs["Vector"])
             nt.links.new(im.outputs["Color"], b.inputs["Base Color"])
+            for key in ("rough", "normal"):
+                if not info.get(key): continue
+                mi = nt.nodes.new("ShaderNodeTexImage"); mi.image = bpy.data.images.load(info[key], check_existing=True)
+                mi.image.colorspace_settings.name = "Non-Color"; mi.projection = "BOX"; mi.projection_blend = 0.25
+                nt.links.new(mp.outputs["Vector"], mi.inputs["Vector"])
+                if key == "rough":
+                    nt.links.new(mi.outputs["Color"], b.inputs["Roughness"])
+                else:
+                    nm = nt.nodes.new("ShaderNodeNormalMap"); nt.links.new(mi.outputs["Color"], nm.inputs["Color"])
+                    nt.links.new(nm.outputs["Normal"], b.inputs["Normal"])
             m["ai_texture"] = info["path"]
         except Exception as e:
             print("TEXTURE FAILED", info.get("path"), e)
@@ -637,12 +738,15 @@ def _pattern(nt, kind, scale):
         t = nt.nodes.new("ShaderNodeTexNoise"); t.inputs["Scale"].default_value = scale
     nt.links.new(tc.outputs["Object"], t.inputs["Vector"])
     return t.outputs[0]
+def srgb2lin(x):
+    x = max(0.0, min(1.0, float(x)))
+    return x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4
 def apply_rmat(m, b, p, info=None):
     nt = m.node_tree
     def setv(k, v):
         if k in b.inputs: b.inputs[k].default_value = v
     c = p.get("color")
-    if c: setv("Base Color", (c[0], c[1], c[2], 1))
+    if c: c = [srgb2lin(x) for x in c[:3]]; setv("Base Color", (c[0], c[1], c[2], 1))
     setv("Roughness", p.get("rough", 0.5)); setv("Metallic", p.get("metal", 0.0))
     if p.get("trans"):
         setv("Transmission Weight", p["trans"]); setv("IOR", p.get("ior", 1.45))
@@ -654,7 +758,7 @@ def apply_rmat(m, b, p, info=None):
         setv("Emission Color", tuple(c or (1, 1, 1)) + (1,)); setv("Emission Strength", p["emit"])
     pat = p.get("pattern")
     if pat and c and not info:
-        c2 = p.get("color2") or [x * 0.55 for x in c]
+        c2 = [srgb2lin(x) for x in p["color2"][:3]] if p.get("color2") else [x * 0.55 for x in c]
         fac = _pattern(nt, pat, p.get("pattern_scale", 8.0))
         ramp = nt.nodes.new("ShaderNodeValToRGB")
         ramp.color_ramp.elements[0].color = (c2[0], c2[1], c2[2], 1); ramp.color_ramp.elements[1].color = (c[0], c[1], c[2], 1)
@@ -665,6 +769,35 @@ def apply_rmat(m, b, p, info=None):
         nt.links.new(_pattern(nt, "noise", p.get("bump_scale", 60.0)), bm.inputs["Height"])
         nt.links.new(bm.outputs["Normal"], b.inputs["Normal"])
     m["ai_rmat"] = p.get("kind", "custom")
+ASSET_COLS = {}
+def place_assets(items, into=None):
+    # each library file is read once into a hidden collection; every placement is an instance of it
+    from mathutils import Matrix
+    into = into or bpy.context.scene.collection
+    n = 0
+    for it in items or []:
+        c = ASSET_COLS.get(it["path"])
+        if c is None:
+            before = set(bpy.data.objects)
+            try:
+                bpy.ops.import_scene.gltf(filepath=it["path"])
+            except Exception as e:
+                print("ASSET FAILED", it["path"], e); continue
+            c = bpy.data.collections.new("asset " + os.path.basename(it["path"]))
+            fig = None
+            for o in set(bpy.data.objects) - before:
+                if o.type == "MESH" and not any(sl.material for sl in o.material_slots):
+                    if fig is None:   # untextured meshes only; people keep their skin, hair and clothes
+                        fig = bpy.data.materials.new("figure"); fb = bsdf(fig)
+                        fb.inputs["Base Color"].default_value = (srgb2lin(0.80), srgb2lin(0.80), srgb2lin(0.78), 1); fb.inputs["Roughness"].default_value = 0.75
+                    o.data.materials.clear(); o.data.materials.append(fig)
+                for uc in list(o.users_collection): uc.objects.unlink(o)
+                c.objects.link(o)
+            ASSET_COLS[it["path"]] = c
+        e = bpy.data.objects.new(it.get("name", "asset"), None)
+        e.instance_type = "COLLECTION"; e.instance_collection = c
+        e.matrix_world = Matrix(it["m"]); into.objects.link(e); n += 1
+    return n
 def apply_style(kind):
     # clay/white model, sketch (white + lines) or watercolour (pastel + soft lines) over every material
     n = 0
@@ -877,6 +1010,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 bpy.ops.wm.obj_import(filepath=args["obj"], forward_axis="Y", up_axis="Z")
 print("IMPORTED", sum(1 for o in bpy.data.objects if o.type == "MESH"))
+print("ASSETS", place_assets(args.get("assets")))
 TEX = args.get("textures") or {}
 RM = args.get("rmats") or {}
 for m in bpy.data.materials:
@@ -1125,6 +1259,7 @@ def render_still(d, cam, w, h, quality="final", samples=None, out=None, skip_cov
             "studio": studio, "size": max(bb.XLength, bb.YLength, bb.ZLength) / 1000.0}
     args = scale_args(json.loads(json.dumps(args)), k)
     args["size"] *= k
+    args["assets"] = _assets(d, k)
     t0 = time.time()
     p, applied = _run_blender(args, work)
     if not os.path.exists(out):
@@ -1296,6 +1431,7 @@ def run_walk(d, cams, w, h, fps, samples, out=None, moves=None, suns=None, inter
             "size": max(bb.XLength, bb.YLength, bb.ZLength) / 1000.0}
     args = scale_args(json.loads(json.dumps(args)), k)
     args["size"] *= k
+    args["assets"] = _assets(d, k)
     t0 = time.time()
     p, applied = _run_blender(args, work, timeout=max(300, 15 * len(cams)))
     got = sorted(glob.glob(os.path.join(work, "walk_*")), key=os.path.getmtime)
@@ -1336,6 +1472,10 @@ def load():
     for o in set(bpy.data.objects) - before:
         for c in list(o.users_collection): c.objects.unlink(o)
         col.objects.link(o)
+    try:
+        place_assets(json.load(open(os.path.join(os.path.dirname(OBJ), "assets.json"))), col)
+    except FileNotFoundError:
+        pass
     tx = live_textures()
     try:
         rm = json.load(open(os.path.join(os.path.dirname(OBJ), "rmats.json")))
@@ -1376,6 +1516,7 @@ else: cd.type = "ORTHO"; cd.ortho_scale = c["ortho"]
 # keeps the GPU at 100%, which made the whole Mac stutter); final stills still use Cycles
 ids = [e.identifier for e in sc.render.bl_rna.properties["engine"].enum_items]
 sc.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in ids else ("BLENDER_EEVEE" if "BLENDER_EEVEE" in ids else "CYCLES")
+sc.view_settings.view_transform = "Standard"   # the live window shows FreeCAD's own colours, not a film look
 ee = sc.eevee
 for attr, val in (("use_raytracing", True), ("use_shadows", True), ("taa_samples", 16), ("use_gtao", True),
                   ("shadow_ray_count", 1), ("shadow_step_count", 6)):
@@ -1445,6 +1586,8 @@ def _export_live(d, view="current", room=None, first=False):
         json.dump(_textures(d), f)
     with open(os.path.join(LIVE_DIR, "rmats.json"), "w") as f:
         json.dump(_rmats(d), f)
+    with open(os.path.join(LIVE_DIR, "assets.json"), "w") as f:
+        json.dump(_assets(d, LIVE.get("k", 1.0)), f)
     os.replace(tmp, obj)
     return obj, meshes
 
@@ -1485,7 +1628,7 @@ def live_update():
       "can orbit and zoom; it follows every change made in FreeCAD. view sets the starting camera (current, iso, "
       "inside with room=, dollhouse); style=auto|studio|architecture (studio lights for models under 0.5 m). "
       "close=1 closes it", mutates=False)
-def blender_live(view="current", room=None, close=False, location=None, date=None, time=None, style="auto"):
+def blender_live(view="current", room=None, close=False, location=None, date=None, time=None, style="auto", cam=None):
     view = _check_view(view)
     studio_for(style, FreeCAD.BoundBox())
     sun = _sun(FreeCAD.ActiveDocument, location, date, time)
@@ -1505,14 +1648,18 @@ def blender_live(view="current", room=None, close=False, location=None, date=Non
                 % (len(meshes), fidelity())}
     if p is not None and p.poll() is None:
         p.terminate()
-    cam = cam_for(d, view, room, 1.6, _bounds(meshes)) if view == "camera" else _camera(view, room)
+    if cam and view != "camera":   # the window's camera, handed over when the AI's own copy does the export
+        cam = json.loads(cam) if isinstance(cam, str) else cam
+    else:
+        cam = cam_for(d, view, room, 1.6, _bounds(meshes)) if view == "camera" else _camera(view, room)
     bb = FreeCAD.BoundBox()
     for _n, v, _t, _c, _h in meshes:
         for q in v[:: max(1, len(v) // 50)]:
             bb.add(q)
     lights = _lights(d, str(view).lower() in ("inside", "dollhouse") or any(
         "AIFinishPart" in o.PropertiesList for o in d.Objects))
-    args = live_args(obj, cam, lights, sun, studio_for(style, bb), bb, LIVE.get("k", 1.0))
+    studio = studio_for(style, bb)
+    args = live_args(obj, cam, lights, sun, studio, bb, LIVE.get("k", 1.0))
     script = os.path.join(LIVE_DIR, "live.py")
     open(script, "w").write(LIVE_SCRIPT)
     env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "DYLD_", "QT_"))}

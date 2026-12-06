@@ -398,15 +398,24 @@ def _choose(W, H, sizes, true_scale, min_text):
     return max(cands, key=lambda c: c[5] - 0.01 * PAPERS.index(c[0]))
 
 
+def pg_sheet(pg):
+    """The sheet group a page was made from, or None (a page made by hand or whose sheet is gone)."""
+    return pg.Document.getObject(pg.AISheet) if "AISheet" in pg.PropertiesList and pg.AISheet else None
+
+
+def _drop_page(d, pg):
+    kids = list(pg.Views) + ([pg.Template] if pg.Template else [])
+    d.removeObject(pg.Name)
+    for k in kids:
+        try:
+            d.removeObject(k.Name)
+        except Exception:
+            pass
+
+
 def _remove_page(d, label):
     for pg in [o for o in d.Objects if o.TypeId == "TechDraw::DrawPage" and o.Label == label]:
-        kids = list(pg.Views) + ([pg.Template] if pg.Template else [])
-        d.removeObject(pg.Name)
-        for k in kids:
-            try:
-                d.removeObject(k.Name)
-            except Exception:
-                pass
+        _drop_page(d, pg)
 
 
 def sheet_to_page(doc, group, title, doc_type="Drawing", true_scale=True, sheet_no=None, min_text=2.0):
@@ -424,7 +433,15 @@ def sheet_to_page(doc, group, title, doc_type="Drawing", true_scale=True, sheet_
     symbol = ('<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="%.4f" height="%.4f" '
               'viewBox="0 0 %.4f %.4f">\n%s\n</svg>' % (w_mm * PX_MM, h_mm * PX_MM, w_mm, h_mm, body))
     label = "%s page" % title
-    _remove_page(doc, label)
+    for pg in [o for o in doc.Objects if o.TypeId == "TechDraw::DrawPage"]:
+        own = pg_sheet(pg)   # this sheet's earlier page goes; another sheet with the same title keeps its page
+        if (own is None and pg.Label == label) or (own == group and re.match(re.escape(label) + r"( \d+)?$", pg.Label)):
+            _drop_page(doc, pg)
+    taken = set(o.Label for o in doc.Objects if o.TypeId == "TechDraw::DrawPage")
+    n = 2
+    while label in taken:
+        label = "%s page %d" % (title, n)
+        n += 1
     page = doc.addObject("TechDraw::DrawPage", "Page")
     page.Label = label
     tpl = doc.addObject("TechDraw::DrawSVGTemplate", "Template")

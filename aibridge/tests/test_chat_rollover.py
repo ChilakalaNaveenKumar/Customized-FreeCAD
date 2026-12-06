@@ -1,6 +1,7 @@
 """Chat rollover: a long session is replaced by a fresh one with a short recap of the last requests."""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 from aibridge import brief
 bad = []
@@ -26,3 +27,4 @@ check(r.endswith("[New request]\n\n") or r.endswith("[New request]\n"), "recap e
 check(brief.recap([]) == "" and brief.recap([("", "")]) == "", "no history gives no recap")
 check("You replied" not in brief.recap([("hello", "")]), "an unanswered request has no reply line")
 print("ALL OK" if not bad else "FAILS: %s" % bad)
+_harness.finish(bad)

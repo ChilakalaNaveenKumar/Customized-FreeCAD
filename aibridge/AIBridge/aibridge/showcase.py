@@ -4,6 +4,8 @@ import json
 import math
 import time
 
+import os
+
 import FreeCAD
 
 PARAM = "User parameter:BaseApp/Preferences/Mod/AIBridge"
@@ -33,7 +35,12 @@ COMMANDS = {
 
 
 def enabled():
-    return FreeCAD.GuiUp and FreeCAD.ParamGet(PARAM).GetBool("ShowSteps", True)
+    # the hidden worker shows nobody anything: the window animates the steps when they land there
+    if FreeCAD.GuiUp:
+        from . import view3d
+        if view3d.walking():
+            return False   # the person is walking inside: the AI's edits land, its camera stays out of the way
+    return FreeCAD.GuiUp and not os.environ.get("AIBRIDGE_WORKER") and FreeCAD.ParamGet(PARAM).GetBool("ShowSteps", True)
 
 
 def speed():
@@ -689,25 +696,55 @@ def before(tool, args, label=None):
 _framed = {}
 
 
-def _keep_in_view(doc):
-    """Re-frame only when the model has grown past what was last framed, so the camera doesn't jump every step."""
-    import FreeCADGui as Gui
+def _frame_box(objs):
     bb = FreeCAD.BoundBox()
-    for o in doc.Objects:
+    for o in objs:
         sh = getattr(o, "Shape", None)
         vo = getattr(o, "ViewObject", None)
-        if "AIPart" in o.PropertiesList:
+        if sh is None or vo is None or "AIPart" in o.PropertiesList:
             continue  # furniture parts are in their assembly's coordinates
-        if sh is not None and not sh.isNull() and vo is not None and vo.Visibility:
+        if not sh.isNull() and vo.Visibility:
             bb.add(sh.BoundBox)
+    return bb
+
+
+def _keep_in_view(doc, changed=None):
+    """Re-frame only when the model has grown past what was last framed, so the camera doesn't jump every step.
+    changed: names the last AI call created or changed; the rest of the model already lay inside the frame."""
+    import FreeCADGui as Gui
+    old = _framed.get(doc.Name)
+    if old is not None and changed is not None:
+        bb = _frame_box([o for o in (doc.getObject(n) for n in changed) if o is not None])
+        if not bb.isValid() or (old.isInside(bb.getPoint(0)) and old.isInside(bb.getPoint(6))):
+            return
+    bb = _frame_box(doc.Objects)
     if not bb.isValid():
         return
-    old = _framed.get(doc.Name)
     if old is None or not (old.isInside(bb.getPoint(0)) and old.isInside(bb.getPoint(6))):
         grown = FreeCAD.BoundBox(bb)
         grown.enlarge(max(bb.XLength, bb.YLength, 1000.0) * 0.25)
         _framed[doc.Name] = grown
         Gui.SendMsgToActiveView("ViewFit")
+
+
+def cancel(state):
+    """The step did not land: take the show down (drawn path, lit button, pointer) without animating anything."""
+    if not state:
+        return
+    try:
+        if state.get("sketch"):
+            state["sketch"].cur = None
+            state["sketch"].close()
+        for a in state.get("gone") or []:
+            a.done()
+        if state.get("btn") is not None:
+            state["btn"].setStyleSheet(getattr(state["btn"], "_show_old_css", ""))
+        __import__("FreeCADGui").Selection.clearSelection()
+    except Exception as e:
+        FreeCAD.Console.PrintLog("AIBridge showcase: %s\n" % e)
+    finally:
+        if state.get("cur") is not None:
+            state["cur"].close()
 
 
 def after(state, result):
@@ -726,7 +763,9 @@ def after(state, result):
         ids = [result.get("id")] + list(result.get("ids") or []) if isinstance(result, dict) else []
         made = [o for i in ids if i and doc for o in doc.getObjectsByLabel(str(i))]
         Gui.Selection.clearSelection()
-        _keep_in_view(doc)
+        from . import registry
+        last = registry.LAST
+        _keep_in_view(doc, last["names"] if last.get("doc") == getattr(doc, "Name", None) and result.get("ok") else None)
         new = [o for o in doc.Objects if o.Name not in state.get("before", set())] if doc else []
         _animate(new, state.get("cur"), state.get("view"))
         if not new and state.get("tool") != "delete":

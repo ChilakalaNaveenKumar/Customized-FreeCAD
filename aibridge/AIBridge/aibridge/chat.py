@@ -21,11 +21,11 @@ def panel_guard():
 CLIENT = os.path.expanduser("~/workarea/ai-cad/aibridge/client")
 WORKDIR = os.path.expanduser("~/workarea/ai-cad/chat")
 PROMPT = (
-    "You build in the user's open FreeCAD model, only through the `fcad` command in Bash. Each message comes with the "
+    "You build in the user's open FreeCAD model, only through the `fcad` command in Bash (`cadkg` is for looking things up). Each message comes with the "
     "model state and the help of the tools that fit it; the full tool list is below. `fcad help <tool>` only for a "
     "tool whose help you don't have yet. Lengths take units (12'6\", 3.5m, 900mm). A failed call changes nothing: read its hint and correct the call; if the same call fails twice, "
     "read `fcad help <tool>` and change approach instead of repeating it.\n"
-    "Work fast. Only `fcad` runs in Bash: run a script file with `fcad python file=...` or `fcad batch < file`, never "
+    "Only `fcad` and `cadkg` run in Bash: run a script file with `fcad python file=...` or `fcad batch < file`, never "
     "python3, bash, sed or which (they are blocked), and change files with Edit. Arguments holding JSON (`{...}`) are blocked inline by the shell checker: put the "
     "whole command line in a file and run `fcad batch < file`. When a tool fits (schematic, "
     "drawing_set, furniture...) call it rather than drawing the same thing yourself in Python. Look at pictures when "
@@ -76,10 +76,23 @@ PROMPT = (
     "args='{...}' dry_run=1`, then for real, and tell the user what changed downstream; `step_delete` removes a step. "
     "Before you say anything is done run `fcad verify`, Read the PNG and fix what is wrong first. When the house is "
     "done, `fcad present view=dollhouse` and tell the user the Walk inside button (top toolbar) lets them walk "
-    "through it. Reply briefly.")
+    "through it. Reply briefly.\n"
+    "Your steps run in your own copy of the model; the user's window shows them a moment later. Carry on when you are "
+    "sure. `fcad window_wait` before you ask the user to look; `fcad peek` checks things with Python without making a step; `fcad look` pictures your copy at once, `fcad "
+    "window_shot` shows exactly what the user sees; `fcad window_play` replays steps in their window.\n"
+    "A downloaded library holds real people, ready-made models (chairs, plants, lamps, decor), scanned materials and "
+    "HDRI skies: `fcad asset_find`, then asset_place, material_apply or render_env.\n"
+    "Ask before you think. On any request that builds or changes more than one thing, your FIRST action, before "
+    "any planning or reasoning about the design, is one message with several `cadkg ask \"<question>\"` Bash calls "
+    "side by side (about 5, each with a 300 s timeout): one exact question per thing you need to know (which tool or "
+    "function does it, its arguments, how the parts connect, what breaks on that path). The answers come back with "
+    "evidence (function, arguments, file:line); build from them and do not work the same thing out yourself. Ask "
+    "another round when a new unknown appears. Questions for the user go to the user, not to cadkg. `cadkg search "
+    "<words>` is the instant keyword lookup.")
 # what the in-app AI may do: the whole FreeCAD API through fcad (incl. `fcad python`), files under ai-cad, web lookups
 ALLOWED = ["Bash(fcad:*)", "Bash(fcad *)", "Bash(ls *)", "Bash(mkdir *)", "Bash(cat *)", "Bash(head *)", "Bash(tail *)",
-           "Bash(wc *)", "Read", "Glob", "Grep", "WebSearch", "WebFetch",
+           "Bash(wc *)", "Bash(cadkg ask *)", "Bash(cadkg search *)", "Bash(cadkg neighbors *)", "Read", "Glob", "Grep",
+           "WebSearch", "WebFetch",
            "Write(~/workarea/ai-cad/**)", "Edit(~/workarea/ai-cad/**)"]
 INBOX = os.path.join(WORKDIR, "inbox.jsonl")
 OUTBOX = os.path.join(WORKDIR, "outbox.jsonl")
@@ -91,6 +104,11 @@ def _log(msg):
 
 
 _LOGIN_PATH = []
+
+
+KG_DIR = os.path.expanduser("~/workarea/ai-cad/kg")
+MODEL = "claude-opus-5-5"          # owner 2026-12-06: main chat on Opus
+HELPER_MODEL = "claude-sonnet-5-5"  # cadkg ask and helpers: Sonnet tested best on ask
 
 
 def _child_env():
@@ -108,8 +126,24 @@ def _child_env():
         except Exception:
             out = ""
         _LOGIN_PATH.append(out or "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin")
-    env.insert("PATH", CLIENT + os.pathsep + _LOGIN_PATH[0] + os.pathsep + env.value("PATH", "/usr/bin:/bin"))
+    env.insert("PATH", os.pathsep.join((CLIENT, KG_DIR, _LOGIN_PATH[0], env.value("PATH", "/usr/bin:/bin"))))
+    # helper work (cadkg ask, later sub-agents) runs on HELPER_MODEL unless the HelperModel preference says otherwise
+    env.insert("CADKG_MODEL", FreeCAD.ParamGet(PARAM).GetString("HelperModel", "") or HELPER_MODEL)
     return env
+
+
+def _warm():
+    """First message used to pause the window ~1 s: login PATH lookup + building the search indexes. Done early."""
+    def go():
+        try:
+            _child_env()
+            from . import brief
+            brief._kbmod().index()
+            brief.kbsql().vocab()
+        except Exception as e:
+            _log("warm-up: %s" % e)
+    import threading
+    threading.Thread(target=go, daemon=True).start()
 
 
 def _claude():
@@ -117,6 +151,9 @@ def _claude():
         if p and os.path.exists(p):
             return p
     return None
+
+
+_KEY_EVENTS = frozenset((QtCore.QEvent.ShortcutOverride, QtCore.QEvent.KeyPress))
 
 
 class Chat(QtWidgets.QWidget):
@@ -162,6 +199,11 @@ class Chat(QtWidgets.QWidget):
         for b in (self.b_approve, self.b_revise):
             b.hide()
             arow.addWidget(b)
+        self.gate_left = 0   # stage gate: no answer in 30 s = approved (user decision 2026-12-04)
+        self.gate_timer = QtCore.QTimer(self)
+        self.gate_timer.setInterval(1000)
+        self.gate_timer.timeout.connect(self._gate_tick)
+        self.b_revise.clicked.connect(self._gate_stop)
         lay.addLayout(arow)
         self.stage_sig = None
 
@@ -245,8 +287,11 @@ class Chat(QtWidgets.QWidget):
         for b in (self.b_first, self.b_prev, self.b_play, self.b_next, self.b_last, self.b_apply, self.b_change):
             b.setSizePolicy(QtWidgets.QSizePolicy.Ignored, b.sizePolicy().verticalPolicy())
             b.setMinimumWidth(30)
-        self.refresh = QtCore.QTimer(self, interval=1000, timeout=lambda: (self.refresh_steps(), self._poll_outbox()))
-        self.refresh.start()
+        # nothing polls at idle: the timeline/stage refresh on replay change notices (every bridge call, undo/redo,
+        # save, document switch); the dev-session outbox is read only while a request waits for its reply
+        self.outbox_timer = QtCore.QTimer(self, interval=1000, timeout=self._poll_outbox)
+        replay.LISTENERS.append(self._replay_changed)
+        QtCore.QTimer.singleShot(0, self.refresh_steps)
         self.say("AI", "Hi. Tell me what to build, e.g. <i>a 30 x 44 ft ranch house, 3 bedrooms</i>. "
                        "Every change I make becomes a step below: scrub back, change something, and the later "
                        "steps can be re-applied on top.")
@@ -254,6 +299,21 @@ class Chat(QtWidgets.QWidget):
         voice.attach(self)  # Speak button + Cmd+Shift+Space
 
     # ---------------------------------------------------------------- chat
+    def _replay_changed(self):
+        try:
+            self.refresh_steps()
+        except RuntimeError:  # panel deleted
+            if self._replay_changed in replay.LISTENERS:
+                replay.LISTENERS.remove(self._replay_changed)
+
+    def _set_waiting(self, on):
+        # the dev connector's outbox is read while a reply is awaited (and in session mode, where it may speak later)
+        self.waiting = on
+        if (on or self.mode == "session") and not self.outbox_timer.isActive():
+            self.outbox_timer.start()
+        elif not on and self.mode != "session":
+            self.outbox_timer.stop()
+
     def say(self, who, html, detail=False):
         if detail and not FreeCAD.ParamGet(PARAM).GetBool("ShowDetails", False):
             return  # each command is already shown in the model and the command line; the chat stays readable
@@ -265,8 +325,8 @@ class Chat(QtWidgets.QWidget):
         self.log.verticalScrollBar().setValue(self.log.verticalScrollBar().maximum())
 
     def eventFilter(self, obj, ev):
-        if not hasattr(self, "input"):
-            return False  # still building the panel
+        if ev.type() not in _KEY_EVENTS or not hasattr(self, "input"):
+            return False  # paints, hovers...; or still building the panel
         if obj is not self.input and ev.type() in (QtCore.QEvent.ShortcutOverride, QtCore.QEvent.KeyPress):
             # typing anywhere in the panel goes to the input box, never to FreeCAD shortcuts (L,E = Leader...)
             mods = ev.modifiers() & (QtCore.Qt.ControlModifier | QtCore.Qt.MetaModifier | QtCore.Qt.AltModifier)
@@ -292,6 +352,8 @@ class Chat(QtWidgets.QWidget):
         self.session = None
         self.ctx_tokens = 0
         self.mode = "cli"
+        if not self.waiting:
+            self.outbox_timer.stop()
         self.log.clear()
         self.say("AI", "New chat. The model stays as it is.")
 
@@ -304,6 +366,9 @@ class Chat(QtWidgets.QWidget):
         if getattr(self, "voice", None) is not None and self.voice.listening():
             self.voice.discard()   # otherwise the recogniser's last words are pasted back after sending
         self.input.clear()
+        d0 = self._doc()
+        self._was_empty = d0 is None or not any(getattr(o, "Shape", None) is not None and not o.Shape.isNull()
+                                               for o in d0.Objects[:200])
         self.say("You", _html(text))
         os.makedirs(WORKDIR, exist_ok=True)
         self.last_text = text
@@ -322,11 +387,22 @@ class Chat(QtWidgets.QWidget):
             self.say("tool", "Started a fresh AI session to keep replies fast; the model and recent requests carry over.")
         hist.append((text, ""))
         self.reply, self.turn_ctx = "", False
+        self._turn_mark = self._stage_mark()
         args = brief.claude_args(send_text, session, call, PROMPT, ALLOWED,
-                                 FreeCAD.ParamGet(PARAM).GetString("Model", "") or None)
+                                 FreeCAD.ParamGet(PARAM).GetString("Model", "") or MODEL)
         self.proc = QtCore.QProcess(self)
         env = _child_env()
         env.insert("AIBRIDGE_PORT", os.environ.get("AIBRIDGE_PORT", "47800"))  # this window's bridge, not another's
+        self.piped = False
+        d = self._doc()
+        if d is not None and FreeCAD.ParamGet(PARAM).GetBool("Pipeline", True):
+            # the AI works in its own hidden FreeCAD; this window only receives the finished steps (no freezes)
+            from . import pipeline
+            port = pipeline.PIPE.begin(d)
+            if port:
+                env.insert("AIBRIDGE_PORT", str(port))
+                env.insert("AIBRIDGE_PIPE", "1")
+                self.piped = True
         self.proc.setProcessEnvironment(env)
         self.proc.setWorkingDirectory(WORKDIR)
         self.proc.readyReadStandardOutput.connect(self._read)
@@ -349,7 +425,7 @@ class Chat(QtWidgets.QWidget):
             with open(INBOX, "a", encoding="utf-8") as f:
                 f.write(json.dumps({"t": time.time(), "cancel": True,
                                     "doc": self._doc().Name if self._doc() else None}) + "\n")
-            self.waiting = False
+            self._set_waiting(False)
             self.status.setText("")
             self.stop_btn.setEnabled(False)
             self.say("tool", "request withdrawn")
@@ -371,17 +447,62 @@ class Chat(QtWidgets.QWidget):
             self.say("error", "could not start the claude command: %s" % _esc(self.proc.errorString() if self.proc else ""))
             self.proc = None
             self._busy(False)
+            if getattr(self, "piped", False):   # begin() ran: without this the pause meter and banner never stop
+                self.piped = False
+                from . import pipeline
+                pipeline.PIPE.end_turn()
 
     def _busy(self, on):
+        import time
         if on:
             self.b_approve.hide()
             self.b_revise.hide()
+            self._t0, self._phase, self._chars = time.time(), "thinking", 0
+            if getattr(self, "_clock", None) is None:
+                self._clock = QtCore.QTimer(self)
+                self._clock.setInterval(1000)
+                self._clock.timeout.connect(self._tick)
+            self._clock.start()  # only while the AI works; idle stays at zero work
+        elif getattr(self, "_clock", None) is not None:
+            self._clock.stop()
         self.stage_sig = None  # re-read the stage when the AI is done
         self.send_btn.setEnabled(not on)
         self.stop_btn.setEnabled(on)
-        self.status.setText("working..." if on else "")
+        self.status.setText("thinking... 0:00" if on else "")
         for b in (self.b_first, self.b_prev, self.b_play, self.b_next, self.b_last, self.slider, self.b_apply, self.b_change):
             b.setEnabled(not on)
+
+    def _tick(self):
+        import time
+        if self.proc is None:
+            return
+        sec = int(time.time() - getattr(self, "_t0", time.time()))
+        ph = self._phase
+        if ph.startswith("writing") and self._chars:
+            ph += " (%.1f kB)" % (self._chars / 1000.0)
+        self.status.setText("%s... %d:%02d" % (ph, sec // 60, sec % 60))
+
+    def _stream(self, e):
+        """Partial chunks: say what the AI is doing between finished steps (a long batch is written for minutes)."""
+        t = e.get("type")
+        if t == "content_block_start":
+            b = e.get("content_block") or {}
+            k = b.get("type")
+            self._chars = 0
+            if k == "thinking":
+                self._phase = "thinking"
+            elif k == "text":
+                self._phase = "writing the reply"
+            elif k == "tool_use":
+                n = b.get("name") or ""
+                self._phase = {"Write": "writing a script", "Edit": "editing a script", "Bash": "writing the next step",
+                               "Read": "reading"}.get(n, "preparing " + n)
+        elif t == "content_block_delta":
+            dl = e.get("delta") or {}
+            self._chars += len(dl.get("partial_json") or dl.get("text") or dl.get("thinking") or "")
+        elif t == "message_start":
+            self._phase, self._chars = "thinking", 0
+        self._tick()
 
     def _read(self):
         self.buf += bytes(self.proc.readAllStandardOutput())
@@ -395,6 +516,9 @@ class Chat(QtWidgets.QWidget):
 
     def _event(self, ev):
         t = ev.get("type")
+        if t == "stream_event":
+            self._stream(ev.get("event") or {})
+            return
         if ev.get("session_id"):
             self.session = ev["session_id"]
         if t in ("assistant", "result"):
@@ -413,7 +537,8 @@ class Chat(QtWidgets.QWidget):
                     inp = c.get("input", {})
                     cmd = inp.get("command") or inp.get("file_path") or json.dumps(inp)[:120]
                     line = _tool_line(c.get("name"), inp, cmd)
-                    self.status.setText(line[:70])
+                    self._phase, self._chars = ("running: " + line)[:60], 0
+                    self._tick()
                     self.say("tool", "&#9656; " + _esc(line), detail=True)
         elif t == "user":
             for c in ev.get("message", {}).get("content", []):
@@ -445,20 +570,64 @@ class Chat(QtWidgets.QWidget):
             self._to_session(self.last_text)
         elif code not in (0, None):
             self.say("error", "stopped (exit %s)" % code)
+        if getattr(self, "piped", False):
+            from . import pipeline
+            pipeline.PIPE.end_turn()
+        self._stage_follow()
         self.refresh_steps()
+
+    def _stage_mark(self):
+        """(stage.json time, steps) before a turn, to see afterwards whether the AI moved the stage itself."""
+        d = self._doc()
+        if d is None:
+            return None
+        p = os.path.join(replay.replay_dir(d), "stage.json")
+        return (os.path.getmtime(p) if os.path.exists(p) else 0, len(replay.steps(d)))
+
+    def _stage_follow(self):
+        # A change to a model that already has walls skips the stages, and the AI then doesn't say so: the bar
+        # would still read "Design - waiting for you" over a finished house. Move it to Review instead.
+        mark, self._turn_mark = getattr(self, "_turn_mark", None), None
+        d = self._doc()
+        if not mark or d is None:
+            return
+        p = os.path.join(replay.replay_dir(d), "stage.json")
+        try:
+            if not os.path.exists(p) or os.path.getmtime(p) != mark[0] or len(replay.steps(d)) <= mark[1]:
+                return
+            with open(p, encoding="utf-8") as f:
+                st = json.load(f)
+            if st.get("stage") not in ("brief", "plan", "design"):
+                return
+            if any(type(getattr(o, "Proxy", None)).__name__ == "_Wall" for o in d.Objects):
+                new = {"stage": "review", "note": "changes on the built model", "waiting": False}
+            elif st.get("stage") in ("brief", "plan") and {s.get("tool") for s in replay.steps(d)[mark[1]:]} & {
+                    "furniture", "palette", "finish", "furnish_from_plan", "modular_kitchen", "interior_item"}:
+                new = {"stage": "design", "note": "finishes and furniture plan", "waiting": True}
+            else:
+                return
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump(new, f)
+            self.stage_sig = None
+        except Exception:
+            pass
 
     # ---------------------------------------------------------------- dev connector: Claude Code session via files
     def _to_session(self, text):
         import time
         with open(INBOX, "a", encoding="utf-8") as f:
             f.write(json.dumps({"t": time.time(), "text": text, "doc": self._doc().Name if self._doc() else None}) + "\n")
-        self.waiting = True
+        self._set_waiting(True)
         self.sent_at = time.time()
         self.status.setText("sent to Claude Code session, waiting...")
         self.stop_btn.setEnabled(True)
         self.send_btn.setEnabled(True)
 
     def _fit(self):
+        # only when the turn built the first geometry: on a big model ViewFit paused the window ~2.7 s and moved
+        # the person's camera after every message
+        if not getattr(self, "_was_empty", False):
+            return
         try:
             Gui.SendMsgToActiveView("ViewFit")
         except Exception:
@@ -491,7 +660,7 @@ class Chat(QtWidgets.QWidget):
             self.say(m.get("who", "AI"), _md(m.get("text", "")))
             if m.get("done"):
                 self._fit()
-                self.waiting = False
+                self._set_waiting(False)
                 self.status.setText("")
                 self.stop_btn.setEnabled(False)
 
@@ -502,6 +671,7 @@ class Chat(QtWidgets.QWidget):
     def _waiting(self, d):
         """Pending steps that re-apply will run, in order: they sit on the timeline after the last done step."""
         from . import registry
+        registry.ensure()
         return [s for s in replay.pending(d) if s["result"].get("ok") and registry.TOOLS.get(s["tool"], {}).get("mutates")]
 
     def _swap_log(self, d):
@@ -565,6 +735,33 @@ class Chat(QtWidgets.QWidget):
         wait = bool(st.get("waiting")) and self.proc is None and not self.waiting
         self.b_approve.setVisible(wait)
         self.b_revise.setVisible(wait)
+        self._gate_label = self.b_approve.text()
+        if wait and not review and not self.gate_timer.isActive() and getattr(self, "_gate_for", None) != sig_of(st):
+            self._gate_for = sig_of(st)
+            self.gate_left = GATE_SECONDS
+            self.gate_timer.start()
+            self._gate_tick(first=True)
+        elif not wait:
+            self._gate_stop()
+
+    def _gate_tick(self, first=False):
+        if not first:
+            self.gate_left -= 1
+        if self.proc is not None or self.b_approve.isHidden() or self.input.toPlainText().strip():
+            self._gate_stop()   # the person is typing or something else started: never approve for them
+            return
+        if self.gate_left <= 0:
+            self._gate_stop()
+            self._quick("No answer within %d s, so this stage is approved. Go ahead with the next stage." % GATE_SECONDS)
+            return
+        self.b_approve.setText("%s (%d s)" % (self._gate_label, self.gate_left))
+
+    def _gate_stop(self, *_a):
+        if self.gate_timer.isActive():
+            self.gate_timer.stop()
+        lab = getattr(self, "_gate_label", None)
+        if lab:
+            self.b_approve.setText(lab)
 
     def _quick(self, text):
         self.input.setPlainText(text)
@@ -664,10 +861,10 @@ class Chat(QtWidgets.QWidget):
             return
         r = replay.goto(d, n)
         if not r.get("ok") and r.get("code") == "history_gone" and self._confirm_rebuild(d, n):
-            # undo history is gone (file reopened): rebuild that step from the record
+            # undo can't reach that step (file reopened, or older than the undo limit): rebuild it
             from .tools import core
             self.status.setText("rebuilding steps 1-%d from the record..." % n)
-            self.say("tool", "undo history is gone (file reopened); rebuilding steps 1-%d from the record" % n)
+            self.say("tool", "undo can't reach that far back; rebuilding steps 1-%d from the record" % n)
             QtWidgets.QApplication.processEvents()
             r = core.replay_goto(n=n, rebuild=1)
             self.status.setText("")
@@ -710,7 +907,8 @@ class Chat(QtWidgets.QWidget):
         self._stop_play()
         m = QtWidgets.QMessageBox.question(
             self, "Rebuild step %d" % n,
-            "This file was reopened, so undo can't go back to step %d.\n\nRebuild the model from the recorded "
+            "Undo can't go back to step %d (the file was reopened, or the step is older than the last 50 "
+            "changes).\n\nRebuild the model from the recorded "
             "steps? The model is cleared and steps 1-%d are run again; later steps wait to be re-applied. "
             "A copy of the current model is saved first." % (n, n),
             QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.Cancel, QtWidgets.QMessageBox.Yes)
@@ -779,6 +977,13 @@ class Chat(QtWidgets.QWidget):
             self.say("error", _esc(r.get("error", "")) + "<br>" + _esc(r.get("hint", "")))
 
 
+GATE_SECONDS = 30
+
+
+def sig_of(st):
+    return (st.get("stage"), st.get("note"), st.get("t"))
+
+
 def _esc(s):
     return (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
@@ -830,6 +1035,7 @@ def show():
     global _dock
     mw = Gui.getMainWindow()
     if _dock is None:
+        _warm()
         _dock = QtWidgets.QDockWidget("AI", mw)
         _dock.setObjectName("AIBridgeChat")
         _dock.setWidget(Chat())

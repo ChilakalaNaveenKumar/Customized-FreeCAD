@@ -2,7 +2,8 @@ import math
 import os
 import sys
 
-sys.path.insert(0, os.path.expanduser("~/workarea/ai-cad/aibridge/AIBridge"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 from aibridge import registry
 from aibridge.tools import bim  # noqa: F401
@@ -246,3 +247,4 @@ def _door_split_regression():
     check("door split: room is the full interior", m.get("ok") and abs(float(m["area"].split()[0]) - 9.6 * 7.6) < 0.05, m)
 _door_split_regression()
 print("FAILS:", F)
+_harness.finish(F)

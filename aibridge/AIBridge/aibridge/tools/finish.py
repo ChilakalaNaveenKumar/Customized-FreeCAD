@@ -133,6 +133,12 @@ def rooms(d):
         hs = [x for x in hs if x > 0]
         h = min(hs) if hs else max(w.Shape.BoundBox.ZMax for w in walls) - z0
         out = {k: (p, z if z else z0, hh or h) for k, (p, z, hh) in out.items()}
+    # a plan room drawn on an upper level stands on that level, up to its ceiling
+    for o, _pts in _rooms(d):
+        lv = d.getObject(getattr(o, "PlanLevel", "") or "") if getattr(o, "PlanLevel", "") else None
+        key = o.PlanRoom or o.Label
+        if lv is not None and key in out and lv.Placement.Base.z > 1.0:
+            out[key] = (out[key][0], lv.Placement.Base.z, lv.Height.Value or out[key][2])
     return out
 
 
@@ -185,6 +191,12 @@ def refresh(d):
         vo = getattr(w, "ViewObject", None)
         if vo is None:
             continue
+        if getattr(w, "AIPaint", None):   # the person or AI painted this wall: their colour stays
+            try:
+                vo.DiffuseColor = [tuple(w.AIPaint)[:3]] * len(w.Shape.Faces)
+            except Exception:
+                pass
+            continue
         z = w.Shape.BoundBox.ZMin + 1000.0
         fp = None if rs else _footprint(d, z)
         cols = []
@@ -197,7 +209,9 @@ def refresh(d):
                 n = Vector(0, 0, 1)
             if abs(n.z) < 0.5:
                 p = f.CenterOfMass + Vector(n.x, n.y, 0).normalize() * 60.0
-                hit = next((k for k, (pts, _z, _h) in rs.items() if inside(pts, p)), None)
+                zc = f.CenterOfMass.z
+                hit = next((k for k, (pts, rz, rh) in rs.items()
+                            if inside(pts, p) and rz - 1.0 <= zc <= rz + (rh or 1e9) + 1.0), None)
                 if hit is not None:
                     c = intr
                     spec = fin.get(hit, {})
@@ -218,7 +232,8 @@ def refresh(d):
         for o in d.Objects:
             t = Draft.getType(o)
             vo = getattr(o, "ViewObject", None)
-            if vo is None or "AIFinish" in o.PropertiesList or "AIKind" in o.PropertiesList:
+            if vo is None or "AIFinish" in o.PropertiesList or "AIKind" in o.PropertiesList or \
+                    getattr(o, "AIPaint", None):
                 continue
             try:
                 if t == "Roof":
@@ -487,5 +502,8 @@ def paint(refs, color):
                 vo.DiffuseColor = [c] * len(o.Shape.Faces)
             except Exception:
                 pass
+        if "AIPaint" not in o.PropertiesList:
+            o.addProperty("App::PropertyColor", "AIPaint", "AI", "colour chosen with paint (palette refresh keeps it)")
+        o.AIPaint = tuple(c)[:3]
         done.append(o.Label)
     return {"summary": "Painted %s %s" % (", ".join(done), color)}

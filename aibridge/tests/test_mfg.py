@@ -2,6 +2,7 @@
 meshes and point clouds, steel frames, rebar, pipes, cable runs, laser boxes and cut lists."""
 import json, os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 from FreeCAD import Vector
 from aibridge import replay, server
@@ -272,3 +273,4 @@ r = rpc("cut_list", refs="Bracket", board="2440x1220x30mm")
 check(r["ok"] and r["boards"] == 1, "cut list from a solid: %s" % S(r))
 
 print("ALL OK" if not bad else "FAILS: %s" % bad)
+_harness.finish(bad)

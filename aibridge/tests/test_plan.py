@@ -1,6 +1,7 @@
 """plan tools: rooms/labels/areas (feet + metric), overlaps refused, summary, show/hide, walls_from_plan dedupe."""
 import json, os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 from aibridge import replay, server
 loaded, failed = server.load_tools()
@@ -129,3 +130,4 @@ ws = walls()
 check(r["ok"] and no_overlaps(ws) < 1e3, "X junction: one wall runs through, the other butts into it: %s" % S(r))
 
 print("FAILED: %s" % bad if bad else "ALL OK")
+_harness.finish(bad)

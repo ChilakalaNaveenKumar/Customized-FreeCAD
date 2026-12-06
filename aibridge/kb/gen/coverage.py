@@ -48,13 +48,26 @@ L += ["", "## Wiki enrichment", ""]
 cache = glob.glob(K + "cache/*.wiki")
 got = [f for f in cache if os.path.getsize(f) > 80]
 L.append("Pages requested %d, retrieved %d, missing/empty %d (missing pages are skipped; the card keeps runtime text only)." % (len(cache), len(got), len(cache) - len(got)))
+ixp = K + "raw/wiki_index.json"
+ix = json.load(open(ixp)) if os.path.exists(ixp) else {"missing": {}, "redirect": {}}
+gone = sum(1 for v in ix["missing"].values() if v == "no such page")
+L.append("Recorded in raw/wiki_index.json: %d pages do not exist, %d have no page of their own (redirect to an overview page or too short), %d were read through a redirect." % (gone, len(ix["missing"]) - gone, len(ix["redirect"])))
 nowiki = [c["id"] for c in cards["commands"] if "wiki.freecad.org" not in c["source"] and c["workbench"] in ("BIM", "Draft", "Part", "PartDesign", "Sketcher", "TechDraw", "Spreadsheet")]
 L.append("Commands in the main workbenches without a wiki page: %d (e.g. %s)." % (len(nowiki), ", ".join(nowiki[:12])))
+import importlib.util
+spec = importlib.util.spec_from_file_location("kb_x_api", K + "gen/x_api.py")   # under another name it only defines
+xa = importlib.util.module_from_spec(spec); spec.loader.exec_module(xa)
+bad_api = []
+for mn in sorted(xa.MODS):
+    f = K + "raw/api/%s.json" % mn
+    r = json.load(open(f)) if os.path.exists(f) else {"error": "never collected"}
+    if isinstance(r, dict):
+        bad_api.append("%s (%s)" % (mn, "needs the window" if r.get("needs") == "window" else r["error"][:60]))
 L += ["", "## Known gaps", "",
       "- Command menu path: only toolbar membership is available through the Python API; menu item paths were not extractable (listMenus returns names only).",
       "- Selection requirement is best effort from Command.isActive() with and without a selected Box; commands that need a specific sub-object or sketch edit mode read as inactive.",
       "- Most Std/Assembly/FEM/CAM/Robot/OpenSCAD commands have GUI-only entries (Gui.runCommand), not verified headless.",
-      "- Python API modules PartDesign, MeshPart and Path/CAM internals crash or are empty when imported headless; only CAM top-level was dumped.",
+      "- Python API modules not collected headless: %s." % ("; ".join(bad_api) or "none"),
       "- AutoCADFeel workbench hangs on activation offscreen and was skipped (its 16 commands still appear via Gui.listCommands).",
       "- Wiki text is kept as trimmed excerpts (markup stripped, a few sentences or bullets per section); snippets in recipes are original.",
       "- Unit-schema issues (#26456 etc.) are documented as pitfalls from issue titles, not re-reproduced.", ""]

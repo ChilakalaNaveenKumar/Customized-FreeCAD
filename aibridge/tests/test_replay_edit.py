@@ -1,6 +1,7 @@
 """Edit at an earlier step keeps later steps (replay_goto -> change -> replay_apply)."""
 import json, os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 from aibridge import replay, server
 server.load_tools()
@@ -104,3 +105,4 @@ check(r["ok"] and st[:3] == [(1, "new_doc"), (2, "walls_from_rect"), (3, "slab")
 r = rpc("replay_apply")
 check(r["ok"] and [s["tool"] for s in replay.steps(d)][-1] == "roof" and replay.steps(d)[-1]["n"] == 4, "roof back as step 4")
 print("FAILED: %s" % bad if bad else "ALL OK")
+_harness.finish(bad)

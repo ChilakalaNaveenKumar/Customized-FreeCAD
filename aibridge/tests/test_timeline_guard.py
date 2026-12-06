@@ -1,6 +1,7 @@
 """Read-only tools never move the step timeline; the AI panel can't move it while bridge calls are running."""
 import json, os, sys, tempfile, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 from aibridge import registry, replay, server
 server.load_tools()
@@ -56,8 +57,18 @@ ARGS = {
     "slice_print": {"part": "NoSuchPart"}, "snap_points": {"refs": W, "limit": 3}, "spice_sim": {"analysis": "bogus"},
     "stage": {"name": "bogus"}, "state": {}, "step_delete": {"n": 99}, "step_edit": {"n": 99},
     "surface_analysis": {"ref": W}, "task_panel": {}, "undo": None, "undo_steps": {"n": 0},
-    "verify": {"views": "iso,top"}, "walkthrough": {"eye": "10m"}, "window_shot": {"path": os.path.join(TMP, "x.txt")},
+    "verify": {"views": "iso,top"}, "walkthrough": {"eye": "10m"}, "window_shot": {"path": os.path.join(TMP, "x.txt")}, "window_status": {}, "window_wait": {"timeout": 1},
+    "window_play": {"wait": 1, "pause": 0.1},
     "workbench": {},
+    "compare_levels": {}, "describe": {"ref": W}, "edit_options": {"ref": W}, "levels": {},
+    "objects_at": {"at": "1m,1m"}, "relation": {"a": W, "b": "Living label"}, "room_summary": {"room": "Living"},
+    "storey_check": {}, "where": {"refs": W}, "perf_settings": {"action": "show"},
+    "asset_find": {"query": "chair", "limit": 2}, "check": {"scope": "structure"}, "deliver": {},
+    "kicad_check": {"path": os.path.join(TMP, "none.kicad_pcb")}, "kicad_fab": {"path": os.path.join(TMP, "none.kicad_pcb")},
+    "kicad_footprint": {"query": "bogus_fp", "limit": 1}, "kicad_route": {"path": os.path.join(TMP, "none.kicad_pcb")},
+    "kicad_write": {"ref": "NoSuchSchematic"}, "peek": {"code": "print(len(doc.Objects))"}, "playbook": {},
+    "print_check": {"refs": "NoSuchPart"}, "science_handoff": {"topic": "protein"}, "std_part_sizes": {"kind": "bogus"},
+    "spec_show": {},
 }
 # by design these move the model or the active document; they are only called with arguments they refuse above
 SKIP = {"new_doc": "makes a new active document", "undo": "takes the last step off on purpose"}
@@ -94,3 +105,4 @@ r = rpc("replay_goto", n=9)
 check(r.get("ok") and replay.rewound_at(d) is None and d.UndoCount == 8, "the AI's own replay_goto is never refused")
 
 print("ALL OK" if not bad else "FAILS: %s" % bad)
+_harness.finish(bad)

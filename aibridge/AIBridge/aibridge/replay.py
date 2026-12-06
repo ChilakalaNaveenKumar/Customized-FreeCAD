@@ -8,11 +8,14 @@ import time
 
 import FreeCAD
 
-ROOT = os.path.expanduser("~/workarea/ai-cad/replays")
+# where unsaved models keep their timeline; a test instance points it away from the person's own folder
+ROOT = os.path.expanduser(os.environ.get("AIBRIDGE_REPLAY_DIR") or "~/workarea/ai-cad/replays")
 _counters = {}
 _tokens = {}      # doc.Name -> token of the currently open instance
 _undone = {}      # token -> steps undone with Ctrl+Z / undo, newest last
 _quiet = [0]      # >0 while goto walks the undo stack itself
+# no picture per step while the window fast-forwards, nor ever in the hidden worker (nobody sees its timeline)
+NO_THUMB = [bool(os.environ.get("AIBRIDGE_WORKER"))]
 BUSY = [0]        # >0 while goto / rebuild / replay_apply run: outside RPCs are refused, thumbnails don't pump events
 _dirs = {}        # token -> replay folder last used (Save As from the GUI moves it next to the file)
 _rpc_at = [0.0]   # when a bridge call (fcad, the chat's brief, a bench) last started or finished
@@ -62,25 +65,56 @@ def restore_snapshot(doc):
     return True
 
 
+LISTENERS = []    # called (once, on the event loop) after anything that can change a timeline or the active doc
+_due = [False]
+
+
+def changed(*_a):
+    """The timeline or the active document may have changed: tell the panel, coalesced; no polling."""
+    if not LISTENERS or _due[0] or not FreeCAD.GuiUp:
+        return
+    _due[0] = True
+    from PySide import QtCore
+    QtCore.QTimer.singleShot(0, _notify)
+
+
+def _notify():
+    _due[0] = False
+    for fn in list(LISTENERS):
+        try:
+            fn()
+        except Exception as e:
+            _log("listener failed: %s" % e)
+
+
 class _Observer:
     """Undo/redo done outside replay.goto (Ctrl+Z, the undo tool) takes the step off / back on the timeline;
     saving snapshots the timeline, opening restores the snapshot that matches the file."""
 
     def slotFinishSaveDocument(self, doc, path):
+        if os.path.abspath(path) != os.path.abspath(doc.FileName or ""):
+            return      # a copy (hand-over to the AI's worker, autosave, peek): the model itself was not saved
         try:
             relocate(doc, _dirs.get(token(doc)))
             if os.path.isdir(replay_dir(doc)):
                 snapshot(doc)
         except Exception as e:
             _log("snapshot failed: %s" % e)
+        changed()
 
     def slotCreatedDocument(self, doc):
         _tokens.pop(doc.Name, None)
+        changed()
 
     def slotDeletedDocument(self, doc):
         _tokens.pop(doc.Name, None)
+        changed()
+
+    def slotActivateDocument(self, doc):
+        changed()
 
     def slotUndoDocument(self, doc):
+        changed()
         if _quiet[0]:
             return
         if rewound_at(doc) is not None:
@@ -92,6 +126,7 @@ class _Observer:
             _rewrite(doc, st)
 
     def slotRedoDocument(self, doc):
+        changed()
         if _quiet[0]:
             return
         if rewound_at(doc) is not None:
@@ -281,6 +316,9 @@ def panel_blocked():
     An AI driving the bridge from outside the panel must never find the timeline moved under it."""
     if _stack_has("aibridge.server", "dispatch"):
         return "an AI tool call is running"
+    pl = __import__("sys").modules.get("aibridge.pipeline")
+    if pl is not None and pl.PIPE is not None and (pl.PIPE.pending() or pl.PIPE.applying):
+        return "the AI's last steps are still landing in the model"
     ago = time.time() - _rpc_at[0]
     if ago < RPC_QUIET:
         return "an AI tool call ran %.1f s ago" % max(ago, 0)
@@ -310,12 +348,15 @@ def record(tool, args, result, mutates, undo_before_count, doc=None):
         n = _next_n(doc, d)
         wb, sel = _context()
         names = list(doc.UndoNames)
+        # a call that left no undo entry must not claim the entry of the step before it (at the cap the count stays)
+        cap = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").GetInt("MaxUndoSize", 20)
+        made = bool(names) and (doc.UndoCount > undo_before_count or doc.UndoCount >= cap)
         step = {"n": n, "t": datetime.datetime.now().isoformat(timespec="seconds"), "tool": tool,
                 "args": args, "result": result, "ms": result.get("ms"),
-                "undo_name": names[0] if names else None, "undo_before": undo_before_count,
+                "undo_name": names[0] if made else None, "undo_before": undo_before_count,
                 "undo_count": doc.UndoCount, "camera": _camera(), "workbench": wb, "selection": sel,
                 "sess": token(doc)}
-        if mutates and _thumb(os.path.join(d, "thumbs", "%04d.png" % n)):
+        if mutates and not NO_THUMB[0] and _thumb(os.path.join(d, "thumbs", "%04d.png" % n)):
             step["thumb"] = "thumbs/%04d.png" % n
         with open(os.path.join(d, "steps.jsonl"), "a") as f:
             f.write(json.dumps(step, default=str) + "\n")
@@ -332,6 +373,26 @@ def fresh(doc):
         os.rename(d, d + ".old-" + datetime.datetime.now().strftime("%Y%m%d%H%M%S"))
     for k in [k for k in _counters if k[0] == doc.Name]:
         _counters.pop(k)
+
+
+def copy_to(doc, fcstd, src=None):
+    """A copy of the model was written to fcstd (save copy, autosave): its timeline goes beside it, as saved.
+    src = the timeline folder (pass it when calling off the main thread; doc is then not touched)."""
+    src = src or replay_dir(doc)
+    if not os.path.isdir(src):
+        return None
+    dst = os.path.splitext(fcstd)[0] + ".aireplay"
+    if os.path.abspath(dst) == os.path.abspath(src):
+        return dst
+    tmp = dst + ".part"
+    shutil.rmtree(tmp, ignore_errors=True)
+    shutil.copytree(src, tmp, ignore=shutil.ignore_patterns("*.saved", "*.overwritten-*"))
+    for n in _SNAP:
+        if os.path.exists(os.path.join(tmp, n)):
+            shutil.copy(os.path.join(tmp, n), os.path.join(tmp, n + ".saved"))
+    shutil.rmtree(dst, ignore_errors=True)
+    os.replace(tmp, dst)
+    return dst
 
 
 def relocate(doc, old_dir):
@@ -394,6 +455,7 @@ def goto(doc, n):
 
 def _ai_steps(st):
     from . import registry
+    registry.ensure()
     return [s for s in st if registry.TOOLS.get(s["tool"], {}).get("mutates")]
 
 
@@ -416,7 +478,7 @@ def _goto(doc, n):
     # walk by counting steps (one AI transaction each): FreeCAD caps UndoCount, so recorded counts stop growing
     moved = 0
     if n < cur:
-        todo = [s for s in reversed(_ai_steps(st)) if n < s["n"] <= cur]
+        todo = [s for s in reversed(_ai_steps(st)) if n < s["n"] <= cur and s.get("undo_name")]
         if len(todo) > doc.UndoCount:
             return {"ok": False, "code": "history_gone",
                     "error": "undo keeps only the last %d changes; step %d is further back" % (doc.UndoCount, n),
@@ -430,7 +492,7 @@ def _goto(doc, n):
             doc.undo()
             moved -= 1
     elif n > cur:
-        todo = [s for s in _ai_steps(st) if cur < s["n"] <= n]
+        todo = [s for s in _ai_steps(st) if cur < s["n"] <= n and s.get("undo_name")]
         for s in todo:
             top = doc.RedoNames[0] if doc.RedoNames else ""
             if not doc.RedoCount or top != s.get("undo_name"):

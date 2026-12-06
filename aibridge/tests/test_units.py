@@ -1,5 +1,6 @@
 import sys, os
-sys.path.insert(0, os.path.expanduser("~/workarea/ai-cad/aibridge/AIBridge"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 from aibridge import units as u
 F = []
 def check(n, c, d=""):
@@ -27,3 +28,4 @@ except u.UnitError:
     check("1e not misread", True)
 check("sci before m unit", abs(u.length("1e3m") - 1e6) < 1e-6 and abs(u.length("2m") - 2000) < 1e-9)
 print("FAILS:", F)
+_harness.finish(F)

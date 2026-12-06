@@ -1,6 +1,7 @@
 """Regression checks for the QA findings (qa/findings_tools.jsonl, gui-9, audit 15 units)."""
 import json, os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 from aibridge import replay, server, units
 server.load_tools()
@@ -216,3 +217,4 @@ r = rpc("state")
 check("13'-1 1/2\"" in json.dumps(r["tree"]) or "'-" in json.dumps(r["tree"]), "tools-44: imperial doc schema -> state in ft-in")
 
 print("FAILED: %s" % bad if bad else "ALL OK")
+_harness.finish(bad)

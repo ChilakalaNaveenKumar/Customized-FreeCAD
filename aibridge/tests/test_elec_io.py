@@ -3,6 +3,7 @@
 named_view, clip_plane, background, isolate_view, inspect) and the fixes to delete/select/focus/schematic."""
 import json, os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 from aibridge import replay, server
 server.load_tools()
@@ -215,7 +216,7 @@ open(dwg, "w").write("x")
 import importDWG
 r = rpc("import_file", path=dwg)
 if importDWG.get_oda_converter():
-    check(True, "ODA converter present; DWG import not exercised with a fake file")
+    _harness.skip("ODA converter present; DWG import not exercised with a fake file")
 else:
     fails(r, "ODA", "DWG without the ODA converter gives the install hint")
 fails(rpc("import_file", path=os.path.join(OUT, "missing.step")), "full path", "missing file")
@@ -256,4 +257,4 @@ r = rpc("doc_close", doc="Files")
 check(r["ok"] and "Files" not in [x.Label for x in FreeCAD.listDocuments().values()], "saved doc closes: %s" % S(r))
 r = rpc("doc_close", doc="Elec", discard=1)
 check(r["ok"] and not FreeCAD.listDocuments(), "discard=1 closes with changes")
-print("ALL OK" if not bad else "FAILS: %s" % bad)
+_harness.summary(bad, "FAILS: %s" % bad)

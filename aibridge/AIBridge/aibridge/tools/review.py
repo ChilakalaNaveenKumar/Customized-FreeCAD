@@ -136,6 +136,8 @@ def present(view="dollhouse", room=None):
         raise registry.ToolFailed("present needs the GUI")
     import FreeCADGui as Gui
     from .. import view3d
+    if view3d.walking():
+        raise registry.ToolFailed("the user is walking through the model", "ask them to press Esc first")
     d = FreeCAD.ActiveDocument
     v = Gui.ActiveDocument.ActiveView
     view = str(view).strip().lower()

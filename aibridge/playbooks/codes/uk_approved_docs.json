@@ -1,0 +1,517 @@
+{
+  "locale": "uk_approved_docs",
+  "jurisdiction": "England (Building Regulations 2010 Approved Documents; Nationally Described Space Standard where adopted by the local plan)",
+  "units": "metric",
+  "code_sets": [
+    {
+      "id": "ADK",
+      "title": "Approved Document K: Protection from falling, collision and impact",
+      "edition": "2013 edition (online version read; takes effect 6 April 2013)",
+      "publisher": "UK Government (DLUHC/MHCLG)",
+      "url": "https://assets.publishing.service.gov.uk/media/60d5bdcde90e07716f516cfd/Approved_Document_K.pdf",
+      "status": "in force (England); later amendments not checked this session",
+      "access": "free"
+    },
+    {
+      "id": "ADB1",
+      "title": "Approved Document B: Fire safety, Volume 1: Dwellings",
+      "edition": "2019 edition incorporating 2020, 2022, 2025 and 2026 amendments and forthcoming 2029 changes",
+      "publisher": "UK Government",
+      "url": "https://assets.publishing.service.gov.uk/media/6aa3bb335f6e942efe37f150/AD_B1_2026.pdf",
+      "status": "in force (England)",
+      "access": "free"
+    },
+    {
+      "id": "ADM1",
+      "title": "Approved Document M: Access to and use of buildings, Volume 1: Dwellings",
+      "edition": "2015 edition incorporating 2016 amendments",
+      "publisher": "UK Government",
+      "url": "https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/540330/BR_PDF_AD_M1_2015_with_2016_amendments_V3.pdf",
+      "status": "in force (England); M4(1) is the default, M4(2)/M4(3) apply only where a planning condition requires them",
+      "access": "free"
+    },
+    {
+      "id": "ADF1",
+      "title": "Approved Document F: Ventilation, Volume 1: Dwellings",
+      "edition": "2021 edition (in force 15 June 2022)",
+      "publisher": "UK Government",
+      "url": "https://assets.publishing.service.gov.uk/media/61deba42d3bf7f054fcc243d/ADF1.pdf",
+      "status": "in force; a 2026 edition (https://assets.publishing.service.gov.uk/media/69c12224d588c92c483e4b6a/ADF1_2026.pdf) is published and reportedly takes effect 24 March 2027 - not read this session",
+      "access": "free"
+    },
+    {
+      "id": "NDSS",
+      "title": "Technical housing standards - nationally described space standard",
+      "edition": "March 2015, notes added 19 May 2016",
+      "publisher": "DCLG",
+      "url": "https://assets.publishing.service.gov.uk/media/6123c60e8fa8f53dd1f9b04d/160519_Nationally_Described_Space_Standard.pdf",
+      "status": "planning standard; applies only where the local planning authority has adopted it in its Local Plan",
+      "access": "free"
+    }
+  ],
+  "last_checked": "2026-12-04",
+  "disclaimer": "Advisory data for early design only. Numbers are guidance from Approved Documents (one way to meet the Building Regulations, not the only way) and the NDSS planning standard. Confirm with building control (local authority or registered building control approver) and the local planning authority before relying on any figure.",
+  "local_override_note": "Building Regulations compliance is decided by building control. Space standards (NDSS), M4(2)/M4(3) accessibility, setbacks, density, height and parking are set by the local planning authority through its Local Plan and planning conditions. Wales, Scotland and Northern Ireland have their own regimes.",
+  "rules": [
+    {
+      "id": "UK-STAIR_RISER-1",
+      "topic": "stair_riser",
+      "op": "range",
+      "value": [
+        150,
+        220
+      ],
+      "unit": "mm",
+      "applies_to": "private stair (within a single dwelling)",
+      "conditions": "any rise in range combined with any going in range, subject to max pitch 42 deg and 2R+G 550-700",
+      "source": {
+        "title": "Approved Document K",
+        "edition": "2013",
+        "clause": "para 1.3, Table 1.1",
+        "url": "https://assets.publishing.service.gov.uk/media/60d5bdcde90e07716f516cfd/Approved_Document_K.pdf"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read AD K 2013 PDF, Table 1.1 'Rise and going': Private stair rise min 150 max 220 mm.",
+      "notes": "Utility stair 150-190; general access stair 150-170."
+    },
+    {
+      "id": "UK-STAIR_TREAD-1",
+      "topic": "stair_tread",
+      "op": "range",
+      "value": [
+        220,
+        300
+      ],
+      "unit": "mm",
+      "applies_to": "private stair (going)",
+      "conditions": "external tapered steps/stairs of dwellings: going min 280 mm (Table 1.1 note 2)",
+      "source": {
+        "title": "Approved Document K",
+        "edition": "2013",
+        "clause": "Table 1.1",
+        "url": "https://assets.publishing.service.gov.uk/media/60d5bdcde90e07716f516cfd/Approved_Document_K.pdf"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read AD K 2013 Table 1.1: Private stair going min 220 max 300 mm; note 2 external tapered steps going min 280 mm.",
+      "notes": "Utility and general access stairs: going 250-400 mm."
+    },
+    {
+      "id": "UK-STAIR_PITCH-1",
+      "topic": "stair_pitch",
+      "op": "<=",
+      "value": 42,
+      "unit": "deg",
+      "applies_to": "private stair",
+      "conditions": "",
+      "source": {
+        "title": "Approved Document K",
+        "edition": "2013",
+        "clause": "Table 1.1 note 1",
+        "url": "https://assets.publishing.service.gov.uk/media/60d5bdcde90e07716f516cfd/Approved_Document_K.pdf"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read AD K 2013 Table 1.1 note [1]: maximum pitch for a private stair is 42 degrees."
+    },
+    {
+      "id": "UK-STAIR_2R_PLUS_G-1",
+      "topic": "stair_2r_plus_g",
+      "op": "range",
+      "value": [
+        550,
+        700
+      ],
+      "unit": "mm",
+      "applies_to": "all stair categories in Table 1.1 (incl. private stairs)",
+      "conditions": "",
+      "source": {
+        "title": "Approved Document K",
+        "edition": "2013",
+        "clause": "Table 1.1 footnote *",
+        "url": "https://assets.publishing.service.gov.uk/media/60d5bdcde90e07716f516cfd/Approved_Document_K.pdf"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read AD K 2013 Table 1.1 footnote: twice the rise plus the going (2R+G) equals between 550 mm and 700 mm."
+    },
+    {
+      "id": "UK-STAIR_HEADROOM-1",
+      "topic": "stair_headroom",
+      "op": ">=",
+      "value": 2.0,
+      "unit": "m",
+      "applies_to": "stairs in all buildings (over flight and landings)",
+      "conditions": "loft conversions where 2 m cannot be achieved: 1.9 m at centre of stair, 1.8 m at side (para 1.13, Diagram 1.4)",
+      "source": {
+        "title": "Approved Document K",
+        "edition": "2013",
+        "clause": "para 1.11, Diagram 1.3; para 1.13, Diagram 1.4",
+        "url": "https://assets.publishing.service.gov.uk/media/60d5bdcde90e07716f516cfd/Approved_Document_K.pdf"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read AD K 2013 para 1.11 / Diagram 1.3 'Minimum headroom' (at least 2 m) and para 1.13 / Diagram 1.4 (1.9 m / 1.8 m loft conversion)."
+    },
+    {
+      "id": "UK-STAIR_WIDTH-1",
+      "topic": "stair_width",
+      "op": "info",
+      "value": "AD K gives no minimum width for private stairs inside dwellings. Stepped changes of level within the entrance storey on severely sloping plots: min 900 mm (para 1.16). Non-dwellings: 1200 mm between walls (para 1.15).",
+      "unit": "mm",
+      "applies_to": "private stairs in dwellings",
+      "conditions": "check AD B (escape) and AD M for other cases",
+      "source": {
+        "title": "Approved Document K",
+        "edition": "2013",
+        "clause": "paras 1.15, 1.16",
+        "url": "https://assets.publishing.service.gov.uk/media/60d5bdcde90e07716f516cfd/Approved_Document_K.pdf"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read AD K 2013 paras 1.14-1.16 'Width of flights of stairs'; the dwellings paragraph only covers the sloping-plot entrance-storey case.",
+      "notes": "Ask the user; 800-900 mm is common practice but not an AD K number."
+    },
+    {
+      "id": "UK-STAIR_RISERS_PER_FLIGHT-1",
+      "topic": "stair_risers_per_flight",
+      "op": "info",
+      "value": "Max risers per flight (utility 16, general access 12, exceptionally 16) is stated for buildings other than dwellings and common areas of flats only; no limit stated for private stairs in AD K 2013.",
+      "unit": "count",
+      "applies_to": "private stairs in dwellings",
+      "conditions": "",
+      "source": {
+        "title": "Approved Document K",
+        "edition": "2013",
+        "clause": "para 1.18",
+        "url": "https://assets.publishing.service.gov.uk/media/60d5bdcde90e07716f516cfd/Approved_Document_K.pdf"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read AD K 2013 para 1.18 under heading 'For buildings other than dwellings and common access areas in buildings that contain flats'."
+    },
+    {
+      "id": "UK-HANDRAIL_HEIGHT-1",
+      "topic": "handrail_height",
+      "op": "range",
+      "value": [
+        900,
+        1000
+      ],
+      "unit": "mm",
+      "applies_to": "stair handrails, all buildings",
+      "conditions": "measured from pitch line or floor; stairs 1000 mm or wider need a handrail both sides",
+      "source": {
+        "title": "Approved Document K",
+        "edition": "2013",
+        "clause": "para 1.34",
+        "url": "https://assets.publishing.service.gov.uk/media/60d5bdcde90e07716f516cfd/Approved_Document_K.pdf"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read AD K 2013 para 1.34a: top of handrail 900 mm to 1000 mm from pitch line or floor; 1.34c both sides if 1000 mm or wider."
+    },
+    {
+      "id": "UK-GUARD_HEIGHT-1",
+      "topic": "guard_height",
+      "op": ">=",
+      "value": 900,
+      "unit": "mm",
+      "applies_to": "single family dwellings: stairs, landings, ramps, edges of internal floors",
+      "conditions": "",
+      "source": {
+        "title": "Approved Document K",
+        "edition": "2013",
+        "clause": "paras 1.38, 3.2, Diagram 3.1",
+        "url": "https://assets.publishing.service.gov.uk/media/60d5bdcde90e07716f516cfd/Approved_Document_K.pdf"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read AD K 2013 Diagram 3.1 'Guarding design': Single family dwellings - stairs, landings, ramps, edges of internal floors 900 mm for all elements."
+    },
+    {
+      "id": "UK-GUARD_HEIGHT-2",
+      "topic": "guard_height",
+      "op": ">=",
+      "value": 1100,
+      "unit": "mm",
+      "applies_to": "single family dwellings: external balconies (including Juliet balconies) and edges of roofs",
+      "conditions": "",
+      "source": {
+        "title": "Approved Document K",
+        "edition": "2013",
+        "clause": "Diagram 3.1",
+        "url": "https://assets.publishing.service.gov.uk/media/60d5bdcde90e07716f516cfd/Approved_Document_K.pdf"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read AD K 2013 Diagram 3.1: 'External balconies, including Juliette balconies and edges of roof' 1100 mm.",
+      "notes": "Residential/institutional/other buildings: 900 mm for flights, otherwise 1100 mm."
+    },
+    {
+      "id": "UK-GUARD_OPENING-1",
+      "topic": "guard_opening",
+      "op": "<=",
+      "value": 100,
+      "unit": "mm",
+      "applies_to": "guarding (and open risers) in buildings that may be used by children under five, which includes dwellings",
+      "conditions": "a 100 mm sphere must not pass through any opening; avoid climbable horizontal rails",
+      "source": {
+        "title": "Approved Document K",
+        "edition": "2013",
+        "clause": "paras 1.9b, 1.39a, 3.3a",
+        "url": "https://assets.publishing.service.gov.uk/media/60d5bdcde90e07716f516cfd/Approved_Document_K.pdf"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read AD K 2013 para 1.39a and 3.3a ('ensure that a 100mm sphere cannot pass through any openings in the guarding') and para 1.9b (open risers).",
+      "notes": "Strictly the opening must be smaller than 100 mm (the sphere must not pass); '<=' used because the schema has no '<'."
+    },
+    {
+      "id": "UK-EGRESS_WINDOW-1",
+      "topic": "egress_window",
+      "op": "info",
+      "value": "Emergency escape window: unobstructed openable area >= 0.33 m2, clear opening >= 450 mm high and >= 450 mm wide, bottom of openable area <= 1100 mm above floor; must stay open without being held.",
+      "unit": "m2 / mm",
+      "applies_to": "dwellinghouses: habitable rooms (not kitchens) on ground storey without direct access to a hall to a final exit, and on upper storeys up to 4.5 m above ground served by one stair without a protected stairway",
+      "conditions": "flats: same figures at para 3.6",
+      "source": {
+        "title": "Approved Document B Volume 1: Dwellings",
+        "edition": "2019 incorporating 2020, 2022, 2025 and 2026 amendments",
+        "clause": "paras 2.1, 2.2, 2.10 (houses); 3.6 (flats)",
+        "url": "https://assets.publishing.service.gov.uk/media/6aa3bb335f6e942efe37f150/AD_B1_2026.pdf"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read AD B Vol 1 (2026 collated PDF) para 2.10a i-iii: minimum area 0.33 m2; min height 450 mm and min width 450 mm; bottom of openable area max 1100 mm above floor. Para 3.6 repeats for flats."
+    },
+    {
+      "id": "UK-DOOR_WIDTH-1",
+      "topic": "door_width",
+      "op": ">=",
+      "value": 775,
+      "unit": "mm",
+      "applies_to": "M4(1) visitable dwelling: principal private entrance door and principal communal entrance door (clear opening width)",
+      "conditions": "a standard 826 mm leaf up to 44 mm thick is deemed to give 775 mm clear",
+      "source": {
+        "title": "Approved Document M Volume 1",
+        "edition": "2015 incorporating 2016 amendments",
+        "clause": "paras 1.9a, 1.14a; Table 1.1 note",
+        "url": "https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/540330/BR_PDF_AD_M1_2015_with_2016_amendments_V3.pdf"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read AD M Vol 1 para 1.9a and 1.14a: door minimum clear opening width 775 mm; note under Table 1.1 on the 826 mm leaf."
+    },
+    {
+      "id": "UK-DOOR_WIDTH-2",
+      "topic": "door_width",
+      "op": "info",
+      "value": "M4(1) internal doors to habitable rooms and WC on entrance storey vs corridor width (Table 1.1): door 750 or wider -> corridor 900 head-on; 750 -> 1200 not head-on; 775 -> 1050 not head-on; 800 -> 900 not head-on. Localised obstructions max 2 m long, corridor never below 750 mm.",
+      "unit": "mm",
+      "applies_to": "M4(1) visitable dwellings (default category)",
+      "conditions": "M4(2) Table 2.1 has the same door/corridor pairs but applies throughout the dwelling with 900 mm min hall/landing and 300 mm leading-edge nib on entrance storey",
+      "source": {
+        "title": "Approved Document M Volume 1",
+        "edition": "2015 incorporating 2016 amendments",
+        "clause": "para 1.15, Table 1.1 (M4(1)); para 2.22, Table 2.1 (M4(2))",
+        "url": "https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/540330/BR_PDF_AD_M1_2015_with_2016_amendments_V3.pdf"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read AD M Vol 1 Table 1.1 and Table 2.1 'Minimum widths of corridors and passageways for a range of doorway widths' and paras 1.15, 2.22.",
+      "notes": "Table 2.1 is the M4(2) table; M4(1) uses Table 1.1 (same numbers)."
+    },
+    {
+      "id": "UK-DOOR_WIDTH-3",
+      "topic": "door_width",
+      "op": ">=",
+      "value": 850,
+      "unit": "mm",
+      "applies_to": "M4(2) accessible and adaptable dwelling: principal private entrance door (para 2.20d) and principal communal entrance door (para 2.14d), clear opening width",
+      "conditions": "only where M4(2) is required by planning condition; 300 mm nib to leading edge",
+      "source": {
+        "title": "Approved Document M Volume 1",
+        "edition": "2015 incorporating 2016 amendments",
+        "clause": "paras 2.14d, 2.20d",
+        "url": "https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/540330/BR_PDF_AD_M1_2015_with_2016_amendments_V3.pdf"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read AD M Vol 1 para 2.20d (private entrance) and 2.14d (communal entrance): minimum clear opening width 850 mm."
+    },
+    {
+      "id": "UK-VENTILATION_RATIO-1",
+      "topic": "ventilation_ratio",
+      "op": "info",
+      "value": "Purge ventilation through windows: total opening area >= 1/20 of room floor area for hinged/pivot windows opening >= 30 deg, sash windows and external doors; >= 1/10 for hinged/pivot windows opening 15-30 deg; windows opening < 15 deg do not count.",
+      "unit": "ratio",
+      "applies_to": "each habitable room in a new dwelling",
+      "conditions": "purge ventilation must achieve at least 4 air changes per hour (para 1.27)",
+      "source": {
+        "title": "Approved Document F Volume 1: Dwellings",
+        "edition": "2021",
+        "clause": "paras 1.26-1.31, Table 1.4",
+        "url": "https://assets.publishing.service.gov.uk/media/61deba42d3bf7f054fcc243d/ADF1.pdf"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read AD F Vol 1 2021 Table 1.4 'Purge ventilation openings' and paras 1.26-1.31."
+    },
+    {
+      "id": "UK-VENTILATION_RATIO-2",
+      "topic": "ventilation_ratio",
+      "op": "info",
+      "value": "Background ventilators (natural ventilation, Table 1.7): habitable rooms and kitchen 8000 mm2 equivalent area (multi-storey dwellings) or 10000 mm2 (single-storey dwellings); bathroom 4000 mm2.",
+      "unit": "mm2",
+      "applies_to": "new dwellings using natural ventilation with intermittent extract",
+      "conditions": "table not applicable for single-aspect dwellings or >= 70% of openings on one facade",
+      "source": {
+        "title": "Approved Document F Volume 1: Dwellings",
+        "edition": "2021",
+        "clause": "Table 1.7",
+        "url": "https://assets.publishing.service.gov.uk/media/61deba42d3bf7f054fcc243d/ADF1.pdf"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read AD F Vol 1 2021 Table 1.7 'Minimum equivalent area of background ventilators for natural ventilation'."
+    },
+    {
+      "id": "UK-OTHER-1",
+      "topic": "other",
+      "op": "info",
+      "value": "Approved Document O (Overheating, 2021) applies to new residential buildings and may limit glazing area and set conditions on openable windows (security, guarding, noise). No figures read this session - ask the user / check the document if the design has large glazing.",
+      "unit": "",
+      "applies_to": "new dwellings",
+      "conditions": "",
+      "source": {
+        "title": "Approved Document O: Overheating",
+        "edition": "2021",
+        "url": "https://www.gov.uk/government/publications/overheating-approved-document-o"
+      },
+      "confidence": "unverified",
+      "evidence": "Not read this session."
+    },
+    {
+      "id": "UK-UNIT_MIN_AREA-1",
+      "topic": "unit_min_area",
+      "op": "info",
+      "value": "NDSS Table 1 minimum GIA (m2) [1 storey / 2 storey / 3 storey]: 1b1p 39 (37 with shower room) / - / -; 1b2p 50 / 58 / -; 2b3p 61 / 70 / -; 2b4p 70 / 79 / -; 3b4p 74 / 84 / 90; 3b5p 86 / 93 / 99; 3b6p 95 / 102 / 108; 4b5p 90 / 97 / 103; 4b6p 99 / 106 / 112; 4b7p 108 / 115 / 121; 4b8p 117 / 124 / 130; 5b6p 103 / 110 / 116; 5b7p 112 / 119 / 125; 5b8p 121 / 128 / 134; 6b7p 116 / 123 / 129; 6b8p 125 / 132 / 138.",
+      "unit": "m2",
+      "applies_to": "new dwellings where the local plan adopts NDSS (b = bedrooms, p = bedspaces)",
+      "conditions": "GIA measured to internal face of perimeter walls; areas with headroom < 1.5 m excluded unless storage",
+      "source": {
+        "title": "Technical housing standards - nationally described space standard",
+        "edition": "March 2015, notes added 19 May 2016",
+        "clause": "Table 1; para 10a",
+        "url": "https://assets.publishing.service.gov.uk/media/6123c60e8fa8f53dd1f9b04d/160519_Nationally_Described_Space_Standard.pdf"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read NDSS PDF Table 1 'Minimum gross internal floor areas and storage (m2)' and note 3 (1b1p shower room 37 m2).",
+      "notes": "Planning standard, not Building Regulations. Not adequate for M4(3) wheelchair housing (para 9)."
+    },
+    {
+      "id": "UK-STORAGE_MIN_AREA-1",
+      "topic": "storage_min_area",
+      "op": "info",
+      "value": "NDSS built-in storage (m2) by bedrooms: 1b1p 1.0; 1b2p 1.5; 2b 2.0; 3b 2.5; 4b 3.0; 5b 3.5; 6b 4.0. Included within GIA; includes 0.5 m2 allowance for hot water cylinder/boiler.",
+      "unit": "m2",
+      "applies_to": "new dwellings where NDSS is adopted",
+      "conditions": "built-in wardrobe area above 0.72 m2 (double) / 0.36 m2 (single) counts toward storage",
+      "source": {
+        "title": "Nationally described space standard",
+        "edition": "March 2015, notes added 19 May 2016",
+        "clause": "Table 1 'Built-in storage'; para 10h; note 1",
+        "url": "https://assets.publishing.service.gov.uk/media/6123c60e8fa8f53dd1f9b04d/160519_Nationally_Described_Space_Standard.pdf"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read NDSS Table 1 built-in storage column, para 10h and note 1."
+    },
+    {
+      "id": "UK-ROOM_MIN_AREA-1",
+      "topic": "room_min_area",
+      "op": ">=",
+      "value": 11.5,
+      "unit": "m2",
+      "applies_to": "double or twin bedroom (2 bedspaces), NDSS",
+      "conditions": "dwelling with 2+ bedspaces must have at least one double/twin bedroom",
+      "source": {
+        "title": "Nationally described space standard",
+        "edition": "March 2015",
+        "clause": "para 10b, 10d",
+        "url": "https://assets.publishing.service.gov.uk/media/6123c60e8fa8f53dd1f9b04d/160519_Nationally_Described_Space_Standard.pdf"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read NDSS para 10d: double (or twin) bedroom floor area at least 11.5 m2."
+    },
+    {
+      "id": "UK-ROOM_MIN_WIDTH-1",
+      "topic": "room_min_width",
+      "op": "info",
+      "value": "NDSS: one double/twin bedroom at least 2.75 m wide; every other double/twin at least 2.55 m wide.",
+      "unit": "m",
+      "applies_to": "double/twin bedrooms, NDSS",
+      "conditions": "built-in wardrobes must not reduce effective width below these minimums",
+      "source": {
+        "title": "Nationally described space standard",
+        "edition": "March 2015",
+        "clause": "para 10e, 10h",
+        "url": "https://assets.publishing.service.gov.uk/media/6123c60e8fa8f53dd1f9b04d/160519_Nationally_Described_Space_Standard.pdf"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read NDSS para 10e."
+    },
+    {
+      "id": "UK-ROOM_MIN_AREA-2",
+      "topic": "room_min_area",
+      "op": ">=",
+      "value": 7.5,
+      "unit": "m2",
+      "applies_to": "single bedroom (1 bedspace), NDSS",
+      "conditions": "also at least 2.15 m wide (see UK-ROOM_MIN_WIDTH-2)",
+      "source": {
+        "title": "Nationally described space standard",
+        "edition": "March 2015",
+        "clause": "para 10c",
+        "url": "https://assets.publishing.service.gov.uk/media/6123c60e8fa8f53dd1f9b04d/160519_Nationally_Described_Space_Standard.pdf"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read NDSS para 10c: single bedroom floor area at least 7.5 m2 and at least 2.15 m wide."
+    },
+    {
+      "id": "UK-ROOM_MIN_WIDTH-2",
+      "topic": "room_min_width",
+      "op": ">=",
+      "value": 2.15,
+      "unit": "m",
+      "applies_to": "single bedroom, NDSS",
+      "conditions": "",
+      "source": {
+        "title": "Nationally described space standard",
+        "edition": "March 2015",
+        "clause": "para 10c",
+        "url": "https://assets.publishing.service.gov.uk/media/6123c60e8fa8f53dd1f9b04d/160519_Nationally_Described_Space_Standard.pdf"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read NDSS para 10c."
+    },
+    {
+      "id": "UK-CEILING_HEIGHT-1",
+      "topic": "ceiling_height",
+      "op": ">=",
+      "value": 2.3,
+      "unit": "m",
+      "applies_to": "at least 75% of the GIA, NDSS",
+      "conditions": "areas with headroom < 1.5 m not counted in GIA (storage-only areas 0.9-1.5 m count at 50%)",
+      "source": {
+        "title": "Nationally described space standard",
+        "edition": "March 2015",
+        "clause": "para 10i (also 10f, 10g)",
+        "url": "https://assets.publishing.service.gov.uk/media/6123c60e8fa8f53dd1f9b04d/160519_Nationally_Described_Space_Standard.pdf"
+      },
+      "confidence": "verified_primary",
+      "evidence": "Read NDSS para 10i: minimum floor to ceiling height is 2.3 m for at least 75% of the GIA.",
+      "notes": "The Building Regulations themselves set no general room ceiling height."
+    },
+    {
+      "id": "UK-SETBACK-1",
+      "topic": "setback",
+      "op": "info",
+      "value": "England has no national setback, plot coverage, FAR/density or parking numbers; these come from the local planning authority's Local Plan, design codes/SPDs and the National Planning Policy Framework. Ask for the council.",
+      "unit": "",
+      "applies_to": "all sites in England",
+      "conditions": "",
+      "source": {
+        "title": "National Planning Policy Framework (GOV.UK)",
+        "url": "https://www.gov.uk/government/publications/national-planning-policy-framework--2"
+      },
+      "confidence": "unverified",
+      "evidence": "General structure of the planning system; NPPF not read this session.",
+      "notes": "Covers setback, far_fsi, ground_coverage, building_height, parking_count, parking_bay."
+    }
+  ]
+}

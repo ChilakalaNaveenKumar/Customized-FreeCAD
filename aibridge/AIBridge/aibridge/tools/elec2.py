@@ -2836,10 +2836,22 @@ def footprint_lib(action="search", query=None, ref=None, package=None, board=Non
             if all(_norm(w) in hay for w in words):
                 hits.append({"package": pk["name"], "kicad": pk["fid"], "pads": len(pk["pads"]), "pitch": pk["pitch"],
                              "body": "%gx%gx%g mm" % tuple(pk["body"]), "smd": pk["smd"]})
+        lib = []
+        try:   # the installed KiCad library is the real source; ours is a short built-in list
+            from . import kicad_backend
+            if kicad_backend.kicad_app():
+                lib = kicad_backend.search_footprints(query, int(limit))
+        except Exception:
+            lib = []
+        if not hits and lib:
+            return {"id": str(query), "results": [], "kicad_library": lib,
+                    "summary": "%d KiCad footprints match '%s' (kicad_footprint id=... shows real pads): %s" % (
+                        len(lib), query, ", ".join(lib[:10]))}
         if not hits:
             raise ToolFailed("no package matches %r" % query, "try a size (0603), a family (SOIC, QFN, LQFP, TSSOP, "
                                                                "MSOP, SOT-23, DIP, BGA, JST-PH/XH/SH, header, XT60, USB-C)")
         return {"id": str(query), "results": hits[:int(limit)], "more": max(0, len(hits) - int(limit)),
+                "kicad_library": lib[:int(limit)],
                 "summary": "%d packages match '%s': %s" % (len(hits), query, ", ".join(h["package"] for h in hits[:12]))}
     if not ref:
         raise ToolFailed("give ref=<part>", "e.g. footprint_lib action=%s ref=U1" % act)

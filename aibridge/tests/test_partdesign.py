@@ -2,6 +2,7 @@
 params, material, mass_props, clash, surface; volumes checked against hand calculations."""
 import json, math, os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 from aibridge import replay, server
 server.load_tools()
@@ -279,3 +280,4 @@ for t in ("sketch", "body", "pad", "pocket", "revolution", "hole", "chamfer", "s
     miss = [a for a in spec["args"] if a not in dd]
     check(not miss and dd.get("example", "").startswith(t + " "), "DOCS for %s complete %s" % (t, miss or ""))
 print("ALL OK" if not bad else "FAILS: %s" % bad)
+_harness.finish(bad)

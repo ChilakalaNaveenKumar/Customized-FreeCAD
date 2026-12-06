@@ -27,19 +27,40 @@ def _start():
     try:
         from aibridge import server
         server.start()
+        import os as _os
+        if _os.environ.get("AIBRIDGE_WORKER"):   # hidden worker for the AI: no panel, no toolbars, no voice
+            return
         from aibridge import chat
         chat.show()
         from aibridge import guards
         guards.install()
         from aibridge import view3d
         view3d.install()
+        from aibridge import opening
+        opening.install()
+        # the idle Tasks panel listed toolbar commands ("2D geometry ...") in a floating panel over the middle of the
+        # 3D view and hid half the model; switched off once (the person can turn it back on in Preferences)
+        import FreeCAD as _F
+        _g = _F.ParamGet("User parameter:BaseApp/Preferences/General")
+        if not _g.GetBool("AIBridgeTaskWatcherOff", False):
+            _g.SetBool("ShowTaskWatcher", False)
+            _g.SetBool("AIBridgeTaskWatcherOff", True)
     except Exception as e:
         import FreeCAD
         FreeCAD.Console.PrintError("AIBridge failed to start: %s\n" % e)
-    # BIM's IFC observer imports IfcOpenShell on the first deleted object (9 s frozen UI); load it off the UI thread.
-    # (FreeCAD runs InitGui so module-level helpers aren't visible here, hence inline.)
-    import threading
-    threading.Thread(target=lambda: __import__("ifcopenshell"), daemon=True).start()
+    try:
+        from aibridge import bimfast
+        bimfast.install()
+    except Exception as e:
+        import FreeCAD
+        FreeCAD.Console.PrintWarning("AIBridge: storey speed-up not applied: %s\n" % e)
+    # BIM's IFC observer imported IfcOpenShell on the first deleted object (9 s frozen UI). A warm-up thread did not
+    # help (the import holds Python's lock: the UI froze ~10 s at start-up instead); guards answers it without the import.
+    try:
+        from aibridge import guards as _g
+        _g.install_ifc_guard()
+    except Exception:
+        pass
 
 
 from PySide import QtCore
@@ -52,8 +73,9 @@ _ax.register(lambda: (__import__("sys").stdout.flush(), __import__("os")._exit(0
 # FreeCAD hangs if Qt prints a warning while its notification popup window is being created (the warning goes back into
 # the notification area, which already holds its own lock). macOS window-creation warnings are the trigger: mute them.
 QtCore.QLoggingCategory.setFilterRules("qt.qpa.*=false\nqt.qpa.window=false")
-# FreeCAD keeps 20 undo steps by default; an AI job easily makes 150+, and the step timeline walks undo/redo
+# the step timeline walks undo/redo for recent steps and rebuilds older ones from the record; each undo step keeps
+# the changed shapes, so 300 held ~0.9 GB on a furnished house
 _ud = __import__("FreeCAD").ParamGet("User parameter:BaseApp/Preferences/Document")
-if _ud.GetInt("MaxUndoSize", 20) < 300:
-    _ud.SetInt("MaxUndoSize", 300)
+if _ud.GetInt("MaxUndoSize", 20) != 50:
+    _ud.SetInt("MaxUndoSize", 50)
 QtCore.QTimer.singleShot(1500, _start)

@@ -1,5 +1,6 @@
 import sys, os, json, shutil
-sys.path.insert(0, os.path.expanduser("~/workarea/ai-cad/aibridge/AIBridge"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD, Part, Arch, Draft
 from aibridge import registry
 from aibridge.tools import observe  # noqa: F401
@@ -88,3 +89,4 @@ check("house state", s["counts"].get("Wall") == 4)
 a = registry.call("analyze", {})
 print("HOUSE ANALYZE", json.dumps(a, indent=1))
 print("FAILS:", F)
+_harness.finish(F)

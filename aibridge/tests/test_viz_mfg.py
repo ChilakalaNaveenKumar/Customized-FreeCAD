@@ -3,6 +3,7 @@ analysis extras (slicing, mesh editing, FEM studies/results, CAM ops/simulation/
 pipe fittings, wood joinery, point clouds)."""
 import json, math, os, sys, tempfile, struct
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "AIBridge"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _harness
 import FreeCAD
 from FreeCAD import Vector
 from aibridge import replay, server
@@ -58,14 +59,16 @@ if ONLY in ("", "viz"):
     bb = car.Shape.BoundBox
     check(r["ok"] and bb.XLength > 4000 and bb.YLength < 2000 and abs(bb.Center.x - 3000) < 50, "car along x: %s" % S(r))
     r = rpc("entourage", kind="hedge", along="0,-1m; 8m,-1m", height="1m")
-    check(r["ok"] and "hedge 8 m" in S(r).replace("8000 mm", "8 m").replace("8.0 m", "8 m") or r["ok"] and "hedge" in S(r),
+    check(r["ok"] and "hedge 8 m" in S(r).replace("8000 mm", "8 m").replace("8.00 m", "8 m"),
           "hedge along a line: %s" % S(r))
+    kinds_bad = False
     for kd in ("palm", "conifer", "shrub", "potted_plant", "bench", "outdoor_table", "umbrella", "street_light",
                "scooter", "bicycle", "child"):
         r = rpc("entourage", kind=kd, at="30m,30m")
         if not r["ok"]:
             check(False, "entourage %s builds: %s" % (kd, S(r)))
-    check(True, "every entourage kind builds")
+            kinds_bad = True
+    check(not kinds_bad, "every entourage kind builds")
     r = rpc("entourage", kind="dragon", at="0,0")
     check(fails(r, "potted_plant"), "unknown kind lists choices: %s" % S(r))
     r = rpc("entourage", kind="tree", at="0,0", area="0,0; 1m,1m")
@@ -224,11 +227,12 @@ if ONLY in ("", "viz", "studio"):
     check(fails(r, "studio"), "render style validated: %s" % S(r))
     r = rpc("blender_live", style="neon")
     check(fails(r, "architecture"), "blender_live style validated: %s" % S(r))
+    err = None
     try:
         compile(R.SCRIPT, "render", "exec"); compile(R.LIVE_SCRIPT, "live", "exec")
-        check(True, "Blender scripts compile (live window included)")
     except SyntaxError as e:
-        check(False, "Blender scripts compile: %s" % e)
+        err = e
+    check(err is None, "Blender scripts compile (live window included): %s" % err)
 
 if ONLY in ("", "mfg"):
     import Part, Mesh, MeshPart, Points
@@ -247,8 +251,18 @@ if ONLY in ("", "mfg"):
     r = rpc("slice_print", part="Tee", slicer="builtin", nozzle="0.8mm", layer="0.6mm", orient="auto",
             gcode=os.path.join(OUT, "tee2.gcode"))
     check(r["ok"] and r["support_cm3"] < sup0, "auto-orient needs less support: %s" % S(r))
-    r = rpc("slice_print", part="Tee", slicer="prusa")
-    check(fails(r, "builtin") or r["ok"], "missing PrusaSlicer explained: %s" % S(r))
+    from aibridge.tools import viz_mfg as VM
+    find = VM._ext_slicer
+    have = find("prusa")[1]
+    VM._ext_slicer = lambda which: (None, None)
+    try:
+        r = rpc("slice_print", part="Tee", slicer="prusa")
+    finally:
+        VM._ext_slicer = find
+    check(fails(r, "not installed") and "slicer=builtin" in str(r.get("hint")), "missing PrusaSlicer explained: %s" % S(r))
+    if have:
+        r = rpc("slice_print", part="Tee", slicer="prusa", gcode=os.path.join(OUT, "tee_prusa.gcode"))
+        check(r["ok"] and os.path.getsize(r["gcode"]) > 0, "PrusaSlicer is installed and slices: %s" % S(r))
     r = rpc("slice_print", part="Tee", layer="1mm")
     check(fails(r, "nozzle"), "layer thicker than the nozzle refused: %s" % S(r))
     # ---- mesh editing
@@ -465,3 +479,4 @@ if ONLY in ("", "mfg"):
     check(fails(r, "point cloud"), "non-cloud refused: %s" % S(r))
 
 print("ALL OK" if not bad else "FAILS: %s" % bad)
+_harness.finish(bad)

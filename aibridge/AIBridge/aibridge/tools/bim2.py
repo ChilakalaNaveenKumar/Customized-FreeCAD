@@ -2023,7 +2023,10 @@ def ramp(start, rise=None, direction="+x", kind="accessible", slope=None, width=
       "car at the bottom, machine room or overrun on the terrace, lobby outline; car size, shaft size, pit, overrun")
 def lift(at, car="1100x1400mm", shaft=None, wall="200mm", pit="1.5m", overrun="4.2m", machine_room=False,
          door_side="south", door_width="900mm", lobby="1.8m", name=None):
+    call = dict(at=at, car=car, shaft=shaft, wall=wall, pit=pit, overrun=overrun, machine_room=machine_room,
+                door_side=door_side, door_width=door_width, lobby=lobby, name=name)
     d = _doc()
+    before = {o.Name for o in d.Objects}
     c = units.point(at)
     cw, cd = _size2(car, "car")
     sw, sd = _size2(shaft, "shaft") if shaft is not None else (cw + 800.0, cd + 600.0)
@@ -2094,6 +2097,8 @@ def lift(at, car="1100x1400mm", shaft=None, wall="200mm", pit="1.5m", overrun="4
                 paint(wv, line=(0.1, 0.4, 0.7), width=1.5, dashed=True)
                 n_lob += 1
         d.recompute()
+        from .bimx import remember   # lift_edit rebuilds the whole lift (voids included) from this
+        remember(shaft_w, call, [o.Name for o in d.Objects if o.Name not in before])
     return {"id": made[0], "ids": made, "summary": "Lift %s: car %s x %s, shaft %s x %s inside %s walls, from pit %s "
             "below to %s above the top floor (%s), void through %s; %d landing door%s %s wide%s" % (
                 lbl, fl(cw), fl(cd), fl(sw), fl(sd), fl(t), fl(pd), fl(ov),

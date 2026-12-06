@@ -1825,6 +1825,10 @@ def copy_to_doc(refs, to, deps=1):
     try:
         got = dst.copyObject(objs, _flag(deps, "deps"))
         got = list(got) if isinstance(got, (list, tuple)) else [got]
+        names = [x.Name for x in got]
+        from . import assets
+        assets.share(dst)   # copied asset meshes join the ones already stored there
+        got = [dst.getObject(n) for n in names if dst.getObject(n) is not None]
         dst.recompute()
         bad = [x.Label for x in got if not x.isValid()]
         if bad:

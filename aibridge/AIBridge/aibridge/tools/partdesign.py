@@ -1420,6 +1420,32 @@ def mass_props(refs, density=None):
 
 
 _GROUPS = ("App::DocumentObjectGroup", "App::Part", "App::Origin")
+# link properties through which a solid feature consumes its inputs (they are hidden parts of it, not objects)
+_CONSUME = ("Base", "Tool", "Tools", "Shapes", "Additions", "Subtractions", "Profile", "Spine", "Sections",
+            "BaseFeature", "Armatures", "Source", "Sources", "Links")
+_NOT_PHYSICAL = ("Space", "Site", "Building", "BuildingPart", "Floor", "Zone", "SectionPlane", "Survey")
+_STRUCT = ("wall", "opening", "slab", "frame", "stair")
+CLASH_MAX_PAIRS = 2000   # hard cap on booleans per call, whatever max_pairs says
+
+
+def _solid_shape(o):
+    sh = getattr(o, "Shape", None)
+    try:
+        return sh if sh is not None and not sh.isNull() and sh.Solids else None
+    except Exception:
+        return None
+
+
+def _consumed(o):
+    for p in o.InList:
+        if p.TypeId in _GROUPS or o in (getattr(p, "Group", None) or []) or _solid_shape(p) is None:
+            continue
+        for prop in _CONSUME:
+            v = getattr(p, prop, None)
+            if v is o or (isinstance(v, (list, tuple)) and any(x is o or (isinstance(x, tuple) and x and x[0] is o)
+                                                                 for x in v)):
+                return True
+    return False
 
 
 def _top_solids(d):
@@ -1427,45 +1453,271 @@ def _top_solids(d):
     for o in d.Objects:
         if o.TypeId.startswith(("PartDesign::", "Sketcher::")) and o.TypeId != "PartDesign::Body":
             continue
-        sh = getattr(o, "Shape", None)
-        if sh is None or sh.isNull() or not sh.Solids:
+        if _container(o) or _solid_shape(o) is None or _consumed(o):
             continue
-        if any(p.TypeId not in _GROUPS for p in o.InList):
-            continue  # an input of another object (boolean base, fillet base, ...)
         out.append(o)
     return out
 
 
-@tool("clash", "Interference check between solids (refs='A,B,C' or all): lists which pairs overlap and by how "
-      "much volume", mutates=False)
-def clash(refs="all"):
+def _container(o):
+    """Groups and App::Parts carry their members' shape (FreeCAD 1.1); the members are what gets checked."""
+    return o.TypeId in _GROUPS or (hasattr(o, "Group") and not o.TypeId.startswith("PartDesign::"))
+
+
+def _members(o, depth=0):
+    out = []
+    for x in getattr(o, "Group", None) or []:
+        if _container(x) and depth < 20:
+            out += _members(x, depth + 1)
+        elif not x.TypeId.startswith(("PartDesign::Feature", "Sketcher::")) and _solid_shape(x) is not None \
+                and not _consumed(x):
+            out.append(x)
+    return out
+
+
+def _kit_owner(o):
+    """The furniture/fixture assembly (App::Part with AIKind) a part belongs to, else None."""
+    p, seen = o, 0
+    while seen < 20:
+        try:
+            p = p.getParentGeoFeatureGroup()
+        except Exception:
+            return None
+        if p is None:
+            return None
+        if p.TypeId == "App::Part" and "AIKind" in p.PropertiesList:
+            return p
+        seen += 1
+    return None
+
+
+def _clash_kind(o, owner):
+    if "AIFinish" in o.PropertiesList:
+        return "slab"
+    if getattr(o, "AIHardware", False):
+        return "hardware"
+    if owner is not None:
+        return "rug" if getattr(owner, "AIKind", "") == "rug" else "furniture"
+    try:
+        import Draft
+        t = Draft.getType(o)
+    except Exception:
+        t = ""
+    if t in _NOT_PHYSICAL:
+        return "space"
+    if t in ("Wall", "CurtainWall"):
+        return "wall"
+    if t in ("Window", "Door"):
+        return "opening"
+    if t in ("Roof", "Covering", "Floor") or (t == "Structure" and str(getattr(o, "IfcType", "")) in (
+            "Slab", "Footing", "Roof", "Ramp", "Plate", "Covering")):
+        return "slab"
+    if t in ("Structure", "Column", "Beam", "Panel", "Frame"):
+        return "frame"
+    if t in ("Stairs", "Railing"):
+        return "stair"
+    return "other"
+
+
+def _expected(ka, kb):
+    """Contacts that are part of a normal model: walls meeting slabs, a door in its wall, a sofa on the floor."""
+    if ka in _STRUCT and kb in _STRUCT:
+        return True
+    if "rug" in (ka, kb):
+        return True
+    return "slab" in (ka, kb) and (ka in ("furniture", "hardware", "other") or kb in ("furniture", "hardware", "other"))
+
+
+def _world(o, sh):
+    try:
+        gp = o.getGlobalPlacement() if hasattr(o, "getGlobalPlacement") else _chain(o)
+        if hasattr(o, "Placement") and not gp.isSame(o.Placement, 1e-9):
+            sh = sh.copy()
+            sh.Placement = gp.multiply(o.Placement.inverse()).multiply(sh.Placement)
+    except Exception:
+        pass
+    return sh
+
+
+def _chain(o):
+    """Global placement of an object without getGlobalPlacement (App::Link): its own times its parents'."""
+    pl, p = FreeCAD.Placement(o.Placement), o
+    for _ in range(20):
+        p = p.getParentGeoFeatureGroup()
+        if p is None:
+            break
+        pl = p.Placement.multiply(pl)
+    return pl
+
+
+def _clash_items(d, refs, hardware):
+    """[(obj, owner, kind, world shape, bbox)] for refs ('all' or labels; an assembly or group expands to its solids)."""
+    items = []
+    if str(refs).strip().lower() == "all":
+        for o in _top_solids(d):
+            own = _kit_owner(o)
+            items.append((o, own or o, _clash_kind(o, own)))
+    else:
+        for lab in _items(refs):
+            r = _obj(lab)
+            kids = _members(r) if _container(r) else None
+            if kids is None:
+                if _solid_shape(r) is None:
+                    _fail("%s is not a solid" % r.Label, "pick a body, solid part or furniture assembly")
+                own = _kit_owner(r)
+                items.append((r, r, _clash_kind(r, own)))
+            elif kids:
+                for x in kids:
+                    items.append((x, r, _clash_kind(x, _kit_owner(x))))
+            else:
+                _fail("%s is not a solid" % r.Label, "pick a body, solid part or furniture assembly")
+    out = []
+    for o, own, k in items:
+        if k == "space" or (k == "hardware" and not hardware):
+            continue
+        sh = _world(o, _solid_shape(o))
+        out.append((o, own, k, sh, sh.BoundBox))
+    return out
+
+
+_VOLU = {"mm3": 1.0, "cm3": 1e3, "ml": 1e3, "l": 1e6, "m3": 1e9, "in3": 16387.064, "ft3": 28316846.592}
+
+
+def _volume_arg(v):
+    s = str(v).strip().lower().replace(" ", "").replace("^", "")
+    m = re.match(r"^(\d+(?:\.\d*)?|\.\d+)(mm3|cm3|ml|l|m3|in3|ft3)?$", s)
+    if not m:
+        _fail("cannot read min_volume %r" % v, "e.g. 500 (mm3), 2cm3, 0.5L, 1in3")
+    return float(m.group(1)) * _VOLU[m.group(2) or "mm3"]
+
+
+def _box_overlap(a, b):
+    dx = min(a.XMax, b.XMax) - max(a.XMin, b.XMin)
+    dy = min(a.YMax, b.YMax) - max(a.YMin, b.YMin)
+    dz = min(a.ZMax, b.ZMax) - max(a.ZMin, b.ZMin)
+    return dx * dy * dz if dx > 0 and dy > 0 and dz > 0 else 0.0
+
+
+@tool("clash", "Interference check between solids (refs='A,B,C', furniture assemblies, or all): box test first, "
+      "skips parts of one assembly and expected contacts (furniture on floors, doors in walls, walls on slabs), "
+      "reports overlaps above min_volume within a time/pair budget", mutates=False)
+def clash(refs="all", min_volume=None, contacts=False, hardware=False, max_pairs=1000, time_limit="20s"):
+    import time
     d = FreeCAD.ActiveDocument
     if d is None:
         _fail("no active document", "open or create one first")
-    if str(refs).strip().lower() == "all":
-        objs = _top_solids(d)
-    else:
-        objs = [_solid_obj(x)[0] for x in _items(refs)]
-    if len(objs) < 2:
-        _fail("need at least 2 solids to check", "solids: %s" % (", ".join(o.Label for o in _top_solids(d)) or "none"))
+    t0 = time.time()
+    with_contacts, with_hw = _bool(contacts, "contacts"), _bool(hardware, "hardware")
+    try:
+        cap = int(max_pairs)
+        tl = float(str(time_limit).strip().lower().rstrip("s"))
+    except ValueError:
+        _fail("max_pairs must be a whole number and time_limit seconds", "e.g. max_pairs=1000 time_limit=20s")
+    if cap < 1 or tl <= 0:
+        _fail("max_pairs and time_limit must be above 0", "e.g. max_pairs=1000 time_limit=20s")
+    cap = min(cap, CLASH_MAX_PAIRS)
+    vmin = _volume_arg(min_volume) if min_volume not in (None, "") else None
+    items = _clash_items(d, refs, with_hw)
+    owners = {id(it[1]) for it in items}
+    if len(items) < 2 or len(owners) < 2:
+        seen = []
+        for o in _top_solids(d):
+            k = (_kit_owner(o) or o).Label
+            if k not in seen and not getattr(o, "AIHardware", False):
+                seen.append(k)
+        _fail("need at least 2 solids to check", "solids and assemblies: %s" % (", ".join(seen[:30]) or "none"))
+    n = len(items)
+    # broad phase: sweep along x over the boxes, then keep pairs whose boxes really overlap
+    order = sorted(range(n), key=lambda i: items[i][4].XMin)
+    tol = 1e-6
+    cand, same, expected, total, steps, stop = [], 0, 0, 0, 0, None
+    for oi, i in enumerate(order):
+        bi = items[i][4]
+        if stop:
+            break
+        for j in order[oi + 1:]:
+            steps += 1
+            if steps % 5000 == 0 and time.time() - t0 > tl:
+                stop = "time budget (time_limit=%gs) while pairing boxes" % tl
+                break
+            bj = items[j][4]
+            if bj.XMin > bi.XMax + tol:
+                break
+            if not bi.intersect(bj):
+                continue
+            total += 1
+            if items[i][1] is items[j][1]:
+                same += 1
+                continue
+            if not with_contacts and _expected(items[i][2], items[j][2]):
+                expected += 1
+                continue
+            cand.append((_box_overlap(bi, bj), i, j))
+    vol = {}
+
+    def V(i):
+        if i not in vol:
+            vol[i] = items[i][3].Volume
+        return vol[i]
+
+    def thr(i, j):
+        return vmin if vmin is not None else max(1.0, 1e-3 * min(V(i), V(j)))
+    # a common volume can never exceed the boxes' overlap: those pairs are cleared without a boolean
+    cand = [c for c in cand if c[0] > thr(c[1], c[2])]
+    cand.sort(key=lambda c: -c[0])
+    hits, checked = {}, 0
+    for bv, i, j in cand:
+        if stop:
+            break
+        if checked >= cap:
+            stop = "pair budget (max_pairs=%d)" % cap
+            break
+        if time.time() - t0 > tl:
+            stop = "time budget (time_limit=%gs)" % tl
+            break
+        checked += 1
+        try:
+            v = items[i][3].common(items[j][3]).Volume
+        except Exception:
+            continue
+        if v <= thr(i, j):
+            continue
+        a, b = (i, j) if items[i][1].Label <= items[j][1].Label else (j, i)
+        key = (id(items[a][1]), id(items[b][1]))
+        h = hits.setdefault(key, {"a": items[a][1].Label, "b": items[b][1].Label, "volume_mm3": 0.0, "parts": []})
+        h["volume_mm3"] += v
+        h["parts"].append((v, items[a][0].Label, items[b][0].Label))
+    own_vol = {}
+    for i, it in enumerate(items):
+        if any(id(it[1]) in k for k in hits):
+            own_vol[id(it[1])] = own_vol.get(id(it[1]), 0.0) + V(i)
     pairs = []
-    for i, a in enumerate(objs):
-        for b in objs[i + 1:]:
-            if not a.Shape.BoundBox.intersect(b.Shape.BoundBox):
-                continue
-            try:
-                v = a.Shape.common(b.Shape).Volume
-            except Exception:
-                continue
-            if v > 1e-6:
-                pairs.append({"a": a.Label, "b": b.Label, "volume_mm3": round(v, 3),
-                              "pct_of_smaller": round(100 * v / min(a.Shape.Volume, b.Shape.Volume), 2)})
+    for (ka, kb), h in hits.items():
+        h["parts"].sort(reverse=True)
+        top = h.pop("parts")[0]
+        p = {"a": h["a"], "b": h["b"], "volume_mm3": round(h["volume_mm3"], 3),
+             "pct_of_smaller": round(100 * h["volume_mm3"] / max(min(own_vol[ka], own_vol[kb]), 1e-9), 2)}
+        if (top[1], top[2]) != (h["a"], h["b"]):
+            p["worst"] = "%s x %s" % (top[1], top[2])
+        pairs.append(p)
     pairs.sort(key=lambda p: -p["volume_mm3"])
     txt = "; ".join("%s x %s overlap %s (%g%%)" % (p["a"], p["b"], _vol(p["volume_mm3"]), p["pct_of_smaller"])
                     for p in pairs[:8])
-    return {"id": objs[0].Label, "summary": "Checked %d solids (%d pairs): %s." % (
-        len(objs), len(objs) * (len(objs) - 1) // 2, ("%d clash(es): %s" % (len(pairs), txt)) if pairs else
-        "no interference"), "clashes": pairs[:20], "count": len(pairs)}
+    skipped = []
+    if same:
+        skipped.append("%d inside one assembly" % same)
+    if expected:
+        skipped.append("%d expected contacts (contacts=1 to include)" % expected)
+    head = "Checked %d of %d candidate pairs among %d solids (%d box-overlapping pairs%s)" % (
+        checked, len(cand), n, total, ("; skipped " + ", ".join(skipped)) if skipped else "")
+    if stop:
+        head += "; stopped at the %s, %d%s pairs NOT checked: narrow refs or raise the budget" % (
+            stop, len(cand) - checked, "+" if "pairing" in stop else "")
+    res = {"id": items[0][1].Label, "summary": "%s: %s." % (head, ("%d clash(es): %s" % (len(pairs), txt)) if pairs
+                                                            else "no interference found" + (" in the pairs checked" if stop else "")),
+           "clashes": pairs[:20], "count": len(pairs), "checked": checked, "candidates": len(cand),
+           "complete": stop is None, "seconds": round(time.time() - t0, 2)}
+    return res
 
 
 # ------------------------------------------------------------------ surfaces
@@ -1706,7 +1958,13 @@ DOCS = {
         "example": "mass_props refs=Body",
     },
     "clash": {
-        "refs": "solids to check against each other, 'A,B,C', or all (every top-level solid and body)",
+        "refs": "solids to check against each other, 'A,B,C', or all (every top-level solid and body); a furniture "
+                "assembly or group label counts as one piece made of its solids",
+        "min_volume": "smallest overlap worth reporting, in mm3 (default: 1 mm3 or 0.1% of the smaller solid)",
+        "contacts": "1 = also check expected contacts (walls/slabs/doors meeting, furniture on the floor, rugs)",
+        "hardware": "1 = include screws, hinges and other fixings (skipped by default)",
+        "max_pairs": "most boolean checks to run (default 1000, never more than 2000); the summary says how many were left",
+        "time_limit": "seconds to spend before stopping with a partial result, e.g. 20s (default)",
         "example": "clash refs=all",
     },
     "surface": {

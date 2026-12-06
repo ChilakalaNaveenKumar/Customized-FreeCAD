@@ -60,8 +60,73 @@ class _Guard(QtCore.QObject):
         return False
 
 
+def _focus(old, new):
+    # filter only the quantity field that has focus (not every event of the app); it sees that field's
+    # Enter and focus-out, which is where the C++ parser runs
+    for w in (new,):
+        f = _field(w)
+        if f is None:
+            continue
+        e = _edit(f)
+        for x in (w, e):
+            if x is not None and not x.property("_aib_guard"):
+                x.setProperty("_aib_guard", True)
+                x.installEventFilter(_filter)
+        if e is not None and not _unsafe(e.text()):
+            f.setProperty("_aib_good", e.text())
+
+
 def install():
     global _filter
     if _filter is None:
         _filter = _Guard()
-        QtWidgets.QApplication.instance().installEventFilter(_filter)
+        app = QtWidgets.QApplication.instance()
+        app.focusChanged.connect(_focus)
+        f = app.focusWidget()
+        if f is not None:
+            _focus(None, f)
+
+
+# ------------------------------------------------------------------ BIM's IFC observer
+# On a model with no IFC project, deleting an object or removing a property made BIM import IfcOpenShell just to learn
+# that (3 s of import that holds Python's lock, ~9 s cold). Answer that question without the import; IFC models
+# (IfcOpenShell already loaded) go straight to BIM's own code.
+_IFC_PROJ = ("IfcProject", "IfcProjectLibrary")
+
+
+def _no_ifc_project(obj):
+    """Same answer as nativeifc.ifc_tools.get_project(obj) is None, for a document object."""
+    if hasattr(obj, "IfcFilePath") or hasattr(getattr(obj, "Document", None), "IfcFilePath"):
+        return False
+    if getattr(obj, "Class", None) in _IFC_PROJ:
+        return False
+    return not any(getattr(p, "Class", None) in _IFC_PROJ for p in getattr(obj, "InListRecursive", None) or ())
+
+
+def install_ifc_guard():
+    import sys
+    try:
+        from nativeifc import ifc_observer as m
+    except Exception:
+        return False
+    cls = m.ifc_observer
+    if getattr(cls, "_aib_guarded", False):
+        return True
+    on_del, on_rm = cls.slotDeletedObject, cls.slotRemoveDynamicProperty
+
+    def slotDeletedObject(self, obj):
+        if "nativeifc.ifc_tools" not in sys.modules and _no_ifc_project(obj):
+            return
+        return on_del(self, obj)
+
+    def slotRemoveDynamicProperty(self, obj, prop):
+        if "nativeifc.ifc_tools" not in sys.modules and _no_ifc_project(obj):
+            return
+        return on_rm(self, obj, prop)
+    cls.slotDeletedObject, cls.slotRemoveDynamicProperty = slotDeletedObject, slotRemoveDynamicProperty
+    cls._aib_guarded = True
+    obs = getattr(FreeCAD, "BIMobserver", None)
+    if obs is not None:  # FreeCAD binds an observer's slots when it is added: add the running one again
+        FreeCAD.removeDocumentObserver(obs)
+        FreeCAD.addDocumentObserver(obs)
+    return True

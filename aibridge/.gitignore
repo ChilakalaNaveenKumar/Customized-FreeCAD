@@ -4,3 +4,5 @@ kb/cache/
 kb/raw/
 tests/look_*.png
 .testcfg/
+kb/reference.sqlite
+kb/gen/build_knowledge.last.json

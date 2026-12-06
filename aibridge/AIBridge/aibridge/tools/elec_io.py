@@ -326,7 +326,16 @@ def erc(ref=None, limit=40):
     for x in issues:
         counts[x["kind"]] = counts.get(x["kind"], 0) + 1
     summ = ", ".join("%d %s" % (v, k) for k, v in sorted(counts.items())) or "no problems found"
-    return {"id": g.Label, "summary": "ERC of %s (%d parts, %d nets): %s" % (g.Label, len(parts), len(nets), summ),
+    kicad = None
+    try:   # KiCad's own ERC when it is installed; ours stays as the quick, approximate one
+        from . import kicad_backend
+        kicad = kicad_backend.erc_schematic(data)
+    except Exception as e:
+        kicad = {"error": str(e)[:200]}
+    if kicad is not None:
+        summ += " | KiCad ERC: %s" % (kicad.get("error") or "%d error(s), %d warning(s)" % (
+            kicad.get("errors", 0), kicad.get("warnings", 0)))
+    return {"id": g.Label, "kicad": kicad, "summary": "ERC of %s (%d parts, %d nets): %s" % (g.Label, len(parts), len(nets), summ),
             "counts": counts, "issues": issues[:int(limit)], "more": max(0, len(issues) - int(limit))}
 
 
@@ -1129,6 +1138,13 @@ def import_file(path, group=None):
         os.path.basename(p), len(new), g.Label, size), "objects": len(new)}
 
 
+def _is_mesh(o):
+    """A mesh, or a link to one (placed library assets share their meshes through links)."""
+    if o.TypeId == "App::Link":
+        o = o.getLinkedObject(True) or o
+    return o.TypeId.startswith("Mesh::")
+
+
 def _leaves(objs):
     out = []
     for o in objs:
@@ -1196,8 +1212,8 @@ def export_file(path, refs=None, page=None):
             pg.Label, p, max(1, os.path.getsize(p) // 1024))}
     objs = [_obj(r) for r in core._refs(refs)] if refs else [
         o for o in d.Objects if o.Visibility and not o.getParentGroup() and not o.getParentGeoFeatureGroup()]
-    objs = [o for o in _leaves(objs) if getattr(o, "Shape", None) is not None or o.TypeId.startswith("Mesh::")]
-    objs = [o for o in objs if o.TypeId.startswith("Mesh::") or not o.Shape.isNull()]
+    objs = [o for o in _leaves(objs) if getattr(o, "Shape", None) is not None or _is_mesh(o)]
+    objs = [o for o in objs if _is_mesh(o) or not o.Shape.isNull()]
     if not objs:
         raise ToolFailed("nothing with geometry to export", "give refs= labels of parts or groups")
     if ext in ("dxf", "dwg", "svg"):
@@ -1214,11 +1230,14 @@ def export_file(path, refs=None, page=None):
             import importSVG
             importSVG.export(objs, p)
     elif ext == "ifc":
-        from importers import exportIFC
-        exportIFC.export(objs, p)
+        # linked floors and furniture parts become real elements in a scratch copy; the file is read back
+        from . import storey
+        rep = storey.ifc_export(d, p, [o.Name for o in objs] if refs else None)
+        rep["objects"] = len(objs)
+        return rep
     elif ext in ("step", "stp", "iges", "igs"):
         import Import
-        Import.export([o for o in objs if not o.TypeId.startswith("Mesh::")], p)
+        Import.export([o for o in objs if not _is_mesh(o)], p)
     elif ext in ("stl", "obj"):
         import Mesh
         Mesh.export(objs, p)
@@ -1229,7 +1248,7 @@ def export_file(path, refs=None, page=None):
         try:
             cps = []
             for o in objs:
-                if o.TypeId.startswith("Mesh::"):
+                if _is_mesh(o):
                     continue
                 sh = o.Shape.copy()
                 sh.tessellate(0.1)
@@ -1261,6 +1280,9 @@ def undo_steps(n=1, redo=0):
     if n > have:
         raise ToolFailed("only %d step(s) to %s, asked for %d" % (have, "redo" if rd else "undo", n),
                          "use n=%d or fewer" % have if have else "there is nothing to %s" % ("redo" if rd else "undo"))
+    if not rd:
+        for nm in d.UndoNames[:n]:   # checked before anything is undone
+            core.own_step(nm)
     names = []
     for _i in range(n):
         names.append((d.RedoNames if rd else d.UndoNames)[0])
@@ -1369,6 +1391,10 @@ DOCS = {
                     "refs": "objects or groups to export (default every visible top-level object); for pdf a "
                             "page or the sheet it was made from",
                     "page": "TechDraw page (or its sheet) for pdf/svg; may be left out when there is one page",
+                    "result": "for .ifc the model is copied to a scratch document first: linked floors (repeat_storey), "
+                           "furniture parts and finishes become real IFC elements in their storey (your model is "
+                           "not changed); the file is read back and the walls, slabs, doors, windows, stairs, "
+                           "railings and furniture per storey are compared with the model",
                     "example": "export_file path=~/Desktop/schematic.pdf page='Flight controller F405 - schematic'"},
     "undo_steps": {"n": "how many steps (each AI tool call is one step)",
                    "redo": "1 = redo instead of undo",
