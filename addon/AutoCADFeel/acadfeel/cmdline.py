@@ -4,7 +4,7 @@ from PySide import QtCore, QtGui, QtWidgets
 
 import FreeCADGui as Gui
 
-from . import aliases, catalog, coords, fuzzy, mirrorcmd, offsetcmd, pan, prompts, runner
+from . import aliases, appfilter, catalog, coords, fuzzy, mirrorcmd, offsetcmd, pan, prompts, pulse, runner
 
 
 class Controller:
@@ -301,15 +301,16 @@ class CommandLine(QtWidgets.QDockWidget):
         self.edit.installEventFilter(self)
         self._setup_completer()
         self._sig = None
-        self._timer = QtCore.QTimer(self)
-        self._timer.timeout.connect(self.poll_prompt)
-        self._timer.start(200)
+        # the prompt follows the running command: polled on pulse ticks, which run only while a command is active
+        pulse.subscribe(self._pulse)
+        pulse.install(parent)
         prompts.start_tracking()
         self._sticky = False
         self._last_press = (None, 0.0)
         app = QtWidgets.QApplication.instance()
         app.focusChanged.connect(self._focus_changed)
-        app.installEventFilter(self)
+        E = QtCore.QEvent
+        appfilter.add((E.MouseButtonPress, E.KeyPress, E.ShortcutOverride), self.eventFilter)
         self.say("AutoCAD feel command line ready. Type HELP for aliases, Ctrl+K to search all commands.")
 
     def _setup_completer(self):
@@ -354,6 +355,12 @@ class CommandLine(QtWidgets.QDockWidget):
     def prompt_text(self):
         return prompts.LAST["text"]
 
+    def _pulse(self, _busy):
+        try:
+            self.poll_prompt()
+        except RuntimeError:  # the dock was deleted
+            pulse.unsubscribe(self._pulse)
+
     def poll_prompt(self):
         try:
             offsetcmd.tick()
@@ -395,6 +402,8 @@ class CommandLine(QtWidgets.QDockWidget):
             self.say("Error: %s" % ex)
             FreeCAD.Console.PrintError(traceback.format_exc())
             return None
+        finally:
+            pulse.kick()
 
     def _focus_changed(self, old, new):
         # AutoCAD keeps typing in the command line for the whole command; Draft's Tasks fields steal focus

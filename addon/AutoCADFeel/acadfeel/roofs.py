@@ -90,27 +90,32 @@ def apply_defaults(obj):
 
 
 class _Observer:
+    """Only roofs being made are tracked (makeRoof names them Roof*); the entry goes once Face is set."""
+
     def __init__(self):
         self.new, self.busy = set(), False
 
     def slotCreatedObject(self, obj):
-        if not obj.Document.Restoring:
+        if obj.Name.startswith("Roof") and not obj.Document.Restoring:
             self.new.add((obj.Document.Name, obj.Name))
 
     def slotDeletedObject(self, obj):
-        self.new.discard((obj.Document.Name, obj.Name))
+        if self.new:
+            self.new.discard((obj.Document.Name, obj.Name))
 
     def slotChangedObject(self, obj, prop):
-        key = (obj.Document.Name, obj.Name)
         # makeRoof sets Face last; by then Base and the factory lists are in place
-        if prop != "Face" or self.busy or key not in self.new or obj.Document.Restoring:
+        if prop != "Face" or self.busy or not self.new:
             return
+        key = (obj.Document.Name, obj.Name)
+        if key not in self.new or obj.Document.Restoring:
+            return
+        self.new.discard(key)
         if getattr(getattr(obj, "Proxy", None), "Type", "") != "Roof":
             return
         from . import prefs
         if not prefs.is_active():  # only while the AutoCAD feel is applied
             return
-        self.new.discard(key)
         self.busy = True
         try:
             apply_defaults(obj)

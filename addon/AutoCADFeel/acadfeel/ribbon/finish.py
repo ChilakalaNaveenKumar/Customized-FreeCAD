@@ -10,7 +10,10 @@ _OK = (QtWidgets.QDialogButtonBox.Ok, QtWidgets.QDialogButtonBox.Close, QtWidget
 
 
 def _task_boxes(mw):
-    return [b for b in mw.findChildren(QtWidgets.QDialogButtonBox) if b.isVisible()
+    # task dialogs put their buttons in a task view: search those, not the whole window (runs on every pulse tick)
+    from .. import pulse
+    roots = pulse.task_views() or [mw]
+    return [b for r in roots for b in r.findChildren(QtWidgets.QDialogButtonBox) if b.isVisible()
             and b.window() is mw]
 
 

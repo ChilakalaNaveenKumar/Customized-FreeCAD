@@ -6,9 +6,11 @@ GREEN = (0.2, 0.8, 0.3)
 
 
 class Overlay:
-    def __init__(self, view):
+    def __init__(self, view, on_lost=None):
         self.view = view
         self.root = None
+        self.timer = None
+        self.on_lost = on_lost
 
     def _build(self, w, h):
         root = coin.SoAnnotation()
@@ -47,7 +49,22 @@ class Overlay:
         root.addChild(lsep)
         return root
 
+    def _watch(self):
+        """The release can land outside this view or be eaten by another handler: no button held = box gone."""
+        from PySide import QtCore, QtWidgets
+        if QtWidgets.QApplication.mouseButtons() == QtCore.Qt.NoButton:
+            self.hide()
+            if self.on_lost is not None:
+                self.on_lost()
+
     def show(self, p0, p1, crossing):
+        if self.timer is None:
+            from PySide import QtCore
+            self.timer = QtCore.QTimer()
+            self.timer.setInterval(150)
+            self.timer.timeout.connect(self._watch)
+        if not self.timer.isActive():
+            self.timer.start()
         w, h = self.view.getSize()
         if self.root is None:
             self.root = self._build(w, h)
@@ -63,6 +80,8 @@ class Overlay:
         self.style.linePattern.setValue(0xF0F0 if crossing else 0xFFFF)
 
     def hide(self):
+        if self.timer is not None:
+            self.timer.stop()
         if self.root is not None:
             try:
                 self.view.getSceneGraph().removeChild(self.root)

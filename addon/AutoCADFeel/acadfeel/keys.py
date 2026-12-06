@@ -209,18 +209,17 @@ def install(mw=None):
             note("%s is provided by %s" % (key, owner))
             continue
         _mk_action(mw, key, name, fns.get(key) or (lambda c=cmd: _run(c)))
+    from . import appfilter
     _s["filter"] = _Filter(mw)
-    QtWidgets.QApplication.instance().installEventFilter(_s["filter"])
+    appfilter.add((QtCore.QEvent.KeyPress, QtCore.QEvent.ShortcutOverride), _s["filter"].eventFilter, first=True)
     _s["on"] = True
     _refresh_catalog()
 
 
 def _refresh_catalog():
-    try:
-        from . import catalog
-        catalog.entries(True)
-    except Exception:
-        pass
+    # shortcuts changed: rebuild the command catalog on its next use, not now (start-up)
+    from . import catalog
+    catalog.invalidate()
 
 
 def uninstall(mw=None):
@@ -232,7 +231,8 @@ def uninstall(mw=None):
             pass
         _s["slot"] = None
     if _s["filter"] is not None:
-        QtWidgets.QApplication.instance().removeEventFilter(_s["filter"])
+        from . import appfilter
+        appfilter.remove(_s["filter"].eventFilter)
         _s["filter"] = None
     for a in _s["actions"]:
         mw.removeAction(a)

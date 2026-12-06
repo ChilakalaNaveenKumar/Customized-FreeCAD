@@ -86,9 +86,14 @@ class Ribbon(QtWidgets.QWidget):
         self.group.setExclusive(True)
         self.tabs = {}
         self.wb = None
-        self.timer = QtCore.QTimer(self)
-        self.timer.timeout.connect(self.refresh)
-        self.timer.start(300)
+        # no polling: buttons follow their FreeCAD action's changed signal; camera/finish/Tasks follow pulse ticks
+        self._by_act, self._watched = {}, set()
+        from .. import pulse
+        pulse.subscribe(self._tick)
+        pulse.install(mw)
+        area = mw.findChild(QtWidgets.QMdiArea)
+        if area is not None:
+            area.subWindowActivated.connect(self._view_changed)
 
     # ---- construction
     def _qa(self):
@@ -113,6 +118,13 @@ class Ribbon(QtWidgets.QWidget):
         b.clicked.connect(lambda _=False, n=cmd: self._run(n))
         b.setToolTip(self._tip(cmd))
         self.buttons.append(b)
+        s = b._src
+        if s is not None and not CAMERA.get(cmd):
+            self._by_act.setdefault(s, []).append(b)
+            if s not in self._watched:
+                self._watched.add(s)
+                s.changed.connect(self._act_changed)
+            self._mirror(b)
 
     def _run(self, n):
         # the camera commands are checkable and ignore a plain runCommand, so set the type on the view
@@ -329,7 +341,7 @@ class Ribbon(QtWidgets.QWidget):
     def set_workbench(self, wb):
         have = _cmds()
         self.wb = wb
-        self.missing, self.buttons = [], []
+        self.missing, self.buttons, self._by_act = [], [], {}
         while self.tabrow.count():
             it = self.tabrow.takeAt(0)
             if it.widget():
@@ -396,13 +408,8 @@ class Ribbon(QtWidgets.QWidget):
 
     # ---- state
     def _hook_actions(self):
-        # record the command of any QAction triggered (menu, toolbar, shortcut) for the prompt
-        names = set(Gui.listCommands())
-        for a in self.mw.findChildren(QtWidgets.QAction) if hasattr(QtWidgets, "QAction") else self.mw.findChildren(QtGui.QAction):
-            n = a.objectName()
-            if n in names and not a.property("acadHook"):
-                a.setProperty("acadHook", True)
-                a.triggered.connect(lambda _=False, c=n: runner.note_command(c))
+        from .. import pulse  # any triggered QAction records its command for the prompt (on install + workbench switch)
+        pulse.hook_actions(self.mw)
 
     def _camera(self):
         try:
@@ -410,26 +417,56 @@ class Ribbon(QtWidgets.QWidget):
         except Exception:
             return None
 
-    def refresh(self):
+    def stop(self):
+        from .. import pulse
+        pulse.unsubscribe(self._tick)
+
+    def _act_changed(self):
+        for b in self._by_act.get(self.sender(), ()):
+            self._mirror(b)
+
+    def _mirror(self, b):
+        s = getattr(b, "_src", None)
+        try:
+            if s is not None:
+                b.setEnabled(s.isEnabled())
+                if s.isCheckable():
+                    b.setCheckable(True)
+                    b.setChecked(s.isChecked())
+        except RuntimeError:
+            pass
+
+    def _cameras(self):
         cam = self._camera()
-        self._n = getattr(self, "_n", 0) + 1
-        if self._n % 8 == 1:
-            self._hook_actions()
+        if not cam:
+            return
         for b in self.buttons:
             kind = CAMERA.get(getattr(b, "_cmd", ""))
-            if kind and cam:
+            if kind:
                 b.setCheckable(True)
                 b.setChecked(cam == kind)
-                continue
-            s = getattr(b, "_src", None)
-            try:
-                if s is not None:
-                    b.setEnabled(s.isEnabled())
-                    if s.isCheckable():
-                        b.setCheckable(True)
-                        b.setChecked(s.isChecked())
-            except RuntimeError:
-                pass
+
+    def _view_changed(self, _w=None):
+        QtCore.QTimer.singleShot(0, self._tick)
+
+    def _tick(self, _busy=None):
+        """Pulse tick (a command is active or just ended), view switch, workbench switch."""
+        try:
+            self._cameras()
+            from . import tidy
+            tidy.tick(self.window())
+            en = self.fin.enabled()
+            self.fbtn["finish"].setEnabled(en)
+            self.fbtn["cancel"].setEnabled(en)
+            self.fbtn["apply"].setEnabled(en and self.fin.can_apply())
+        except RuntimeError:  # the ribbon was removed
+            self.stop()
+
+    def refresh(self):
+        self._cameras()
+        for b in self.buttons:
+            if not CAMERA.get(getattr(b, "_cmd", "")):
+                self._mirror(b)
         try:
             from . import tidy
             tidy.tick(self.window())

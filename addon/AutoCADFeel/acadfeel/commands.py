@@ -36,11 +36,12 @@ class Apply(_Cmd):
         prefs.apply()
         state.put("WindowSelect", True)
         viewhook.set_enabled(True)
-        from . import ribbon, keys, statusbar
+        from . import ribbon, keys, statusbar, roofs
         mw = Gui.getMainWindow()
         ribbon.install(mw)
         keys.install(mw)
         statusbar.install(mw)
+        roofs.install()
         from . import taskpanel
         taskpanel.install()
 
@@ -53,8 +54,9 @@ class Restore(_Cmd):
         prefs.restore()
         state.put("WindowSelect", False)
         viewhook.set_enabled(False)
-        from . import ribbon, keys, statusbar
+        from . import ribbon, keys, statusbar, roofs
         mw = Gui.getMainWindow()
+        roofs.uninstall()
         statusbar.uninstall(mw)
         from . import taskpanel
         taskpanel.uninstall()

@@ -207,7 +207,8 @@ def cancel():
             pass
     if s["filter"] is not None:
         try:
-            _qt()[2].QApplication.instance().removeEventFilter(s["filter"])
+            from . import appfilter
+            appfilter.remove(s["filter"])
         except Exception:
             pass
     for k in ("panel", "hint"):
@@ -263,8 +264,9 @@ def start(kind):
 
     _session["obs"] = Obs()
     Gui.Selection.addObserver(_session["obs"])
-    _session["filter"] = Esc()
-    QtWidgets.QApplication.instance().installEventFilter(_session["filter"])
+    from . import appfilter  # the add-on's one app filter; key events only, while placing
+    _session["filter"] = Esc().eventFilter
+    appfilter.add((QtCore.QEvent.KeyPress, QtCore.QEvent.ShortcutOverride), _session["filter"], first=True)
 
 
 def _picked(kind, wall, pt):

@@ -15,7 +15,8 @@ TOGGLES = (
     ("ORTHO", "F8", "Draft_Snap_Ortho", "Ortho mode"),
     ("POLAR", "F10", "Draft_Snap_Angle", "Polar angle snap"),
 )
-_s = {"box": None, "btns": {}, "echo": None, "count": None, "sel": None, "timer": None, "moved": [], "wb": None, "orig": {}}
+_s = {"box": None, "btns": {}, "echo": None, "count": None, "sel": None, "moved": [], "wb": None, "orig": {},
+      "obs": None, "watch": None}
 STYLE = ("QToolButton{border:0;padding:2px 7px;color:#8a8a8a;font-weight:600;}"
          "QToolButton:checked{color:#ffffff;background:#2f6fb3;border-radius:3px;}")
 
@@ -80,12 +81,14 @@ def _click(cmd):
         runner.run_command(cmd)
     except KeyError:
         FreeCAD.Console.PrintLog("AutoCADFeel statusbar: %s unavailable\n" % cmd)
+    QtCore.QTimer.singleShot(0, _toggles)
 
 
 def _sel_click(on):
     from . import viewhook
     state.put("WindowSelect", on)
     viewhook.set_enabled(on)
+    QtCore.QTimer.singleShot(0, _toggles)
 
 
 def _mk_button(text, tip, slot):
@@ -154,14 +157,21 @@ def _hook_ribbon():
     from . import ribbon
     if getattr(ribbon.install, "_acad_snap", False):
         return
-    inner = ribbon.install
+    inner, inner_off = ribbon.install, ribbon.uninstall
 
     def install(mw=None, *a, **k):
         if not ribbon.enabled():
             snapshot(mw)
-        return inner(mw, *a, **k)
+        r = inner(mw, *a, **k)
+        QtCore.QTimer.singleShot(0, sync)
+        return r
+
+    def uninstall(mw=None, *a, **k):
+        r = inner_off(mw, *a, **k)
+        QtCore.QTimer.singleShot(0, sync)
+        return r
     install._acad_snap = True
-    ribbon.install = install
+    ribbon.install, ribbon.uninstall = install, uninstall
 
 
 _hook_ribbon()
@@ -188,10 +198,7 @@ def _release(mw):
     _s["orig"] = {}
 
 
-def sync():
-    mw = Gui.getMainWindow()
-    if _s["box"] is None or mw is None:
-        return
+def _toggles():
     st = toggle_states()
     for label, b in _s["btns"].items():
         want = st.get(label, False) if label != "SEL" else _sel_state()
@@ -199,10 +206,28 @@ def sync():
             b.blockSignals(True)
             b.setChecked(want)
             b.blockSignals(False)
-    _s["count"].setText(selection_text())
+
+
+def _count():
+    _s["pending"] = False
+    if _s["count"] is not None:
+        _s["count"].setText(selection_text())
+
+
+def _echo():
     text = prompts.LAST["text"]
+    if _s["echo"].text() == text:
+        return
     _s["echo"].setText(text)
     _s["echo"].setToolTip(text)
+    _s["box"].setMinimumWidth(_s["box"].sizeHint().width())
+
+
+def _layout():
+    _s["laying"] = False
+    mw = Gui.getMainWindow()
+    if _s["box"] is None or mw is None:
+        return
     _s["box"].setMinimumWidth(_s["box"].sizeHint().width())
     _native_widgets(mw)
     if _ribbon_present(mw):
@@ -215,6 +240,58 @@ def sync():
                 tb.setMaximumWidth(170 if mw.width() >= 1200 else 64)
     elif _s["moved"]:
         _release(mw)
+
+
+def sync():
+    """Full refresh; runs on events (install, workbench switch, ribbon toggle), never on a timer."""
+    mw = Gui.getMainWindow()
+    if _s["box"] is None or mw is None:
+        return
+    _toggles()
+    _count()
+    _echo()
+    _layout()
+
+
+def _tick(_busy):
+    # pulse: only while a command runs (and a short tail): snap toggles and the prompt echo follow it
+    if _s["box"] is not None:
+        _toggles()
+        _echo()
+        if not _busy:  # a command just ended (it may have moved the working plane): refresh the WP chip tip
+            _native_widgets(Gui.getMainWindow())
+
+
+def _later(key, fn):
+    if not _s.get(key):
+        _s[key] = True
+        QtCore.QTimer.singleShot(0, fn)
+
+
+class _SelObs:
+    def _changed(self, *_a):
+        _later("pending", _count)
+
+    addSelection = removeSelection = setSelection = clearSelection = _changed
+
+
+class _LayoutWatch(QtCore.QObject):
+    """Main window resize / status bar relayout (a readout grew): re-pin widths, narrow-window tray."""
+
+    def eventFilter(self, obj, ev):
+        t = ev.type()
+        if t == QtCore.QEvent.Resize:
+            _later("laying", _layout)
+        elif t == QtCore.QEvent.LayoutRequest:  # a readout grew: only the width pins and tooltips
+            _later("pinning", _pins)
+        return False
+
+
+def _pins():
+    _s["pinning"] = False
+    mw = Gui.getMainWindow()
+    if _s["box"] is not None and mw is not None:
+        _native_widgets(mw)
 
 
 DIM_TIP = ("Size of the visible 3D view area (width x height), from FreeCAD.\n"
@@ -303,10 +380,14 @@ def install(mw=None):
     _s["box"] = box
     _s["wb"] = lambda n: _after_wb(n)
     mw.workbenchActivated.connect(_s["wb"])
-    t = QtCore.QTimer(box)
-    t.timeout.connect(sync)
-    t.start(300)
-    _s["timer"] = t
+    _s["obs"] = _SelObs()
+    Gui.Selection.addObserver(_s["obs"])
+    _s["watch"] = _LayoutWatch(box)
+    mw.installEventFilter(_s["watch"])
+    sb.installEventFilter(_s["watch"])
+    from . import pulse
+    pulse.subscribe(_tick)
+    pulse.install(mw)
     sync()
 
 
@@ -314,7 +395,17 @@ def uninstall(mw=None):
     mw = mw or Gui.getMainWindow()
     if _s["box"] is None:
         return
-    _s["timer"].stop()
+    from . import pulse
+    pulse.unsubscribe(_tick)
+    try:
+        Gui.Selection.removeObserver(_s["obs"])
+    except Exception:
+        pass
+    try:
+        mw.removeEventFilter(_s["watch"])
+        mw.statusBar().removeEventFilter(_s["watch"])
+    except Exception:
+        pass
     try:
         mw.workbenchActivated.disconnect(_s["wb"])
     except Exception:
@@ -326,4 +417,4 @@ def uninstall(mw=None):
 
     _s["box"].deleteLater()
     _s["echo"].deleteLater()
-    _s.update(box=None, btns={}, echo=None, count=None, timer=None, wb=None)
+    _s.update(box=None, btns={}, echo=None, count=None, wb=None, obs=None, watch=None)

@@ -67,6 +67,11 @@ def op_for(shift, ctrl):
     return "add" if ctrl or pick_add() else "replace"
 
 
+_E = QtCore.QEvent
+_KEYS = frozenset((_E.KeyPress, _E.ShortcutOverride))
+_MOUSE = frozenset((_E.MouseButtonPress, _E.MouseButtonRelease, _E.MouseMove))
+
+
 class _Filter(QtCore.QObject):
     """Qt-level filter: takes modifier/tool presses before FreeCAD's own click selection sees them."""
 
@@ -75,6 +80,14 @@ class _Filter(QtCore.QObject):
         self.hook, self.manual, self.replay_mods, self.replaying, self.press = hook, False, None, False, None
 
     def eventFilter(self, obj, e):
+        t = e.type()  # paints, hovers, timers...: out at once
+        if t not in _MOUSE and t not in _KEYS:
+            return False
+        if t == _E.MouseMove and not self.manual:
+            return False
+        if t == _E.MouseButtonRelease:
+            from . import pulse
+            pulse.kick()  # a click in the view may move a running command on (new prompt)
         try:
             return self._filter(obj, e)
         except Exception:
@@ -152,13 +165,31 @@ class ViewHook:
         self.saved_sel = None
         self.last = None
         self._want = None
-        self.overlay = overlay.Overlay(view)
+        self.overlay = overlay.Overlay(view, on_lost=self._lost)
         self.filter = _Filter(self)
         self.widgets = []
         self.attach_widgets()
         self._cb = self.on_event
         view.addEventCallbackPivy(coin.SoMouseButtonEvent.getClassTypeId(), self._cb)
-        view.addEventCallbackPivy(coin.SoLocation2Event.getClassTypeId(), self._cb)
+        # mouse moves reach Python only during a drag this hook started (box select, pan/orbit tool)
+        self._moves = self._loc_on = False
+
+    def _want_moves(self, on):
+        if on != self._moves:
+            self._moves = on
+            QtCore.QTimer.singleShot(0, self._sync_moves)  # never change Coin's callback list mid-dispatch
+
+    def _sync_moves(self):
+        t = self.coin.SoLocation2Event.getClassTypeId()
+        try:
+            if self._moves and not self._loc_on:
+                self.view.addEventCallbackPivy(t, self._cb)
+                self._loc_on = True
+            elif not self._moves and self._loc_on:
+                self.view.removeEventCallbackPivy(t, self._cb)
+                self._loc_on = False
+        except Exception:
+            pass
 
     def attach_widgets(self):
         # the view's Qt widgets may not exist yet (e.g. Start page in front at install time)
@@ -177,11 +208,12 @@ class ViewHook:
 
     def remove(self):
         c = self.coin
-        for t in (c.SoMouseButtonEvent, c.SoLocation2Event):
+        for t in (c.SoMouseButtonEvent,) + ((c.SoLocation2Event,) if self._loc_on else ()):
             try:
                 self.view.removeEventCallbackPivy(t.getClassTypeId(), self._cb)
             except Exception:
                 pass
+        self._moves = self._loc_on = False
         for w in self.widgets:
             try:
                 w.removeEventFilter(self.filter)
@@ -218,6 +250,13 @@ class ViewHook:
         elif self.start is not None and not self.manual:
             self.move(pos)
 
+    def _lost(self):
+        """The drag ended where this hook never heard the release: forget it, select nothing."""
+        self.start = self.mode = None
+        self.dragging = self.manual = False
+        self._want = None
+        self._want_moves(False)
+
     def _draw(self):
         if self._want is not None:
             self.overlay.show(*self._want)
@@ -238,6 +277,8 @@ class ViewHook:
         self.saved_sel = None
         if mode in ("pan", "orbit") and not manual:
             self.saved_sel = [(o.Document.Name, o.Name) for o in Gui.Selection.getSelection()]
+        if not manual:
+            self._want_moves(True)
         return True
 
     def move(self, pos):
@@ -263,6 +304,7 @@ class ViewHook:
         self.start = self.mode = None
         self.manual = False
         self._want = None
+        self._want_moves(False)
         QtCore.QTimer.singleShot(0, self.overlay.hide)
         if start is None:
             return

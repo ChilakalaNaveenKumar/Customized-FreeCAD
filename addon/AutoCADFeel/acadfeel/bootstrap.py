@@ -70,9 +70,9 @@ def start():
     if state.get("WindowSelect"):
         viewhook.set_enabled(True)
     from . import ribbon, prefs, keys, statusbar, roofs
-    roofs.install()
     ribbon.restore(mw)
     if prefs.is_active():
+        roofs.install()  # roof defaults apply only with the feel on: no document observer otherwise
         prefs.top_up()
         keys.install(mw)
         statusbar.install(mw)
