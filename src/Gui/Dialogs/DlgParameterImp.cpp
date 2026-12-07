@@ -1157,6 +1157,19 @@ void ParameterValueItem::setData(int column, int role, const QVariant& value)
             return;
         }
 
+        // renaming onto an existing value of the same type would overwrite it
+        for (int i = 0; i < treeWidget()->topLevelItemCount(); ++i) {
+            QTreeWidgetItem* other = treeWidget()->topLevelItem(i);
+            if (other != this && other->text(0) == newName && other->text(1) == text(1)) {
+                QMessageBox::critical(
+                    treeWidget(),
+                    ParameterValue::tr("Existing Item"),
+                    ParameterValue::tr("The item '%1' already exists.").arg(newName)
+                );
+                return;
+            }
+        }
+
         replace(oldName, newName);
     }
 
