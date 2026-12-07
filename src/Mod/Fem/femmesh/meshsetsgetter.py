@@ -112,7 +112,6 @@ class MeshSetsGetter:
             "mask_penta6": {},
             "mask_penta15": {},
         }
-        self._load_tables()
 
     def _load_tables(self):
         if self.mesh_object:
@@ -229,6 +228,7 @@ class MeshSetsGetter:
         )
 
         time_start = time.process_time()
+        self._load_tables()
 
         # materials and element geometry element sets getter
         self.get_element_sets_material_and_femelement_geometry()
@@ -462,6 +462,7 @@ class MeshSetsGetter:
     # ********************************************************************************************
     def _get_elements(self, obj):
         print_obj_info(obj)
+        self._load_tables()
         result = []
         ref_data = meshtools.pair_obj_reference(obj.References)
         for ref_pair in ref_data:

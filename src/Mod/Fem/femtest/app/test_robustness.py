@@ -784,6 +784,34 @@ class TestWriterBase(unittest.TestCase):
         self.assertIsNone(writer.femmesh)
         self.assertFalse(writer.split_inpfile)
 
+    def test_element_tables_are_built_once_per_write(self):
+        import femexamples.ccx_cantilever_faceload as example
+        from femmesh import meshsetsgetter, meshtools
+        from femsolver import writerbase
+        from femtools import membertools
+
+        doc = example.setup(test_mode=True)
+        mesh = doc.getObject("Mesh")
+        solver = doc.getObject("CalculiXCcxTools")
+        member = membertools.AnalysisMember(doc.Analysis)
+        calls = []
+        original = meshtools.get_femelement_table
+
+        def counting(femmesh):
+            calls.append(1)
+            return original(femmesh)
+
+        meshtools.get_femelement_table = counting
+        try:
+            # the writer base class keeps a second getter for compatibility
+            writerbase.FemInputWriter(doc.Analysis, solver, mesh, member, None, None)
+            self.assertEqual(len(calls), 0)
+            getter = meshsetsgetter.MeshSetsGetter(doc.Analysis, solver, mesh, member)
+            getter.get_mesh_sets()
+            self.assertEqual(len(calls), 1)
+        finally:
+            meshtools.get_femelement_table = original
+
 
 class TestNastran95Read(unittest.TestCase):
     def read_mesh(self, cards):
