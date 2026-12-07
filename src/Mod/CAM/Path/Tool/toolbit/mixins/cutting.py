@@ -33,6 +33,8 @@ class CuttingToolMixin:
 
     def _init_cutting_properties(self, obj):
         """Initialize cutting tool properties. Must be called explicitly after obj is created."""
+        if "Chipload" in obj.PropertiesList:
+            return  # keep the stored value when called again
         obj.addProperty(
             "App::PropertyLength",
             "Chipload",

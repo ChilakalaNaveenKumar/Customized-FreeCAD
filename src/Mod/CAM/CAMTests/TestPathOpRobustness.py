@@ -279,3 +279,9 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
 
         self.assertTrue(ToolBitShapeVBit("v-bit").is_builtin)
         self.assertFalse(ToolBitShapeVBit("my_custom_vbit").is_builtin)
+
+    def test103_cutting_properties_init_keeps_chipload(self):
+        bit = ToolBitEndmill(ToolBitShapeEndmill("e1"), id="chipload_test")
+        bit.obj.Chipload = FreeCAD.Units.Quantity("0.2 mm")
+        bit._init_cutting_properties(bit.obj)
+        self.assertEqual(bit.obj.Chipload.Value, 0.2)
