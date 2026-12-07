@@ -725,7 +725,8 @@ void Hole::updateHoleCutParams()
             // read ISO 4762 values
             const CutDimensionSet& counter = find_cutDimensionSet(threadTypeStr, "ISO 4762");
             const CounterBoreDimension& dimen = counter.get_bore(threadSizeStr);
-            if (HoleCutDiameter.getValue() == 0.0 || HoleCutDiameter.getValue() <= diameterVal) {
+            if (!isRestoring()
+                && (HoleCutDiameter.getValue() == 0.0 || HoleCutDiameter.getValue() <= diameterVal)) {
                 // there is no norm defining counterbores for all sizes, thus we need to use the
                 // same fallback as for the case HoleCutTypeMap.count(key)
                 if (dimen.diameter != 0.0) {
@@ -746,7 +747,8 @@ void Hole::updateHoleCutParams()
         else if (holeCutTypeStr == "Countersink" || holeCutTypeStr == "Counterdrill") {
             // read ISO 10642 values
             const CutDimensionSet& counter = find_cutDimensionSet(threadTypeStr, "ISO 10642");
-            if (HoleCutDiameter.getValue() == 0.0 || HoleCutDiameter.getValue() <= diameterVal) {
+            if (!isRestoring()
+                && (HoleCutDiameter.getValue() == 0.0 || HoleCutDiameter.getValue() <= diameterVal)) {
                 const CounterSinkDimension& dimen = counter.get_sink(threadSizeStr);
                 HoleCutCountersinkAngle.setValue(counter.angle);
                 if (dimen.diameter != 0.0) {
@@ -1539,7 +1541,10 @@ void Hole::onChanged(const App::Property* prop)
     else if (prop == &Diameter) {
         // a changed diameter means we also need to check the hole cut
         // because the hole cut diameter must not be <= than the diameter
-        updateHoleCutParams();
+        // (not while loading, the stored values are already consistent)
+        if (!isRestoring()) {
+            updateHoleCutParams();
+        }
         if (ThreadType.getValue() == 0) {
             // Profile is None but this is needed to find the closest
             // designation if the user switch to threaded

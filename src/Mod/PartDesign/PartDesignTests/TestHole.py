@@ -708,6 +708,41 @@ class TestHole(unittest.TestCase):
             "it will break compatibility with older saves",
         )
 
+    def testCustomCountersinkDiameterSurvivesReopening(self):
+        # GH-34609: a custom hole cut diameter was replaced by the ISO value when the file was opened
+        import os
+        import tempfile
+
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        block = body.newObject("PartDesign::AdditiveBox", "Block")
+        block.Length = 60
+        block.Width = 20
+        block.Height = 20
+        self.Doc.recompute()
+        sketch = body.newObject("Sketcher::SketchObject", "HoleSketch")
+        sketch.Placement = FreeCAD.Placement(FreeCAD.Vector(10, 10, 20), FreeCAD.Rotation())
+        sketch.addGeometry(Part.Circle(FreeCAD.Vector(), FreeCAD.Vector(0, 0, 1), 0.5))
+        hole = body.newObject("PartDesign::Hole", "M5Hole")
+        hole.Profile = sketch
+        hole.ThreadType = "ISOMetricProfile"
+        hole.ThreadSize = "M5x0.8"
+        hole.Threaded = True
+        hole.HoleCutType = "Countersink"
+        hole.HoleCutCustomValues = True
+        hole.HoleCutDiameter = 5.0
+        hole.Depth = 12
+        self.Doc.recompute()
+        self.assertAlmostEqual(hole.HoleCutDiameter.Value, 5.0)
+
+        path = os.path.join(tempfile.mkdtemp(), "hole.FCStd")
+        self.Doc.saveAs(path)
+        FreeCAD.closeDocument(self.Doc.Name)
+        reopened = FreeCAD.openDocument(path)
+        value = reopened.getObject("M5Hole").HoleCutDiameter.Value
+        FreeCAD.closeDocument(reopened.Name)
+        self.Doc = FreeCAD.newDocument("PartDesignTestHole")  # for tearDown
+        self.assertAlmostEqual(value, 5.0)
+
     def _helperNotFoundMessage(self, prop, allowed_props):
         raise AssertionError(
             "\n"
