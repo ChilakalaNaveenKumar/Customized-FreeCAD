@@ -59,15 +59,16 @@ void ViewProviderPoint::attach(App::DocumentObject* obj)
     pCoords->point.setValue(point);
     sep->addChild(pCoords);
 
-    static const float size = App::GetApplication()
-                                  .GetParameterGroupByPath("User parameter:BaseApp/Preferences/View")
-                                  ->GetFloat("DatumPointSize", 2.5);
-    auto sphere = new SoSphere();
-    sphere->radius.setValue(size);
-    sep->addChild(sphere);
+    const float size = App::GetApplication()
+                           .GetParameterGroupByPath("User parameter:BaseApp/Preferences/View")
+                           ->GetFloat("DatumPointSize", 2.5);
 
-    // Add pick style to define how the point can be selected
+    // Add pick style to define how the point can be selected; it must precede the sphere
     auto ps = new SoPickStyle();
     ps->style.setValue(SoPickStyle::BOUNDING_BOX);
     sep->addChild(ps);
+
+    auto sphere = new SoSphere();
+    sphere->radius.setValue(size);
+    sep->addChild(sphere);
 }
