@@ -1599,7 +1599,8 @@ class TaskPanel:
         if stock and stock.ViewObject:
             stock.ViewObject.Selectable = not modelTarget
             stock.ViewObject.Transparency = 95 if modelTarget else 85
-        for base in self.obj.Model.Group:
+        model = self.obj.Model
+        for base in model.Group if model else []:
             if base and base.ViewObject:
                 base.ViewObject.Selectable = modelTarget
                 # base.ViewObject.Transparency = 0 if modelTarget else 95
