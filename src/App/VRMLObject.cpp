@@ -139,7 +139,8 @@ void VRMLObject::makeDirectories(const std::string& path, const std::string& sub
         dir += '/';
         dir += sub;
         Base::FileInfo fi(dir);
-        if (!fi.createDirectory()) {
+        // an existing directory (from an earlier resource) is fine: go on to the next level
+        if (!fi.createDirectory() && !fi.isDir()) {
             break;
         }
         pos = subdir.find('/', pos + 1);

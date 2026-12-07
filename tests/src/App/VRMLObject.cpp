@@ -132,9 +132,11 @@ protected:
         return std::string(DATADIR) + "/tests/TestVRMLTextures.FCStd";
     }
 
-    std::string craftTraversalDocument(const std::string& evilResource)
+    std::string craftTraversalDocument(
+        const std::string& evilResource,
+        const std::string& original = "FreeCAD/FreeCAD1.png"
+    )
     {
-        const std::string original("FreeCAD/FreeCAD1.png");
         std::string output = Base::FileInfo::getTempFileName() + ".FCStd";
 
         zipios::ZipFile input(baseFileName());
@@ -168,9 +170,12 @@ protected:
         return output;
     }
 
-    App::VRMLObject* openCraftedDocument(const std::string& evilResource)
+    App::VRMLObject* openCraftedDocument(
+        const std::string& evilResource,
+        const std::string& original = "FreeCAD/FreeCAD1.png"
+    )
     {
-        std::string crafted = craftTraversalDocument(evilResource);
+        std::string crafted = craftTraversalDocument(evilResource, original);
         _document = App::GetApplication().openDocument(crafted.c_str());
         return _document ? dynamic_cast<App::VRMLObject*>(_document->getActiveObject()) : nullptr;
     }
@@ -216,3 +221,14 @@ TEST_F(VRMLObjectSecurityTest, legitimateResourcesStillLoadAlongsideRejectedEntr
 }
 
 // NOLINTEND
+
+// PIT-P0125: a resource in a new sub-directory of an already created directory is written
+TEST_F(VRMLObjectSecurityTest, nestedResourceDirectoryIsCreated)
+{
+    App::VRMLObject* vrml = openCraftedDocument("FreeCAD/nested/FreeCAD2.png", "FreeCAD/FreeCAD2.png");
+    ASSERT_TRUE(vrml);
+    auto urls = vrml->Urls.getValues();
+    ASSERT_GE(urls.size(), 2);
+    EXPECT_NE(urls[1].find("nested"), std::string::npos);
+    EXPECT_TRUE(Base::FileInfo(urls[1]).exists()) << urls[1];
+}
