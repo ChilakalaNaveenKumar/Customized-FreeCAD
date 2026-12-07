@@ -1490,6 +1490,8 @@ void Document::writeObjects(const std::vector<DocumentObject*>& objs,
     str << writer.ind() << "<Objects Count=\"" << objs.size();
     if (!isExporting(nullptr)) {
         str << "\" " << fcAttrDependencies << "=\"1";
+        // ids of deleted objects must not be handed out again after reopening
+        str << "\" LastId=\"" << d->lastObjectId;
     }
     str << "\">\n";
 
@@ -1567,6 +1569,7 @@ std::vector<DocumentObject*> Document::readObjects(Base::XMLReader& reader)
     // read the object types
     reader.readElement("Objects");
     int Cnt = static_cast<int>(reader.getAttribute<long>("Count"));
+    const long savedLastId = reader.getAttribute<long>("LastId", 0L);
 
     if (!reader.hasAttribute(fcAttrDependencies)) {
         d->partialLoadObjects.clear();
@@ -1699,7 +1702,7 @@ std::vector<DocumentObject*> Document::readObjects(Base::XMLReader& reader)
         }
     }
     if (!testStatus(Status::Importing)) {
-        d->lastObjectId = lastId;
+        d->lastObjectId = std::max(lastId, savedLastId);
     }
 
     reader.readEndElement("Objects");

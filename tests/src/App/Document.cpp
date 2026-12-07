@@ -135,3 +135,26 @@ TEST_F(DocumentTest, importObjectsRestoresSourceStringHasher)
 }
 
 // NOLINTEND(readability-magic-numbers)
+
+// GH-34859: after delete + save + reopen a new object must not reuse the deleted object's id
+TEST_F(DocumentTest, objectIdNotReusedAfterReopen)
+{
+    auto& app = App::GetApplication();
+    const std::string name = app.getUniqueDocumentName("IdReuse");
+    App::Document* source = app.newDocument(name.c_str(), "testUser");
+    source->addObject("App::DocumentObjectGroup", "Kept");
+    auto* removed = source->addObject("App::DocumentObjectGroup", "Removed");
+    const long removedId = removed->getID();
+    source->removeObject("Removed");
+
+    const std::string path = App::Application::getTempFileName() + ".FCStd";
+    ASSERT_TRUE(source->saveAs(path.c_str()));
+    app.closeDocument(name.c_str());
+
+    App::Document* reopened = app.openDocument(path.c_str());
+    ASSERT_NE(reopened, nullptr);
+    auto* added = reopened->addObject("App::DocumentObjectGroup", "Added");
+    EXPECT_GT(added->getID(), removedId);
+    app.closeDocument(reopened->getName());
+    std::remove(path.c_str());
+}
