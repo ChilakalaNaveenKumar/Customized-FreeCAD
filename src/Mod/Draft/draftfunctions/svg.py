@@ -1047,7 +1047,8 @@ def get_svg(
                     offset_vec = App.Rotation(App.Vector(0, 0, 1), -rotation).multVec(offset_vec)
 
                 # Point for 2nd text line:
-                if round(plane.axis.getAngle(App.Vector(0, 0, 1)), 2) not in [0, 3.14]:
+                # no plane (no direction given) is the XY view, as in get_proj
+                if plane and round(plane.axis.getAngle(App.Vector(0, 0, 1)), 2) not in [0, 3.14]:
                     # If not in XY view use the center:
                     tbase2 = obj.Shape.CenterOfMass
                 else:
