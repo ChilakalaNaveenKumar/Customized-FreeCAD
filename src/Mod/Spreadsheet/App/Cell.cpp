@@ -153,8 +153,11 @@ Cell& Cell::operator=(const Cell& rhs)
     setExpression(App::ExpressionPtr(rhs.expression ? rhs.expression->copy() : nullptr));
     setAlignment(rhs.alignment);
     setStyle(rhs.style);
-    setBackground(rhs.backgroundColor);
-    setForeground(rhs.foregroundColor);
+    // keep the colours unset when the source never set them (undo)
+    backgroundColor = rhs.backgroundColor;
+    setUsed(BACKGROUND_COLOR_SET, rhs.isUsed(BACKGROUND_COLOR_SET));
+    foregroundColor = rhs.foregroundColor;
+    setUsed(FOREGROUND_COLOR_SET, rhs.isUsed(FOREGROUND_COLOR_SET));
     setDisplayUnit(rhs.displayUnit.stringRep);
     setComputedUnit(rhs.computedUnit);
     setAlias(rhs.alias);

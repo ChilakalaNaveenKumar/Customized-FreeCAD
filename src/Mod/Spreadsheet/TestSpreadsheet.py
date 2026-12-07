@@ -2267,3 +2267,35 @@ class SpreadsheetCases(unittest.TestCase):
         self.doc.recompute()
         self.assertEqual(sheet.getCellFromAlias("d"), "B3")
         self.assertNotIn("Invalid", box.State)
+
+    def testUndoKeepsUnsetCellColors(self):
+        """Undo does not give cells explicit default colours"""
+        self.doc.UndoMode = 1
+        sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")
+        self.doc.openTransaction("first")
+        sheet.set("A1", "1")
+        self.doc.commitTransaction()
+        self.doc.openTransaction("second")
+        sheet.set("A2", "2")
+        self.doc.commitTransaction()
+        self.doc.recompute()
+        self.doc.undo()
+        self.doc.recompute()
+        self.assertIsNone(sheet.getBackground("A1"))
+        self.assertIsNone(sheet.getForeground("A1"))
+
+    def testUndoKeepsSetCellColors(self):
+        """Undo keeps colours the user did set"""
+        self.doc.UndoMode = 1
+        sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")
+        sheet.set("A1", "1")
+        sheet.setBackground("A1", (1.0, 0.0, 0.0, 1.0))
+        sheet.setForeground("A1", (0.0, 1.0, 0.0, 1.0))
+        self.doc.openTransaction("second")
+        sheet.set("A2", "2")
+        self.doc.commitTransaction()
+        self.doc.recompute()
+        self.doc.undo()
+        self.doc.recompute()
+        self.assertEqual(sheet.getBackground("A1"), (1.0, 0.0, 0.0, 1.0))
+        self.assertEqual(sheet.getForeground("A1"), (0.0, 1.0, 0.0, 1.0))
