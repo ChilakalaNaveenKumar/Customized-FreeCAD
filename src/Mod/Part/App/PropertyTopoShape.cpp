@@ -23,6 +23,8 @@
  ***************************************************************************/
 
 
+#include <iomanip>
+#include <limits>
 #include <sstream>
 #include <Bnd_Box.hxx>
 #include <BRepBndLib.hxx>
@@ -1005,17 +1007,43 @@ void PropertyFilletEdges::Save(Base::Writer& writer) const
         writer.Stream() << writer.ind() << "<FilletEdges file=\"" << writer.addFile(getName(), this)
                         << "\"/>" << std::endl;
     }
+    else {
+        writer.Stream() << writer.ind() << "<FilletEdges count=\"" << getSize() << "\">\n";
+        writer.incInd();
+        for (const auto& it : _lValueList) {
+            writer.Stream() << writer.ind() << "<Fillet edge=\"" << it.edgeid << "\" radius1=\""
+                            << std::setprecision(std::numeric_limits<double>::max_digits10)
+                            << it.radius1 << "\" radius2=\"" << it.radius2 << "\"/>\n";
+        }
+        writer.decInd();
+        writer.Stream() << writer.ind() << "</FilletEdges>\n";
+    }
 }
 
 void PropertyFilletEdges::Restore(Base::XMLReader& reader)
 {
     reader.readElement("FilletEdges");
-    std::string file(reader.getAttribute<const char*>("file"));
+    std::string file;
+    if (reader.hasAttribute("file")) {
+        file = reader.getAttribute<const char*>("file");
+    }
 
     if (!file.empty()) {
         // initiate a file read
         reader.addFile(file.c_str(), this);
+        return;
     }
+
+    long count = reader.getAttribute<long>("count", 0);
+    std::vector<FilletElement> values(count);
+    for (auto& it : values) {
+        reader.readElement("Fillet");
+        it.edgeid = reader.getAttribute<long>("edge");
+        it.radius1 = reader.getAttribute<double>("radius1");
+        it.radius2 = reader.getAttribute<double>("radius2");
+    }
+    reader.readEndElement("FilletEdges");
+    setValues(values);
 }
 
 void PropertyFilletEdges::SaveDocFile(Base::Writer& writer) const

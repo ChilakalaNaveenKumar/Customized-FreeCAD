@@ -218,7 +218,10 @@ void PropertyTopoShapeList::Restore(Base::XMLReader& reader)
     for (int i = 0; i < count; i++) {
         auto newShape = std::make_shared<TopoShape>();
         reader.readElement("TopoShape");
-        std::string file(reader.getAttribute<const char*>("file"));
+        std::string file;
+        if (reader.hasAttribute("file")) {
+            file = reader.getAttribute<const char*>("file");
+        }
         if (!file.empty()) {
             reader.addFile(file.c_str(), this);
         }
