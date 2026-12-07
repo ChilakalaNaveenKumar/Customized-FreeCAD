@@ -380,7 +380,35 @@ def getRootPath(obj, part):
 # Return the jcs global placement
 def getJcsGlobalPlc(jcsPlc, ref):
     obj_global_plc = getGlobalPlacement(ref)
-    return obj_global_plc * jcsPlc
+    plc = obj_global_plc * jcsPlc
+    # The origin follows the scale of an App::Link on the way; the rotation stays unscaled.
+    mat = getGlobalMatrix(ref)
+    if mat is not None and (mat.determinant() < 0 or not _isUnitScale(mat)):
+        plc.Base = mat.multVec(jcsPlc.Base)
+    return plc
+
+
+def _isUnitScale(mat):
+    columns = (
+        App.Vector(mat.A11, mat.A21, mat.A31),
+        App.Vector(mat.A12, mat.A22, mat.A32),
+        App.Vector(mat.A13, mat.A23, mat.A33),
+    )
+    return all(abs(c.Length - 1) < 1e-9 for c in columns)
+
+
+def getGlobalMatrix(ref):
+    """Full transformation of ref (link scale included), or None when it cannot be found."""
+    if not isRefValid(ref, 1):
+        return None
+    rootObj = ref[0]
+    subName = ref[1][0]
+    parents = rootObj.Parents
+    if parents is not None and len(parents) == 1 and len(parents[0]) == 2:
+        rootObj = parents[0][0]
+        subName = parents[0][1] + subName
+    found = rootObj.getSubObject(subName, 1, App.Matrix(), True)
+    return found[1] if found else None
 
 
 def getDefaultDialogDir():

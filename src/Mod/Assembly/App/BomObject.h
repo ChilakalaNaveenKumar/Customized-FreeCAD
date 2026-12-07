@@ -90,6 +90,7 @@ public:
     App::PropertyBool detailSubAssemblies;
     App::PropertyBool detailParts;
     App::PropertyBool onlyParts;
+    App::PropertyStringList RowObjects;
 
     std::vector<BomDataElement> dataElements;
 
@@ -97,6 +98,7 @@ private:
     std::string getBomPropertyValue(App::DocumentObject* obj, const std::string& baseName);
 
     std::string mirroredSuffix;
+    std::vector<std::string> rowObjects;
 };
 
 

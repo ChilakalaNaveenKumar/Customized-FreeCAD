@@ -92,6 +92,20 @@ void swapJCS(const App::DocumentObject* joint)
         pRef2->setValue(temp);
         pRef2->setSubValues(std::move(subs1));
     }
+    auto pOff1 = joint->getPropertyByName<App::PropertyPlacement>("Offset1");
+    auto pOff2 = joint->getPropertyByName<App::PropertyPlacement>("Offset2");
+    if (pOff1 && pOff2) {
+        const auto temp = pOff1->getValue();
+        pOff1->setValue(pOff2->getValue());
+        pOff2->setValue(temp);
+    }
+    auto pDet1 = joint->getPropertyByName<App::PropertyBool>("Detach1");
+    auto pDet2 = joint->getPropertyByName<App::PropertyBool>("Detach2");
+    if (pDet1 && pDet2) {
+        const bool temp = pDet1->getValue();
+        pDet1->setValue(pDet2->getValue());
+        pDet2->setValue(temp);
+    }
 }
 
 bool isEdgeType(const App::DocumentObject* obj, const std::string& elName, const GeomAbs_CurveType type)

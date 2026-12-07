@@ -89,6 +89,14 @@ BomObject::BomObject()
         (App::PropertyType)(App::Prop_None),
         "Only Part containers will be added. Solids like PartDesign Bodies will be ignored."
     );
+
+    ADD_PROPERTY_TYPE(
+        RowObjects,
+        (""),
+        "Bom",
+        (App::PropertyType)(App::Prop_Hidden | App::Prop_Output),
+        "Internal name of the object listed in each row, used to keep custom cells."
+    );
 }
 BomObject::~BomObject() = default;
 
@@ -129,7 +137,10 @@ void BomObject::saveCustomColumnData()
                 //  save custom data if any.
                 std::string text = getText(row, col);
                 if (text != "") {
-                    std::string objName = getText(row, nameColIndex);
+                    const auto& rowKeys = RowObjects.getValues();
+                    std::string objName = static_cast<size_t>(row) <= rowKeys.size()
+                        ? rowKeys[row - 1]
+                        : getText(row, nameColIndex);
                     BomDataElement el(objName, columnName, text);
                     dataElements.push_back(el);
                 }
@@ -144,6 +155,7 @@ void BomObject::generateBOM()
 {
     saveCustomColumnData();
     clearAll();
+    rowObjects.clear();
     size_t row = 0;
     size_t col = 0;
 
@@ -166,6 +178,7 @@ void BomObject::generateBOM()
     else {
         addObjectChildrenToBom(getDocument()->getRootObjectsIgnoreLinks(), row, "");
     }
+    RowObjects.setValues(rowObjects);
 }
 
 void BomObject::addObjectChildrenToBom(
@@ -277,6 +290,10 @@ bool BomObject::isObjMirrored(App::DocumentObject* obj)
 void BomObject::addObjectToBom(App::DocumentObject* obj, size_t row, std::string index, bool isMirrored)
 {
     size_t col = 0;
+    if (rowObjects.size() < row) {
+        rowObjects.resize(row);
+    }
+    rowObjects[row - 1] = obj->getFullName() + (isMirrored ? "#mirrored" : "");
     for (auto& columnName : columnsNames.getValues()) {
         if (columnName == "Index") {
             setCell(App::CellAddress(row, col), (std::string("'") + index).c_str());
@@ -312,9 +329,19 @@ void BomObject::addObjectToBom(App::DocumentObject* obj, size_t row, std::string
         }
         else {
             // load custom data if any.
-            for (auto& el : dataElements) {
-                if (el.objName == obj->Label.getValue() && el.columnName == columnName) {
-                    setCell(App::CellAddress(row, col), el.value.c_str());
+            // Match the internal name first, then the label (old files), then the mirrored label.
+            const std::string label = obj->Label.getValue();
+            const std::string candidates[] = {rowObjects[row - 1], label, label + mirroredSuffix};
+            bool loaded = false;
+            for (const auto& key : candidates) {
+                for (auto& el : dataElements) {
+                    if (el.objName == key && el.columnName == columnName) {
+                        setCell(App::CellAddress(row, col), el.value.c_str());
+                        loaded = true;
+                        break;
+                    }
+                }
+                if (loaded) {
                     break;
                 }
             }

@@ -368,6 +368,7 @@ int AssemblyObject::solve(bool enableRedo)
 
     setNewPlacements();
     updateRigidPlacementCache();
+    refreshMeasures();
 
     redrawJointPlacements(joints);
 
@@ -781,6 +782,7 @@ void AssemblyObject::postDrag()
 
     mbdAssembly->runPostDrag();  // Do this after last drag
     purgeTouched();
+    refreshMeasures();
 }
 
 void AssemblyObject::savePlacementsForUndo()
@@ -1104,6 +1106,26 @@ void AssemblyObject::setNewPlacements()
         if (!propPlacement->getValue().isSame(newPlacement)) {
             propPlacement->setValue(newPlacement);
             obj->purgeTouched();
+        }
+    }
+}
+
+void AssemblyObject::refreshMeasures()
+{
+    auto* doc = getDocument();
+    const Base::Type measureType = Base::Type::fromName("Measure::MeasureBase");
+    if (!doc || measureType.isBad()) {
+        return;
+    }
+    for (auto* obj : doc->getObjects()) {
+        if (!obj->isDerivedFrom(measureType)) {
+            continue;
+        }
+        for (auto* dep : obj->getOutListRecursive()) {
+            if (dep == this || objectPartMap.contains(dep)) {
+                obj->recomputeFeature();
+                break;
+            }
         }
     }
 }
@@ -2342,7 +2364,24 @@ std::string AssemblyObject::handleOneSideOfJoint(
     // draft links, we can have obj == part and still need to get global placement to adjust
     // by the element placement.
     Base::Placement obj_global_plc = getGlobalPlacement(nullptr, ref);
+    const Base::Placement jcsOnObj = plc;
     plc = obj_global_plc * plc;
+    // The JCS origin follows the scale of an App::Link on the way; markers keep the rotation only.
+    if (auto* root = ref->getValue(); root && !ref->getSubValues().empty()) {
+        Base::Matrix4D linkMat;
+        if (root->getSubObject(ref->getSubValues().front().c_str(), nullptr, &linkMat, true)) {
+            bool scaled = linkMat.determinant3() < 0.0;
+            for (int i = 0; i < 3 && !scaled; ++i) {
+                Base::Vector3d column(linkMat[0][i], linkMat[1][i], linkMat[2][i]);
+                scaled = std::abs(column.Length() - 1.0) > 1e-9;
+            }
+            if (scaled) {
+                Base::Vector3d scaledPos;
+                linkMat.multVec(jcsOnObj.getPosition(), scaledPos);
+                plc.setPosition(scaledPos);
+            }
+        }
+    }
     // Note part is supposed to be root of ref, so we could use part.Placement directly.
     Base::Placement part_global_plc = getGlobalPlacement(part, ref);
     plc = part_global_plc.inverse() * plc;

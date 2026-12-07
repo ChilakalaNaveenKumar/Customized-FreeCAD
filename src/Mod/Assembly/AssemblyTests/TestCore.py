@@ -905,3 +905,139 @@ class TestCore(AssemblyTestBase):
 
     def test_link_array_joint_on_point_pattern(self):
         self._check_pattern_array_joint("Point")
+
+    def test_distance_joint_swap_moves_offsets_and_detach(self):
+        """The canonical line-first swap done by the solver carries Offset and Detach along."""
+        box = self.assembly.newObject("Part::Box", "Box")
+        cyl = self.assembly.newObject("Part::Cylinder", "Cylinder")
+        cyl.Placement = App.Placement(App.Vector(30, 0, 0), App.Rotation())
+        self.doc.recompute()
+        ground = self.jointgroup.newObject("App::FeaturePython", "GroundedJoint")
+        JointObject.GroundedJoint(ground, box)
+        joint = self.jointgroup.newObject("App::FeaturePython", "DistJoint")
+        JointObject.Joint(joint, 5)  # Distance
+        # circle edge first, line edge second: the solver reorders to line first
+        circle = next(
+            "Edge{}".format(i + 1)
+            for i, e in enumerate(cyl.Shape.Edges)
+            if e.Curve.TypeId == "Part::GeomCircle"
+        )
+        line = next(
+            "Edge{}".format(i + 1)
+            for i, e in enumerate(box.Shape.Edges)
+            if e.Curve.TypeId == "Part::GeomLine"
+        )
+        offset = App.Placement(App.Vector(0, 0, 5), App.Rotation())
+        joint.Offset1 = offset
+        joint.Detach2 = True
+        joint.Reference1 = [cyl, [circle, circle]]
+        joint.Reference2 = [box, [line, line]]
+        joint.Placement1 = App.Placement()
+        joint.Placement2 = App.Placement()
+        self.assembly.solve()
+        self.assertEqual(joint.Reference1[0], box)
+        self.assertTrue(joint.Offset2.isSame(offset, 1e-9))
+        self.assertTrue(joint.Offset1.isIdentity())
+        self.assertTrue(joint.Detach1)
+        self.assertFalse(joint.Detach2)
+
+    def test_solve_refreshes_measures_of_moved_parts(self):
+        """A measure between assembly parts follows the parts after the solver moved them."""
+        box1 = self.assembly.newObject("Part::Box", "Box1")
+        box2 = self.assembly.newObject("Part::Box", "Box2")
+        box2.Placement = App.Placement(App.Vector(30, 0, 0), App.Rotation())
+        self.doc.recompute()
+        ground = self.jointgroup.newObject("App::FeaturePython", "GroundedJoint")
+        JointObject.GroundedJoint(ground, box1)
+        joint = self.jointgroup.newObject("App::FeaturePython", "DistJoint")
+        JointObject.Joint(joint, 5)  # Distance
+        measure = self.doc.addObject("Measure::MeasureDistance", "Measure")
+        measure.Element1 = (box1, ["Face2"])
+        measure.Element2 = (box2, ["Face1"])
+        self.doc.recompute()
+        joint.Reference1 = [box1, ["Face2", "Vertex5"]]
+        joint.Reference2 = [box2, ["Face1", "Vertex1"]]
+        joint.Placement1 = joint.Proxy.findPlacement(joint, joint.Reference1)
+        joint.Placement2 = joint.Proxy.findPlacement(joint, joint.Reference2)
+        joint.Distance = 7
+        self.doc.recompute()
+        self.assembly.solve()
+        gap = box1.Shape.Faces[1].distToShape(box2.Shape.Faces[0])[0]
+        self.assertAlmostEqual(gap, 7, places=4)
+        self.assertAlmostEqual(measure.Distance.Value, gap, places=4)
+        joint.Distance = 12
+        self.doc.recompute()
+        gap = box1.Shape.Faces[1].distToShape(box2.Shape.Faces[0])[0]
+        self.assertAlmostEqual(gap, 12, places=4)
+        self.assertAlmostEqual(measure.Distance.Value, gap, places=4)
+
+    def _bom_with_note(self, columns):
+        box = self.assembly.newObject("Part::Box", "Box")
+        bom = self.doc.addObject("Assembly::BomObject", "Bom")
+        bom.columnsNames = columns
+        self.doc.recompute()
+        col = "ABCDEF"[columns.index("Notes")]
+        bom.set(col + "3", "PN-1")
+        self.doc.recompute()
+        return box, bom, col + "3"
+
+    def test_bom_custom_cells_follow_a_renamed_part(self):
+        box, bom, cell = self._bom_with_note(["Index", "Name", "Quantity", "Notes"])
+        box.Label = "Renamed"
+        bom.touch()
+        self.doc.recompute()
+        self.assertEqual(bom.get("B3"), "Renamed")
+        self.assertEqual(bom.get(cell), "PN-1")
+
+    def test_bom_custom_cells_without_name_column(self):
+        box, bom, cell = self._bom_with_note(["Index", "Quantity", "Notes"])
+        box.Label = "Renamed"
+        bom.touch()
+        self.doc.recompute()
+        self.assertEqual(bom.get(cell), "PN-1")
+
+    def _lcs_in_scaled_link_gap(self, scale):
+        ground = self.assembly.newObject("Part::Box", "Ground")
+        part = self.doc.addObject("App::Part", "Src")
+        lcs = part.newObject("PartDesign::CoordinateSystem", "LCS")
+        lcs.Placement = App.Placement(App.Vector(1, 0, 0), App.Rotation())
+        link = self.assembly.newObject("App::Link", "Link")
+        link.LinkedObject = part
+        link.ScaleVector = scale
+        link.Placement = App.Placement(App.Vector(10, 0, 0), App.Rotation())
+        self.doc.recompute()
+        ground_joint = self.jointgroup.newObject("App::FeaturePython", "GroundedJoint")
+        JointObject.GroundedJoint(ground_joint, ground)
+        joint = self.jointgroup.newObject("App::FeaturePython", "Fixed")
+        JointObject.Joint(joint, 0)
+        pref = Preferences.preferences()
+        previous = pref.GetBool("SolveInJointCreation", True)
+        pref.SetBool("SolveInJointCreation", True)
+        try:
+            joint.Proxy.setJointConnectors(
+                joint, [[ground, ["Vertex1", "Vertex1"]], [link, ["LCS.", "LCS."]]]
+            )
+        finally:
+            pref.SetBool("SolveInJointCreation", previous)
+        self.assembly.solve()
+        lcs_world = link.getSubObject("LCS.", 1, App.Matrix(), True)[1].multiply(App.Vector())
+        target = ground.Shape.Vertexes[0].Point
+        return (lcs_world - target).Length
+
+    def test_joint_on_lcs_in_mirrored_link_lands_on_the_mirrored_origin(self):
+        self.assertLess(self._lcs_in_scaled_link_gap(App.Vector(-1, 1, 1)), 1e-6)
+
+    def test_joint_on_lcs_in_scaled_link_lands_on_the_scaled_origin(self):
+        self.assertLess(self._lcs_in_scaled_link_gap(App.Vector(2, 2, 2)), 1e-6)
+
+    def test_displayed_jcs_follows_the_scale_of_its_link(self):
+        part = self.doc.addObject("App::Part", "Src")
+        lcs = part.newObject("PartDesign::CoordinateSystem", "LCS")
+        lcs.Placement = App.Placement(App.Vector(1, 0, 0), App.Rotation())
+        link = self.assembly.newObject("App::Link", "Link")
+        link.LinkedObject = part
+        link.ScaleVector = App.Vector(-1, 1, 1)
+        link.Placement = App.Placement(App.Vector(10, 0, 0), App.Rotation())
+        self.doc.recompute()
+        plc = UtilsAssembly.getJcsGlobalPlc(App.Placement(), [link, ["LCS."]])
+        self.assertAlmostEqual(plc.Base.x, 9, places=6)
