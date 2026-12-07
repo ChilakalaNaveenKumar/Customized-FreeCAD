@@ -721,6 +721,48 @@ class TestVtkResultRoundTrip(unittest.TestCase):
         self.assertAlmostEqual(back.vonMises[0], 200.0)
 
 
+class TestResultFieldUnits(unittest.TestCase):
+    def tearDown(self):
+        for name in list(FreeCAD.listDocuments()):
+            FreeCAD.closeDocument(name)
+
+    def test_data_at_point_takes_the_unit_stored_in_the_result(self):
+        if "BUILD_FEM_VTK" not in FreeCAD.__cmake__:
+            self.skipTest("FEM built without VTK")
+        from vtkmodules.vtkCommonCore import vtkDoubleArray
+        from vtkmodules.vtkCommonCore import vtkPoints
+        from vtkmodules.vtkCommonDataModel import vtkMultiBlockDataSet
+        from vtkmodules.vtkCommonDataModel import vtkUnstructuredGrid
+
+        from femsolver.calculix.calculixtools import CalculiXTools
+
+        grid = vtkUnstructuredGrid()
+        points = vtkPoints()
+        for c in [(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)]:
+            points.InsertNextPoint(*c)
+        grid.SetPoints(points)
+        grid.InsertNextCell(10, 4, [0, 1, 2, 3])
+        values = vtkDoubleArray()
+        values.SetName("von Mises Stress")
+        for _ in range(4):
+            values.InsertNextValue(1.0)
+        grid.GetPointData().AddArray(values)
+        blocks = vtkMultiBlockDataSet()
+        blocks.SetNumberOfBlocks(1)
+        blocks.SetBlock(0, grid)
+        CalculiXTools._add_field_units(None, blocks)
+
+        doc = FreeCAD.newDocument("FieldUnit")
+        pipeline = doc.addObject("Fem::FemPostPipeline", "Pipeline")
+        pipeline.Data = blocks
+        point = doc.addObject("Fem::FemPostDataAtPointFilter", "DataAtPoint")
+        pipeline.addObject(point)
+        point.Center = FreeCAD.Vector(0.1, 0.1, 0.1)
+        point.FieldName = "von Mises Stress"
+        doc.recompute()
+        self.assertEqual(point.Unit, "MPa")
+
+
 class TestMeshTools(unittest.TestCase):
     def test_three_non_colinear_nodes(self):
         from femmesh.meshtools import get_three_non_colinear_nodes

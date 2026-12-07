@@ -1471,6 +1471,12 @@ void TaskPostDataAtPoint::onFieldActivated(int i)
         getObject<Fem::FemPostDataAtPointFilter>()->Unit.setValue("");
     }
 
+    // the unit stored in the result data wins over the table above
+    std::string dataUnit = getObject<Fem::FemPostDataAtPointFilter>()->getFieldUnit(FieldName);
+    if (!dataUnit.empty()) {
+        getObject<Fem::FemPostDataAtPointFilter>()->Unit.setValue(dataUnit.c_str());
+    }
+
     auto pointValue = getObject<Fem::FemPostDataAtPointFilter>()->PointData[0];
     showValue(pointValue, getObject<Fem::FemPostDataAtPointFilter>()->Unit.getValue());
 }

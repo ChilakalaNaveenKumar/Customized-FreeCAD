@@ -212,6 +212,8 @@ public:
         return "FemGui::ViewProviderFemPostDataAtPoint";
     }
     short int mustExecute() const override;
+    /// unit of a field as stored in the result data, empty if the data has none
+    std::string getFieldUnit(const std::string& field) const;
 
 protected:
     App::DocumentObjectExecReturn* execute() override;

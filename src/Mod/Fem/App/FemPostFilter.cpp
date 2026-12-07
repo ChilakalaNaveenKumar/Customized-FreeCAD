@@ -28,6 +28,8 @@
 #include <vtkAlgorithm.h>
 #include <vtkAlgorithmOutput.h>
 #include <vtkUnstructuredGrid.h>
+#include <vtkFieldData.h>
+#include <vtkStringArray.h>
 #include <vtkInformation.h>
 
 #include <App/FeaturePythonPyImp.h>
@@ -635,10 +637,31 @@ short int FemPostDataAtPointFilter::mustExecute() const
     }
 }
 
+std::string FemPostDataAtPointFilter::getFieldUnit(const std::string& field) const
+{
+    // a solver can store the unit of a field as string array "Unit:<field>" in the field data
+    vtkDataSet* source = vtkDataSet::SafeDownCast(m_probe->GetSource());
+    if (!source) {
+        return {};
+    }
+    auto* unit = vtkStringArray::SafeDownCast(
+        source->GetFieldData()->GetAbstractArray(("Unit:" + field).c_str())
+    );
+    if (!unit || unit->GetNumberOfValues() < 1) {
+        return {};
+    }
+    return unit->GetValue(0);
+}
+
 void FemPostDataAtPointFilter::GetPointData()
 {
     if (!dataIsAvailable()) {
         return;
+    }
+
+    std::string dataUnit = getFieldUnit(FieldName.getValue());
+    if (!dataUnit.empty() && dataUnit != Unit.getValue()) {
+        Unit.setValue(dataUnit);
     }
 
     std::vector<double> values;

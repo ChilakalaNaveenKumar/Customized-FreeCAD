@@ -32,6 +32,7 @@ import shutil
 
 from vtkmodules.util import numpy_support as vtk_np
 from vtkmodules.vtkIOXML import vtkXMLMultiBlockDataReader
+from vtkmodules.vtkCommonCore import vtkStringArray
 from vtkmodules.vtkCommonDataModel import vtkMultiBlockDataSet
 import numpy as np
 
@@ -197,6 +198,7 @@ class CalculiXTools(ObjectTools):
                 reader.Update()
                 multi_block = reader.GetOutput()
                 multi_block = self._generate_derived_result(multi_block)
+                self._add_field_units(multi_block)
                 if self.obj.DisplaceMesh:
                     multi_block = self._generate_disp_mesh(multi_block)
                 pipeline.Data = multi_block
@@ -276,6 +278,30 @@ class CalculiXTools(ObjectTools):
             # return original data
             FreeCAD.Console.PrintWarning("Displaced mesh not generated\n")
             return mb
+
+    def _add_field_units(self, mb):
+        # ccx runs in mm, N, s: stresses in MPa and displacements in mm. The units are stored
+        # as field data "Unit:<field>" for the post processing panels.
+        units = {"Displacement": "mm"}
+        for name in (
+            "Stress",
+            "von Mises Stress",
+            "Tresca Stress",
+            "Major Principal Stress",
+            "Intermediate Principal Stress",
+            "Minor Principal Stress",
+            "Maximum Absolute Principal Stress",
+        ):
+            units[name] = "MPa"
+        for i in range(mb.GetNumberOfBlocks()):
+            grid = mb.GetBlock(i)
+            if grid is None:
+                continue
+            for name, unit in units.items():
+                array = vtkStringArray()
+                array.SetName("Unit:" + name)
+                array.InsertNextValue(unit)
+                grid.GetFieldData().AddArray(array)
 
     def _generate_derived_result(self, mb):
         try:
