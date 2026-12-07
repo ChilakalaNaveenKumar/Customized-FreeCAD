@@ -58,6 +58,18 @@ class TestFeedsSpeedsToolController(PathTestWithAssets):
             pass  # already closed by the test itself, or never fully created
         super().tearDown()
 
+    def test_provenance_map_is_hidden_from_the_property_editor(self):
+        """The per-field provenance map is internal data (GH-32286)"""
+        from Path.Tool.Gui.FeedsSpeedsDialog import TC_PROVENANCE, ensure_tc_properties
+
+        tc = self.doc.addObject("App::FeaturePython", "Controller")
+        ensure_tc_properties(tc)
+        self.assertIn("Hidden", tc.getPropertyStatus(TC_PROVENANCE))
+        # a controller that got the property from an earlier version
+        tc.setPropertyStatus(TC_PROVENANCE, "-Hidden")
+        ensure_tc_properties(tc)
+        self.assertIn("Hidden", tc.getPropertyStatus(TC_PROVENANCE))
+
     def test_resolver_applies_to_tc_and_stamps_provenance(self):
         # Seed a preset on the tool.
         preset = make_preset(

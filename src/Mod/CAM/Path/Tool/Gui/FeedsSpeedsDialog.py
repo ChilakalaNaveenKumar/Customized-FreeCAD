@@ -86,6 +86,9 @@ def ensure_tc_properties(tc) -> None:
             ),
         )
         tc.FeedSpeedProvenance = {}
+    # internal bookkeeping, not for the property editor
+    if "Hidden" not in tc.getPropertyStatus(TC_PROVENANCE):
+        tc.setPropertyStatus(TC_PROVENANCE, "Hidden")
 
 
 def _toolbit_from_tc(tc):
