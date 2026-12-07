@@ -530,6 +530,10 @@ void Revolved::setResult(const TopoShape& base, const TopoShape& revolved)
         // store shape before refinement
         this->rawShape = result;
         result = refineShapeIfActive(result);
+        // a cut that leaves nothing (or a failed boolean) must not empty the body silently
+        if (result.countSubShapes(TopAbs_SOLID) == 0) {
+            throw Base::RuntimeError(QT_TRANSLATE_NOOP("Exception", "Resulting shape is not a solid"));
+        }
     }
     if (!isSingleSolidRuleSatisfied(result.getShape())) {
         throw Base::RuntimeError(QT_TRANSLATE_NOOP(

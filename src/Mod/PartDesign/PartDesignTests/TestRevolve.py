@@ -134,3 +134,29 @@ class TestRevolve(unittest.TestCase):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestRevolve")
         # print ("omit closing document for debugging")
+
+    def testGrooveRemovingEverythingIsAnError(self):
+        # GH-26508: the body silently became an empty shape
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        cylinder = body.newObject("PartDesign::AdditiveCylinder", "Cylinder")
+        cylinder.Radius = 10
+        cylinder.Height = 20
+        self.Doc.recompute()
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.AttachmentSupport = [(self.Doc.getObject("XZ_Plane"), "")]
+        sketch.MapMode = "FlatFace"
+        points = [(0, -1), (13, -1), (13, 21), (0, 21)]
+        for start, end in zip(points, points[1:] + points[:1]):
+            sketch.addGeometry(Part.LineSegment(FreeCAD.Vector(*start, 0), FreeCAD.Vector(*end, 0)))
+        self.Doc.recompute()
+        groove = body.newObject("PartDesign::Groove", "Groove")
+        groove.Profile = sketch
+        groove.ReferenceAxis = (sketch, ["V_Axis"])
+        groove.Angle = 360
+        self.Doc.recompute()
+        self.assertFalse(groove.isValid())
+        self.assertIn("not a solid", groove.getStatusString())
+        groove.Angle = 90
+        self.Doc.recompute()
+        self.assertTrue(groove.isValid())
+        self.assertAlmostEqual(groove.Shape.Volume, cylinder.Shape.Volume * 0.75, 3)
