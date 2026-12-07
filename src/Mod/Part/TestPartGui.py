@@ -274,6 +274,14 @@ class ActivePartGuiTestCases(unittest.TestCase):
         # one step back takes the result out again and removes it
         doc.undo()
         self.assertEqual(len([o for o in part.Group if o.TypeId == "Part::Compound"]), 0)
+        # a sketch on a plane of the Part's own origin belongs to the Part too
+        plane = [o for o in part.Origin.OriginFeatures if o.Role == "XY_Plane"][0]
+        doc.openTransaction("Sketch")
+        sketch = doc.addObject("Sketcher::SketchObject", "Sketch")
+        sketch.AttachmentSupport = [(plane, "")]
+        sketch.MapMode = "FlatFace"
+        doc.commitTransaction()
+        self.assertIn(sketch, part.Group)
         # operands outside the active Part: the result stays where they are
         fuse = run("Part_Fuse", outside)
         self.assertEqual(len(fuse), 1)
