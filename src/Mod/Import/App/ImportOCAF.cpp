@@ -354,6 +354,19 @@ void ImportOCAF::createShape(
             for (xp.Init(aShape, TopAbs_SHELL, TopAbs_SOLID); xp.More(); xp.Next(), ctShells++) {
                 createShape(xp.Current(), loc, name, localValue);
             }
+            // edges and vertices outside any face (e.g. STEP curve sets) go into one more object
+            BRep_Builder builder;
+            TopoDS_Compound loose;
+            builder.MakeCompound(loose);
+            for (xp.Init(aShape, TopAbs_EDGE, TopAbs_FACE); xp.More(); xp.Next(), ctEdges++) {
+                builder.Add(loose, xp.Current());
+            }
+            for (xp.Init(aShape, TopAbs_VERTEX, TopAbs_EDGE); xp.More(); xp.Next(), ctVertices++) {
+                builder.Add(loose, xp.Current());
+            }
+            if (ctEdges > 0 || ctVertices > 0) {
+                createShape(loose, loc, name, localValue);
+            }
         }
 
         if (!localValue.empty() && !mergeShape) {

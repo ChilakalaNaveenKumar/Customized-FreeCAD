@@ -235,6 +235,32 @@ class StepWithoutProductTest(unittest.TestCase):
             App.closeDocument(doc.Name)
         shutil.rmtree(self.dir, ignore_errors=True)
 
+    def testLooseEdgesSurviveImportWithoutMerge(self):
+        """Without compound merge, edges beside a solid were dropped (#17807)"""
+        import Part
+
+        doc = App.newDocument()
+        self.docs.append(doc)
+        composite = doc.addObject("Part::Feature", "Composite")
+        composite.Shape = Part.makeCompound(
+            [
+                Part.makeBox(10, 10, 10),
+                Part.makeCircle(5, App.Vector(20, 0, 0)),
+                Part.makeLine(App.Vector(0, 20, 0), App.Vector(10, 20, 0)),
+            ]
+        )
+        path = os.path.join(self.dir, "composite.step")
+        Import.export([composite], path)
+        target = App.newDocument()
+        self.docs.append(target)
+        Import.insert(path, target.Name, merge=False)
+        edges = sum(
+            len(o.Shape.Edges)
+            for o in target.Objects
+            if o.isDerivedFrom("Part::Feature") and not o.Shape.isNull()
+        )
+        self.assertEqual(edges, 14)
+
     def testShapeWithoutProductIsImported(self):
         """A STEP file whose shape has no PRODUCT imported as nothing, silently (#15685)"""
         doc = App.newDocument()
