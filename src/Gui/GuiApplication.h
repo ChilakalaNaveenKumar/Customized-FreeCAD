@@ -27,6 +27,7 @@
 #include <Base/Interpreter.h>  // For Base::SystemExitException
 #include <Base/Parameter.h>
 #include <QList>
+#include <QStringList>
 #include <memory>
 
 class QSessionManager;
@@ -34,6 +35,10 @@ class QWidget;
 
 namespace Gui
 {
+/** Restart FreeCAD with the current arguments plus \a extraArgs: closes the main window
+ * (returns false if that is refused), starts the new process and quits this one. */
+GuiExport bool restartApplication(const QStringList& extraArgs);
+
 /** Override QCoreApplication::notify() to fetch exceptions in Qt widgets
  * properly that are not handled in the event handler or slot.
  */
@@ -71,6 +76,8 @@ public:
 
     bool isRunning() const;
     bool sendMessage(const QString& message, int timeout = 5000);
+    /// Stop listening, so that a new instance started now becomes the primary one
+    void stopServer();
 
 private Q_SLOTS:
     void receiveConnection();

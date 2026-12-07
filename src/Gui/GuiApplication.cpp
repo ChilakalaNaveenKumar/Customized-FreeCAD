@@ -45,6 +45,7 @@
 
 #include <QLocalServer>
 #include <QLocalSocket>
+#include <QProcess>
 
 
 #include <App/Application.h>
@@ -58,6 +59,33 @@
 
 
 using namespace Gui;
+
+bool Gui::restartApplication(const QStringList& extraArgs)
+{
+    QStringList args = QApplication::arguments();
+    args.removeFirst();
+    for (const auto& arg : extraArgs) {
+        if (!args.contains(arg)) {
+            args.append(arg);
+        }
+    }
+
+    // At start-up the main window is not shown yet and has nothing to close
+    auto mw = getMainWindow();
+    if (mw && mw->isVisible() && !mw->close()) {
+        return false;
+    }
+
+    if (auto single = qobject_cast<GUISingleApplication*>(qApp)) {
+        single->stopServer();
+    }
+    if (!QProcess::startDetached(QApplication::applicationFilePath(), args)) {
+        Base::Console().error("Failed to start a new FreeCAD process\n");
+    }
+    // queued, so that it also works before the event loop runs
+    QTimer::singleShot(0, qApp, &QCoreApplication::quit);
+    return true;
+}
 
 GUIApplication::GUIApplication(int& argc, char** argv)
     : GUIApplicationNativeEventAware(argc, argv)
@@ -283,6 +311,13 @@ GUISingleApplication::GUISingleApplication(int& argc, char** argv)
 }
 
 GUISingleApplication::~GUISingleApplication() = default;
+
+void GUISingleApplication::stopServer()
+{
+    if (d_ptr->server) {
+        d_ptr->server->close();
+    }
+}
 
 bool GUISingleApplication::isRunning() const
 {

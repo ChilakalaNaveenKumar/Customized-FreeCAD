@@ -42,6 +42,7 @@
 #include "BitmapFactory.h"
 #include "Command.h"
 #include "Dialogs/DlgAbout.h"
+#include "GuiApplication.h"
 #include "Dialogs/DlgCustomizeImp.h"
 #include "Dialogs/DlgParameterImp.h"
 #include "Dialogs/DlgPreferencesImp.h"
@@ -408,17 +409,7 @@ void StdCmdRestartInSafeMode::activated(int iMsg)
     if (restartBox.exec() == QMessageBox::Yes) {
         // restart FreeCAD after a delay to give time to this dialog to close
         const int ms = 1000;
-        QTimer::singleShot(ms, []() {
-            QStringList args = QApplication::arguments();
-            args.pop_front();
-            auto const safeModeArgument = QStringLiteral("--safe-mode");
-            if (!args.contains(safeModeArgument)) {
-                args.append(safeModeArgument);
-            }
-            if (getMainWindow()->close()) {
-                QProcess::startDetached(QApplication::applicationFilePath(), args);
-            }
-        });
+        QTimer::singleShot(ms, []() { restartApplication({QStringLiteral("--safe-mode")}); });
     }
 }
 

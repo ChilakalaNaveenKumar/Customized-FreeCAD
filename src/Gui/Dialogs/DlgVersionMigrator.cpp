@@ -46,6 +46,7 @@
 #include "ui_DlgVersionMigrator.h"
 
 #include "../MainWindow.h"
+#include "../GuiApplication.h"
 #include <App/Application.h>
 #include <App/ApplicationDirectories.h>
 
@@ -571,19 +572,7 @@ void DlgVersionMigrator::restart(const QString& message)
     QTimer::singleShot(delayRestartMillis, closeNotice);
     restarting->exec();
 
-    connect(qApp, &QCoreApplication::aboutToQuit, [=] {
-        if (getMainWindow()->close()) {
-            auto args = QApplication::arguments();
-            args.removeFirst();
-            QProcess::startDetached(
-                QApplication::applicationFilePath(),
-                args,
-                QApplication::applicationDirPath()
-            );
-        }
-    });
-    QCoreApplication::exit(0);
-    _Exit(0);  // No really. Die.
+    restartApplication({});
 }
 
 

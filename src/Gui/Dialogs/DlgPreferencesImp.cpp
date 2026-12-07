@@ -72,6 +72,7 @@
 #include "ui_DlgPreferences.h"
 #include "BitmapFactory.h"
 #include "FuzzyMatcher.h"
+#include "GuiApplication.h"
 #include "MainWindow.h"
 #include "Tools.h"
 #include "WidgetFactory.h"
@@ -1020,13 +1021,7 @@ void DlgPreferencesImp::restartIfRequired()
         if (exec == QMessageBox::Ok) {
             // restart FreeCAD after a delay to give time to this dialog to close
             const int ms = 1000;
-            QTimer::singleShot(ms, []() {
-                QStringList args = QApplication::arguments();
-                args.pop_front();
-                if (getMainWindow()->close()) {
-                    QProcess::startDetached(QApplication::applicationFilePath(), args);
-                }
-            });
+            QTimer::singleShot(ms, []() { restartApplication({}); });
         }
     }
 }
