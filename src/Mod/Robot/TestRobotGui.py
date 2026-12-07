@@ -28,6 +28,7 @@ class TestRobotGui(unittest.TestCase):
         dialogs.SetBool("DontUseNativeDialog", True)
 
     def tearDown(self):
+        FreeCADGui.Control.closeDialog()
         FreeCADGui.Selection.clearSelection()
         FreeCAD.closeDocument(self.doc.Name)
 
