@@ -484,10 +484,7 @@ void MillSimulation::SetBoxStock(float x, float y, float z, float l, float w, fl
     simDisplay.ScaleViewToStock(&mStockObject);
 }
 
-void MillSimulation::SetArbitraryStock(
-    const std::vector<Vertex>& verts,
-    const std::vector<GLushort>& indices
-)
+void MillSimulation::SetArbitraryStock(const std::vector<Vertex>& verts, const std::vector<GLuint>& indices)
 {
     mStockObject.GenerateSolid(verts, indices);
     simDisplay.ScaleViewToStock(&mStockObject);
@@ -508,7 +505,7 @@ bool MillSimulation::IsStockVisible() const
     return mViewItems & VIEWITEM_SIMULATION;
 }
 
-void MillSimulation::SetBaseObject(const std::vector<Vertex>& verts, const std::vector<GLushort>& indices)
+void MillSimulation::SetBaseObject(const std::vector<Vertex>& verts, const std::vector<GLuint>& indices)
 {
     mBaseShape.GenerateSolid(verts, indices);
 }

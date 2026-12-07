@@ -85,7 +85,7 @@ public:
     void Render() const;
     void Render(const mat4x4& modelMat, const mat4x4& normallMat) const;
     void FreeResources();
-    void SetModelData(const std::vector<Vertex>& vbuffer, const std::vector<GLushort>& ibuffer);
+    void SetModelData(const std::vector<Vertex>& vbuffer, const std::vector<GLuint>& ibuffer);
     void RotateProfile(
         const float* profPoints,
         int nPoints,
@@ -120,7 +120,7 @@ public:
     static int lastNumSlices;
 
 protected:
-    void GenerateModel(const float* vbuffer, const GLushort* ibuffer, int numVerts, int numIndices);
+    void GenerateModel(const float* vbuffer, const GLuint* ibuffer, int numVerts, int numIndices);
     void SetupVertexAttribs() const;
     void CalculateExtrudeBufferSizes(
         int nProfilePoints,

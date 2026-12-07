@@ -76,7 +76,7 @@ void Shape::RotateProfile(
     numIndices = (nPoints - 1) * nSlices * 6;
 
     std::vector<Vertex> vbuffer(numVerts);
-    std::vector<GLushort> ibuffer(numIndices);
+    std::vector<GLuint> ibuffer(numIndices);
     int nsinvals = nSlices;
     if (isHalfTurn) {
         nsinvals *= 2;
@@ -187,7 +187,7 @@ void Shape::ExtrudeProfileRadial(
     int vc2start = vc2idx;
 
     std::vector<Vertex> vbuffer(numVerts);
-    std::vector<GLushort> ibuffer(numIndices);
+    std::vector<GLuint> ibuffer(numIndices);
 
     bool is_clockwise = angleRad > 0;
     angleRad = (float)fabs(angleRad);
@@ -235,7 +235,7 @@ void Shape::ExtrudeProfileRadial(
         vbuffer[vidx++] = {x2, y2, z2, nx, ny, nz};
 
         // face have 2 triangles { 0, 2, 3, 0, 3, 1 };
-        GLushort vistart = i * 4;
+        GLuint vistart = i * 4;
         if (is_clockwise) {
             SET_TRIPLE(ibuffer, iidx, vistart, vistart + 2, vistart + 3);
             SET_TRIPLE(ibuffer, iidx, vistart, vistart + 3, vistart + 1);
@@ -286,7 +286,7 @@ void Shape::ExtrudeProfileLinear(
     int vc2start = vc2idx;
 
     std::vector<Vertex> vbuffer(numVerts);
-    std::vector<GLushort> ibuffer(numIndices);
+    std::vector<GLuint> ibuffer(numIndices);
 
     for (int i = 0; i < nPoints; i++) {
         // hollow pipe verts
@@ -310,7 +310,7 @@ void Shape::ExtrudeProfileLinear(
         vbuffer[vidx++] = {toX, y2, z2 + toZ, 0, ny, nz};
 
         // face have 2 triangles { 0, 2, 3, 0, 3, 1 };
-        GLushort vistart = i * 4;
+        GLuint vistart = i * 4;
         SET_TRIPLE(ibuffer, iidx, vistart, vistart + 2, vistart + 3);
         SET_TRIPLE(ibuffer, iidx, vistart, vistart + 3, vistart + 1);
 
@@ -331,7 +331,7 @@ void Shape::ExtrudeProfileLinear(
     SetModelData(vbuffer, ibuffer);
 }
 
-void Shape::GenerateModel(const float* vbuffer, const GLushort* ibuffer, int numVerts, int nIndices)
+void Shape::GenerateModel(const float* vbuffer, const GLuint* ibuffer, int numVerts, int nIndices)
 {
     // GLuint vbo, ibo, vao;
 
@@ -343,7 +343,7 @@ void Shape::GenerateModel(const float* vbuffer, const GLushort* ibuffer, int num
     // index buffer
     glGenBuffers(1, &ibo);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, nIndices * sizeof(GLushort), ibuffer, GL_STATIC_DRAW);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, nIndices * sizeof(GLuint), ibuffer, GL_STATIC_DRAW);
 
     numIndices = nIndices;
 }
@@ -358,7 +358,7 @@ void Shape::SetupVertexAttribs() const
     glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex, nx));
 }
 
-void Shape::SetModelData(const std::vector<Vertex>& vbuffer, const std::vector<GLushort>& ibuffer)
+void Shape::SetModelData(const std::vector<Vertex>& vbuffer, const std::vector<GLuint>& ibuffer)
 {
     GenerateModel((const float*)vbuffer.data(), ibuffer.data(), (int)vbuffer.size(), (int)ibuffer.size());
 }
@@ -367,7 +367,7 @@ void Shape::Render() const
 {
     SetupVertexAttribs();
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
-    glDrawElements(GL_TRIANGLES, numIndices, GL_UNSIGNED_SHORT, nullptr);
+    glDrawElements(GL_TRIANGLES, numIndices, GL_UNSIGNED_INT, nullptr);
 }
 
 void Shape::Render(

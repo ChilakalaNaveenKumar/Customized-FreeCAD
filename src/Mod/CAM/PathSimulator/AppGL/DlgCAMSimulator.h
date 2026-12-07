@@ -68,7 +68,7 @@ public:
 
 public:
     std::vector<Vertex> verts;
-    std::vector<GLushort> indices;
+    std::vector<GLuint> indices;
     bool needsUpdate = false;
 };
 
