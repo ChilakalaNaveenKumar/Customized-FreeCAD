@@ -32,6 +32,8 @@
 #endif
 #include <cstring>
 #include <functional>
+#include <optional>
+#include <string>
 
 #include "Console.h"
 #include "PyObjectBase.h"
@@ -380,26 +382,20 @@ PyObject* FC_PYCONSOLE_MSG(std::function<void(const char*, const char*)> func, P
     PyObject* output {};
     PyObject* notifier {};
 
-    auto notifierStr = "";
+    std::string notifierStr;
 
-    auto retrieveString = [](PyObject* pystr) {
-        PyObject* unicode = nullptr;
-
-        const char* outstr = nullptr;
-
-        if (PyUnicode_Check(pystr)) {
-            outstr = PyUnicode_AsUTF8(pystr);
+    // copies the text: the str() of a non-str argument is freed before the message is sent
+    auto retrieveString = [](PyObject* pystr) -> std::optional<std::string> {
+        PyObject* text = PyObject_Str(pystr);
+        if (!text) {
+            return std::nullopt;
         }
-        else {
-            unicode = PyObject_Str(pystr);
-            if (unicode) {
-                outstr = PyUnicode_AsUTF8(unicode);
-            }
+        std::optional<std::string> result;
+        if (const char* outstr = PyUnicode_AsUTF8(text)) {
+            result = outstr;
         }
-
-        Py_XDECREF(unicode);
-
-        return outstr;
+        Py_DECREF(text);
+        return result;
     };
 
 
@@ -412,7 +408,7 @@ PyObject* FC_PYCONSOLE_MSG(std::function<void(const char*, const char*)> func, P
     else {  // retrieve notifier
         PY_TRY
         {
-            notifierStr = retrieveString(notifier);
+            notifierStr = retrieveString(notifier).value_or(std::string());
         }
         PY_CATCH
     }
@@ -420,8 +416,8 @@ PyObject* FC_PYCONSOLE_MSG(std::function<void(const char*, const char*)> func, P
     PY_TRY
     {
 
-        if (const char* string = retrieveString(output)) {
-            func(notifierStr, string); /*process message*/
+        if (auto string = retrieveString(output)) {
+            func(notifierStr.c_str(), string->c_str()); /*process message*/
         }
     }
     PY_CATCH
