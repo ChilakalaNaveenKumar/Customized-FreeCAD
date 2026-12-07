@@ -563,7 +563,9 @@ void PyRegisterEnum(PyObject* module, const char* name, const std::map<const cha
 
     // Populate dictionary
     for (const auto& [key, value] : entries) {
-        PyDict_SetItemString(pyConstantsDict, key, PyLong_FromLong(static_cast<int>(value)));
+        PyObject* pyValue = PyLong_FromLong(static_cast<int>(value));
+        PyDict_SetItemString(pyConstantsDict, key, pyValue);
+        Py_XDECREF(pyValue);  // the dict keeps its own reference
     }
 
     PyObject* pyEnumClass = PyObject_CallMethod(pyEnumModule, "IntEnum", "sO", name, pyConstantsDict);
