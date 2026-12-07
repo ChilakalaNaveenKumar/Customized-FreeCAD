@@ -132,3 +132,35 @@ class TestPathFixRegression(PathTestUtils.PathTestBase):
                 Deburr.ObjectDeburr.opExecute(op, obj)
         self.assertEqual(len(offsets), 2)
         self.assertAlmostEqual(offsets[0], offsets[1])
+
+    def test_from_shapes_rebases_a_reversed_edge_whose_vertex_is_off_its_curve(self):  # GH-33344
+        V = FreeCAD.Vector
+        a, b, c, d = V(-17, -12, 0), V(17, -12, 0), V(17, 12, 0), V(-17, 12, 0)
+        # the right edge runs c->b' and is reversed in the wire; b' is 2e-4 off the shared vertex
+        edges = [Part.makeLine(a, b), Part.makeLine(c, b + V(2e-4, 0, 0))]
+        edges += [Part.makeLine(c, d), Part.makeLine(d, a)]
+        for e in edges:
+            e.fixTolerance(1e-3)
+        wire = Part.Wire(edges)
+        self.assertEqual(wire.OrderedEdges[1].Orientation, "Reversed")
+        corners = {(-17.0, -12.0), (17.0, -12.0), (17.0, 12.0), (-17.0, 12.0)}
+        for orientation, second in ((1, (17.0, -12.0)), (2, (17.0, 12.0))):
+            with self.subTest(orientation=orientation):
+                path, _ = Path.fromShapes(
+                    shapes=[wire],
+                    start=V(20, 5, 0),
+                    orientation=orientation,
+                    resume_height=20,
+                    retraction=25,
+                    return_end=True,
+                    preamble=False,
+                )
+                points = [
+                    (round(c.Parameters["X"], 2), round(c.Parameters["Y"], 2))
+                    for c in path.Commands
+                    if c.Name == "G1" and "X" in c.Parameters and "Y" in c.Parameters
+                ]
+                self.assertEqual(points[0], (17.0, 5.0))
+                self.assertEqual(points[1], second)
+                self.assertTrue(corners <= set(points))
+                self.assertEqual(points[0], points[-1])
