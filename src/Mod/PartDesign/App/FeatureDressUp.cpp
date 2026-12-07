@@ -28,9 +28,11 @@
 #include <utility>
 
 #include <Bnd_Box.hxx>
+#include <BRepAdaptor_Surface.hxx>
 #include <BRepBndLib.hxx>
 #include <BRepGProp.hxx>
 #include <BRep_Builder.hxx>
+#include <Geom2d_Curve.hxx>
 #include <GProp_GProps.hxx>
 #include <BRep_Tool.hxx>
 #include <ChFi3d.hxx>
@@ -329,6 +331,34 @@ bool DressUp::leavesBase(const TopoShape& base, const TopoShape& result)
     return exceeds(exactResult, exactBase);
 }
 
+namespace
+{
+// True when the two faces touch along the edge (a cusp or a smooth joint): neither convex nor concave
+bool facesTouchAlongEdge(const TopoDS_Edge& edge, const TopoDS_Face& first, const TopoDS_Face& second)
+{
+    gp_Vec normals[2];
+    const TopoDS_Face faces[2] = {first, second};
+    for (int i = 0; i < 2; ++i) {
+        double start = 0.0;
+        double end = 0.0;
+        Handle(Geom2d_Curve) curve = BRep_Tool::CurveOnSurface(edge, faces[i], start, end);
+        if (curve.IsNull()) {
+            return true;
+        }
+        const gp_Pnt2d uv = curve->Value((start + end) / 2);
+        gp_Pnt point;
+        gp_Vec du;
+        gp_Vec dv;
+        BRepAdaptor_Surface(faces[i]).D1(uv.X(), uv.Y(), point, du, dv);
+        normals[i] = du.Crossed(dv);
+        if (normals[i].Magnitude() < gp::Resolution()) {
+            return true;
+        }
+    }
+    return normals[0].IsParallel(normals[1], 1e-3);
+}
+}  // namespace
+
 bool DressUp::changesVolumeTheWrongWay(
     const TopoShape& base,
     const TopoShape& result,
@@ -348,6 +378,13 @@ bool DressUp::changesVolumeTheWrongWay(
         }
         const TopTools_ListOfShape& faces = edgeFaces.FindFromKey(edge.getShape());
         if (faces.Extent() != 2) {
+            return false;
+        }
+        if (facesTouchAlongEdge(
+                TopoDS::Edge(edge.getShape()),
+                TopoDS::Face(faces.First()),
+                TopoDS::Face(faces.Last())
+            )) {
             return false;
         }
         const auto type = ChFi3d::DefineConnectType(

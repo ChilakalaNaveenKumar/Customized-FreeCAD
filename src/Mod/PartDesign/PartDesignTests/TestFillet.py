@@ -440,6 +440,53 @@ class TestFillet(unittest.TestCase):
                     body.removeObject(blend)
                     self.Doc.removeObject(blend.Name)
 
+    def testFilletInValleysBetweenTouchingArcs(self):
+        """GH-33747: the valleys of a scalloped edge (semicircles that touch) are cusps; the fillet
+        there adds material and must not be refused as a blend that changed the volume wrongly"""
+        from math import acos, sqrt
+
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.AttachmentSupport = (self.Doc.getObject("XY_Plane"), [""])
+        sketch.MapMode = "FlatFace"
+        corners = [(0, 10), (0, 0), (40, 0), (40, 10)]
+        for start, end in zip(corners, corners[1:]):
+            sketch.addGeometry(Part.LineSegment(FreeCAD.Vector(*start), FreeCAD.Vector(*end)))
+        for i in range(4):
+            circle = Part.Circle(FreeCAD.Vector(5 + 10 * i, 10, 0), FreeCAD.Vector(0, 0, 1), 5)
+            sketch.addGeometry(Part.ArcOfCircle(circle, 0, pi))
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = sketch
+        pad.Length = 5
+        mirrored = body.newObject("PartDesign::Mirrored", "Mirrored")
+        mirrored.Originals = [pad]
+        mirrored.MirrorPlane = (self.Doc.getObject("XY_Plane"), [""])
+        self.Doc.recompute()
+        for tip, height in ((pad, 5), (mirrored, 10)):
+            valleys = [
+                "Edge%d" % index
+                for index, edge in enumerate(tip.Shape.Edges, 1)
+                if edge.Curve.TypeId == "Part::GeomLine"
+                and all(abs(v.Y - 10) < 1e-6 and 1 < v.X < 39 for v in edge.Vertexes)
+            ]
+            self.assertEqual(len(valleys), 3)
+            for radius in (0.5, 1.0):
+                with self.subTest(tip=tip.Name, radius=radius):
+                    fillet = body.newObject("PartDesign::Fillet", "Fillet")
+                    fillet.Base = (tip, valleys)
+                    fillet.Radius = radius
+                    self.Doc.recompute()
+                    self.assertTrue(fillet.isValid(), fillet.getStatusString())
+                    self.assertTrue(fillet.Shape.isValid())
+                    # area between two touching circles (R = 5) under the circle that rounds them
+                    rise = sqrt((5 + radius) ** 2 - 25)
+                    angle = acos(5 / (5 + radius))
+                    area = 5 * rise - 25 * angle - radius * radius * (pi - 2 * angle) / 2
+                    added = fillet.Shape.Volume - tip.Shape.Volume
+                    self.assertAlmostEqual(added, 3 * height * area, delta=0.01 * added)
+                    body.removeObject(fillet)
+                    self.Doc.removeObject(fillet.Name)
+
     def testBlendOfPacmanMouthAddsMaterial(self):
         """GH-27112: the bottom of a pacman's mouth is a concave edge from pole to pole of the
         sphere; OCC 'filleted' it into a valid solid that lost a tenth of the volume"""
