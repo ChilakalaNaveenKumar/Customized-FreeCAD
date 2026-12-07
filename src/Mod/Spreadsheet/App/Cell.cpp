@@ -1193,6 +1193,9 @@ std::string Cell::getFormattedQuantity()
     App::CellAddress thisCell = getAddress();
     Property* prop = owner->sheet()->getPropertyByName(thisCell.toString().c_str());
 
+    if (!prop) {
+        return {};
+    }
     if (prop->isDerivedFrom<App::PropertyString>()) {
         const App::PropertyString* stringProp = static_cast<const App::PropertyString*>(prop);
         qFormatted = QString::fromUtf8(stringProp->getValue());
