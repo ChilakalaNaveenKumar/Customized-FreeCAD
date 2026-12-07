@@ -854,6 +854,11 @@ SbVec3f InteractiveScale::getCoordsOnImagePlane(const SbVec3f& point) const
 TaskImageDialog::TaskImageDialog(Image::ImagePlane* obj)
     : widget {new TaskImage(obj)}
 {
+    // replacing the Transform task would leave its dragger acting on a deleted dialog (GH-33704)
+    if (auto doc = Gui::Application::Instance->getDocument(obj->getDocument());
+        doc && doc->getInEdit()) {
+        doc->resetEdit();
+    }
     addTaskBox(Gui::BitmapFactory().pixmap("image-plane"), widget);
 
     associateToObject3dView(obj);

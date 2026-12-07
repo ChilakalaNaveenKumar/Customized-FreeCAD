@@ -132,6 +132,40 @@ def t_29122():
     )
 
 
+def t_33704():
+    # opening the image plane settings while the plane is in Transform edit ends that edit (GH-33704)
+    img = QtGui.QImage(64, 32, QtGui.QImage.Format_RGB32)
+    img.fill(QtGui.QColor("orange"))
+    path = os.path.join(tempfile.mkdtemp(), "plane.png")
+    img.save(path)
+    doc = App.newDocument("T33704")
+    plane = doc.addObject("Image::ImagePlane", "Plane")
+    plane.ImageFile = path
+    doc.recompute()
+    pump(500)
+    gdoc = Gui.getDocument(doc.Name)
+    gdoc.setEdit(plane, 1)  # Transform
+    pump(500)
+    before = gdoc.getInEdit() is not None
+    plane.ViewObject.doubleClicked()
+    pump(500)
+    after = gdoc.getInEdit()
+    dlg = Gui.Control.activeDialog()
+    Gui.Control.closeDialog()
+    pump(300)
+    gdoc.resetEdit()
+    App.closeDocument(doc.Name)
+    log(
+        "GH-33704 in Transform before:",
+        before,
+        "still in edit after opening settings:",
+        after is not None,
+        "dialog open:",
+        dlg,
+        "PASS" if before and after is None and dlg else "FAIL",
+    )
+
+
 def property_editors():
     return [
         w
