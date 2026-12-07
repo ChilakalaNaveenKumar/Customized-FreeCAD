@@ -422,6 +422,43 @@ class TechDrawGuiFixesTest(unittest.TestCase):
         self.assertIsNotNone(self.view.getCosmeticVertex(tag1))
         self.assertIn("Delete cosmetic elements", self.doc.UndoNames)
 
+    def clickTemplateField(self, item, button):
+        opened = []
+
+        def close():
+            w = QtWidgets.QApplication.activeModalWidget()
+            if w:
+                opened.append(w.metaObject().className())
+                w.reject()
+
+        timer = QtCore.QTimer()
+        timer.timeout.connect(close)
+        timer.start(100)
+        try:
+            rect = item.childItems()[0]
+            pos = rect.mapToParent(rect.boundingRect().center())
+            for kind in (QtCore.QEvent.GraphicsSceneMousePress, QtCore.QEvent.GraphicsSceneMouseRelease):
+                event = QtWidgets.QGraphicsSceneMouseEvent(kind)
+                event.setButton(button)
+                event.setButtons(button if kind == QtCore.QEvent.GraphicsSceneMousePress else QtCore.Qt.NoButton)
+                event.setPos(pos)
+                event.setScenePos(item.mapToScene(pos))
+                item.scene().sendEvent(item, event)
+            wait(300)
+        finally:
+            timer.stop()
+        return opened
+
+    def testTemplateFieldOpensOnLeftClickOnly(self):
+        """GH-28631: releasing the middle button (end of a pan) over a template field opens nothing"""
+        import TechDrawGui
+
+        scene = TechDrawGui.getSceneForPage(self.page)
+        fields = [i for i in scene.items() if i.toolTip() == "Updates the text"]
+        self.assertTrue(fields)
+        self.assertEqual(self.clickTemplateField(fields[0], QtCore.Qt.MiddleButton), [])
+        self.assertTrue(self.clickTemplateField(fields[0], QtCore.Qt.LeftButton))
+
 
 if __name__ == "__main__":
     unittest.main()
