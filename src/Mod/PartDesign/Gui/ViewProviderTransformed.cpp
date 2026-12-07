@@ -29,6 +29,7 @@
 #include <BRepMesh_IncrementalMesh.hxx>
 #include <TopExp_Explorer.hxx>
 #include <TopoDS.hxx>
+#include <QCoreApplication>
 #include <QMenu>
 
 
@@ -162,21 +163,37 @@ void ViewProviderTransformed::handleTransformedResult(PartDesign::Transformed* p
         rejected++;
     }
 
+    diagMessage.clear();
     if (rejected > 0) {
+        // the dropped solids are kept only with Allow Compound, so name it
         if (rejected == 1) {
             Base::Console().translatedUserWarning(
                 "ViewProviderTransformed",
-                "One transformed shape does not intersect the support"
+                "One transformed shape does not intersect the support and was dropped; enable "
+                "'Allow Compound' on the Body to keep it"
+            );
+            diagMessage = QCoreApplication::translate(
+                "ViewProviderTransformed",
+                "One transformed shape does not intersect the support and was "
+                "dropped; enable 'Allow Compound' on the Body to keep it"
             );
         }
         else {
             Base::Console().translatedUserWarning(
                 "ViewProviderTransformed",
-                "{} transformed shapes do not intersect the support",
+                "{} transformed shapes do not intersect the support and were dropped; enable "
+                "'Allow Compound' on the Body to keep them",
                 rejected
             );
+            diagMessage = QCoreApplication::translate(
+                              "ViewProviderTransformed",
+                              "%1 transformed shapes do not intersect the support and were "
+                              "dropped; enable 'Allow Compound' on the Body to keep them"
+            )
+                              .arg(rejected);
         }
     }
+    signalDiagnosis(diagMessage);
 
     auto error = pcTransformed->getDocument()->getErrorDescription(pcTransformed);
     if (error) {

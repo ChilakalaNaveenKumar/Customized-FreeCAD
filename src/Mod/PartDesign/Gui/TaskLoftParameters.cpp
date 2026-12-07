@@ -196,6 +196,12 @@ void TaskLoftParameters::onSelectionChanged(const Gui::SelectionChanges& msg)
                 }
             }
 
+            // list modes stay active for further picks until the button or Esc ends them
+            if (selectionMode == refAdd || selectionMode == refRemove) {
+                recomputeFeature();
+                updateUI();
+                return;
+            }
             clearButtons();
             recomputeFeature();
         }

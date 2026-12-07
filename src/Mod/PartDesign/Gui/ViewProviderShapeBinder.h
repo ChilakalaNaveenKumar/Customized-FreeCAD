@@ -24,6 +24,7 @@
 
 #pragma once
 
+#include <Gui/DocumentObserver.h>
 #include <Gui/ViewProviderFeaturePython.h>
 #include <Mod/Part/Gui/ViewProvider.h>
 #include <Mod/PartDesign/PartDesignGlobal.h>
@@ -51,6 +52,8 @@ protected:
 private:
     std::vector<Base::Color> originalLineColors;
     std::vector<App::Material> originalFaceAppearance;
+    // the view provider that was highlighted, restored even after Support changed
+    Gui::ViewProviderWeakPtrT highlightedSource {nullptr};
 };
 
 class PartDesignGuiExport ViewProviderSubShapeBinder: public PartGui::ViewProviderPart

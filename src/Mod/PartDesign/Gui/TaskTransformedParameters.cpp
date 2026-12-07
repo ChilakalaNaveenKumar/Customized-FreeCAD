@@ -726,7 +726,10 @@ void TaskTransformedParameters::addReferenceSelectionGate(AllowSelectionFlags al
 
 TaskDlgTransformedParameters::TaskDlgTransformedParameters(ViewProviderTransformed* viewProvider)
     : TaskDlgFeatureParameters(viewProvider)
-{}
+{
+    // shows the diagnosis of the last recompute, e.g. dropped non-intersecting shapes
+    Content.push_back(new TaskTransformedMessages(viewProvider));
+}
 
 //==== calls from the TaskView ===============================================================
 

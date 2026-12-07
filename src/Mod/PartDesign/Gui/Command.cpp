@@ -40,6 +40,7 @@
 #include <App/Part.h>
 #include <Base/Tools.h>
 #include <Gui/Application.h>
+#include <Gui/MDIView.h>
 #include <Gui/Command.h>
 #include <Gui/CommandT.h>
 #include <Gui/Control.h>
@@ -446,6 +447,20 @@ void CmdPartDesignSubShapeBinder::activated(int iMsg)
         &parent,
         &parentSub
     );
+    // without an active Body the binder goes into the active Part, so a Part boolean that
+    // uses it does not create a cycle through the Part
+    App::Part* activePart = nullptr;
+    if (!pcActiveBody) {
+        if (auto* view = Gui::Application::Instance->activeView()) {
+            activePart = view->getActiveObject<App::Part*>(PARTKEY, &parent, &parentSub);
+            if (!activePart) {
+                parent = nullptr;
+                parentSub.clear();
+            }
+        }
+    }
+    App::DocumentObject* container = pcActiveBody ? static_cast<App::DocumentObject*>(pcActiveBody)
+                                                  : activePart;
     FeatName = getUniqueObjectName("Binder", pcActiveBody);
     if (parent) {
         decltype(values) links;
@@ -460,7 +475,7 @@ void CmdPartDesignSubShapeBinder::activated(int iMsg)
                 auto link = obj;
                 auto linkSub = parentSub;
                 parent->resolveRelativeLink(linkSub, link, sub);
-                if (link && link != pcActiveBody) {
+                if (link && link != container) {
                     links[link].push_back(sub);
                 }
             }
@@ -486,6 +501,9 @@ void CmdPartDesignSubShapeBinder::activated(int iMsg)
             binder = dynamic_cast<PartDesign::SubShapeBinder*>(
                 App::GetApplication().getActiveDocument()->getObject(FeatName.c_str())
             );
+            if (binder && activePart) {
+                FCMD_OBJ_CMD(activePart, "addObject(" << getObjectCmd(binder) << ")");
+            }
         }
         if (!binder) {
             return;
@@ -590,6 +608,11 @@ void CmdPartDesignClone::activated(int iMsg)
         copyVisual(cloneObj, "PointColor", obj);
         copyVisual(cloneObj, "Transparency", obj);
         copyVisual(cloneObj, "DisplayMode", obj);
+        // the new Body carries the colours too, so a clone of it keeps them
+        copyVisual(bodyObj, "ShapeAppearance", obj);
+        copyVisual(bodyObj, "LineColor", obj);
+        copyVisual(bodyObj, "PointColor", obj);
+        copyVisual(bodyObj, "Transparency", obj);
         commitCommand();
     }
 }
@@ -966,7 +989,20 @@ void prepareProfileBased(
             // `ProfileBased::getProfileShape()` and other methods will return
             // just the sub-shapes if they are set. So when whole sketches are
             // desired, do not set sub-values.
-            if (feature->isDerivedFrom<Part::Part2DObject>() && subName.compare(0, 6, "Vertex") != 0) {
+            // several faces of one object: the first is the profile, each other one a section
+            const bool facesOfOneSolid = !feature->isDerivedFrom<Part::Part2DObject>()
+                && subs.size() > 1 && std::ranges::all_of(subs, [](const std::string& sub) {
+                       return sub.compare(0, 4, "Face") == 0;
+                   });
+            if (facesOfOneSolid) {
+                FCMD_OBJ_CMD(Feat, "Profile = (" << objCmd << ", ['" << subs.front() << "'])");
+                for (auto it = std::next(subs.begin()); it != subs.end(); ++it) {
+                    FCMD_OBJ_CMD(Feat, "Sections += [(" << objCmd << ", ['" << *it << "'])]");
+                }
+            }
+            else if (
+                feature->isDerivedFrom<Part::Part2DObject>() && subName.compare(0, 6, "Vertex") != 0
+            ) {
                 runProfileCmd();
             }
             else {

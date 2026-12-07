@@ -42,6 +42,15 @@ ViewProviderLoft::ViewProviderLoft() = default;
 
 ViewProviderLoft::~ViewProviderLoft() = default;
 
+void ViewProviderLoft::unsetEdit(int ModNum)
+{
+    // the task panel shows a hidden loft temporarily; hide it again when editing ends
+    if (ModNum == ViewProvider::Default && !Visibility.getValue()) {
+        makeTemporaryVisible(false);
+    }
+    ViewProvider::unsetEdit(ModNum);
+}
+
 std::vector<App::DocumentObject*> ViewProviderLoft::claimChildren() const
 {
     std::set<App::DocumentObject*> lookup;

@@ -284,6 +284,13 @@ void TaskPipeParameters::onSelectionChanged(const Gui::SelectionChanges& msg)
                 }
             }
 
+            // edge list modes stay active for further picks until the button or Esc ends them
+            const auto mode = stateHandler->getSelectionMode();
+            if (mode == StateHandlerTaskPipe::SelectionModes::refSpineEdgeAdd
+                || mode == StateHandlerTaskPipe::SelectionModes::refSpineEdgeRemove) {
+                recomputeFeature();
+                return;
+            }
             clearButtons();
             recomputeFeature();
         }
@@ -818,6 +825,13 @@ void TaskPipeOrientation::onSelectionChanged(const SelectionChanges& msg)
                 }
             }
 
+            // edge list modes stay active for further picks until the button or Esc ends them
+            const auto mode = stateHandler->getSelectionMode();
+            if (mode == StateHandlerTaskPipe::SelectionModes::refAuxSpineEdgeAdd
+                || mode == StateHandlerTaskPipe::SelectionModes::refAuxSpineEdgeRemove) {
+                recomputeFeature();
+                return;
+            }
             clearButtons();
             auto view = getViewObject<ViewProviderPipe>();
             view->highlightReferences(ViewProviderPipe::AuxiliarySpine, false);
@@ -1079,6 +1093,13 @@ void TaskPipeScaling::onSelectionChanged(const SelectionChanges& msg)
                 }
             }
 
+            // section list modes stay active for further picks until the button or Esc ends them
+            const auto mode = stateHandler->getSelectionMode();
+            if (mode == StateHandlerTaskPipe::SelectionModes::refSectionAdd
+                || mode == StateHandlerTaskPipe::SelectionModes::refSectionRemove) {
+                recomputeFeature();
+                return;
+            }
             clearButtons();
             recomputeFeature();
         }

@@ -129,7 +129,7 @@ bool ViewProviderShapeBinder::setEdit(int ModNum)
 
 void ViewProviderShapeBinder::unsetEdit(int ModNum)
 {
-
+    highlightReferences(false);
     PartGui::ViewProviderPart::unsetEdit(ModNum);
 }
 
@@ -143,6 +143,20 @@ void ViewProviderShapeBinder::attach(App::DocumentObject* obj)
 
 void ViewProviderShapeBinder::highlightReferences(bool on)
 {
+    if (!on) {
+        // restore the source that was highlighted, not the one Support points at now
+        if (auto* svp = highlightedSource.get<PartGui::ViewProviderPart>()) {
+            if (!originalLineColors.empty()) {
+                svp->LineColorArray.setValues(originalLineColors);
+                svp->ShapeAppearance.setValues(originalFaceAppearance);
+            }
+        }
+        originalLineColors.clear();
+        originalFaceAppearance.clear();
+        highlightedSource.reset();
+        return;
+    }
+
     App::GeoFeature* obj = nullptr;
     std::vector<std::string> subs;
 
@@ -202,15 +216,7 @@ void ViewProviderShapeBinder::highlightReferences(bool on)
             }
             svp->LineColorArray.setValues(lcolors);
             svp->ShapeAppearance.setValues(fcolors);
-        }
-    }
-    else {
-        if (!subs.empty() && !originalLineColors.empty()) {
-            svp->LineColorArray.setValues(originalLineColors);
-            originalLineColors.clear();
-
-            svp->ShapeAppearance.setValues(originalFaceAppearance);
-            originalFaceAppearance.clear();
+            highlightedSource = svp;
         }
     }
 }
