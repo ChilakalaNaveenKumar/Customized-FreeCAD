@@ -130,3 +130,16 @@ class TestSketcherPythonApi(unittest.TestCase):
         sketch.trim(circle, App.Vector(0, -10, 0))
         self.assertEqual(sketch.solve(), 0)
         self.assertEqual(sketch.RedundantConstraints, [])
+
+    def testRemoveAxesAlignmentKeepsHiddenState(self):
+        sketch = self.doc.addObject("Sketcher::SketchObject", "Sketch")
+        lineA = sketch.addGeometry(Part.LineSegment(App.Vector(0, 0, 0), App.Vector(10, 0, 0)))
+        lineB = sketch.addGeometry(Part.LineSegment(App.Vector(0, 5, 0), App.Vector(10, 5, 0)))
+        first = sketch.addConstraint(Sketcher.Constraint("Horizontal", lineA))
+        second = sketch.addConstraint(Sketcher.Constraint("Horizontal", lineB))
+        sketch.setVirtualSpace(first, True)
+        sketch.setVirtualSpace(second, True)
+        sketch.removeAxesAlignment([lineA, lineB])
+        parallel = [c for c in sketch.Constraints if c.Type == "Parallel"]
+        self.assertEqual(len(parallel), 1)
+        self.assertTrue(parallel[0].InVirtualSpace)

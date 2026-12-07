@@ -1805,6 +1805,8 @@ int SketchObject::removeAxesAlignment(const std::vector<int>& geoIdList)
                     newConstr->Type = Sketcher::Parallel;
                     newConstr->First = referenceGeoIds[constr->Type];
                     newConstr->Second = constr->First;
+                    newConstr->isInVirtualSpace = constr->isInVirtualSpace;
+                    newConstr->isActive = constr->isActive;
                     newConstraints.push_back(newConstr);
                 }
             }
