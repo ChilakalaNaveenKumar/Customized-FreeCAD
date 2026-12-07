@@ -25,6 +25,7 @@ import unittest
 
 import FreeCAD
 import Part
+import TestSketcherApp
 
 
 class TestThickness(unittest.TestCase):
@@ -114,6 +115,30 @@ class TestThickness(unittest.TestCase):
         # 6 faces of outer box + 4 faces of inner box + 16 edges outer, 8 inner,
         # + 8 vertexes outer, 8 inner + 1 solid = 51
         self.assertEqual(self.Thickness.Shape.ElementMapSize, 51)
+
+    def testInvalidThicknessResultIsAnError(self):
+        # GH-23765: thickness outwards on a tapered pad gave an invalid solid marked valid, later
+        # features then failed with "Null shape"
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.AttachmentSupport = (self.Doc.XY_Plane, [""])
+        sketch.MapMode = "FlatFace"
+        TestSketcherApp.CreateRectangleSketch(sketch, (0, 0), (40, 20))
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = sketch
+        pad.Length = 20
+        pad.TaperAngle = -2
+        self.Doc.recompute()
+        bottom = [i + 1 for i, f in enumerate(pad.Shape.Faces) if abs(f.CenterOfMass.z) < 1e-6][0]
+        thickness = body.newObject("PartDesign::Thickness", "Thickness")
+        thickness.Base = (pad, ["Face%d" % bottom])
+        thickness.Value = 2
+        thickness.Reversed = False
+        self.Doc.recompute()
+        if thickness.isValid():
+            self.assertTrue(thickness.Shape.isValid())
+        else:
+            self.assertIn("invalid", thickness.getStatusString().lower())
 
     def testSecondSolidIsThickenedOnItsOwn(self):
         # Only the second of two solids has an opening; the first used to be thickened

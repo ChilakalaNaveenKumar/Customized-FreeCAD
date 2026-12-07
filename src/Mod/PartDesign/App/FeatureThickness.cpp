@@ -267,6 +267,12 @@ App::DocumentObjectExecReturn* Thickness::execute()
     else {
         result = shapes.front();
     }
+    if (!shapes.empty() && !result.isValid()) {
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Thickness produced an invalid shape")
+        );
+    }
+
     // store shape before refinement
     this->rawShape = result;
     result = refineShapeIfActive(result);
