@@ -441,8 +441,15 @@ void View3DSettings::OnChange(ParameterGrp::SubjectType& rCaller, ParameterGrp::
         }
     }
     else if (strcmp(Reason, "Orthographic") == 0) {
+        // Saving the preferences notifies also for an unchanged value: keep the camera the user
+        // chose for the open views then.
+        const bool orthographic = rGrp.GetBool("Orthographic", true);
+        if (appliedOrthographic == orthographic) {
+            return;
+        }
+        appliedOrthographic = orthographic;
         // check whether a perspective or orthogrphic camera should be set
-        if (rGrp.GetBool("Orthographic", true)) {
+        if (orthographic) {
             for (auto _viewer : _viewers) {
                 _viewer->setCameraType(SoOrthographicCamera::getClassTypeId());
             }

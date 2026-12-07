@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <optional>
+
 #include <Base/Parameter.h>
 #include <QApplication>
 
@@ -56,6 +58,7 @@ private:
     ParameterGrp::handle hLightSourcesGrp;
 
     std::vector<View3DInventorViewer*> _viewers;
+    std::optional<bool> appliedOrthographic;
 };
 
 class NaviCubeSettings

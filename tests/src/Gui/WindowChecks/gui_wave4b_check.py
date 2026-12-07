@@ -2376,6 +2376,37 @@ def t_27715():
     )
 
 
+def t_24404():
+    # saving the preferences with an unchanged default camera type leaves the camera of the
+    # open view alone; a changed default is still applied (GH-24404)
+    grp = App.ParamGet("User parameter:BaseApp/Preferences/View")
+    doc = App.newDocument("G24404")
+    view = Gui.ActiveDocument.ActiveView
+    stored = grp.GetBool("Orthographic", True)
+    other = "Perspective" if stored else "Orthographic"
+    view.setCameraType(other)
+    pump(200)
+    grp.SetBool("Orthographic", stored)  # what the Preferences dialog does on Apply
+    pump(200)
+    kept = view.getCameraType()
+    grp.SetBool("Orthographic", not stored)
+    pump(200)
+    grp.SetBool("Orthographic", stored)
+    pump(200)
+    changed = view.getCameraType()
+    App.closeDocument(doc.Name)
+    ok = kept == other and changed != other
+    log(
+        "GH-24404 camera set to",
+        other,
+        "| after saving the unchanged default:",
+        kept,
+        "| after changing the default and back:",
+        changed,
+        "PASS" if ok else "FAIL",
+    )
+
+
 NEEDS_WINDOW = {
     "t_18837",
     "t_11665",
