@@ -194,3 +194,30 @@ class TestPathFixRegression(PathTestUtils.PathTestBase):
         cleared = path.getClearedArea(6, 1, FreeCAD.BoundBox(0, 0, -1, 10, 10, 1)).getShape()
         self.assertFalse(cleared.isNull())
         self.assertLess(cleared.BoundBox.XMin, 10)
+
+    def test_volume_simulator_cuts_with_two_digit_g_words(self):  # PIT-P1032
+        import PathSimulator
+
+        def cut(name):
+            sim = PathSimulator.PathSim()
+            sim.BeginSimulation(Part.makeBox(40, 20, 10), 0.5)
+            sim.SetToolShape(Part.makeCylinder(3, 20), 0.5)
+            pos = sim.ApplyCommand(
+                FreeCAD.Placement(FreeCAD.Vector(5, 10, 5), FreeCAD.Rotation()),
+                Path.Command("G1", {"X": 5, "Y": 10, "Z": 5}),
+            )
+            sim.ApplyCommand(pos, Path.Command(name, {"X": 35, "Y": 10, "Z": 5}))
+            return sim.GetResultMesh()[0].Volume
+
+        uncut = cut("G4")
+        self.assertLess(cut("G01"), uncut - 100)  # a 6 x 30 x 5 slot
+        self.assertAlmostEqual(cut("G01"), cut("G1"), places=3)
+        self.assertAlmostEqual(cut("G00"), cut("G0"), places=3)
+
+    def test_volume_simulator_without_stock_does_not_cut(self):  # PIT-P1032
+        import PathSimulator
+
+        sim = PathSimulator.PathSim()
+        sim.SetToolShape(Part.makeCylinder(3, 20), 0.5)
+        pos = sim.ApplyCommand(FreeCAD.Placement(), Path.Command("G1", {"X": 10, "Z": 0}))
+        self.assertAlmostEqual(pos.Base.x, 10.0)
