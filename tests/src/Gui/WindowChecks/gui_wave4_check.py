@@ -2305,6 +2305,99 @@ def t_16824():
     )
 
 
+def t_24296():
+    # the file chooser in the property editor is not covered by an expression icon (GH-24296)
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    pump(1000)
+    for pv in mw.findChildren(QtWidgets.QWidget):
+        if pv.metaObject().className() == "Gui::PropertyView":
+            pv.hide()  # re-show so the view re-attaches to the selection after the minimised start
+            pv.show()
+    pump(500)
+    doc = App.newDocument("T24296")
+    obj = doc.addObject("App::FeaturePython", "Obj")
+    obj.addProperty("App::PropertyFile", "Path", "Base")
+    obj.setExpression("Path", "<<C:/tmp/a.txt>>")
+    doc.recompute()
+    pump(500)
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(obj)
+    pump(2000)
+    editors = [
+        w
+        for w in mw.findChildren(QtWidgets.QTreeView)
+        if w.metaObject().className() == "Gui::PropertyEditor::PropertyEditor"
+    ]
+    res = {"editors": [(e.isVisible(), e.model().rowCount()) for e in editors]}
+    # the Data tab: its editor holds the object's own properties
+    editor = next((e for e in editors if e.isVisible() and e.model().rowCount()), None)
+    if editor is not None:
+        tabs = editor
+        while tabs is not None and not isinstance(tabs, QtWidgets.QTabWidget):
+            tabs = tabs.parentWidget()
+        if tabs is not None:
+            for t in range(tabs.count()):
+                if tabs.widget(t) is editor or tabs.widget(t).isAncestorOf(editor):
+                    tabs.setCurrentIndex(t)
+        pump(300)
+    idx = None
+    if editor is not None:
+        model = editor.model()
+
+        def find_row(name, parent=QtCore.QModelIndex()):
+            for r in range(model.rowCount(parent)):
+                i = model.index(r, 0, parent)
+                if model.data(i) == name:
+                    return i
+                found = find_row(name, i)
+                if found is not None:
+                    return found
+            return None
+
+        idx = find_row("Path")
+
+    res["row"] = idx is not None
+    if idx is not None:
+        cell = idx.siblingAtColumn(1)
+        editor.scrollTo(cell)
+        editor.setCurrentIndex(cell)
+        editor.edit(cell)
+        pump(800)
+        vp = editor.viewport()
+        fc = next(
+            (
+                c
+                for c in vp.findChildren(QtWidgets.QWidget)
+                if c.inherits("Gui::FileChooser") and c.isVisible()
+            ),
+            None,
+        )
+        res["viewport children"] = sorted(
+            {
+                c.metaObject().className()
+                for c in vp.findChildren(QtWidgets.QWidget)
+                if c.isVisible()
+            }
+        )
+        res["chooser"] = fc is not None
+        if fc is not None:
+            btn = fc.findChild(QtWidgets.QPushButton)
+            bg = QtCore.QRect(btn.mapTo(vp, QtCore.QPoint(0, 0)), btn.size())
+            covers = []
+            for c in vp.findChildren(QtWidgets.QWidget):
+                if c is fc or fc.isAncestorOf(c) or not c.isVisible():
+                    continue
+                r = QtCore.QRect(c.mapTo(vp, QtCore.QPoint(0, 0)), c.size())
+                if r.intersects(bg):
+                    covers.append(c.metaObject().className())
+            res["over button"] = covers
+            res["button rect"] = (bg.x(), bg.width(), fc.width(), editor.visualRect(cell).right())
+    mw.showMinimized()
+    App.closeDocument(doc.Name)
+    log("GH-24296", res, "PASS" if res.get("chooser") and not res.get("over button") else "FAIL")
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 for t in [
