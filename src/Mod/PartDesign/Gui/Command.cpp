@@ -1968,6 +1968,9 @@ void finishDressupFeature(
     if (!body) {
         return;
     }
+    if (auto* tip = body->Tip.getValue(); tip && tip != base) {
+        Base::Console().warning("Features after {} are not in this result\n", base->Label.getValue());
+    }
     cmd->openCommand(std::string("Make ") + which);
     FCMD_OBJ_CMD(body, "newObject('PartDesign::" << which << "','" << FeatName << "')");
     auto Feat = body->getDocument()->getObject(FeatName.c_str());

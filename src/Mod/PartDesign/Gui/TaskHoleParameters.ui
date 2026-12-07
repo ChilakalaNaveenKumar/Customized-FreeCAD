@@ -398,8 +398,9 @@
               </sizepolicy>
              </property>
              <property name="toolTip">
-              <string>For countersinks this is the depth of
-the screw's top below the surface</string>
+              <string>For countersinks this is the depth to the
+theoretical tip of the countersink cone,
+not to the shoulder where the cone ends</string>
              </property>
              <property name="keyboardTracking">
               <bool>false</bool>
