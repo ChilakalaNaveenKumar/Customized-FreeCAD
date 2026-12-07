@@ -689,6 +689,9 @@ std::shared_ptr<Model> ExternalManager::modelFromObject(const Py::Object& entry,
     // Using this call will use caching, whereas using our class function will not
     auto library = ModelManager::getManager().getLibrary(libraryName);
 
+    if (!PyObject_TypeCheck(modelObject.ptr(), &ModelPy::Type)) {
+        throw InvalidModel();
+    }
     Model* model = static_cast<ModelPy*>(*modelObject)->getModelPtr();
     model->setUUID(uuid);
     model->setLibrary(library);
@@ -930,6 +933,9 @@ std::shared_ptr<Material> ExternalManager::materialFromObject(const Py::Object& 
     // Using this call will use caching, whereas using our class function will not
     auto library = MaterialManager::getManager().getLibrary(libraryName);
 
+    if (!PyObject_TypeCheck(materialObject.ptr(), &MaterialPy::Type)) {
+        throw InvalidMaterial();
+    }
     Material* material = static_cast<MaterialPy*>(*materialObject)->getMaterialPtr();
     material->setUUID(uuid);
     material->setLibrary(library);
