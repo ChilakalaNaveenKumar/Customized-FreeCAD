@@ -6303,17 +6303,6 @@ void DocumentObjectItem::testStatus(bool resetStatus)
 {
     QIcon icon, icon2;
     testStatus(resetStatus, icon, icon2);
-    // check if the object is suppressed and apply strikethrough
-    auto docObj = object()->getObject();
-    bool suppressed = false;
-    if (docObj && docObj->hasExtension(App::SuppressibleExtension::getExtensionClassTypeId())) {
-        suppressed = docObj->getExtensionByType<App::SuppressibleExtension>()->Suppressed.getValue();
-    }
-    QFont f = font(0);
-    if (f.strikeOut() != suppressed) {
-        f.setStrikeOut(suppressed);
-        setFont(0, f);
-    }
 }
 
 namespace
@@ -6516,6 +6505,18 @@ void DocumentObjectItem::testStatus(bool resetStatus, QIcon& icon1, QIcon& icon2
     // guard against calling this during destruction when tree widget may be nullptr
     if (!treeWidget()) {
         return;
+    }
+
+    // strike suppressed objects here, the path every status update takes (GH-32543)
+    auto docObj = object()->getObject();
+    bool suppressed = false;
+    if (docObj && docObj->hasExtension(App::SuppressibleExtension::getExtensionClassTypeId())) {
+        suppressed = docObj->getExtensionByType<App::SuppressibleExtension>()->Suppressed.getValue();
+    }
+    QFont f = font(0);
+    if (f.strikeOut() != suppressed) {
+        f.setStrikeOut(suppressed);
+        setFont(0, f);
     }
 
     App::DocumentObject* pObject = object()->getObject();
