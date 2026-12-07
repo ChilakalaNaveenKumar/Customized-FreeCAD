@@ -327,33 +327,5 @@ class _ViewProviderCompoundFilter:
 
 def getNullShapeShape(scale=1.0):
     """Obtains a shape intended as a placeholder in case null shape was produced by an operation"""
-    # read shape from file, if not done this before
-
-    global _nullShapeShape
-    try:
-        # TODO: check this, and possibly remove this code
-        # vocx: this doesn't work at all.
-        # What is `empty-shape.brep`? An empty shape that is imported
-        # from a BREP file? Why do we need it? What does it contain?
-        # It does not even exist.
-        # The simplest way to return a `Null` shape is with `Part.Shape`.
-        if not _nullShapeShape:
-            _nullShapeShape = Part.Shape()
-            import os
-
-            shapePath = os.path.join(os.path.dirname(__file__), "shapes", "empty-shape.brep")
-            f = open(shapePath)
-            _nullShapeShape.importBrep(f)
-            f.close()
-    except NameError:
-        _nullShapeShape = Part.Shape()
-
-    # scale the shape
-    ret = _nullShapeShape
-    if scale != 1.0:
-        ret = _nullShapeShape.copy()
-
-        # In the past the software would crash trying to scale a Null shape
-        ret.scale(scale)
-
-    return ret
+    # a null shape cannot be scaled, so the scale is ignored
+    return Part.Shape()
