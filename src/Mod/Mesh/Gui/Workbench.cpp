@@ -306,11 +306,5 @@ Gui::ToolBarItem* Workbench::setupCommandBars() const
           << "Mesh_Export"
           << "Mesh_PolyCut";
 
-    mesh = new Gui::ToolBarItem(root);
-    mesh->setCommand("Mesh Test Suite");
-    *mesh << "Mesh_Demolding"
-          << "Mesh_Transform"
-          << "Separator";
-
     return root;
 }
