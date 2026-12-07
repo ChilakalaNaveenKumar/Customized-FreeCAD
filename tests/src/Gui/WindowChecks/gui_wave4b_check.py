@@ -847,7 +847,22 @@ def t_26645():
     body.addObject(box)
     doc.recompute()
     Gui.ActiveDocument.ActiveView.viewIsometric()
-    Gui.Selection.addSelectionGate("SELECT Part::Feature SUBELEMENT Edge")
+    Gui.runCommand("Part_SelectFilter", 1)  # edge filter, as picked in the toolbar
+    pump(200)
+    mw = Gui.getMainWindow()
+    group = mw.findChild(QtGui.QAction, "Part_SelectFilter")
+    edge_icon = (
+        next(a for a in mw.findChildren(QtGui.QAction) if a.shortcut().toString() == "E, S")
+        .icon()
+        .pixmap(16, 16)
+        .toImage()
+    )
+
+    def icon_edge():
+        Gui.runCommand("Std_ViewFitAll")  # any command refreshes the command states
+        pump(300)
+        return group.icon().pixmap(16, 16).toImage() == edge_icon
+
     Gui.Selection.clearSelection()
     Gui.Selection.addSelection(doc.Name, "Body", "Box.Edge1")
     Gui.runCommand("PartDesign_Fillet")
@@ -864,6 +879,7 @@ def t_26645():
         return r
 
     face = face_ok()
+    icon = icon_edge()
     Gui.Selection.removeSelectionGate()
     App.closeDocument(doc.Name)
     log(
@@ -871,7 +887,9 @@ def t_26645():
         opened,
         "face selectable after panel",
         face,
-        "PASS" if opened and not face else "FAIL",
+        "edge icon",
+        icon,
+        "PASS" if opened and not face and icon else "FAIL",
     )
 
 

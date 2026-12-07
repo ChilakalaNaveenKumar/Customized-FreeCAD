@@ -176,7 +176,9 @@ void PartCmdSelectFilter::languageChange()
 
 bool PartCmdSelectFilter::isActive()
 {
-    if (filterGate && _pcAction && Gui::Selection().getSelectionGate(nullptr) != filterGate) {
+    // a task panel's gate only suspends the filter, which comes back with the panel's end
+    if (filterGate && _pcAction && Gui::Selection().getSelectionGate(nullptr) != filterGate
+        && Gui::Selection().getSuspendedSelectionGate() != filterGate) {
         filterGate = nullptr;
         _pcAction->setIcon(Gui::BitmapFactory().iconFromTheme("clear-selection"));
     }
