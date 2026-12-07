@@ -183,3 +183,23 @@ TEST_F(ApplicationTest, openDocumentByRelativePathStoresAbsoluteFileName)
         << opened->FileName.getValue();
     app.closeDocument(opened->getName());
 }
+
+// GH-11970: directory getters end in exactly one separator and never double one
+TEST(ApplicationDirectories, gettersEndInOneSeparator)
+{
+    tests::initApplication();
+    for (const std::string& dir :
+         {App::Application::getHomePath(),
+          App::Application::getTempPath(),
+          App::Application::getUserCachePath(),
+          App::Application::getUserAppDataDir(),
+          App::Application::getUserMacroDir(),
+          App::Application::getResourceDir(),
+          App::Application::getLibraryDir(),
+          App::Application::getHelpDir()}) {
+        ASSERT_GE(dir.size(), 2U) << dir;
+        EXPECT_EQ(dir.back(), PATHSEP) << dir;
+        EXPECT_NE(dir[dir.size() - 2], PATHSEP) << dir;
+        EXPECT_EQ(dir.find(std::string(2, PATHSEP), 1), std::string::npos) << dir;
+    }
+}

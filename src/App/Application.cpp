@@ -1372,9 +1372,21 @@ int64_t Application::uniqueInstanceId()
     return uniqueId;
 }
 
+namespace {
+// one separator style and exactly one trailing separator (GH-11970)
+std::string directoryString(const std::filesystem::path& dir)
+{
+    std::string result = Base::FileInfo::pathToString(dir.lexically_normal().make_preferred());
+    while (result.size() > 1 && (result.back() == '/' || result.back() == PATHSEP)) {
+        result.pop_back();
+    }
+    return result + PATHSEP;
+}
+}  // namespace
+
 std::string Application::getHomePath()
 {
-    return Base::FileInfo::pathToString(Application::directories()->getHomePath()) + PATHSEP;
+    return directoryString(Application::directories()->getHomePath());
 }
 
 std::string Application::getExecutableName()
@@ -1404,7 +1416,7 @@ const std::unique_ptr<ApplicationDirectories>& Application::directories() {
 
 std::string Application::getTempPath()
 {
-    return Base::FileInfo::pathToString(_appDirs->getTempPath()) + PATHSEP;
+    return directoryString(_appDirs->getTempPath());
 }
 
 std::string Application::getTempFileName(const char* FileName)
@@ -1414,37 +1426,37 @@ std::string Application::getTempFileName(const char* FileName)
 
 std::string Application::getUserCachePath()
 {
-    return Base::FileInfo::pathToString(_appDirs->getUserCachePath()) + PATHSEP;
+    return directoryString(_appDirs->getUserCachePath());
 }
 
 std::string Application::getUserConfigPath()
 {
-    return Base::FileInfo::pathToString(_appDirs->getUserConfigPath()) + PATHSEP;
+    return directoryString(_appDirs->getUserConfigPath());
 }
 
 std::string Application::getUserAppDataDir()
 {
-    return Base::FileInfo::pathToString(_appDirs->getUserAppDataDir()) + PATHSEP;
+    return directoryString(_appDirs->getUserAppDataDir());
 }
 
 std::string Application::getUserMacroDir()
 {
-    return Base::FileInfo::pathToString(_appDirs->getUserMacroDir()) + PATHSEP;
+    return directoryString(_appDirs->getUserMacroDir());
 }
 
 std::string Application::getResourceDir()
 {
-    return Base::FileInfo::pathToString(_appDirs->getResourceDir()) + PATHSEP;
+    return directoryString(_appDirs->getResourceDir());
 }
 
 std::string Application::getLibraryDir()
 {
-    return Base::FileInfo::pathToString(_appDirs->getLibraryDir()) + PATHSEP;
+    return directoryString(_appDirs->getLibraryDir());
 }
 
 std::string Application::getHelpDir()
 {
-    return Base::FileInfo::pathToString(_appDirs->getHelpDir()) + PATHSEP;
+    return directoryString(_appDirs->getHelpDir());
 }
 
 int Application::checkLinkDepth(int depth, MessageOption option)

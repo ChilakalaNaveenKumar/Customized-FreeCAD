@@ -825,6 +825,10 @@ PyObject* ApplicationPy::sGetUserMacroDir(PyObject* /*self*/, PyObject* args)
                        .GetParameterGroupByPath("User parameter:BaseApp/Preferences/Macro")
                        ->GetASCII("MacroPath", macroDir.c_str());
         std::replace(macroDir.begin(), macroDir.end(), '/', PATHSEP);
+        // same form as getUserMacroDir(): trailing separator (GH-11970)
+        if (!macroDir.empty() && macroDir.back() != PATHSEP) {
+            macroDir += PATHSEP;
+        }
     }
 
     Py::String user_macro_dir(macroDir, "utf-8");
