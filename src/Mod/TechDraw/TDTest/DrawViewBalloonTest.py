@@ -28,7 +28,9 @@ class DrawViewBalloonTest(unittest.TestCase):
         self.page.addView(self.view1)
         self.view1.X = Units.Quantity(30.0, Units.Length)
         self.view1.Y = Units.Quantity(150.0, Units.Length)
-        self.view2 = FreeCAD.activeDocument().addObject("TechDraw::DrawViewPart", "View001")
+        self.view2 = FreeCAD.activeDocument().addObject(
+            "TechDraw::DrawViewPart", "View001"
+        )
         FreeCAD.activeDocument().View001.Source = [FreeCAD.activeDocument().Sphere]
         self.page.addView(self.view2)
         self.view2.X = Units.Quantity(220.0, Units.Length)
@@ -41,7 +43,9 @@ class DrawViewBalloonTest(unittest.TestCase):
     def testMakeDrawViewBalloon(self):
         """Tests if a DrawViewBalloon can be added to view"""
         print("Place balloon")
-        balloon1 = FreeCAD.ActiveDocument.addObject("TechDraw::DrawViewBalloon", "Balloon1")
+        balloon1 = FreeCAD.ActiveDocument.addObject(
+            "TechDraw::DrawViewBalloon", "Balloon1"
+        )
         balloon1.SourceView = self.view1
         # balloon1.OriginIsSet = 1  # OriginIsSet property removed March 2020
         balloon1.OriginX = self.view1.X + Units.Quantity(20.0, Units.Length)
@@ -56,7 +60,9 @@ class DrawViewBalloonTest(unittest.TestCase):
         FreeCAD.ActiveDocument.recompute()
         self.assertTrue("Up-to-date" in balloon1.State)
 
-        balloon2 = FreeCAD.ActiveDocument.addObject("TechDraw::DrawViewBalloon", "Balloon2")
+        balloon2 = FreeCAD.ActiveDocument.addObject(
+            "TechDraw::DrawViewBalloon", "Balloon2"
+        )
         balloon2.SourceView = self.view2
         # balloon2.OriginIsSet = 1
         balloon2.OriginX = self.view2.X + Units.Quantity(20.0, Units.Length)

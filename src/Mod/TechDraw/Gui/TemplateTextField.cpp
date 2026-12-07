@@ -23,10 +23,10 @@
  ***************************************************************************/
 
 
-#include <QGraphicsSceneMouseEvent>
-#include <QInputDialog>
-#include <QLineEdit>
-#include <QTextDocument>
+  #include <QGraphicsSceneMouseEvent>
+  #include <QInputDialog>
+  #include <QLineEdit>
+  #include <QTextDocument>
 
 #include <Base/Console.h>
 #include <App/Application.h>
@@ -41,17 +41,15 @@
 using namespace TechDrawGui;
 using namespace TechDraw;
 
-TemplateTextField::TemplateTextField(
-    QGraphicsItem* parent,
-    TechDraw::DrawTemplate* myTmplte,
-    const std::string& myFieldName
-)
-    : QGraphicsItemGroup(parent)
-    , tmplte(myTmplte)
-    , fieldName(myFieldName)
-    , m_rect(new QGraphicsRectItem())
-    , m_line(new QGraphicsPathItem())
-    , m_isShortText(false)
+TemplateTextField::TemplateTextField(QGraphicsItem *parent,
+                                     TechDraw::DrawTemplate *myTmplte,
+                                     const std::string &myFieldName)
+    : QGraphicsItemGroup(parent),
+      tmplte(myTmplte),
+      fieldName(myFieldName),
+      m_rect(new QGraphicsRectItem()),
+      m_line(new QGraphicsPathItem()),
+      m_isShortText(false)
 {
     setFlag(QGraphicsItem::ItemIsFocusable, true);
     setAcceptHoverEvents(true);
@@ -68,19 +66,18 @@ TemplateTextField::TemplateTextField(
 
     m_line->hide();
     addToGroup(m_line);
-}
+ }
 
-void TemplateTextField::mousePressEvent(QGraphicsSceneMouseEvent* event)
+void TemplateTextField::mousePressEvent(QGraphicsSceneMouseEvent *event)
 {
     if (tmplte && event->button() == Qt::LeftButton && m_rect->rect().contains(event->pos())) {
         event->accept();
-    }
-    else {
+    } else {
         QGraphicsItemGroup::mousePressEvent(event);
     }
 }
 
-void TemplateTextField::mouseReleaseEvent(QGraphicsSceneMouseEvent* event)
+void TemplateTextField::mouseReleaseEvent(QGraphicsSceneMouseEvent *event)
 {
     // only a left click edits the field, a middle button release ends a pan
     if (tmplte && event->button() == Qt::LeftButton && m_rect->rect().contains(event->pos())) {
@@ -95,7 +92,7 @@ void TemplateTextField::mouseReleaseEvent(QGraphicsSceneMouseEvent* event)
 
         std::ostringstream ss;
         ss << "Edit field " << fieldName << " in " << tmplte->Label.getValue();
-        App::GetApplication().setActiveTransaction({ss.str(), false});
+        App::GetApplication().setActiveTransaction({ ss.str(), false });
 
         if (ui.exec() == QDialog::Accepted) {
             tmplte->EditableTexts.setValue(fieldName, ui.getFieldContent().toStdString());
@@ -125,18 +122,18 @@ void TemplateTextField::setLine(QPointF from, QPointF to)
 void TemplateTextField::setLineColor(QColor color)
 {
     QPen pen(color);
-    constexpr int LineWidth {5};
+    constexpr int LineWidth{5};
     pen.setWidth(LineWidth);
     m_line->setPen(pen);
 }
 
-void TemplateTextField::hoverEnterEvent(QGraphicsSceneHoverEvent* event)
+void TemplateTextField::hoverEnterEvent(QGraphicsSceneHoverEvent *event)
 {
     showLine();
     QGraphicsItemGroup::hoverEnterEvent(event);
 }
 
-void TemplateTextField::hoverLeaveEvent(QGraphicsSceneHoverEvent* event)
+void TemplateTextField::hoverLeaveEvent(QGraphicsSceneHoverEvent *event)
 {
     hideLine();
     QGraphicsItemGroup::hoverLeaveEvent(event);
@@ -156,3 +153,5 @@ void TemplateTextField::hideLine()
 
     m_line->hide();
 }
+
+

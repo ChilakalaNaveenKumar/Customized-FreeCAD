@@ -48,12 +48,8 @@
 using namespace TechDrawGui;
 
 CompassWidget::CompassWidget(QWidget* parent)
-    : QWidget(parent)
-    , m_minimumWidth(200)
-    , m_minimumHeight(200)
-    , m_defaultMargin(10)
-    , m_angle(0.0)
-    , m_advanceIncrement(10.0)
+    : QWidget(parent), m_minimumWidth(200), m_minimumHeight(200), m_defaultMargin(10), m_angle(0.0),
+      m_advanceIncrement(10.0)
 {
     setObjectName(QStringLiteral("Compass"));
     m_rect = QRect(0, 0, m_minimumWidth, m_minimumHeight);
@@ -66,14 +62,13 @@ CompassWidget::CompassWidget(QWidget* parent)
     connect(pbCCWAdvance, &QPushButton::pressed, this, &CompassWidget::slotCCWAdvance);
 }
 
-// trap Enter press in dsbAngle so as not to invoke task accept processing
+//trap Enter press in dsbAngle so as not to invoke task accept processing
 bool CompassWidget::eventFilter(QObject* target, QEvent* event)
 {
     if (target == dsbAngle) {
         if (event->type() == QEvent::KeyPress) {
             QKeyEvent* keyEvent = static_cast<QKeyEvent*>(event);
-            const auto isEnter = keyEvent->key() == Qt::Key_Return
-                || keyEvent->key() == Qt::Key_Enter;
+            const auto isEnter = keyEvent->key() == Qt::Key_Return || keyEvent->key() == Qt::Key_Enter;
             if (isEnter && dsbAngle->isNormalized()) {
                 return true;
             }
@@ -132,12 +127,8 @@ void CompassWidget::buildWidget()
     dsbAngle = new Gui::QuantitySpinBox(this);
     dsbAngle->setObjectName(QStringLiteral("dsbAngle"));
     dsbAngle->setUnit(Base::Unit::Angle);
-    connect(
-        dsbAngle,
-        QOverload<double>::of(&Gui::QuantitySpinBox::valueChanged),
-        this,
-        &CompassWidget::slotSpinBoxEnter
-    );
+    connect(dsbAngle, QOverload<double>::of(&Gui::QuantitySpinBox::valueChanged),
+        this, &CompassWidget::slotSpinBoxEnter);
 
     compassControlLayout->addWidget(dsbAngle);
 
@@ -152,33 +143,18 @@ void CompassWidget::buildWidget()
 void CompassWidget::retranslateUi()
 {
     compassControlLabel->setText(
-        QApplication::translate("CompassWidget", "View Direction as Angle", nullptr)
-    );
+        QApplication::translate("CompassWidget", "View Direction as Angle", nullptr));
 #ifndef QT_NO_TOOLTIP
-    dsbAngle->setToolTip(
-        QApplication::translate(
-            "CompassWidget",
-            "The view direction angle relative to +X in the BaseView.",
-            nullptr
-        )
-    );
-    pbCWAdvance->setToolTip(
-        QApplication::translate("CompassWidget", "Advance the view direction in clockwise direction.", nullptr)
-    );
-    pbCCWAdvance->setToolTip(
-        QApplication::translate(
-            "CompassWidget",
-            "Advance the view direction in anti-clockwise direction.",
-            nullptr
-        )
-    );
-#endif  // QT_NO_TOOLTIP
+    dsbAngle->setToolTip(QApplication::translate(
+        "CompassWidget", "The view direction angle relative to +X in the BaseView.", nullptr));
+    pbCWAdvance->setToolTip(QApplication::translate(
+        "CompassWidget", "Advance the view direction in clockwise direction.", nullptr));
+    pbCCWAdvance->setToolTip(QApplication::translate(
+        "CompassWidget", "Advance the view direction in anti-clockwise direction.", nullptr));
+#endif// QT_NO_TOOLTIP
 }
 
-QSize CompassWidget::sizeHint() const
-{
-    return m_rect.size();
-}
+QSize CompassWidget::sizeHint() const { return m_rect.size(); }
 
 QSize CompassWidget::minimumSizeHint() const
 {
@@ -204,7 +180,7 @@ void CompassWidget::setDialAngle(double newAngle)
     }
 }
 
-// slot for updates from spinbox on Enter/Return press.
+//slot for updates from spinbox on Enter/Return press.
 void CompassWidget::slotSpinBoxEnter(double newAngle)
 {
     //    Base::Console().message("CW::slotSpinBoxEnter({:.3f})\n", newAngle);
@@ -248,7 +224,4 @@ void CompassWidget::slotCCWAdvance()
     Q_EMIT angleChanged(angle);
 }
 
-void CompassWidget::setAdvanceIncrement(double newIncrement)
-{
-    m_advanceIncrement = newIncrement;
-}
+void CompassWidget::setAdvanceIncrement(double newIncrement) { m_advanceIncrement = newIncrement; }

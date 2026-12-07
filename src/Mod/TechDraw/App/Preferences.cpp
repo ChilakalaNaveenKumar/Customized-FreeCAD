@@ -22,9 +22,9 @@
  *                                                                         *
  ***************************************************************************/
 
-#include <string>
-#include <QApplication>
-#include <QString>
+# include <string>
+# include <QApplication>
+# include <QString>
 
 
 #include <App/Application.h>
@@ -37,8 +37,8 @@
 #include "DrawProjGroup.h"
 #include "LineGenerator.h"
 
-// getters for parameters used in multiple places.
-// ensure this is in sync with preference page user interfaces
+//getters for parameters used in multiple places.
+//ensure this is in sync with preference page user interfaces
 
 using namespace TechDraw;
 
@@ -48,10 +48,7 @@ const double Preferences::DefaultArrowSize = 3.5;
 //! Returns the TechDraw preference group
 Base::Reference<ParameterGrp> Preferences::getPreferenceGroup(const char* Name)
 {
-    return App::GetApplication()
-        .GetUserParameter()
-        .GetGroup("BaseApp/Preferences/Mod/TechDraw")
-        ->GetGroup(Name);
+    return App::GetApplication().GetUserParameter().GetGroup("BaseApp/Preferences/Mod/TechDraw")->GetGroup(Name);
 }
 
 std::string Preferences::labelFont()
@@ -83,9 +80,7 @@ double Preferences::dimArrowSize()
 Base::Color Preferences::normalColor()
 {
     Base::Color fcColor;
-    fcColor.setPackedValue(
-        getPreferenceGroup("Colors")->GetUnsigned("NormalColor", 0x000000FF)
-    );  // #000000 black
+    fcColor.setPackedValue(getPreferenceGroup("Colors")->GetUnsigned("NormalColor", 0x000000FF));//#000000 black
     return fcColor;
 }
 
@@ -96,7 +91,7 @@ Base::Color Preferences::selectColor()
                                              .GetGroup("BaseApp")
                                              ->GetGroup("Preferences")
                                              ->GetGroup("View");
-    unsigned int defColor = hGrp->GetUnsigned("SelectionColor", 0x00ABFFFF);  // #00ABFF blue
+    unsigned int defColor = hGrp->GetUnsigned("SelectionColor", 0x00ABFFFF);  //#00ABFF blue
 
     Base::Color fcColor;
     fcColor.setPackedValue(getPreferenceGroup("Colors")->GetUnsigned("SelectColor", defColor));
@@ -110,7 +105,7 @@ Base::Color Preferences::preselectColor()
                                              .GetGroup("BaseApp")
                                              ->GetGroup("Preferences")
                                              ->GetGroup("View");
-    unsigned int defColor = hGrp->GetUnsigned("HighlightColor", 0x0AC8FFFF);  // #0AC8FF cyan
+    unsigned int defColor = hGrp->GetUnsigned("HighlightColor", 0x0AC8FFFF);  //#0AC8FF cyan
 
     Base::Color fcColor;
     fcColor.setPackedValue(getPreferenceGroup("Colors")->GetUnsigned("PreSelectColor", defColor));
@@ -120,9 +115,7 @@ Base::Color Preferences::preselectColor()
 Base::Color Preferences::vertexColor()
 {
     Base::Color fcColor;
-    fcColor.setPackedValue(
-        getPreferenceGroup("Decorations")->GetUnsigned("VertexColor", 0x000000FF)
-    );  // #000000 black
+    fcColor.setPackedValue(getPreferenceGroup("Decorations")->GetUnsigned("VertexColor", 0x000000FF));//#000000 black
     return fcColor;
 }
 
@@ -139,10 +132,10 @@ int Preferences::scaleType()
 double Preferences::scale()
 {
     int prefScaleType = scaleType();
-    if (prefScaleType == 0) {  // page scale
+    if (prefScaleType == 0) {//page scale
         return getPreferenceGroup("General")->GetFloat("DefaultPageScale", 1.0);
     }
-    else if (prefScaleType == 1) {  // custom scale
+    else if (prefScaleType == 1) {//custom scale
         return getPreferenceGroup("General")->GetFloat("DefaultViewScale", 1.0);
     }
     return 1.0;
@@ -161,7 +154,8 @@ bool Preferences::useGlobalDecimals()
 int Preferences::projectionAngle()
 {
     int defaultConvention = (int)DrawProjGroup::ViewProjectionConvention::FirstAngle;
-    return getPreferenceGroup("General")->GetInt("ProjectionAngle", defaultConvention);
+    return getPreferenceGroup("General")->GetInt("ProjectionAngle",
+                                                 defaultConvention);
 }
 
 bool Preferences::groupAutoDistribute()
@@ -204,8 +198,7 @@ QString Preferences::defaultTemplate()
 {
     std::string defaultDir = App::Application::getResourceDir() + "Mod/TechDraw/Templates/";
     std::string defaultFileName = defaultDir + "Default_Template_A4_Landscape.svg";
-    std::string prefFileName
-        = getPreferenceGroup("Files")->GetASCII("TemplateFile", defaultFileName.c_str());
+    std::string prefFileName = getPreferenceGroup("Files")->GetASCII("TemplateFile", defaultFileName.c_str());
     if (prefFileName.empty()) {
         prefFileName = defaultFileName;
     }
@@ -221,15 +214,15 @@ QString Preferences::defaultTemplate()
 QString Preferences::defaultTemplateDir()
 {
     std::string defaultDir = App::Application::getResourceDir() + "Mod/TechDraw/Templates";
-    std::string prefTemplateDir
-        = getPreferenceGroup("Files")->GetASCII("TemplateDir", defaultDir.c_str());
+    std::string prefTemplateDir = getPreferenceGroup("Files")->GetASCII("TemplateDir", defaultDir.c_str());
     if (prefTemplateDir.empty()) {
         prefTemplateDir = defaultDir;
     }
     QString templateDir = QString::fromStdString(prefTemplateDir);
     Base::FileInfo fi(prefTemplateDir);
     if (!fi.isReadable()) {
-        Base::Console().warning("Template Directory: {} is not readable\n", prefTemplateDir);
+        Base::Console().warning("Template Directory: {} is not readable\n",
+                                prefTemplateDir);
         templateDir = QString::fromStdString(defaultDir);
     }
     return templateDir;
@@ -239,8 +232,7 @@ std::string Preferences::lineGroupFile()
 {
     std::string defaultDir = App::Application::getResourceDir() + "Mod/TechDraw/LineGroup/";
     std::string defaultFileName = defaultDir + "LineGroup.csv";
-    std::string lgFileName
-        = getPreferenceGroup("Files")->GetASCII("LineGroupFile", defaultFileName.c_str());
+    std::string lgFileName = getPreferenceGroup("Files")->GetASCII("LineGroupFile", defaultFileName.c_str());
     if (lgFileName.empty()) {
         lgFileName = defaultFileName;
     }
@@ -288,7 +280,8 @@ QString Preferences::defaultSymbolDir()
     QString symbolDir = QString::fromStdString(prefSymbolDir);
     Base::FileInfo fi(prefSymbolDir);
     if (!fi.isReadable()) {
-        Base::Console().warning("Symbol Directory: {} is not readable\n", prefSymbolDir);
+        Base::Console().warning("Symbol Directory: {} is not readable\n",
+                                prefSymbolDir);
         symbolDir = QString::fromStdString(defaultDir);
     }
     return symbolDir;
@@ -298,8 +291,7 @@ std::string Preferences::svgFile()
 {
     std::string defaultDir = App::Application::getResourceDir() + "Mod/TechDraw/Patterns/";
     std::string defaultFileName = defaultDir + "simple.svg";
-    std::string prefHatchFile
-        = getPreferenceGroup("Files")->GetASCII("FileHatch", defaultFileName.c_str());
+    std::string prefHatchFile = getPreferenceGroup("Files")->GetASCII("FileHatch", defaultFileName.c_str());
     if (prefHatchFile.empty()) {
         prefHatchFile = defaultFileName;
     }
@@ -315,8 +307,7 @@ std::string Preferences::patFile()
 {
     std::string defaultDir = App::Application::getResourceDir() + "Mod/TechDraw/PAT/";
     std::string defaultFileName = defaultDir + "FCPAT.pat";
-    std::string prefHatchFile
-        = getPreferenceGroup("PAT")->GetASCII("FilePattern", defaultFileName.c_str());
+    std::string prefHatchFile = getPreferenceGroup("PAT")->GetASCII("FilePattern", defaultFileName.c_str());
     if (prefHatchFile.empty()) {
         prefHatchFile = defaultFileName;
     }
@@ -333,8 +324,7 @@ std::string Preferences::bitmapFill()
 {
     std::string defaultDir = App::Application::getResourceDir() + "Mod/TechDraw/Patterns/";
     std::string defaultFileName = defaultDir + "default.png";
-    std::string prefBitmapFile
-        = getPreferenceGroup("Files")->GetASCII("BitmapFill", defaultFileName.c_str());
+    std::string prefBitmapFile = getPreferenceGroup("Files")->GetASCII("BitmapFill", defaultFileName.c_str());
     if (prefBitmapFile.empty()) {
         prefBitmapFile = defaultFileName;
     }
@@ -392,9 +382,7 @@ void Preferences::monochrome(bool state)
 Base::Color Preferences::lightTextColor()
 {
     Base::Color result;
-    result.setPackedValue(
-        getPreferenceGroup("Colors")->GetUnsigned("LightTextColor", 0xFFFFFFFF)
-    );  // #FFFFFFFF white
+    result.setPackedValue(getPreferenceGroup("Colors")->GetUnsigned("LightTextColor", 0xFFFFFFFF));//#FFFFFFFF white
     return result;
 }
 
@@ -479,16 +467,8 @@ int Preferences::lineStandard()
     // this message will appear many times if the parameter is invalid.
     int parameterValue = getPreferenceGroup("Standards")->GetInt("LineStandard", 1);
     if (parameterValue < 0) {
-        Base::Console().warning(
-            "{}",
-            qPrintable(
-                QApplication::translate(
-                    "Preferences",
-                    "The LineStandard parameter is invalid. Using zero instead.",
-                    nullptr
-                )
-            )
-        );
+        Base::Console().warning("{}", qPrintable(QApplication::translate(
+        "Preferences", "The LineStandard parameter is invalid. Using zero instead.", nullptr)));
         return 0;
     }
     return getPreferenceGroup("Standards")->GetInt("LineStandard", 1);
@@ -510,8 +490,7 @@ std::string Preferences::lineDefinitionLocation()
 std::string Preferences::lineElementsLocation()
 {
     std::string defaultDir = App::Application::getResourceDir() + "Mod/TechDraw/LineGroup/";
-    std::string prefDir
-        = getPreferenceGroup("Files")->GetASCII("LineElementLocation", defaultDir.c_str());
+    std::string prefDir = getPreferenceGroup("Files")->GetASCII("LineElementLocation", defaultDir.c_str());
     return prefDir;
 }
 
@@ -549,8 +528,8 @@ int Preferences::BreakLineStyle()
 
 
 // LineSpacingISO is stored as a double in DlgPrefsTechDrawDimensionsImp.cpp but was being accessed
-// as an int here, so the default was always returned. If we make DlgPrefsTechDrawDimensionsImp
-// handle ints, then anybody who had set a custom spacing would need to update their preference.
+// as an int here, so the default was always returned. If we make DlgPrefsTechDrawDimensionsImp handle
+// ints, then anybody who had set a custom spacing would need to update their preference.
 float Preferences::LineSpacingISO()
 {
     return getPreferenceGroup("Dimensions")->GetFloat("LineSpacingFactorISO", 2);
@@ -589,11 +568,11 @@ int Preferences::LineCapStyle()
     int currentIndex = LineCapIndex();
     switch (currentIndex) {
         case 0:
-            return static_cast<Qt::PenCapStyle>(0x20);  // round;
+            return static_cast<Qt::PenCapStyle>(0x20);   //round;
         case 1:
-            return static_cast<Qt::PenCapStyle>(0x10);  // square;
+            return static_cast<Qt::PenCapStyle>(0x10);   //square;
         case 2:
-            return static_cast<Qt::PenCapStyle>(0x00);  // flat
+            return static_cast<Qt::PenCapStyle>(0x00);   //flat
         default:
             return static_cast<Qt::PenCapStyle>(0x20);
     }
@@ -618,8 +597,8 @@ bool Preferences::showSectionLine()
     return getPreferenceGroup("Decorations")->GetBool("ShowSectionLine", true);
 }
 
-//! true if the section cut line should be drawn on the source view. Some conventions do not draw
-//! the actual cut line, but only the change points, arrows and symbols.
+//! true if the section cut line should be drawn on the source view. Some conventions do not draw the
+//! actual cut line, but only the change points, arrows and symbols.
 bool Preferences::includeCutLine()
 {
     return getPreferenceGroup("Decorations")->GetBool("IncludeCutLine", true);
@@ -673,8 +652,7 @@ double Preferences::SnapDimensionsTextFactor()
     return getPreferenceGroup("Dimensions")->GetFloat("SnapDimensionsTextFactor", 0.4);
 }
 
-//! percentage of inter-dimension distance (cascade spacing from dimAttributes?) to use in deciding
-//! to snap dimension
+//! percentage of inter-dimension distance (cascade spacing from dimAttributes?) to use in deciding to snap dimension
 double Preferences::SnapDimensionsChainFactor()
 {
     return getPreferenceGroup("Dimensions")->GetFloat("SnapDimensionsChainFactor", 0.2);
@@ -686,13 +664,10 @@ double Preferences::SnapDimensionsChainFactor()
 //! developers.
 Qt::KeyboardModifiers Preferences::multiselectModifiers()
 {
-    uint iModifiers = getPreferenceGroup("General")->GetUnsigned(
-        "MultiselectModifiers",
-        (uint)Qt::ControlModifier
-    );
+    uint iModifiers = getPreferenceGroup("General")->GetUnsigned("MultiselectModifiers", (uint)Qt::ControlModifier);
     return (Qt::KeyboardModifiers)iModifiers;
-    //    Qt::KeyboardModifiers testMods = Qt::ControlModifier;
-    //    return testMods;
+//    Qt::KeyboardModifiers testMods = Qt::ControlModifier;
+//    return testMods;
 }
 
 
@@ -700,13 +675,10 @@ Qt::KeyboardModifiers Preferences::multiselectModifiers()
 //! are moved together.  Traditionally Ctrl+drag, but that can be in conflict with multi selection.
 Qt::KeyboardModifiers Preferences::balloonDragModifiers()
 {
-    uint iModifiers = getPreferenceGroup("General")->GetUnsigned(
-        "BalloonDragModifier",
-        (uint)Qt::ControlModifier
-    );
+    uint iModifiers = getPreferenceGroup("General")->GetUnsigned("BalloonDragModifier", (uint)Qt::ControlModifier);
     return (Qt::KeyboardModifiers)iModifiers;
-    //    Qt::KeyboardModifiers testMods = Qt::ShiftModifier | Qt::ControlModifier;
-    //    return testMods;
+//    Qt::KeyboardModifiers testMods = Qt::ShiftModifier | Qt::ControlModifier;
+//    return testMods;
 }
 
 
@@ -779,8 +751,7 @@ bool Preferences::printCenterMarks()
 }
 
 
-//! true if old style transparency values should be converted to new style alpha values for color
-//! properties.
+//! true if old style transparency values should be converted to new style alpha values for color properties.
 bool Preferences::fixColorAlphaOnLoad()
 {
     return getPreferenceGroup("General")->GetBool("FixColorAlphaOnLoad", true);
@@ -791,8 +762,7 @@ FaceFinderVersion Preferences::faceFinderVersion()
     int faceFinderVer = getPreferenceGroup("General")->GetInt("FaceFinderVersion", -1);
     if (faceFinderVer < 0) {
         return getPreferenceGroup("General")->GetBool("NewFaceFinder", true)
-            ? FaceFinderVersion::v26_3
-            : FaceFinderVersion::v0_17;
+               ? FaceFinderVersion::v26_3 : FaceFinderVersion::v0_17;
     }
     else if (faceFinderVer > static_cast<int>(FaceFinderVersion::v26_3)) {
         // Return the newest supported Face Finder algorithm

@@ -23,14 +23,14 @@
  *                                                                         *
  ***************************************************************************/
 
-#include <QAction>
-#include <QList>
-#include <QMdiArea>
-#include <QMdiSubWindow>
-#include <QMenu>
-#include <QMessageBox>
-#include <QPointer>
-#include <QTextStream>
+# include <QAction>
+# include <QList>
+# include <QMdiArea>
+# include <QMdiSubWindow>
+# include <QMenu>
+# include <QMessageBox>
+# include <QPointer>
+# include <QTextStream>
 
 #include <fastsignals/signal.h>
 #include <fastsignals/connection.h>
@@ -76,10 +76,8 @@ PROPERTY_SOURCE(TechDrawGui::ViewProviderPage, Gui::ViewProviderDocumentObject)
 // Construction/Destruction
 
 ViewProviderPage::ViewProviderPage()
-    : m_mdiView(nullptr)
-    , m_graphicsView(nullptr)
-    , m_graphicsScene(nullptr)
-    , m_frameToggle(false)
+    : m_mdiView(nullptr),  m_graphicsView(nullptr), m_graphicsScene(nullptr),
+      m_frameToggle(false)
 {
     initExtension(this);
 
@@ -88,30 +86,15 @@ ViewProviderPage::ViewProviderPage()
 
     // NOLINTBEGIN
     // ShowFrames is no longer used
-    ADD_PROPERTY_TYPE(
-        ShowFrames,
-        (false),
-        group,
-        App::Prop_None,
-        "Show or hide view frames and labels on this page"
-    );
+    ADD_PROPERTY_TYPE(ShowFrames, (false), group, App::Prop_None,
+                      "Show or hide view frames and labels on this page");
     ShowFrames.setStatus(App::Property::Hidden, true);
     ShowFrames.setStatus(App::Property::ReadOnly, true);
 
-    ADD_PROPERTY_TYPE(
-        ShowGrid,
-        (PreferencesGui::showGrid()),
-        group,
-        App::Prop_None,
-        "Show or hide a grid on this page"
-    );
-    ADD_PROPERTY_TYPE(
-        GridSpacing,
-        (PreferencesGui::gridSpacing()),
-        group,
-        (App::PropertyType::Prop_None),
-        "Grid line spacing in mm"
-    );
+    ADD_PROPERTY_TYPE(ShowGrid, (PreferencesGui::showGrid()), group, App::Prop_None,
+                      "Show or hide a grid on this page");
+    ADD_PROPERTY_TYPE(GridSpacing, (PreferencesGui::gridSpacing()), group,
+                      (App::PropertyType::Prop_None), "Grid line spacing in mm");
     // NOLINTEND
 
     // Do not show in property editor   why? wf  WF: because DisplayMode applies only to coin and we
@@ -119,17 +102,17 @@ ViewProviderPage::ViewProviderPage()
     DisplayMode.setStatus(App::Property::Hidden, true);
 
     m_graphicsScene = new QGSPage(this);
-    m_graphicsScene->setItemIndexMethod(QGraphicsScene::NoIndex);  // this prevents crash when deleting
-                                                                   // dims. scene(view?) indices of
-                                                                   // dirty regions gets out of sync.
-                                                                   // missing prepareGeometryChange
-                                                                   // somewhere???? QTBUG-18021???
+    m_graphicsScene->setItemIndexMethod(
+        QGraphicsScene::NoIndex);//this prevents crash when deleting dims.
+                                 //scene(view?) indices of dirty regions gets
+                                 //out of sync.  missing prepareGeometryChange
+                                 //somewhere???? QTBUG-18021???
 }
 
 
 ViewProviderPage::~ViewProviderPage()
 {
-    removeMDIView();  // if the MDIViewPage is still in MainWindow, remove it.
+    removeMDIView();//if the MDIViewPage is still in MainWindow, remove it.
     m_graphicsScene->deleteLater();
 }
 
@@ -137,15 +120,15 @@ void ViewProviderPage::attach(App::DocumentObject* pcFeat)
 {
     ViewProviderDocumentObject::attach(pcFeat);
 
-    // NOLINTBEGIN
+    //NOLINTBEGIN
     auto bnd = std::bind(&ViewProviderPage::onGuiRepaint, this, sp::_1);
-    // NOLINTEND
+    //NOLINTEND
     auto* feature = dynamic_cast<TechDraw::DrawPage*>(pcFeat);
     if (feature) {
         connectGuiRepaint = feature->signalGuiPaint.connect(bnd);
         if (feature->isAttachedToDocument()) {
-            // it could happen that feature is not completely in the document yet and getNameInDocument
-            // returns nullptr, so we only update m_myName if we got a valid string.
+            // it could happen that feature is not completely in the document yet and getNameInDocument returns
+            // nullptr, so we only update m_myName if we got a valid string.
             m_pageName = feature->getNameInDocument();
         }
         m_graphicsScene->setObjectName(QString::fromLocal8Bit(m_pageName.c_str()));
@@ -154,13 +137,13 @@ void ViewProviderPage::attach(App::DocumentObject* pcFeat)
 
 void ViewProviderPage::onChanged(const App::Property* prop)
 {
-    if (prop == &(ShowGrid) || prop == &(GridSpacing)) {
+    if (prop == &(ShowGrid) ||
+        prop == &(GridSpacing)) {
         setGrid();
     }
     else if (prop == &Visibility) {
-        // Visibility changes are handled in VPDO::onChanged -> show() or hide()
-    }
-    else if (prop == &ShowFrames) {
+        //Visibility changes are handled in VPDO::onChanged -> show() or hide()
+    } else if ( prop == &ShowFrames) {
         // I don't think we do anything here because we don't want to trigger a cascade?
         return;
     }
@@ -183,11 +166,11 @@ void ViewProviderPage::updateData(const App::Property* prop)
             sPixmap = "TechDraw_TreePageUnsync";
         }
         signalChangeIcon();
-        // if the template is changed, rebuild the visual
+        //if the template is changed, rebuild the visual
     }
     else if (prop == &(page->Template)) {
         if (!page->isUnsetting()) {
-            // check if a template has been added to scene first?
+            //check if a template has been added to scene first?
             m_graphicsScene->matchSceneRectToTemplate();
             m_graphicsScene->updateTemplate();
         }
@@ -232,21 +215,17 @@ bool ViewProviderPage::onDelete(const std::vector<std::string>& parms)
         QTextStream bodyMessageStream(&bodyMessage);
         bodyMessageStream << qApp->translate(
             "Std_Delete",
-            "The page is not empty, therefore the\nfollowing referencing objects might be lost:"
-        );
+            "The page is not empty, therefore the\nfollowing referencing objects might be lost:");
         bodyMessageStream << '\n';
         for (const auto& obj : objs) {
-            bodyMessageStream << '\n' << QString::fromUtf8(obj->Label.getValue());
+             bodyMessageStream << '\n' << QString::fromUtf8(obj->Label.getValue());
+
         }
         bodyMessageStream << "\n\n" << QObject::tr("Are you sure you want to continue?");
         // show and evaluate the dialog
         int DialogResult = QMessageBox::warning(
-            Gui::getMainWindow(),
-            qApp->translate("Std_Delete", "Object dependencies"),
-            bodyMessage,
-            QMessageBox::Yes,
-            QMessageBox::No
-        );
+            Gui::getMainWindow(), qApp->translate("Std_Delete", "Object dependencies"), bodyMessage,
+            QMessageBox::Yes, QMessageBox::No);
         if (DialogResult == QMessageBox::Yes) {
             removeMDIView();
             return true;
@@ -272,8 +251,8 @@ void ViewProviderPage::setupContextMenu(QMenu* menu, QObject* receiver, const ch
 bool ViewProviderPage::setEdit(const int ModNum)
 {
     if (ModNum == ShowDrawing) {
-        showMDIViewPage();  // show the drawing
-        return false;       // finished editing
+        showMDIViewPage();// show the drawing
+        return false;     //finished editing
     }
 
     if (ModNum == ToggleUpdate) {
@@ -450,8 +429,7 @@ std::vector<App::DocumentObject*> ViewProviderPage::claimChildren() const
                 continue;
             }
 
-            // Don't collect if dimension, balloon, hatch or member of ClipGroup as these should be
-            // grouped elsewhere
+            // Don't collect if dimension, balloon, hatch or member of ClipGroup as these should be grouped elsewhere
             if (obj->isDerivedFrom<TechDraw::DrawViewDimension>()
                 || obj->isDerivedFrom<TechDraw::DrawHatch>()
                 || obj->isDerivedFrom<TechDraw::DrawGeomHatch>()
@@ -468,21 +446,12 @@ std::vector<App::DocumentObject*> ViewProviderPage::claimChildren() const
     }
 }
 
-bool ViewProviderPage::isShow() const
-{
-    return Visibility.getValue();
-}
+bool ViewProviderPage::isShow() const { return Visibility.getValue(); }
 
 
-bool ViewProviderPage::getFrameState() const
-{
-    return m_frameToggle;
-}
+bool ViewProviderPage::getFrameState() const { return m_frameToggle; }
 
-void ViewProviderPage::setFrameState(bool state)
-{
-    m_frameToggle = state;
-}
+void ViewProviderPage::setFrameState(bool state) { m_frameToggle = state; }
 
 void ViewProviderPage::toggleFrameState()
 {
@@ -536,12 +505,9 @@ bool ViewProviderPage::canDragObject(App::DocumentObject* docObj) const
     return getVPPExtension()->extensionCanDragObject(docObj);
 }
 
-bool ViewProviderPage::canDropObjectEx(
-    App::DocumentObject* obj,
-    App::DocumentObject* owner,
-    const char* subname,
-    const std::vector<std::string>& elements
-) const
+bool ViewProviderPage::canDropObjectEx(App::DocumentObject* obj, App::DocumentObject* owner,
+                                       const char* subname,
+                                       const std::vector<std::string>& elements) const
 {
     return getVPPExtension()->extensionCanDropObjectEx(obj, owner, subname, elements);
 }
@@ -560,7 +526,7 @@ void ViewProviderPage::dropObject(App::DocumentObject* docObj)
 void ViewProviderPage::onGuiRepaint(const TechDraw::DrawPage* dp)
 {
     if (dp == getDrawPage()) {
-        // this signal is for us
+        //this signal is for us
         if (!getDrawPage()->isUnsetting()) {
             m_graphicsScene->fixOrphans();
         }
@@ -569,17 +535,14 @@ void ViewProviderPage::onGuiRepaint(const TechDraw::DrawPage* dp)
 
 TechDraw::DrawPage* ViewProviderPage::getDrawPage() const
 {
-    // during redo, pcObject can become invalid, but non-zero??
+    //during redo, pcObject can become invalid, but non-zero??
     if (!pcObject) {
         return nullptr;
     }
     return dynamic_cast<TechDraw::DrawPage*>(pcObject);
 }
 
-Gui::MDIView* ViewProviderPage::getMDIView() const
-{
-    return m_mdiView.data();
-}
+Gui::MDIView* ViewProviderPage::getMDIView() const { return m_mdiView.data(); }
 
 void ViewProviderPage::setGrid()
 {
@@ -587,17 +550,17 @@ void ViewProviderPage::setGrid()
     if (!dPage) {
         return;
     }
-    constexpr int A4LandscapeWide {298};
-    constexpr int A4LandscapeHigh {215};
+    constexpr int A4LandscapeWide{298};
+    constexpr int A4LandscapeHigh{215};
 
-    int pageWidth {A4LandscapeWide};
-    int pageHeight {A4LandscapeHigh};
+    int pageWidth{A4LandscapeWide};
+    int pageHeight{A4LandscapeHigh};
     //
     double gridStep = GridSpacing.getValue() > 0 ? GridSpacing.getValue() : 10.0;
     if (dPage) {
-        pageWidth = floor(dPage->getPageWidth());    // combining these 2 lines
-        pageWidth = std::max(1, pageWidth);          // causes 'no matching function' error
-        pageHeight = floor(dPage->getPageHeight());  // and again
+        pageWidth = floor(dPage->getPageWidth()); // combining these 2 lines
+        pageWidth = std::max(1, pageWidth);       // causes 'no matching function' error
+        pageHeight = floor(dPage->getPageHeight());   // and again
         pageHeight = std::max(1, pageHeight);
     }
     QGVPage* widget = getQGVPage();
@@ -630,33 +593,30 @@ ViewProviderPageExtension* ViewProviderPage::getVPPExtension() const
     return vppe;
 }
 
-const char* ViewProviderPage::whoAmI() const
-{
-    return m_pageName.c_str();
-}
+const char* ViewProviderPage::whoAmI() const { return m_pageName.c_str(); }
 
 
 void ViewProviderPage::fixSceneDependencies()
 {
     App::Document* doc = getDrawPage()->getDocument();
-    std::vector<App::DocumentObject*> docObjs = doc->getObjectsOfType(
-        TechDraw::DrawViewPart::getClassTypeId()
-    );
+    std::vector<App::DocumentObject*> docObjs =
+        doc->getObjectsOfType(TechDraw::DrawViewPart::getClassTypeId());
     for (auto& obj : docObjs) {
         Gui::ViewProvider* vp = Gui::Application::Instance->getViewProvider(obj);
         if (!vp) {
-            continue;  // can't fix this one
+            continue;// can't fix this one
         }
         auto* vpvp = dynamic_cast<TechDrawGui::ViewProviderViewPart*>(vp);
         if (!vpvp) {
-            continue;  // can't fix this one
+            continue;// can't fix this one
         }
         vpvp->fixSceneDependencies();
     }
+
 }
 
 //! convenient way to ask feature to redraw everything
-void ViewProviderPage::redrawPage() const
+void  ViewProviderPage::redrawPage() const
 {
     auto feature = getDrawPage();
     if (feature) {

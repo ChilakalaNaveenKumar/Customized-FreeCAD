@@ -40,11 +40,9 @@ import os
 
 translate = App.Qt.translate
 
-
 class TaskMoveView:
     def __init__(self):
         import os
-
         self._uiPath = App.getHomePath()
         self._uiPath = os.path.join(self._uiPath, "Mod/TechDraw/TechDrawTools/Gui/TaskMoveView.ui")
         self.form = Gui.PySideUic.loadUi(self._uiPath)
@@ -57,14 +55,14 @@ class TaskMoveView:
 
         self.viewName = ""
         self.fromPageName = ""
-        self.toPageName = ""
+        self.toPageName   = ""
 
         self.dialogOpen = False
 
         App.ActiveDocument.openTransaction("Move view")
 
     def accept(self):
-        #        print ("Accept")
+#        print ("Accept")
         view = App.ActiveDocument.getObject(self.viewName)
         fromPage = App.ActiveDocument.getObject(self.fromPageName)
         toPage = App.ActiveDocument.getObject(self.toPageName)
@@ -73,13 +71,13 @@ class TaskMoveView:
         return True
 
     def reject(self):
-        #        print ("Reject")
+#        print ("Reject")
         App.ActiveDocument.abortTransaction()
         return True
 
     def pickView(self):
-        #        print("pickView")
-        if self.dialogOpen:
+#        print("pickView")
+        if (self.dialogOpen) :
             return
         _dlgPath = App.getHomePath()
         _dlgPath = os.path.join(_dlgPath, "Mod/TechDraw/TechDrawTools/Gui/DlgPageChooser.ui")
@@ -93,7 +91,7 @@ class TaskMoveView:
             s = v.Label + " / " + v.Name
             item = QtGui.QListWidgetItem(s, dlg.lwPages)
             item.setData(QtCore.Qt.UserRole, v.Name)
-        if dlg.exec() == QtGui.QDialog.Accepted:
+        if (dlg.exec() == QtGui.QDialog.Accepted) :
             if dlg.lwPages.selectedItems():
                 selItem = dlg.lwPages.selectedItems()[0]
                 self.viewName = selItem.data(QtCore.Qt.UserRole)
@@ -101,8 +99,8 @@ class TaskMoveView:
         self.dialogOpen = False
 
     def pickFromPage(self):
-        #        print("pickFromPage")
-        if self.dialogOpen:
+#        print("pickFromPage")
+        if (self.dialogOpen) :
             return
         _dlgPath = App.getHomePath()
         _dlgPath = os.path.join(_dlgPath, "Mod/TechDraw/TechDrawTools/Gui/DlgPageChooser.ui")
@@ -116,7 +114,7 @@ class TaskMoveView:
             s = p.Label + " / " + p.Label
             item = QtGui.QListWidgetItem(s, dlg.lwPages)
             item.setData(QtCore.Qt.UserRole, p.Name)
-        if dlg.exec() == QtGui.QDialog.Accepted:
+        if (dlg.exec() == QtGui.QDialog.Accepted) :
             if dlg.lwPages.selectedItems():
                 selItem = dlg.lwPages.selectedItems()[0]
                 self.fromPageName = selItem.data(QtCore.Qt.UserRole)
@@ -124,8 +122,8 @@ class TaskMoveView:
         self.dialogOpen = False
 
     def pickToPage(self):
-        #        print("pickToPage")
-        if self.dialogOpen:
+#        print("pickToPage")
+        if (self.dialogOpen) :
             return
         _dlgPath = App.getHomePath()
         _dlgPath = os.path.join(_dlgPath, "Mod/TechDraw/TechDrawTools/Gui/DlgPageChooser.ui")
@@ -139,7 +137,7 @@ class TaskMoveView:
             s = p.Label + " / " + p.Name
             item = QtGui.QListWidgetItem(s, dlg.lwPages)
             item.setData(QtCore.Qt.UserRole, p.Name)
-        if dlg.exec() == QtGui.QDialog.Accepted:
+        if (dlg.exec() == QtGui.QDialog.Accepted) :
             if dlg.lwPages.selectedItems():
                 selItem = dlg.lwPages.selectedItems()[0]
                 self.toPageName = selItem.data(QtCore.Qt.UserRole)
@@ -153,3 +151,4 @@ class TaskMoveView:
         self.form.leFromPage.setText(fromPageName)
         self.toPageName = toPageName
         self.form.leToPage.setText(toPageName)
+

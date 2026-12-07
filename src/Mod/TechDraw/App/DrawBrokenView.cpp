@@ -98,36 +98,27 @@ using SU = ShapeUtils;
 //===========================================================================
 
 // NOLINTNEXTLINE
-const char* DrawBrokenView::BreakTypeEnums[] = {
+const char *DrawBrokenView::BreakTypeEnums[] = {
     QT_TRANSLATE_NOOP("DrawBrokenView", "None"),
     QT_TRANSLATE_NOOP("DrawBrokenView", "ZigZag"),
     QT_TRANSLATE_NOOP("DrawBrokenView", "Simple"),
-    nullptr
-};
+    nullptr};
 PROPERTY_SOURCE(TechDraw::DrawBrokenView, TechDraw::DrawViewPart)
 
 DrawBrokenView::DrawBrokenView()
 {
     static const char* sgroup = "Broken view";
-    constexpr double DefaultGapSizeMm {10.0};
+    constexpr double DefaultGapSizeMm{10.0};
 
-    ADD_PROPERTY_TYPE(
-        Breaks,
-        (nullptr),
-        sgroup,
-        App::Prop_None,
-        "Objects in the 3D view that define the start/end points and direction of breaks in this "
-        "view."
-    );
+    ADD_PROPERTY_TYPE(Breaks, (nullptr), sgroup, App::Prop_None,
+                      "Objects in the 3D view that define the start/end points and direction of breaks in this view.");
     Breaks.setScope(App::LinkScope::Global);
     Breaks.setAllowExternal(true);
-    ADD_PROPERTY_TYPE(
-        Gap,
-        (DefaultGapSizeMm),
-        sgroup,
-        App::Prop_None,
-        "The separation distance for breaks in this view (unscaled 3D length)."
-    );
+    ADD_PROPERTY_TYPE(Gap,
+                      (DefaultGapSizeMm),
+                      sgroup,
+                      App::Prop_None,
+                      "The separation distance for breaks in this view (unscaled 3D length).");
 }
 
 
@@ -137,7 +128,8 @@ short DrawBrokenView::mustExecute() const
         return TechDraw::DrawViewPart::mustExecute();
     }
 
-    if (Breaks.isTouched() || Gap.isTouched()) {
+    if (Breaks.isTouched() ||
+        Gap.isTouched() ) {
         return 1;
     }
 
@@ -153,13 +145,13 @@ App::DocumentObjectExecReturn* DrawBrokenView::execute()
 
     if (waitingForResult()) {
         // don't start something new until the in-progress events complete
-        return DrawView::execute();  // NOLINT
+        return DrawView::execute();     // NOLINT
     }
 
     TopoDS_Shape shape = getSourceShape();
     if (shape.IsNull()) {
         Base::Console().message("DBV::execute - {} - Source shape is Null.\n", getNameInDocument());
-        return DrawView::execute();  // NOLINT
+        return DrawView::execute();     // NOLINT
     }
 
     BRepBuilderAPI_Copy BuilderCopy(shape);
@@ -171,7 +163,7 @@ App::DocumentObjectExecReturn* DrawBrokenView::execute()
 
     partExec(m_compressedShape);
 
-    return DrawView::execute();  // NOLINT
+    return DrawView::execute();     // NOLINT
 }
 
 
@@ -195,10 +187,7 @@ TopoDS_Shape DrawBrokenView::breakShape(const TopoDS_Shape& shapeToBreak) const
 
 //! applies a single break to the input shape.  returns a compound of the
 //! broken pieces.
-TopoDS_Shape DrawBrokenView::apply1Break(
-    const App::DocumentObject& breakObj,
-    const TopoDS_Shape& inShape
-) const
+TopoDS_Shape DrawBrokenView::apply1Break(const App::DocumentObject& breakObj, const TopoDS_Shape& inShape) const
 {
     auto breakPoints = breakPointsFromObj(breakObj);
     if (breakPoints.first.IsEqual(breakPoints.second, EWTOLERANCE)) {
@@ -216,9 +205,9 @@ TopoDS_Shape DrawBrokenView::apply1Break(
     moveDir0 = DU::closestBasisOriented(moveDir0);
     auto halfSpace0 = makeHalfSpace(breakPoints.first, moveDir0, breakPoints.second);
 
-    // FCBRepAlgoAPI_Cut gets upset about cutting non-solids?? "XXX is not a solid" from
-    // Boolean::execute(). We are cutting Compounds and that is valid in BRepAlgoAPI_Cut, but maybe
-    // not in FCBRepAlgoAPI_Cut? See sample file here: https://github.com/FreeCAD/FreeCAD/issues/27414
+    // FCBRepAlgoAPI_Cut gets upset about cutting non-solids?? "XXX is not a solid" from Boolean::execute().
+    // We are cutting Compounds and that is valid in BRepAlgoAPI_Cut, but maybe not in FCBRepAlgoAPI_Cut?
+    // See sample file here: https://github.com/FreeCAD/FreeCAD/issues/27414
     BRepAlgoAPI_Cut mkCut0(inShape, halfSpace0);
     if (!mkCut0.IsDone() || mkCut0.Shape().IsNull()) {
         Base::Console().warning("Failed to make first cut for break {}.\n", breakObj.Label.getValue());
@@ -236,7 +225,7 @@ TopoDS_Shape DrawBrokenView::apply1Break(
 
     // see mkCut0 above
     BRepAlgoAPI_Cut mkCut1(inShape, halfSpace1);
-    if (!mkCut1.IsDone() || mkCut1.Shape().IsNull()) {
+    if (!mkCut1.IsDone()|| mkCut1.Shape().IsNull()) {
         Base::Console().warning("Failed to make second cut for break {}.\n", breakObj.Label.getValue());
         return {};
     }
@@ -263,13 +252,11 @@ TopoDS_Shape DrawBrokenView::compressShape(const TopoDS_Shape& shapeToCompress) 
 //! a break:        BbbbbbbB
 //! a piece:  PpppP                     move right by removed(B)
 //! a piece:                  PppppP    no need to move
-TopoDS_Shape DrawBrokenView::compressHorizontal(const TopoDS_Shape& shapeToCompress) const
+TopoDS_Shape  DrawBrokenView::compressHorizontal(const TopoDS_Shape& shapeToCompress)const
 {
     std::vector<TopoDS_Shape> pieces = getPieces(shapeToCompress);
     std::vector<App::DocumentObject*> breaksAll = Breaks.getValues();
-    Base::Vector3d moveDirection = DU::closestBasisOriented(
-        Base::convertTo<Base::Vector3d>(getProjectionCS().XDirection())
-    );
+    Base::Vector3d moveDirection = DU::closestBasisOriented(Base::convertTo<Base::Vector3d>(getProjectionCS().XDirection()));
     bool descend = false;
     BreakList sortedBreaks = makeSortedBreakList(breaksAll, moveDirection, descend);
     PieceLimitList limits = getPieceLimits(pieces, moveDirection);
@@ -278,9 +265,9 @@ TopoDS_Shape DrawBrokenView::compressHorizontal(const TopoDS_Shape& shapeToCompr
     // for the break
     for (auto& breakItem : sortedBreaks) {
         // check each break against all the pieces
-        Base::Vector3d netBreakDisplace = moveDirection
-            * (removedLengthFromObj(*breakItem.breakObj) - Gap.getValue());
-        size_t iPiece {0};
+        Base::Vector3d netBreakDisplace =
+            moveDirection * (removedLengthFromObj(*breakItem.breakObj) - Gap.getValue());
+        size_t iPiece{0};
         for (auto& pieceLimit : limits) {
             // check each piece against the current break
             if (moveThisPiece(pieceLimit, breakItem, moveDirection)) {
@@ -305,15 +292,13 @@ TopoDS_Shape DrawBrokenView::compressHorizontal(const TopoDS_Shape& shapeToCompr
 
 //! move the broken pieces in the input shape "Up" to close up the removed areas.
 //! note: breaks and pieces should not intersect by this point
-TopoDS_Shape DrawBrokenView::compressVertical(const TopoDS_Shape& shapeToCompress) const
+TopoDS_Shape  DrawBrokenView::compressVertical(const TopoDS_Shape& shapeToCompress)const
 {
     auto pieces = getPieces(shapeToCompress);
 
     auto breaksAll = Breaks.getValues();
     // not sure about using closestBasis here. may prevent oblique breaks later.
-    auto moveDirection = DU::closestBasisOriented(
-        Base::convertTo<Base::Vector3d>(getProjectionCS().YDirection())
-    );
+    auto moveDirection = DU::closestBasisOriented(Base::convertTo<Base::Vector3d>(getProjectionCS().YDirection()));
 
     bool descend = false;
     auto sortedBreaks = makeSortedBreakList(breaksAll, moveDirection, descend);
@@ -322,9 +307,9 @@ TopoDS_Shape DrawBrokenView::compressVertical(const TopoDS_Shape& shapeToCompres
     // for the break
     for (auto& breakItem : sortedBreaks) {
         // check each break against all the pieces
-        Base::Vector3d netBreakDisplace = moveDirection
-            * (removedLengthFromObj(*breakItem.breakObj) - Gap.getValue());
-        size_t iPiece {0};
+        Base::Vector3d netBreakDisplace =
+            moveDirection * (removedLengthFromObj(*breakItem.breakObj) - Gap.getValue());
+        size_t iPiece{0};
         for (auto& pieceLimit : limits) {
             // check each piece against the current break using a fuzzy equality
             if (moveThisPiece(pieceLimit, breakItem, moveDirection)) {
@@ -349,14 +334,12 @@ TopoDS_Shape DrawBrokenView::compressVertical(const TopoDS_Shape& shapeToCompres
 
 //! returns a half space.  The half space is defined by a plane created by (planePoint,
 //! plane normal) and a point inside the half space (pointInSpace).
-TopoDS_Shape DrawBrokenView::makeHalfSpace(
-    const Base::Vector3d& planePoint,
-    const Base::Vector3d& planeNormal,
-    const Base::Vector3d& pointInSpace
-) const
+TopoDS_Shape DrawBrokenView::makeHalfSpace(const Base::Vector3d& planePoint,
+                                           const Base::Vector3d& planeNormal,
+                                           const Base::Vector3d& pointInSpace) const
 {
     auto origin = Base::convertTo<gp_Pnt>(planePoint);
-    auto axis = Base::convertTo<gp_Dir>(planeNormal);
+    auto axis   = Base::convertTo<gp_Dir>(planeNormal);
     gp_Pln plane(origin, axis);
     BRepBuilderAPI_MakeFace mkFace(plane);
     BRepPrimAPI_MakeHalfSpace mkHalf(mkFace.Face(), Base::convertTo<gp_Pnt>(pointInSpace));
@@ -366,9 +349,7 @@ TopoDS_Shape DrawBrokenView::makeHalfSpace(
 
 
 //! extract the break points from the break object.
-std::pair<Base::Vector3d, Base::Vector3d> DrawBrokenView::breakPointsFromObj(
-    const App::DocumentObject& breakObj
-) const
+std::pair<Base::Vector3d, Base::Vector3d> DrawBrokenView::breakPointsFromObj(const App::DocumentObject& breakObj) const
 {
     if (ShapeExtractor::isSketchObject(&breakObj)) {
         return breakPointsFromSketch(breakObj);
@@ -415,7 +396,7 @@ bool DrawBrokenView::isBreakObject(const App::DocumentObject& breakObj)
         return isBreakObjectSketch(breakObj);
     }
     TopoDS_Shape locShape = ShapeExtractor::getLocatedShape(&breakObj);
-    return (!locShape.IsNull() && locShape.ShapeType() == TopAbs_EDGE);
+    return  (!locShape.IsNull() && locShape.ShapeType() == TopAbs_EDGE);
 }
 
 //! determine if a sketch object can be used as a break object
@@ -441,20 +422,17 @@ bool DrawBrokenView::isBreakObjectSketch(const App::DocumentObject& breakObj)
     }
     // they should both have the same orientation
     TopoDS_Edge first = sketchEdges.front();
-    TopoDS_Edge last = sketchEdges.back();
+    TopoDS_Edge last  = sketchEdges.back();
     return SU::edgesAreParallel(first, last);
 }
 
 //! extract the break points from a sketch.  The sketch is expected to contain
 //! 2 vertical or horizontal edges only.
-std::pair<Base::Vector3d, Base::Vector3d> DrawBrokenView::breakPointsFromSketch(
-    const App::DocumentObject& breakObj
-) const
+std::pair<Base::Vector3d, Base::Vector3d> DrawBrokenView::breakPointsFromSketch(const App::DocumentObject& breakObj) const
 {
     TopoDS_Shape locShape = ShapeExtractor::getLocatedShape(&breakObj);
     if (locShape.IsNull()) {
-        return {Base::Vector3d(), Base::Vector3d()};
-        ;
+        return {Base::Vector3d(), Base::Vector3d()};;
     }
 
     // get the edges from the shape.
@@ -471,8 +449,9 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawBrokenView::breakPointsFromSketch(
 
     // they should both have the same orientation
     TopoDS_Edge first = sketchEdges.front();
-    TopoDS_Edge last = sketchEdges.back();
-    if ((isVertical(first) && isVertical(last)) || (isHorizontal(first) && isHorizontal(last))) {
+    TopoDS_Edge last  = sketchEdges.back();
+    if ((isVertical(first) && isVertical(last)) ||
+        (isHorizontal(first) && isHorizontal(last))) {
         // get points on each edge that are in line with the center of the sketch
         // along the break direction
         Bnd_Box edgeBox;
@@ -481,7 +460,9 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawBrokenView::breakPointsFromSketch(
         BRepBndLib::AddOptimal(last, edgeBox);
         double xMin = 0, xMax = 0, yMin = 0, yMax = 0, zMin = 0, zMax = 0;  // NOLINT
         edgeBox.Get(xMin, yMin, zMin, xMax, yMax, zMax);
-        Base::Vector3d center((xMin + xMax) / 2, (yMin + yMax) / 2, (zMin + zMax) / 2);
+        Base::Vector3d center( (xMin + xMax) / 2,
+                               (yMin + yMax) / 2,
+                               (zMin + zMax) / 2 );
         auto ends0 = SU::getEdgeEnds(first);
         auto dir0 = ends0.second - ends0.first;
         dir0.Normalize();
@@ -493,18 +474,16 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawBrokenView::breakPointsFromSketch(
         dir1.Normalize();
         auto break1 = center.Perpendicular(ends1.first, dir1);
 
-        return {break0, break1};
+        return { break0, break1 };
     }
 
     return {Base::Vector3d(), Base::Vector3d()};
 }
 
 
-//! extract the break points from an edge.  The edge should be vertical or horizontal, perpendicular
-//! to the desired break lines.
-std::pair<Base::Vector3d, Base::Vector3d> DrawBrokenView::breakPointsFromEdge(
-    const App::DocumentObject& breakObj
-) const
+//! extract the break points from an edge.  The edge should be vertical or horizontal, perpendicular to the desired
+//! break lines.
+std::pair<Base::Vector3d, Base::Vector3d> DrawBrokenView::breakPointsFromEdge(const App::DocumentObject& breakObj) const
 {
     TopoDS_Shape locShape = ShapeExtractor::getLocatedShape(&breakObj);
     if (locShape.IsNull() || locShape.ShapeType() != TopAbs_EDGE) {
@@ -519,9 +498,7 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawBrokenView::breakPointsFromEdge(
 
 
 //! determine the rectangle to be occupied by the break lines. used by gui.
-std::pair<Base::Vector3d, Base::Vector3d> DrawBrokenView::breakBoundsFromObj(
-    const App::DocumentObject& breakObj
-) const
+std::pair<Base::Vector3d, Base::Vector3d> DrawBrokenView::breakBoundsFromObj(const App::DocumentObject& breakObj) const
 {
     if (ShapeExtractor::isSketchObject(&breakObj)) {
         auto unscaled = breakBoundsFromSketch(breakObj);
@@ -539,9 +516,7 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawBrokenView::breakBoundsFromObj(
 
 //! extract the boundary of the break lines from a sketch (3d coords) and map to this
 //! broken view.  used in making break lines.
-std::pair<Base::Vector3d, Base::Vector3d> DrawBrokenView::breakBoundsFromSketch(
-    const App::DocumentObject& breakObj
-) const
+std::pair<Base::Vector3d, Base::Vector3d> DrawBrokenView::breakBoundsFromSketch(const App::DocumentObject& breakObj) const
 {
     std::pair<Base::Vector3d, Base::Vector3d> breakPoints = breakPointsFromObj(breakObj);
     Base::Vector3d center = (breakPoints.first + breakPoints.second) / 2;
@@ -561,14 +536,12 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawBrokenView::breakBoundsFromSketch(
     corner1 = mapPoint3dToView(corner1);
 
     // these are unscaled, unrotated points
-    return {corner0, corner1};
+    return{corner0, corner1};
 }
 
 
 //! extract the boundary of the break lines from an edge
-std::pair<Base::Vector3d, Base::Vector3d> DrawBrokenView::breakBoundsFromEdge(
-    const App::DocumentObject& breakObj
-) const
+std::pair<Base::Vector3d, Base::Vector3d> DrawBrokenView::breakBoundsFromEdge(const App::DocumentObject& breakObj) const
 {
     TopoDS_Shape locShape = ShapeExtractor::getLocatedShape(&breakObj);
     if (locShape.IsNull() || locShape.ShapeType() != TopAbs_EDGE) {
@@ -581,20 +554,20 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawBrokenView::breakBoundsFromEdge(
     Base::Vector3d direction = end - start;
     double length = direction.Length();
     direction.Normalize();
-    Base::Vector3d stdX {1.0, 0.0, 0.0};
-    Base::Vector3d stdY {0.0, 1.0, 0.0};
-    if (DU::fpCompare(fabs(direction.Dot(stdX)), 1.0, EWTOLERANCE)) {
+    Base::Vector3d stdX{1.0, 0.0, 0.0};
+    Base::Vector3d stdY{0.0, 1.0, 0.0};
+    if (DU::fpCompare(fabs(direction.Dot(stdX)), 1.0, EWTOLERANCE) ) {
         double left = std::min(start.x, end.x);
         double right = std::max(start.x, end.x);
         // not wild about this for top/bottom
         double top = start.y + length;
         double bottom = start.y - length;
-        Base::Vector3d topLeft {left, top, 0.0};
-        Base::Vector3d bottomRight {right, bottom, 0.0};
-        return {topLeft, bottomRight};
+        Base::Vector3d topLeft{left, top, 0.0};
+        Base::Vector3d bottomRight{right, bottom, 0.0};
+        return{topLeft, bottomRight};
     }
 
-    if (!DU::fpCompare(fabs(direction.Dot(stdY)), 1.0, EWTOLERANCE)) {
+    if (!DU::fpCompare(fabs(direction.Dot(stdY)), 1.0, EWTOLERANCE) ) {
         Base::Console().message("DBV::breakBoundsFromEdge - direction is neither X nor Y\n");
         // TODO: throw? return nonsense?
     }
@@ -603,9 +576,9 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawBrokenView::breakBoundsFromEdge(
     double right = start.x + length;
     double bottom = std::min(start.y, end.y);
     double top = std::max(start.y, end.y);
-    Base::Vector3d topLeft {left, top, 0.0};
-    Base::Vector3d bottomRight {right, bottom, 0.0};
-    return {topLeft, bottomRight};
+    Base::Vector3d topLeft{left, top, 0.0};
+    Base::Vector3d bottomRight{right, bottom, 0.0};
+    return{topLeft, bottomRight};
 }
 
 //! calculate the unscaled length of the breakline
@@ -617,7 +590,7 @@ double DrawBrokenView::breaklineLength(const App::DocumentObject& breakObj) cons
 
     TopoDS_Shape locShape = ShapeExtractor::getLocatedShape(&breakObj);
     if (!locShape.IsNull() && locShape.ShapeType() == TopAbs_EDGE) {
-        return breaklineLengthFromEdge(breakObj);
+        return  breaklineLengthFromEdge(breakObj);
     }
     return 0.0;
 }
@@ -636,7 +609,7 @@ double DrawBrokenView::breaklineLengthFromSketch(const App::DocumentObject& brea
         sketchEdges.push_back(TopoDS::Edge(expl.Current()));
     }
 
-    if (sketchEdges.size() < 2) {
+    if (sketchEdges.size() < 2)  {
         // need 2 edges
         Base::Console().message("DBV::breaklineLengthFromSketch - not enough edges\n");
     }
@@ -678,7 +651,7 @@ double DrawBrokenView::breaklineLengthFromEdge(const App::DocumentObject& breakO
 //! return true if the edge is vertical.
 bool DrawBrokenView::isVertical(const TopoDS_Edge& edge, const bool projected) const
 {
-    Base::Vector3d stdY {0.0, 1.0, 0.0};
+    Base::Vector3d stdY{0.0, 1.0, 0.0};
     auto ends = SU::getEdgeEnds(edge);
     auto edgeDir = ends.second - ends.first;
     edgeDir.Normalize();
@@ -687,7 +660,7 @@ bool DrawBrokenView::isVertical(const TopoDS_Edge& edge, const bool projected) c
     if (projected) {
         upDir = stdY;
     }
-    upDir.Normalize();  // probably superfluous
+    upDir.Normalize();      // probably superfluous
 
     return (DU::fpCompare(std::fabs(upDir.Dot(edgeDir)), 1.0, EWTOLERANCE));
 }
@@ -695,7 +668,7 @@ bool DrawBrokenView::isVertical(const TopoDS_Edge& edge, const bool projected) c
 //! return true if the input points are vertical
 bool DrawBrokenView::isVertical(std::pair<Base::Vector3d, Base::Vector3d> inPoints, bool projected) const
 {
-    Base::Vector3d stdY {0.0, 1.0, 0.0};
+    Base::Vector3d stdY{0.0, 1.0, 0.0};
     auto pointDir = inPoints.second - inPoints.first;
     pointDir.Normalize();
 
@@ -703,14 +676,14 @@ bool DrawBrokenView::isVertical(std::pair<Base::Vector3d, Base::Vector3d> inPoin
     if (projected) {
         upDir = stdY;
     }
-    upDir.Normalize();  // probably superfluous
+    upDir.Normalize();      // probably superfluous
     return (DU::fpCompare(std::fabs(upDir.Dot(pointDir)), 1.0, EWTOLERANCE));
 }
 
 //! return true if the edge is horizontal
 bool DrawBrokenView::isHorizontal(const TopoDS_Edge& edge, bool projected) const
 {
-    Base::Vector3d stdX {1.0, 0.0, 0.0};
+    Base::Vector3d stdX{1.0, 0.0, 0.0};
     auto ends = SU::getEdgeEnds(edge);
     auto edgeDir = ends.second - ends.first;
     edgeDir.Normalize();
@@ -719,17 +692,14 @@ bool DrawBrokenView::isHorizontal(const TopoDS_Edge& edge, bool projected) const
     if (projected) {
         sideDir = stdX;
     }
-    sideDir.Normalize();  // probably superfluous
+    sideDir.Normalize();      // probably superfluous
 
     return (DU::fpCompare(std::fabs(sideDir.Dot(edgeDir)), 1.0, EWTOLERANCE));
 }
 
 //! removes break objects from a list of document objects and returns the rest of the objects.
 //! used by TechDrawGui::Command
-std::vector<App::DocumentObject*> DrawBrokenView::removeBreakObjects(
-    std::vector<App::DocumentObject*> breaks,
-    std::vector<App::DocumentObject*> shapes
-)
+std::vector<App::DocumentObject*> DrawBrokenView::removeBreakObjects(std::vector<App::DocumentObject*> breaks, std::vector<App::DocumentObject*> shapes)
 {
     std::vector<App::DocumentObject*> result;
     for (auto& shapeObj : shapes) {
@@ -759,39 +729,33 @@ std::vector<TopoDS_Edge> DrawBrokenView::edgesFromCompound(const TopoDS_Shape& c
 }
 
 
-//! find the limits of each piece's bounding box in cardinal direction (if we support oblique
-//! projection directions, then the piece will have to be transformed to align with OXYZ cardinal
-//! axes as in DrawViewPart::getSizeAlongVector)
-PieceLimitList DrawBrokenView::getPieceLimits(
-    const std::vector<TopoDS_Shape>& pieces,
-    Base::Vector3d direction
-)
+//! find the limits of each piece's bounding box in cardinal direction (if we support oblique projection directions, then the
+//! piece will have to be transformed to align with OXYZ cardinal axes as in DrawViewPart::getSizeAlongVector)
+PieceLimitList DrawBrokenView::getPieceLimits(const std::vector<TopoDS_Shape>& pieces, Base::Vector3d direction)
 {
-    Base::Vector3d stdX {1.0, 0.0, 0.0};
-    Base::Vector3d stdY {0.0, 1.0, 0.0};
-    Base::Vector3d stdZ {0.0, 0.0, 1.0};
+    Base::Vector3d stdX{1.0, 0.0, 0.0};
+    Base::Vector3d stdY{0.0, 1.0, 0.0};
+    Base::Vector3d stdZ{0.0, 0.0, 1.0};
     PieceLimitList limits;
     limits.reserve(pieces.size());
     for (auto& item : pieces) {
         Bnd_Box pieceBox;
         pieceBox.SetGap(0.0);
         BRepBndLib::AddOptimal(item, pieceBox);
-        double xMin = 0, xMax = 0, yMin = 0, yMax = 0, zMin = 0, zMax = 0;  // NOLINT
+        double xMin = 0, xMax = 0, yMin = 0, yMax = 0, zMin = 0, zMax = 0;      // NOLINT
         pieceBox.Get(xMin, yMin, zMin, xMax, yMax, zMax);
         if (DU::fpCompare(std::fabs(direction.Dot(stdX)), 1.0, EWTOLERANCE)) {
-            PieceLimitEntry newEntry;  // NOLINT
+            PieceLimitEntry newEntry;       // NOLINT
             newEntry.highLimit = xMax;
             newEntry.lowLimit = xMin;
             limits.push_back(newEntry);
-        }
-        else if (DU::fpCompare(std::fabs(direction.Dot(stdY)), 1.0, EWTOLERANCE)) {
-            PieceLimitEntry newEntry;  // NOLINT
+        } else if (DU::fpCompare(std::fabs(direction.Dot(stdY)), 1.0, EWTOLERANCE)) {
+            PieceLimitEntry newEntry;       // NOLINT
             newEntry.highLimit = yMax;
             newEntry.lowLimit = yMin;
             limits.push_back(newEntry);
-        }
-        else {
-            PieceLimitEntry newEntry;  // NOLINT
+        } else {
+            PieceLimitEntry newEntry;       // NOLINT
             newEntry.highLimit = zMax;
             newEntry.lowLimit = zMin;
             limits.push_back(newEntry);
@@ -818,11 +782,9 @@ std::vector<TopoDS_Shape> DrawBrokenView::getPieces(const TopoDS_Shape& brokenSh
 
 //! retrieve the subelements of a shape that are of type desiredShapeType, but that do not
 //! belong to a shape of type avoidShapeType.
-std::vector<TopoDS_Shape> DrawBrokenView::getPiecesByType(
-    const TopoDS_Shape& shapeToSearch,
-    TopAbs_ShapeEnum desiredShapeType,
-    TopAbs_ShapeEnum avoidShapeType
-)
+std::vector<TopoDS_Shape> DrawBrokenView::getPiecesByType(const TopoDS_Shape& shapeToSearch,
+                                                          TopAbs_ShapeEnum desiredShapeType,
+                                                          TopAbs_ShapeEnum avoidShapeType)
 {
     std::vector<TopoDS_Shape> result;
 
@@ -835,40 +797,36 @@ std::vector<TopoDS_Shape> DrawBrokenView::getPiecesByType(
 }
 
 //! sort the breaks that match direction by their minimum limit
-BreakList DrawBrokenView::makeSortedBreakList(
-    const std::vector<App::DocumentObject*>& breaks,
-    const Base::Vector3d& direction,
-    const bool descend
-) const
+BreakList DrawBrokenView::makeSortedBreakList(const std::vector<App::DocumentObject*>& breaks,
+                                              const Base::Vector3d& direction,
+                                              const bool descend) const
 {
-    Base::Vector3d stdX {1.0, 0.0, 0.0};
-    Base::Vector3d stdY {0.0, 1.0, 0.0};
-    Base::Vector3d stdZ {0.0, 0.0, 1.0};
+    Base::Vector3d stdX{1.0, 0.0, 0.0};
+    Base::Vector3d stdY{0.0, 1.0, 0.0};
+    Base::Vector3d stdZ{0.0, 0.0, 1.0};
 
     BreakList unsorted;
     for (auto& breakObj : breaks) {
         auto breakDirection = directionFromObj(*breakObj);
         if (DU::fpCompare(std::fabs(direction.Dot(breakDirection)), 1.0, EWTOLERANCE)) {
             // this break interests us
-            BreakListEntry newEntry;  // NOLINT
+            BreakListEntry newEntry;        // NOLINT
             newEntry.breakObj = breakObj;
             auto breakPoints = breakPointsFromObj(*breakObj);
-            if (DU::fpCompare(std::fabs(direction.Dot(stdX)), 1.0, EWTOLERANCE)) {
+            if (DU::fpCompare(std::fabs(direction.Dot(stdX)), 1.0, EWTOLERANCE )) {
                 newEntry.lowLimit = std::min(breakPoints.first.x, breakPoints.second.x);
                 newEntry.highLimit = std::max(breakPoints.first.x, breakPoints.second.x);
-            }
-            else if (DU::fpCompare(std::fabs(direction.Dot(stdY)), 1.0, EWTOLERANCE)) {
+            } else if (DU::fpCompare(std::fabs(direction.Dot(stdY)), 1.0, EWTOLERANCE )) {
                 newEntry.lowLimit = std::min(breakPoints.first.y, breakPoints.second.y);
                 newEntry.highLimit = std::max(breakPoints.first.y, breakPoints.second.y);
-            }
-            else {
+            } else {
                 // must be Z!
                 newEntry.lowLimit = std::min(breakPoints.first.z, breakPoints.second.z);
                 newEntry.highLimit = std::max(breakPoints.first.z, breakPoints.second.z);
             }
             newEntry.netRemoved = removedLengthFromObj(*breakObj) - Gap.getValue();
             unsorted.push_back(newEntry);
-        }
+       }
     }
     BreakList sorted = sortBreaks(unsorted, descend);
     return sorted;
@@ -876,11 +834,9 @@ BreakList DrawBrokenView::makeSortedBreakList(
 
 
 //! find the compressed location of the breaks, and sort the result by lower limit
-BreakList DrawBrokenView::makeSortedBreakListCompressed(
-    const std::vector<App::DocumentObject*>& breaks,
-    const Base::Vector3d& moveDirection,
-    const bool descend
-) const
+BreakList DrawBrokenView::makeSortedBreakListCompressed(const std::vector<App::DocumentObject*>& breaks,
+                                                        const Base::Vector3d& moveDirection,
+                                                        const bool descend) const
 {
     // sortedBreaks is in lowLimit order
     auto sortedBreaks = makeSortedBreakList(breaks, moveDirection, descend);
@@ -893,20 +849,19 @@ BreakList DrawBrokenView::makeSortedBreakListCompressed(
     }
     size_t iBreak {0};
     for (auto& breakObj : sortedBreaks) {
-        BreakListEntry newEntry;  // NOLINT
-        double breakSum {0};
+        BreakListEntry newEntry;        // NOLINT
+        double breakSum{0};
         if (isDirectionReversed(moveDirection)) {
             for (size_t iSum = iBreak + 1; iSum < sortedBreaks.size(); iSum++) {
                 // shift right by the removed amount of all the breaks to the right of this break
                 breakSum += sortedBreaks.at(iSum).netRemoved;
             }
             newEntry.breakObj = breakObj.breakObj;
-            newEntry.lowLimit = breakObj.lowLimit - breakSum;  // move to right
+            newEntry.lowLimit = breakObj.lowLimit - breakSum;   // move to right
             newEntry.highLimit = newEntry.lowLimit + Gap.getValue();
             newEntry.netRemoved = breakObj.netRemoved;
             result.push_back(newEntry);
-        }
-        else {
+        } else {
             // forward   X-   low   high  X+
             for (size_t iSum = iBreak + 1; iSum < sortedBreaks.size(); iSum++) {
                 // shift right by the removed amount of all the breaks to the right of this break
@@ -937,7 +892,7 @@ BreakList DrawBrokenView::sortBreaks(BreakList& inList, bool descend)
 
 
 //! return true if entry0 "is less than" entry
-/*static*/ bool DrawBrokenView::breakLess(const BreakListEntry& entry0, const BreakListEntry& entry1)
+/*static*/bool DrawBrokenView::breakLess(const BreakListEntry& entry0, const BreakListEntry& entry1)
 {
     return (entry0.lowLimit < entry1.lowLimit);
 }
@@ -947,30 +902,26 @@ BreakList DrawBrokenView::sortBreaks(BreakList& inList, bool descend)
 //! dimensions.
 Base::Vector3d DrawBrokenView::mapPoint3dToView(Base::Vector3d point3d) const
 {
-    Base::Vector3d result {point3d};
+    Base::Vector3d result{point3d};
 
     auto breaksAll = Breaks.getValues();
     bool descend = false;
-    auto moveXDirection = DU::closestBasisOriented(
-        Base::convertTo<Base::Vector3d>(getProjectionCS().XDirection())
-    );
+    auto moveXDirection = DU::closestBasisOriented(Base::convertTo<Base::Vector3d>(getProjectionCS().XDirection()));
 
     // get the breaks that move us in X
     auto sortedXBreaks = makeSortedBreakList(breaksAll, moveXDirection, descend);
     double xLimit = DU::coordinateForDirection(point3d, moveXDirection);
 
     double xShift = shiftAmountShrink(xLimit, moveXDirection, sortedXBreaks);
-    Base::Vector3d xMove = moveXDirection * xShift;  // move to the right (+X)
+    Base::Vector3d xMove = moveXDirection * xShift;    // move to the right (+X)
 
-    auto moveYDirection = DU::closestBasisOriented(
-        Base::convertTo<Base::Vector3d>(getProjectionCS().YDirection())
-    );
+    auto moveYDirection = DU::closestBasisOriented(Base::convertTo<Base::Vector3d>(getProjectionCS().YDirection()));
     descend = false;
     // get the breaks that move us in Y
     auto sortedYBreaks = makeSortedBreakList(breaksAll, moveYDirection, descend);
     double yLimit = DU::coordinateForDirection(point3d, moveYDirection);
     double yShift = shiftAmountShrink(yLimit, moveYDirection, sortedYBreaks);
-    Base::Vector3d yMove = moveYDirection * yShift;  // move up (+Y)
+    Base::Vector3d yMove = moveYDirection * yShift;   // move up (+Y)
 
     auto moved3d = point3d + xMove + yMove;
     result = moved3d - getCompressedCentroid();
@@ -992,29 +943,24 @@ Base::Vector3d DrawBrokenView::mapPoint2dFromView(Base::Vector3d point2d) const
     gp_Ax3 projCS3(getProjectionCS(getCompressedCentroid()));
     gp_Trsf xTo3d;
     xTo3d.SetTransformation(projCS3, OXYZ);
-    auto pseudo3d = Base::convertTo<Base::Vector3d>(
-        Base::convertTo<gp_Pnt>(point2d).Transformed(xTo3d)
-    );
+    auto pseudo3d = Base::convertTo<Base::Vector3d>(Base::convertTo<gp_Pnt>(point2d).Transformed(xTo3d));
 
     // now shift down and left
     auto breaksAll = Breaks.getValues();
 
-    auto moveXDirection = DU::closestBasisOriented(
-        Base::convertTo<Base::Vector3d>(getProjectionCS().XDirection())
-    );
+    auto moveXDirection = DU::closestBasisOriented(Base::convertTo<Base::Vector3d>(getProjectionCS().XDirection()));
     // we are expanding, so the direction should be to the "left"/"down" which is the opposite of
     // our XDirection
     auto moveXReverser = isDirectionReversed(moveXDirection) ? 1.0 : -1.0;
-    bool descend = false;  // should be false so we move from lowest break to highest?
+    bool descend = false;     // should be false so we move from lowest break to highest?
     auto sortedXBreaks = makeSortedBreakList(breaksAll, moveXDirection, descend);
     double xLimit = DU::coordinateForDirection(pseudo3d, moveXDirection);
 
     std::vector<size_t> fullGaps;
-    int partialGapIndex {-1};
+    int partialGapIndex{-1};
     auto compressedXBreaks = makeSortedBreakListCompressed(breaksAll, moveXDirection, descend);
-    double partialGapPenetration
-        = getExpandGaps(xLimit, compressedXBreaks, moveXDirection, fullGaps, partialGapIndex);
-    double breakSum {0};
+    double partialGapPenetration = getExpandGaps(xLimit, compressedXBreaks, moveXDirection, fullGaps, partialGapIndex);
+    double breakSum{0};
     for (auto& index : fullGaps) {
         double breakSize = sortedXBreaks.at(index).netRemoved;
         breakSum += breakSize;
@@ -1025,9 +971,7 @@ Base::Vector3d DrawBrokenView::mapPoint2dFromView(Base::Vector3d point2d) const
     }
     double xCoord2 = xLimit + breakSum * moveXReverser;
 
-    auto moveYDirection = DU::closestBasisOriented(
-        Base::convertTo<Base::Vector3d>(getProjectionCS().YDirection())
-    );
+    auto moveYDirection = DU::closestBasisOriented(Base::convertTo<Base::Vector3d>(getProjectionCS().YDirection()));
     auto moveYReverser = isDirectionReversed(moveYDirection) ? 1.0 : -1.0;
     descend = false;
     auto sortedYBreaks = makeSortedBreakList(breaksAll, moveYDirection, descend);
@@ -1036,8 +980,7 @@ Base::Vector3d DrawBrokenView::mapPoint2dFromView(Base::Vector3d point2d) const
     fullGaps.clear();
     partialGapIndex = -1;
     auto compressedYBreaks = makeSortedBreakListCompressed(breaksAll, moveYDirection, descend);
-    partialGapPenetration
-        = getExpandGaps(yLimit, compressedYBreaks, moveYDirection, fullGaps, partialGapIndex);
+    partialGapPenetration = getExpandGaps(yLimit, compressedYBreaks, moveYDirection, fullGaps, partialGapIndex);
     breakSum = 0;
     for (auto& index : fullGaps) {
         double breakSize = sortedYBreaks.at(index).netRemoved;
@@ -1049,20 +992,16 @@ Base::Vector3d DrawBrokenView::mapPoint2dFromView(Base::Vector3d point2d) const
     }
     double yCoord2 = yLimit + breakSum * moveYReverser;
 
-    Base::Vector3d movedResult {xCoord2, yCoord2, 0.0};
+    Base::Vector3d movedResult{xCoord2, yCoord2, 0.0};
     return movedResult;
 }
 
 
-//! returns the amount a coordinate needs to move to reflect the effect of the breaks to the
-//! right/above the input.  used in mapping points to the broken view.
-double DrawBrokenView::shiftAmountShrink(
-    double pointCoord,
-    Base::Vector3d direction,
-    const BreakList& sortedBreaks
-) const
+//! returns the amount a coordinate needs to move to reflect the effect of the breaks to the right/above
+//! the input.  used in mapping points to the broken view.
+double DrawBrokenView::shiftAmountShrink(double pointCoord, Base::Vector3d direction, const BreakList& sortedBreaks) const
 {
-    double shift {0};
+    double shift{0};
     for (auto& breakItem : sortedBreaks) {
         if (isDirectionReversed(direction)) {
             if (pointCoord <= breakItem.lowLimit) {
@@ -1073,8 +1012,8 @@ double DrawBrokenView::shiftAmountShrink(
                 continue;
             }
 
-            if (pointCoord > breakItem.highLimit
-                || DU::fpCompare(pointCoord, breakItem.highLimit, EWTOLERANCE)) {
+            if (pointCoord > breakItem.highLimit ||
+                DU::fpCompare(pointCoord, breakItem.highLimit, EWTOLERANCE) ) {
                 //        h--------l      -ve
                 //    p
                 // point is left/below break
@@ -1088,14 +1027,14 @@ double DrawBrokenView::shiftAmountShrink(
             //                p'
             // break.start < value < break.end - point is in the break area
             // we move our point by a fraction of the Gap length
-            double penetration = fabs(pointCoord - breakItem.highLimit);  // (p - h) start(high) to
-                                                                          // point distance
-            double removed = removedLengthFromObj(*breakItem.breakObj);   // (h-l) full break size
-            double factor = 1 - (penetration / removed);  // fraction of break to right
+            double penetration =  fabs(pointCoord - breakItem.highLimit);   // (p - h) start(high) to point distance
+            double removed = removedLengthFromObj(*breakItem.breakObj);     // (h-l) full break size
+            double factor = 1 - (penetration / removed);                    // fraction of break to right
             double toShift = pointCoord - (breakItem.lowLimit - factor * Gap.getValue());
             shift += fabs(toShift);
-        }
-        else {
+
+
+        } else {
             if (pointCoord >= breakItem.highLimit) {
                 //        l--------h     +ve
                 //                    p
@@ -1103,8 +1042,8 @@ double DrawBrokenView::shiftAmountShrink(
                 continue;
             }
 
-            if (pointCoord < breakItem.lowLimit
-                || DU::fpCompare(pointCoord, breakItem.lowLimit, EWTOLERANCE)) {
+            if (pointCoord < breakItem.lowLimit  ||
+                DU::fpCompare(pointCoord, breakItem.lowLimit, EWTOLERANCE) ) {
                 //        l--------h      +ve
                 //    p
                 // move right/up by the removed area less the gap
@@ -1130,20 +1069,18 @@ double DrawBrokenView::shiftAmountShrink(
 }
 
 
-//! determine which gaps require pointCoord to move by a full gap and if there is a partial gap that
-//! must be included in the move operation. If there is a partial gap, the penetration factor is
-//! returned. penetration is measure right to left in the view.
-double DrawBrokenView::getExpandGaps(
-    double pointCoord,
-    const BreakList& compressedBreakList,
-    Base::Vector3d moveDirection,
-    std::vector<size_t>& fullGaps,
-    int& partialGapIndex
-) const
+//! determine which gaps require pointCoord to move by a full gap and if there is a partial gap that must
+//! be included in the move operation. If there is a partial gap, the penetration factor is returned.
+//! penetration is measure right to left in the view.
+double  DrawBrokenView::getExpandGaps (double pointCoord,
+                                    const BreakList& compressedBreakList,
+                                    Base::Vector3d moveDirection,
+                                    std::vector<size_t>& fullGaps,
+                                    int& partialGapIndex) const
 {
-    double partialPenetrationFactor {0};
+    double partialPenetrationFactor{0};
     // check pointCoord against compressed gaps
-    size_t iBreak {0};
+    size_t iBreak{0};
     for (auto& gap : compressedBreakList) {
         if (isDirectionReversed(moveDirection)) {
             // reversed X+ is to the left
@@ -1152,7 +1089,8 @@ double DrawBrokenView::getExpandGaps(
                 iBreak++;
                 continue;
             }
-            if (pointCoord > gap.highLimit || DU::fpCompare(pointCoord, gap.highLimit, EWTOLERANCE)) {
+            if (pointCoord > gap.highLimit ||
+                DU::fpCompare(pointCoord, gap.highLimit, EWTOLERANCE) ) {
                 // need to move by full length of associated break
                 fullGaps.push_back(iBreak);
                 iBreak++;
@@ -1163,15 +1101,15 @@ double DrawBrokenView::getExpandGaps(
             partialGapIndex = static_cast<int>(iBreak);
             partialPenetrationFactor = (pointCoord - gap.lowLimit) / Gap.getValue();
             iBreak++;
-        }
-        else {
+        } else {
             // forward  +X is to the right
             if (pointCoord > gap.highLimit) {
                 // not interested
                 iBreak++;
                 continue;
             }
-            if (pointCoord < gap.lowLimit || DU::fpCompare(pointCoord, gap.lowLimit, EWTOLERANCE)) {
+            if (pointCoord < gap.lowLimit ||
+                DU::fpCompare(pointCoord, gap.lowLimit, EWTOLERANCE) ) {
                 // need to move by full length of associated break
                 fullGaps.push_back(iBreak);
                 iBreak++;
@@ -1183,8 +1121,8 @@ double DrawBrokenView::getExpandGaps(
             partialPenetrationFactor = (gap.highLimit - pointCoord) / Gap.getValue();
             iBreak++;
         }
-    }
-    return partialPenetrationFactor;
+   }
+   return partialPenetrationFactor;
 }
 
 Base::Vector3d DrawBrokenView::getCompressedCentroid() const
@@ -1198,34 +1136,31 @@ Base::Vector3d DrawBrokenView::getCompressedCentroid() const
 }
 
 //! construct a perpendicular direction in the projection CS
-Base::Vector3d DrawBrokenView::makePerpendicular(Base::Vector3d inDir) const
+Base::Vector3d  DrawBrokenView::makePerpendicular(Base::Vector3d inDir) const
 {
     auto gDir = Base::convertTo<gp_Dir>(inDir);
     gp_Pnt origin(0.0, 0.0, 0.0);
     auto dir = getProjectionCS().Direction();
     gp_Ax1 axis(origin, dir);
-    auto gRotated = gDir.Rotated(axis, std::numbers::pi / 2);
+    auto gRotated = gDir.Rotated(axis,  std::numbers::pi/2);
     return Base::convertTo<Base::Vector3d>(gRotated);
 }
 
 //! true if this piece should be moved
-bool DrawBrokenView::moveThisPiece(
-    PieceLimitEntry piece,
-    BreakListEntry breakItem,
-    Base::Vector3d moveDirection
-) const
+bool DrawBrokenView::moveThisPiece(PieceLimitEntry piece,
+                                   BreakListEntry breakItem,
+                                   Base::Vector3d moveDirection) const
 {
     if (isDirectionReversed(moveDirection)) {
         // -ve direction
-        if (piece.lowLimit > breakItem.highLimit
-            || DU::fpCompare(piece.lowLimit, breakItem.highLimit, EWTOLERANCE)) {
+        if (piece.lowLimit > breakItem.highLimit  ||
+            DU::fpCompare(piece.lowLimit, breakItem.highLimit, EWTOLERANCE) ) {
             return true;
         }
-    }
-    else {
+    } else {
         // +ve direction
-        if (piece.highLimit < breakItem.lowLimit
-            || DU::fpCompare(piece.highLimit, breakItem.lowLimit, EWTOLERANCE)) {
+        if (piece.highLimit < breakItem.lowLimit  ||
+            DU::fpCompare(piece.highLimit, breakItem.lowLimit, EWTOLERANCE) ) {
             return true;
         }
     }
@@ -1236,9 +1171,9 @@ bool DrawBrokenView::moveThisPiece(
 //! returns false, (-1.0, 0.0, 0.0) returns true;
 bool DrawBrokenView::isDirectionReversed(Base::Vector3d direction) const
 {
-    Base::Vector3d stdX {1.0, 0.0, 0.0};
-    Base::Vector3d stdY {0.0, 1.0, 0.0};
-    Base::Vector3d stdZ {0.0, 0.0, 1.0};
+    Base::Vector3d stdX{1.0, 0.0, 0.0};
+    Base::Vector3d stdY{0.0, 1.0, 0.0};
+    Base::Vector3d stdZ{0.0, 0.0, 1.0};
     if (DU::fpCompare(std::fabs(direction.Dot(stdX)), 1.0, EWTOLERANCE)) {
         return DU::fpCompare(direction.Dot(stdX), -1.0, EWTOLERANCE);
     }
@@ -1255,20 +1190,13 @@ void DrawBrokenView::printBreakList(const std::string& text, const BreakList& in
 {
     Base::Console().message("DBV - {}\n", text);
     for (auto& entry : inBreaks) {
-        Base::Console().message(
-            "   > label: {}  >  low: {:.3f}  >  high: {:.3f}  >  net: {:.3f}\n",
-            entry.breakObj->Label.getValue(),
-            entry.lowLimit,
-            entry.highLimit,
-            entry.netRemoved
-        );
+        Base::Console().message("   > label: {}  >  low: {:.3f}  >  high: {:.3f}  >  net: {:.3f}\n", entry.breakObj->Label.getValue(),
+                                entry.lowLimit, entry.highLimit, entry.netRemoved);
     }
 }
 
 
-std::pair<Base::Vector3d, Base::Vector3d> DrawBrokenView::scalePair(
-    std::pair<Base::Vector3d, Base::Vector3d> inPair
-) const
+std::pair<Base::Vector3d, Base::Vector3d> DrawBrokenView::scalePair(std::pair<Base::Vector3d, Base::Vector3d> inPair) const
 {
     std::pair<Base::Vector3d, Base::Vector3d> result;
     result.first = inPair.first * getScale();
@@ -1276,14 +1204,15 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawBrokenView::scalePair(
     return result;
 }
 
-PyObject* DrawBrokenView::getPyObject()
+PyObject *DrawBrokenView::getPyObject()
 {
     if (PythonObject.is(Py::_None())) {
         // ref counter is set to 1
-        PythonObject = Py::Object(new DrawBrokenViewPy(this), true);
+        PythonObject = Py::Object(new DrawBrokenViewPy(this),true);
     }
     return Py::new_reference_to(PythonObject);
 }
+
 
 
 namespace App
@@ -1308,4 +1237,4 @@ PyObject* TechDraw::DrawBrokenViewPython::getPyObject()
 
 // explicit template instantiation
 template class TechDrawExport FeaturePythonT<TechDraw::DrawBrokenView>;
-}  // namespace App
+}// namespace App

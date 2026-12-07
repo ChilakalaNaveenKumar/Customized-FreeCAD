@@ -44,19 +44,13 @@ PROPERTY_SOURCE(TechDraw::DrawViewClip, TechDraw::DrawView)
 
 DrawViewClip::DrawViewClip()
 {
-    static const char* group = "Clip Group";
-    // App::PropertyType hidden = (App::PropertyType)(App::Prop_Hidden);
+    static const char *group = "Clip Group";
+    //App::PropertyType hidden = (App::PropertyType)(App::Prop_Hidden);
 
-    ADD_PROPERTY_TYPE(Height, (100), group, App::Prop_None, "The height of the view area of this clip");
-    ADD_PROPERTY_TYPE(Width, (100), group, App::Prop_None, "The width of the view area of this clip");
-    ADD_PROPERTY_TYPE(
-        ShowFrame,
-        (0),
-        group,
-        App::Prop_None,
-        "Specifies if the clip frame appears on the page or not"
-    );
-    ADD_PROPERTY_TYPE(Views, (nullptr), group, App::Prop_None, "The Views in this Clip group");
+    ADD_PROPERTY_TYPE(Height     ,(100), group, App::Prop_None, "The height of the view area of this clip");
+    ADD_PROPERTY_TYPE(Width      ,(100), group, App::Prop_None, "The width of the view area of this clip");
+    ADD_PROPERTY_TYPE(ShowFrame  ,(0) ,group, App::Prop_None, "Specifies if the clip frame appears on the page or not");
+    ADD_PROPERTY_TYPE(Views      ,(nullptr) ,group, App::Prop_None, "The Views in this Clip group");
     Views.setScope(App::LinkScope::Global);
 
     // hide N/A properties
@@ -68,7 +62,10 @@ DrawViewClip::DrawViewClip()
 
 void DrawViewClip::onChanged(const App::Property* prop)
 {
-    if ((prop == &Height) || (prop == &Width) || (prop == &ShowFrame) || (prop == &Views)) {
+    if ((prop == &Height) ||
+        (prop == &Width) ||
+        (prop == &ShowFrame) ||
+        (prop == &Views)) {
         requestPaint();
     }
     DrawView::onChanged(prop);
@@ -76,7 +73,7 @@ void DrawViewClip::onChanged(const App::Property* prop)
 
 void DrawViewClip::addView(App::DocumentObject* docObj)
 {
-    if (docObj->isDerivedFrom<App::Link>()) {
+    if(docObj->isDerivedFrom<App::Link>()) {
         auto* link = static_cast<App::Link*>(docObj);
         docObj = link->getLinkedObject();
     }
@@ -96,20 +93,19 @@ void DrawViewClip::addView(App::DocumentObject* docObj)
     QRectF viewRect = view->getRectAligned();
     QPointF clipPoint(X.getValue(), Y.getValue());
     if (viewRect.contains(clipPoint)) {
-        // position so the part of view that is overlapped by clip frame
-        // stays in the clip frame
+        //position so the part of view that is overlapped by clip frame
+        //stays in the clip frame
         double deltaX = view->X.getValue() - X.getValue();
         double deltaY = view->Y.getValue() - Y.getValue();
         view->X.setValue(deltaX);
         view->Y.setValue(deltaY);
-    }
-    else {
-        // position in centre of clip group frame
+    } else {
+        //position in centre of clip group frame
         view->X.setValue(0.0);
         view->Y.setValue(0.0);
     }
 
-    // reparent view to clip in tree
+    //reparent view to clip in tree
     auto page = findParentPage();
     if (page) {
         page->Views.touch();
@@ -118,7 +114,7 @@ void DrawViewClip::addView(App::DocumentObject* docObj)
 
 void DrawViewClip::removeView(App::DocumentObject* docObj)
 {
-    std::vector<App::DocumentObject*> newViews;
+    std::vector<App::DocumentObject *> newViews;
     std::string viewName = docObj->getNameInDocument();
     for (auto* view : Views.getValues()) {
         if (viewName.compare(view->getNameInDocument()) != 0) {
@@ -146,7 +142,7 @@ std::vector<App::DocumentObject*> DrawViewClip::getViews() const
     return allViews;
 }
 
-App::DocumentObjectExecReturn* DrawViewClip::execute()
+App::DocumentObjectExecReturn *DrawViewClip::execute()
 {
     if (!keepUpdated()) {
         return App::DocumentObject::StdReturn;
@@ -165,11 +161,13 @@ App::DocumentObjectExecReturn* DrawViewClip::execute()
     return DrawView::execute();
 }
 
-// NOTE: DocumentObject::mustExecute returns 1/0 and not true/false
+//NOTE: DocumentObject::mustExecute returns 1/0 and not true/false
 short DrawViewClip::mustExecute() const
 {
     if (!isRestoring()) {
-        if (Height.isTouched() || Width.isTouched() || Views.isTouched()) {
+        if (Height.isTouched() ||
+            Width.isTouched() ||
+            Views.isTouched()) {
             return 1;
         }
     }
@@ -198,7 +196,7 @@ bool DrawViewClip::isViewInClip(App::DocumentObject* view)
     return false;
 }
 
-PyObject* DrawViewClip::getPyObject()
+PyObject *DrawViewClip::getPyObject()
 {
     if (PythonObject.is(Py::_None())) {
         // ref counter is set to 1
@@ -210,13 +208,10 @@ PyObject* DrawViewClip::getPyObject()
 
 // Python Drawing feature ---------------------------------------------------------
 
-namespace App
-{
+namespace App {
 /// @cond DOXERR
 PROPERTY_SOURCE_TEMPLATE(TechDraw::DrawViewClipPython, TechDraw::DrawViewClip)
-template<>
-const char* TechDraw::DrawViewClipPython::getViewProviderName() const
-{
+template<> const char* TechDraw::DrawViewClipPython::getViewProviderName() const {
     return "TechDrawGui::ViewProviderViewClip";
 }
 template<>
@@ -232,4 +227,4 @@ PyObject* TechDraw::DrawViewClipPython::getPyObject()
 
 // explicit template instantiation
 template class TechDrawExport FeaturePythonT<TechDraw::DrawViewClip>;
-}  // namespace App
+}

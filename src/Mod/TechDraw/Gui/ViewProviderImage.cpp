@@ -39,16 +39,18 @@ ViewProviderImage::ViewProviderImage()
 {
     sPixmap = "actions/TechDraw_Image";
 
-    ADD_PROPERTY_TYPE(Crop, (false), "Image", App::Prop_None, "Crop image to Width x Height");
+    ADD_PROPERTY_TYPE(Crop ,(false), "Image", App::Prop_None, "Crop image to Width x Height");
 }
 
 ViewProviderImage::~ViewProviderImage()
-{}
+{
+}
 
 void ViewProviderImage::updateData(const App::Property* prop)
 {
-    if (prop == &(getViewObject()->Width) || prop == &(getViewObject()->Height)
-        || prop == &(getViewObject()->Scale)) {
+    if (prop == &(getViewObject()->Width)  ||
+        prop == &(getViewObject()->Height)  ||
+        prop == &(getViewObject()->Scale) ) {
         QGIView* qgiv = getQView();
         if (qgiv) {
             qgiv->QGIView::updateView(true);
@@ -58,12 +60,12 @@ void ViewProviderImage::updateData(const App::Property* prop)
     ViewProviderDrawingView::updateData(prop);
 }
 
-void ViewProviderImage::onChanged(const App::Property* prop)
+void ViewProviderImage::onChanged(const App::Property *prop)
 {
     App::DocumentObject* obj = getObject();
     if (!obj || obj->isRestoring()) {
         ViewProviderDrawingView::onChanged(prop);
-        return;
+            return;
     }
 
     if (prop == &Crop) {
@@ -81,3 +83,5 @@ TechDraw::DrawViewImage* ViewProviderImage::getViewObject() const
 {
     return dynamic_cast<TechDraw::DrawViewImage*>(pcObject);
 }
+
+

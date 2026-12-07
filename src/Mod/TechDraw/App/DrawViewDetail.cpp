@@ -76,48 +76,37 @@ using DU = DrawUtil;
 
 PROPERTY_SOURCE(TechDraw::DrawViewDetail, TechDraw::DrawViewPart)
 
-DrawViewDetail::DrawViewDetail()
-    : m_waitingForDetail(false)
-    , m_saveDvp(nullptr)
-    , m_saveDvs(nullptr)
+DrawViewDetail::DrawViewDetail() : m_waitingForDetail(false), m_saveDvp(nullptr), m_saveDvs(nullptr)
 {
     static const char* dgroup = "Detail";
 
-    ADD_PROPERTY_TYPE(BaseView, (nullptr), dgroup, App::Prop_None, "2D View source for this Section");
+    ADD_PROPERTY_TYPE(BaseView, (nullptr), dgroup, App::Prop_None,
+                      "2D View source for this Section");
     BaseView.setScope(App::LinkScope::Global);
-    ADD_PROPERTY_TYPE(AnchorPoint, (0, 0, 0), dgroup, App::Prop_None, "Location of detail in BaseView");
+    ADD_PROPERTY_TYPE(AnchorPoint, (0, 0, 0), dgroup, App::Prop_None,
+                      "Location of detail in BaseView");
     ADD_PROPERTY_TYPE(Radius, (10.0), dgroup, App::Prop_None, "Size of detail area");
     ADD_PROPERTY_TYPE(Reference, ("1"), dgroup, App::Prop_None, "An identifier for this detail");
 
-    static const char* agroup {"Appearance"};
-    ADD_PROPERTY_TYPE(
-        ShowMatting,
-        (Preferences::showDetailMatting()),
-        agroup,
-        App::Prop_None,
-        "Show or hide the matting around the detail view"
-    );
-    ADD_PROPERTY_TYPE(
-        ShowHighlight,
-        (Preferences::showDetailHighlight()),
-        agroup,
-        App::Prop_None,
-        "Show or hide the detail highlight in the source view"
-    );
+    static const char* agroup{"Appearance"};
+    ADD_PROPERTY_TYPE(ShowMatting, (Preferences::showDetailMatting()), agroup, App::Prop_None,
+             "Show or hide the matting around the detail view");
+    ADD_PROPERTY_TYPE(ShowHighlight, (Preferences::showDetailHighlight()), agroup, App::Prop_None,
+             "Show or hide the detail highlight in the source view");
 
 
     getParameters();
     m_fudge = 1.01;
 
-    // hide Properties not relevant to DVDetail
-    Direction.setStatus(App::Property::ReadOnly, true);  // Should be same as BaseView
-    Rotation.setStatus(App::Property::ReadOnly, true);   // same as BaseView
-    ScaleType.setValue("Custom");                        // dvd uses scale from BaseView
+    //hide Properties not relevant to DVDetail
+    Direction.setStatus(App::Property::ReadOnly, true);//Should be same as BaseView
+    Rotation.setStatus(App::Property::ReadOnly, true); //same as BaseView
+    ScaleType.setValue("Custom");                      //dvd uses scale from BaseView
 }
 
 DrawViewDetail::~DrawViewDetail()
 {
-    // don't delete this object while it still has dependent tasks running
+    //don't delete this object while it still has dependent tasks running
     if (m_detailFuture.isRunning()) {
         Base::Console().message("{} is waiting for detail cut to finish\n", Label.getValue());
         m_detailFuture.waitForFinished();
@@ -152,8 +141,7 @@ void DrawViewDetail::onChanged(const App::Property* prop)
     DrawViewPart::onChanged(prop);
 }
 
-std::string DrawViewDetail::makeCaption()
-{
+std::string DrawViewDetail::makeCaption() {
 
     std::string caption = Caption.getValue();
 
@@ -201,7 +189,7 @@ App::DocumentObjectExecReturn* DrawViewDetail::execute()
     }
 
     if (!baseObj->isDerivedFrom<TechDraw::DrawViewPart>()) {
-        // this can only happen via scripting?
+        //this can only happen via scripting?
         return DrawView::execute();
     }
 
@@ -218,21 +206,21 @@ App::DocumentObjectExecReturn* DrawViewDetail::execute()
 
     bool haveX = checkXDirection();
     if (!haveX) {
-        // block touch/onChanged stuff
+        //block touch/onChanged stuff
         Base::Vector3d newX = getXDirection();
         XDirection.setValue(newX);
-        XDirection.purgeTouched();  // don't trigger updates!
-        // unblock
+        XDirection.purgeTouched();//don't trigger updates!
+        //unblock
     }
 
     detailExec(shape3d, dvp, dvs);
 
-    dvp->requestPaint();  // to refresh detail highlight in base view
+    dvp->requestPaint();//to refresh detail highlight in base view
     return DrawView::execute();
 }
 
-// try to create a detail of the solids & shells in shape
-// if there are no solids/shells in shape, use the edges in shape
+//try to create a detail of the solids & shells in shape
+//if there are no solids/shells in shape, use the edges in shape
 void DrawViewDetail::detailExec(TopoDS_Shape& shape, DrawViewPart* dvp, DrawViewSection* dvs)
 {
     if (waitingForHlr() || waitingForDetail()) {
@@ -246,29 +234,26 @@ void DrawViewDetail::detailExec(TopoDS_Shape& shape, DrawViewPart* dvp, DrawView
         return;
     }
 
-    // note that &m_detailWatcher in the third parameter is not strictly required, but using the
-    // 4 parameter signature instead of the 3 parameter signature prevents clazy warning:
-    // https://github.com/KDE/clazy/blob/1.11/docs/checks/README-connect-3arg-lambda.md
-    connectDetailWatcher
-        = QObject::connect(&m_detailWatcher, &QFutureWatcherBase::finished, &m_detailWatcher, [this] {
-              this->onMakeDetailFinished();
-          });
+    //note that &m_detailWatcher in the third parameter is not strictly required, but using the
+    //4 parameter signature instead of the 3 parameter signature prevents clazy warning:
+    //https://github.com/KDE/clazy/blob/1.11/docs/checks/README-connect-3arg-lambda.md
+    connectDetailWatcher =
+        QObject::connect(&m_detailWatcher, &QFutureWatcherBase::finished, &m_detailWatcher,
+                         [this] { this->onMakeDetailFinished(); });
 
     // We create a lambda closure to hold a copy of shape.
     // This is important because this variable might be local to the calling
     // function and might get destructed before the parallel processing finishes.
     // TODO: What about dvp and dvs? Do they live past makeDetailShape?
-    auto lambda = [this, shape, dvp, dvs] {
-        this->makeDetailShape(shape, dvp, dvs);
-    };
+    auto lambda = [this, shape, dvp, dvs]{this->makeDetailShape(shape, dvp, dvs);};
     m_detailFuture = QtConcurrent::run(std::move(lambda));
     m_detailWatcher.setFuture(m_detailFuture);
     waitingForDetail(true);
 }
 
-// this runs in a separate thread since it can sometimes take a long time
-// make a common of the input shape and a cylinder (or prism depending on
-// the matting style)
+//this runs in a separate thread since it can sometimes take a long time
+//make a common of the input shape and a cylinder (or prism depending on
+//the matting style)
 void DrawViewDetail::makeDetailShape(const TopoDS_Shape& shape3d, DrawViewPart* dvp, DrawViewSection* dvs)
 {
     showProgressMessage(getNameInDocument(), "is making detail shape");
@@ -277,7 +262,7 @@ void DrawViewDetail::makeDetailShape(const TopoDS_Shape& shape3d, DrawViewPart* 
     Base::Vector3d dirXDetail = dvp->XDirection.getValue();
     double radius = getFudgeRadius();
 
-    // make a copy of the input shape so we don't inadvertently change it
+    //make a copy of the input shape so we don't inadvertently change it
     BRepBuilderAPI_Copy BuilderCopy(shape3d);
     TopoDS_Shape copyShape = BuilderCopy.Shape();
     m_saveShape = copyShape;
@@ -286,30 +271,28 @@ void DrawViewDetail::makeDetailShape(const TopoDS_Shape& shape3d, DrawViewPart* 
 
     gp_Pnt gpCenter = ShapeUtils::findCentroid(copyShape, dirDetail);
     Base::Vector3d shapeCenter = Base::Vector3d(gpCenter.X(), gpCenter.Y(), gpCenter.Z());
-    m_saveCentroid = shapeCenter;  // centroid of original shape
+    m_saveCentroid = shapeCenter;//centroid of original shape
 
     if (!dvs) {
-        // section cutShape should already be on origin
-        copyShape = ShapeUtils::moveShape(
-            copyShape,  // centre shape on origin
-            -shapeCenter
-        );
+        //section cutShape should already be on origin
+        copyShape = ShapeUtils::moveShape(copyShape,//centre shape on origin
+                                        -shapeCenter);
     }
 
     shapeCenter = Base::Vector3d(0.0, 0.0, 0.0);
 
 
-    m_viewAxis = dvp->getProjectionCS(shapeCenter);  // save the CS for later
-    Base::Vector3d anchor = AnchorPoint.getValue();  // this is a 2D point in base view local coords
+    m_viewAxis = dvp->getProjectionCS(shapeCenter);//save the CS for later
+    Base::Vector3d anchor = AnchorPoint.getValue();//this is a 2D point in base view local coords
 
-    anchor = DrawUtil::toR3(m_viewAxis, anchor);  // actual anchor coords in R3
+    anchor = DrawUtil::toR3(m_viewAxis, anchor);//actual anchor coords in R3
 
     Bnd_Box bbxSource;
     bbxSource.SetGap(0.0);
     BRepBndLib::AddOptimal(copyShape, bbxSource);
     double diag = sqrt(bbxSource.SquareExtent());
 
-    Base::Vector3d toolPlaneOrigin = anchor + dirDetail * diag * -1.0;  // center tool about anchor
+    Base::Vector3d toolPlaneOrigin = anchor + dirDetail * diag * -1.0;//center tool about anchor
     double extrudeLength = 2.0 * toolPlaneOrigin.Length();
 
     gp_Pnt gpnt(toolPlaneOrigin.x, toolPlaneOrigin.y, toolPlaneOrigin.z);
@@ -322,44 +305,38 @@ void DrawViewDetail::makeDetailShape(const TopoDS_Shape& shape3d, DrawViewPart* 
     gp_Vec extrudeDir(extrudeVec.x, extrudeVec.y, extrudeVec.z);
     TopoDS_Shape tool;
     if (Preferences::mattingStyle()) {
-        // square mat
+        //square mat
         gp_Ax3 csPln(gpnt, gdir, gxdir);
         gp_Pln gpln(csPln);
         BRepBuilderAPI_MakeFace mkFace(gpln, -radius, radius, -radius, radius);
         extrusionFace = mkFace.Face();
         if (extrusionFace.IsNull()) {
-            Base::Console().warning(
-                "DVD::makeDetailShape - {} - failed to create tool base face\n",
-                getNameInDocument()
-            );
+            Base::Console().warning("DVD::makeDetailShape - {} - failed to create tool base face\n",
+                                    getNameInDocument());
             return;
         }
         tool = BRepPrimAPI_MakePrism(extrusionFace, extrudeDir, false, true).Shape();
         if (tool.IsNull()) {
-            Base::Console().warning(
-                "DVD::makeDetailShape - {} - failed to create tool (prism)\n",
-                getNameInDocument()
-            );
+            Base::Console().warning("DVD::makeDetailShape - {} - failed to create tool (prism)\n",
+                                    getNameInDocument());
             return;
         }
     }
     else {
-        // circular mat
+        //circular mat
         gp_Ax2 cs(gpnt, gdir);
         BRepPrimAPI_MakeCylinder mkTool(cs, radius, extrudeLength);
         tool = mkTool.Shape();
         if (tool.IsNull()) {
-            Base::Console().warning(
-                "DVD::detailExec - {} - failed to create tool (cylinder)\n",
-                getNameInDocument()
-            );
+            Base::Console().warning("DVD::detailExec - {} - failed to create tool (cylinder)\n",
+                                    getNameInDocument());
             return;
         }
     }
 
-    // for each solid and shell in the input shape, make a common with the tool and
-    // add the result to a compound.  This avoids issues with some geometry errors in the
-    // input shape.
+    //for each solid and shell in the input shape, make a common with the tool and
+    //add the result to a compound.  This avoids issues with some geometry errors in the
+    //input shape.
     BRep_Builder builder;
     TopoDS_Compound pieces;
     builder.MakeCompound(pieces);
@@ -373,7 +350,7 @@ void DrawViewDetail::makeDetailShape(const TopoDS_Shape& shape3d, DrawViewPart* 
         if (mkCommon.Shape().IsNull()) {
             continue;
         }
-        // Did we get a result?
+        //Did we get a result?
         TopExp_Explorer xp;
         xp.Init(mkCommon.Shape(), TopAbs_SOLID);
         if (xp.More() != Standard_True) {
@@ -392,7 +369,7 @@ void DrawViewDetail::makeDetailShape(const TopoDS_Shape& shape3d, DrawViewPart* 
         if (mkCommon.Shape().IsNull()) {
             continue;
         }
-        // Did we get a result?
+        //Did we get a result?
         TopExp_Explorer xp;
         xp.Init(mkCommon.Shape(), TopAbs_SHELL);
         if (xp.More() != Standard_True) {
@@ -412,7 +389,7 @@ void DrawViewDetail::makeDetailShape(const TopoDS_Shape& shape3d, DrawViewPart* 
         if (mkCommon.Shape().IsNull()) {
             continue;
         }
-        // Did we get a result?
+        //Did we get a result?
         TopExp_Explorer xp;
         xp.Init(mkCommon.Shape(), TopAbs_EDGE);
         if (xp.More() != Standard_True) {
@@ -425,20 +402,20 @@ void DrawViewDetail::makeDetailShape(const TopoDS_Shape& shape3d, DrawViewPart* 
     m_detailShape = pieces;
 
     if (debugDetail()) {
-        BRepTools::Write(tool, "DVDTool.brep");             // debug
-        BRepTools::Write(copyShape, "DVDCopy.brep");        // debug
-        BRepTools::Write(m_detailShape, "DVDCommon.brep");  // debug
+        BRepTools::Write(tool, "DVDTool.brep");     //debug
+        BRepTools::Write(copyShape, "DVDCopy.brep");//debug
+        BRepTools::Write(m_detailShape, "DVDCommon.brep"); //debug
     }
 
     gp_Pnt inputCenter = ShapeUtils::findCentroid(m_detailShape, dirDetail);
     Base::Vector3d centroid(inputCenter.X(), inputCenter.Y(), inputCenter.Z());
-    m_saveCentroid += centroid;  // center of massaged shape
-    // align shape with detail anchor
+    m_saveCentroid += centroid;//center of massaged shape
+    //align shape with detail anchor
     TopoDS_Shape centeredShape = ShapeUtils::moveShape(m_detailShape, anchor * -1.0);
     m_scaledShape = ShapeUtils::scaleShape(centeredShape, getScale());
 
     if (debugDetail()) {
-        BRepTools::Write(m_scaledShape, "DVDScaled.brep");  // debug
+        BRepTools::Write(m_scaledShape, "DVDScaled.brep");//debug
     }
 
     Base::Vector3d stdOrg(0.0, 0.0, 0.0);
@@ -455,12 +432,11 @@ void DrawViewDetail::postHlrTasks(void)
 {
     DrawViewPart::postHlrTasks();
 
-    geometryObject->pruneVertexGeom(
-        Base::Vector3d(0.0, 0.0, 0.0),
-        Radius.getValue() * getScale()
-    );  // remove vertices beyond clipradius
+    geometryObject->pruneVertexGeom(Base::Vector3d(0.0, 0.0, 0.0),
+                                    Radius.getValue()
+                                        * getScale());//remove vertices beyond clipradius
 
-    // second pass if required
+    //second pass if required
     if (ScaleType.isValue("Automatic") && !checkFit()) {
         double newScale = autoScale();
         Scale.setValue(newScale);
@@ -471,7 +447,7 @@ void DrawViewDetail::postHlrTasks(void)
     if (!baseView) {
         throw Base::RuntimeError("Detail has no base view!");
     }
-    baseView->requestPaint();  // repaint the highlight on the base view.
+    baseView->requestPaint();   // repaint the highlight on the base view.
 
     overrideKeepUpdated(false);
 }
@@ -481,7 +457,7 @@ TopoDS_Shape DrawViewDetail::getShapeForGeometryBuild() const
     return m_scaledShape;
 }
 
-// continue processing after makeDetailShape thread is finished
+//continue processing after makeDetailShape thread is finished
 void DrawViewDetail::onMakeDetailFinished(void)
 {
     waitingForDetail(false);
@@ -500,11 +476,8 @@ bool DrawViewDetail::waitingForResult() const
     }
     return false;
 }
-TopoDS_Shape DrawViewDetail::projectEdgesOntoFace(
-    TopoDS_Shape& edgeShape,
-    TopoDS_Face& projFace,
-    gp_Dir& projDir
-)
+TopoDS_Shape DrawViewDetail::projectEdgesOntoFace(TopoDS_Shape& edgeShape, TopoDS_Face& projFace,
+                                                  gp_Dir& projDir)
 {
     BRep_Builder builder;
     TopoDS_Compound edges;
@@ -519,7 +492,7 @@ TopoDS_Shape DrawViewDetail::projectEdgesOntoFace(
         Ex.Next();
     }
     if (debugDetail()) {
-        BRepTools::Write(edges, "DVDEdges.brep");  // debug
+        BRepTools::Write(edges, "DVDEdges.brep");//debug
     }
 
     return TopoDS_Shape(std::move(edges));
@@ -539,28 +512,21 @@ Base::Vector3d DrawViewDetail::mapPoint3dToDetail(const Base::Vector3d& inPoint)
     return pointOnDetail;
 }
 
-// we don't want to paint detail highlights on top of detail views,
-// so tell the Gui that there are no details for this view
+//we don't want to paint detail highlights on top of detail views,
+//so tell the Gui that there are no details for this view
 std::vector<DrawViewDetail*> DrawViewDetail::getDetailRefs() const
 {
     return std::vector<DrawViewDetail*>();
 }
 
-double DrawViewDetail::getFudgeRadius()
-{
-    return Radius.getValue() * m_fudge;
-}
+double DrawViewDetail::getFudgeRadius() { return Radius.getValue() * m_fudge; }
 
 bool DrawViewDetail::debugDetail() const
 {
     return Preferences::getPreferenceGroup("debug")->GetBool("debugDetail", false);
 }
 
-void DrawViewDetail::handleChangedPropertyType(
-    Base::XMLReader& reader,
-    const char* TypeName,
-    App::Property* prop
-)
+void DrawViewDetail::handleChangedPropertyType(Base::XMLReader &reader, const char * TypeName, App::Property * prop)
 {
     DrawViewPart::handleChangedPropertyType(reader, TypeName, prop);
     if (prop == &AnchorPoint) {
@@ -597,8 +563,7 @@ void DrawViewDetail::unsetupObject()
     }
 }
 
-void DrawViewDetail::getParameters()
-{}
+void DrawViewDetail::getParameters() {}
 
 // Python Drawing feature ---------------------------------------------------------
 
@@ -606,8 +571,7 @@ namespace App
 {
 /// @cond DOXERR
 PROPERTY_SOURCE_TEMPLATE(TechDraw::DrawViewDetailPython, TechDraw::DrawViewDetail)
-template<>
-const char* TechDraw::DrawViewDetailPython::getViewProviderName() const
+template<> const char* TechDraw::DrawViewDetailPython::getViewProviderName() const
 {
     return "TechDrawGui::ViewProviderViewPart";
 }
@@ -624,4 +588,4 @@ PyObject* TechDraw::DrawViewDetailPython::getPyObject()
 
 // explicit template instantiation
 template class TechDrawExport FeaturePythonT<TechDraw::DrawViewDetail>;
-}  // namespace App
+}// namespace App

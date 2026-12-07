@@ -44,7 +44,7 @@
 #include "DrawPage.h"
 #include "DrawProjGroup.h"
 #include "DrawProjGroupItem.h"
-#include "DrawProjGroupPy.h"  // generated from DrawProjGroupPy.xml
+#include "DrawProjGroupPy.h"// generated from DrawProjGroupPy.xml
 #include "DrawUtil.h"
 #include "Preferences.h"
 
@@ -53,12 +53,9 @@ using namespace TechDraw;
 
 // this needs to be kept in the same sequence as the enum in the h file and with the QComboBox
 // in TaskProjGroup.ui.
-const char* DrawProjGroup::ProjectionTypeEnums[] = {
-    "First angle",
-    "Third angle",
-    "Default",  // Use Page setting
-    nullptr
-};
+const char* DrawProjGroup::ProjectionTypeEnums[] = {"First angle", "Third angle",
+                                                    "Default",//Use Page setting
+                                                    nullptr};
 
 PROPERTY_SOURCE(TechDraw::DrawProjGroup, TechDraw::DrawViewCollection)
 
@@ -74,45 +71,27 @@ DrawProjGroup::DrawProjGroup()
     Source.setAllowExternal(true);
     ADD_PROPERTY_TYPE(XSource, (nullptr), group, App::Prop_None, "External 3D Shape to view");
 
-    ADD_PROPERTY_TYPE(Anchor, (nullptr), group, App::Prop_None, "The root view to align projections with");
+    ADD_PROPERTY_TYPE(Anchor, (nullptr), group, App::Prop_None,
+                      "The root view to align projections with");
     Anchor.setScope(App::LinkScope::Global);
 
     ProjectionType.setEnums(ProjectionTypeEnums);
-    ADD_PROPERTY_TYPE(
-        ProjectionType,
-        ((long)getDefProjConv()),
-        group,
-        App::Prop_None,
-        "First or Third angle projection"
-    );
+    ADD_PROPERTY_TYPE(ProjectionType, ((long)getDefProjConv()), group, App::Prop_None,
+                      "First or Third angle projection");
 
+    ADD_PROPERTY_TYPE(AutoDistribute, (autoDist), agroup, App::Prop_None,
+                      "Distribute views automatically or manually");
+    ADD_PROPERTY_TYPE(spacingX, (15), agroup, App::Prop_None,
+                      "If AutoDistribute is on, this is the horizontal \nspacing between the "
+                      "borders of views \n(if label width is not wider than the object)");
     ADD_PROPERTY_TYPE(
-        AutoDistribute,
-        (autoDist),
-        agroup,
-        App::Prop_None,
-        "Distribute views automatically or manually"
-    );
-    ADD_PROPERTY_TYPE(
-        spacingX,
-        (15),
-        agroup,
-        App::Prop_None,
-        "If AutoDistribute is on, this is the horizontal \nspacing between the "
-        "borders of views \n(if label width is not wider than the object)"
-    );
-    ADD_PROPERTY_TYPE(
-        spacingY,
-        (15),
-        agroup,
-        App::Prop_None,
-        "If AutoDistribute is on, this is the vertical \nspacing between the borders of views"
-    );
-    Rotation.setStatus(App::Property::Hidden, true);  // DPG does not rotate
+        spacingY, (15), agroup, App::Prop_None,
+        "If AutoDistribute is on, this is the vertical \nspacing between the borders of views");
+    Rotation.setStatus(App::Property::Hidden, true);//DPG does not rotate
     Caption.setStatus(App::Property::Hidden, true);
 }
 
-// TODO: this duplicates code in DVP
+//TODO: this duplicates code in DVP
 std::vector<App::DocumentObject*> DrawProjGroup::getAllSources() const
 {
     //    Base::Console().message("DPG::getAllSources()\n");
@@ -129,10 +108,8 @@ std::vector<App::DocumentObject*> DrawProjGroup::getAllSources() const
 
 void DrawProjGroup::onChanged(const App::Property* prop)
 {
-    // TODO: For some reason, when the projection type is changed, the isometric views show change
-    // appropriately, but the orthographic ones don't... Or vice-versa.  WF: why would you change
-    // from 1st to 3rd in mid drawing? if group hasn't been added to page yet, can't scale or
-    // distribute projItems
+    //TODO: For some reason, when the projection type is changed, the isometric views show change appropriately, but the orthographic ones don't... Or vice-versa.  WF: why would you change from 1st to 3rd in mid drawing?
+    //if group hasn't been added to page yet, can't scale or distribute projItems
     if (isRestoring() || !getPage()) {
         return TechDraw::DrawViewCollection::onChanged(prop);
     }
@@ -187,11 +164,10 @@ void DrawProjGroup::onChanged(const App::Property* prop)
 
 App::DocumentObjectExecReturn* DrawProjGroup::execute()
 {
-    if (!keepUpdated()) {
+    if (!keepUpdated())
         return App::DocumentObject::StdReturn;
-    }
 
-    // if group hasn't been added to page yet, can't scale or distribute projItems
+    //if group hasn't been added to page yet, can't scale or distribute projItems
     if (!getPage()) {
         return DrawViewCollection::execute();
     }
@@ -208,8 +184,8 @@ App::DocumentObjectExecReturn* DrawProjGroup::execute()
     if (ScaleType.isValue("Automatic") && !checkFit()) {
         if (!DrawUtil::fpCompare(getScale(), autoScale(), 0.00001)) {
             Scale.setValue(autoScale());
-            // don't bother repositioning children since they will be
-            // recomputed at new scale
+            //don't bother repositioning children since they will be
+            //recomputed at new scale
             overrideKeepUpdated(false);
             return DrawViewCollection::execute();
         }
@@ -225,10 +201,19 @@ App::DocumentObjectExecReturn* DrawProjGroup::execute()
 short DrawProjGroup::mustExecute() const
 {
     if (!isRestoring()) {
-        if (Views.isTouched() || Source.isTouched() || XSource.isTouched() || Scale.isTouched()
-            || ScaleType.isTouched() || ProjectionType.isTouched() || Anchor.isTouched()
-            || AutoDistribute.isTouched() || LockPosition.isTouched() || spacingX.isTouched()
-            || spacingY.isTouched()) {
+        if(
+            Views.isTouched() ||
+            Source.isTouched() ||
+            XSource.isTouched() ||
+            Scale.isTouched() ||
+            ScaleType.isTouched() ||
+            ProjectionType.isTouched() ||
+            Anchor.isTouched() ||
+            AutoDistribute.isTouched() ||
+            LockPosition.isTouched() ||
+            spacingX.isTouched() ||
+            spacingY.isTouched()
+        ) {
             return true;
         }
     }
@@ -239,10 +224,10 @@ void DrawProjGroup::reportReady()
 {
     //    Base::Console().message("DPG::reportReady - waitingForChildren: {}\n", waitingForChildren());
     if (waitingForChildren()) {
-        // not ready yet
+        //not ready yet
         return;
     }
-    // all the secondary views are ready so we can now figure out alignment
+    //all the secondary views are ready so we can now figure out alignment
     if (AutoDistribute.getValue()) {
         recomputeFeature();
     }
@@ -252,31 +237,27 @@ bool DrawProjGroup::waitingForChildren() const
 {
     for (const auto v : Views.getValues()) {
         DrawProjGroupItem* dpgi = static_cast<DrawProjGroupItem*>(v);
-        if (dpgi->waitingForHlr() ||  // dpgi is still thinking
-            dpgi->isTouched()) {      // dpgi needs to execute
+        if (dpgi->waitingForHlr() ||//dpgi is still thinking
+            dpgi->isTouched()) {    //dpgi needs to execute
             return true;
         }
     }
     return false;
 }
 
-TechDraw::DrawPage* DrawProjGroup::getPage() const
-{
-    return findParentPage();
-}
+TechDraw::DrawPage* DrawProjGroup::getPage() const { return findParentPage(); }
 
-// does the unscaled DPG fit on the page?
+//does the unscaled DPG fit on the page?
 bool DrawProjGroup::checkFit() const
 {
     //    Base::Console().message("DPG::checkFit() - {}\n", getNameInDocument());
     if (waitingForChildren()) {
-        // assume everything fits since we don't know what size the children are
+        //assume everything fits since we don't know what size the children are
         return true;
     }
     auto page = findParentPage();
-    if (!page) {
+    if (!page)
         throw Base::RuntimeError("No page is assigned to this feature");
-    }
     return checkFit(page);
 }
 
@@ -294,7 +275,7 @@ bool DrawProjGroup::checkFit(DrawPage* page) const
     return false;
 }
 
-// calculate a scale that fits all views on page
+//calculate a scale that fits all views on page
 double DrawProjGroup::autoScale() const
 {
     //    Base::Console().message("DPG::autoScale() - {}\n", getNameInDocument());
@@ -308,21 +289,18 @@ double DrawProjGroup::autoScale() const
 double DrawProjGroup::autoScale(double w, double h) const
 {
     //    Base::Console().message("DPG::autoScale({:.3f}, {:.3f}) - {}\n", w, h, getNameInDocument());
-    // get the space used by views + white space at 1:1 scale
-    QRectF bigBox = getRect(false);  // unscaled box
+    //get the space used by views + white space at 1:1 scale
+    QRectF bigBox = getRect(false);//unscaled box
 
-    double xScale = w / bigBox.width();   // > 1 page bigger than figure
-    double yScale = h / bigBox.height();  // < 1 page is smaller than figure
+    double xScale = w / bigBox.width(); // > 1 page bigger than figure
+    double yScale = h / bigBox.height();// < 1 page is smaller than figure
 
     double newScale = std::min(xScale, yScale);
     return DrawUtil::sensibleScale(newScale);
 }
 
-// returns the bounding rectangle of all the views in the current scale
-QRectF DrawProjGroup::getRect() const
-{
-    return getRect(true);
-}
+//returns the bounding rectangle of all the views in the current scale
+QRectF DrawProjGroup::getRect() const { return getRect(true); }
 
 QRectF DrawProjGroup::getRect(bool scaled) const
 {
@@ -335,37 +313,36 @@ QRectF DrawProjGroup::getRect(bool scaled) const
     double ySpace = spacingY.getValue() * 2.0;
     double rectW = totalWidth + xSpace;
     double rectH = totalHeight + ySpace;
-    double fudge = 1.2;  // make rect a little big to make sure it fits
+    double fudge = 1.2;//make rect a little big to make sure it fits
     rectW *= fudge;
     rectH *= fudge;
 
     return {0, 0, rectW, rectH};
 }
 
-// find area consumed by Views only - scaled or unscaled
-void DrawProjGroup::getViewArea(
-    std::array<DrawProjGroupItem*, MAXPROJECTIONCOUNT>& viewPtrs,
-    double& width,
-    double& height,
-    bool scaled
-) const
+//find area consumed by Views only - scaled or unscaled
+void DrawProjGroup::getViewArea(std::array<DrawProjGroupItem*, MAXPROJECTIONCOUNT>& viewPtrs,
+                                double& width, double& height, bool scaled) const
 {
     // Get the child view bounding boxes
     std::array<Base::BoundBox3d, MAXPROJECTIONCOUNT> bboxes;
     makeViewBbs(viewPtrs, bboxes, scaled);
 
-    // TODO: note that TLF/TRF/BLF, BRF extend a bit farther than a strict row/col arrangement would
-    // suggest. get widest view in each row/column
-    double col0w = std::max(std::max(bboxes[0].LengthX(), bboxes[3].LengthX()), bboxes[7].LengthX()),
-           col1w = std::max(std::max(bboxes[1].LengthX(), bboxes[4].LengthX()), bboxes[8].LengthX()),
-           col2w = std::max(std::max(bboxes[2].LengthX(), bboxes[5].LengthX()), bboxes[9].LengthX()),
+    //TODO: note that TLF/TRF/BLF, BRF extend a bit farther than a strict row/col arrangement would suggest.
+    //get widest view in each row/column
+    double col0w =
+               std::max(std::max(bboxes[0].LengthX(), bboxes[3].LengthX()), bboxes[7].LengthX()),
+           col1w =
+               std::max(std::max(bboxes[1].LengthX(), bboxes[4].LengthX()), bboxes[8].LengthX()),
+           col2w =
+               std::max(std::max(bboxes[2].LengthX(), bboxes[5].LengthX()), bboxes[9].LengthX()),
            col3w = bboxes[6].LengthX(),
-           row0h = std::max(std::max(bboxes[0].LengthY(), bboxes[1].LengthY()), bboxes[2].LengthY()),
-           row1h = std::max(
-               std::max(bboxes[3].LengthY(), bboxes[4].LengthY()),
-               std::max(bboxes[5].LengthY(), bboxes[6].LengthY())
-           ),
-           row2h = std::max(std::max(bboxes[7].LengthY(), bboxes[8].LengthY()), bboxes[9].LengthY());
+           row0h =
+               std::max(std::max(bboxes[0].LengthY(), bboxes[1].LengthY()), bboxes[2].LengthY()),
+           row1h = std::max(std::max(bboxes[3].LengthY(), bboxes[4].LengthY()),
+                            std::max(bboxes[5].LengthY(), bboxes[6].LengthY())),
+           row2h =
+               std::max(std::max(bboxes[7].LengthY(), bboxes[8].LengthY()), bboxes[9].LengthY());
 
     width = col0w + col1w + col2w + col3w;
     height = row0h + row1h + row2h;
@@ -376,12 +353,9 @@ App::DocumentObject* DrawProjGroup::getProjObj(const char* viewProjType) const
     for (auto it : Views.getValues()) {
         auto projPtr(freecad_cast<DrawProjGroupItem*>(it));
         if (!projPtr) {
-            // if an element in Views is not a DPGI, something really bad has happened somewhere
-            Base::Console().error(
-                "PROBLEM - DPG::getProjObj - non DPGI entry in Views! {} / {}\n",
-                getNameInDocument(),
-                viewProjType
-            );
+            //if an element in Views is not a DPGI, something really bad has happened somewhere
+            Base::Console().error("PROBLEM - DPG::getProjObj - non DPGI entry in Views! {} / {}\n",
+                                  getNameInDocument(), viewProjType);
             throw Base::TypeError("Error: projection in DPG list is not a DPGI!");
         }
         else if (strcmp(viewProjType, projPtr->Type.getValueAsString()) == 0) {
@@ -397,12 +371,9 @@ DrawProjGroupItem* DrawProjGroup::getProjItem(const char* viewProjType) const
     App::DocumentObject* docObj = getProjObj(viewProjType);
     auto result(dynamic_cast<TechDraw::DrawProjGroupItem*>(docObj));
     if (!result && docObj) {
-        // should never have a item in DPG that is not a DPGI.
-        Base::Console().error(
-            "PROBLEM - DPG::getProjItem finds non-DPGI in Group {} / {}\n",
-            getNameInDocument(),
-            viewProjType
-        );
+        //should never have a item in DPG that is not a DPGI.
+        Base::Console().error("PROBLEM - DPG::getProjItem finds non-DPGI in Group {} / {}\n",
+                              getNameInDocument(), viewProjType);
         throw Base::TypeError("Error: projection in DPG list is not a DPGI!");
     }
     return result;
@@ -411,10 +382,16 @@ DrawProjGroupItem* DrawProjGroup::getProjItem(const char* viewProjType) const
 bool DrawProjGroup::checkViewProjType(const char* in)
 {
     return (
-        strcmp(in, "Front") == 0 || strcmp(in, "Left") == 0 || strcmp(in, "Right") == 0
-        || strcmp(in, "Top") == 0 || strcmp(in, "Bottom") == 0 || strcmp(in, "Rear") == 0
-        || strcmp(in, "FrontTopLeft") == 0 || strcmp(in, "FrontTopRight") == 0
-        || strcmp(in, "FrontBottomLeft") == 0 || strcmp(in, "FrontBottomRight") == 0
+        strcmp(in, "Front") == 0 ||
+        strcmp(in, "Left") == 0 ||
+        strcmp(in, "Right") == 0 ||
+        strcmp(in, "Top") == 0 ||
+        strcmp(in, "Bottom") == 0 ||
+        strcmp(in, "Rear") == 0 ||
+        strcmp(in, "FrontTopLeft") == 0 ||
+        strcmp(in, "FrontTopRight") == 0 ||
+        strcmp(in, "FrontBottomLeft") == 0 ||
+        strcmp(in, "FrontBottomRight") == 0
     );
 }
 
@@ -426,12 +403,9 @@ bool DrawProjGroup::hasProjection(const char* viewProjType) const
     for (const auto it : Views.getValues()) {
         auto view(dynamic_cast<TechDraw::DrawProjGroupItem*>(it));
         if (!view) {
-            // should never have a item in DPG that is not a DPGI.
-            Base::Console().error(
-                "PROBLEM - DPG::hasProjection finds non-DPGI in Group {} / {}\n",
-                getNameInDocument(),
-                viewProjType
-            );
+            //should never have a item in DPG that is not a DPGI.
+            Base::Console().error("PROBLEM - DPG::hasProjection finds non-DPGI in Group {} / {}\n",
+                                  getNameInDocument(), viewProjType);
             throw Base::TypeError("Error: projection in DPG list is not a DPGI!");
         }
 
@@ -448,12 +422,9 @@ bool DrawProjGroup::canDelete(const char* viewProjType) const
     for (const auto it : Views.getValues()) {
         auto view(dynamic_cast<TechDraw::DrawProjGroupItem*>(it));
         if (!view) {
-            // should never have a item in DPG that is not a DPGI.
-            Base::Console().error(
-                "PROBLEM - DPG::hasProjection finds non-DPGI in Group {} / {}\n",
-                getNameInDocument(),
-                viewProjType
-            );
+            //should never have a item in DPG that is not a DPGI.
+            Base::Console().error("PROBLEM - DPG::hasProjection finds non-DPGI in Group {} / {}\n",
+                                  getNameInDocument(), viewProjType);
             throw Base::TypeError("Error: projection in DPG list is not a DPGI!");
         }
 
@@ -482,20 +453,17 @@ App::DocumentObject* DrawProjGroup::addProjection(const char* viewProjType)
     std::pair<Base::Vector3d, Base::Vector3d> vecs;
 
     DrawPage* dp = findParentPage();
-    if (!dp) {
-        Base::Console().error("DPG:addProjection - {} - DPG is not on a page!\n", getNameInDocument());
-    }
+    if (!dp)
+        Base::Console().error("DPG:addProjection - {} - DPG is not on a page!\n",
+                              getNameInDocument());
 
     if (checkViewProjType(viewProjType) && !hasProjection(viewProjType)) {
         std::string FeatName = getDocument()->getUniqueObjectName("ProjItem");
         view = getDocument()->addObject<TechDraw::DrawProjGroupItem>(FeatName.c_str());
         if (!view) {
-            // should never happen that we create a DPGI that isn't a DPGI!!
-            Base::Console().error(
-                "PROBLEM - DPG::addProjection - created a non DPGI! {} / {}\n",
-                getNameInDocument(),
-                viewProjType
-            );
+            //should never happen that we create a DPGI that isn't a DPGI!!
+            Base::Console().error("PROBLEM - DPG::addProjection - created a non DPGI! {} / {}\n",
+                                  getNameInDocument(), viewProjType);
             throw Base::TypeError("Error: new projection is not a DPGI!");
         }
         // the label must be set before the view is added
@@ -503,33 +471,31 @@ App::DocumentObject* DrawProjGroup::addProjection(const char* viewProjType)
         // somewhere deep in DocumentObject, duplicate Labels have a numeric suffix applied,
         // so we need to wait until that happens before building the translated label
         view->translateLabel("DrawProjGroupItem", viewProjType, view->Label.getValue());
-        addView(view);  // from DrawViewCollection
+        addView(view);//from DrawViewCollection
         view->Source.setValues(Source.getValues());
         view->XSource.setValues(XSource.getValues());
 
         // the Scale is already set by DrawView
         view->Type.setValue(viewProjType);
-        if (strcmp(viewProjType, "Front") != 0) {  // not Front!
+        if (strcmp(viewProjType, "Front") != 0) {//not Front!
             vecs = getDirsFromFront(view);
             view->Direction.setValue(vecs.first);
             view->XDirection.setValue(vecs.second);
             view->recomputeFeature();
         }
-        else {  // Front
+        else {//Front
             Anchor.setValue(view);
-            requestPaint();                     // make sure the group object is on the Gui page
-            view->LockPosition.setValue(true);  // lock "Front" position within DPG (note not Page!).
-            view->LockPosition.setStatus(
-                App::Property::ReadOnly,
-                true
-            );  // Front should stay locked.
+            requestPaint();//make sure the group object is on the Gui page
+            view->LockPosition.setValue(
+                true);//lock "Front" position within DPG (note not Page!).
+            view->LockPosition.setStatus(App::Property::ReadOnly,
+                                            true);//Front should stay locked.
         }
     }
     return view;
 }
 
-// NOTE: projections can be deleted without using removeProjection - ie regular DocObject deletion
-// process.
+//NOTE: projections can be deleted without using removeProjection - ie regular DocObject deletion process.
 int DrawProjGroup::removeProjection(const char* viewProjType)
 {
     // TODO: shouldn't be able to delete "Front" unless deleting whole group
@@ -543,18 +509,16 @@ int DrawProjGroup::removeProjection(const char* viewProjType)
             auto projPtr(dynamic_cast<TechDraw::DrawProjGroupItem*>(it));
             if (projPtr) {
                 if (strcmp(viewProjType, projPtr->Type.getValueAsString()) == 0) {
-                    removeView(projPtr);                                   // Remove from collection
-                    getDocument()->removeObject(it->getNameInDocument());  // Remove from the document
+                    removeView(projPtr);                                 // Remove from collection
+                    getDocument()->removeObject(it->getNameInDocument());// Remove from the document
                     return Views.getValues().size();
                 }
             }
             else {
-                // if an element in Views is not a DPGI, something really bad has happened somewhere
+                //if an element in Views is not a DPGI, something really bad has happened somewhere
                 Base::Console().error(
                     "PROBLEM - DPG::removeProjection - tries to remove non DPGI! {} / {}\n",
-                    getNameInDocument(),
-                    viewProjType
-                );
+                    getNameInDocument(), viewProjType);
                 throw Base::TypeError("Error: projection in DPG list is not a DPGI!");
             }
         }
@@ -563,7 +527,7 @@ int DrawProjGroup::removeProjection(const char* viewProjType)
     return -1;
 }
 
-// removes all DPGI - used when deleting DPG
+//removes all DPGI - used when deleting DPG
 int DrawProjGroup::purgeProjections()
 {
     while (!Views.getValues().empty()) {
@@ -575,11 +539,9 @@ int DrawProjGroup::purgeProjections()
             removeProjection(itemName.c_str());
         }
         else {
-            // if an element in Views is not a DPGI, something really bad has happened somewhere
-            Base::Console().error(
-                "PROBLEM - DPG::purgeProjection - tries to remove non DPGI! {}\n",
-                getNameInDocument()
-            );
+            //if an element in Views is not a DPGI, something really bad has happened somewhere
+            Base::Console().error("PROBLEM - DPG::purgeProjection - tries to remove non DPGI! {}\n",
+                                  getNameInDocument());
             throw Base::TypeError("Error: projection in DPG list is not a DPGI!");
         }
     }
@@ -622,7 +584,7 @@ gp_Dir DrawProjGroup::vec2dir(Base::Vector3d v)
     return gp_Dir(v.x, v.y, v.z);
 }
 
-// this can be improved.  this implementation positions views too far apart.
+//this can be improved.  this implementation positions views too far apart.
 Base::Vector3d DrawProjGroup::getXYPosition(const char* viewTypeCStr)
 {
     //    Base::Console().message("DPG::getXYPosition({})\n", Label.getValue());
@@ -634,8 +596,8 @@ Base::Vector3d DrawProjGroup::getXYPosition(const char* viewTypeCStr)
     //                  Right   F   L  Rear     3  4  5  6
     //                 FTRight  T  FTL          7  8  9
 
-    // Front view position is always (0, 0)
-    if (strcmp(viewTypeCStr, "Front") == 0) {  // Front!
+    //Front view position is always (0, 0)
+    if (strcmp(viewTypeCStr, "Front") == 0) {// Front!
         return Base::Vector3d(0.0, 0.0, 0.0);
     }
     const int idxCount = MAXPROJECTIONCOUNT;
@@ -651,17 +613,21 @@ Base::Vector3d DrawProjGroup::getXYPosition(const char* viewTypeCStr)
     //       i.e. X&Y widths might be swapped on page
 
     if (viewPtrs[viewIndex]->LockPosition.getValue() || !AutoDistribute.getValue()) {
-        return Base::Vector3d(viewPtrs[viewIndex]->X.getValue(), viewPtrs[viewIndex]->Y.getValue(), 0.0);
+        return Base::Vector3d(
+            viewPtrs[viewIndex]->X.getValue(),
+            viewPtrs[viewIndex]->Y.getValue(),
+            0.0
+        );
     }
 
     std::vector<Base::Vector3d> position(idxCount);
 
     // Calculate bounding boxes for each displayed view
     std::array<Base::BoundBox3d, MAXPROJECTIONCOUNT> bboxes;
-    makeViewBbs(viewPtrs, bboxes);  // scaled
+    makeViewBbs(viewPtrs, bboxes);//scaled
 
-    double xSpacing = spacingX.getValue();  // in mm, no scale
-    double ySpacing = spacingY.getValue();  // in mm, no scale
+    double xSpacing = spacingX.getValue();//in mm, no scale
+    double ySpacing = spacingY.getValue();//in mm, no scale
 
     std::array<int, 3> topRowBoxes {0, 1, 2};
     std::array<int, 3> middleRowBoxes {3, 4, 5};
@@ -681,27 +647,27 @@ Base::Vector3d DrawProjGroup::getXYPosition(const char* viewTypeCStr)
     }
 
 
-    if (viewPtrs[4] &&  // Front
+    if (viewPtrs[4] &&//Front
         bboxes[4].IsValid()) {
         position[4].x = 0.0;
         position[4].y = 0.0;
     }
 
-    if (viewPtrs[3] &&  // L/R  (third/first) middle/left
+    if (viewPtrs[3] &&// L/R  (third/first) middle/left
         bboxes[3].IsValid() && bboxes[4].IsValid()) {
         position[3].x = -(0.5 * bigWidthMiddle + xSpacing + 0.5 * bigWidthLeft);
         position[3].y = 0.0;
     }
 
-    if (viewPtrs[5] &&  // R/L (third/first) middle/right
+    if (viewPtrs[5] &&// R/L (third/first) middle/right
         bboxes[5].IsValid() && bboxes[4].IsValid()) {
         position[5].x = 0.5 * bigWidthMiddle + xSpacing + 0.5 * bigWidthRight;
         position[5].y = 0.0;
     }
 
-    if (viewPtrs[6] && bboxes[6].IsValid()) {  //"Rear"  middle/far right
+    if (viewPtrs[6] && bboxes[6].IsValid()) {//"Rear"  middle/far right
         if (viewPtrs[5] && bboxes[5].IsValid()) {
-            // there is a view between Front and Rear
+            //there is a view between Front and Rear
             position[6].x = 0.5 * bigWidthMiddle + xSpacing + bigWidthRight + xSpacing
                 + 0.5 * bigWidthFarRight;
             position[6].y = 0.0;
@@ -713,49 +679,51 @@ Base::Vector3d DrawProjGroup::getXYPosition(const char* viewTypeCStr)
         }
     }
 
-    if (viewPtrs[1] &&  // T/B (third/first) top/middle
+    if (viewPtrs[1] &&// T/B (third/first) top/middle
         bboxes[1].IsValid() && bboxes[4].IsValid()) {
         position[1].x = 0.0;
         position[1].y = 0.5 * bigHeightMiddle + ySpacing + 0.5 * bigHeightTop;
     }
 
-    if (viewPtrs[8] &&  // B/T (third/first) bottom/middle
+    if (viewPtrs[8] &&// B/T (third/first) bottom/middle
         bboxes[8].IsValid() && bboxes[4].IsValid()) {
         position[8].x = 0.0;
         position[8].y = -(0.5 * bigHeightMiddle + ySpacing + 0.5 * bigHeightBottom);
     }
 
-    if (viewPtrs[0] &&  // iso top left
+    if (viewPtrs[0] &&// iso top left
         bboxes[0].IsValid()) {
         position[0].x = -(0.5 * bigWidthMiddle + xSpacing + 0.5 * bigWidthLeft);
         position[0].y = 0.5 * bigHeightMiddle + ySpacing + 0.5 * bigHeightTop;
     }
 
-    if (viewPtrs[2] &&  // iso top right
+    if (viewPtrs[2] &&// iso top right
         bboxes[2].IsValid()) {
         position[2].x = 0.5 * bigWidthMiddle + xSpacing + 0.5 * bigWidthRight;
         position[2].y = 0.5 * bigHeightMiddle + ySpacing + 0.5 * bigHeightTop;
     }
 
-    if (viewPtrs[7] &&  // iso bottom left
+    if (viewPtrs[7] &&// iso bottom left
         bboxes[7].IsValid()) {
         position[7].x = -(0.5 * bigWidthMiddle + xSpacing + 0.5 * bigWidthLeft);
         position[7].y = -(0.5 * bigHeightMiddle + ySpacing + 0.5 * bigHeightBottom);
     }
 
-    if (viewPtrs[9] &&  // iso bottom right
+    if (viewPtrs[9] &&// iso bottom right
         bboxes[9].IsValid()) {
         position[9].x = 0.5 * bigWidthMiddle + xSpacing + 0.5 * bigWidthRight;
         position[9].y = -(0.5 * bigHeightMiddle + ySpacing + 0.5 * bigHeightBottom);
     }
 
-    return Base::Vector3d(position[viewIndex].x, position[viewIndex].y, 0.0);
+    return Base::Vector3d(
+        position[viewIndex].x,
+        position[viewIndex].y,
+        0.0
+    );
 }
 
-double DrawProjGroup::getMaxRowHeight(
-    std::array<int, 3> list,
-    std::array<Base::BoundBox3d, MAXPROJECTIONCOUNT> bboxes
-)
+double DrawProjGroup::getMaxRowHeight(std::array<int, 3> list,
+                                      std::array<Base::BoundBox3d, MAXPROJECTIONCOUNT> bboxes)
 {
     double bigHeight = 0.0;
     for (auto index : list) {
@@ -767,10 +735,8 @@ double DrawProjGroup::getMaxRowHeight(
     return bigHeight;
 }
 
-double DrawProjGroup::getMaxColWidth(
-    std::array<int, 3> list,
-    std::array<Base::BoundBox3d, MAXPROJECTIONCOUNT> bboxes
-)
+double DrawProjGroup::getMaxColWidth(std::array<int, 3> list,
+                                     std::array<Base::BoundBox3d, MAXPROJECTIONCOUNT> bboxes)
 {
     double bigWidth = 0.0;
     for (auto index : list) {
@@ -794,8 +760,7 @@ int DrawProjGroup::getViewIndex(const char* viewTypeCStr) const
         else {
             Base::Console().warning(
                 "DPG: {} - can not find parent page. Using default Projection Type. (1)\n",
-                getNameInDocument()
-            );
+                getNameInDocument());
             int projConv = getDefProjConv();
             projType = ProjectionTypeEnums[projConv];
         }
@@ -852,7 +817,8 @@ int DrawProjGroup::getViewIndex(const char* viewTypeCStr) const
     return 4;  // Default to front view's position;
 }
 
-void DrawProjGroup::arrangeViewPointers(std::array<DrawProjGroupItem*, MAXPROJECTIONCOUNT>& viewPtrs) const
+void DrawProjGroup::arrangeViewPointers(
+    std::array<DrawProjGroupItem*, MAXPROJECTIONCOUNT>& viewPtrs) const
 {
     for (int i = 0; i < MAXPROJECTIONCOUNT; ++i) {
         viewPtrs[i] = nullptr;
@@ -866,14 +832,11 @@ void DrawProjGroup::arrangeViewPointers(std::array<DrawProjGroupItem*, MAXPROJEC
             projType = dp->ProjectionType.getValueAsString();
         }
         else {
-            Base::Console().error(
-                "DPG:arrangeViewPointers - {} - DPG is not on a page!\n",
-                getNameInDocument()
-            );
+            Base::Console().error("DPG:arrangeViewPointers - {} - DPG is not on a page!\n",
+                                  getNameInDocument());
             Base::Console().warning(
                 "DPG:arrangeViewPointers - using system default Projection Type\n",
-                getNameInDocument()
-            );
+                getNameInDocument());
             int projConv = getDefProjConv();
             projType = ProjectionTypeEnums[projConv];
         }
@@ -884,9 +847,10 @@ void DrawProjGroup::arrangeViewPointers(std::array<DrawProjGroupItem*, MAXPROJEC
 
     // Iterate through views and populate viewPtrs
     if (strcmp(projType, "Third angle") != 0 && strcmp(projType, "First angle") != 0) {
-        Base::Console()
-            .warning("DPG: {} - unknown Projection convention: {}\n", getNameInDocument(), projType);
-        throw Base::ValueError("Unknown Projection convention in DrawProjGroup::arrangeViewPointers");
+        Base::Console().warning("DPG: {} - unknown Projection convention: {}\n",
+                                getNameInDocument(), projType);
+        throw Base::ValueError(
+            "Unknown Projection convention in DrawProjGroup::arrangeViewPointers");
     }
 
     //   Third angle:  FTL  T  FTRight          0  1  2
@@ -901,17 +865,16 @@ void DrawProjGroup::arrangeViewPointers(std::array<DrawProjGroupItem*, MAXPROJEC
     for (auto it : Views.getValues()) {
         auto oView(freecad_cast<DrawProjGroupItem*>(it));
         if (!oView) {
-            // if an element in Views is not a DPGI, something really bad has happened somewhere
+            //if an element in Views is not a DPGI, something really bad has happened somewhere
             Base::Console().error(
                 "PROBLEM - DPG::arrangeViewPointers - non DPGI in Views! {}\n",
-                getNameInDocument()
-            );
+                getNameInDocument());
             throw Base::TypeError("Error: projection in DPG list is not a DPGI!");
         }
         else {
             const char* viewTypeCStr = oView->Type.getValueAsString();
             if (strcmp(viewTypeCStr, "Front") == 0) {
-                // viewPtrs[thirdAngle ? 4 : 4] = oView;
+                //viewPtrs[thirdAngle ? 4 : 4] = oView;
                 viewPtrs[4] = oView;
             }
             else if (strcmp(viewTypeCStr, "Left") == 0) {
@@ -942,22 +905,18 @@ void DrawProjGroup::arrangeViewPointers(std::array<DrawProjGroupItem*, MAXPROJEC
                 viewPtrs[thirdAngle ? 9 : 0] = oView;
             }
             else {
-                Base::Console().warning(
-                    "DPG: {} - unknown view type: {}. \n",
-                    getNameInDocument(),
-                    viewTypeCStr
-                );
-                throw Base::TypeError("Unknown view type in DrawProjGroup::arrangeViewPointers.");
+                Base::Console().warning("DPG: {} - unknown view type: {}. \n",
+                                        getNameInDocument(), viewTypeCStr);
+                throw Base::TypeError(
+                    "Unknown view type in DrawProjGroup::arrangeViewPointers.");
             }
         }
     }
 }
 
-void DrawProjGroup::makeViewBbs(
-    std::array<DrawProjGroupItem*, MAXPROJECTIONCOUNT>& viewPtrs,
-    std::array<Base::BoundBox3d, MAXPROJECTIONCOUNT>& bboxes,
-    bool scaled
-) const
+void DrawProjGroup::makeViewBbs(std::array<DrawProjGroupItem*, MAXPROJECTIONCOUNT>& viewPtrs,
+                                std::array<Base::BoundBox3d, MAXPROJECTIONCOUNT>& bboxes,
+                                bool scaled) const
 {
     Base::BoundBox3d empty(Base::Vector3d(0.0, 0.0, 0.0), 0.0);
     for (int i = 0; i < MAXPROJECTIONCOUNT; ++i) {
@@ -970,7 +929,7 @@ void DrawProjGroup::makeViewBbs(
         if (scaled) {
             continue;
         }
-        double scale = 1.0 / viewPtrs[i]->getScale();  // convert bbx to 1:1 scale
+        double scale = 1.0 / viewPtrs[i]->getScale();//convert bbx to 1:1 scale
         //                double scale = 1.0 / viewPtrs[i]->getLastScale();    //convert bbx to 1:1 scale
         bboxes[i].ScaleX(scale);
         bboxes[i].ScaleY(scale);
@@ -999,7 +958,7 @@ void DrawProjGroup::autoPositionChildren()
     for (const auto it : Views.getValues()) {
         auto view(freecad_cast<DrawProjGroupItem*>(it));
         if (!view) {
-            // if an element in Views is not a DPGI, something really bad has happened somewhere
+            //if an element in Views is not a DPGI, something really bad has happened somewhere
             throw Base::TypeError("Error: projection in DPG list is not a DPGI!");
         }
         else {
@@ -1017,7 +976,7 @@ void DrawProjGroup::updateChildrenScale()
     for (const auto it : Views.getValues()) {
         auto view(freecad_cast<DrawProjGroupItem*>(it));
         if (!view) {
-            // if an element in Views is not a DPGI, something really bad has happened somewhere
+            //if an element in Views is not a DPGI, something really bad has happened somewhere
             throw Base::TypeError("Error: projection in DPG list is not a DPGI!");
         }
 
@@ -1033,11 +992,10 @@ void DrawProjGroup::updateChildrenSource()
     for (const auto it : Views.getValues()) {
         auto view(freecad_cast<DrawProjGroupItem*>(it));
         if (!view) {
-            // if an element in Views is not a DPGI, something really bad has happened somewhere
+            //if an element in Views is not a DPGI, something really bad has happened somewhere
             Base::Console().error(
                 "PROBLEM - DPG::updateChildrenSource - non DPGI entry in Views! {}\n",
-                getNameInDocument()
-            );
+                getNameInDocument());
             throw Base::TypeError("Error: projection in DPG list is not a DPGI!");
         }
         if (view->Source.getValues() != Source.getValues()) {
@@ -1058,11 +1016,10 @@ void DrawProjGroup::updateChildrenLock()
     for (const auto it : Views.getValues()) {
         auto view(freecad_cast<DrawProjGroupItem*>(it));
         if (!view) {
-            // if an element in Views is not a DPGI, something really bad has happened somewhere
+            //if an element in Views is not a DPGI, something really bad has happened somewhere
             Base::Console().error(
                 "PROBLEM - DPG::updateChildrenLock - non DPGI entry in Views! {}\n",
-                getNameInDocument()
-            );
+                getNameInDocument());
             throw Base::TypeError("Error: projection in DPG list is not a DPGI!");
         }
         view->requestPaint();
@@ -1074,11 +1031,10 @@ void DrawProjGroup::updateChildrenEnforce(void)
     for (const auto it : Views.getValues()) {
         auto view(freecad_cast<DrawProjGroupItem*>(it));
         if (!view) {
-            // if an element in Views is not a DPGI, something really bad has happened somewhere
+            //if an element in Views is not a DPGI, something really bad has happened somewhere
             Base::Console().error(
                 "PROBLEM - DPG::updateChildrenEnforce - non DPGI entry in Views! {}\n",
-                getNameInDocument()
-            );
+                getNameInDocument());
             throw Base::TypeError("Error: projection in DPG list is not a DPGI!");
         }
         view->enforceRecompute();
@@ -1087,7 +1043,7 @@ void DrawProjGroup::updateChildrenEnforce(void)
 
 App::Enumeration DrawProjGroup::usedProjectionType()
 {
-    // TODO: Would've been nice to have an Enumeration(const PropertyEnumeration &) constructor
+    //TODO: Would've been nice to have an Enumeration(const PropertyEnumeration &) constructor
     App::Enumeration ret(ProjectionTypeEnums, ProjectionType.getValueAsString());
     if (ret.isValue("Default")) {
         TechDraw::DrawPage* page = getPage();
@@ -1129,8 +1085,8 @@ Base::Vector3d DrawProjGroup::getAnchorDirection()
 //* view direction manipulation routines
 //*************************************
 
-// note: must calculate all the new directions before applying any of them or
-//  the process will get confused.
+//note: must calculate all the new directions before applying any of them or
+// the process will get confused.
 void DrawProjGroup::updateSecondaryDirs()
 {
     DrawProjGroupItem* anchor = getAnchor();
@@ -1178,9 +1134,8 @@ void DrawProjGroup::spin(const SpinDirection& spindirection)
     if (spindirection == SpinDirection::CW) {
         angle = std::numbers::pi / 2.0;  // Top -> Right -> Bottom -> Left -> Top
     }
-    if (spindirection == SpinDirection::CCW) {
-        angle = -std::numbers::pi / 2.0;  // Top -> Left -> Bottom -> Right -> Top
-    }
+    if (spindirection == SpinDirection::CCW)
+        angle = -std::numbers::pi / 2.0;// Top -> Left -> Bottom -> Right -> Top
 
     spin(angle);
 }
@@ -1207,10 +1162,7 @@ std::vector<DrawProjGroupItem*> DrawProjGroup::getViewsAsDPGI()
     return result;
 }
 
-int DrawProjGroup::getDefProjConv() const
-{
-    return Preferences::projectionAngle();
-}
+int DrawProjGroup::getDefProjConv() const { return Preferences::projectionAngle(); }
 
 /*!
  *dumps the current iso DPGI's
@@ -1226,8 +1178,8 @@ void DrawProjGroup::dumpISO(const char* title)
         dir = v->Direction.getValue();
         axis = v->getXDirection();
 
-        Base::Console()
-            .message("{}:  {}/{}\n", t, DrawUtil::formatVector(dir), DrawUtil::formatVector(axis));
+        Base::Console().message("{}:  {}/{}\n", t, DrawUtil::formatVector(dir),
+                                DrawUtil::formatVector(axis));
     }
 }
 
@@ -1240,11 +1192,8 @@ PyObject* DrawProjGroup::getPyObject()
     return Py::new_reference_to(PythonObject);
 }
 
-void DrawProjGroup::handleChangedPropertyType(
-    Base::XMLReader& reader,
-    const char* TypeName,
-    App::Property* prop
-)
+void DrawProjGroup::handleChangedPropertyType(Base::XMLReader& reader, const char* TypeName,
+                                              App::Property* prop)
 // transforms properties that had been changed
 {
     // also check for changed properties of the base class

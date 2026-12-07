@@ -25,9 +25,9 @@
 
 #include <FCConfig.h>
 
-#ifdef FC_OS_WIN32
-# include <windows.h>
-#endif
+# ifdef FC_OS_WIN32
+#  include <windows.h>
+# endif
 
 #include <App/DocumentObject.h>
 #include <Mod/TechDraw/App/DrawPage.h>
@@ -45,13 +45,7 @@ ViewProviderViewClip::ViewProviderViewClip()
 {
     sPixmap = "actions/TechDraw_ClipGroup";
 
-    ADD_PROPERTY_TYPE(
-        ClipChildren,
-        (true),
-        "Clip",
-        App::Prop_None,
-        "True clips children. False shows entire child views"
-    );
+    ADD_PROPERTY_TYPE(ClipChildren,(true), "Clip", App::Prop_None, "True clips children. False shows entire child views");
 
 
     // Do not show in property editor   why? wf  WF: because DisplayMode applies only to coin and we
@@ -60,49 +54,47 @@ ViewProviderViewClip::ViewProviderViewClip()
 }
 
 ViewProviderViewClip::~ViewProviderViewClip()
-{}
+{
+}
 
 std::vector<App::DocumentObject*> ViewProviderViewClip::claimChildren() const
 {
     // Collect any child views
     // for Clip, valid children are any View in Views
-    const std::vector<App::DocumentObject*>& views = getObject()->Views.getValues();
+    const std::vector<App::DocumentObject *> &views = getObject()->Views.getValues();
     return views;
 }
 
 void ViewProviderViewClip::show()
 {
-    // TODO: not sure that clip members need to be touched when hiding clip group
+    //TODO: not sure that clip members need to be touched when hiding clip group
     App::DocumentObject* obj = getObject();
-    if (!obj || obj->isRestoring()) {
+    if (!obj || obj->isRestoring())
         return;
-    }
     if (obj->isDerivedFrom<TechDraw::DrawViewClip>()) {
         std::vector<App::DocumentObject*> inp = obj->getInList();
-        for (std::vector<App::DocumentObject*>::iterator it = inp.begin(); it != inp.end(); ++it) {
+        for (std::vector<App::DocumentObject*>::iterator it = inp.begin(); it != inp.end(); ++it)
             (*it)->touch();
-        }
     }
     ViewProviderDrawingView::show();
+
 }
 
 void ViewProviderViewClip::hide()
 {
-    // TODO: not sure that clip members need to be touched when hiding clip group
+    //TODO: not sure that clip members need to be touched when hiding clip group
     App::DocumentObject* obj = getObject();
-    if (!obj || obj->isRestoring()) {
+    if (!obj || obj->isRestoring())
         return;
-    }
     if (obj->isDerivedFrom<TechDraw::DrawViewClip>()) {
         std::vector<App::DocumentObject*> inp = obj->getInList();
-        for (std::vector<App::DocumentObject*>::iterator it = inp.begin(); it != inp.end(); ++it) {
+        for (std::vector<App::DocumentObject*>::iterator it = inp.begin(); it != inp.end(); ++it)
             (*it)->touch();
-        }
     }
     ViewProviderDrawingView::hide();
 }
 
-bool ViewProviderViewClip::canDelete(App::DocumentObject* obj) const
+bool ViewProviderViewClip::canDelete(App::DocumentObject *obj) const
 {
     // deletions of Clip objects don't destroy anything
     // thus we can pass this action
@@ -136,7 +128,7 @@ void ViewProviderViewClip::dropObject(App::DocumentObject* docObj)
 {
     auto dvp = freecad_cast<DrawViewPart*>(docObj);
     if (dvp && DrawView::isProjGroupItem(dvp)) {
-        // DPGI can not be dropped onto the Page if it belongs to DPG
+        //DPGI can not be dropped onto the Page if it belongs to DPG
         auto* dpgi = static_cast<TechDraw::DrawProjGroupItem*>(docObj);
         if (dpgi->getPGroup()) {
             return;
@@ -172,3 +164,4 @@ void ViewProviderViewClip::onChanged(const App::Property* prop)
 
     ViewProviderDrawingView::onChanged(prop);
 }
+

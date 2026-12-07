@@ -87,11 +87,9 @@ PaperAttributes PagePrinter::getPaperAttributes(TechDraw::DrawPage* dPage)
     }
     // Qt's page size determination assumes Portrait orientation. To get the right paper size
     // we need to ask in the proper form.
-    QPageSize::PageSizeId paperSizeId = QPageSize::id(
-        QSizeF(std::min(width, height), std::max(width, height)),
-        QPageSize::Millimeter,
-        QPageSize::FuzzyOrientationMatch
-    );
+    QPageSize::PageSizeId paperSizeId =
+        QPageSize::id(QSizeF(std::min(width, height), std::max(width, height)),
+                      QPageSize::Millimeter, QPageSize::FuzzyOrientationMatch);
 
     auto orientation = static_cast<QPageLayout::Orientation>(dPage->getOrientation());
     if (paperSizeId == QPageSize::Ledger) {
@@ -113,34 +111,31 @@ Base::ScopeGuard PagePrinter::suspendScreenMode()
 {
     bool screenMode = PreferencesGui::screenMode();
     PreferencesGui::setScreenMode(false);
-    return Base::ScopeGuard([screenMode]() { PreferencesGui::setScreenMode(screenMode); });
+    return Base::ScopeGuard([screenMode]() {
+        PreferencesGui::setScreenMode(screenMode);
+    });
 }
 
 //! construct a page layout object that reflects the characteristics of a DrawPage
-void PagePrinter::makePageLayout(
-    TechDraw::DrawPage* dPage,
-    QPageLayout& pageLayout,
-    double& width,
-    double& height
-)
+void PagePrinter::makePageLayout(TechDraw::DrawPage* dPage, QPageLayout& pageLayout, double& width,
+                                double& height)
 {
     PaperAttributes attr = getPaperAttributes(dPage);
     width = attr.pageWidth();
     height = attr.pageHeight();
     if (attr.pageSizeId() == QPageSize::Custom) {
         // Qt thinks about pages in portrait orientation
-        QPageSize customPageSize = QPageSize(
-            QSizeF(std::min(width, height), std::max(width, height)),
-            QPageSize::Millimeter
-        );
+        QPageSize customPageSize =
+            QPageSize(QSizeF(std::min(width, height), std::max(width, height)), QPageSize::Millimeter);
         pageLayout.setPageSize(customPageSize);
-        QPageLayout::Orientation orient = width >= height ? QPageLayout::Orientation::Landscape
-                                                          : QPageLayout::Orientation::Portrait;
+        QPageLayout::Orientation orient = width >= height ?
+                    QPageLayout::Orientation::Landscape :
+                    QPageLayout::Orientation::Portrait;
         pageLayout.setOrientation(orient);
-    }
-    else {
+    } else {
         pageLayout.setPageSize(QPageSize(attr.pageSizeId()));
         pageLayout.setOrientation(attr.orientation());
+
     }
     pageLayout.setMode(QPageLayout::FullPageMode);
     pageLayout.setMargins(QMarginsF());
@@ -194,8 +189,8 @@ void PagePrinter::printAll(QPrinter* printer, App::Document* doc)
         }
         firstTime = false;
 
-        QGISVGTemplate* ourTemplate {nullptr};
-        QGSPage* ourScene {nullptr};
+        QGISVGTemplate* ourTemplate{nullptr};
+        QGSPage* ourScene{nullptr};
         preRenderSetUp(vpp, ourScene, ourTemplate);
 
         QRectF sourceRect(0.0, Rez::guiX(-height), Rez::guiX(width), Rez::guiX(height));
@@ -212,7 +207,7 @@ void PagePrinter::printAll(QPrinter* printer, App::Document* doc)
 void PagePrinter::printAllPdf(QPrinter* printer, App::Document* doc)
 {
     QString outputFile = printer->outputFileName();
-    Base::FileInfo fi {outputFile.toStdString()};
+    Base::FileInfo fi{outputFile.toStdString()};
     if (fi.exists() && !fi.isWritable()) {
         // this guards against a no-write situation on Win (issue #25299)
         // Note: this does not protect against the case where the proposed file does not exist yet
@@ -230,14 +225,13 @@ void PagePrinter::printAllPdf(QPrinter* printer, App::Document* doc)
     pdfWriter.setPdfVersion(Gui::Dialog::DlgSettingsPDF::evaluatePDFVersion());
 
     pdfWriter.setTitle(documentName);
-    pdfWriter.setCreator(
-        QString::fromStdString(App::Application::getNameWithVersion()) + QLatin1String(" TechDraw")
-    );
+    pdfWriter.setCreator(QString::fromStdString(App::Application::getNameWithVersion())
+                       + QLatin1String(" TechDraw"));
 
     pdfWriter.setResolution(printer->resolution());
     QPageLayout pageLayout = printer->pageLayout();
-    // we want to set the layout for the first page before we make the painter(&pdfWriter) or the
-    // layout for the first page will not be correct.
+    // we want to set the layout for the first page before we make the painter(&pdfWriter) or the layout for the first page will
+    // not be correct.
     std::vector<App::DocumentObject*> docObjs = doc->getObjectsOfType(
         TechDraw::DrawPage::getClassTypeId()
     );
@@ -247,13 +241,13 @@ void PagePrinter::printAllPdf(QPrinter* printer, App::Document* doc)
     auto firstPage = docObjs.front();
 
     auto dPage = static_cast<TechDraw::DrawPage*>(firstPage);
-    double width = A4Heightmm;  // default to A4 Landscape 297 x 210
+    double width = A4Heightmm;//default to A4 Landscape 297 x 210
     double height = A4Widthmm;
     makePageLayout(dPage, pageLayout, width, height);
 
     pdfWriter.setPageLayout(pageLayout);
-    // to get several pages into the same pdf, we must use the same painter for each page and not
-    // have any start() or end() until all the pages are printed.
+    // to get several pages into the same pdf, we must use the same painter for each page and not have any
+    // start() or end() until all the pages are printed.
     QPainter painter(&pdfWriter);
 
     auto restoreScreenMode = PagePrinter::suspendScreenMode();
@@ -265,20 +259,20 @@ void PagePrinter::printAllPdf(QPrinter* printer, App::Document* doc)
     for (auto& obj : docObjs) {
         Gui::ViewProvider* vp = Gui::Application::Instance->getViewProvider(obj);
         if (!vp) {
-            continue;  // can't print this one
+            continue;// can't print this one
         }
         auto vpp = dynamic_cast<TechDrawGui::ViewProviderPage*>(vp);
         if (!vpp) {
-            continue;  // can't print this one
+            continue;// can't print this one
         }
 
-        QGISVGTemplate* ourTemplate {nullptr};
-        QGSPage* ourScene {nullptr};
+        QGISVGTemplate* ourTemplate{nullptr};
+        QGSPage* ourScene{nullptr};
         preRenderSetUp(vpp, ourScene, ourTemplate);
 
         auto dPage = static_cast<TechDraw::DrawPage*>(obj);
-        double width {0};
-        double height {0};
+        double width{0};
+        double height{0};
         makePageLayout(dPage, pageLayout, width, height);
         pdfWriter.setPageLayout(pageLayout);
         if (!firstTime) {
@@ -299,13 +293,8 @@ void PagePrinter::printAllPdf(QPrinter* printer, App::Document* doc)
 
 
 //! we don't need the banner page any more, but it might become useful again in the future.
-void PagePrinter::printBannerPage(
-    QPrinter* printer,
-    QPainter& painter,
-    QPageLayout& pageLayout,
-    App::Document* doc,
-    std::vector<App::DocumentObject*>& docObjs
-)
+void PagePrinter::printBannerPage(QPrinter* printer, QPainter& painter, QPageLayout& pageLayout,
+                                  App::Document* doc, std::vector<App::DocumentObject*>& docObjs)
 {
     QFont savePainterFont = painter.font();
     QFont painterFont;
@@ -316,34 +305,34 @@ void PagePrinter::printBannerPage(
     painterFont.setPixelSize(fontSizePx);
     painter.setFont(painterFont);
 
-    // print a header
-    QString docLine = QObject::tr("Document Name:") + QLatin1String(" ")
-        + QString::fromUtf8(doc->getName());
-    int leftMargin = pageLayout.margins().left() * dpmm + 5 * dpmm;   // layout margin + 5mm
-    int verticalPos = pageLayout.margins().top() * dpmm + 20 * dpmm;  // layout margin + 20mm
-    int verticalSpacing = 2;                                          // double space
+    //print a header
+    QString docLine = QObject::tr("Document Name:") + QLatin1String(" ") + QString::fromUtf8(doc->getName());
+    int leftMargin = pageLayout.margins().left() * dpmm + 5 * dpmm; //layout margin + 5mm
+    int verticalPos = pageLayout.margins().top() * dpmm + 20 * dpmm;//layout margin + 20mm
+    int verticalSpacing = 2;                                        //double space
     painter.drawText(leftMargin, verticalPos, docLine);
 
-    // leave some blank space between document name and page entries
+    //leave some blank space between document name and page entries
     verticalPos += 2 * verticalSpacing * fontSizePx;
     for (auto& obj : docObjs) {
-        // print a line for each page
+        //print a line for each page
         QString pageLine = QString::fromUtf8(obj->getNameInDocument()) + QStringLiteral(" / ")
             + QString::fromUtf8(obj->Label.getValue());
         painter.drawText(leftMargin, verticalPos, pageLine);
         verticalPos += verticalSpacing * fontSizePx;
     }
-    painter.setFont(savePainterFont);  // restore the original font
+    painter.setFont(savePainterFont);//restore the original font
 }
 
 
-void PagePrinter::renderPage(ViewProviderPage* vpp, QPainter& painter, QRectF& sourceRect, QRect& targetRect)
+void PagePrinter::renderPage(ViewProviderPage* vpp, QPainter& painter, QRectF& sourceRect,
+                             QRect& targetRect)
 {
     // Clear selection to avoid it being rendered to the file
     vpp->getQGSPage()->clearSelection();
     vpp->setTemplateMarkers(false);
 
-    // scene might be drawn in light text.  we need to redraw in normal text.
+    //scene might be drawn in light text.  we need to redraw in normal text.
     bool saveLightOnDark = Preferences::lightOnDark();
     if (Preferences::lightOnDark()) {
         Preferences::lightOnDark(false);
@@ -378,8 +367,8 @@ void PagePrinter::print(ViewProviderPage* vpPage, QPrinter* printer)
     auto ourDoc = Gui::Application::Instance->getDocument(dPage->getDocument());
     auto docModifiedState = ourDoc->isModified();
 
-    QGISVGTemplate* ourTemplate {nullptr};
-    QGSPage* ourScene {nullptr};
+    QGISVGTemplate* ourTemplate{nullptr};
+    QGSPage* ourScene{nullptr};
     preRenderSetUp(vpPage, ourScene, ourTemplate);
 
     QRect targetRect = printer->pageLayout().fullRectPixels(printer->resolution());
@@ -398,10 +387,10 @@ void PagePrinter::printPdf(ViewProviderPage* vpPage, const std::string& file)
         return;
     }
 
-    Base::FileInfo fi {file};
+    Base::FileInfo fi{file};
     if (fi.exists() && !fi.isWritable()) {
-        // this guards against a no-write situation on Win (issue #25299)
-        // See comment in printAllPdf re new file creaion
+         // this guards against a no-write situation on Win (issue #25299)
+         // See comment in printAllPdf re new file creaion
         Base::Console().error("File {} is not available for writing.\n", file);
         return;
     }
@@ -416,9 +405,8 @@ void PagePrinter::printPdf(ViewProviderPage* vpPage, const std::string& file)
     QString documentName = QString::fromUtf8(vpPage->getDrawPage()->getNameInDocument());
     pdfWriter.setTitle(documentName);
     // default pdfWriter dpi is 1200. no need to set?
-    pdfWriter.setCreator(
-        QString::fromStdString(App::Application::getNameWithVersion()) + QLatin1String(" TechDraw")
-    );
+    pdfWriter.setCreator(QString::fromStdString(App::Application::getNameWithVersion())
+                       + QLatin1String(" TechDraw"));
 
     // set up the page layout by modifying the default
     QPageLayout pageLayout = pdfWriter.pageLayout();
@@ -437,8 +425,8 @@ void PagePrinter::printPdf(ViewProviderPage* vpPage, const std::string& file)
     auto ourDoc = Gui::Application::Instance->getDocument(dPage->getDocument());
     auto docModifiedState = ourDoc->isModified();
 
-    QGISVGTemplate* ourTemplate {nullptr};
-    QGSPage* ourScene {nullptr};
+    QGISVGTemplate* ourTemplate{nullptr};
+    QGSPage* ourScene{nullptr};
     preRenderSetUp(vpPage, ourScene, ourTemplate);
 
     // render the page
@@ -453,11 +441,9 @@ void PagePrinter::printPdf(ViewProviderPage* vpPage, const std::string& file)
     ourDoc->setModified(docModifiedState);
 }
 
-void PagePrinter::preRenderSetUp(
-    TechDrawGui::ViewProviderPage* vpp,
-    QGSPage*& ourScene,
-    QGISVGTemplate*& ourTemplate
-)
+void PagePrinter::preRenderSetUp(TechDrawGui::ViewProviderPage* vpp,
+                                 QGSPage*& ourScene,
+                                 QGISVGTemplate*& ourTemplate)
 {
     if (!vpp) {
         return;
@@ -470,7 +456,9 @@ void PagePrinter::preRenderSetUp(
     ourTemplate->updateView(true);
 }
 
-void PagePrinter::postRenderCleanUp(QGSPage* ourScene, TechDraw::DrawPage* dPage, QGISVGTemplate* ourTemplate)
+void PagePrinter::postRenderCleanUp(QGSPage* ourScene,
+                                    TechDraw::DrawPage* dPage,
+                                    QGISVGTemplate* ourTemplate)
 {
     if (!ourScene) {
         return;
@@ -536,11 +524,12 @@ void PagePrinter::savePDF(ViewProviderPage* vpPage, const std::string& file)
 }
 
 
-PaperAttributes::PaperAttributes()
-    : m_orientation(QPageLayout::Orientation::Landscape)
-    , m_paperSizeId(QPageSize::A4)
-    , m_pagewidth(A4Heightmm)
-    , m_pageheight(A4Widthmm)
+PaperAttributes::PaperAttributes() :
+    m_orientation(QPageLayout::Orientation::Landscape),
+    m_paperSizeId(QPageSize::A4),
+    m_pagewidth(A4Heightmm),
+    m_pageheight(A4Widthmm)
 {
     // set default values to A4 Landscape
 }
+

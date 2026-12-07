@@ -22,7 +22,7 @@
  *                                                                         *
  ***************************************************************************/
 
-#include <BRepBuilderAPI_MakeEdge.hxx>
+# include <BRepBuilderAPI_MakeEdge.hxx>
 
 
 #include <QMessageBox>
@@ -48,16 +48,17 @@ using namespace TechDraw;
 using namespace TechDrawGui;
 using DU = DrawUtil;
 
-// ctor for edit
-TaskCosmeticCircle::TaskCosmeticCircle(TechDraw::DrawViewPart* partFeat, std::string circleName)
-    : ui(new Ui_TaskCosmeticCircle)
-    , m_partFeat(partFeat)
-    , m_circleName(circleName)
-    , m_ce(nullptr)
-    , m_saveCE(nullptr)
-    , m_createMode(false)
+//ctor for edit
+TaskCosmeticCircle::TaskCosmeticCircle(TechDraw::DrawViewPart* partFeat,
+                                   std::string circleName) :
+    ui(new Ui_TaskCosmeticCircle),
+    m_partFeat(partFeat),
+    m_circleName(circleName),
+    m_ce(nullptr),
+    m_saveCE(nullptr),
+    m_createMode(false)
 {
-    // existence of partFeat is checked in calling command
+    //existence of partFeat is checked in calling command
 
     ui->setupUi(this);
 
@@ -69,42 +70,34 @@ TaskCosmeticCircle::TaskCosmeticCircle(TechDraw::DrawViewPart* partFeat, std::st
 
     setUiEdit();
 
-    connect(
-        ui->qsbRadius,
-        qOverload<double>(&QuantitySpinBox::valueChanged),
-        this,
-        &TaskCosmeticCircle::radiusChanged
-    );
+    connect(ui->qsbRadius, qOverload<double>(&QuantitySpinBox::valueChanged),
+            this, &TaskCosmeticCircle::radiusChanged);
     connect(ui->rbArc, &QRadioButton::clicked, this, &TaskCosmeticCircle::arcButtonClicked);
+
+
 }
 
-// ctor for creation
-TaskCosmeticCircle::TaskCosmeticCircle(
-    TechDraw::DrawViewPart* partFeat,
-    std::vector<Base::Vector3d> points,
-    bool is3d
-)
-    : ui(new Ui_TaskCosmeticCircle)
-    , m_partFeat(partFeat)
-    , m_ce(nullptr)
-    , m_saveCE(nullptr)
-    , m_createMode(true)
-    , m_is3d(is3d)
-    , m_points(points)
+//ctor for creation
+TaskCosmeticCircle::TaskCosmeticCircle(TechDraw::DrawViewPart* partFeat,
+                                   std::vector<Base::Vector3d> points, bool is3d) :
+    ui(new Ui_TaskCosmeticCircle),
+    m_partFeat(partFeat),
+    m_ce(nullptr),
+    m_saveCE(nullptr),
+    m_createMode(true),
+    m_is3d(is3d),
+    m_points(points)
 {
-    // existence of partFeat is checked in calling command
+    //existence of partFeat is checked in calling command
 
     ui->setupUi(this);
 
     setUiPrimary();
 
-    connect(
-        ui->qsbRadius,
-        qOverload<double>(&QuantitySpinBox::valueChanged),
-        this,
-        &TaskCosmeticCircle::radiusChanged
-    );
+    connect(ui->qsbRadius, qOverload<double>(&QuantitySpinBox::valueChanged),
+            this, &TaskCosmeticCircle::radiusChanged);
     connect(ui->rbArc, &QRadioButton::clicked, this, &TaskCosmeticCircle::arcButtonClicked);
+
 }
 
 TaskCosmeticCircle::~TaskCosmeticCircle()
@@ -116,12 +109,12 @@ TaskCosmeticCircle::~TaskCosmeticCircle()
 
 void TaskCosmeticCircle::updateTask()
 {
-    //    blockUpdate = true;
+//    blockUpdate = true;
 
-    //    blockUpdate = false;
+//    blockUpdate = false;
 }
 
-void TaskCosmeticCircle::changeEvent(QEvent* e)
+void TaskCosmeticCircle::changeEvent(QEvent *e)
 {
     if (e->type() == QEvent::LanguageChange) {
         ui->retranslateUi(this);
@@ -149,8 +142,7 @@ void TaskCosmeticCircle::setUiPrimary()
         // center, project and invert the 3d point
         Base::Vector3d centroid = m_partFeat->getCurrentCentroid();
         displayCenter = m_partFeat->projectPoint(mathPoints[0] - centroid, false);
-    }
-    else {
+    } else {
         ui->rb2d1->setChecked(true);
         ui->rb3d1->setChecked(false);
         // if the points are selected from 2d, they are already inverted
@@ -198,11 +190,11 @@ void TaskCosmeticCircle::setUiEdit()
     if (m_ce->m_geometry->getGeomType() == GeomType::ARCOFCIRCLE) {
         ui->rbArc->setChecked(true);
         enableArcWidgets(true);
-    }
-    else {
+    } else {
         ui->rbArc->setChecked(false);
         enableArcWidgets(false);
     }
+
 }
 
 void TaskCosmeticCircle::radiusChanged()
@@ -217,8 +209,7 @@ void TaskCosmeticCircle::arcButtonClicked()
 {
     if (ui->rbArc->isChecked()) {
         enableArcWidgets(true);
-    }
-    else {
+    } else {
         enableArcWidgets(false);
     }
 }
@@ -228,21 +219,20 @@ void TaskCosmeticCircle::enableArcWidgets(bool newState)
     ui->qsbStartAngle->setEnabled(newState);
     ui->qsbEndAngle->setEnabled(newState);
     ui->cbClockwise->setEnabled(newState);
+
 }
 
 
 //******************************************************************************
 void TaskCosmeticCircle::createCosmeticCircle(void)
 {
-    //    Base::Console().message("TCL::createCosmeticCircle()\n");
+//    Base::Console().message("TCL::createCosmeticCircle()\n");
 
-    int tid = Gui::Command::openActiveDocumentCommand(
-        QT_TRANSLATE_NOOP("Command", "Create Cosmetic Circle")
-    );
+    int tid = Gui::Command::openActiveDocumentCommand(QT_TRANSLATE_NOOP("Command", "Create Cosmetic Circle"));
 
-    // point from Page/View is conventional coordinates (Y+ up), unscaled, unrotated, but centered
-    // (Csriz) this is Canonical form with out inversion. point from 3d is OXYZ and needs to be
-    // projected.
+    // point from Page/View is conventional coordinates (Y+ up), unscaled, unrotated, but centered (Csriz)
+    // this is Canonical form with out inversion.
+    // point from 3d is OXYZ and needs to be projected.
     double x = ui->qsbCenterX->value().getValue();
     double y = ui->qsbCenterY->value().getValue();
     double z = ui->qsbCenterZ->value().getValue();
@@ -254,15 +244,11 @@ void TaskCosmeticCircle::createCosmeticCircle(void)
 
     TechDraw::BaseGeomPtr bg;
     if (!ui->rbArc->isChecked()) {
-        bg = std::make_shared<TechDraw::Circle>(center, ui->qsbRadius->value().getValue());
-    }
-    else {
-        bg = std::make_shared<TechDraw::AOC>(
-            center,
-            ui->qsbRadius->value().getValue(),
-            ui->qsbStartAngle->value().getValue(),
-            ui->qsbEndAngle->value().getValue()
-        );
+        bg = std::make_shared<TechDraw::Circle> (center, ui->qsbRadius->value().getValue());
+    } else {
+        bg = std::make_shared<TechDraw::AOC>(center, ui->qsbRadius->value().getValue(),
+                                            ui->qsbStartAngle->value().getValue(),
+                                            ui->qsbEndAngle->value().getValue());
     }
 
     // after all the calculations are done, we invert the geometry
@@ -281,20 +267,16 @@ void TaskCosmeticCircle::updateCosmeticCircle(void)
     double z = ui->qsbCenterZ->value().getValue();
     Base::Vector3d p0(x, y, z);
 
-    // replace the geometry
+    //replace the geometry
     m_ce->permaRadius = ui->qsbRadius->value().getValue();
 
     TechDraw::BaseGeomPtr bg;
     if (!ui->rbArc->isChecked()) {
-        bg = std::make_shared<TechDraw::Circle>(p0, m_ce->permaRadius);
-    }
-    else {
-        bg = std::make_shared<TechDraw::AOC>(
-            p0,
-            ui->qsbRadius->value().getValue(),
-            ui->qsbStartAngle->value().getValue(),
-            ui->qsbEndAngle->value().getValue()
-        );
+        bg = std::make_shared<TechDraw::Circle> (p0, m_ce->permaRadius);
+    } else {
+        bg = std::make_shared<TechDraw::AOC>(p0, ui->qsbRadius->value().getValue(),
+                                             ui->qsbStartAngle->value().getValue(),
+                                             ui->qsbEndAngle->value().getValue());
     }
     m_ce->m_geometry = bg->inverted();
     m_ce->permaStart = p0;
@@ -312,10 +294,8 @@ bool TaskCosmeticCircle::accept()
     }
     if (ui->qsbRadius->value().getValue() <= 0.0) {
         // this won't work!
-        Base::Console().error(
-            "TaskCosmeticCircle - cannot create a circle with radius: {:.3f}\n",
-            ui->qsbRadius->value().getValue()
-        );
+        Base::Console().error("TaskCosmeticCircle - cannot create a circle with radius: {:.3f}\n",
+                                ui->qsbRadius->value().getValue());
         return false;
     }
     if (m_createMode) {
@@ -323,12 +303,9 @@ bool TaskCosmeticCircle::accept()
         m_partFeat->add1CEToGE(m_tag);
         m_partFeat->refreshCEGeoms();
         m_partFeat->requestPaint();
-    }
-    else {
-        // update mode
-        int tid = Gui::Command::openActiveDocumentCommand(
-            QT_TRANSLATE_NOOP("Command", "Update Cosmetic Circle")
-        );
+    } else {
+        //update mode
+        int tid = Gui::Command::openActiveDocumentCommand(QT_TRANSLATE_NOOP("Command", "Update Cosmetic Circle"));
         updateCosmeticCircle();
         m_partFeat->refreshCEGeoms();
         m_partFeat->requestPaint();
@@ -343,57 +320,51 @@ bool TaskCosmeticCircle::accept()
 
 bool TaskCosmeticCircle::reject()
 {
-    // there's nothing to do.
+    //there's nothing to do.
     Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");
     return false;
 }
 ////////////////////////////////////////////////////////////////////////////////
-TaskDlgCosmeticCircle::TaskDlgCosmeticCircle(
-    TechDraw::DrawViewPart* partFeat,
-    std::vector<Base::Vector3d> points,
-    bool is3d
-)
+TaskDlgCosmeticCircle::TaskDlgCosmeticCircle(TechDraw::DrawViewPart* partFeat,
+                                     std::vector<Base::Vector3d> points,
+                                     bool is3d)
     : TaskDialog()
 {
-    widget = new TaskCosmeticCircle(partFeat, points, is3d);
-    taskbox = new Gui::TaskView::TaskBox(
-        Gui::BitmapFactory().pixmap("actions/TechDraw_CosmeticCircle"),
-        widget->windowTitle(),
-        true,
-        nullptr
-    );
+    widget  = new TaskCosmeticCircle(partFeat, points, is3d);
+    taskbox = new Gui::TaskView::TaskBox(Gui::BitmapFactory().pixmap("actions/TechDraw_CosmeticCircle"),
+                                             widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
 }
 
-TaskDlgCosmeticCircle::TaskDlgCosmeticCircle(TechDraw::DrawViewPart* partFeat, std::string circleName)
+TaskDlgCosmeticCircle::TaskDlgCosmeticCircle(TechDraw::DrawViewPart* partFeat,
+                                     std::string circleName)
     : TaskDialog()
 {
-    widget = new TaskCosmeticCircle(partFeat, circleName);
-    taskbox = new Gui::TaskView::TaskBox(
-        Gui::BitmapFactory().pixmap("actions/TechDraw_CosmeticCircle"),
-        widget->windowTitle(),
-        true,
-        nullptr
-    );
+    widget  = new TaskCosmeticCircle(partFeat, circleName);
+    taskbox = new Gui::TaskView::TaskBox(Gui::BitmapFactory().pixmap("actions/TechDraw_CosmeticCircle"),
+                                             widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
 }
 
 TaskDlgCosmeticCircle::~TaskDlgCosmeticCircle()
-{}
+{
+}
 
 void TaskDlgCosmeticCircle::update()
 {
-    //    widget->updateTask();
+//    widget->updateTask();
 }
 
 //==== calls from the TaskView ===============================================================
 void TaskDlgCosmeticCircle::open()
-{}
+{
+}
 
 void TaskDlgCosmeticCircle::clicked(int)
-{}
+{
+}
 
 bool TaskDlgCosmeticCircle::accept()
 {
@@ -408,3 +379,4 @@ bool TaskDlgCosmeticCircle::reject()
 }
 
 #include <Mod/TechDraw/Gui/moc_TaskCosmeticCircle.cpp>
+

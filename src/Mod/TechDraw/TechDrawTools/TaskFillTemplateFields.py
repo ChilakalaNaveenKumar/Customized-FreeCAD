@@ -98,7 +98,10 @@ class TaskFillTemplateFields:
         objs = App.ActiveDocument.findObjects(Type="TechDraw::DrawPage")
 
         for obj in objs:
-            if os.path.exists(file_path) and listofkeys == reader.fieldnames:
+            if (
+                os.path.exists(file_path)
+                and listofkeys == reader.fieldnames
+            ):
                 self.page = obj
                 if obj.Views == []:
                     msgBox = QtGui.QMessageBox()
@@ -140,7 +143,9 @@ class TaskFillTemplateFields:
                 )
                 self.dialog.move(400, 200)
                 self.la = QtGui.QGridLayout(self.dialog)
-                updateCb = QtCore.QT_TRANSLATE_NOOP("TechDraw_FillTemplateFields", "Update")
+                updateCb = QtCore.QT_TRANSLATE_NOOP(
+                    "TechDraw_FillTemplateFields", "Update"
+                )
                 icon_name = "button_right"
                 svg = ":/icons/" + icon_name
                 pix = QtGui.QPixmap(svg)
@@ -171,7 +176,9 @@ class TaskFillTemplateFields:
                         self.checkBoxList.append(self.cb1)
                         self.lineTextList.append(self.s1)
                         self.cb1.clicked.connect(self.on_cb1_clicked)
-                        longestText = max(longestText, len(App.ActiveDocument.CreatedBy))
+                        longestText = max(
+                            longestText, len(App.ActiveDocument.CreatedBy)
+                        )
                         dialogRow += 1
                     if str(key).lower() in ScaleChkLst and projgrp_view:
                         t2 = QtGui.QLabel(value)
@@ -194,7 +201,10 @@ class TaskFillTemplateFields:
                         self.lineTextList.append(self.s2)
                         self.cb2.clicked.connect(self.on_cb2_clicked)
                         fracScale = TechDraw.nearestFraction(projgrp_view.Scale)
-                        self.s2.setText(str(fracScale[0]) + " : " + str(fracScale[1]))
+                        self.s2.setText(
+                                str(fracScale[0])
+                                + " : "
+                                + str(fracScale[1]))
                         dialogRow += 1
                     if str(key).lower() in LabelChkLst:
                         t3 = QtGui.QLabel(value)
@@ -315,11 +325,17 @@ class TaskFillTemplateFields:
                                 "%Y-%m-%dT%H:%M:%SZ",
                             )
                             if value == "MM/DD/YYYY":
-                                self.s7.setText("{0}/{1}/{2}".format(dt.month, dt.day, dt.year))
+                                self.s7.setText(
+                                    "{0}/{1}/{2}".format(dt.month, dt.day, dt.year)
+                                )
                             elif value == "YYYY-MM-DD":
-                                self.s7.setText("{0}-{1}-{2}".format(dt.year, dt.month, dt.day))
+                                self.s7.setText(
+                                    "{0}-{1}-{2}".format(dt.year, dt.month, dt.day)
+                                )
                             else:
-                                self.s7.setText("{0}/{1}/{2}".format(dt.day, dt.month, dt.year))
+                                self.s7.setText(
+                                    "{0}/{1}/{2}".format(dt.day, dt.month, dt.year)
+                                )
                         except ValueError:
                             App.Console.PrintLog(
                                 "DateTime format not recognised: "
@@ -359,11 +375,17 @@ class TaskFillTemplateFields:
                                 App.ActiveDocument.CreationDate, "%Y-%m-%dT%H:%M:%SZ"
                             )
                             if value == "MM/DD/YYYY":
-                                self.s8.setText("{0}/{1}/{2}".format(dt.month, dt.day, dt.year))
+                                self.s8.setText(
+                                    "{0}/{1}/{2}".format(dt.month, dt.day, dt.year)
+                                )
                             elif value == "YYYY-MM-DD":
-                                self.s8.setText("{0}-{1}-{2}".format(dt.year, dt.month, dt.day))
+                                self.s8.setText(
+                                    "{0}-{1}-{2}".format(dt.year, dt.month, dt.day)
+                                )
                             else:
-                                self.s8.setText("{0}/{1}/{2}".format(dt.day, dt.month, dt.year))
+                                self.s8.setText(
+                                    "{0}/{1}/{2}".format(dt.day, dt.month, dt.year)
+                                )
                         except ValueError:
                             App.Console.PrintLog(
                                 "DateTime format not recognised: "
@@ -400,8 +422,12 @@ class TaskFillTemplateFields:
                         QtGui.QDialogButtonBox.Cancel | QtGui.QDialogButtonBox.Ok
                     )
                     self.la.addWidget(self.okbox)
-                    QtCore.QObject.connect(self.okbox, QtCore.SIGNAL("accepted()"), self.proceed)
-                    QtCore.QObject.connect(self.okbox, QtCore.SIGNAL("rejected()"), self.close)
+                    QtCore.QObject.connect(
+                        self.okbox, QtCore.SIGNAL("accepted()"), self.proceed
+                    )
+                    QtCore.QObject.connect(
+                        self.okbox, QtCore.SIGNAL("rejected()"), self.close
+                    )
                     self.okbox.button(QtGui.QDialogButtonBox.Ok).setText("&OK")
                     self.okbox.button(QtGui.QDialogButtonBox.Cancel).setText("&Cancel")
                     self.button = self.okbox.button(QtGui.QDialogButtonBox.Ok)
@@ -422,7 +448,8 @@ class TaskFillTemplateFields:
                     )
                     msg = QtCore.QT_TRANSLATE_NOOP(
                         "Techdraw_FillTemplateFields",
-                        "There were no corresponding fields found in " + self.page.Label,
+                        "There were no corresponding fields found in "
+                        + self.page.Label,
                     )
                     msgBox.setWindowFlag(QtCore.Qt.WindowStaysOnTopHint, True)
                     msgBox.setText(msg)

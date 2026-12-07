@@ -89,7 +89,9 @@ class TaskHoleShaftFit:
         )
         self.form = Gui.PySideUic.loadUi(self._uiPath)
 
-        self.form.setWindowTitle(translate("TechDraw_HoleShaftFit", "Hole/Shaft Fit ISO 286"))
+        self.form.setWindowTitle(
+            translate("TechDraw_HoleShaftFit", "Hole/Shaft Fit ISO 286")
+        )
 
         self.form.rbHoleBase.clicked.connect(partial(self.on_HoleShaftChanged, True))
         self.form.rbShaftBase.clicked.connect(partial(self.on_HoleShaftChanged, False))
@@ -133,7 +135,9 @@ class TaskHoleShaftFit:
             )
             self.form.lbFitType.setText(self.shaftValues[currentIndex][2])
         else:
-            self.form.lbBaseField.setText("             " + self.holeValues[currentIndex][0] + " /")
+            self.form.lbBaseField.setText(
+                "             " + self.holeValues[currentIndex][0] + " /"
+            )
             self.form.lbFitType.setText(self.holeValues[currentIndex][2])
 
     def accept(self):

@@ -87,7 +87,7 @@
 #include "DrawViewDimension.h"
 #include <App/FeaturePythonPyImp.h>
 #include "DrawViewPart.h"
-#include "DrawViewPartPy.h"  // generated from DrawViewPartPy.xml
+#include "DrawViewPartPy.h"// generated from DrawViewPartPy.xml
 #include "DrawViewSection.h"
 #include "EdgeWalker.h"
 #include "Geometry.h"
@@ -102,110 +102,51 @@ using DU = DrawUtil;
 PROPERTY_SOURCE_WITH_EXTENSIONS(TechDraw::DrawViewPart, TechDraw::DrawView)
 
 DrawViewPart::DrawViewPart()
-    : geometryObject(nullptr)
-    , m_tempGeometryObject(nullptr)
-    , m_handleFaces(false)
-    , nowUnsetting(false)
-    , m_waitingForFaces(false)
-    , m_waitingForHlr(false)
+    : geometryObject(nullptr),
+      m_tempGeometryObject(nullptr),
+      m_handleFaces(false),
+      nowUnsetting(false),
+      m_waitingForFaces(false),
+      m_waitingForHlr(false)
 {
     static const char* group = "Projection";
     static const char* sgroup = "HLR Parameters";
 
     CosmeticExtension::initExtension(this);
 
-    // properties that affect Geometry
+    //properties that affect Geometry
     ADD_PROPERTY_TYPE(Source, (nullptr), group, App::Prop_None, "3D Shape to view");
     Source.setScope(App::LinkScope::Global);
     Source.setAllowExternal(true);
     ADD_PROPERTY_TYPE(XSource, (nullptr), group, App::Prop_None, "External 3D Shape to view");
 
-    ADD_PROPERTY_TYPE(
-        Direction,
-        (0.0, -1.0, 0.0),
-        group,
-        App::Prop_None,
-        "Projection Plane normal. View direction for the projection plane"
-    );
-    ADD_PROPERTY_TYPE(
-        XDirection,
-        (1.0, 0.0, 0.0),
-        group,
-        App::Prop_None,
-        "Projection Plane X Axis in R3. Rotates/Mirrors View"
-    );
-    ADD_PROPERTY_TYPE(
-        Perspective,
-        (false),
-        group,
-        App::Prop_None,
-        "Perspective(true) or Orthographic(false) projection"
-    );
-    ADD_PROPERTY_TYPE(
-        Focus,
-        (Preferences::getPreferenceGroup("General")->GetFloat("FocusDistance", 100.0)),
-        group,
-        App::Prop_None,
-        "Perspective view focus distance"
-    );
+    ADD_PROPERTY_TYPE(Direction, (0.0, -1.0, 0.0), group, App::Prop_None,
+                      "Projection Plane normal. View direction for the projection plane");
+    ADD_PROPERTY_TYPE(XDirection, (1.0, 0.0, 0.0), group, App::Prop_None,
+                      "Projection Plane X Axis in R3. Rotates/Mirrors View");
+    ADD_PROPERTY_TYPE(Perspective, (false), group, App::Prop_None,
+                      "Perspective(true) or Orthographic(false) projection");
+    ADD_PROPERTY_TYPE(Focus, (Preferences::getPreferenceGroup("General")->GetFloat("FocusDistance", 100.0)),
+                    group, App::Prop_None, "Perspective view focus distance");
 
-    // properties that control HLR algo
-    ADD_PROPERTY_TYPE(
-        CoarseView,
-        (Preferences::getPreferenceGroup("General")->GetBool("CoarseView", false)),
-        sgroup,
-        App::Prop_None,
-        "Coarse View on/off"
-    );
-    ADD_PROPERTY_TYPE(
-        SmoothVisible,
-        (Preferences::getPreferenceGroup("HLR")->GetBool("SmoothViz", true)),
-        sgroup,
-        App::Prop_None,
-        "Show Visible Smooth lines"
-    );
-    ADD_PROPERTY_TYPE(
-        SeamVisible,
-        (Preferences::getPreferenceGroup("HLR")->GetBool("SeamViz", false)),
-        sgroup,
-        App::Prop_None,
-        "Show Visible Seam lines"
-    );
-    ADD_PROPERTY_TYPE(
-        IsoVisible,
-        (Preferences::getPreferenceGroup("HLR")->GetBool("IsoViz", false)),
-        sgroup,
-        App::Prop_None,
-        "Show Visible Iso u, v lines"
-    );
-    ADD_PROPERTY_TYPE(
-        HardHidden,
-        (Preferences::getPreferenceGroup("HLR")->GetBool("HardHid", false)),
-        sgroup,
-        App::Prop_None,
-        "Show Hidden Hard lines"
-    );
-    ADD_PROPERTY_TYPE(
-        SmoothHidden,
-        (Preferences::getPreferenceGroup("HLR")->GetBool("SmoothHid", false)),
-        sgroup,
-        App::Prop_None,
-        "Show Hidden Smooth lines"
-    );
-    ADD_PROPERTY_TYPE(
-        SeamHidden,
-        (Preferences::getPreferenceGroup("HLR")->GetBool("SeamHid", false)),
-        sgroup,
-        App::Prop_None,
-        "Show Hidden Seam lines"
-    );
-    ADD_PROPERTY_TYPE(
-        IsoHidden,
-        (Preferences::getPreferenceGroup("HLR")->GetBool("IsoHid", false)),
-        sgroup,
-        App::Prop_None,
-        "Show Hidden Iso u, v lines"
-    );
+    //properties that control HLR algo
+    ADD_PROPERTY_TYPE(CoarseView, (Preferences::getPreferenceGroup("General")->GetBool("CoarseView", false)),
+        sgroup, App::Prop_None, "Coarse View on/off");
+    ADD_PROPERTY_TYPE(SmoothVisible, (Preferences::getPreferenceGroup("HLR")->GetBool("SmoothViz", true)),
+        sgroup, App::Prop_None, "Show Visible Smooth lines");
+    ADD_PROPERTY_TYPE(SeamVisible, (Preferences::getPreferenceGroup("HLR")->GetBool("SeamViz", false)),
+        sgroup, App::Prop_None,
+                      "Show Visible Seam lines");
+    ADD_PROPERTY_TYPE(IsoVisible, (Preferences::getPreferenceGroup("HLR")->GetBool("IsoViz", false)),
+        sgroup, App::Prop_None, "Show Visible Iso u, v lines");
+    ADD_PROPERTY_TYPE(HardHidden, (Preferences::getPreferenceGroup("HLR")->GetBool("HardHid", false)),
+        sgroup, App::Prop_None, "Show Hidden Hard lines");
+    ADD_PROPERTY_TYPE(SmoothHidden, (Preferences::getPreferenceGroup("HLR")->GetBool("SmoothHid", false)),
+        sgroup, App::Prop_None, "Show Hidden Smooth lines");
+    ADD_PROPERTY_TYPE(SeamHidden, (Preferences::getPreferenceGroup("HLR")->GetBool("SeamHid", false)),
+        sgroup, App::Prop_None, "Show Hidden Seam lines");
+    ADD_PROPERTY_TYPE(IsoHidden, (Preferences::getPreferenceGroup("HLR")->GetBool("IsoHid", false)),
+        sgroup, App::Prop_None, "Show Hidden Iso u, v lines");
     ADD_PROPERTY_TYPE(
         IsoCount,
         (Preferences::getPreferenceGroup("HLR")->GetInt("IsoCount", 0)),
@@ -214,21 +155,16 @@ DrawViewPart::DrawViewPart()
         "Number of iso parameters lines"
     );
 
-    ADD_PROPERTY_TYPE(
-        ScrubCount,
-        (Preferences::scrubCount()),
-        sgroup,
-        App::Prop_None,
-        "The number of times FreeCAD should try to clean the HLR result."
-    );
+    ADD_PROPERTY_TYPE(ScrubCount, (Preferences::scrubCount()), sgroup, App::Prop_None,
+                      "The number of times FreeCAD should try to clean the HLR result.");
 
-    // initialize bbox to non-garbage
+    //initialize bbox to non-garbage
     bbox = Base::BoundBox3d(Base::Vector3d(0.0, 0.0, 0.0), 0.0);
 }
 
 DrawViewPart::~DrawViewPart()
 {
-    // don't delete this object while it still has dependent threads running
+    //don't delete this object while it still has dependent threads running
     if (m_hlrFuture.isRunning()) {
         Base::Console().message("{} is waiting for HLR to finish\n", Label.getValue());
         m_hlrFuture.waitForFinished();
@@ -244,7 +180,7 @@ DrawViewPart::~DrawViewPart()
 //!  XSource property lists
 TopoDS_Shape DrawViewPart::getSourceShape(bool fuse, bool allow2d) const
 {
-    //    Base::Console().message("DVP::getSourceShape()\n");
+//    Base::Console().message("DVP::getSourceShape()\n");
     const std::vector<App::DocumentObject*>& links = getAllSources();
     if (links.empty()) {
         return {};
@@ -281,7 +217,7 @@ std::vector<App::DocumentObject*> DrawViewPart::getAllSources() const
 //! add them directly to the geometry without going through HLR
 void DrawViewPart::addPoints()
 {
-    //    Base::Console().message("DVP::addPoints()\n");
+//    Base::Console().message("DVP::addPoints()\n");
     // get all the 2d shapes in the sources, then pick through them for vertices.
     std::vector<TopoDS_Shape> shapesAll = ShapeExtractor::getShapes2d(getAllSources());
     for (auto& shape : shapesAll) {
@@ -289,7 +225,7 @@ void DrawViewPart::addPoints()
             gp_Pnt gp = BRep_Tool::Pnt(TopoDS::Vertex(shape));
             Base::Vector3d vp(gp.X(), gp.Y(), gp.Z());
             vp = vp - m_saveCentroid;
-            // need to offset the point to match the big projection
+            //need to offset the point to match the big projection
             Base::Vector3d projected = projectPoint(vp * getScale());
             TechDraw::VertexPtr v1(std::make_shared<TechDraw::Vertex>(projected));
             if (geometryObject) {
@@ -316,11 +252,11 @@ App::DocumentObjectExecReturn* DrawViewPart::execute()
         return DrawView::execute();
     }
 
-    // make sure the XDirection property is valid. Mostly for older models.
+    //make sure the XDirection property is valid. Mostly for older models.
     if (!checkXDirection()) {
         Base::Vector3d newX = getXDirection();
         XDirection.setValue(newX);
-        XDirection.purgeTouched();  // don't trigger updates!
+        XDirection.purgeTouched();//don't trigger updates!
     }
 
     partExec(shape);
@@ -348,9 +284,8 @@ short DrawViewPart::mustExecute() const
 
 void DrawViewPart::onChanged(const App::Property* prop)
 {
-    // If the user has set PropertyVector Direction to zero, set it along the default value instead
-    // (Front View). Otherwise bad things will happen because there'll be a normalization for
-    // direction calculations later.
+    // If the user has set PropertyVector Direction to zero, set it along the default value instead (Front View).
+    // Otherwise bad things will happen because there'll be a normalization for direction calculations later.
     Base::Vector3d dir = Direction.getValue();
     if (DrawUtil::fpCompare(dir.Length(), 0.0)) {
         Base::Console().warning("{} Direction is null. Using (0, -1, 0).\n", Label.getValue());
@@ -368,24 +303,25 @@ void DrawViewPart::onChanged(const App::Property* prop)
 void DrawViewPart::partExec(TopoDS_Shape& shape)
 {
     if (waitingForHlr()) {
-        // finish what we are already doing before starting a new cycle
+        //finish what we are already doing before starting a new cycle
         return;
     }
 
-    // we need to keep using the old geometryObject until the new one is fully populated
+    //we need to keep using the old geometryObject until the new one is fully populated
     m_tempGeometryObject = makeGeometryForShape(shape);
-    if (CoarseView.getValue() || !DU::isGuiUp()) {
-        onHlrFinished();  // poly algo and console mode do not run in separate thread, so we need to
-                          // invoke the post hlr processing manually
+    if (CoarseView.getValue() ||
+        !DU::isGuiUp()) {
+        onHlrFinished();//poly algo and console mode do not run in separate thread, so we need to invoke
+                        //the post hlr processing manually
     }
 }
 
 //! prepare the shape for HLR processing by centering, scaling and rotating it
 GeometryObjectPtr DrawViewPart::makeGeometryForShape(const TopoDS_Shape& shape)
 {
-    // if we use the passed reference directly, the centering doesn't work.  Maybe the underlying
-    // OCC TShape isn't modified?  using a copy works and the referenced shape (from getSourceShape
-    // in execute()) isn't used for anything anyway.
+    // if we use the passed reference directly, the centering doesn't work.  Maybe the underlying OCC TShape
+    // isn't modified?  using a copy works and the referenced shape (from getSourceShape in execute())
+    // isn't used for anything anyway.
     bool copyGeometry = true;
     bool copyMesh = false;
     BRepBuilderAPI_Copy copier(shape, copyGeometry, copyMesh);
@@ -403,8 +339,7 @@ TopoDS_Shape DrawViewPart::scaleAndRotate(const TopoDS_Shape& input) const
 {
     TopoDS_Shape result = ShapeUtils::scaleShape(input, getScale());
     if (!DrawUtil::fpCompare(Rotation.getValue(), 0.0)) {
-        result = ShapeUtils::rotateShape(result, getProjectionCS(), Rotation.getValue());  // conventional
-                                                                                           // rotation
+        result = ShapeUtils::rotateShape(result, getProjectionCS(), Rotation.getValue());//conventional rotation
     }
     //    BRepTools::Write(inOutShape, "DVPScaled.brep");            //debug
 
@@ -417,14 +352,11 @@ TopoDS_Shape DrawViewPart::getShapeForGeometryBuild() const
 }
 
 //! create a geometry object and trigger the HLR process in another thread
-TechDraw::GeometryObjectPtr DrawViewPart::buildGeometryObject(
-    const TopoDS_Shape& shape,
-    const gp_Ax2& viewAxis
-)
+TechDraw::GeometryObjectPtr DrawViewPart::buildGeometryObject(const TopoDS_Shape& shape,
+                                                              const gp_Ax2& viewAxis)
 {
     TechDraw::GeometryObjectPtr go(
-        std::make_shared<TechDraw::GeometryObject>(getNameInDocument(), this)
-    );
+        std::make_shared<TechDraw::GeometryObject>(getNameInDocument(), this));
     go->setIsoCount(IsoCount.getValue());
     go->isPerspective(Perspective.getValue());
     go->setFocus(Focus.getValue());
@@ -432,8 +364,8 @@ TechDraw::GeometryObjectPtr DrawViewPart::buildGeometryObject(
     go->setScrubCount(ScrubCount.getValue());
 
     if (CoarseView.getValue()) {
-        // the polygon approximation HLR process runs quickly, so doesn't need to be in a
-        // separate thread
+        //the polygon approximation HLR process runs quickly, so doesn't need to be in a
+        //separate thread
         go->projectShapeWithPolygonAlgo(shape, viewAxis);
         return go;
     }
@@ -445,21 +377,17 @@ TechDraw::GeometryObjectPtr DrawViewPart::buildGeometryObject(
         return go;
     }
 
-    // projectShape (the HLR process) runs in a separate thread since it can take a long time
-    // note that &m_hlrWatcher in the third parameter is not strictly required, but using the
-    // 4 parameter signature instead of the 3 parameter signature prevents clazy warning:
-    // https://github.com/KDE/clazy/blob/1.11/docs/checks/README-connect-3arg-lambda.md
-    connectHlrWatcher
-        = QObject::connect(&m_hlrWatcher, &QFutureWatcherBase::finished, &m_hlrWatcher, [this] {
-              this->onHlrFinished();
-          });
+    //projectShape (the HLR process) runs in a separate thread since it can take a long time
+    //note that &m_hlrWatcher in the third parameter is not strictly required, but using the
+    //4 parameter signature instead of the 3 parameter signature prevents clazy warning:
+    //https://github.com/KDE/clazy/blob/1.11/docs/checks/README-connect-3arg-lambda.md
+    connectHlrWatcher = QObject::connect(&m_hlrWatcher, &QFutureWatcherBase::finished,
+                                         &m_hlrWatcher, [this] { this->onHlrFinished(); });
 
     // We create a lambda closure to hold a copy of go, shape and viewAxis.
     // This is important because those variables might be local to the calling
     // function and might get destructed before the parallel processing finishes.
-    auto lambda = [go, shape, viewAxis] {
-        go->projectShape(shape, viewAxis);
-    };
+    auto lambda = [go, shape, viewAxis]{go->projectShape(shape, viewAxis);};
     m_hlrFuture = QtConcurrent::run(std::move(lambda));
     m_hlrWatcher.setFuture(m_hlrFuture);
     waitingForHlr(true);
@@ -470,34 +398,31 @@ TechDraw::GeometryObjectPtr DrawViewPart::buildGeometryObject(
 //! continue processing after hlr thread completes
 void DrawViewPart::onHlrFinished()
 {
-    // now that the new GeometryObject is fully populated, we can replace the old one
+    //now that the new GeometryObject is fully populated, we can replace the old one
     if (m_tempGeometryObject) {
-        geometryObject = m_tempGeometryObject;  // replace with new
-        m_tempGeometryObject = nullptr;         // superfluous?
+        geometryObject = m_tempGeometryObject;//replace with new
+        m_tempGeometryObject = nullptr;       //superfluous?
     }
     if (!geometryObject) {
         throw Base::RuntimeError("DrawViewPart has lost its geometry object");
     }
 
     if (!hasGeometry()) {
-        Base::Console().error(
-            "TechDraw did not retrieve any geometry for {}/{}\n",
-            getNameInDocument(),
-            Label.getValue()
-        );
+        Base::Console().error("TechDraw did not retrieve any geometry for {}/{}\n",
+                              getNameInDocument(), Label.getValue());
     }
 
-    // the last hlr related task is to make a bbox of the results
+    //the last hlr related task is to make a bbox of the results
     bbox = geometryObject->calcBoundingBox();
 
     waitingForHlr(false);
     QObject::disconnect(connectHlrWatcher);
     showProgressMessage(getNameInDocument(), "has finished finding hidden lines");
 
-    postHlrTasks();  // application level tasks that depend on HLR/GO being complete
+    postHlrTasks();//application level tasks that depend on HLR/GO being complete
 
-    // start face finding in a separate thread.  We don't find faces when using the polygon
-    // HLR method.
+    //start face finding in a separate thread.  We don't find faces when using the polygon
+    //HLR method.
 
     if (handleFaces() && !DU::isGuiUp()) {
         extractFaces();
@@ -507,30 +432,22 @@ void DrawViewPart::onHlrFinished()
 
     if (handleFaces() && !CoarseView.getValue()) {
         try {
-            // note that &m_faceWatcher in the third parameter is not strictly required, but using the
-            // 4 parameter signature instead of the 3 parameter signature prevents clazy warning:
-            // https://github.com/KDE/clazy/blob/1.11/docs/checks/README-connect-3arg-lambda.md
-            connectFaceWatcher = QObject::connect(
-                &m_faceWatcher,
-                &QFutureWatcherBase::finished,
-                &m_faceWatcher,
-                [this] { this->onFacesFinished(); }
-            );
+            //note that &m_faceWatcher in the third parameter is not strictly required, but using the
+            //4 parameter signature instead of the 3 parameter signature prevents clazy warning:
+            //https://github.com/KDE/clazy/blob/1.11/docs/checks/README-connect-3arg-lambda.md
+            connectFaceWatcher =
+                QObject::connect(&m_faceWatcher, &QFutureWatcherBase::finished, &m_faceWatcher,
+                                 [this] { this->onFacesFinished(); });
 
-            auto lambda = [this] {
-                this->extractFaces();
-            };
+            auto lambda = [this]{this->extractFaces();};
             m_faceFuture = QtConcurrent::run(std::move(lambda));
             m_faceWatcher.setFuture(m_faceFuture);
             waitingForFaces(true);
         }
         catch (Standard_Failure& e) {
             waitingForFaces(false);
-            Base::Console().error(
-                "DVP::partExec - {} - extractFaces failed - {} **\n",
-                getNameInDocument(),
-                e.GetMessageString()
-            );
+            Base::Console().error("DVP::partExec - {} - extractFaces failed - {} **\n",
+                                  getNameInDocument(), e.GetMessageString());
             throw Base::RuntimeError("DVP::onHlrFinished - error extracting faces");
         }
     }
@@ -539,14 +456,14 @@ void DrawViewPart::onHlrFinished()
 //! run any tasks that need to been done after geometry is available
 void DrawViewPart::postHlrTasks()
 {
-    // add geometry that doesn't come from HLR
+    //add geometry that doesn't come from HLR
     addCosmeticVertexesToGeom();
     addCosmeticEdgesToGeom();
     addReferencesToGeom();
     addPoints();
 
-    // balloons need to be recomputed here because their
-    // references will be invalid until the geometry exists
+    //balloons need to be recomputed here because their
+    //references will be invalid until the geometry exists
     std::vector<TechDraw::DrawViewBalloon*> balloonsAll = getBalloons();
     for (auto& balloon : balloonsAll) {
         balloon->recomputeFeature();
@@ -592,18 +509,17 @@ void DrawViewPart::postFaceExtractionTasks()
 void DrawViewPart::extractFaces()
 {
     if (!geometryObject) {
-        // geometry is in flux, can not make faces right now
+        //geometry is in flux, can not make faces right now
         return;
     }
 
     showProgressMessage(getNameInDocument(), "is extracting faces");
 
-    const std::vector<TechDraw::BaseGeomPtr>& goEdges
-        = geometryObject->getVisibleFaceEdges(SmoothVisible.getValue(), SeamVisible.getValue());
+    const std::vector<TechDraw::BaseGeomPtr>& goEdges =
+        geometryObject->getVisibleFaceEdges(SmoothVisible.getValue(), SeamVisible.getValue());
 
     if (goEdges.empty()) {
-        //        Base::Console().message("DVP::extractFaces - {} - no face edges available!\n",
-        //        getNameInDocument());    //debug
+        //        Base::Console().message("DVP::extractFaces - {} - no face edges available!\n", getNameInDocument());    //debug
         return;
     }
 
@@ -618,27 +534,24 @@ void DrawViewPart::extractFaces()
             findFacesV26_3(goEdges);
             break;
         default:
-            Base::Console().warning(
-                "DVP::extractFaces - Unsupported algorithm id {}\n",
-                static_cast<int>(Preferences::faceFinderVersion())
-            );
+            Base::Console().warning("DVP::extractFaces - Unsupported algorithm id {}\n",
+                                    static_cast<int>(Preferences::faceFinderVersion()));
             return;
     }
 }
 
-void DrawViewPart::findFacesV26_3(const std::vector<BaseGeomPtr>& goEdges)
+void DrawViewPart::findFacesV26_3(const std::vector<BaseGeomPtr> &goEdges)
 {
     geometryObject->clearFaceGeom();
 
-    // Run the General Fuse algorithm on unbounded planar face and use our edges to split it into
-    // smaller faces
+    // Run the General Fuse algorithm on unbounded planar face and use our edges to split it into smaller faces
     BOPAlgo_Builder builder;
-    builder.SetFuzzyValue(FUZZYADJUST * EWTOLERANCE);
-    builder.SetNonDestructive(Standard_True);  // Do not modify any edges passed as arguments
-    builder.SetGlue(BOPAlgo_GlueOff);          // No gluing needed as all intersections are real
-    builder.SetCheckInverted(Standard_False);  // No solids in the input list
-    builder.SetUseOBB(Standard_True);          // Use oriented bound boxes
-    builder.SetRunParallel(Standard_True);     // Speed up the process, if possible
+    builder.SetFuzzyValue(FUZZYADJUST*EWTOLERANCE);
+    builder.SetNonDestructive(Standard_True); // Do not modify any edges passed as arguments
+    builder.SetGlue(BOPAlgo_GlueOff);         // No gluing needed as all intersections are real
+    builder.SetCheckInverted(Standard_False); // No solids in the input list
+    builder.SetUseOBB(Standard_True);         // Use oriented bound boxes
+    builder.SetRunParallel(Standard_True);    // Speed up the process, if possible
 
     builder.AddArgument(BRepBuilderAPI_MakeFace(gp_Pln()));
     for (auto edge : goEdges) {
@@ -649,21 +562,15 @@ void DrawViewPart::findFacesV26_3(const std::vector<BaseGeomPtr>& goEdges)
     if (builder.HasErrors()) {
         Standard_SStream errStream;
         builder.DumpErrors(errStream);
-        const std::string& errStr = errStream.str();
-        Base::Console().error(
-            "FaceFinder v26.3: OCC General Fuse algorithm failed with error(s):\n{}\n",
-            errStr
-        );
+        const std::string &errStr = errStream.str();
+        Base::Console().error("FaceFinder v26.3: OCC General Fuse algorithm failed with error(s):\n{}\n", errStr);
         return;
     }
     if (builder.HasWarnings()) {
         Standard_SStream warnStream;
         builder.DumpWarnings(warnStream);
-        const std::string& warnStr = warnStream.str();
-        Base::Console().warning(
-            "FaceFinder v26.3: OCC General Fuse algorithm raised warning(s):\n{}\n",
-            warnStr
-        );
+        const std::string &warnStr = warnStream.str();
+        Base::Console().warning("FaceFinder v26.3: OCC General Fuse algorithm raised warning(s):\n{}\n", warnStr);
     }
 
     // Go through the resulting faces while discarding the hole-in-plane face and the really tiny ones
@@ -673,8 +580,7 @@ void DrawViewPart::findFacesV26_3(const std::vector<BaseGeomPtr>& goEdges)
         return;
     }
 
-    constexpr double minimumArea = 0.000001;  // Arbitrary throwaway face area, taken from Face
-                                              // Finder v0.21
+    constexpr double minimumArea = 0.000001; // Arbitrary throwaway face area, taken from Face Finder v0.21
     gp_Pnt2d infinityPoint(Precision::Infinite(), Precision::Infinite());
     BRepClass_FaceClassifier classifier;
     std::vector<TopoDS_Face> faces;
@@ -710,33 +616,30 @@ void DrawViewPart::findFacesV26_3(const std::vector<BaseGeomPtr>& goEdges)
     // Report possible face representation problems, were there any
     for (unsigned int i = 0; i < faceGeoms.size(); ++i) {
         if (faceGeoms[i]->getRepresentation() == FaceRepresentation::Failed) {
-            Base::Console().warning(
-                "FaceFinder v26.3: Failed to determine how to display face {}.Face{}\n",
-                getNameInDocument(),
-                i
-            );
+            Base::Console().warning("FaceFinder v26.3: Failed to determine how to display face {}.Face{}\n",
+                                    getNameInDocument(), i);
         }
     }
 }
 
 // use the revised face finder algo
-void DrawViewPart::findFacesV0_21(const std::vector<BaseGeomPtr>& goEdges)
+void DrawViewPart::findFacesV0_21(const std::vector<BaseGeomPtr> &goEdges)
 {
     std::vector<TopoDS_Edge> closedEdges;
     std::vector<TopoDS_Edge> cleanEdges = DrawProjectSplit::scrubEdges(goEdges, closedEdges);
 
     if (cleanEdges.empty() && closedEdges.empty()) {
-        // how does this happen?  something wrong somewhere
-        //             Base::Console().message("DVP::findFacesNew - no clean or closed wires\n"); //debug
+        //how does this happen?  something wrong somewhere
+        //            Base::Console().message("DVP::findFacesNew - no clean or closed wires\n");    //debug
         return;
     }
 
-    // use EdgeWalker to make wires from edges
+    //use EdgeWalker to make wires from edges
     EdgeWalker eWalker;
     std::vector<TopoDS_Wire> sortedWires;
     try {
         if (!cleanEdges.empty()) {
-            sortedWires = eWalker.execute(cleanEdges, true);  // include outer wire
+            sortedWires = eWalker.execute(cleanEdges, true);//include outer wire
         }
     }
     catch (Base::Exception& e) {
@@ -755,28 +658,27 @@ void DrawViewPart::findFacesV0_21(const std::vector<BaseGeomPtr>& goEdges)
     }
     if (!closedWires.empty()) {
         sortedWires.insert(sortedWires.end(), closedWires.begin(), closedWires.end());
-        // inserting the closedWires that did not go through EdgeWalker into
-        // sortedWires ruins EdgeWalker's sort by size, so we have to do it again.
+        //inserting the closedWires that did not go through EdgeWalker into
+        //sortedWires ruins EdgeWalker's sort by size, so we have to do it again.
         sortedWires = eWalker.sortWiresBySize(sortedWires);
     }
 
     if (sortedWires.empty()) {
         Base::Console().warning(
             "DVP::findFacesNew - {} - Cannot make faces from projected edges\n",
-            getNameInDocument()
-        );
+            getNameInDocument());
     }
     else {
-        constexpr double minWireArea = 0.000001;  // arbitrary very small face size
+        constexpr double minWireArea = 0.000001;//arbitrary very small face size
         auto itWire = sortedWires.begin();
         for (; itWire != sortedWires.end(); itWire++) {
             if (!BRep_Tool::IsClosed(*itWire)) {
-                continue;  // can not make a face from open wire
+                continue;//can not make a face from open wire
             }
 
             double area = ShapeAnalysis::ContourArea(*itWire);
             if (area <= minWireArea) {
-                continue;  // can not make a face from wire with no area
+                continue;//can not make a face from wire with no area
             }
 
             TechDraw::FacePtr face(std::make_shared<TechDraw::Face>());
@@ -791,10 +693,10 @@ void DrawViewPart::findFacesV0_21(const std::vector<BaseGeomPtr>& goEdges)
 
 // original face finding method.  This is retained only to produce the same face geometry in older
 // documents.
-void DrawViewPart::findFacesV0_17(const std::vector<BaseGeomPtr>& goEdges)
+void DrawViewPart::findFacesV0_17(const std::vector<BaseGeomPtr> &goEdges)
 {
-    // make a copy of the input edges so the loose tolerances of face finding are
-    // not applied to the real edge geometry.  See TopoDS_Shape::TShape().
+    //make a copy of the input edges so the loose tolerances of face finding are
+    //not applied to the real edge geometry.  See TopoDS_Shape::TShape().
     std::vector<TopoDS_Edge> copyEdges;
     bool copyGeometry = true;
     bool copyMesh = false;
@@ -803,18 +705,18 @@ void DrawViewPart::findFacesV0_17(const std::vector<BaseGeomPtr>& goEdges)
         copyEdges.push_back(TopoDS::Edge(copier.Shape()));
     }
     std::vector<TopoDS_Edge> nonZero;
-    for (auto& e : copyEdges) {  // drop any zero edges (shouldn't be any by now!!!)
+    for (auto& e : copyEdges) {//drop any zero edges (shouldn't be any by now!!!)
         if (!DrawUtil::isZeroEdge(e)) {
             nonZero.push_back(e);
         }
     }
 
-    // HLR algo does not provide all edge intersections for edge endpoints.
-    // need to split long edges touched by Vertex of another edge
+    //HLR algo does not provide all edge intersections for edge endpoints.
+    //need to split long edges touched by Vertex of another edge
     std::vector<splitPoint> splits;
     std::vector<TopoDS_Edge>::iterator itOuter = nonZero.begin();
     int iOuter = 0;
-    for (; itOuter != nonZero.end(); ++itOuter, iOuter++) {  //*** itOuter != nonZero.end() - 1
+    for (; itOuter != nonZero.end(); ++itOuter, iOuter++) {//*** itOuter != nonZero.end() - 1
         TopoDS_Vertex v1 = TopExp::FirstVertex((*itOuter));
         TopoDS_Vertex v2 = TopExp::LastVertex((*itOuter));
         Bnd_Box sOuter;
@@ -824,16 +726,16 @@ void DrawViewPart::findFacesV0_17(const std::vector<BaseGeomPtr>& goEdges)
             continue;
         }
         if (DrawUtil::isZeroEdge(*itOuter)) {
-            continue;  // skip zero length edges. shouldn't happen ;)
+            continue;                   //skip zero length edges. shouldn't happen ;)
         }
         int iInner = 0;
-        std::vector<TopoDS_Edge>::iterator itInner = nonZero.begin();  //***sb itOuter + 1;
+        std::vector<TopoDS_Edge>::iterator itInner = nonZero.begin();//***sb itOuter + 1;
         for (; itInner != nonZero.end(); ++itInner, iInner++) {
             if (iInner == iOuter) {
                 continue;
             }
             if (DrawUtil::isZeroEdge((*itInner))) {
-                continue;  // skip zero length edges. shouldn't happen ;)
+                continue;//skip zero length edges. shouldn't happen ;)
             }
 
             Bnd_Box sInner;
@@ -842,7 +744,7 @@ void DrawViewPart::findFacesV0_17(const std::vector<BaseGeomPtr>& goEdges)
             if (sInner.IsVoid()) {
                 continue;
             }
-            if (sOuter.IsOut(sInner)) {  // bboxes of edges don't intersect, don't bother
+            if (sOuter.IsOut(sInner)) {//bboxes of edges don't intersect, don't bother
                 continue;
             }
 
@@ -863,16 +765,13 @@ void DrawViewPart::findFacesV0_17(const std::vector<BaseGeomPtr>& goEdges)
                 s2.param = param;
                 splits.push_back(s2);
             }
-        }  // inner loop
-    }  // outer loop
+        }//inner loop
+    }    //outer loop
 
     std::vector<splitPoint> sorted = DrawProjectSplit::sortSplits(splits, true);
-    auto last = std::unique(
-        sorted.begin(),
-        sorted.end(),
-        DrawProjectSplit::splitEqual
-    );                                 // duplicates to back
-    sorted.erase(last, sorted.end());  // remove dupl splits
+    auto last = std::unique(sorted.begin(), sorted.end(),
+                            DrawProjectSplit::splitEqual);//duplicates to back
+    sorted.erase(last, sorted.end());                     //remove dupl splits
     std::vector<TopoDS_Edge> newEdges = DrawProjectSplit::splitEdges(nonZero, sorted);
 
     if (newEdges.empty()) {
@@ -885,21 +784,20 @@ void DrawViewPart::findFacesV0_17(const std::vector<BaseGeomPtr>& goEdges)
         geometryObject->clearFaceGeom();
     }
 
-    // find all the wires in the pile of faceEdges
+    //find all the wires in the pile of faceEdges
     std::vector<TopoDS_Wire> sortedWires;
     EdgeWalker eWalker;
     sortedWires = eWalker.execute(newEdges);
     if (sortedWires.empty()) {
         Base::Console().warning(
             "DVP::findFacesOld - {} -Cannott make faces from projected edges\n",
-            getNameInDocument()
-        );
+            getNameInDocument());
         return;
     }
     else {
         std::vector<TopoDS_Wire>::iterator itWire = sortedWires.begin();
         for (; itWire != sortedWires.end(); itWire++) {
-            // version 1: 1 wire/face - no voids in face
+            //version 1: 1 wire/face - no voids in face
             TechDraw::FacePtr f(std::make_shared<TechDraw::Face>());
             const TopoDS_Wire& wire = (*itWire);
             TechDraw::Wire* w = new TechDraw::Wire(wire);
@@ -911,7 +809,7 @@ void DrawViewPart::findFacesV0_17(const std::vector<BaseGeomPtr>& goEdges)
     }
 }
 
-// continue processing after extractFaces thread completes
+//continue processing after extractFaces thread completes
 void DrawViewPart::onFacesFinished()
 {
     //    Base::Console().message("DVP::onFacesFinished() - {}\n", getNameInDocument());
@@ -925,10 +823,8 @@ void DrawViewPart::onFacesFinished()
     requestPaint();
 }
 
-void DrawViewPart::assignFaceRepresentations(
-    const std::vector<TechDraw::FacePtr>& faces,
-    const std::vector<TopoDS_Face>& occFaces
-)
+void DrawViewPart::assignFaceRepresentations(const std::vector<TechDraw::FacePtr>& faces,
+                                             const std::vector<TopoDS_Face>& occFaces)
 {
     showProgressMessage(getNameInDocument(), "is identifying faces representing voids");
 
@@ -962,19 +858,18 @@ void DrawViewPart::assignFaceRepresentations(
             }
             else {
                 // The faces in the result were either mapped or flagged as problematic
-                faces[i]->setRepresentation(
-                    it->second < 0 ? FaceRepresentation::Failed : FaceRepresentation::Opaque
-                );
+                faces[i]->setRepresentation(it->second < 0 ? FaceRepresentation::Failed : FaceRepresentation::Opaque);
             }
             j++;
         }
     }
 }
 
-//! returns the position of the first visible vertex within snap radius of newAnchorPoint.
-//! newAnchorPoint should be unscaled in conventional coordinates.  if no suitable vertex is found,
-//! newAnchorPoint is returned. the result is unscaled and inverted?
-Base::Vector3d DrawViewPart::snapHighlightToVertex(Base::Vector3d newAnchorPoint, double radius) const
+//! returns the position of the first visible vertex within snap radius of newAnchorPoint.  newAnchorPoint
+//! should be unscaled in conventional coordinates.  if no suitable vertex is found, newAnchorPoint
+//! is returned. the result is unscaled and inverted?
+Base::Vector3d DrawViewPart::snapHighlightToVertex(Base::Vector3d newAnchorPoint,
+                                                   double radius) const
 {
     if (!Preferences::snapDetailHighlights()) {
         return newAnchorPoint;
@@ -984,13 +879,14 @@ Base::Vector3d DrawViewPart::snapHighlightToVertex(Base::Vector3d newAnchorPoint
     double dvpScale = getScale();
     std::vector<Base::Vector3d> vertexPoints;
     auto vertsAll = getVertexGeometry();
-    double nearDistance {std::numeric_limits<double>::max()};
-    Base::Vector3d nearPoint {newAnchorPoint};
-    for (auto& vert : vertsAll) {
+    double nearDistance{std::numeric_limits<double>::max()};
+    Base::Vector3d nearPoint{newAnchorPoint};
+    for (auto& vert: vertsAll) {
         if (vert->getHlrVisible()) {
             Base::Vector3d vertPointUnscaled = DU::invertY(vert->point()) / dvpScale;
             double distanceToVertex = (vertPointUnscaled - newAnchorPoint).Length();
-            if (distanceToVertex < snapRadius && distanceToVertex < nearDistance) {
+            if (distanceToVertex < snapRadius &&
+                distanceToVertex < nearDistance) {
                 nearDistance = distanceToVertex;
                 nearPoint = vertPointUnscaled;
             }
@@ -1000,7 +896,7 @@ Base::Vector3d DrawViewPart::snapHighlightToVertex(Base::Vector3d newAnchorPoint
 }
 
 
-// retrieve all the face hatches associated with this dvp
+//retrieve all the face hatches associated with this dvp
 std::vector<TechDraw::DrawHatch*> DrawViewPart::getHatches() const
 {
     std::vector<TechDraw::DrawHatch*> result;
@@ -1014,13 +910,14 @@ std::vector<TechDraw::DrawHatch*> DrawViewPart::getHatches() const
     return result;
 }
 
-// retrieve all the geometric hatches associated with this dvp
+//retrieve all the geometric hatches associated with this dvp
 std::vector<TechDraw::DrawGeomHatch*> DrawViewPart::getGeomHatches() const
 {
     std::vector<TechDraw::DrawGeomHatch*> result;
     std::vector<App::DocumentObject*> children = getInList();
     for (auto& child : children) {
-        if (child->isDerivedFrom<DrawGeomHatch>() && !child->isRemoving()) {
+        if (child->isDerivedFrom<DrawGeomHatch>()
+            && !child->isRemoving()) {
             TechDraw::DrawGeomHatch* geom = static_cast<TechDraw::DrawGeomHatch*>(child);
             result.push_back(geom);
         }
@@ -1030,15 +927,16 @@ std::vector<TechDraw::DrawGeomHatch*> DrawViewPart::getGeomHatches() const
     return result;
 }
 
-// return *unique* list of Dimensions which reference this DVP
-// if the dimension has two references to this dvp, it will appear twice in
-// the inlist
+//return *unique* list of Dimensions which reference this DVP
+//if the dimension has two references to this dvp, it will appear twice in
+//the inlist
 std::vector<TechDraw::DrawViewDimension*> DrawViewPart::getDimensions() const
 {
     std::vector<TechDraw::DrawViewDimension*> result;
     std::vector<App::DocumentObject*> children = getInList();
     std::sort(children.begin(), children.end(), std::less<>());
-    std::vector<App::DocumentObject*>::iterator newEnd = std::unique(children.begin(), children.end());
+    std::vector<App::DocumentObject*>::iterator newEnd =
+        std::unique(children.begin(), children.end());
     for (std::vector<App::DocumentObject*>::iterator it = children.begin(); it != newEnd; ++it) {
         if ((*it)->isDerivedFrom<DrawViewDimension>()) {
             TechDraw::DrawViewDimension* dim = static_cast<TechDraw::DrawViewDimension*>(*it);
@@ -1053,7 +951,8 @@ std::vector<TechDraw::DrawViewBalloon*> DrawViewPart::getBalloons() const
     std::vector<TechDraw::DrawViewBalloon*> result;
     std::vector<App::DocumentObject*> children = getInList();
     std::sort(children.begin(), children.end(), std::less<>());
-    std::vector<App::DocumentObject*>::iterator newEnd = std::unique(children.begin(), children.end());
+    std::vector<App::DocumentObject*>::iterator newEnd =
+        std::unique(children.begin(), children.end());
     for (std::vector<App::DocumentObject*>::iterator it = children.begin(); it != newEnd; ++it) {
         if ((*it)->isDerivedFrom<DrawViewBalloon>()) {
             TechDraw::DrawViewBalloon* balloon = static_cast<TechDraw::DrawViewBalloon*>(*it);
@@ -1087,7 +986,7 @@ TechDraw::BaseGeomPtr DrawViewPart::getEdge(std::string edgeName) const
 {
     const std::vector<TechDraw::BaseGeomPtr>& geoms = getEdgeGeometry();
     if (geoms.empty()) {
-        // should not happen
+        //should not happen
         return nullptr;
     }
     size_t iEdge = DrawUtil::getIndexFromName(edgeName);
@@ -1104,7 +1003,7 @@ TechDraw::FacePtr DrawViewPart::getFace(std::string faceName) const
 {
     const std::vector<TechDraw::FacePtr>& faces = getFaceGeometry();
     if (faces.empty()) {
-        // should not happen
+        //should not happen
         return nullptr;
     }
     size_t iFace = DrawUtil::getIndexFromName(faceName);
@@ -1150,7 +1049,7 @@ TechDraw::VertexPtr DrawViewPart::getProjVertexByIndex(int idx) const
 {
     const std::vector<TechDraw::VertexPtr>& geoms = getVertexGeometry();
     if (geoms.empty()) {
-        return nullptr;
+       return nullptr;
     }
     if ((unsigned)idx >= geoms.size()) {
         return nullptr;
@@ -1184,7 +1083,7 @@ std::vector<TechDraw::BaseGeomPtr> DrawViewPart::getFaceEdgesByIndex(int idx) co
         for (auto& w : projFace->wires) {
             for (auto& g : w->geoms) {
                 if (g->getCosmetic()) {
-                    // if g is cosmetic, we should skip it
+                    //if g is cosmetic, we should skip it
                     continue;
                 }
                 else {
@@ -1214,14 +1113,11 @@ std::vector<TopoDS_Wire> DrawViewPart::getWireForFace(int idx) const
     return result;
 }
 
-Base::BoundBox3d DrawViewPart::getBoundingBox() const
-{
-    return bbox;
-}
+Base::BoundBox3d DrawViewPart::getBoundingBox() const { return bbox; }
 
 double DrawViewPart::getBoxX() const
 {
-    Base::BoundBox3d bbx = getBoundingBox();  // bbox is already scaled & centered!
+    Base::BoundBox3d bbx = getBoundingBox();//bbox is already scaled & centered!
     return (bbx.MaxX - bbx.MinX);
 }
 
@@ -1239,7 +1135,7 @@ QRectF DrawViewPart::getRect() const
     return QRectF(0.0, 0.0, x, y);
 }
 
-// returns a compound of all the visible projected edges
+//returns a compound of all the visible projected edges
 TopoDS_Shape DrawViewPart::getEdgeCompound() const
 {
     BRep_Builder builder;
@@ -1259,7 +1155,7 @@ TopoDS_Shape DrawViewPart::getEdgeCompound() const
             builder.Add(result, geometryObject->getVisSmooth());
         }
     }
-    // check for empty compound
+    //check for empty compound
     if (!result.IsNull() && TopoDS_Iterator(result).More()) {
         return result;
     }
@@ -1271,15 +1167,13 @@ TopoDS_Shape DrawViewPart::getEdgeCompound() const
 // used in calculating the length of a section line
 double DrawViewPart::getSizeAlongVector(Base::Vector3d alignmentVector)
 {
-    //    Base::Console().message("DVP::GetSizeAlongVector({})\n",
-    //    DrawUtil::formatVector(alignmentVector));
+    //    Base::Console().message("DVP::GetSizeAlongVector({})\n", DrawUtil::formatVector(alignmentVector));
     double alignmentAngle = atan2(alignmentVector.y, alignmentVector.x) * -1.0;
-    gp_Ax2 OXYZ;  // shape has already been projected and we will rotate around Z
+    gp_Ax2 OXYZ;//shape has already been projected and we will rotate around Z
     if (getEdgeCompound().IsNull()) {
         return 1.0;
     }
-    TopoDS_Shape rotatedShape
-        = ShapeUtils::rotateShape(getEdgeCompound(), OXYZ, Base::toDegrees(alignmentAngle));
+    TopoDS_Shape rotatedShape = ShapeUtils::rotateShape(getEdgeCompound(), OXYZ, Base::toDegrees(alignmentAngle));
     Bnd_Box shapeBox;
     shapeBox.SetGap(0.0);
     BRepBndLib::AddOptimal(rotatedShape, shapeBox);
@@ -1289,7 +1183,7 @@ double DrawViewPart::getSizeAlongVector(Base::Vector3d alignmentVector)
     return shapeWidth;
 }
 
-// used to project a pt (ex SectionOrigin) onto paper plane
+//used to project a pt (ex SectionOrigin) onto paper plane
 Base::Vector3d DrawViewPart::projectPoint(const Base::Vector3d& pt, bool invert) const
 {
     //    Base::Console().message("DVP::projectPoint({}, {}\n",
@@ -1308,7 +1202,7 @@ Base::Vector3d DrawViewPart::projectPoint(const Base::Vector3d& pt, bool invert)
     return result;
 }
 
-// project an edge onto the paper plane
+//project an edge onto the paper plane
 BaseGeomPtr DrawViewPart::projectEdge(const TopoDS_Edge& e) const
 {
     Base::Vector3d stdOrg(0.0, 0.0, 0.0);
@@ -1343,24 +1237,24 @@ bool DrawViewPart::hasGeometry() const
     return !(verts.empty() && edges.empty());
 }
 
-// convert a vector in local XY coords into a coordinate system in global
-// coordinates aligned to the vector.
-// Note that this CS may not have the ideal XDirection for the derived view
+//convert a vector in local XY coords into a coordinate system in global
+//coordinates aligned to the vector.
+//Note that this CS may not have the ideal XDirection for the derived view
 //(likely a DrawViewSection) and the user may need to adjust the XDirection
-// in the derived view.
+//in the derived view.
 gp_Ax2 DrawViewPart::localVectorToCS(const Base::Vector3d localUnit) const
 {
     //    Base::Console().message("DVP::localVectorToCS({})\n", DU::formatVector((localUnit)));
-    double angle = atan2(localUnit.y, localUnit.x);  // radians
+    double angle = atan2(localUnit.y, localUnit.x);//radians
     gp_Ax1 rotateAxisDir(gp_Pnt(0.0, 0.0, 0.0), getProjectionCS().Direction());
     gp_Vec gOldX = getProjectionCS().XDirection();
     gp_Vec gNewDirection = gOldX.Rotated(rotateAxisDir, angle);
     gp_Vec gNewY = getProjectionCS().Direction();
     gp_Vec gNewX = (gNewDirection.Crossed(gNewY).Reversed());
     if (gNewX.IsParallel(gOldX, EWTOLERANCE)) {
-        // if the X directions are parallel, the view is rotating around X, so
-        // we should use the original X to prevent unwanted mirroring.
-        // There might be a better choice of tolerance than EWTOLERANCE
+        //if the X directions are parallel, the view is rotating around X, so
+        //we should use the original X to prevent unwanted mirroring.
+        //There might be a better choice of tolerance than EWTOLERANCE
         gNewX = gOldX;
     }
 
@@ -1370,16 +1264,14 @@ gp_Ax2 DrawViewPart::localVectorToCS(const Base::Vector3d localUnit) const
 
 Base::Vector3d DrawViewPart::localVectorToDirection(const Base::Vector3d localUnit) const
 {
-    //    Base::Console().message("DVP::localVectorToDirection() - localUnit: {}\n",
-    //    DrawUtil::formatVector(localUnit));
+    //    Base::Console().message("DVP::localVectorToDirection() - localUnit: {}\n", DrawUtil::formatVector(localUnit));
     gp_Ax2 cs = localVectorToCS(localUnit);
     return Base::convertTo<Base::Vector3d>(cs.Direction());
 }
 
 gp_Ax2 DrawViewPart::getProjectionCS(const Base::Vector3d pt) const
 {
-    //    Base::Console().message("DVP::getProjectionCS() - {} - {}\n", getNameInDocument(),
-    //    Label.getValue());
+    //    Base::Console().message("DVP::getProjectionCS() - {} - {}\n", getNameInDocument(), Label.getValue());
     Base::Vector3d direction = Direction.getValue();
     gp_Dir gDir(direction.x, direction.y, direction.z);
     Base::Vector3d xDir = getXDirection();
@@ -1397,8 +1289,7 @@ gp_Ax2 DrawViewPart::getProjectionCS(const Base::Vector3d pt) const
 
 gp_Ax2 DrawViewPart::getRotatedCS(const Base::Vector3d basePoint) const
 {
-    //    Base::Console().message("DVP::getRotatedCS() - {} - {}\n", getNameInDocument(),
-    //    Label.getValue());
+    //    Base::Console().message("DVP::getRotatedCS() - {} - {}\n", getNameInDocument(), Label.getValue());
     gp_Ax2 unrotated = getProjectionCS(basePoint);
     gp_Ax1 rotationAxis(Base::convertTo<gp_Pnt>(basePoint), unrotated.Direction());
     double angleRad = Base::toRadians(Rotation.getValue());
@@ -1406,11 +1297,8 @@ gp_Ax2 DrawViewPart::getRotatedCS(const Base::Vector3d basePoint) const
     return rotated;
 }
 
-gp_Ax2 DrawViewPart::getViewAxis(
-    const Base::Vector3d& pt,
-    const Base::Vector3d& direction,
-    const bool flip
-) const
+gp_Ax2 DrawViewPart::getViewAxis(const Base::Vector3d& pt, const Base::Vector3d& direction,
+                                 const bool flip) const
 {
     (void)direction;
     (void)flip;
@@ -1418,12 +1306,9 @@ gp_Ax2 DrawViewPart::getViewAxis(
     return getProjectionCS(pt);
 }
 
-// TODO: make saveShape a property
+//TODO: make saveShape a property
 
-Base::Vector3d DrawViewPart::getOriginalCentroid() const
-{
-    return m_saveCentroid;
-}
+Base::Vector3d DrawViewPart::getOriginalCentroid() const { return m_saveCentroid; }
 
 Base::Vector3d DrawViewPart::getCurrentCentroid() const
 {
@@ -1459,7 +1344,8 @@ std::vector<DrawViewDetail*> DrawViewPart::getDetailRefs() const
     std::vector<DrawViewDetail*> result;
     std::vector<App::DocumentObject*> inObjs = getInList();
     for (auto& o : inObjs) {
-        if (o->isDerivedFrom<DrawViewDetail>() && !o->isRemoving()) {
+        if (o->isDerivedFrom<DrawViewDetail>() &&
+            !o->isRemoving() ) {
             // expressions can add extra links to this DVP so we keep only
             // objects that are BaseViews
             auto detail = static_cast<TechDraw::DrawViewDetail*>(o);
@@ -1467,6 +1353,7 @@ std::vector<DrawViewDetail*> DrawViewPart::getDetailRefs() const
             if (base == this) {
                 result.push_back(detail);
             }
+
         }
     }
     return result;
@@ -1494,7 +1381,7 @@ bool DrawViewPart::identifyVoids()
 //! hatches, geomhatches, dimensions, ...
 void DrawViewPart::unsetupObject()
 {
-    //    Base::Console().message("DVP::unsetupObject()\n");
+//    Base::Console().message("DVP::unsetupObject()\n");
     nowUnsetting = true;
     App::Document* doc = getDocument();
     std::string docName = doc->getName();
@@ -1504,11 +1391,8 @@ void DrawViewPart::unsetupObject()
     std::vector<TechDraw::DrawHatch*>::iterator it = hatches.begin();
     for (; it != hatches.end(); it++) {
         std::string viewName = (*it)->getNameInDocument();
-        Base::Interpreter().runStringArg(
-            "App.getDocument(\"{}\").removeObject(\"{}\")",
-            docName.c_str(),
-            viewName.c_str()
-        );
+        Base::Interpreter().runStringArg("App.getDocument(\"{}\").removeObject(\"{}\")",
+                                         docName.c_str(), viewName.c_str());
     }
 
     // Remove the View's GeomHatches from document
@@ -1516,11 +1400,8 @@ void DrawViewPart::unsetupObject()
     std::vector<TechDraw::DrawGeomHatch*>::iterator it2 = gHatches.begin();
     for (; it2 != gHatches.end(); it2++) {
         std::string viewName = (*it2)->getNameInDocument();
-        Base::Interpreter().runStringArg(
-            "App.getDocument(\"{}\").removeObject(\"{}\")",
-            docName.c_str(),
-            viewName.c_str()
-        );
+        Base::Interpreter().runStringArg("App.getDocument(\"{}\").removeObject(\"{}\")",
+                                         docName.c_str(), viewName.c_str());
     }
 
     // Remove Dimensions which reference this DVP
@@ -1533,11 +1414,8 @@ void DrawViewPart::unsetupObject()
             page->removeView(*it3);
             const char* name = (*it3)->getNameInDocument();
             if (name) {
-                Base::Interpreter().runStringArg(
-                    "App.getDocument(\"{}\").removeObject(\"{}\")",
-                    docName.c_str(),
-                    name
-                );
+                Base::Interpreter().runStringArg("App.getDocument(\"{}\").removeObject(\"{}\")",
+                                                 docName.c_str(), name);
             }
         }
     }
@@ -1552,11 +1430,8 @@ void DrawViewPart::unsetupObject()
             page->removeView(*it3);
             const char* name = (*it3)->getNameInDocument();
             if (name) {
-                Base::Interpreter().runStringArg(
-                    "App.getDocument(\"{}\").removeObject(\"{}\")",
-                    docName.c_str(),
-                    name
-                );
+                Base::Interpreter().runStringArg("App.getDocument(\"{}\").removeObject(\"{}\")",
+                                                 docName.c_str(), name);
             }
         }
     }
@@ -1575,21 +1450,20 @@ bool DrawViewPart::checkXDirection() const
 Base::Vector3d DrawViewPart::getXDirection() const
 {
     //    Base::Console().message("DVP::getXDirection() - {}\n", Label.getValue());
-    Base::Vector3d result(1.0, 0.0, 0.0);  // default X
+    Base::Vector3d result(1.0, 0.0, 0.0);//default X
     App::Property* prop = getPropertyByName("XDirection");
-    if (prop) {  // have an XDirection property
+    if (prop) {//have an XDirection property
         Base::Vector3d propVal = XDirection.getValue();
-        if (DrawUtil::fpCompare(propVal.Length(), 0.0)) {  // but it has no value
-            Base::Vector3d dir = Direction.getValue();     // make a sensible default
+        if (DrawUtil::fpCompare(propVal.Length(), 0.0)) {//but it has no value
+            Base::Vector3d dir = Direction.getValue();   //make a sensible default
             Base::Vector3d org(0.0, 0.0, 0.0);
             result = getLegacyX(org, dir);
-        }
-        else {
-            result = propVal;  // normal case.  XDirection is set.
+        } else {
+            result = propVal;	//normal case.  XDirection is set.
         }
     }
-    else {                                          // no Property.  can this happen?
-        Base::Vector3d dir = Direction.getValue();  // make a sensible default
+    else {                                        //no Property.  can this happen?
+        Base::Vector3d dir = Direction.getValue();//make a sensible default
         Base::Vector3d org(0.0, 0.0, 0.0);
         result = getLegacyX(org, dir);
     }
@@ -1600,18 +1474,14 @@ Base::Vector3d DrawViewPart::getXDirection() const
 void DrawViewPart::rotate(const RotationMotion& motion)
 {
     std::pair<Base::Vector3d, Base::Vector3d> newDirs;
-    if (motion == RotationMotion::Right) {
-        newDirs = getDirsFromFront(ProjDirection::Left);  // Front -> Right -> Rear -> Left -> Front
-    }
-    else if (motion == RotationMotion::Left) {
-        newDirs = getDirsFromFront(ProjDirection::Right);  // Front -> Left -> Rear -> Right -> Front
-    }
-    else if (motion == RotationMotion::Up) {
-        newDirs = getDirsFromFront(ProjDirection::Bottom);  // Front -> Top -> Rear -> Bottom -> Front
-    }
-    else if (motion == RotationMotion::Down) {
-        newDirs = getDirsFromFront(ProjDirection::Top);  // Front -> Bottom -> Rear -> Top -> Front
-    }
+    if (motion == RotationMotion::Right)
+        newDirs = getDirsFromFront(ProjDirection::Left);// Front -> Right -> Rear -> Left -> Front
+    else if (motion == RotationMotion::Left)
+        newDirs = getDirsFromFront(ProjDirection::Right);// Front -> Left -> Rear -> Right -> Front
+    else if (motion == RotationMotion::Up)
+        newDirs = getDirsFromFront(ProjDirection::Bottom);// Front -> Top -> Rear -> Bottom -> Front
+    else if (motion == RotationMotion::Down)
+        newDirs = getDirsFromFront(ProjDirection::Top);// Front -> Bottom -> Rear -> Top -> Front
 
     Direction.setValue(newDirs.first);
     XDirection.setValue(newDirs.second);
@@ -1621,12 +1491,10 @@ void DrawViewPart::rotate(const RotationMotion& motion)
 void DrawViewPart::spin(const SpinDirection& spindirection)
 {
     double angle;
-    if (spindirection == SpinDirection::CW) {
-        angle = std::numbers::pi / 2.0;  // Top -> Right -> Bottom -> Left -> Top
-    }
-    if (spindirection == SpinDirection::CCW) {
-        angle = -std::numbers::pi / 2.0;  // Top -> Left -> Bottom -> Right -> Top
-    }
+    if (spindirection == SpinDirection::CW)
+        angle = std::numbers::pi / 2.0;// Top -> Right -> Bottom -> Left -> Top
+    if (spindirection == SpinDirection::CCW)
+        angle = -std::numbers::pi / 2.0;// Top -> Left -> Bottom -> Right -> Top
 
     spin(angle);
 }
@@ -1658,7 +1526,7 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawViewPart::getDirsFromFront(ProjDir
     gp_Ax1 gUpAxis(gOrg, gYDir);
     gp_Ax2 newCS;
 
-    double angle = std::numbers::pi / 2.0;  // 90*
+    double angle = std::numbers::pi / 2.0;//90*
 
     if (viewType == ProjDirection::Right) {
         newCS = anchorCS.Rotated(gUpAxis, angle);
@@ -1715,11 +1583,8 @@ Base::Vector3d DrawViewPart::dir2vec(gp_Dir d)
     return Base::Vector3d(d.X(), d.Y(), d.Z());
 }
 
-Base::Vector3d DrawViewPart::getLegacyX(
-    const Base::Vector3d& pt,
-    const Base::Vector3d& axis,
-    const bool flip
-) const
+Base::Vector3d DrawViewPart::getLegacyX(const Base::Vector3d& pt, const Base::Vector3d& axis,
+                                        const bool flip) const
 {
     gp_Ax2 viewAxis = ShapeUtils::legacyViewAxis1(pt, axis, flip);
     gp_Dir gXDir = viewAxis.XDirection();
@@ -1746,8 +1611,8 @@ void DrawViewPart::addReferencesToGeom()
     getGeometryObject()->setVertexGeometry(gVerts);
 }
 
-// add a vertex that is not part of the geometry, but is used by
-// ex. LandmarkDimension as a reference
+//add a vertex that is not part of the geometry, but is used by
+//ex. LandmarkDimension as a reference
 std::string DrawViewPart::addReferenceVertex(Base::Vector3d v)
 {
     std::string refTag;
@@ -1797,11 +1662,7 @@ void DrawViewPart::resetReferenceVerts()
     addReferencesToGeom();
 }
 
-void DrawViewPart::handleChangedPropertyType(
-    Base::XMLReader& reader,
-    const char* TypeName,
-    App::Property* prop
-)
+void DrawViewPart::handleChangedPropertyType(Base::XMLReader &reader, const char * TypeName, App::Property * prop)
 {
     if (prop == &Direction) {
         // Direction was PropertyVector, then briefly PropertyDirection, now back to PropertyVector
@@ -1909,8 +1770,7 @@ namespace App
 {
 /// @cond DOXERR
 PROPERTY_SOURCE_TEMPLATE(TechDraw::DrawViewPartPython, TechDraw::DrawViewPart)
-template<>
-const char* TechDraw::DrawViewPartPython::getViewProviderName() const
+template<> const char* TechDraw::DrawViewPartPython::getViewProviderName() const
 {
     return "TechDrawGui::ViewProviderViewPart";
 }
@@ -1927,4 +1787,4 @@ PyObject* TechDraw::DrawViewPartPython::getPyObject()
 
 // explicit template instantiation
 template class TechDrawExport FeaturePythonT<TechDraw::DrawViewPart>;
-}  // namespace App
+}// namespace App

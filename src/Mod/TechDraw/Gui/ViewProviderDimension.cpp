@@ -24,9 +24,10 @@
  ***************************************************************************/
 
 
-#include <QAction>
-#include <QColor>
-#include <QMenu>
+
+# include <QAction>
+# include <QColor>
+# include <QMenu>
 
 
 #include <QMessageBox>
@@ -58,11 +59,11 @@ using namespace TechDrawGui;
 using namespace TechDraw;
 
 // NOLINTBEGIN
-const char* ViewProviderDimension::StandardAndStyleEnums[]
-    = {"ISO Oriented", "ISO Referencing", "ASME Inlined", "ASME Referencing", nullptr};
+const char *ViewProviderDimension::StandardAndStyleEnums[]=
+    { "ISO Oriented", "ISO Referencing", "ASME Inlined", "ASME Referencing", nullptr };
 
-const char* ViewProviderDimension::RenderingExtentEnums[]
-    = {"None", "Minimal", "Confined", "Reduced", "Normal", "Expanded", nullptr};
+const char *ViewProviderDimension::RenderingExtentEnums[]=
+    { "None", "Minimal", "Confined", "Reduced", "Normal", "Expanded", nullptr };
 
 PROPERTY_SOURCE(TechDrawGui::ViewProviderDimension, TechDrawGui::ViewProviderDrawingView)
 // NOLINTEND
@@ -74,105 +75,48 @@ ViewProviderDimension::ViewProviderDimension()
 {
     sPixmap = "TechDraw_Dimension";
 
-    static const char* group = "Dimension Format";
+    static const char *group = "Dimension Format";
 
-    ADD_PROPERTY_TYPE(
-        Font,
-        (Preferences::labelFont().c_str()),
-        group,
-        App::Prop_None,
-        "The name of the font to use"
-    );
-    ADD_PROPERTY_TYPE(
-        Fontsize,
-        (Preferences::dimFontSizeMM()),
-        group,
-        (App::PropertyType)(App::Prop_None),
-        "Dimension text size in units"
-    );
-    ADD_PROPERTY_TYPE(
-        Arrowsize,
-        (Preferences::dimArrowSize()),
-        group,
-        (App::PropertyType)(App::Prop_None),
-        "Arrow size in units"
-    );
+    ADD_PROPERTY_TYPE(Font, (Preferences::labelFont().c_str()),
+                                              group, App::Prop_None, "The name of the font to use");
+    ADD_PROPERTY_TYPE(Fontsize, (Preferences::dimFontSizeMM()),
+                                     group, (App::PropertyType)(App::Prop_None),
+                                                                     "Dimension text size in units");
+    ADD_PROPERTY_TYPE(Arrowsize, (Preferences::dimArrowSize()),
+                                     group, (App::PropertyType)(App::Prop_None),
+                                                                     "Arrow size in units");
 
-    ArrowStyle.setEnums(ArrowPropEnum::ArrowTypeEnums);  // NOLINT
-    ADD_PROPERTY_TYPE(
-        ArrowStyle,
-        (static_cast<int>(PreferencesGui::dimArrowStyle())),
-        group,
-        (App::PropertyType)(App::Prop_None),
-        "Arrow end symbol - point, filled arrow, etc"
-    );
+    ArrowStyle.setEnums(ArrowPropEnum::ArrowTypeEnums);     // NOLINT
+    ADD_PROPERTY_TYPE(ArrowStyle, (static_cast<int>(PreferencesGui::dimArrowStyle())),
+                                    group, (App::PropertyType)(App::Prop_None),
+                                   "Arrow end symbol - point, filled arrow, etc");
 
-    ADD_PROPERTY_TYPE(
-        LineWidth,
-        (prefWeight()),
-        group,
-        (App::PropertyType)(App::Prop_None),
-        "Dimension line width"
-    );
+    ADD_PROPERTY_TYPE(LineWidth, (prefWeight()), group, (App::PropertyType)(App::Prop_None),
+                                                        "Dimension line width");
     ADD_PROPERTY_TYPE(Color, (prefColor()), group, App::Prop_None, "Color of the dimension");
-    ADD_PROPERTY_TYPE(
-        StandardAndStyle,
-        (prefStandardAndStyle()),
-        group,
-        App::Prop_None,
-        "Standard and style according to which dimension is drawn"
-    );
-    StandardAndStyle.setEnums(StandardAndStyleEnums);  // NOLINT
+    ADD_PROPERTY_TYPE(StandardAndStyle, (prefStandardAndStyle()), group, App::Prop_None,
+                                        "Standard and style according to which dimension is drawn");
+    StandardAndStyle.setEnums(StandardAndStyleEnums);   // NOLINT
 
-    ADD_PROPERTY_TYPE(
-        RenderingExtent,
-        (REND_EXTENT_NORMAL),
-        group,
-        App::Prop_None,
-        "Select the rendering mode by space requirements"
-    );
-    RenderingExtent.setEnums(RenderingExtentEnums);  // NOLINT
-    ADD_PROPERTY_TYPE(
-        FlipArrowheads,
-        (false),
-        group,
-        App::Prop_None,
-        "Reverses usual direction of dimension line terminators"
-    );
-    ADD_PROPERTY_TYPE(
-        GapFactorISO,
-        (Preferences::GapISO()),
-        group,
-        App::Prop_None,
-        "Adjusts the gap between dimension point and extension line"
-    );
-    ADD_PROPERTY_TYPE(
-        GapFactorASME,
-        (Preferences::GapASME()),
-        group,
-        App::Prop_None,
-        "Adjusts the gap between dimension point and extension line"
-    );
-    ADD_PROPERTY_TYPE(
-        LineSpacingFactorISO,
-        (Preferences::LineSpacingISO()),
-        group,
-        App::Prop_None,
-        "Adjusts the gap between dimension line and dimension text"
-    );
+    ADD_PROPERTY_TYPE(RenderingExtent, (REND_EXTENT_NORMAL), group, App::Prop_None,
+                                         "Select the rendering mode by space requirements");
+    RenderingExtent.setEnums(RenderingExtentEnums);     // NOLINT
+    ADD_PROPERTY_TYPE(FlipArrowheads, (false), group, App::Prop_None,
+                                          "Reverses usual direction of dimension line terminators");
+    ADD_PROPERTY_TYPE(GapFactorISO, (Preferences::GapISO()), group, App::Prop_None,
+                      "Adjusts the gap between dimension point and extension line");
+    ADD_PROPERTY_TYPE(GapFactorASME, (Preferences::GapASME()), group, App::Prop_None,
+                      "Adjusts the gap between dimension point and extension line");
+    ADD_PROPERTY_TYPE(LineSpacingFactorISO, (Preferences::LineSpacingISO()), group, App::Prop_None,
+                      "Adjusts the gap between dimension line and dimension text");
 
-    ADD_PROPERTY_TYPE(
-        AllowSnap,
-        (Preferences::SnapDimensions()),
-        group,
-        App::Prop_None,
-        "Dimension will snap to position if true"
-    );
-    StackOrder.setValue(ZVALUE::DIMENSION);
+    ADD_PROPERTY_TYPE(AllowSnap, (Preferences::SnapDimensions()), group, App::Prop_None,
+                      "Dimension will snap to position if true");
+   StackOrder.setValue(ZVALUE::DIMENSION);
 }
 
 
-void ViewProviderDimension::attach(App::DocumentObject* pcFeat)
+void ViewProviderDimension::attach(App::DocumentObject *pcFeat)
 {
     // call parent attach method
     ViewProviderDrawingView::attach(pcFeat);
@@ -194,10 +138,11 @@ void ViewProviderDimension::setupContextMenu(QMenu* menu, QObject* receiver, con
 {
     auto* func = new Gui::ActionFunction(menu);
     QAction* act = menu->addAction(
-        QObject::tr("Edit %1").arg(QString::fromUtf8(getObject()->Label.getValue()))
-    );
+        QObject::tr("Edit %1").arg(QString::fromUtf8(getObject()->Label.getValue())));
     act->setData(QVariant((int)ViewProvider::Default));
-    func->trigger(act, [this]() { this->startDefaultEditMode(); });
+    func->trigger(act, [this](){
+        this->startDefaultEditMode();
+    });
 
     ViewProviderDrawingView::setupContextMenu(menu, receiver, member);
 }
@@ -207,7 +152,7 @@ bool ViewProviderDimension::setEdit(int ModNum)
     if (ModNum != ViewProvider::Default) {
         return ViewProviderDrawingView::setEdit(ModNum);
     }
-    if (Gui::Control().activeDialog()) {  // if TaskPanel already open
+    if (Gui::Control().activeDialog()) { // if TaskPanel already open
         return false;
     }
     // clear the selection (convenience)
@@ -227,14 +172,20 @@ void ViewProviderDimension::updateData(const App::Property* prop)
 
     // Dimension handles X, Y updates differently that other QGIView
     // call QGIViewDimension::updateView
-    if (prop == &(getViewObject()->X) || prop == &(getViewObject()->Y)
-        || prop == &(getViewObject()->FormatSpec) || prop == &(getViewObject()->Arbitrary)
-        || prop == &(getViewObject()->FormatSpecOverTolerance)
-        || prop == &(getViewObject()->FormatSpecUnderTolerance)
-        || prop == &(getViewObject()->ArbitraryTolerances) || prop == &(getViewObject()->MeasureType)
-        || prop == &(getViewObject()->TheoreticalExact) || prop == &(getViewObject()->EqualTolerance)
-        || prop == &(getViewObject()->OverTolerance) || prop == &(getViewObject()->UnderTolerance)
-        || prop == &(getViewObject()->Inverted) || prop == &(getViewObject()->ShowSupplementary)) {
+    if (prop == &(getViewObject()->X) ||
+        prop == &(getViewObject()->Y) ||
+        prop == &(getViewObject()->FormatSpec) ||
+        prop == &(getViewObject()->Arbitrary) ||
+        prop == &(getViewObject()->FormatSpecOverTolerance) ||
+        prop == &(getViewObject()->FormatSpecUnderTolerance) ||
+        prop == &(getViewObject()->ArbitraryTolerances) ||
+        prop == &(getViewObject()->MeasureType) ||
+        prop == &(getViewObject()->TheoreticalExact) ||
+        prop == &(getViewObject()->EqualTolerance) ||
+        prop == &(getViewObject()->OverTolerance) ||
+        prop == &(getViewObject()->UnderTolerance) ||
+        prop == &(getViewObject()->Inverted) ||
+        prop == &(getViewObject()->ShowSupplementary)) {
 
         QGIView* qgiv = getQView();
         if (qgiv) {
@@ -252,41 +203,43 @@ void ViewProviderDimension::updateData(const App::Property* prop)
         }
     }
 
-    // Skip QGIView X, Y processing - do not call ViewProviderDrawingView
-    Gui::ViewProviderDocumentObject::updateData(prop);  // NOLINT
+    //Skip QGIView X, Y processing - do not call ViewProviderDrawingView
+    Gui::ViewProviderDocumentObject::updateData(prop);      //NOLINT
 }
 
 void ViewProviderDimension::setPixmapForType()
 {
     if (getViewObject()->Type.isValue("DistanceX")) {
         sPixmap = "TechDraw_HorizontalDimension";
-    }
-    else if (getViewObject()->Type.isValue("DistanceY")) {
+    } else if (getViewObject()->Type.isValue("DistanceY")) {
         sPixmap = "TechDraw_VerticalDimension";
-    }
-    else if (getViewObject()->Type.isValue("Radius")) {
+    } else if (getViewObject()->Type.isValue("Radius")) {
         sPixmap = "TechDraw_RadiusDimension";
-    }
-    else if (getViewObject()->Type.isValue("Diameter")) {
+    } else if (getViewObject()->Type.isValue("Diameter")) {
         sPixmap = "TechDraw_DiameterDimension";
-    }
-    else if (getViewObject()->Type.isValue("Angle")) {
+    } else if (getViewObject()->Type.isValue("Angle")) {
         sPixmap = "TechDraw_AngleDimension";
-    }
-    else if (getViewObject()->Type.isValue("Angle3Pt")) {
+    } else if (getViewObject()->Type.isValue("Angle3Pt")) {
         sPixmap = "TechDraw_3PtAngleDimension";
-    }
-    else if (getViewObject()->Type.isValue("Area")) {
+    } else if (getViewObject()->Type.isValue("Area")) {
         sPixmap = "TechDraw_AreaDimension";
     }
 }
 
 void ViewProviderDimension::onChanged(const App::Property* prop)
 {
-    if ((prop == &Font) || (prop == &Fontsize) || (prop == &Arrowsize) || (prop == &ArrowStyle)
-        || (prop == &LineWidth) || (prop == &StandardAndStyle) || (prop == &RenderingExtent)
-        || (prop == &FlipArrowheads) || (prop == &GapFactorASME) || (prop == &GapFactorISO)
-        || prop == &LineSpacingFactorISO || prop == &AllowSnap) {
+    if ((prop == &Font)  ||
+        (prop == &Fontsize) ||
+        (prop == &Arrowsize) ||
+        (prop == &ArrowStyle) ||
+        (prop == &LineWidth) ||
+        (prop == &StandardAndStyle) ||
+        (prop == &RenderingExtent) ||
+        (prop == &FlipArrowheads) ||
+        (prop == &GapFactorASME) ||
+        (prop == &GapFactorISO) ||
+        prop == &LineSpacingFactorISO ||
+        prop == &AllowSnap)  {
         auto* qgiv = getQView();
         if (qgiv) {
             qgiv->updateView(true);
@@ -312,7 +265,7 @@ TechDraw::DrawViewDimension* ViewProviderDimension::getViewObject() const
 
 Base::Color ViewProviderDimension::prefColor() const
 {
-    return PreferencesGui::dimColor();
+   return PreferencesGui::dimColor();
 }
 
 std::string ViewProviderDimension::prefFont() const
@@ -338,15 +291,10 @@ double ViewProviderDimension::prefWeight() const
 int ViewProviderDimension::prefStandardAndStyle() const
 {
     return static_cast<int>(
-        Preferences::getPreferenceGroup("Dimensions")->GetInt("StandardAndStyle", STD_STYLE_ISO_ORIENTED)
-    );
+                Preferences::getPreferenceGroup("Dimensions")->GetInt("StandardAndStyle", STD_STYLE_ISO_ORIENTED));
 }
 
-void ViewProviderDimension::handleChangedPropertyType(
-    Base::XMLReader& reader,
-    const char* TypeName,
-    App::Property* prop
-)
+void ViewProviderDimension::handleChangedPropertyType(Base::XMLReader &reader, const char *TypeName, App::Property *prop)
 // transforms properties that had been changed
 {
     // property LineWidth had the App::PropertyFloat and was changed to App::PropertyLength
@@ -361,7 +309,7 @@ void ViewProviderDimension::handleChangedPropertyType(
     }
 }
 
-bool ViewProviderDimension::canDelete(App::DocumentObject* obj) const
+bool ViewProviderDimension::canDelete(App::DocumentObject *obj) const
 {
     // deletions of dimension objects don't destroy anything
     // thus we can pass this action
@@ -369,24 +317,19 @@ bool ViewProviderDimension::canDelete(App::DocumentObject* obj) const
     return true;
 }
 
-bool ViewProviderDimension::onDelete(const std::vector<std::string>& parms)
+bool ViewProviderDimension::onDelete(const std::vector<std::string> & parms)
 {
     Q_UNUSED(parms)
     auto dlg = Gui::Control().activeDialog();
     auto ourDlg = qobject_cast<TaskDlgDimension*>(dlg);
-    if (ourDlg) {
+    if (ourDlg)  {
         QString bodyMessage;
         QTextStream bodyMessageStream(&bodyMessage);
-        bodyMessageStream << qApp->translate(
-            "TaskDimension",
-            "You cannot delete this dimension now because\nthere is an open task dialog."
-        );
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            qApp->translate("TaskDimension", "Can Not Delete"),
-            bodyMessage,
-            QMessageBox::Ok
-        );
+        bodyMessageStream << qApp->translate("TaskDimension",
+            "You cannot delete this dimension now because\nthere is an open task dialog.");
+        QMessageBox::warning(Gui::getMainWindow(),
+            qApp->translate("TaskDimension", "Can Not Delete"), bodyMessage,
+            QMessageBox::Ok);
         return false;
     }
     return true;
@@ -395,21 +338,21 @@ bool ViewProviderDimension::onDelete(const std::vector<std::string>& parms)
 
 std::vector<App::DocumentObject*> ViewProviderDimension::claimChildren() const
 {
-    // What can reasonably have a Dimension as a parent? A leader? a bit unconventional, but not
-    // forbidden. A RichAnno? Maybe? Balloons? This is a bit of a corner case. Typically, a Dimension
-    // would belong to something rather than owning something. Pages will appear in the inList, but
-    // should not be treated as a child of the dimension!
+    // What can reasonably have a Dimension as a parent? A leader? a bit unconventional, but not forbidden.
+    // A RichAnno? Maybe? Balloons? This is a bit of a corner case. Typically, a
+    // Dimension would belong to something rather than owning something.
+    // Pages will appear in the inList, but should not be treated as a child of the dimension!
 
     std::vector<App::DocumentObject*> temp;
     const std::vector<App::DocumentObject*>& candidates = getViewObject()->getInList();
     for (auto& obj : candidates) {
-        if (obj->isDerivedFrom<TechDraw::DrawViewBalloon>()
-            || obj->isDerivedFrom<TechDraw::DrawLeaderLine>()
-            || obj->isDerivedFrom<TechDraw::DrawRichAnno>()) {
+        if (obj->isDerivedFrom<TechDraw::DrawViewBalloon>() ||
+            obj->isDerivedFrom<TechDraw::DrawLeaderLine>()  ||
+            obj->isDerivedFrom<TechDraw::DrawRichAnno>() ) {
             temp.push_back(obj);
-        }
-    }
-    return temp;
+       }
+   }
+   return temp;
 }
 
 
@@ -450,3 +393,4 @@ void ViewProviderDimension::fixArrowSize()
         Arrowsize.setValue(size);
     }
 }
+

@@ -25,8 +25,9 @@
  ***************************************************************************/
 
 
-#include <QAction>
-#include <QMenu>
+
+# include <QAction>
+# include <QMenu>
 #include <QTextStream>
 #include <QMessageBox>
 
@@ -61,31 +62,14 @@ ViewProviderBalloon::ViewProviderBalloon()
 {
     sPixmap = "TechDraw_Balloon";
 
-    static const char* group = "Balloon Format";
+    static const char *group = "Balloon Format";
 
-    ADD_PROPERTY_TYPE(
-        Font,
-        (Preferences::labelFont().c_str()),
-        group,
-        App::Prop_None,
-        "The name of the font to use"
-    );
-    ADD_PROPERTY_TYPE(
-        Fontsize,
-        (Preferences::dimFontSizeMM()),
-        group,
-        (App::PropertyType)(App::Prop_None),
-        "Balloon text size in units"
-    );
+    ADD_PROPERTY_TYPE(Font, (Preferences::labelFont().c_str()), group, App::Prop_None, "The name of the font to use");
+    ADD_PROPERTY_TYPE(Fontsize, (Preferences::dimFontSizeMM()),
+                                group, (App::PropertyType)(App::Prop_None), "Balloon text size in units");
     double weight = TechDraw::LineGroup::getDefaultWidth("Thin");
     ADD_PROPERTY_TYPE(LineWidth, (weight), group, (App::PropertyType)(App::Prop_None), "Leader line width");
-    ADD_PROPERTY_TYPE(
-        LineVisible,
-        (true),
-        group,
-        (App::PropertyType)(App::Prop_None),
-        "Balloon line visible or hidden"
-    );
+    ADD_PROPERTY_TYPE(LineVisible, (true), group, (App::PropertyType)(App::Prop_None), "Balloon line visible or hidden");
     ADD_PROPERTY_TYPE(Color, (PreferencesGui::dimColor()), group, App::Prop_None, "Color of the balloon");
 
     StackOrder.setValue(ZVALUE::DIMENSION);
@@ -101,21 +85,21 @@ bool ViewProviderBalloon::doubleClicked()
 void ViewProviderBalloon::setupContextMenu(QMenu* menu, QObject* receiver, const char* member)
 {
     auto* func = new Gui::ActionFunction(menu);
-    QAction* act = menu->addAction(
-        QObject::tr("Edit %1").arg(QString::fromUtf8(getObject()->Label.getValue()))
-    );
+    QAction* act = menu->addAction(QObject::tr("Edit %1").arg(QString::fromUtf8(getObject()->Label.getValue())));
     act->setData(QVariant((int)ViewProvider::Default));
-    func->trigger(act, [this]() { this->startDefaultEditMode(); });
+    func->trigger(act, [this]() {
+        this->startDefaultEditMode();
+    });
 
     ViewProviderDrawingView::setupContextMenu(menu, receiver, member);
 }
 
 bool ViewProviderBalloon::setEdit(int ModNum)
 {
-    if (ModNum != ViewProvider::Default) {
+    if (ModNum != ViewProvider::Default ) {
         return ViewProviderDrawingView::setEdit(ModNum);
     }
-    if (Gui::Control().activeDialog()) {
+    if (Gui::Control().activeDialog())  {
         return false;
     }
     // clear the selection (convenience)
@@ -129,9 +113,10 @@ bool ViewProviderBalloon::setEdit(int ModNum)
 
 void ViewProviderBalloon::updateData(const App::Property* prop)
 {
-    // Balloon handles X, Y updates differently that other QGIView
-    // call QGIViewBalloon::updateView
-    if (prop == &(getViewObject()->X) || prop == &(getViewObject()->Y)) {
+    //Balloon handles X, Y updates differently that other QGIView
+    //call QGIViewBalloon::updateView
+    if (prop == &(getViewObject()->X)  ||
+        prop == &(getViewObject()->Y)){
         QGIView* qgiv = getQView();
         if (qgiv) {
             qgiv->updateView(true);
@@ -144,14 +129,17 @@ void ViewProviderBalloon::updateData(const App::Property* prop)
         }
     }
 
-    // Skip QGIView X, Y processing - do not call ViewProviderDrawingView
+    //Skip QGIView X, Y processing - do not call ViewProviderDrawingView
     Gui::ViewProviderDocumentObject::updateData(prop);
 }
 
 void ViewProviderBalloon::onChanged(const App::Property* prop)
 {
-    if ((prop == &Font) || (prop == &Fontsize) || (prop == &Color) || (prop == &LineWidth)
-        || (prop == &LineVisible)) {
+    if ((prop == &Font)  ||
+        (prop == &Fontsize) ||
+        (prop == &Color) ||
+        (prop == &LineWidth) ||
+        (prop == &LineVisible)) {
         QGIView* qgiv = getQView();
         if (qgiv) {
             qgiv->updateView(true);
@@ -166,11 +154,7 @@ TechDraw::DrawViewBalloon* ViewProviderBalloon::getViewObject() const
     return dynamic_cast<TechDraw::DrawViewBalloon*>(pcObject);
 }
 
-void ViewProviderBalloon::handleChangedPropertyType(
-    Base::XMLReader& reader,
-    const char* TypeName,
-    App::Property* prop
-)
+void ViewProviderBalloon::handleChangedPropertyType(Base::XMLReader &reader, const char *TypeName, App::Property *prop)
 // transforms properties that had been changed
 {
     // property LineWidth had the App::PropertyFloat and was changed to App::PropertyLength
@@ -185,7 +169,7 @@ void ViewProviderBalloon::handleChangedPropertyType(
     }
 }
 
-bool ViewProviderBalloon::canDelete(App::DocumentObject* obj) const
+bool ViewProviderBalloon::canDelete(App::DocumentObject *obj) const
 {
     // deletions of a balloon object doesn't destroy anything
     // thus we can pass this action
@@ -193,26 +177,21 @@ bool ViewProviderBalloon::canDelete(App::DocumentObject* obj) const
     return true;
 }
 
-bool ViewProviderBalloon::onDelete(const std::vector<std::string>& parms)
+bool ViewProviderBalloon::onDelete(const std::vector<std::string> & parms)
 {
     Q_UNUSED(parms)
-    //    Base::Console().message("VPB::onDelete() - parms: {}\n", parms.size());
-    if (Gui::Control().activeDialog()) {
+//    Base::Console().message("VPB::onDelete() - parms: {}\n", parms.size());
+    if (Gui::Control().activeDialog())  {
         // TODO: make this selective so only a dialog involving this vp's
         // feature is blocked.  As is, this will prevent deletion during any
         // task dialog.
         QString bodyMessage;
         QTextStream bodyMessageStream(&bodyMessage);
-        bodyMessageStream << qApp->translate(
-            "TaskBalloon",
-            "You cannot delete this balloon now because\nthere is an open task dialog."
-        );
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            qApp->translate("TaskBalloon", "Can Not Delete"),
-            bodyMessage,
-            QMessageBox::Ok
-        );
+        bodyMessageStream << qApp->translate("TaskBalloon",
+            "You cannot delete this balloon now because\nthere is an open task dialog.");
+        QMessageBox::warning(Gui::getMainWindow(),
+            qApp->translate("TaskBalloon", "Can Not Delete"), bodyMessage,
+            QMessageBox::Ok);
         return false;
     }
     return true;
@@ -220,17 +199,21 @@ bool ViewProviderBalloon::onDelete(const std::vector<std::string>& parms)
 
 std::vector<App::DocumentObject*> ViewProviderBalloon::claimChildren() const
 {
-    // What can reasonably have a Balloon as a parent? A leader? a bit unconventional, but not
-    // forbidden. A RichAnno? Maybe? Another Balloon? Maybe?
+    // What can reasonably have a Balloon as a parent? A leader? a bit unconventional, but not forbidden.
+    // A RichAnno? Maybe? Another Balloon? Maybe?
 
     std::vector<App::DocumentObject*> temp;
     const std::vector<App::DocumentObject*>& candidates = getViewObject()->getInList();
     for (auto& obj : candidates) {
-        if (obj->isDerivedFrom<TechDraw::DrawViewBalloon>()
-            || obj->isDerivedFrom<TechDraw::DrawLeaderLine>()
-            || obj->isDerivedFrom<TechDraw::DrawRichAnno>()) {
+        if (obj->isDerivedFrom<TechDraw::DrawViewBalloon>() ||
+            obj->isDerivedFrom<TechDraw::DrawLeaderLine>()  ||
+            obj->isDerivedFrom<TechDraw::DrawRichAnno>() ) {
             temp.push_back(obj);
-        }
-    }
-    return temp;
+       }
+   }
+   return temp;
 }
+
+
+
+

@@ -23,7 +23,7 @@
  ***************************************************************************/
 
 
-#include <BRepBuilderAPI_MakeEdge.hxx>
+# include <BRepBuilderAPI_MakeEdge.hxx>
 
 #include <Base/PyWrapParseTupleAndKeywords.h>
 
@@ -42,16 +42,14 @@ std::string CosmeticEdgePy::representation() const
     std::stringstream ss;
     ss << "<CosmeticEdge object> at " << std::hex << this;
     return ss.str();
-    //    return "<CosmeticEdge object>";
+//    return "<CosmeticEdge object>";
 }
 
-PyObject* CosmeticEdgePy::PyMake(struct _typeobject*, PyObject*, PyObject*)  // Python wrapper
+PyObject *CosmeticEdgePy::PyMake(struct _typeobject *, PyObject *, PyObject *)  // Python wrapper
 {
     // never create such objects with the constructor
-    PyErr_SetString(
-        PyExc_RuntimeError,
-        "You cannot create an instance of the abstract class 'CosmeticEdge'."
-    );
+    PyErr_SetString(PyExc_RuntimeError,
+        "You cannot create an instance of the abstract class 'CosmeticEdge'.");
     return nullptr;
 }
 
@@ -61,11 +59,11 @@ int CosmeticEdgePy::PyInit(PyObject* /*args*/, PyObject* /*kwd*/)
     return 0;
 }
 
-// From Part::GeometryPy.cpp
-//  PyObject* CosmeticEdgePy::clone(PyObject *args)
-//  {
-//      if (!PyArg_ParseTuple(args, ""))
-//          return nullptr;
+//From Part::GeometryPy.cpp
+// PyObject* CosmeticEdgePy::clone(PyObject *args)
+// {
+//     if (!PyArg_ParseTuple(args, ""))
+//         return nullptr;
 
 //     TechDraw::CosmeticEdge* geom = this->getCosmeticEdgePtr();
 //     PyTypeObject* type = this->GetType();
@@ -79,12 +77,11 @@ int CosmeticEdgePy::PyInit(PyObject* /*args*/, PyObject* /*kwd*/)
 //     }
 
 //     TechDraw::CosmeticEdgePy* geompy = static_cast<TechDraw::CosmeticEdgePy*>(cpy);
-//     // the PyMake function must have created the corresponding instance of the 'CosmeticEdge'
-//     subclass
+//     // the PyMake function must have created the corresponding instance of the 'CosmeticEdge' subclass
 //     // so delete it now to avoid a memory leak
 //     if (geompy->_pcTwinPointer) {
-//         TechDraw::CosmeticEdge* clone =
-//         static_cast<TechDraw::CosmeticEdge*>(geompy->_pcTwinPointer); delete clone;
+//         TechDraw::CosmeticEdge* clone = static_cast<TechDraw::CosmeticEdge*>(geompy->_pcTwinPointer);
+//         delete clone;
 //     }
 //     geompy->_pcTwinPointer = geom->clone();
 //     return cpy;
@@ -107,12 +104,11 @@ int CosmeticEdgePy::PyInit(PyObject* /*args*/, PyObject* /*kwd*/)
 //     }
 
 //     TechDraw::CosmeticEdgePy* geompy = static_cast<TechDraw::CosmeticEdgePy*>(cpy);
-//     // the PyMake function must have created the corresponding instance of the 'CosmeticEdge'
-//     subclass
+//     // the PyMake function must have created the corresponding instance of the 'CosmeticEdge' subclass
 //     // so delete it now to avoid a memory leak
 //     if (geompy->_pcTwinPointer) {
-//         TechDraw::CosmeticEdge* copy =
-//         static_cast<TechDraw::CosmeticEdge*>(geompy->_pcTwinPointer); delete copy;
+//         TechDraw::CosmeticEdge* copy = static_cast<TechDraw::CosmeticEdge*>(geompy->_pcTwinPointer);
+//         delete copy;
 //     }
 //     geompy->_pcTwinPointer = ce->copy();
 //     return cpy;
@@ -126,22 +122,10 @@ void CosmeticEdgePy::setFormat(Py::Dict arg)
     double weight = 0.5;
     PyObject* pColor = color.ptr();
     PyObject* visible = Py_True;
-    int lineNumber {1};
-    static const std::array<const char*, 6>
-        kw {"style", "weight", "color", "visible", "lineNumber", nullptr};
-    if (!Base::Wrapped_ParseTupleAndKeywords(
-            dummy.ptr(),
-            arg.ptr(),
-            "|idO!O!i",
-            kw,
-            &style,
-            &weight,
-            &PyTuple_Type,
-            &pColor,
-            &PyBool_Type,
-            &visible,
-            &lineNumber
-        )) {
+    int lineNumber{1};
+    static const std::array<const char *, 6> kw{"style", "weight", "color", "visible", "lineNumber", nullptr};
+    if (!Base::Wrapped_ParseTupleAndKeywords(dummy.ptr(), arg.ptr(), "|idO!O!i", kw,
+                                             &style, &weight, &PyTuple_Type, &pColor, &PyBool_Type, &visible, &lineNumber)) {
         throw Py::ValueError("Expected {'style':int, 'weight':float, 'color':tuple, 'visible':bool, 'lineNumber':int } dict");
     }
 
@@ -155,7 +139,7 @@ void CosmeticEdgePy::setFormat(Py::Dict arg)
 
 Py::Dict CosmeticEdgePy::getFormat() const
 {
-    TechDraw::LineFormat* format = &(this->getCosmeticEdgePtr()->m_format);
+    TechDraw::LineFormat* format= &(this->getCosmeticEdgePtr()->m_format);
     Py::Dict dict;
 
     dict.setItem("style", Py::Long(format->getStyle()));
@@ -173,34 +157,34 @@ Py::String CosmeticEdgePy::getTag() const
     return Py::String(tmp);
 }
 
-// Py::String CosmeticEdgePy::getOwner(void) const
+//Py::String CosmeticEdgePy::getOwner(void) const
 //{
 ////    std::string tmp = boost::uuids::to_string(getCosmeticEdgePtr()->getOwner());
 //    std::string tmp = "not implemented yet";
 //    return Py::String(tmp);
 //}
 
-// TODO: make BaseGeom py-aware or convert TD geometry to ??Part::Geometry2d?? or other
-//       py-aware class.
-// Py::Object CosmeticEdgePy::getGeometry(void) const
+//TODO: make BaseGeom py-aware or convert TD geometry to ??Part::Geometry2d?? or other
+//      py-aware class.
+//Py::Object CosmeticEdgePy::getGeometry(void) const
 //{
 ////    TechDraw::BaseGeomPtr bg = getCosmeticEdgePtr()->m_geometry;
 //    Base::Console().message("Not implemented yet");
 //    return Py::asObject(Py_None);
 //}
 
-// void CosmeticEdgePy::setGeometry(Py::Object arg)
+//void CosmeticEdgePy::setGeometry(Py::Object arg)
 //{
-//     Base::Console().message("Not implemented yet");
-//     PyObject* p = arg.ptr();
-//     if (PyObject_TypeCheck(p, &(TechDraw::BaseGeomPy::Type))) {
-//         //TODO
-//     } else {
-//         std::string error = std::string("type must be 'BaseGeom', not ");
-//         error += p->ob_type->tp_name;
-//         throw Py::TypeError(error);
-//     }
-// }
+//    Base::Console().message("Not implemented yet");
+//    PyObject* p = arg.ptr();
+//    if (PyObject_TypeCheck(p, &(TechDraw::BaseGeomPy::Type))) {
+//        //TODO
+//    } else {
+//        std::string error = std::string("type must be 'BaseGeom', not ");
+//        error += p->ob_type->tp_name;
+//        throw Py::TypeError(error);
+//    }
+//}
 
 Py::Vector CosmeticEdgePy::getStart() const
 {
@@ -218,11 +202,11 @@ void CosmeticEdgePy::setStart(Py::Vector arg)
     gp_Pnt gp1(pNew.x, pNew.y, pNew.z);
     gp_Pnt gp2(pEnd.x, pEnd.y, pEnd.z);
     TopoDS_Edge e = BRepBuilderAPI_MakeEdge(gp1, gp2);
-    //    auto oldGeom = getCosmeticEdgePtr()->m_geometry;
+//    auto oldGeom = getCosmeticEdgePtr()->m_geometry;
     getCosmeticEdgePtr()->m_geometry = TechDraw::BaseGeom::baseFactory(e);
     getCosmeticEdgePtr()->initialize();
     getCosmeticEdgePtr()->permaStart = pNew;
-    //    delete oldGeom;
+//    delete oldGeom;
 }
 
 Py::Vector CosmeticEdgePy::getEnd() const
@@ -241,17 +225,18 @@ void CosmeticEdgePy::setEnd(Py::Vector arg)
     gp_Pnt gp1(pNew.x, pNew.y, pNew.z);
     gp_Pnt gp2(pStart.x, pStart.y, pStart.z);
     TopoDS_Edge e = BRepBuilderAPI_MakeEdge(gp2, gp1);
-    //    auto oldGeom = getCosmeticEdgePtr()->m_geometry;
+//    auto oldGeom = getCosmeticEdgePtr()->m_geometry;
     getCosmeticEdgePtr()->m_geometry = TechDraw::BaseGeom::baseFactory(e);
     getCosmeticEdgePtr()->initialize();
     getCosmeticEdgePtr()->permaEnd = pNew;
-    //    delete oldGeom;
+//    delete oldGeom;
 }
 
 Py::Float CosmeticEdgePy::getRadius() const
 {
     GeomType gt = getCosmeticEdgePtr()->m_geometry->getGeomType();
-    if ((gt != GeomType::CIRCLE) && (gt != GeomType::ARCOFCIRCLE)) {
+    if ( (gt != GeomType::CIRCLE) &&
+         (gt != GeomType::ARCOFCIRCLE) ) {
         throw Py::TypeError("Not a circle. Can not get radius");
     }
     double r = getCosmeticEdgePtr()->permaRadius;
@@ -261,23 +246,25 @@ Py::Float CosmeticEdgePy::getRadius() const
 void CosmeticEdgePy::setRadius(Py::Float arg)
 {
     GeomType gt = getCosmeticEdgePtr()->m_geometry->getGeomType();
-    if ((gt != GeomType::CIRCLE) && (gt != GeomType::ARCOFCIRCLE)) {
+    if ( (gt != GeomType::CIRCLE) &&
+         (gt != GeomType::ARCOFCIRCLE) ) {
         throw Py::TypeError("Not a circle. Can not set radius");
     }
 
     double r = static_cast<double>(arg);
     getCosmeticEdgePtr()->permaRadius = r;
-    //    auto oldGeom = getCosmeticEdgePtr()->m_geometry;
+//    auto oldGeom = getCosmeticEdgePtr()->m_geometry;
     getCosmeticEdgePtr()->m_geometry
         = std::make_shared<TechDraw::Circle>(getCosmeticEdgePtr()->permaStart, r);
     getCosmeticEdgePtr()->initialize();
-    //    delete oldGeom;
+//    delete oldGeom;
 }
 
 Py::Vector CosmeticEdgePy::getCenter() const
 {
     GeomType gt = getCosmeticEdgePtr()->m_geometry->getGeomType();
-    if ((gt != GeomType::CIRCLE) && (gt != GeomType::ARCOFCIRCLE)) {
+    if ( (gt != GeomType::CIRCLE) &&
+         (gt != GeomType::ARCOFCIRCLE) ) {
         throw Py::TypeError("Not a circle. Can not get center");
     }
     Base::Vector3d point = getCosmeticEdgePtr()->permaStart;
@@ -288,15 +275,16 @@ Py::Vector CosmeticEdgePy::getCenter() const
 void CosmeticEdgePy::setCenter(Py::Vector arg)
 {
     GeomType gt = getCosmeticEdgePtr()->m_geometry->getGeomType();
-    //    PyObject* p = arg.ptr();
-    if ((gt != GeomType::CIRCLE) && (gt != GeomType::ARCOFCIRCLE)) {
+//    PyObject* p = arg.ptr();
+    if ( (gt != GeomType::CIRCLE) &&
+         (gt != GeomType::ARCOFCIRCLE) ) {
         throw Py::TypeError("Not a circle. Can not set center");
     }
 
     Base::Vector3d pNew = static_cast<Base::Vector3d>(arg);
     pNew = DrawUtil::invertY(pNew);
     auto oldGeom = getCosmeticEdgePtr()->m_geometry;
-    TechDraw::CirclePtr oldCircle = std::dynamic_pointer_cast<TechDraw::Circle>(oldGeom);
+    TechDraw::CirclePtr oldCircle = std::dynamic_pointer_cast<TechDraw::Circle> (oldGeom);
     if (!oldCircle) {
         throw Py::TypeError("Edge geometry is not a circle");
     }
@@ -307,10 +295,10 @@ void CosmeticEdgePy::setCenter(Py::Vector arg)
     getCosmeticEdgePtr()->m_geometry
         = std::make_shared<TechDraw::Circle>(getCosmeticEdgePtr()->permaStart, oldCircle->radius);
     getCosmeticEdgePtr()->initialize();
-    //    delete oldGeom;
+//    delete oldGeom;
 }
 
-PyObject* CosmeticEdgePy::getCustomAttributes(const char* /*attr*/) const
+PyObject *CosmeticEdgePy::getCustomAttributes(const char* /*attr*/) const
 {
     return nullptr;
 }
@@ -319,3 +307,4 @@ int CosmeticEdgePy::setCustomAttributes(const char* /*attr*/, PyObject* /*obj*/)
 {
     return 0;
 }
+

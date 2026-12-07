@@ -52,23 +52,23 @@ using namespace Gui;
 using namespace TechDraw;
 using namespace TechDrawGui;
 
-// ctor for create
-TaskSectionView::TaskSectionView(TechDraw::DrawViewPart* base)
-    : ui(new Ui_TaskSectionView)
-    , m_base(base)
-    , m_section(nullptr)
-    , m_saveScale(1.0)
-    , m_dirName("")
-    , m_doc(nullptr)
-    , m_createMode(true)
-    , m_saved(false)
-    , m_applyDeferred(0)
-    , m_directionIsSet(false)
-    , m_modelIsDirty(false)
-    , m_scaleEdited(false)
-    , m_directionChanged(false)
+//ctor for create
+TaskSectionView::TaskSectionView(TechDraw::DrawViewPart* base) :
+    ui(new Ui_TaskSectionView),
+    m_base(base),
+    m_section(nullptr),
+    m_saveScale(1.0),
+    m_dirName(""),
+    m_doc(nullptr),
+    m_createMode(true),
+    m_saved(false),
+    m_applyDeferred(0),
+    m_directionIsSet(false),
+    m_modelIsDirty(false),
+    m_scaleEdited(false),
+    m_directionChanged(false)
 {
-    // existence of base is guaranteed by CmdTechDrawSectionView (Command.cpp)
+    //existence of base is guaranteed by CmdTechDrawSectionView (Command.cpp)
 
     m_sectionName = std::string();
     m_doc = m_base->getDocument();
@@ -83,26 +83,26 @@ TaskSectionView::TaskSectionView(TechDraw::DrawViewPart* base)
     ui->setupUi(this);
     setUiPrimary();
 
-    m_applyDeferred = 0;  // setting the direction widgets causes an increment of the deferred
-                          // count, so we reset the counter and the message.
+    m_applyDeferred = 0;//setting the direction widgets causes an increment of the deferred count,
+                        //so we reset the counter and the message.
 }
 
-// ctor for edit
-TaskSectionView::TaskSectionView(TechDraw::DrawViewSection* section)
-    : ui(new Ui_TaskSectionView)
-    , m_base(nullptr)
-    , m_section(section)
-    , m_saveScale(1.0)
-    , m_doc(nullptr)
-    , m_createMode(false)
-    , m_saved(false)
-    , m_applyDeferred(0)
-    , m_directionIsSet(true)
-    , m_modelIsDirty(false)
-    , m_scaleEdited(false)
-    , m_directionChanged(false)
+//ctor for edit
+TaskSectionView::TaskSectionView(TechDraw::DrawViewSection* section) :
+    ui(new Ui_TaskSectionView),
+    m_base(nullptr),
+    m_section(section),
+    m_saveScale(1.0),
+    m_doc(nullptr),
+    m_createMode(false),
+    m_saved(false),
+    m_applyDeferred(0),
+    m_directionIsSet(true),
+    m_modelIsDirty(false),
+    m_scaleEdited(false),
+    m_directionChanged(false)
 {
-    // existence of section is guaranteed by ViewProviderViewSection.setEdit
+    //existence of section is guaranteed by ViewProviderViewSection.setEdit
 
     m_doc = m_section->getDocument();
     m_sectionName = m_section->getNameInDocument();
@@ -125,8 +125,8 @@ TaskSectionView::TaskSectionView(TechDraw::DrawViewSection* section)
     saveSectionState();
     setUiEdit();
 
-    m_applyDeferred = 0;  // setting the direction widgets causes an increment of the deferred
-                          // count, so we reset the counter and the message.
+    m_applyDeferred = 0;//setting the direction widgets causes an increment of the deferred count,
+                        //so we reset the counter and the message.
     ui->lPendingUpdates->setText(QString());
 }
 
@@ -140,7 +140,7 @@ void TaskSectionView::setUiPrimary()
 
     ui->cmbScaleType->setCurrentIndex(m_base->getScaleType());
 
-    // Allow or prevent scale changing initially
+    //Allow or prevent scale changing initially
     if (m_base->getScaleType() == 2) {
         // custom scale type
         ui->sbScale->setEnabled(true);
@@ -155,7 +155,7 @@ void TaskSectionView::setUiPrimary()
     m_compass->setDialAngle(0.0);
     m_viewDirectionWidget->setValueNoNotify(Base::Vector3d(1.0, 0.0, 0.0));
 
-    // don't allow updates until a direction is picked
+    //don't allow updates until a direction is picked
     ui->pbUpdateNow->setEnabled(false);
     ui->cbLiveUpdate->setEnabled(false);
     QString msgLiteral = QObject::tr("No direction set");
@@ -171,7 +171,7 @@ void TaskSectionView::setUiEdit()
 
     ui->sbScale->setValue(m_section->getScale());
     ui->cmbScaleType->setCurrentIndex(m_section->getScaleType());
-    // Allow or prevent scale changing initially
+    //Allow or prevent scale changing initially
     if (m_section->ScaleType.isValue("Custom")) {
         ui->sbScale->setEnabled(true);
     }
@@ -209,42 +209,17 @@ void TaskSectionView::setUiCommon(Base::Vector3d origin)
 
     connect(ui->leSymbol, &QLineEdit::editingFinished, this, &TaskSectionView::onIdentifierChanged);
 
-    // TODO: use event filter instead of keyboard tracking to capture enter/return keys
-    //  the UI file uses keyboardTracking = false so that a recomputation
-    //  will only be triggered when the arrow keys of the spinboxes are used
-    // if this is not done, recomputes are triggered on each key press giving
-    // unaccceptable UX
-    connect(
-        ui->sbScale,
-        qOverload<double>(&QDoubleSpinBox::valueChanged),
-        this,
-        &TaskSectionView::onScaleChanged
-    );
-    connect(
-        ui->sbOrgX,
-        qOverload<double>(&QuantitySpinBox::valueChanged),
-        this,
-        &TaskSectionView::onXChanged
-    );
-    connect(
-        ui->sbOrgY,
-        qOverload<double>(&QuantitySpinBox::valueChanged),
-        this,
-        &TaskSectionView::onYChanged
-    );
-    connect(
-        ui->sbOrgZ,
-        qOverload<double>(&QuantitySpinBox::valueChanged),
-        this,
-        &TaskSectionView::onZChanged
-    );
+    //TODO: use event filter instead of keyboard tracking to capture enter/return keys
+    // the UI file uses keyboardTracking = false so that a recomputation
+    // will only be triggered when the arrow keys of the spinboxes are used
+    //if this is not done, recomputes are triggered on each key press giving
+    //unaccceptable UX
+    connect(ui->sbScale, qOverload<double>(&QDoubleSpinBox::valueChanged), this, &TaskSectionView::onScaleChanged);
+    connect(ui->sbOrgX, qOverload<double>(&QuantitySpinBox::valueChanged), this, &TaskSectionView::onXChanged);
+    connect(ui->sbOrgY, qOverload<double>(&QuantitySpinBox::valueChanged), this, &TaskSectionView::onYChanged);
+    connect(ui->sbOrgZ, qOverload<double>(&QuantitySpinBox::valueChanged), this, &TaskSectionView::onZChanged);
 
-    connect(
-        ui->cmbScaleType,
-        qOverload<int>(&QComboBox::currentIndexChanged),
-        this,
-        &TaskSectionView::scaleTypeChanged
-    );
+    connect(ui->cmbScaleType, qOverload<int>(&QComboBox::currentIndexChanged), this, &TaskSectionView::scaleTypeChanged);
 
     connect(ui->pbUp, &QToolButton::clicked, this, &TaskSectionView::onUpClicked);
     connect(ui->pbDown, &QToolButton::clicked, this, &TaskSectionView::onDownClicked);
@@ -264,15 +239,11 @@ void TaskSectionView::setUiCommon(Base::Vector3d origin)
     m_viewDirectionWidget->setToolTip(QObject::tr("The view direction in BaseView coordinates"));
     auto editLayout = ui->viewDirectionLayout;
     editLayout->addWidget(m_viewDirectionWidget);
-    connect(
-        m_viewDirectionWidget,
-        &VectorEditWidget::valueChanged,
-        this,
-        &TaskSectionView::slotViewDirectionChanged
-    );
+    connect(m_viewDirectionWidget, &VectorEditWidget::valueChanged, this,
+            &TaskSectionView::slotViewDirectionChanged);
 }
 
-// save the start conditions
+//save the start conditions
 void TaskSectionView::saveSectionState()
 {
     if (m_section) {
@@ -288,12 +259,11 @@ void TaskSectionView::saveSectionState()
     }
 }
 
-// restore the start conditions
+//restore the start conditions
 void TaskSectionView::restoreSectionState()
 {
-    if (!m_section) {
+    if (!m_section)
         return;
-    }
 
     m_section->SectionSymbol.setValue(m_saveSymbol);
     m_section->Scale.setValue(m_saveScale);
@@ -304,7 +274,7 @@ void TaskSectionView::restoreSectionState()
     m_section->SectionDirection.setValue(m_saveDirName.c_str());
 }
 
-// the VectorEditWidget reports a change in direction
+//the VectorEditWidget reports a change in direction
 void TaskSectionView::slotViewDirectionChanged(Base::Vector3d newDirection)
 {
     Base::Vector3d projectedViewDirection = m_base->projectPoint(newDirection, false);
@@ -316,7 +286,7 @@ void TaskSectionView::slotViewDirectionChanged(Base::Vector3d newDirection)
     applyAligned();
 }
 
-// the CompassWidget reports that the view direction angle has changed
+//the CompassWidget reports that the view direction angle has changed
 void TaskSectionView::slotChangeAngle(double newAngle)
 {
     double angleRadians = Base::toRadians(newAngle);
@@ -329,7 +299,7 @@ void TaskSectionView::slotChangeAngle(double newAngle)
     applyAligned();
 }
 
-// preset view directions
+//preset view directions
 void TaskSectionView::onUpClicked()
 {
     checkAll(false);
@@ -377,9 +347,10 @@ void TaskSectionView::onScaleChanged()
     m_scaleEdited = true;
     checkAll(false);
     apply();
+
 }
 
-// SectionOrigin changed
+//SectionOrigin changed
 void TaskSectionView::onXChanged()
 {
     checkAll(false);
@@ -451,21 +422,15 @@ void TaskSectionView::enableAll(bool enable)
     }
 }
 
-void TaskSectionView::liveUpdateClicked()
-{
-    apply(true);
-}
+void TaskSectionView::liveUpdateClicked() { apply(true); }
 
-void TaskSectionView::updateNowClicked()
-{
-    apply(true);
-}
+void TaskSectionView::updateNowClicked() { apply(true); }
 
 //******************************************************************************
 bool TaskSectionView::apply(bool forceUpdate)
 {
     if (!ui->cbLiveUpdate->isChecked() && !forceUpdate) {
-        // nothing to do
+        //nothing to do
         m_applyDeferred++;
         ui->lPendingUpdates->setText(tr("%n update(s) pending", "", m_applyDeferred));
         return false;
@@ -475,8 +440,9 @@ bool TaskSectionView::apply(bool forceUpdate)
     m_modelIsDirty = true;
 
     if (m_dirName.empty()) {
-        // this should never happen
-        std::string msg = tr("Nothing to apply. No section direction picked yet").toStdString();
+        //this should never happen
+        std::string msg =
+            tr("Nothing to apply. No section direction picked yet").toStdString();
         Base::Console().error("{}\n", msg);
         return false;
     }
@@ -539,99 +505,53 @@ TechDraw::DrawViewSection* TaskSectionView::createSectionView(void)
 
     std::string baseName = m_base->getNameInDocument();
 
-    int tid = Gui::Command::openActiveDocumentCommand(
-        QT_TRANSLATE_NOOP("Command", "Create Section View")
-    );
+    int tid = Gui::Command::openActiveDocumentCommand(QT_TRANSLATE_NOOP("Command", "Create Section View"));
     if (!m_section) {
         const std::string objectName("SectionView");
         m_sectionName = m_base->getDocument()->getUniqueObjectName(objectName.c_str());
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.addObject('TechDraw::DrawViewSection', '%s')",
-            m_sectionName.c_str()
-        );
+        Command::doCommand(Command::Doc, "App.ActiveDocument.addObject('TechDraw::DrawViewSection', '%s')",
+                           m_sectionName.c_str());
 
-        // section labels (Section A-A) are not unique, and are not the same as the object name
-        // (SectionView) we pluck the generated suffix from the object name and append it to
-        // "Section" to generate unique Labels
+        // section labels (Section A-A) are not unique, and are not the same as the object name (SectionView)
+        // we pluck the generated suffix from the object name and append it to "Section" to generate
+        // unique Labels
         QString qTemp = ui->leSymbol->text();
         std::string temp = Base::Tools::escapeEncodeString(qTemp.toStdString());
         std::string sectionLabel = Base::Tools::escapeEncodeString(makeSectionLabel());
         std::string sectionCaption = Base::Tools::escapeEncodeString("SECTION <REF> - <REF>");
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.SectionSymbol = '%s'",
-            m_sectionName.c_str(),
-            temp.c_str()
-        );
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.SectionSymbol = '%s'",
+                           m_sectionName.c_str(), temp.c_str());
 
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.Label = '%s'",
-            m_sectionName.c_str(),
-            sectionLabel.c_str()
-        );
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.Caption = '%s'",
-            m_sectionName.c_str(),
-            sectionCaption.c_str()
-        );
-        Command::doCommand(
-            Command::Doc,
-            "App.activeDocument().%s.translateLabel('DrawViewSection', 'Section', '%s')",
-            m_sectionName.c_str(),
-            sectionLabel.c_str()
-        );
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.Label = '%s'",
+                           m_sectionName.c_str(),
+                           sectionLabel.c_str());
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.Caption = '%s'",
+                           m_sectionName.c_str(),
+                           sectionCaption.c_str());
+        Command::doCommand(Command::Doc, "App.activeDocument().%s.translateLabel('DrawViewSection', 'Section', '%s')",
+              m_sectionName.c_str(), sectionLabel.c_str());
 
 
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.addView(App.ActiveDocument.%s)",
-            m_savePageName.c_str(),
-            m_sectionName.c_str()
-        );
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.BaseView = App.ActiveDocument.%s",
-            m_sectionName.c_str(),
-            baseName.c_str()
-        );
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.Source = App.ActiveDocument.%s.Source",
-            m_sectionName.c_str(),
-            baseName.c_str()
-        );
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.SectionOrigin = FreeCAD.Vector(%.6f, %.6f, %.6f)",
-            m_sectionName.c_str(),
-            ui->sbOrgX->value().getValue(),
-            ui->sbOrgY->value().getValue(),
-            ui->sbOrgZ->value().getValue()
-        );
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.addView(App.ActiveDocument.%s)",
+                           m_savePageName.c_str(), m_sectionName.c_str());
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.BaseView = App.ActiveDocument.%s",
+                           m_sectionName.c_str(), baseName.c_str());
+        Command::doCommand(Command::Doc,
+                           "App.ActiveDocument.%s.Source = App.ActiveDocument.%s.Source",
+                           m_sectionName.c_str(), baseName.c_str());
+        Command::doCommand(Command::Doc,
+                           "App.ActiveDocument.%s.SectionOrigin = FreeCAD.Vector(%.6f, %.6f, %.6f)",
+                           m_sectionName.c_str(), ui->sbOrgX->value().getValue(),
+                           ui->sbOrgY->value().getValue(), ui->sbOrgZ->value().getValue());
 
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.Scale = %0.7f",
-            m_sectionName.c_str(),
-            ui->sbScale->value()
-        );
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.Scale = %0.7f",
+                           m_sectionName.c_str(), ui->sbScale->value());
 
         int scaleType = ui->cmbScaleType->currentIndex();
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.ScaleType = %d",
-            m_sectionName.c_str(),
-            scaleType
-        );
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.SectionDirection = '%s'",
-            m_sectionName.c_str(),
-            m_dirName.c_str()
-        );
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.ScaleType = %d",
+                           m_sectionName.c_str(), scaleType);
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.SectionDirection = '%s'",
+                           m_sectionName.c_str(), m_dirName.c_str());
 
         App::DocumentObject* newObj = m_base->getDocument()->getObject(m_sectionName.c_str());
         m_section = dynamic_cast<TechDraw::DrawViewSection*>(newObj);
@@ -641,23 +561,19 @@ TechDraw::DrawViewSection* TaskSectionView::createSectionView(void)
         Base::Vector3d localUnit = m_viewDirectionWidget->value();
         localUnit.Normalize();
         if (m_dirName == "Aligned") {
-            // localUnit is a view direction so we need to reverse it to make a
-            // section normal
+            //localUnit is a view direction so we need to reverse it to make a
+            //section normal
             m_section->setCSFromBase(localUnit * -1.0);
         }
         else {
-            // Note: DirectionName is to be deprecated in the future
+            //Note: DirectionName is to be deprecated in the future
             m_section->setCSFromBase(m_dirName.c_str());
         }
-        // auto orientation of view relative to base view
+        //auto orientation of view relative to base view
         double viewDirectionAngle = m_compass->positiveValue();
         double rotation = requiredRotation(viewDirectionAngle);
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.Rotation = %.6f",
-            m_sectionName.c_str(),
-            rotation
-        );
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.Rotation = %.6f",
+                           m_sectionName.c_str(), rotation);
     }
     Gui::Command::commitCommand(tid);
     return m_section;
@@ -673,90 +589,53 @@ void TaskSectionView::updateSectionView()
     const std::string objectName("SectionView");
     std::string baseName = m_base->getNameInDocument();
 
-    int tid = Gui::Command::openActiveDocumentCommand(
-        QT_TRANSLATE_NOOP("Command", "Edit Section View")
-    );
+    int tid = Gui::Command::openActiveDocumentCommand(QT_TRANSLATE_NOOP("Command", "Edit Section View"));
     if (m_section) {
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.SectionDirection = '%s'",
-            m_sectionName.c_str(),
-            m_dirName.c_str()
-        );
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.SectionOrigin = FreeCAD.Vector(%.3f, %.3f, %.3f)",
-            m_sectionName.c_str(),
-            ui->sbOrgX->value().getValue(),
-            ui->sbOrgY->value().getValue(),
-            ui->sbOrgZ->value().getValue()
-        );
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.SectionDirection = '%s'",
+                           m_sectionName.c_str(), m_dirName.c_str());
+        Command::doCommand(Command::Doc,
+                           "App.ActiveDocument.%s.SectionOrigin = FreeCAD.Vector(%.3f, %.3f, %.3f)",
+                           m_sectionName.c_str(), ui->sbOrgX->value().getValue(),
+                           ui->sbOrgY->value().getValue(), ui->sbOrgZ->value().getValue());
 
         QString qTemp = ui->leSymbol->text();
         std::string temp = Base::Tools::escapeEncodeString(qTemp.toStdString());
         std::string sectionLabel = Base::Tools::escapeEncodeString(makeSectionLabel());
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.SectionSymbol = '%s'",
-            m_sectionName.c_str(),
-            temp.c_str()
-        );
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.SectionSymbol = '%s'",
+                           m_sectionName.c_str(), temp.c_str());
 
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.Label = '%s'",
-            m_sectionName.c_str(),
-            sectionLabel.c_str()
-        );
-        Command::doCommand(
-            Command::Doc,
-            "App.activeDocument().%s.translateLabel('DrawViewSection', 'Section', '%s')",
-            m_sectionName.c_str(),
-            sectionLabel.c_str()
-        );
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.Label = '%s'",
+                           m_sectionName.c_str(),
+                           sectionLabel.c_str());
+        Command::doCommand(Command::Doc, "App.activeDocument().%s.translateLabel('DrawViewSection', 'Section', '%s')",
+              m_sectionName.c_str(), sectionLabel.c_str());
 
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.Scale = %0.7f",
-            m_sectionName.c_str(),
-            ui->sbScale->value()
-        );
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.Scale = %0.7f",
+                           m_sectionName.c_str(), ui->sbScale->value());
 
         int scaleType = ui->cmbScaleType->currentIndex();
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.ScaleType = %d",
-            m_sectionName.c_str(),
-            scaleType
-        );
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.SectionDirection = '%s'",
-            m_sectionName.c_str(),
-            m_dirName.c_str()
-        );
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.ScaleType = %d",
+                           m_sectionName.c_str(), scaleType);
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.SectionDirection = '%s'",
+                           m_sectionName.c_str(), m_dirName.c_str());
         Base::Vector3d localUnit = m_viewDirectionWidget->value();
         localUnit.Normalize();
         if (m_dirName == "Aligned") {
-            // localUnit is a view direction so we need to reverse it to make a
-            // section normal
+            //localUnit is a view direction so we need to reverse it to make a
+            //section normal
             m_section->setCSFromBase(localUnit * -1.0);
         }
         else {
-            // Note: DirectionName is to be deprecated in the future
+            //Note: DirectionName is to be deprecated in the future
             m_section->setCSFromBase(m_dirName.c_str());
         }
 
-        // auto orientation of view relative to base view
+        //auto orientation of view relative to base view
         if (directionChanged()) {
             double viewDirectionAngle = m_compass->positiveValue();
             double rotation = requiredRotation(viewDirectionAngle);
-            Command::doCommand(
-                Command::Doc,
-                "App.ActiveDocument.%s.Rotation = %.6f",
-                m_sectionName.c_str(),
-                rotation
-            );
+            Command::doCommand(Command::Doc, "App.ActiveDocument.%s.Rotation = %.6f",
+                               m_sectionName.c_str(), rotation);
             directionChanged(false);
         }
     }
@@ -766,9 +645,9 @@ void TaskSectionView::updateSectionView()
 std::string TaskSectionView::makeSectionLabel()
 {
     const std::string objectName("SectionView");
-    std::string uniqueSuffix {m_sectionName.substr(objectName.length(), std::string::npos)};
+    std::string uniqueSuffix{m_sectionName.substr(objectName.length(), std::string::npos)};
     std::string uniqueLabel = "Section" + uniqueSuffix;
-    return (uniqueLabel);
+    return ( uniqueLabel );
 }
 
 void TaskSectionView::failNoObject(void)
@@ -782,39 +661,35 @@ void TaskSectionView::failNoObject(void)
 
 bool TaskSectionView::isBaseValid()
 {
-    if (!m_base) {
+    if (!m_base)
         return false;
-    }
 
     App::DocumentObject* baseObj = m_doc->getObject(m_saveBaseName.c_str());
-    if (!baseObj) {
+    if (!baseObj)
         return false;
-    }
 
     return true;
 }
 
 bool TaskSectionView::isSectionValid()
 {
-    if (!m_section) {
+    if (!m_section)
         return false;
-    }
 
     App::DocumentObject* sectionObj = m_doc->getObject(m_sectionName.c_str());
-    if (!sectionObj) {
+    if (!sectionObj)
         return false;
-    }
 
     return true;
 }
 
-// get required rotation from input angle in [0, 360]
+//get required rotation from input angle in [0, 360]
 double TaskSectionView::requiredRotation(double inputAngle)
 {
     double rotation = inputAngle - 90.0;
     if (rotation == 180.0) {
-        // if the view direction is 90/270, then the section is drawn properly and no
-        // rotation is needed.  90.0 becomes 0.0, but 270.0 needs special handling.
+        //if the view direction is 90/270, then the section is drawn properly and no
+        //rotation is needed.  90.0 becomes 0.0, but 270.0 needs special handling.
         rotation = 0.0;
     }
     return rotation;
@@ -831,12 +706,12 @@ bool TaskSectionView::accept()
 
 bool TaskSectionView::reject()
 {
-    if (!m_section) {  // no section created, nothing to undo
+    if (!m_section) {//no section created, nothing to undo
         Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");
         return false;
     }
 
-    if (!isSectionValid()) {  // section !exist. nothing to undo
+    if (!isSectionValid()) {//section !exist. nothing to undo
         if (isBaseValid()) {
             m_base->requestPaint();
         }
@@ -846,19 +721,13 @@ bool TaskSectionView::reject()
 
     if (m_createMode) {
         std::string SectionName = m_section->getNameInDocument();
-        Gui::Command::doCommand(
-            Gui::Command::Gui,
-            "App.ActiveDocument.%s.removeView(App.ActiveDocument.%s)",
-            m_savePageName.c_str(),
-            SectionName.c_str()
-        );
-        Gui::Command::doCommand(
-            Gui::Command::Gui,
-            "App.ActiveDocument.removeObject('%s')",
-            SectionName.c_str()
-        );
-    }
-    else {
+        Gui::Command::doCommand(Gui::Command::Gui,
+                                "App.ActiveDocument.%s.removeView(App.ActiveDocument.%s)",
+                                m_savePageName.c_str(), SectionName.c_str());
+        Gui::Command::doCommand(Gui::Command::Gui, "App.ActiveDocument.removeObject('%s')",
+                                SectionName.c_str());
+
+    } else {
         if (m_modelIsDirty) {
             restoreSectionState();
             m_section->recomputeFeature();
@@ -883,41 +752,31 @@ void TaskSectionView::changeEvent(QEvent* event)
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-TaskDlgSectionView::TaskDlgSectionView(TechDraw::DrawViewPart* base)
-    : TaskDialog()
+TaskDlgSectionView::TaskDlgSectionView(TechDraw::DrawViewPart* base) : TaskDialog()
 {
     widget = new TaskSectionView(base);
-    taskbox = new Gui::TaskView::TaskBox(
-        Gui::BitmapFactory().pixmap("actions/TechDraw_SectionView"),
-        widget->windowTitle(),
-        true,
-        nullptr
-    );
+    taskbox =
+        new Gui::TaskView::TaskBox(Gui::BitmapFactory().pixmap("actions/TechDraw_SectionView"),
+                                   widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
 }
 
-TaskDlgSectionView::TaskDlgSectionView(TechDraw::DrawViewSection* section)
-    : TaskDialog()
+TaskDlgSectionView::TaskDlgSectionView(TechDraw::DrawViewSection* section) : TaskDialog()
 {
     widget = new TaskSectionView(section);
-    taskbox = new Gui::TaskView::TaskBox(
-        Gui::BitmapFactory().pixmap("actions/TechDraw_SectionView"),
-        widget->windowTitle(),
-        true,
-        nullptr
-    );
+    taskbox =
+        new Gui::TaskView::TaskBox(Gui::BitmapFactory().pixmap("actions/TechDraw_SectionView"),
+                                   widget->windowTitle(), true, nullptr);
 
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
 }
-TaskDlgSectionView::~TaskDlgSectionView()
-{}
+TaskDlgSectionView::~TaskDlgSectionView() {}
 
 
 //==== calls from the TaskView ===============================================================
-void TaskDlgSectionView::open()
-{}
+void TaskDlgSectionView::open() {}
 
 bool TaskDlgSectionView::accept()
 {

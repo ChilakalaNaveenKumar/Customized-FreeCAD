@@ -23,14 +23,14 @@
  ***************************************************************************/
 
 
-#include <sstream>
-#include <BRep_Builder.hxx>
-#include <Mod/Part/App/FCBRepAlgoAPI_Fuse.h>
-#include <BRepTools.hxx>
-#include <TopoDS.hxx>
-#include <TopoDS_Iterator.hxx>
-#include <TopoDS_Vertex.hxx>
-#include <BRepBuilderAPI_Copy.hxx>
+# include <sstream>
+# include <BRep_Builder.hxx>
+# include <Mod/Part/App/FCBRepAlgoAPI_Fuse.h>
+# include <BRepTools.hxx>
+# include <TopoDS.hxx>
+# include <TopoDS_Iterator.hxx>
+# include <TopoDS_Vertex.hxx>
+# include <BRepBuilderAPI_Copy.hxx>
 #include <BRepCheck_Analyzer.hxx>
 
 
@@ -48,7 +48,7 @@
 #include <Mod/Part/App/FeaturePartCircle.h>
 #include <Mod/Part/App/TopoShapePy.h>
 #include <Mod/Measure/App/ShapeFinder.h>
-// #include <Mod/Sketcher/App/SketchObject.h>
+//#include <Mod/Sketcher/App/SketchObject.h>
 
 #include "ShapeExtractor.h"
 #include "DrawUtil.h"
@@ -67,7 +67,7 @@ std::vector<TopoDS_Shape> ShapeExtractor::getShapes2d(const std::vector<App::Doc
 {
     std::vector<TopoDS_Shape> shapes2d;
 
-    for (auto& l : links) {
+    for (auto& l:links) {
         if (is2dObject(l)) {
             if (l->isDerivedFrom<Part::Feature>()) {
                 TopoDS_Shape temp = getLocatedShape(l);
@@ -87,7 +87,7 @@ TopoDS_Shape ShapeExtractor::getShapes(const std::vector<App::DocumentObject*> l
 {
     std::vector<TopoDS_Shape> sourceShapes;
 
-    for (auto& l : links) {
+    for (auto& l:links) {
         if (is2dObject(l) && !include2d) {
             continue;
         }
@@ -107,7 +107,8 @@ TopoDS_Shape ShapeExtractor::getShapes(const std::vector<App::DocumentObject*> l
                 Py::Callable methode(attr);
                 Py::Object pyResult = methode.apply(args);
 
-                if (pyResult.ptr() && PyObject_TypeCheck(pyResult.ptr(), &(Part::TopoShapePy::Type))) {
+                if (pyResult.ptr()
+                    && PyObject_TypeCheck(pyResult.ptr(), &(Part::TopoShapePy::Type))) {
                     auto* shapepy = static_cast<Part::TopoShapePy*>(pyResult.ptr());
                     const TopoDS_Shape& shape = shapepy->getTopoShapePtr()->getShape();
 
@@ -129,12 +130,9 @@ TopoDS_Shape ShapeExtractor::getShapes(const std::vector<App::DocumentObject*> l
             }
         }
         else {
-            auto shape = Part::Feature::getShape(
-                obj,
-                Part::ShapeOption::ResolveLink | Part::ShapeOption::Transform
-            );
+            auto shape = Part::Feature::getShape(obj, Part::ShapeOption::ResolveLink | Part::ShapeOption::Transform);
             // if source obj has a shape, we use that shape.
-            if (!SU::isShapeReallyNull(shape)) {
+            if(!SU::isShapeReallyNull(shape)) {
                 if (checkShape(obj, shape)) {
                     sourceShapes.push_back(getLocatedShape(obj));
                 }
@@ -149,13 +147,13 @@ TopoDS_Shape ShapeExtractor::getShapes(const std::vector<App::DocumentObject*> l
     BRep_Builder builder;
     TopoDS_Compound comp;
     builder.MakeCompound(comp);
-    for (auto& s : sourceShapes) {
+    for (auto& s:sourceShapes) {
         if (SU::isShapeReallyNull(s)) {
             continue;
         }
 
         if (s.ShapeType() < TopAbs_SOLID) {
-            // clean up TopAbs_COMPOUND & TopAbs_COMPSOLID
+            //clean up TopAbs_COMPOUND & TopAbs_COMPSOLID
             TopoDS_Shape cleanShape = ShapeFinder::stripInfiniteShapes(s);
             if (!cleanShape.IsNull()) {
                 builder.Add(comp, cleanShape);
@@ -163,14 +161,14 @@ TopoDS_Shape ShapeExtractor::getShapes(const std::vector<App::DocumentObject*> l
             continue;
         }
         else if (Part::TopoShape(s).isInfinite()) {
-            continue;  // simple shape is infinite
+            continue;    //simple shape is infinite
         }
 
-        // a simple shape - add to compound
+        //a simple shape - add to compound
         builder.Add(comp, s);
     }
 
-    // it appears that an empty compound is !IsNull(), so we need to check a different way
+    //it appears that an empty compound is !IsNull(), so we need to check a different way
     if (SU::isShapeReallyNull(comp)) {
         return {};
     }
@@ -189,15 +187,13 @@ std::vector<TopoDS_Shape> ShapeExtractor::getXShapes(const App::Link* xLink)
 
     bool needsTransform = false;
     std::vector<App::DocumentObject*> children = xLink->getLinkedChildren();
-    Base::Placement xLinkPlacement;  // default constructor is an identity placement, i.e. no
-                                     // rotation nor translation
+    Base::Placement xLinkPlacement;  // default constructor is an identity placement, i.e. no rotation nor translation
     if (xLink->hasPlacement()) {
         xLinkPlacement = xLink->getLinkPlacementProperty()->getValue();
         needsTransform = true;
     }
-    Base::Matrix4D linkScale;  // default constructor is an identity matrix, possibly scale it with
-                               // link's scale
-    if (xLink->getScaleProperty() || xLink->getScaleVectorProperty()) {
+    Base::Matrix4D linkScale;  // default constructor is an identity matrix, possibly scale it with link's scale
+    if(xLink->getScaleProperty() || xLink->getScaleVectorProperty()) {
         linkScale.scale(xLink->getScaleVector());
         needsTransform = true;
     }
@@ -205,7 +201,7 @@ std::vector<TopoDS_Shape> ShapeExtractor::getXShapes(const App::Link* xLink)
     Base::Matrix4D netTransform;
     if (!children.empty()) {
         // this link points to other links???
-        for (auto& l : children) {
+        for (auto& l:children) {
             bool childNeedsTransform = false;
             Base::Placement childPlm;
             Base::Matrix4D childScale;
@@ -215,16 +211,13 @@ std::vector<TopoDS_Shape> ShapeExtractor::getXShapes(const App::Link* xLink)
                     childPlm = cLinkElem->getLinkPlacementProperty()->getValue();
                     childNeedsTransform = true;
                 }
-                if (cLinkElem->getScaleProperty() || cLinkElem->getScaleVectorProperty()) {
+                if(cLinkElem->getScaleProperty() || cLinkElem->getScaleVectorProperty()) {
                     childScale.scale(cLinkElem->getScaleVector());
                     childNeedsTransform = true;
                 }
             }
             // TODO:  getTopoShape() ?
-            auto shape = Part::Feature::getShape(
-                l,
-                Part::ShapeOption::ResolveLink | Part::ShapeOption::Transform
-            );
+            auto shape = Part::Feature::getShape(l, Part::ShapeOption::ResolveLink | Part::ShapeOption::Transform);
             Part::TopoShape ts(shape);
             if (ts.isInfinite()) {
                 shape = ShapeFinder::stripInfiniteShapes(shape);
@@ -237,27 +230,24 @@ std::vector<TopoDS_Shape> ShapeExtractor::getXShapes(const App::Link* xLink)
             // it may be that incremental mesh would work here too.
             BRepBuilderAPI_Copy copier(shape);
             ts = Part::TopoShape(copier.Shape());
-            if (!ts.isNull()) {
+            if(!ts.isNull()) {
                 if (needsTransform || childNeedsTransform) {
-                    // Multiplication is associative, but the braces show the idea of combining the
-                    // two transforms: ( link placement and scale ) combined to ( child placement
-                    // and scale )
-                    netTransform = (xLinkPlacement.toMatrix() * linkScale)
-                        * (childPlm.toMatrix() * childScale);
+                    // Multiplication is associative, but the braces show the idea of combining the two transforms:
+                    // ( link placement and scale ) combined to ( child placement and scale )
+                    netTransform = (xLinkPlacement.toMatrix() * linkScale) * (childPlm.toMatrix() * childScale);
                     ts.transformGeometry(netTransform);
                     shape = ts.getShape();
                 }
                 xSourceShapes.push_back(shape);
-            }
-            else {
+            } else {
                 Base::Console().message("SE::getXShapes - no shape from getXShape\n");
             }
         }
-    }
-    else {
+    } else {
         // link points to a regular object, not another link? no sublinks?
         TopoDS_Shape xLinkShape = getShapeFromXLink(xLink);
-        if (!xLinkShape.IsNull() && checkShape(xLink, xLinkShape)) {
+        if (!xLinkShape.IsNull() &&
+            checkShape(xLink, xLinkShape)) {
             // copying the shape prevents "non-orthogonal GTrsf" errors in some versions
             // of OCC.  Something to do with triangulation of shape??
             BRepBuilderAPI_Copy copier(xLinkShape);
@@ -274,19 +264,15 @@ TopoDS_Shape ShapeExtractor::getShapeFromXLink(const App::Link* xLink)
     if (xLink->hasPlacement()) {
         xLinkPlacement = xLink->getLinkPlacementProperty()->getValue();
     }
-    Base::Matrix4D linkScale;  // default constructor is an identity matrix, possibly scale it with
-                               // link's scale
-    if (xLink->getScaleProperty() || xLink->getScaleVectorProperty()) {
+    Base::Matrix4D linkScale;  // default constructor is an identity matrix, possibly scale it with link's scale
+    if(xLink->getScaleProperty() || xLink->getScaleVectorProperty()) {
         linkScale.scale(xLink->getScaleVector());
     }
-    int depth = 0;  // 0 is default value, related to recursion of Links???
+    int depth = 0;   //0 is default value, related to recursion of Links???
     App::DocumentObject* linkedObject = xLink->getLink(depth);
     if (linkedObject) {
         // have a linked object, get the shape
-        TopoDS_Shape shape = Part::Feature::getShape(
-            linkedObject,
-            Part::ShapeOption::ResolveLink | Part::ShapeOption::Transform
-        );
+        TopoDS_Shape shape = Part::Feature::getShape(linkedObject, Part::ShapeOption::ResolveLink | Part::ShapeOption::Transform);
         if (shape.IsNull()) {
             // this is where we need to parse the target for objects with a shape??
             return TopoDS_Shape();
@@ -296,17 +282,14 @@ TopoDS_Shape ShapeExtractor::getShapeFromXLink(const App::Link* xLink)
             shape = ShapeFinder::stripInfiniteShapes(shape);
             ts = Part::TopoShape(shape);
         }
-        // ts might be garbage now, better check
+        //ts might be garbage now, better check
         try {
             if (!ts.isNull()) {
                 ts.setPlacement(xLinkPlacement);
             }
         }
         catch (...) {
-            Base::Console().error(
-                "ShapeExtractor failed to retrieve shape from {}\n",
-                xLink->getNameInDocument()
-            );
+            Base::Console().error("ShapeExtractor failed to retrieve shape from {}\n", xLink->getNameInDocument());
             return TopoDS_Shape();
         }
         if (checkShape(linkedObject, ts.getShape())) {
@@ -327,19 +310,17 @@ std::vector<TopoDS_Shape> ShapeExtractor::getShapesFromObject(const App::Documen
         if (checkShape(docObj, getLocatedShape(docObj))) {
             result.push_back(getLocatedShape(docObj));
         }
-    }
-    else if (gex) {  // is a group extension
+    } else if (gex) {           //is a group extension
         std::vector<App::DocumentObject*> objs = gex->Group.getValues();
         std::vector<TopoDS_Shape> shapes;
-        for (auto& d : objs) {
+        for (auto& d: objs) {
             shapes = getShapesFromObject(d);
             if (!shapes.empty()) {
                 result.insert(result.end(), shapes.begin(), shapes.end());
             }
         }
-        // the next 2 bits are mostly for Arch module objects
-    }
-    else if (gProp) {  // has a Group property
+    //the next 2 bits are mostly for Arch module objects
+    } else if (gProp) {       //has a Group property
         App::PropertyLinkList* list = dynamic_cast<App::PropertyLinkList*>(gProp);
         if (list) {
             std::vector<App::DocumentObject*> objsAll = list->getValues();
@@ -349,10 +330,10 @@ std::vector<TopoDS_Shape> ShapeExtractor::getShapesFromObject(const App::Documen
                 result.insert(result.end(), shapesAll.begin(), shapesAll.end());
             }
         }
-    }
-    else if (sProp) {  // has a Shape property
+    } else if (sProp) {       //has a Shape property
         Part::PropertyPartShape* shapeProperty = dynamic_cast<Part::PropertyPartShape*>(sProp);
-        if (shapeProperty && checkShape(docObj, getLocatedShape(docObj))) {
+        if (shapeProperty &&
+            checkShape(docObj, getLocatedShape(docObj))) {
             result.push_back(getLocatedShape(docObj));
         }
     }
@@ -410,9 +391,9 @@ bool ShapeExtractor::isEdgeType(const App::DocumentObject* obj)
 {
     Base::Type t = obj->getTypeId();
     return t.isDerivedFrom(Part::Line::getClassTypeId())
-        || t.isDerivedFrom(Part::Circle::getClassTypeId())
-        || t.isDerivedFrom(Part::Ellipse::getClassTypeId())
-        || t.isDerivedFrom(Part::RegularPolygon::getClassTypeId());
+           || t.isDerivedFrom(Part::Circle::getClassTypeId())
+           || t.isDerivedFrom(Part::Ellipse::getClassTypeId())
+           || t.isDerivedFrom(Part::RegularPolygon::getClassTypeId());
 }
 
 bool ShapeExtractor::isPointType(const App::DocumentObject* obj)
@@ -420,17 +401,17 @@ bool ShapeExtractor::isPointType(const App::DocumentObject* obj)
     if (!obj) {
         return false;
     }
-    return obj->isDerivedFrom<Part::Vertex>() || isDraftPoint(obj) || isDatumPoint(obj);
+    return obj->isDerivedFrom<Part::Vertex>()
+           || isDraftPoint(obj)
+           || isDatumPoint(obj);
 }
 
 bool ShapeExtractor::isDraftPoint(const App::DocumentObject* obj)
 {
-    // if the docObj doesn't have a Proxy property, it definitely isn't a Draft point
-    App::PropertyPythonObject* proxy = dynamic_cast<App::PropertyPythonObject*>(
-        obj->getPropertyByName("Proxy")
-    );
+    //if the docObj doesn't have a Proxy property, it definitely isn't a Draft point
+    App::PropertyPythonObject* proxy = dynamic_cast<App::PropertyPythonObject*>(obj->getPropertyByName("Proxy"));
     if (proxy) {
-        std::string pp = proxy->toString();
+        std::string  pp = proxy->toString();
         if (pp.find("Point") != std::string::npos) {
             return true;
         }
@@ -455,16 +436,16 @@ Base::Vector3d ShapeExtractor::getLocation3dFromFeat(const App::DocumentObject* 
     if (!isPointType(obj)) {
         return Base::Vector3d(0.0, 0.0, 0.0);
     }
-    //    if (isDraftPoint(obj) {
-    //        //Draft Points are not necc. Part::Feature??
-    //        //if Draft option "use part primitives" is not set are Draft points still PartFeature?
+//    if (isDraftPoint(obj) {
+//        //Draft Points are not necc. Part::Feature??
+//        //if Draft option "use part primitives" is not set are Draft points still PartFeature?
 
     const Part::Feature* pf = dynamic_cast<const Part::Feature*>(obj);
     if (pf) {
         Part::TopoShape pts = pf->Shape.getShape();
         pts.setPlacement(pf->globalPlacement());
         TopoDS_Shape ts = pts.getShape();
-        if (ts.ShapeType() == TopAbs_VERTEX) {
+        if (ts.ShapeType() == TopAbs_VERTEX)  {
             TopoDS_Vertex v = TopoDS::Vertex(ts);
             return DrawUtil::vertex2Vector(v);
         }
@@ -476,15 +457,12 @@ Base::Vector3d ShapeExtractor::getLocation3dFromFeat(const App::DocumentObject* 
 //! get the located and oriented version of docObj shape
 TopoDS_Shape ShapeExtractor::getLocatedShape(const App::DocumentObject* docObj)
 {
-    Part::TopoShape shape = Part::Feature::getTopoShape(
-        docObj,
-        Part::ShapeOption::ResolveLink | Part::ShapeOption::Transform
-    );
-    const Part::Feature* pf = dynamic_cast<const Part::Feature*>(docObj);
-    if (pf) {
-        shape.setPlacement(pf->globalPlacement());
-    }
-    return shape.getShape();
+        Part::TopoShape shape = Part::Feature::getTopoShape(docObj, Part::ShapeOption::ResolveLink | Part::ShapeOption::Transform);
+        const Part::Feature* pf = dynamic_cast<const Part::Feature*>(docObj);
+        if (pf) {
+            shape.setPlacement(pf->globalPlacement());
+        }
+        return shape.getShape();
 }
 
 bool ShapeExtractor::isSketchObject(const App::DocumentObject* obj)
@@ -505,16 +483,17 @@ bool ShapeExtractor::checkShape(const App::DocumentObject* shapeObj, TopoDS_Shap
     if (!BRepCheck_Analyzer(shape).IsValid()) {
         if (Preferences::debugBadShape()) {
             std::stringstream ssFileName;
-            ssFileName << "BadShape" << shapeObj->Label.getValue() << ".brep";
+            ssFileName << "BadShape"  << shapeObj->Label.getValue() << ".brep";
             BRepTools::Write(shape, ssFileName.str().c_str());
         }
-        // this is ok for devs, but there must be a better way to inform the user from somewhere
-        // deep in the call stack. notification area from App?
+        // this is ok for devs, but there must be a better way to inform the user from somewhere deep in the
+        // call stack. notification area from App?
         Base::Console().warning(
             "ShapeExtractor found a problem shape in {}.  Results may be incorrect.\n",
-            shapeObj->getNameInDocument()
-        );
+            shapeObj->getNameInDocument());
         return false;
     }
     return true;
 }
+
+

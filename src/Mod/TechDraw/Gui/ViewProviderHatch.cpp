@@ -24,6 +24,7 @@
  ***************************************************************************/
 
 
+
 #include <Precision.hxx>
 
 
@@ -40,14 +41,14 @@
 
 using namespace TechDrawGui;
 
-// scaleRange = {lowerLimit, upperLimit, stepSize}
-// original range is far too broad for drawing.  causes massive loop counts.
-// App::PropertyFloatConstraint::Constraints ViewProviderHatch::scaleRange = {Precision::Confusion(),
-//                                                                   std::numeric_limits<double>::max(),
-//                                                                   pow(10, -
-//                                                                   Base::UnitsApi::getDecimals())};
-App::PropertyFloatConstraint::Constraints ViewProviderHatch::scaleRange
-    = {pow(10, -static_cast<int>(Base::UnitsApi::getDecimals())), 1000.0, 0.1};
+//scaleRange = {lowerLimit, upperLimit, stepSize}
+//original range is far too broad for drawing.  causes massive loop counts.
+//App::PropertyFloatConstraint::Constraints ViewProviderHatch::scaleRange = {Precision::Confusion(),
+//                                                                  std::numeric_limits<double>::max(),
+//                                                                  pow(10, - Base::UnitsApi::getDecimals())};
+App::PropertyFloatConstraint::Constraints ViewProviderHatch::scaleRange = {pow(10, - static_cast<int>(Base::UnitsApi::getDecimals())),
+                                                                  1000.0,
+                                                                  0.1};
 
 
 PROPERTY_SOURCE(TechDrawGui::ViewProviderHatch, Gui::ViewProviderDocumentObject)
@@ -59,14 +60,9 @@ ViewProviderHatch::ViewProviderHatch()
 {
     sPixmap = "TechDraw_TreeHatch";
 
-    static const char* vgroup = "Hatch";
-    ADD_PROPERTY_TYPE(
-        HatchColor,
-        (TechDraw::DrawHatch::prefSvgHatchColor()),
-        vgroup,
-        App::Prop_None,
-        "The color of the hatch pattern"
-    );
+    static const char *vgroup = "Hatch";
+    ADD_PROPERTY_TYPE(HatchColor, (TechDraw::DrawHatch::prefSvgHatchColor()),
+                        vgroup, App::Prop_None, "The color of the hatch pattern");
     ADD_PROPERTY_TYPE(HatchScale, (1.0), vgroup, App::Prop_None, "Hatch pattern size adjustment");
     HatchScale.setConstraints(&scaleRange);
     ADD_PROPERTY_TYPE(HatchRotation, (0.0), vgroup, App::Prop_None, "Hatch pattern rotation");
@@ -74,7 +70,8 @@ ViewProviderHatch::ViewProviderHatch()
 }
 
 ViewProviderHatch::~ViewProviderHatch()
-{}
+{
+}
 
 bool ViewProviderHatch::setEdit(int ModNum)
 {
@@ -82,7 +79,7 @@ bool ViewProviderHatch::setEdit(int ModNum)
         return Gui::ViewProviderDocumentObject::setEdit(ModNum);
     }
     if (Gui::Control().activeDialog()) {
-        return false;  // TaskPanel already open!
+        return false; //TaskPanel already open!
     }
 
     // clear the selection (convenience)
@@ -99,7 +96,10 @@ bool ViewProviderHatch::doubleClicked()
 
 void ViewProviderHatch::onChanged(const App::Property* prop)
 {
-    if (prop == &HatchScale || prop == &HatchColor || prop == &HatchRotation || prop == &HatchOffset) {
+    if (prop == &HatchScale ||
+        prop == &HatchColor ||
+        prop == &HatchRotation ||
+        prop == &HatchOffset)  {
         if (HatchScale.getValue() > 0.0) {
             TechDraw::DrawViewPart* parent = getViewObject()->getSourceView();
             if (parent) {
@@ -127,7 +127,7 @@ TechDraw::DrawHatch* ViewProviderHatch::getViewObject() const
     return dynamic_cast<TechDraw::DrawHatch*>(pcObject);
 }
 
-bool ViewProviderHatch::canDelete(App::DocumentObject* obj) const
+bool ViewProviderHatch::canDelete(App::DocumentObject *obj) const
 {
     // deletion of hatches don't destroy anything
     // thus we can pass this action
@@ -135,15 +135,13 @@ bool ViewProviderHatch::canDelete(App::DocumentObject* obj) const
     return true;
 }
 
-Gui::MDIView* ViewProviderHatch::getMDIView() const
+Gui::MDIView *ViewProviderHatch::getMDIView() const
 {
     auto obj = getViewObject();
-    if (!obj) {
+    if(!obj)
         return nullptr;
-    }
     auto vp = Gui::Application::Instance->getViewProvider(obj->getSourceView());
-    if (!vp) {
+    if(!vp)
         return nullptr;
-    }
     return vp->getMDIView();
 }

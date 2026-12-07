@@ -22,8 +22,8 @@
  *                                                                         *
  ***************************************************************************/
 
-#include <cmath>
-#include <BRepBuilderAPI_MakeEdge.hxx>
+# include <cmath>
+# include <BRepBuilderAPI_MakeEdge.hxx>
 
 
 #include <Base/Console.h>
@@ -45,16 +45,17 @@ using namespace TechDraw;
 using namespace TechDrawGui;
 using DU = DrawUtil;
 
-// ctor for edit
-TaskCosmeticLine::TaskCosmeticLine(TechDraw::DrawViewPart* partFeat, std::string edgeName)
-    : ui(new Ui_TaskCosmeticLine)
-    , m_partFeat(partFeat)
-    , m_edgeName(edgeName)
-    , m_ce(nullptr)
-    , m_saveCE(nullptr)
-    , m_createMode(false)
+//ctor for edit
+TaskCosmeticLine::TaskCosmeticLine(TechDraw::DrawViewPart* partFeat,
+                                   std::string edgeName) :
+    ui(new Ui_TaskCosmeticLine),
+    m_partFeat(partFeat),
+    m_edgeName(edgeName),
+    m_ce(nullptr),
+    m_saveCE(nullptr),
+    m_createMode(false)
 {
-    // existence of partFeat is checked in calling command
+    //existence of partFeat is checked in calling command
 
     ui->setupUi(this);
 
@@ -67,21 +68,19 @@ TaskCosmeticLine::TaskCosmeticLine(TechDraw::DrawViewPart* partFeat, std::string
     setUiEdit();
 }
 
-// ctor for creation
-TaskCosmeticLine::TaskCosmeticLine(
-    TechDraw::DrawViewPart* partFeat,
-    std::vector<Base::Vector3d> points,
-    std::vector<bool> is3d
-)
-    : ui(new Ui_TaskCosmeticLine)
-    , m_partFeat(partFeat)
-    , m_ce(nullptr)
-    , m_saveCE(nullptr)
-    , m_points(points)
-    , m_is3d(is3d)
-    , m_createMode(true)
+//ctor for creation
+TaskCosmeticLine::TaskCosmeticLine(TechDraw::DrawViewPart* partFeat,
+                                   std::vector<Base::Vector3d> points,
+                                   std::vector<bool> is3d) :
+    ui(new Ui_TaskCosmeticLine),
+    m_partFeat(partFeat),
+    m_ce(nullptr),
+    m_saveCE(nullptr),
+    m_points(points),
+    m_is3d(is3d),
+    m_createMode(true)
 {
-    // existence of partFeat is checked in calling command
+    //existence of partFeat is checked in calling command
 
     ui->setupUi(this);
 
@@ -97,12 +96,12 @@ TaskCosmeticLine::~TaskCosmeticLine()
 
 void TaskCosmeticLine::updateTask()
 {
-    //    blockUpdate = true;
+//    blockUpdate = true;
 
-    //    blockUpdate = false;
+//    blockUpdate = false;
 }
 
-void TaskCosmeticLine::changeEvent(QEvent* e)
+void TaskCosmeticLine::changeEvent(QEvent *e)
 {
     if (e->type() == QEvent::LanguageChange) {
         ui->retranslateUi(this);
@@ -120,8 +119,7 @@ void TaskCosmeticLine::setUiPrimary()
     if (m_is3d.front()) {
         // center, project and invert the 3d point
         p1 = m_partFeat->projectPoint(m_points.front() - centroid);
-    }
-    else {
+    } else {
         // if the points are selected from 2d, they are already inverted
         // unscale and unrotate the selected 2d point
         p1 = CosmeticVertex::makeCanonicalPointInverted(m_partFeat, m_points.front());
@@ -129,13 +127,11 @@ void TaskCosmeticLine::setUiPrimary()
 
     if (m_is3d.back()) {
         p2 = m_partFeat->projectPoint(m_points.back() - centroid);
-    }
-    else {
+    } else {
         p2 = CosmeticVertex::makeCanonicalPointInverted(m_partFeat, m_points.back());
     }
 
-    // 3d points are projected above, so they are now 2d point and we need to set the radio buttons
-    // appropriately
+    // 3d points are projected above, so they are now 2d point and we need to set the radio buttons appropriately
     ui->rb2d1->setChecked(true);
     ui->rb3d1->setChecked(false);
 
@@ -177,10 +173,8 @@ void TaskCosmeticLine::setUiEdit()
 //******************************************************************************
 void TaskCosmeticLine::createCosmeticLine()
 {
-    //    Base::Console().message("TCL::createCosmeticLine()\n");
-    int tid = Gui::Command::openActiveDocumentCommand(
-        QT_TRANSLATE_NOOP("Command", "Create Cosmetic Line")
-    );
+//    Base::Console().message("TCL::createCosmeticLine()\n");
+    int tid = Gui::Command::openActiveDocumentCommand(QT_TRANSLATE_NOOP("Command", "Create Cosmetic Line"));
 
     // ui 2d points are interpreted as unscaled, unrotated, uninverted
     double x = ui->qsbx1->value().getValue();
@@ -190,8 +184,7 @@ void TaskCosmeticLine::createCosmeticLine()
     if (ui->rb3d1->isChecked()) {
         Base::Vector3d centroid = m_partFeat->getCurrentCentroid();
         p0 = m_partFeat->projectPoint(p0 - centroid);
-    }
-    else {
+    } else {
         p0 = DU::invertY(p0);
     }
 
@@ -202,8 +195,7 @@ void TaskCosmeticLine::createCosmeticLine()
     if (ui->rb3d2->isChecked()) {
         Base::Vector3d centroid = m_partFeat->getCurrentCentroid();
         p1 = m_partFeat->projectPoint(p1 - centroid);
-    }
-    else {
+    } else {
         p1 = DU::invertY(p1);
     }
     m_tag = m_partFeat->addCosmeticEdge(p0, p1);
@@ -215,7 +207,7 @@ void TaskCosmeticLine::createCosmeticLine()
 
 void TaskCosmeticLine::updateCosmeticLine()
 {
-    //    Base::Console().message("TCL::updateCosmeticLine()\n");
+//    Base::Console().message("TCL::updateCosmeticLine()\n");
     double x = ui->qsbx1->value().getValue();
     double y = ui->qsby1->value().getValue();
     double z = ui->qsbz1->value().getValue();
@@ -223,8 +215,7 @@ void TaskCosmeticLine::updateCosmeticLine()
     if (ui->rb3d1->isChecked()) {
         Base::Vector3d centroid = m_partFeat->getCurrentCentroid();
         p0 = m_partFeat->projectPoint(p0 - centroid);
-    }
-    else {
+    } else {
         p0 = DU::invertY(p0);
     }
 
@@ -235,11 +226,10 @@ void TaskCosmeticLine::updateCosmeticLine()
     if (ui->rb3d2->isChecked()) {
         Base::Vector3d centroid = m_partFeat->getCurrentCentroid();
         p1 = m_partFeat->projectPoint(p1 - centroid);
-    }
-    else {
+    } else {
         p1 = DU::invertY(p1);
     }
-    // replace the geometry
+    //replace the geometry
     m_ce->permaStart = p0;
     m_ce->permaEnd = p1;
 
@@ -263,12 +253,9 @@ bool TaskCosmeticLine::accept()
         m_partFeat->add1CEToGE(m_tag);
         m_partFeat->refreshCEGeoms();
         m_partFeat->requestPaint();
-    }
-    else {
-        // update mode
-        int tid = Gui::Command::openActiveDocumentCommand(
-            QT_TRANSLATE_NOOP("Command", "Update Cosmetic Line")
-        );
+    } else {
+        //update mode
+        int tid = Gui::Command::openActiveDocumentCommand(QT_TRANSLATE_NOOP("Command", "Update Cosmetic Line"));
         updateCosmeticLine();
         m_partFeat->refreshCEGeoms();
         m_partFeat->requestPaint();
@@ -283,57 +270,51 @@ bool TaskCosmeticLine::accept()
 
 bool TaskCosmeticLine::reject()
 {
-    // there's nothing to do.
+    //there's nothing to do.
     Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");
     return false;
 }
 ////////////////////////////////////////////////////////////////////////////////
-TaskDlgCosmeticLine::TaskDlgCosmeticLine(
-    TechDraw::DrawViewPart* partFeat,
-    std::vector<Base::Vector3d> points,
-    std::vector<bool> is3d
-)
+TaskDlgCosmeticLine::TaskDlgCosmeticLine(TechDraw::DrawViewPart* partFeat,
+                                     std::vector<Base::Vector3d> points,
+                                     std::vector<bool> is3d)
     : TaskDialog()
 {
-    widget = new TaskCosmeticLine(partFeat, points, is3d);
-    taskbox = new Gui::TaskView::TaskBox(
-        Gui::BitmapFactory().pixmap("actions/TechDraw_Line2Points"),
-        widget->windowTitle(),
-        true,
-        nullptr
-    );
+    widget  = new TaskCosmeticLine(partFeat, points, is3d);
+    taskbox = new Gui::TaskView::TaskBox(Gui::BitmapFactory().pixmap("actions/TechDraw_Line2Points"),
+                                             widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
 }
 
-TaskDlgCosmeticLine::TaskDlgCosmeticLine(TechDraw::DrawViewPart* partFeat, std::string edgeName)
+TaskDlgCosmeticLine::TaskDlgCosmeticLine(TechDraw::DrawViewPart* partFeat,
+                                     std::string edgeName)
     : TaskDialog()
 {
-    widget = new TaskCosmeticLine(partFeat, edgeName);
-    taskbox = new Gui::TaskView::TaskBox(
-        Gui::BitmapFactory().pixmap("actions/TechDraw_Line2Points"),
-        widget->windowTitle(),
-        true,
-        nullptr
-    );
+    widget  = new TaskCosmeticLine(partFeat, edgeName);
+    taskbox = new Gui::TaskView::TaskBox(Gui::BitmapFactory().pixmap("actions/TechDraw_Line2Points"),
+                                             widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
 }
 
 TaskDlgCosmeticLine::~TaskDlgCosmeticLine()
-{}
+{
+}
 
 void TaskDlgCosmeticLine::update()
 {
-    //    widget->updateTask();
+//    widget->updateTask();
 }
 
 //==== calls from the TaskView ===============================================================
 void TaskDlgCosmeticLine::open()
-{}
+{
+}
 
 void TaskDlgCosmeticLine::clicked(int)
-{}
+{
+}
 
 bool TaskDlgCosmeticLine::accept()
 {

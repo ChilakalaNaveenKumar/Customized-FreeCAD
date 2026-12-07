@@ -54,13 +54,15 @@ public:
     static bool isDatumPoint(const App::DocumentObject* obj);
     static bool isSketchObject(const App::DocumentObject* obj);
 
-    static Base::Vector3d getLocation3dFromFeat(const App::DocumentObject* obj);
+    static Base::Vector3d getLocation3dFromFeat(const App::DocumentObject *obj);
     static TopoDS_Shape getLocatedShape(const App::DocumentObject* docObj);
 
     static bool checkShape(const App::DocumentObject* shapeObj, TopoDS_Shape shape);
 
 protected:
+
 private:
+
 };
 
-}  // namespace TechDraw
+} //namespace TechDraw

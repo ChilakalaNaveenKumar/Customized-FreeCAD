@@ -108,8 +108,7 @@ using DU = DrawUtil;
 
 DEF_STD_CMD_A(CmdTechDrawPageDefault)
 
-CmdTechDrawPageDefault::CmdTechDrawPageDefault()
-    : Command("TechDraw_PageDefault")
+CmdTechDrawPageDefault::CmdTechDrawPageDefault() : Command("TechDraw_PageDefault")
 {
     sAppModule = "TechDraw";
     sGroup = QT_TR_NOOP("TechDraw");
@@ -149,26 +148,19 @@ void CmdTechDrawPageDefault::activated(int iMsg)
         updateActive();
         commitCommand();
 
-        TechDrawGui::ViewProviderPage* dvp = dynamic_cast<TechDrawGui::ViewProviderPage*>(
-            Gui::Application::Instance->getViewProvider(page)
-        );
+        TechDrawGui::ViewProviderPage *dvp = dynamic_cast<TechDrawGui::ViewProviderPage *>
+                                                 (Gui::Application::Instance->getViewProvider(page));
         if (dvp) {
             dvp->show();
         }
     }
     else {
-        QMessageBox::critical(
-            Gui::getMainWindow(),
-            QLatin1String("No template"),
-            QLatin1String("No default template found")
-        );
+        QMessageBox::critical(Gui::getMainWindow(), QLatin1String("No template"),
+                              QLatin1String("No default template found"));
     }
 }
 
-bool CmdTechDrawPageDefault::isActive()
-{
-    return hasActiveDocument();
-}
+bool CmdTechDrawPageDefault::isActive() { return hasActiveDocument(); }
 
 //===========================================================================
 // TechDraw_PageTemplate
@@ -176,8 +168,7 @@ bool CmdTechDrawPageDefault::isActive()
 
 DEF_STD_CMD_A(CmdTechDrawPageTemplate)
 
-CmdTechDrawPageTemplate::CmdTechDrawPageTemplate()
-    : Command("TechDraw_PageTemplate")
+CmdTechDrawPageTemplate::CmdTechDrawPageTemplate() : Command("TechDraw_PageTemplate")
 {
     sAppModule = "TechDraw";
     sGroup = QT_TR_NOOP("TechDraw");
@@ -194,12 +185,9 @@ void CmdTechDrawPageTemplate::activated(int iMsg)
     QString work_dir = Gui::FileDialog::getWorkingDirectory();
     QString templateDir = Preferences::defaultTemplateDir();
     QString templateFileName = Gui::FileDialog::getOpenFileName(
-        Gui::getMainWindow(),
-        QObject::tr("Select a template file"),
-        templateDir,
-        Gui::FileDialog::FilterList {{QObject::tr("Template"), {"*.svg"}}}
-    );
-    Gui::FileDialog::setWorkingDirectory(work_dir);  // Don't overwrite WD with templateDir
+        Gui::getMainWindow(), QObject::tr("Select a template file"), templateDir,
+        Gui::FileDialog::FilterList{{QObject::tr("Template"), {"*.svg"}}});
+    Gui::FileDialog::setWorkingDirectory(work_dir);// Don't overwrite WD with templateDir
 
     if (templateFileName.isEmpty()) {
         return;
@@ -229,26 +217,19 @@ void CmdTechDrawPageTemplate::activated(int iMsg)
         updateActive();
         commitCommand();
 
-        TechDrawGui::ViewProviderPage* dvp = dynamic_cast<TechDrawGui::ViewProviderPage*>(
-            Gui::Application::Instance->getViewProvider(page)
-        );
+        TechDrawGui::ViewProviderPage *dvp = dynamic_cast<TechDrawGui::ViewProviderPage *>
+                                                 (Gui::Application::Instance->getViewProvider(page));
         if (dvp) {
             dvp->show();
         }
     }
     else {
-        QMessageBox::critical(
-            Gui::getMainWindow(),
-            QLatin1String("No template"),
-            QLatin1String("Template file is invalid")
-        );
+        QMessageBox::critical(Gui::getMainWindow(), QLatin1String("No template"),
+                              QLatin1String("Template file is invalid"));
     }
 }
 
-bool CmdTechDrawPageTemplate::isActive()
-{
-    return hasActiveDocument();
-}
+bool CmdTechDrawPageTemplate::isActive() { return hasActiveDocument(); }
 
 //===========================================================================
 // TechDraw_RedrawPage
@@ -256,8 +237,7 @@ bool CmdTechDrawPageTemplate::isActive()
 
 DEF_STD_CMD_A(CmdTechDrawRedrawPage)
 
-CmdTechDrawRedrawPage::CmdTechDrawRedrawPage()
-    : Command("TechDraw_RedrawPage")
+CmdTechDrawRedrawPage::CmdTechDrawRedrawPage() : Command("TechDraw_RedrawPage")
 {
     sAppModule = "TechDraw";
     sGroup = QT_TR_NOOP("TechDraw");
@@ -293,8 +273,7 @@ bool CmdTechDrawRedrawPage::isActive()
 
 DEF_STD_CMD_A(CmdTechDrawPrintAll)
 
-CmdTechDrawPrintAll::CmdTechDrawPrintAll()
-    : Command("TechDraw_PrintAll")
+CmdTechDrawPrintAll::CmdTechDrawPrintAll() : Command("TechDraw_PrintAll")
 {
     sAppModule = "TechDraw";
     sGroup = QT_TR_NOOP("TechDraw");
@@ -311,10 +290,7 @@ void CmdTechDrawPrintAll::activated(int iMsg)
     MDIViewPage::printAllPages();
 }
 
-bool CmdTechDrawPrintAll::isActive()
-{
-    return DrawGuiUtil::needPage(this);
-}
+bool CmdTechDrawPrintAll::isActive() { return DrawGuiUtil::needPage(this); }
 
 //===========================================================================
 // TechDraw_View
@@ -322,8 +298,7 @@ bool CmdTechDrawPrintAll::isActive()
 
 DEF_STD_CMD_A(CmdTechDrawView)
 
-CmdTechDrawView::CmdTechDrawView()
-    : Command("TechDraw_View")
+CmdTechDrawView::CmdTechDrawView() : Command("TechDraw_View")
 {
     sAppModule = "TechDraw";
     sGroup = QT_TR_NOOP("TechDraw");
@@ -331,8 +306,7 @@ CmdTechDrawView::CmdTechDrawView()
     sToolTipText = QT_TR_NOOP(
         "Inserts a new view into the current page based on the selected object in the tree view "
         "or 3D view.\n"
-        "If no object is selected, a file browser opens to select an SVG or image file."
-    );
+        "If no object is selected, a file browser opens to select an SVG or image file.");
     sWhatsThis = "TechDraw_View";
     sStatusTip = sToolTipText;
     sPixmap = "actions/TechDraw_View";
@@ -349,14 +323,15 @@ void CmdTechDrawView::activated(int iMsg)
     std::string PageName = page->getNameInDocument();
 
     // switch to the page if it's not current active window
-    auto* vpp = freecad_cast<ViewProviderPage*>(Gui::Application::Instance->getViewProvider(page));
+    auto* vpp = freecad_cast<ViewProviderPage*>
+        (Gui::Application::Instance->getViewProvider(page));
     if (vpp) {
         vpp->show();
     }
 
 
-    // set projection direction from selected Face
-    // use first object with a face selected
+    //set projection direction from selected Face
+    //use first object with a face selected
     std::vector<App::DocumentObject*> shapes, xShapes;
     App::DocumentObject* partObj = nullptr;
     std::string faceName;
@@ -373,37 +348,16 @@ void CmdTechDrawView::activated(int iMsg)
 
             openCommand(QT_TRANSLATE_NOOP("Command", "Create spreadsheet view"));
             std::string FeatName = getUniqueObjectName("Sheet");
-            doCommand(
-                Doc,
-                "App.activeDocument().addObject('TechDraw::DrawViewSpreadsheet', '%s')",
-                FeatName.c_str()
-            );
-            doCommand(
-                Doc,
-                "App.activeDocument().%s.translateLabel('DrawViewSpreadsheet', 'Sheet', '%s')",
-                FeatName.c_str(),
-                FeatName.c_str()
-            );
-            doCommand(
-                Doc,
-                "App.activeDocument().%s.Source = App.activeDocument().%s",
-                FeatName.c_str(),
-                SpreadName.c_str()
-            );
-            doCommand(
-                Doc,
-                "App.activeDocument().%s.addView(App.activeDocument().%s)",
-                PageName.c_str(),
-                FeatName.c_str()
-            );
-            doCommand(
-                Doc,
-                "if App.activeDocument().%s.Scale: App.activeDocument().%s.Scale = "
-                "App.activeDocument().%s.Scale",
-                PageName.c_str(),
-                FeatName.c_str(),
-                PageName.c_str()
-            );
+            doCommand(Doc, "App.activeDocument().addObject('TechDraw::DrawViewSpreadsheet', '%s')",
+                FeatName.c_str());
+            doCommand(Doc, "App.activeDocument().%s.translateLabel('DrawViewSpreadsheet', 'Sheet', '%s')",
+                FeatName.c_str(), FeatName.c_str());
+            doCommand(Doc, "App.activeDocument().%s.Source = App.activeDocument().%s", FeatName.c_str(),
+                SpreadName.c_str());
+            doCommand(Doc, "App.activeDocument().%s.addView(App.activeDocument().%s)", PageName.c_str(),
+                FeatName.c_str());
+            doCommand(Doc, "if App.activeDocument().%s.Scale: App.activeDocument().%s.Scale = App.activeDocument().%s.Scale",
+                PageName.c_str(), FeatName.c_str(), PageName.c_str());
             updateActive();
             commitCommand();
             viewCreated = true;
@@ -413,62 +367,41 @@ void CmdTechDrawView::activated(int iMsg)
             std::string FeatName = getUniqueObjectName("BIM view");
             std::string SourceName = obj->getNameInDocument();
             openCommand(QT_TRANSLATE_NOOP("Command", "Create BIM view"));
-            doCommand(
-                Doc,
-                "App.activeDocument().addObject('TechDraw::DrawViewArch', '%s')",
-                FeatName.c_str()
-            );
-            doCommand(
-                Doc,
-                "App.activeDocument().%s.translateLabel('DrawViewArch', 'BIM view', '%s')",
-                FeatName.c_str(),
-                FeatName.c_str()
-            );
-            doCommand(
-                Doc,
-                "App.activeDocument().%s.Source = App.activeDocument().%s",
-                FeatName.c_str(),
-                SourceName.c_str()
-            );
-            doCommand(
-                Doc,
-                "App.activeDocument().%s.addView(App.activeDocument().%s)",
-                PageName.c_str(),
-                FeatName.c_str()
-            );
-            doCommand(
-                Doc,
-                "if App.activeDocument().%s.Scale: App.activeDocument().%s.Scale = "
-                "App.activeDocument().%s.Scale",
-                PageName.c_str(),
-                FeatName.c_str(),
-                PageName.c_str()
-            );
+            doCommand(Doc, "App.activeDocument().addObject('TechDraw::DrawViewArch', '%s')",
+                FeatName.c_str());
+            doCommand(Doc, "App.activeDocument().%s.translateLabel('DrawViewArch', 'BIM view', '%s')",
+                FeatName.c_str(), FeatName.c_str());
+            doCommand(Doc, "App.activeDocument().%s.Source = App.activeDocument().%s", FeatName.c_str(),
+                SourceName.c_str());
+            doCommand(Doc, "App.activeDocument().%s.addView(App.activeDocument().%s)", PageName.c_str(),
+                FeatName.c_str());
+            doCommand(Doc, "if App.activeDocument().%s.Scale: App.activeDocument().%s.Scale = App.activeDocument().%s.Scale",
+                PageName.c_str(), FeatName.c_str(), PageName.c_str());
             updateActive();
             commitCommand();
             viewCreated = true;
             continue;
         }
 
-        if (obj->isDerivedFrom<App::LinkElement>() || obj->isDerivedFrom<App::LinkGroup>()
+        if (obj->isDerivedFrom<App::LinkElement>()
+            || obj->isDerivedFrom<App::LinkGroup>()
             || obj->isDerivedFrom<App::Link>()) {
             is_linked = true;
         }
-        // If parent of the obj is a link to another document, we possibly need to treat non-link
-        // obj as linked, too 1st, is obj in another document?
+        // If parent of the obj is a link to another document, we possibly need to treat non-link obj as linked, too
+        // 1st, is obj in another document?
         if (obj->getDocument() != this->getDocument()) {
             std::set<App::DocumentObject*> parents = obj->getInListEx(true);
             for (auto& parent : parents) {
-                // Only consider parents in the current document, i.e. possible links in this View's
-                // document
+                // Only consider parents in the current document, i.e. possible links in this View's document
                 if (parent->getDocument() != this->getDocument()) {
                     continue;
                 }
                 // 2nd, do we really have a link to obj?
                 if (parent->isDerivedFrom<App::LinkElement>()
-                    || parent->isDerivedFrom<App::LinkGroup>() || parent->isDerivedFrom<App::Link>()) {
-                    // We have a link chain from this document to obj, and obj is in another
-                    // document -> it is an XLink target
+                    || parent->isDerivedFrom<App::LinkGroup>()
+                    || parent->isDerivedFrom<App::Link>()) {
+                    // We have a link chain from this document to obj, and obj is in another document -> it is an XLink target
                     is_linked = true;
                 }
             }
@@ -477,13 +410,13 @@ void CmdTechDrawView::activated(int iMsg)
             xShapes.push_back(obj);
             continue;
         }
-        // not a Link and not null.  assume to be drawable.  Undrawables will be
-        //  skipped later.
+        //not a Link and not null.  assume to be drawable.  Undrawables will be
+        // skipped later.
         shapes.push_back(obj);
         if (partObj) {
             continue;
         }
-        // don't know if this works for an XLink
+        //don't know if this works for an XLink
         for (auto& sub : sel.getSubNames()) {
             if (TechDraw::DrawUtil::getGeomTypeFromName(sub) == "Face") {
                 faceName = sub;
@@ -494,19 +427,15 @@ void CmdTechDrawView::activated(int iMsg)
         }
     }
 
-    ParameterGrp::handle hGrp = App::GetApplication().GetParameterGroupByPath(
-        "User parameter:BaseApp/Preferences/Mod/TechDraw"
-    );
+    ParameterGrp::handle hGrp = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/Mod/TechDraw");
     if (shapes.empty() && xShapes.empty()) {
         if (!viewCreated) {
             // If nothing was selected, then we offer to insert SVG or Images files.
             bool dontShowAgain = hGrp->GetBool("DontShowInsertFileMessage", false);
             if (!dontShowAgain) {
-                auto msgText = QObject::tr(
-                    "To insert a view from existing objects, "
-                    "select them before invoking this tool. Without a selection, a "
-                    "file browser will open to insert an SVG or image file."
-                );
+                auto msgText = QObject::tr("To insert a view from existing objects, "
+                        "select them before invoking this tool. Without a selection, a "
+                        "file browser will open to insert an SVG or image file.");
                 QMessageBox msgBox(Gui::getMainWindow());
                 msgBox.setText(msgText);
                 auto dontShowMsg = QObject::tr("Do not show this message again");
@@ -523,16 +452,13 @@ void CmdTechDrawView::activated(int iMsg)
             }
 
             const Gui::FileDialog::FilterList filterList {
-                {QObject::tr("SVG or Image files"),
-                 {"*.svg", "*.svgz", "*.jpg", "*.jpeg", "*.png", "*.bmp"}},
+                {QObject::tr("SVG or Image files"), {"*.svg", "*.svgz", "*.jpg", "*.jpeg", "*.png", "*.bmp"}},
                 Gui::FileDialog::Filter::AllFiles(),
             };
-            QString filename = Gui::FileDialog::getOpenFileName(
-                Gui::getMainWindow(),
+            QString filename = Gui::FileDialog::getOpenFileName(Gui::getMainWindow(),
                 QObject::tr("Select a SVG or Image file to open"),
                 Preferences::defaultSymbolDir(),
-                filterList
-            );
+                filterList);
 
             if (!filename.isEmpty()) {
                 if (filename.endsWith(QStringLiteral(".svg"), Qt::CaseInsensitive)
@@ -545,24 +471,19 @@ void CmdTechDrawView::activated(int iMsg)
                     doCommand(Doc, "f = open(\"%s\", 'r', encoding=\"utf-8\")", filespec.c_str());
                     doCommand(Doc, "svg = f.read()");
                     doCommand(Doc, "f.close()");
-                    doCommand(
-                        Doc,
-                        "App.activeDocument().addObject('TechDraw::DrawViewSymbol', '%s')",
-                        FeatName.c_str()
-                    );
+                    doCommand(Doc,
+                              "App.activeDocument().addObject('TechDraw::DrawViewSymbol', '%s')",
+                              FeatName.c_str());
                     doCommand(
                         Doc,
                         "App.activeDocument().%s.translateLabel('DrawViewSymbol', 'Symbol', '%s')",
                         FeatName.c_str(),
-                        FeatName.c_str()
-                    );
+                        FeatName.c_str());
                     doCommand(Doc, "App.activeDocument().%s.Symbol = svg", FeatName.c_str());
-                    doCommand(
-                        Doc,
-                        "App.activeDocument().%s.addView(App.activeDocument().%s)",
-                        PageName.c_str(),
-                        FeatName.c_str()
-                    );
+                    doCommand(Doc,
+                              "App.activeDocument().%s.addView(App.activeDocument().%s)",
+                              PageName.c_str(),
+                              FeatName.c_str());
                 }
                 else {
                     std::string FeatName = getUniqueObjectName("Image");
@@ -570,29 +491,11 @@ void CmdTechDrawView::activated(int iMsg)
                         DU::cleanFilespecBackslash(filename.toStdString())
                     );
                     openCommand(QT_TRANSLATE_NOOP("Command", "Create image"));
-                    doCommand(
-                        Doc,
-                        "App.activeDocument().addObject('TechDraw::DrawViewImage', '%s')",
-                        FeatName.c_str()
-                    );
-                    doCommand(
-                        Doc,
-                        "App.activeDocument().%s.translateLabel('DrawViewImage', 'Image', '%s')",
-                        FeatName.c_str(),
-                        FeatName.c_str()
-                    );
-                    doCommand(
-                        Doc,
-                        "App.activeDocument().%s.ImageFile = '%s'",
-                        FeatName.c_str(),
-                        filespec.c_str()
-                    );
-                    doCommand(
-                        Doc,
-                        "App.activeDocument().%s.addView(App.activeDocument().%s)",
-                        PageName.c_str(),
-                        FeatName.c_str()
-                    );
+                    doCommand(Doc, "App.activeDocument().addObject('TechDraw::DrawViewImage', '%s')", FeatName.c_str());
+                    doCommand(Doc, "App.activeDocument().%s.translateLabel('DrawViewImage', 'Image', '%s')",
+                        FeatName.c_str(), FeatName.c_str());
+                    doCommand(Doc, "App.activeDocument().%s.ImageFile = '%s'", FeatName.c_str(), filespec.c_str());
+                    doCommand(Doc, "App.activeDocument().%s.addView(App.activeDocument().%s)", PageName.c_str(), FeatName.c_str());
                     updateActive();
                     commitCommand();
                 }
@@ -607,23 +510,12 @@ void CmdTechDrawView::activated(int iMsg)
     Gui::WaitCursor wc;
     openCommand(QT_TRANSLATE_NOOP("Command", "Create view"));
     std::string FeatName = getUniqueObjectName("View");
-    doCommand(
-        Doc,
-        "App.activeDocument().addObject('TechDraw::DrawProjGroupItem', '%s')",
-        FeatName.c_str()
-    );
-    doCommand(
-        Doc,
-        "App.activeDocument().%s.translateLabel('DrawProjGroupItem', 'View', '%s')",
-        FeatName.c_str(),
-        FeatName.c_str()
-    );
-    doCommand(
-        Doc,
-        "App.activeDocument().%s.addView(App.activeDocument().%s)",
-        PageName.c_str(),
-        FeatName.c_str()
-    );
+    doCommand(Doc, "App.activeDocument().addObject('TechDraw::DrawProjGroupItem', '%s')",
+        FeatName.c_str());
+    doCommand(Doc, "App.activeDocument().%s.translateLabel('DrawProjGroupItem', 'View', '%s')",
+        FeatName.c_str(), FeatName.c_str());
+    doCommand(Doc, "App.activeDocument().%s.addView(App.activeDocument().%s)", PageName.c_str(),
+        FeatName.c_str());
 
     App::DocumentObject* docObj = getDocument()->getObject(FeatName.c_str());
     auto* dvp = dynamic_cast<TechDraw::DrawViewPart*>(docObj);
@@ -636,30 +528,15 @@ void CmdTechDrawView::activated(int iMsg)
     getDocument()->setStatus(App::Document::Status::SkipRecompute, true);
     std::pair<Base::Vector3d, Base::Vector3d> dirs = viewDirection();
     Base::Vector3d checkedDir = checkDirectionVsBasis(dirs.first);
-    doCommand(
-        Doc,
-        "App.activeDocument().%s.Direction = FreeCAD.Vector(%.12f, %.12f, %.12f)",
-        FeatName.c_str(),
-        checkedDir.x,
-        checkedDir.y,
-        checkedDir.z
-    );
-    doCommand(
-        Doc,
-        "App.activeDocument().%s.RotationVector = FreeCAD.Vector(%.12f, %.12f, %.12f)",
-        FeatName.c_str(),
-        dirs.second.x,
-        dirs.second.y,
-        dirs.second.z
-    );
-    doCommand(
-        Doc,
-        "App.activeDocument().%s.XDirection = FreeCAD.Vector(%.12f, %.12f, %.12f)",
-        FeatName.c_str(),
-        dirs.second.x,
-        dirs.second.y,
-        dirs.second.z
-    );
+    doCommand(Doc,
+              "App.activeDocument().%s.Direction = FreeCAD.Vector(%.12f, %.12f, %.12f)",
+              FeatName.c_str(), checkedDir.x, checkedDir.y, checkedDir.z);
+    doCommand(Doc,
+              "App.activeDocument().%s.RotationVector = FreeCAD.Vector(%.12f, %.12f, %.12f)",
+              FeatName.c_str(), dirs.second.x, dirs.second.y, dirs.second.z);
+    doCommand(Doc,
+              "App.activeDocument().%s.XDirection = FreeCAD.Vector(%.12f, %.12f, %.12f)",
+              FeatName.c_str(), dirs.second.x, dirs.second.y, dirs.second.z);
 
     getDocument()->setStatus(App::Document::Status::SkipRecompute, false);
     doCommand(Doc, "App.activeDocument().%s.recompute()", FeatName.c_str());
@@ -669,10 +546,7 @@ void CmdTechDrawView::activated(int iMsg)
     Gui::Control().showDialog(new TaskDlgProjGroup(dvp, true));
 }
 
-bool CmdTechDrawView::isActive()
-{
-    return DrawGuiUtil::needPage(this);
-}
+bool CmdTechDrawView::isActive() { return DrawGuiUtil::needPage(this); }
 
 //===========================================================================
 // TechDraw_BrokenView
@@ -681,16 +555,15 @@ bool CmdTechDrawView::isActive()
 DEF_STD_CMD_A(CmdTechDrawBrokenView)
 
 CmdTechDrawBrokenView::CmdTechDrawBrokenView()
-    : Command("TechDraw_BrokenView")
+  : Command("TechDraw_BrokenView")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Broken View");
-    sToolTipText
-        = QT_TR_NOOP("Inserts a new broken view for the selected objects or base view and break definition objects");
-    sWhatsThis = "TechDraw_BrokenView";
-    sStatusTip = sToolTipText;
-    sPixmap = "actions/TechDraw_BrokenView";
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Broken View");
+    sToolTipText    = QT_TR_NOOP("Inserts a new broken view for the selected objects or base view and break definition objects");
+    sWhatsThis      = "TechDraw_BrokenView";
+    sStatusTip      = sToolTipText;
+    sPixmap         = "actions/TechDraw_BrokenView";
 }
 
 void CmdTechDrawBrokenView::activated(int iMsg)
@@ -705,10 +578,9 @@ void CmdTechDrawBrokenView::activated(int iMsg)
     // get shape objects from a base view
     std::vector<App::DocumentObject*> shapesFromBase;
     std::vector<App::DocumentObject*> xShapesFromBase;
-    std::vector<App::DocumentObject*> baseViews = getSelection().getObjectsOfType(
-        TechDraw::DrawViewPart::getClassTypeId()
-    );
-    TechDraw::DrawViewPart* dvp {nullptr};
+    std::vector<App::DocumentObject*> baseViews =
+        getSelection().getObjectsOfType(TechDraw::DrawViewPart::getClassTypeId());
+    TechDraw::DrawViewPart* dvp{nullptr};
     if (!baseViews.empty()) {
         dvp = static_cast<TechDraw::DrawViewPart*>(*baseViews.begin());
         shapesFromBase = dvp->Source.getValues();
@@ -729,11 +601,8 @@ void CmdTechDrawBrokenView::activated(int iMsg)
 
     // we need either a base view (dvp) or some shape objects in the selection
     if (!dvp && (shapes.empty() && xShapes.empty())) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Empty Selection"),
-            QObject::tr("Select objects to break or a base view and break definition objects")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Empty Selection"),
+            QObject::tr("Select objects to break or a base view and break definition objects"));
         return;
     }
 
@@ -743,10 +612,7 @@ void CmdTechDrawBrokenView::activated(int iMsg)
 
     // pick the Break objects out of the selected pile
     std::vector<Gui::SelectionObject> selection = getSelection().getSelectionEx(
-        nullptr,
-        App::DocumentObject::getClassTypeId(),
-        Gui::ResolveMode::NoResolve
-    );
+        nullptr, App::DocumentObject::getClassTypeId(), Gui::ResolveMode::NoResolve);
 
     std::vector<App::DocumentObject*> breakObjects;
     for (auto& selObj : selection) {
@@ -765,31 +631,27 @@ void CmdTechDrawBrokenView::activated(int iMsg)
             subname = subname.substr(0, subname.length() - 1);
             auto objects = doc->getObjects();
             for (auto& obj : objects) {
-                std::string objname {obj->getNameInDocument()};
-                if (subname == objname && DrawBrokenView::isBreakObject(*obj)) {
+                std::string objname{obj->getNameInDocument()};
+                if (subname == objname  &&
+                    DrawBrokenView::isBreakObject(*obj)) {
                     breakObjects.push_back(obj);
                 }
             }
         }
     }
     if (breakObjects.empty()) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Wrong selection"),
-            QObject::tr("No break objects found in this selection")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong selection"),
+            QObject::tr("No break objects found in this selection"));
         return;
     }
 
     // remove Break objects from shape pile
     shapes = DrawBrokenView::removeBreakObjects(breakObjects, shapes);
     xShapes = DrawBrokenView::removeBreakObjects(breakObjects, xShapes);
-    if (shapes.empty() && xShapes.empty()) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Wrong selection"),
-            QObject::tr("No shapes, groups, or links in this selection")
-        );
+    if (shapes.empty() &&
+        xShapes.empty()) {
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong selection"),
+            QObject::tr("No shapes, groups, or links in this selection"));
         return;
     }
 
@@ -798,12 +660,7 @@ void CmdTechDrawBrokenView::activated(int iMsg)
     getDocument()->setStatus(App::Document::Status::SkipRecompute, true);
     std::string FeatName = getUniqueObjectName("BrokenView");
     doCommand(Doc, "App.activeDocument().addObject('TechDraw::DrawBrokenView','%s')", FeatName.c_str());
-    doCommand(
-        Doc,
-        "App.activeDocument().%s.addView(App.activeDocument().%s)",
-        PageName.c_str(),
-        FeatName.c_str()
-    );
+    doCommand(Doc, "App.activeDocument().%s.addView(App.activeDocument().%s)", PageName.c_str(), FeatName.c_str());
 
     App::DocumentObject* docObj = getDocument()->getObject(FeatName.c_str());
     TechDraw::DrawBrokenView* dbv = dynamic_cast<TechDraw::DrawBrokenView*>(docObj);
@@ -814,7 +671,7 @@ void CmdTechDrawBrokenView::activated(int iMsg)
     dbv->XSource.setValues(xShapes);
     dbv->Breaks.setValues(breakObjects);
 
-    // set projection direction from selected Face
+    //set projection direction from selected Face
     std::pair<Base::Vector3d, Base::Vector3d> dirs;
     if (faceName.size()) {
         dirs = DrawGuiUtil::getProjDirFromFace(faceObj, faceName);
@@ -824,22 +681,10 @@ void CmdTechDrawBrokenView::activated(int iMsg)
     }
 
     Base::Vector3d projDir = checkDirectionVsBasis(dirs.first);
-    doCommand(
-        Doc,
-        "App.activeDocument().%s.Direction = FreeCAD.Vector(%.6f,%.6f,%.6f)",
-        FeatName.c_str(),
-        projDir.x,
-        projDir.y,
-        projDir.z
-    );
-    doCommand(
-        Doc,
-        "App.activeDocument().%s.XDirection = FreeCAD.Vector(%.6f,%.6f,%.6f)",
-        FeatName.c_str(),
-        dirs.second.x,
-        dirs.second.y,
-        dirs.second.z
-    );
+    doCommand(Doc, "App.activeDocument().%s.Direction = FreeCAD.Vector(%.6f,%.6f,%.6f)",
+              FeatName.c_str(), projDir.x, projDir.y, projDir.z);
+    doCommand(Doc, "App.activeDocument().%s.XDirection = FreeCAD.Vector(%.6f,%.6f,%.6f)",
+                  FeatName.c_str(), dirs.second.x, dirs.second.y, dirs.second.z);
     getDocument()->setStatus(App::Document::Status::SkipRecompute, false);
 
     commitCommand();
@@ -859,14 +704,13 @@ bool CmdTechDrawBrokenView::isActive(void)
 
 DEF_STD_CMD_A(CmdTechDrawActiveView)
 
-CmdTechDrawActiveView::CmdTechDrawActiveView()
-    : Command("TechDraw_ActiveView")
+CmdTechDrawActiveView::CmdTechDrawActiveView() : Command("TechDraw_ActiveView")
 {
     sAppModule = "TechDraw";
     sGroup = QT_TR_NOOP("TechDraw");
     sMenuText = QT_TR_NOOP("Active View");
     sToolTipText = "Inserts an image of the open 3D view in the current page.\n"
-                   "If multiple 3D views are open, a selection dialog will be shown.";
+               "If multiple 3D views are open, a selection dialog will be shown.";
     sWhatsThis = "TechDraw_ActiveView";
     sStatusTip = sToolTipText;
     sPixmap = "actions/TechDraw_ActiveView";
@@ -883,10 +727,7 @@ void CmdTechDrawActiveView::activated(int iMsg)
     Gui::Control().showDialog(new TaskDlgActiveView(page));
 }
 
-bool CmdTechDrawActiveView::isActive()
-{
-    return DrawGuiUtil::needPage(this, true);
-}
+bool CmdTechDrawActiveView::isActive() { return DrawGuiUtil::needPage(this, true); }
 
 //===========================================================================
 // TechDraw_SectionGroup
@@ -894,8 +735,7 @@ bool CmdTechDrawActiveView::isActive()
 
 DEF_STD_CMD_ACL(CmdTechDrawSectionGroup)
 
-CmdTechDrawSectionGroup::CmdTechDrawSectionGroup()
-    : Command("TechDraw_SectionGroup")
+CmdTechDrawSectionGroup::CmdTechDrawSectionGroup() : Command("TechDraw_SectionGroup")
 {
     sAppModule = "TechDraw";
     sGroup = QT_TR_NOOP("TechDraw");
@@ -910,11 +750,8 @@ void CmdTechDrawSectionGroup::activated(int iMsg)
     //    Base::Console().message("CMD::SectionGrp - activated({})\n", iMsg);
     Gui::TaskView::TaskDialog* dlg = Gui::Control().activeDialog();
     if (dlg) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Task in progress"),
-            QObject::tr("Close active task dialog and try again")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Task in progress"),
+                             QObject::tr("Close active task dialog and try again"));
         return;
     }
 
@@ -961,9 +798,8 @@ void CmdTechDrawSectionGroup::languageChange()
 {
     Command::languageChange();
 
-    if (!_pcAction) {
+    if (!_pcAction)
         return;
-    }
     Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
     QList<QAction*> a = pcAction->actions();
 
@@ -974,8 +810,7 @@ void CmdTechDrawSectionGroup::languageChange()
     QAction* arc2 = a[1];
     arc2->setText(QApplication::translate("CmdTechDrawSectionGroup", "Complex Section View"));
     arc2->setToolTip(
-        QApplication::translate("TechDraw_ComplexSection", "Inserts a complex section view")
-    );
+        QApplication::translate("TechDraw_ComplexSection", "Inserts a complex section view"));
     arc2->setStatusTip(arc2->toolTip());
 }
 
@@ -992,15 +827,12 @@ bool CmdTechDrawSectionGroup::isActive()
 
 DEF_STD_CMD_A(CmdTechDrawSectionView)
 
-CmdTechDrawSectionView::CmdTechDrawSectionView()
-    : Command("TechDraw_SectionView")
+CmdTechDrawSectionView::CmdTechDrawSectionView() : Command("TechDraw_SectionView")
 {
     sAppModule = "TechDraw";
     sGroup = QT_TR_NOOP("TechDraw");
     sMenuText = QT_TR_NOOP("Section View");
-    sToolTipText = QT_TR_NOOP(
-        "Inserts a new section view based on the selected view in the current page"
-    );
+    sToolTipText = QT_TR_NOOP("Inserts a new section view based on the selected view in the current page");
     sWhatsThis = "TechDraw_SectionView";
     sStatusTip = sToolTipText;
     sPixmap = "actions/TechDraw_SectionView";
@@ -1011,11 +843,8 @@ void CmdTechDrawSectionView::activated(int iMsg)
     Q_UNUSED(iMsg);
     Gui::TaskView::TaskDialog* dlg = Gui::Control().activeDialog();
     if (dlg) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Task in progress"),
-            QObject::tr("Close active task dialog and try again")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Task in progress"),
+                             QObject::tr("Close active task dialog and try again"));
         return;
     }
 
@@ -1035,15 +864,11 @@ bool CmdTechDrawSectionView::isActive()
 
 void execSimpleSection(Gui::Command* cmd)
 {
-    std::vector<App::DocumentObject*> baseObj = cmd->getSelection().getObjectsOfType(
-        TechDraw::DrawViewPart::getClassTypeId()
-    );
+    std::vector<App::DocumentObject*> baseObj =
+        cmd->getSelection().getObjectsOfType(TechDraw::DrawViewPart::getClassTypeId());
     if (baseObj.empty()) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Wrong selection"),
-            QObject::tr("Select at least 1 DrawViewPart object as base")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong selection"),
+                             QObject::tr("Select at least 1 DrawViewPart object as base"));
         return;
     }
 
@@ -1055,7 +880,7 @@ void execSimpleSection(Gui::Command* cmd)
     TechDraw::DrawViewPart* dvp = static_cast<TechDraw::DrawViewPart*>(*baseObj.begin());
     Gui::Control().showDialog(new TaskDlgSectionView(dvp));
 
-    cmd->updateActive();  // ok here since dialog doesn't call doc.recompute()
+    cmd->updateActive();//ok here since dialog doesn't call doc.recompute()
     cmd->commitCommand();
 }
 
@@ -1065,15 +890,12 @@ void execSimpleSection(Gui::Command* cmd)
 
 DEF_STD_CMD_A(CmdTechDrawComplexSection)
 
-CmdTechDrawComplexSection::CmdTechDrawComplexSection()
-    : Command("TechDraw_ComplexSection")
+CmdTechDrawComplexSection::CmdTechDrawComplexSection() : Command("TechDraw_ComplexSection")
 {
     sAppModule = "TechDraw";
     sGroup = QT_TR_NOOP("TechDraw");
     sMenuText = QT_TR_NOOP("Complex Section View");
-    sToolTipText = QT_TR_NOOP(
-        "Inserts a complex section view based on the selected view in the current page"
-    );
+    sToolTipText = QT_TR_NOOP("Inserts a complex section view based on the selected view in the current page");
     sWhatsThis = "TechDraw_ComplexSection";
     sStatusTip = sToolTipText;
     sPixmap = "actions/TechDraw_ComplexSection";
@@ -1084,24 +906,18 @@ void CmdTechDrawComplexSection::activated(int iMsg)
     Q_UNUSED(iMsg);
     Gui::TaskView::TaskDialog* dlg = Gui::Control().activeDialog();
     if (dlg) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Task in progress"),
-            QObject::tr("Close active task dialog and try again")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Task in progress"),
+                             QObject::tr("Close active task dialog and try again"));
         return;
     }
 
     execComplexSection(this);
 }
 
-bool CmdTechDrawComplexSection::isActive()
-{
-    return DrawGuiUtil::needPage(this);
-}
+bool CmdTechDrawComplexSection::isActive() { return DrawGuiUtil::needPage(this); }
 
-// Complex Sections can be created without a baseView, so the gathering of input
-// for the dialog is more involved that simple section
+//Complex Sections can be created without a baseView, so the gathering of input
+//for the dialog is more involved that simple section
 void execComplexSection(Gui::Command* cmd)
 {
     TechDraw::DrawViewPart* baseView(nullptr);
@@ -1112,11 +928,7 @@ void execComplexSection(Gui::Command* cmd)
     Gui::ResolveMode resolve = Gui::ResolveMode::OldStyleElement;
     bool single = false;
     auto selection = cmd->getSelection().getSelectionEx(
-        nullptr,
-        App::DocumentObject::getClassTypeId(),
-        resolve,
-        single
-    );
+        nullptr, App::DocumentObject::getClassTypeId(), resolve, single);
     for (auto& sel : selection) {
         bool is_linked = false;
         auto obj = sel.getObject();
@@ -1124,35 +936,35 @@ void execComplexSection(Gui::Command* cmd)
             continue;
         }
         if (obj->isDerivedFrom<TechDraw::DrawViewPart>()) {
-            // use the dvp's Sources as sources for this ComplexSection &
-            // check the subelement(s) to see if they can be used as a profile
+            //use the dvp's Sources as sources for this ComplexSection &
+            //check the subelement(s) to see if they can be used as a profile
             baseView = static_cast<TechDraw::DrawViewPart*>(obj);
             if (!sel.getSubNames().empty()) {
-                // need to add profile subs as parameter
+                //need to add profile subs as parameter
                 profileObject = baseView;
                 profileSubs = sel.getSubNames();
             }
             continue;
         }
-        if (obj->isDerivedFrom<App::LinkElement>() || obj->isDerivedFrom<App::LinkGroup>()
+        if (obj->isDerivedFrom<App::LinkElement>()
+            || obj->isDerivedFrom<App::LinkGroup>()
             || obj->isDerivedFrom<App::Link>()) {
             is_linked = true;
         }
-        // If parent of the obj is a link to another document, we possibly need to treat non-link
-        // obj as linked, too 1st, is obj in another document?
+        // If parent of the obj is a link to another document, we possibly need to treat non-link obj as linked, too
+        // 1st, is obj in another document?
         if (obj->getDocument() != cmd->getDocument()) {
             std::set<App::DocumentObject*> parents = obj->getInListEx(true);
             for (auto& parent : parents) {
-                // Only consider parents in the current document, i.e. possible links in this View's
-                // document
+                // Only consider parents in the current document, i.e. possible links in this View's document
                 if (parent->getDocument() != cmd->getDocument()) {
                     continue;
                 }
                 // 2nd, do we really have a link to obj?
                 if (parent->isDerivedFrom<App::LinkElement>()
-                    || parent->isDerivedFrom<App::LinkGroup>() || parent->isDerivedFrom<App::Link>()) {
-                    // We have a link chain from this document to obj, and obj is in another
-                    // document -> it is an XLink target
+                    || parent->isDerivedFrom<App::LinkGroup>()
+                    || parent->isDerivedFrom<App::Link>()) {
+                    // We have a link chain from this document to obj, and obj is in another document -> it is an XLink target
                     is_linked = true;
                 }
             }
@@ -1161,8 +973,8 @@ void execComplexSection(Gui::Command* cmd)
             xShapes.push_back(obj);
             continue;
         }
-        // not a Link and not null.  assume to be drawable.  Undrawables will be
-        //  skipped later.
+        //not a Link and not null.  assume to be drawable.  Undrawables will be
+        // skipped later.
         if (TechDraw::DrawComplexSection::isProfileObject(obj)) {
             profileObject = obj;
         }
@@ -1172,28 +984,20 @@ void execComplexSection(Gui::Command* cmd)
     }
 
     if (!baseView) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Wrong selection"),
-            QObject::tr("No base view selected")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong selection"),
+                             QObject::tr("No base view selected"));
         return;
     }
 
     if (shapes.empty() && xShapes.empty() && !baseView) {
         QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Wrong selection"),
-            QObject::tr("No base view, shapes, groups, or links in this selection")
-        );
+            Gui::getMainWindow(), QObject::tr("Wrong selection"),
+            QObject::tr("No base view, shapes, groups, or links in this selection"));
         return;
     }
     if (!profileObject) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Wrong selection"),
-            QObject::tr("No profile object found in selection")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong selection"),
+                             QObject::tr("No profile object found in selection"));
         return;
     }
 
@@ -1203,8 +1007,7 @@ void execComplexSection(Gui::Command* cmd)
     }
 
     Gui::Control().showDialog(
-        new TaskDlgComplexSection(page, baseView, shapes, xShapes, profileObject, profileSubs)
-    );
+        new TaskDlgComplexSection(page, baseView, shapes, xShapes, profileObject, profileSubs));
 }
 
 //===========================================================================
@@ -1213,15 +1016,12 @@ void execComplexSection(Gui::Command* cmd)
 
 DEF_STD_CMD_A(CmdTechDrawDetailView)
 
-CmdTechDrawDetailView::CmdTechDrawDetailView()
-    : Command("TechDraw_DetailView")
+CmdTechDrawDetailView::CmdTechDrawDetailView() : Command("TechDraw_DetailView")
 {
     sAppModule = "TechDraw";
     sGroup = QT_TR_NOOP("TechDraw");
     sMenuText = QT_TR_NOOP("Detail View");
-    sToolTipText = QT_TR_NOOP(
-        "Inserts a new detail view based on the selected view in the current page"
-    );
+    sToolTipText = QT_TR_NOOP("Inserts a new detail view based on the selected view in the current page");
     sWhatsThis = "TechDraw_DetailView";
     sStatusTip = sToolTipText;
     sPixmap = "actions/TechDraw_DetailView";
@@ -1231,15 +1031,11 @@ void CmdTechDrawDetailView::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
 
-    std::vector<App::DocumentObject*> baseObj = getSelection().getObjectsOfType(
-        TechDraw::DrawViewPart::getClassTypeId()
-    );
+    std::vector<App::DocumentObject*> baseObj =
+        getSelection().getObjectsOfType(TechDraw::DrawViewPart::getClassTypeId());
     if (baseObj.empty()) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Wrong selection"),
-            QObject::tr("Select at least 1 DrawViewPart object as base")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong selection"),
+                             QObject::tr("Select at least 1 DrawViewPart object as base"));
         return;
     }
     TechDraw::DrawViewPart* dvp = static_cast<TechDraw::DrawViewPart*>(*(baseObj.begin()));
@@ -1264,15 +1060,12 @@ bool CmdTechDrawDetailView::isActive()
 
 DEF_STD_CMD_A(CmdTechDrawProjectionGroup)
 
-CmdTechDrawProjectionGroup::CmdTechDrawProjectionGroup()
-    : Command("TechDraw_ProjectionGroup")
+CmdTechDrawProjectionGroup::CmdTechDrawProjectionGroup() : Command("TechDraw_ProjectionGroup")
 {
     sAppModule = "TechDraw";
     sGroup = QT_TR_NOOP("TechDraw");
     sMenuText = QT_TR_NOOP("Projection Group");
-    sToolTipText = QT_TR_NOOP(
-        "Inserts multiple new linked views of the selected objects in the current page"
-    );
+    sToolTipText = QT_TR_NOOP("Inserts multiple new linked views of the selected objects in the current page");
     sWhatsThis = "TechDraw_ProjectionGroup";
     sStatusTip = sToolTipText;
     sPixmap = "actions/TechDraw_ProjectionGroup";
@@ -1282,41 +1075,41 @@ void CmdTechDrawProjectionGroup::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
 
-    // set projection direction from selected Face
-    // use first object with a face selected
+    //set projection direction from selected Face
+    //use first object with a face selected
     std::vector<App::DocumentObject*> shapes;
     std::vector<App::DocumentObject*> xShapes;
     App::DocumentObject* partObj = nullptr;
     std::string faceName;
     Gui::ResolveMode resolve = Gui::ResolveMode::OldStyleElement;
     bool single = false;
-    auto selection
-        = getSelection().getSelectionEx(nullptr, App::DocumentObject::getClassTypeId(), resolve, single);
+    auto selection = getSelection().getSelectionEx(nullptr, App::DocumentObject::getClassTypeId(),
+                                                   resolve, single);
     for (auto& sel : selection) {
         bool is_linked = false;
         auto obj = sel.getObject();
         if (obj->isDerivedFrom<TechDraw::DrawPage>()) {
             continue;
         }
-        if (obj->isDerivedFrom<App::LinkElement>() || obj->isDerivedFrom<App::LinkGroup>()
+        if (obj->isDerivedFrom<App::LinkElement>()
+            || obj->isDerivedFrom<App::LinkGroup>()
             || obj->isDerivedFrom<App::Link>()) {
             is_linked = true;
         }
-        // If parent of the obj is a link to another document, we possibly need to treat non-link
-        // obj as linked, too 1st, is obj in another document?
+        // If parent of the obj is a link to another document, we possibly need to treat non-link obj as linked, too
+        // 1st, is obj in another document?
         if (obj->getDocument() != this->getDocument()) {
             std::set<App::DocumentObject*> parents = obj->getInListEx(true);
             for (auto& parent : parents) {
-                // Only consider parents in the current document, i.e. possible links in this View's
-                // document
+                // Only consider parents in the current document, i.e. possible links in this View's document
                 if (parent->getDocument() != this->getDocument()) {
                     continue;
                 }
                 // 2nd, do we really have a link to obj?
                 if (parent->isDerivedFrom<App::LinkElement>()
-                    || parent->isDerivedFrom<App::LinkGroup>() || parent->isDerivedFrom<App::Link>()) {
-                    // We have a link chain from this document to obj, and obj is in another
-                    // document -> it is an XLink target
+                    || parent->isDerivedFrom<App::LinkGroup>()
+                    || parent->isDerivedFrom<App::Link>()) {
+                    // We have a link chain from this document to obj, and obj is in another document -> it is an XLink target
                     is_linked = true;
                 }
             }
@@ -1325,8 +1118,8 @@ void CmdTechDrawProjectionGroup::activated(int iMsg)
             xShapes.push_back(obj);
             continue;
         }
-        // not a Link and not null.  assume to be drawable.  Undrawables will be
-        //  skipped later.
+        //not a Link and not null.  assume to be drawable.  Undrawables will be
+        // skipped later.
         shapes.push_back(obj);
         if (partObj) {
             continue;
@@ -1340,11 +1133,8 @@ void CmdTechDrawProjectionGroup::activated(int iMsg)
         }
     }
     if (shapes.empty() && xShapes.empty()) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Wrong selection"),
-            QObject::tr("No shapes, groups, or links in this selection")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong selection"),
+                             QObject::tr("No shapes, groups, or links in this selection"));
         return;
     }
 
@@ -1360,17 +1150,10 @@ void CmdTechDrawProjectionGroup::activated(int iMsg)
     openCommand(QT_TRANSLATE_NOOP("Command", "Create projection group"));
 
     std::string multiViewName = getUniqueObjectName("ProjGroup");
-    doCommand(
-        Doc,
-        "App.activeDocument().addObject('TechDraw::DrawProjGroup', '%s')",
-        multiViewName.c_str()
-    );
-    doCommand(
-        Doc,
-        "App.activeDocument().%s.addView(App.activeDocument().%s)",
-        PageName.c_str(),
-        multiViewName.c_str()
-    );
+    doCommand(Doc, "App.activeDocument().addObject('TechDraw::DrawProjGroup', '%s')",
+              multiViewName.c_str());
+    doCommand(Doc, "App.activeDocument().%s.addView(App.activeDocument().%s)", PageName.c_str(),
+              multiViewName.c_str());
 
     App::DocumentObject* docObj = getDocument()->getObject(multiViewName.c_str());
     auto multiView(static_cast<TechDraw::DrawProjGroup*>(docObj));
@@ -1378,36 +1161,21 @@ void CmdTechDrawProjectionGroup::activated(int iMsg)
     multiView->XSource.setValues(xShapes);
     doCommand(Doc, "App.activeDocument().%s.addProjection('Front')", multiViewName.c_str());
 
-    std::pair<Base::Vector3d, Base::Vector3d> dirs = !faceName.empty()
-        ? DrawGuiUtil::getProjDirFromFace(partObj, faceName)
+    std::pair<Base::Vector3d, Base::Vector3d> dirs = !faceName.empty() ?
+        DrawGuiUtil::getProjDirFromFace(partObj, faceName)
         : DrawGuiUtil::get3DDirAndRot();
 
     Base::Vector3d checkedDir = checkDirectionVsBasis(dirs.first);
     getDocument()->setStatus(App::Document::Status::SkipRecompute, true);
-    doCommand(
-        Doc,
+    doCommand(Doc,
         "App.activeDocument().%s.Anchor.Direction = FreeCAD.Vector(%.12f, %.12f, %.12f)",
-        multiViewName.c_str(),
-        checkedDir.x,
-        checkedDir.y,
-        checkedDir.z
-    );
-    doCommand(
-        Doc,
+        multiViewName.c_str(), checkedDir.x, checkedDir.y, checkedDir.z);
+    doCommand(Doc,
         "App.activeDocument().%s.Anchor.RotationVector = FreeCAD.Vector(%.12f, %.12f, %.12f)",
-        multiViewName.c_str(),
-        dirs.second.x,
-        dirs.second.y,
-        dirs.second.z
-    );
-    doCommand(
-        Doc,
+        multiViewName.c_str(), dirs.second.x, dirs.second.y, dirs.second.z);
+    doCommand(Doc,
         "App.activeDocument().%s.Anchor.XDirection = FreeCAD.Vector(%.12f, %.12f, %.12f)",
-        multiViewName.c_str(),
-        dirs.second.x,
-        dirs.second.y,
-        dirs.second.z
-    );
+        multiViewName.c_str(), dirs.second.x, dirs.second.y, dirs.second.z);
     getDocument()->setStatus(App::Document::Status::SkipRecompute, false);
 
     doCommand(Doc, "App.activeDocument().%s.Anchor.recompute()", multiViewName.c_str());
@@ -1429,38 +1197,28 @@ bool CmdTechDrawProjectionGroup::isActive()
 }
 
 //! common checks of Selection for Dimension commands
-// non-empty selection, no more than maxObjs selected and at least 1 DrawingPage exists
+//non-empty selection, no more than maxObjs selected and at least 1 DrawingPage exists
 bool _checkSelectionBalloon(Gui::Command* cmd, unsigned maxObjs)
 {
     std::vector<Gui::SelectionObject> selection = cmd->getSelection().getSelectionEx();
     if (selection.empty()) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Incorrect Selection"),
-            QObject::tr("Select an object first")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Incorrect Selection"),
+                             QObject::tr("Select an object first"));
         return false;
     }
 
     const std::vector<std::string> SubNames = selection[0].getSubNames();
     if (SubNames.size() > maxObjs) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Incorrect Selection"),
-            QObject::tr("Too many objects selected")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Incorrect Selection"),
+                             QObject::tr("Too many objects selected"));
         return false;
     }
 
-    std::vector<App::DocumentObject*> pages = cmd->getDocument()->getObjectsOfType(
-        TechDraw::DrawPage::getClassTypeId()
-    );
+    std::vector<App::DocumentObject*> pages =
+        cmd->getDocument()->getObjectsOfType(TechDraw::DrawPage::getClassTypeId());
     if (pages.empty()) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Incorrect Selection"),
-            QObject::tr("Create a page first")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Incorrect Selection"),
+                             QObject::tr("Create a page first"));
         return false;
     }
     return true;
@@ -1471,44 +1229,39 @@ bool _checkDrawViewPartBalloon(Gui::Command* cmd)
     std::vector<Gui::SelectionObject> selection = cmd->getSelection().getSelectionEx();
     auto objFeat(dynamic_cast<TechDraw::DrawViewPart*>(selection[0].getObject()));
     if (!objFeat) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Incorrect Selection"),
-            QObject::tr("No view of a part in selection")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Incorrect Selection"),
+                             QObject::tr("No view of a part in selection"));
         return false;
     }
     return true;
 }
 
-bool _checkDirectPlacement(const QGIView* view, const std::vector<std::string>& subNames, QPointF& placement)
+bool _checkDirectPlacement(const QGIView* view, const std::vector<std::string>& subNames,
+                           QPointF& placement)
 {
     // Let's see, if we can help speed up the placement of the balloon:
     // As of now we support:
     //     Single selected vertex: place the balloon tip end here
-    //     Single selected edge:   place the balloon tip at its midpoint (suggested placement for
-    //     e.g. chamfer dimensions)
+    //     Single selected edge:   place the balloon tip at its midpoint (suggested placement for e.g. chamfer dimensions)
     //
-    // Single selected faces are currently not supported, but maybe we could in this case use the
-    // center of mass?
+    // Single selected faces are currently not supported, but maybe we could in this case use the center of mass?
 
     if (subNames.size() != 1) {
-        // If nothing or more than one subjects are selected, let the user decide, where to place
-        // the balloon
+        // If nothing or more than one subjects are selected, let the user decide, where to place the balloon
         return false;
     }
 
     const QGIViewPart* viewPart = dynamic_cast<const QGIViewPart*>(view);
     if (!viewPart) {
-        // not a view of a part, so no geometry to attach to
+        //not a view of a part, so no geometry to attach to
         return false;
     }
 
     std::string geoType = TechDraw::DrawUtil::getGeomTypeFromName(subNames[0]);
     if (geoType == "Vertex") {
         int index = TechDraw::DrawUtil::getIndexFromName(subNames[0]);
-        TechDraw::VertexPtr vertex
-            = static_cast<DrawViewPart*>(viewPart->getViewObject())->getProjVertexByIndex(index);
+        TechDraw::VertexPtr vertex =
+            static_cast<DrawViewPart*>(viewPart->getViewObject())->getProjVertexByIndex(index);
         if (vertex) {
             placement = viewPart->mapToScene(Rez::guiX(vertex->x()), Rez::guiX(vertex->y()));
             return true;
@@ -1516,8 +1269,8 @@ bool _checkDirectPlacement(const QGIView* view, const std::vector<std::string>& 
     }
     else if (geoType == "Edge") {
         int index = TechDraw::DrawUtil::getIndexFromName(subNames[0]);
-        TechDraw::BaseGeomPtr geo
-            = static_cast<DrawViewPart*>(viewPart->getViewObject())->getGeomByIndex(index);
+        TechDraw::BaseGeomPtr geo =
+            static_cast<DrawViewPart*>(viewPart->getViewObject())->getGeomByIndex(index);
         if (geo) {
             Base::Vector3d midPoint(Rez::guiX(geo->getMidPoint()));
             placement = viewPart->mapToScene(midPoint.x, midPoint.y);
@@ -1530,8 +1283,7 @@ bool _checkDirectPlacement(const QGIView* view, const std::vector<std::string>& 
 
 DEF_STD_CMD_A(CmdTechDrawBalloon)
 
-CmdTechDrawBalloon::CmdTechDrawBalloon()
-    : Command("TechDraw_Balloon")
+CmdTechDrawBalloon::CmdTechDrawBalloon() : Command("TechDraw_Balloon")
 {
     sAppModule = "TechDraw";
     sGroup = QT_TR_NOOP("TechDraw");
@@ -1562,9 +1314,8 @@ void CmdTechDrawBalloon::activated(int iMsg)
 
     Gui::Document* guiDoc = Gui::Application::Instance->getDocument(page->getDocument());
     ViewProviderPage* pageVP = freecad_cast<ViewProviderPage*>(guiDoc->getViewProvider(page));
-    ViewProviderDrawingView* viewVP = freecad_cast<ViewProviderDrawingView*>(
-        guiDoc->getViewProvider(objFeat)
-    );
+    ViewProviderDrawingView* viewVP =
+        freecad_cast<ViewProviderDrawingView*>(guiDoc->getViewProvider(objFeat));
 
     if (pageVP && viewVP) {
         QGVPage* viewPage = pageVP->getQGVPage();
@@ -1573,7 +1324,7 @@ void CmdTechDrawBalloon::activated(int iMsg)
             auto* view = dynamic_cast<QGIView*>(viewVP->getQView());
             QPointF placement;
             if (view && _checkDirectPlacement(view, selection[0].getSubNames(), placement)) {
-                // this creates the balloon if something is already selected
+                //this creates the balloon if something is already selected
                 scenePage->createBalloon(placement, objFeat);
                 return;
             }
@@ -1596,8 +1347,7 @@ bool CmdTechDrawBalloon::isActive()
 
 DEF_STD_CMD_A(CmdTechDrawClipGroup)
 
-CmdTechDrawClipGroup::CmdTechDrawClipGroup()
-    : Command("TechDraw_ClipGroup")
+CmdTechDrawClipGroup::CmdTechDrawClipGroup() : Command("TechDraw_ClipGroup")
 {
     // setting the
     sGroup = QT_TR_NOOP("TechDraw");
@@ -1619,21 +1369,15 @@ void CmdTechDrawClipGroup::activated(int iMsg)
 
     std::string FeatName = getUniqueObjectName("Clip");
     openCommand(QT_TRANSLATE_NOOP("Command", "Create clip"));
-    doCommand(Doc, "App.activeDocument().addObject('TechDraw::DrawViewClip', '%s')", FeatName.c_str());
-    doCommand(
-        Doc,
-        "App.activeDocument().%s.addView(App.activeDocument().%s)",
-        PageName.c_str(),
-        FeatName.c_str()
-    );
+    doCommand(Doc, "App.activeDocument().addObject('TechDraw::DrawViewClip', '%s')",
+              FeatName.c_str());
+    doCommand(Doc, "App.activeDocument().%s.addView(App.activeDocument().%s)", PageName.c_str(),
+              FeatName.c_str());
     updateActive();
     commitCommand();
 }
 
-bool CmdTechDrawClipGroup::isActive()
-{
-    return DrawGuiUtil::needPage(this);
-}
+bool CmdTechDrawClipGroup::isActive() { return DrawGuiUtil::needPage(this); }
 
 //===========================================================================
 // TechDraw_ClipGroupAdd
@@ -1641,8 +1385,7 @@ bool CmdTechDrawClipGroup::isActive()
 
 DEF_STD_CMD_A(CmdTechDrawClipGroupAdd)
 
-CmdTechDrawClipGroupAdd::CmdTechDrawClipGroupAdd()
-    : Command("TechDraw_ClipGroupAdd")
+CmdTechDrawClipGroupAdd::CmdTechDrawClipGroupAdd() : Command("TechDraw_ClipGroupAdd")
 {
     sGroup = QT_TR_NOOP("TechDraw");
     sMenuText = QT_TR_NOOP("Add View To Clip Group");
@@ -1657,11 +1400,8 @@ void CmdTechDrawClipGroupAdd::activated(int iMsg)
     Q_UNUSED(iMsg);
     std::vector<Gui::SelectionObject> selection = getSelection().getSelectionEx();
     if (selection.size() != 2) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Wrong selection"),
-            QObject::tr("Select one clip group and one view")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong selection"),
+                             QObject::tr("Select one clip group and one view"));
         return;
     }
 
@@ -1677,19 +1417,13 @@ void CmdTechDrawClipGroupAdd::activated(int iMsg)
         }
     }
     if (!view) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Wrong selection"),
-            QObject::tr("Select exactly one view to add to clip group")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong selection"),
+                             QObject::tr("Select exactly one view to add to clip group"));
         return;
     }
     if (!clip) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Wrong selection"),
-            QObject::tr("Select exactly one clip group")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong selection"),
+                             QObject::tr("Select exactly one clip group"));
         return;
     }
 
@@ -1697,11 +1431,8 @@ void CmdTechDrawClipGroupAdd::activated(int iMsg)
     TechDraw::DrawPage* pageView = view->findParentPage();
 
     if (pageClip != pageView) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Wrong selection"),
-            QObject::tr("Clip and view must be from same page")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong selection"),
+                             QObject::tr("Clip and view must be from same page"));
         return;
     }
 
@@ -1711,12 +1442,8 @@ void CmdTechDrawClipGroupAdd::activated(int iMsg)
 
     openCommand(QT_TRANSLATE_NOOP("Command", "Add clip group"));
     doCommand(Doc, "App.activeDocument().%s.ViewObject.Visibility = False", ViewName.c_str());
-    doCommand(
-        Doc,
-        "App.activeDocument().%s.addView(App.activeDocument().%s)",
-        ClipName.c_str(),
-        ViewName.c_str()
-    );
+    doCommand(Doc, "App.activeDocument().%s.addView(App.activeDocument().%s)", ClipName.c_str(),
+              ViewName.c_str());
     doCommand(Doc, "App.activeDocument().%s.ViewObject.Visibility = True", ViewName.c_str());
     updateActive();
     commitCommand();
@@ -1742,8 +1469,7 @@ bool CmdTechDrawClipGroupAdd::isActive()
 
 DEF_STD_CMD_A(CmdTechDrawClipGroupRemove)
 
-CmdTechDrawClipGroupRemove::CmdTechDrawClipGroupRemove()
-    : Command("TechDraw_ClipGroupRemove")
+CmdTechDrawClipGroupRemove::CmdTechDrawClipGroupRemove() : Command("TechDraw_ClipGroupRemove")
 {
     sGroup = QT_TR_NOOP("TechDraw");
     sMenuText = QT_TR_NOOP("Remove From Clip Group");
@@ -1758,11 +1484,8 @@ void CmdTechDrawClipGroupRemove::activated(int iMsg)
     Q_UNUSED(iMsg);
     auto dObj(getSelection().getObjectsOfType(TechDraw::DrawView::getClassTypeId()));
     if (dObj.empty()) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Wrong selection"),
-            QObject::tr("Select exactly one view to remove from clip group")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong selection"),
+                             QObject::tr("Select exactly one view to remove from clip group"));
         return;
     }
 
@@ -1780,11 +1503,8 @@ void CmdTechDrawClipGroupRemove::activated(int iMsg)
     }
 
     if (!clip) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Wrong selection"),
-            QObject::tr("View does not belong to a clip")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong selection"),
+                             QObject::tr("View does not belong to a clip"));
         return;
     }
 
@@ -1793,12 +1513,8 @@ void CmdTechDrawClipGroupRemove::activated(int iMsg)
 
     openCommand(QT_TRANSLATE_NOOP("Command", "Remove clip group"));
     doCommand(Doc, "App.activeDocument().%s.ViewObject.Visibility = False", ViewName.c_str());
-    doCommand(
-        Doc,
-        "App.activeDocument().%s.removeView(App.activeDocument().%s)",
-        ClipName.c_str(),
-        ViewName.c_str()
-    );
+    doCommand(Doc, "App.activeDocument().%s.removeView(App.activeDocument().%s)", ClipName.c_str(),
+              ViewName.c_str());
     doCommand(Doc, "App.activeDocument().%s.ViewObject.Visibility = True", ViewName.c_str());
     updateActive();
     commitCommand();
@@ -1825,8 +1541,7 @@ bool CmdTechDrawClipGroupRemove::isActive()
 
 DEF_STD_CMD_A(CmdTechDrawSymbol)
 
-CmdTechDrawSymbol::CmdTechDrawSymbol()
-    : Command("TechDraw_Symbol")
+CmdTechDrawSymbol::CmdTechDrawSymbol() : Command("TechDraw_Symbol")
 {
     // setting the Gui eye-candy
     sGroup = QT_TR_NOOP("TechDraw");
@@ -1852,11 +1567,9 @@ void CmdTechDrawSymbol::activated(int iMsg)
         Gui::FileDialog::Filter::AllFiles(),
     };
     QString filename = Gui::FileDialog::getOpenFileName(
-        Gui::getMainWindow(),
-        QObject::tr("Choose an SVG file to open"),
+        Gui::getMainWindow(), QObject::tr("Choose an SVG file to open"),
         Preferences::defaultSymbolDir(),
-        filterList
-    );
+        filterList);
 
     if (!filename.isEmpty()) {
         std::string FeatName = getUniqueObjectName("Symbol");
@@ -1867,46 +1580,28 @@ void CmdTechDrawSymbol::activated(int iMsg)
         doCommand(Doc, "f = open(\"%s\", 'r', encoding=\"utf-8\")", filespec.c_str());
         doCommand(Doc, "svg = f.read()");
         doCommand(Doc, "f.close()");
-        doCommand(
-            Doc,
-            "App.activeDocument().addObject('TechDraw::DrawViewSymbol', '%s')",
-            FeatName.c_str()
-        );
-        doCommand(
-            Doc,
-            "App.activeDocument().%s.translateLabel('DrawViewSymbol', 'Symbol', '%s')",
-            FeatName.c_str(),
-            FeatName.c_str()
-        );
+        doCommand(Doc, "App.activeDocument().addObject('TechDraw::DrawViewSymbol', '%s')",
+                  FeatName.c_str());
+        doCommand(Doc, "App.activeDocument().%s.translateLabel('DrawViewSymbol', 'Symbol', '%s')",
+              FeatName.c_str(), FeatName.c_str());
         doCommand(Doc, "App.activeDocument().%s.Symbol = svg", FeatName.c_str());
 
         auto baseView = CommandHelpers::firstViewInSelection(this);
         if (baseView) {
             auto baseName = baseView->getNameInDocument();
-            doCommand(
-                Doc,
-                "App.activeDocument().%s.Owner = App.activeDocument().%s",
-                FeatName.c_str(),
-                baseName
-            );
+            doCommand(Doc, "App.activeDocument().%s.Owner = App.activeDocument().%s",
+                      FeatName.c_str(), baseName);
         }
 
-        doCommand(
-            Doc,
-            "App.activeDocument().%s.addView(App.activeDocument().%s)",
-            PageName.c_str(),
-            FeatName.c_str()
-        );
+        doCommand(Doc, "App.activeDocument().%s.addView(App.activeDocument().%s)", PageName.c_str(),
+                  FeatName.c_str());
 
         updateActive();
         commitCommand();
     }
 }
 
-bool CmdTechDrawSymbol::isActive()
-{
-    return DrawGuiUtil::needPage(this);
-}
+bool CmdTechDrawSymbol::isActive() { return DrawGuiUtil::needPage(this); }
 
 //===========================================================================
 // TechDraw_DraftView
@@ -1914,8 +1609,7 @@ bool CmdTechDrawSymbol::isActive()
 
 DEF_STD_CMD_A(CmdTechDrawDraftView)
 
-CmdTechDrawDraftView::CmdTechDrawDraftView()
-    : Command("TechDraw_DraftView")
+CmdTechDrawDraftView::CmdTechDrawDraftView() : Command("TechDraw_DraftView")
 {
     // setting the Gui eye-candy
     sGroup = QT_TR_NOOP("TechDraw");
@@ -1931,16 +1625,12 @@ void CmdTechDrawDraftView::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
 
-    std::vector<App::DocumentObject*> objects = getSelection().getObjectsOfType(
-        App::DocumentObject::getClassTypeId()
-    );
+    std::vector<App::DocumentObject*> objects =
+        getSelection().getObjectsOfType(App::DocumentObject::getClassTypeId());
 
     if (objects.empty()) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Wrong selection"),
-            QObject::tr("Select at least one object")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong selection"),
+                             QObject::tr("Select at least one object"));
         return;
     }
 
@@ -1953,61 +1643,32 @@ void CmdTechDrawDraftView::activated(int iMsg)
     std::pair<Base::Vector3d, Base::Vector3d> dirs = DrawGuiUtil::get3DDirAndRot();
     Base::Vector3d checkedDir = checkDirectionVsBasis(dirs.first);
     for (auto* obj : objects) {
-        if (obj->isDerivedFrom<TechDraw::DrawPage>() || obj->isDerivedFrom<TechDraw::DrawView>()) {
+         if (obj->isDerivedFrom<TechDraw::DrawPage>() ||
+             obj->isDerivedFrom<TechDraw::DrawView>()) {
             // skip over TechDraw objects as they are not valid subjects for a DraftView
             continue;
         }
         std::string FeatName = getUniqueObjectName("DraftView");
         std::string SourceName = obj->getNameInDocument();
         openCommand(QT_TRANSLATE_NOOP("Command", "Create DraftView"));
-        doCommand(
-            Doc,
-            "App.activeDocument().addObject('TechDraw::DrawViewDraft', '%s')",
-            FeatName.c_str()
-        );
-        doCommand(
-            Doc,
-            "App.activeDocument().%s.translateLabel('DrawViewDraft', 'DraftView', '%s')",
-            FeatName.c_str(),
-            FeatName.c_str()
-        );
-        doCommand(
-            Doc,
-            "App.activeDocument().%s.Source = App.activeDocument().%s",
-            FeatName.c_str(),
-            SourceName.c_str()
-        );
-        doCommand(
-            Doc,
-            "App.activeDocument().%s.addView(App.activeDocument().%s)",
-            PageName.c_str(),
-            FeatName.c_str()
-        );
-        doCommand(
-            Doc,
-            "if App.activeDocument().%s.Scale: App.activeDocument().%s.Scale = "
-            "App.activeDocument().%s.Scale",
-            PageName.c_str(),
-            FeatName.c_str(),
-            PageName.c_str()
-        );
-        doCommand(
-            Doc,
-            "App.activeDocument().%s.Direction = FreeCAD.Vector(%.12f, %.12f, %.12f)",
-            FeatName.c_str(),
-            checkedDir.x,
-            checkedDir.y,
-            checkedDir.z
-        );
+        doCommand(Doc, "App.activeDocument().addObject('TechDraw::DrawViewDraft', '%s')",
+                  FeatName.c_str());
+        doCommand(Doc, "App.activeDocument().%s.translateLabel('DrawViewDraft', 'DraftView', '%s')",
+              FeatName.c_str(), FeatName.c_str());
+        doCommand(Doc, "App.activeDocument().%s.Source = App.activeDocument().%s", FeatName.c_str(),
+                  SourceName.c_str());
+        doCommand(Doc, "App.activeDocument().%s.addView(App.activeDocument().%s)", PageName.c_str(),
+                  FeatName.c_str());
+        doCommand(Doc, "if App.activeDocument().%s.Scale: App.activeDocument().%s.Scale = App.activeDocument().%s.Scale",
+                  PageName.c_str(), FeatName.c_str(), PageName.c_str());
+        doCommand(Doc, "App.activeDocument().%s.Direction = FreeCAD.Vector(%.12f, %.12f, %.12f)",
+                  FeatName.c_str(), checkedDir.x, checkedDir.y, checkedDir.z);
         updateActive();
         commitCommand();
     }
 }
 
-bool CmdTechDrawDraftView::isActive()
-{
-    return DrawGuiUtil::needPage(this);
-}
+bool CmdTechDrawDraftView::isActive() { return DrawGuiUtil::needPage(this); }
 
 //===========================================================================
 // TechDraw_ArchView
@@ -2015,8 +1676,7 @@ bool CmdTechDrawDraftView::isActive()
 
 DEF_STD_CMD_A(CmdTechDrawArchView)
 
-CmdTechDrawArchView::CmdTechDrawArchView()
-    : Command("TechDraw_ArchView")
+CmdTechDrawArchView::CmdTechDrawArchView() : Command("TechDraw_ArchView")
 {
     // setting the Gui eye-candy
     sGroup = QT_TR_NOOP("TechDraw");
@@ -2031,13 +1691,13 @@ void CmdTechDrawArchView::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
 
-    const std::vector<App::DocumentObject*> objects = getSelection().getObjectsOfType(
-        App::DocumentObject::getClassTypeId()
-    );
+    const std::vector<App::DocumentObject*> objects =
+        getSelection().getObjectsOfType(App::DocumentObject::getClassTypeId());
     App::DocumentObject* archObject = nullptr;
     int archCount = 0;
     for (auto& obj : objects) {
-        if (obj->isDerivedFrom<TechDraw::DrawPage>() || obj->isDerivedFrom<TechDraw::DrawView>()) {
+        if (obj->isDerivedFrom<TechDraw::DrawPage>() ||
+            obj->isDerivedFrom<TechDraw::DrawView>()) {
             // skip over TechDraw objects as they are not valid subjects for a ArchView
             continue;
         }
@@ -2047,20 +1707,14 @@ void CmdTechDrawArchView::activated(int iMsg)
         }
     }
     if (archCount > 1) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Wrong selection"),
-            QObject::tr("Select only 1 BIM section plane")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong selection"),
+                             QObject::tr("Select only 1 BIM section plane"));
         return;
     }
 
     if (!archObject) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Wrong selection"),
-            QObject::tr("No BIM section plane in selection")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Wrong selection"),
+                             QObject::tr("No BIM section plane in selection"));
         return;
     }
 
@@ -2073,41 +1727,21 @@ void CmdTechDrawArchView::activated(int iMsg)
     std::string FeatName = getUniqueObjectName("BIM view");
     std::string SourceName = archObject->getNameInDocument();
     openCommand(QT_TRANSLATE_NOOP("Command", "Create BIM view"));
-    doCommand(Doc, "App.activeDocument().addObject('TechDraw::DrawViewArch', '%s')", FeatName.c_str());
-    doCommand(
-        Doc,
-        "App.activeDocument().%s.translateLabel('DrawViewArch', 'BIM view', '%s')",
-        FeatName.c_str(),
-        FeatName.c_str()
-    );
-    doCommand(
-        Doc,
-        "App.activeDocument().%s.Source = App.activeDocument().%s",
-        FeatName.c_str(),
-        SourceName.c_str()
-    );
-    doCommand(
-        Doc,
-        "App.activeDocument().%s.addView(App.activeDocument().%s)",
-        PageName.c_str(),
-        FeatName.c_str()
-    );
-    doCommand(
-        Doc,
-        "if App.activeDocument().%s.Scale: App.activeDocument().%s.Scale = "
-        "App.activeDocument().%s.Scale",
-        PageName.c_str(),
-        FeatName.c_str(),
-        PageName.c_str()
-    );
+    doCommand(Doc, "App.activeDocument().addObject('TechDraw::DrawViewArch', '%s')",
+              FeatName.c_str());
+    doCommand(Doc, "App.activeDocument().%s.translateLabel('DrawViewArch', 'BIM view', '%s')",
+              FeatName.c_str(), FeatName.c_str());
+    doCommand(Doc, "App.activeDocument().%s.Source = App.activeDocument().%s", FeatName.c_str(),
+              SourceName.c_str());
+    doCommand(Doc, "App.activeDocument().%s.addView(App.activeDocument().%s)", PageName.c_str(),
+              FeatName.c_str());
+    doCommand(Doc, "if App.activeDocument().%s.Scale: App.activeDocument().%s.Scale = App.activeDocument().%s.Scale",
+        PageName.c_str(), FeatName.c_str(), PageName.c_str());
     updateActive();
     commitCommand();
 }
 
-bool CmdTechDrawArchView::isActive()
-{
-    return DrawGuiUtil::needPage(this);
-}
+bool CmdTechDrawArchView::isActive() { return DrawGuiUtil::needPage(this); }
 
 //===========================================================================
 // TechDraw_SpreadsheetView
@@ -2115,8 +1749,7 @@ bool CmdTechDrawArchView::isActive()
 
 DEF_STD_CMD_A(CmdTechDrawSpreadsheetView)
 
-CmdTechDrawSpreadsheetView::CmdTechDrawSpreadsheetView()
-    : Command("TechDraw_SpreadsheetView")
+CmdTechDrawSpreadsheetView::CmdTechDrawSpreadsheetView() : Command("TechDraw_SpreadsheetView")
 {
     // setting the
     sGroup = QT_TR_NOOP("TechDraw");
@@ -2137,10 +1770,11 @@ void CmdTechDrawSpreadsheetView::activated(int iMsg)
     auto* document = page->getDocument();
     const std::string pageName = page->getNameInDocument();
 
-    const std::vector<App::DocumentObject*> spreads = getSelection().getObjectsOfType(
-        Spreadsheet::Sheet::getClassTypeId()
-    );
-    auto* spreadsheet = spreads.empty() ? nullptr : static_cast<Spreadsheet::Sheet*>(spreads.front());
+    const std::vector<App::DocumentObject*> spreads =
+        getSelection().getObjectsOfType(Spreadsheet::Sheet::getClassTypeId());
+    auto* spreadsheet = spreads.empty()
+        ? nullptr
+        : static_cast<Spreadsheet::Sheet*>(spreads.front());
 
     openCommand(QT_TRANSLATE_NOOP("Command", "Create Spreadsheet View"));
 
@@ -2150,51 +1784,39 @@ void CmdTechDrawSpreadsheetView::activated(int iMsg)
     }
     else {
         spreadsheetName = document->getUniqueObjectName("Spreadsheet");
-        doCommand(
-            Doc,
-            "App.getDocument('%s').addObject('Spreadsheet::Sheet', '%s')",
-            document->getName(),
-            spreadsheetName.c_str()
-        );
+        doCommand(Doc,
+                  "App.getDocument('%s').addObject('Spreadsheet::Sheet', '%s')",
+                  document->getName(),
+                  spreadsheetName.c_str());
     }
 
     const std::string viewName = document->getUniqueObjectName("Sheet");
-    doCommand(
-        Doc,
-        "App.getDocument('%s').addObject('TechDraw::DrawViewSpreadsheet', '%s')",
-        document->getName(),
-        viewName.c_str()
-    );
-    doCommand(
-        Doc,
-        "App.getDocument('%s').%s.translateLabel('DrawViewSpreadsheet', 'Sheet', '%s')",
-        document->getName(),
-        viewName.c_str(),
-        viewName.c_str()
-    );
-    doCommand(
-        Doc,
-        "App.getDocument('%s').%s.Source = App.getDocument('%s').%s",
-        document->getName(),
-        viewName.c_str(),
-        document->getName(),
-        spreadsheetName.c_str()
-    );
-    doCommand(
-        Doc,
-        "App.getDocument('%s').%s.addView(App.getDocument('%s').%s)",
-        document->getName(),
-        pageName.c_str(),
-        document->getName(),
-        viewName.c_str()
-    );
-    doCommand(
-        Doc,
-        "App.getDocument('%s').%s.ViewObject.ClaimSheetAsChild = %s",
-        document->getName(),
-        viewName.c_str(),
-        spreadsheet ? "False" : "True"
-    );
+    doCommand(Doc,
+              "App.getDocument('%s').addObject('TechDraw::DrawViewSpreadsheet', '%s')",
+              document->getName(),
+              viewName.c_str());
+    doCommand(Doc,
+              "App.getDocument('%s').%s.translateLabel('DrawViewSpreadsheet', 'Sheet', '%s')",
+              document->getName(),
+              viewName.c_str(),
+              viewName.c_str());
+    doCommand(Doc,
+              "App.getDocument('%s').%s.Source = App.getDocument('%s').%s",
+              document->getName(),
+              viewName.c_str(),
+              document->getName(),
+              spreadsheetName.c_str());
+    doCommand(Doc,
+              "App.getDocument('%s').%s.addView(App.getDocument('%s').%s)",
+              document->getName(),
+              pageName.c_str(),
+              document->getName(),
+              viewName.c_str());
+    doCommand(Doc,
+              "App.getDocument('%s').%s.ViewObject.ClaimSheetAsChild = %s",
+              document->getName(),
+              viewName.c_str(),
+              spreadsheet ? "False" : "True");
     updateActive();
 
     auto* view = dynamic_cast<TechDraw::DrawViewSpreadsheet*>(document->getObject(viewName.c_str()));
@@ -2204,7 +1826,10 @@ void CmdTechDrawSpreadsheetView::activated(int iMsg)
     }
 
     Gui::Control().showDialog(new TaskDlgSpreadsheetView(page, view, true), document);
-    doCommand(Gui, "Gui.getDocument('%s').setEdit('%s')", document->getName(), viewName.c_str());
+    doCommand(Gui,
+              "Gui.getDocument('%s').setEdit('%s')",
+              document->getName(),
+              viewName.c_str());
 }
 
 bool CmdTechDrawSpreadsheetView::isActive()
@@ -2219,8 +1844,7 @@ bool CmdTechDrawSpreadsheetView::isActive()
 
 DEF_STD_CMD_A(CmdTechDrawExportPageSVG)
 
-CmdTechDrawExportPageSVG::CmdTechDrawExportPageSVG()
-    : Command("TechDraw_ExportPageSVG")
+CmdTechDrawExportPageSVG::CmdTechDrawExportPageSVG() : Command("TechDraw_ExportPageSVG")
 {
     sGroup = QT_TR_NOOP("File");
     sMenuText = QT_TR_NOOP("Export Page as SVG");
@@ -2248,19 +1872,14 @@ void CmdTechDrawExportPageSVG::activated(int iMsg)
         vpPage->getMDIViewPage()->saveSVG();
     }
     else {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("No drawing page"),
-            QObject::tr("FreeCAD could not find a page to export")
-        );
+        QMessageBox::warning(Gui::getMainWindow(),
+                             QObject::tr("No drawing page"),
+                             QObject::tr("FreeCAD could not find a page to export"));
         return;
     }
 }
 
-bool CmdTechDrawExportPageSVG::isActive()
-{
-    return DrawGuiUtil::needPage(this);
-}
+bool CmdTechDrawExportPageSVG::isActive() { return DrawGuiUtil::needPage(this); }
 
 //===========================================================================
 // TechDraw_ExportPageDXF
@@ -2268,8 +1887,7 @@ bool CmdTechDrawExportPageSVG::isActive()
 
 DEF_STD_CMD_A(CmdTechDrawExportPageDXF)
 
-CmdTechDrawExportPageDXF::CmdTechDrawExportPageDXF()
-    : Command("TechDraw_ExportPageDXF")
+CmdTechDrawExportPageDXF::CmdTechDrawExportPageDXF() : Command("TechDraw_ExportPageDXF")
 {
     sGroup = QT_TR_NOOP("File");
     sMenuText = QT_TR_NOOP("Export Page as DXF");
@@ -2291,11 +1909,9 @@ void CmdTechDrawExportPageDXF::activated(int iMsg)
     for (auto& v : views) {
         if (v->isDerivedFrom<TechDraw::DrawViewArch>()) {
             QMessageBox::StandardButton rc = QMessageBox::question(
-                Gui::getMainWindow(),
-                QObject::tr("Cannot export selection"),
+                Gui::getMainWindow(), QObject::tr("Cannot export selection"),
                 QObject::tr("Page contains a BIM view which will not be exported. Continue?"),
-                QMessageBox::StandardButtons(QMessageBox::Yes | QMessageBox::No)
-            );
+                QMessageBox::StandardButtons(QMessageBox::Yes | QMessageBox::No));
             if (rc == QMessageBox::No) {
                 return;
             }
@@ -2305,14 +1921,11 @@ void CmdTechDrawExportPageDXF::activated(int iMsg)
         }
     }
 
-    // WF? allow more than one TD Page per Dxf file??  1 TD page = 1 DXF file = 1 drawing?
+    //WF? allow more than one TD Page per Dxf file??  1 TD page = 1 DXF file = 1 drawing?
     QString defaultDir;
     QString fileName = Gui::FileDialog::getSaveFileName(
-        Gui::getMainWindow(),
-        QObject::tr("Save DXF file"),
-        defaultDir,
-        Gui::FileDialog::FilterList {{QStringLiteral("DXF"), {"*.dxf"}}}
-    );
+        Gui::getMainWindow(), QObject::tr("Save DXF file"), defaultDir,
+        Gui::FileDialog::FilterList{{QStringLiteral("DXF"), {"*.dxf"}}});
 
     if (fileName.isEmpty()) {
         return;
@@ -2324,19 +1937,12 @@ void CmdTechDrawExportPageDXF::activated(int iMsg)
     auto filespec = Base::Tools::escapeEncodeFilename(
         DU::cleanFilespecBackslash(fileName.toStdString())
     );
-    doCommand(
-        Doc,
-        "TechDraw.writeDXFPage(App.activeDocument().%s, u\"%s\")",
-        PageName.c_str(),
-        filespec.c_str()
-    );
+    doCommand(Doc, "TechDraw.writeDXFPage(App.activeDocument().%s, u\"%s\")", PageName.c_str(),
+              filespec.c_str());
     commitCommand();
 }
 
-bool CmdTechDrawExportPageDXF::isActive()
-{
-    return DrawGuiUtil::needPage(this);
-}
+bool CmdTechDrawExportPageDXF::isActive() { return DrawGuiUtil::needPage(this); }
 
 //===========================================================================
 // TechDraw_ExportPagePDF
@@ -2344,8 +1950,7 @@ bool CmdTechDrawExportPageDXF::isActive()
 
 DEF_STD_CMD_A(CmdTechDrawExportPagePDF)
 
-CmdTechDrawExportPagePDF::CmdTechDrawExportPagePDF()
-    : Command("TechDraw_ExportPagePDF")
+CmdTechDrawExportPagePDF::CmdTechDrawExportPagePDF() : Command("TechDraw_ExportPagePDF")
 {
     sGroup = QT_TR_NOOP("File");
     sMenuText = QT_TR_NOOP("Export Page as PDF");
@@ -2365,15 +1970,12 @@ void CmdTechDrawExportPagePDF::activated(int iMsg)
     }
 }
 
-bool CmdTechDrawExportPagePDF::isActive()
-{
-    return DrawGuiUtil::needPage(this);
-}
+bool CmdTechDrawExportPagePDF::isActive() { return DrawGuiUtil::needPage(this); }
 
 //===========================================================================
 // TechDraw_ExportGroup
 //===========================================================================
-class CmdTechDrawExportGroup: public Gui::GroupCommand
+class CmdTechDrawExportGroup : public Gui::GroupCommand
 {
 public:
     CmdTechDrawExportGroup()
@@ -2400,10 +2002,7 @@ public:
         return "CmdTechDrawExportGroup";
     }
 
-    bool isActive() override
-    {
-        return DrawGuiUtil::needPage(this);
-    }
+    bool isActive() override { return DrawGuiUtil::needPage(this); }
 };
 
 //===========================================================================
@@ -2412,14 +2011,12 @@ public:
 
 DEF_STD_CMD_A(CmdTechDrawProjectShape)
 
-CmdTechDrawProjectShape::CmdTechDrawProjectShape()
-    : Command("TechDraw_ProjectShape")
+CmdTechDrawProjectShape::CmdTechDrawProjectShape() : Command("TechDraw_ProjectShape")
 {
     sAppModule = "TechDraw";
     sGroup = QT_TR_NOOP("TechDraw");
     sMenuText = QT_TR_NOOP("Project Shape");
-    sToolTipText
-        = QT_TR_NOOP("Creates a projected geometry of the selected object in the 3D view from the current camera angle");
+    sToolTipText = QT_TR_NOOP("Creates a projected geometry of the selected object in the 3D view from the current camera angle");
     sWhatsThis = "TechDraw_ProjectShape";
     sStatusTip = sToolTipText;
     sPixmap = "actions/TechDraw_ProjectShape";
@@ -2434,10 +2031,7 @@ void CmdTechDrawProjectShape::activated(int iMsg)
     }
 }
 
-bool CmdTechDrawProjectShape::isActive()
-{
-    return true;
-}
+bool CmdTechDrawProjectShape::isActive() { return true; }
 
 void CreateTechDrawCommands()
 {
@@ -2468,6 +2062,7 @@ void CreateTechDrawCommands()
     rcCmdMgr.addCommand(new CmdTechDrawBalloon());
     rcCmdMgr.addCommand(new CmdTechDrawProjectShape());
     rcCmdMgr.addCommand(new CmdTechDrawBrokenView());
+
 }
 
 //****************************************
@@ -2485,37 +2080,33 @@ void getSelectedShapes(
 {
     Gui::ResolveMode resolve = Gui::ResolveMode::OldStyleElement;
     bool single = false;
-    auto selection = cmd->getSelection().getSelectionEx(
-        nullptr,
-        App::DocumentObject::getClassTypeId(),
-        resolve,
-        single
-    );
+    auto selection = cmd->getSelection().getSelectionEx(nullptr, App::DocumentObject::getClassTypeId(),
+                                                   resolve, single);
     for (auto& sel : selection) {
         bool is_linked = false;
         auto obj = sel.getObject();
         if (obj->isDerivedFrom<TechDraw::DrawPage>()) {
             continue;
         }
-        if (obj->isDerivedFrom<App::LinkElement>() || obj->isDerivedFrom<App::LinkGroup>()
+        if (obj->isDerivedFrom<App::LinkElement>()
+            || obj->isDerivedFrom<App::LinkGroup>()
             || obj->isDerivedFrom<App::Link>()) {
             is_linked = true;
         }
-        // If parent of the obj is a link to another document, we possibly need to treat non-link
-        // obj as linked, too 1st, is obj in another document?
+        // If parent of the obj is a link to another document, we possibly need to treat non-link obj as linked, too
+        // 1st, is obj in another document?
         if (obj->getDocument() != cmd->getDocument()) {
             std::set<App::DocumentObject*> parents = obj->getInListEx(true);
             for (auto& parent : parents) {
-                // Only consider parents in the current document, i.e. possible links in this View's
-                // document
+                // Only consider parents in the current document, i.e. possible links in this View's document
                 if (parent->getDocument() != cmd->getDocument()) {
                     continue;
                 }
                 // 2nd, do we really have a link to obj?
                 if (parent->isDerivedFrom<App::LinkElement>()
-                    || parent->isDerivedFrom<App::LinkGroup>() || parent->isDerivedFrom<App::Link>()) {
-                    // We have a link chain from this document to obj, and obj is in another
-                    // document -> it is an XLink target
+                    || parent->isDerivedFrom<App::LinkGroup>()
+                    || parent->isDerivedFrom<App::Link>()) {
+                    // We have a link chain from this document to obj, and obj is in another document -> it is an XLink target
                     is_linked = true;
                 }
             }
@@ -2524,13 +2115,13 @@ void getSelectedShapes(
             xShapes.push_back(obj);
             continue;
         }
-        // not a Link and not null.  assume to be drawable.  Undrawables will be
-        //  skipped later.
+        //not a Link and not null.  assume to be drawable.  Undrawables will be
+        // skipped later.
         shapes.push_back(obj);
         if (faceObj) {
             continue;
         }
-        // don't know if this works for an XLink
+        //don't know if this works for an XLink
         for (auto& sub : sel.getSubNames()) {
             if (TechDraw::DrawUtil::getGeomTypeFromName(sub) == "Face") {
                 faceName = sub;
@@ -2545,7 +2136,7 @@ void getSelectedShapes(
 std::pair<Base::Vector3d, Base::Vector3d> viewDirection()
 {
     if (!Preferences::useCameraDirection()) {
-        return {Base::Vector3d(0, -1, 0), Base::Vector3d(1, 0, 0)};
+        return { Base::Vector3d(0, -1, 0), Base::Vector3d(1, 0, 0) };
     }
 
     auto faceInfo = faceFromSelection();
@@ -2559,24 +2150,21 @@ std::pair<Base::Vector3d, Base::Vector3d> viewDirection()
 std::pair<App::DocumentObject*, std::string> faceFromSelection()
 {
     auto selection = Gui::Selection().getSelectionEx(
-        nullptr,
-        App::DocumentObject::getClassTypeId(),
-        Gui::ResolveMode::NoResolve
-    );
+        nullptr, App::DocumentObject::getClassTypeId(), Gui::ResolveMode::NoResolve);
 
     if (selection.empty()) {
-        return {nullptr, ""};
+        return { nullptr, "" };
     }
 
     for (auto& sel : selection) {
         for (auto& sub : sel.getSubNames()) {
             if (TechDraw::DrawUtil::getGeomTypeFromName(sub) == "Face") {
-                return {sel.getObject(), sub};
+                return { sel.getObject(), sub };
             }
         }
     }
 
-    return {nullptr, ""};
+    return { nullptr, "" };
 }
 
 //! checks for directions that are almost +/- x,y,z.
@@ -2588,21 +2176,17 @@ Base::Vector3d checkDirectionVsBasis(Base::Vector3d dir)
     }
 
     double angleDeg = Base::toDegrees(dir.GetAngle(closest));
-    constexpr double MaxAngleDeg {1.0};  // absolutely a WAG.
+    constexpr double MaxAngleDeg{1.0};  // absolutely a WAG.
     if (std::fabs(angleDeg) < MaxAngleDeg) {
         // close to a basis, but not quite equal
-        auto msgText = QObject::tr(
-                           "Selected Direction is within %1 degrees of a standard direction. "
-                           "Replace selected Direction with %2?"
-        )
-                           .arg(QString::number(angleDeg))
-                           .arg(QString::fromStdString(DU::formatVector(closest)));
+        auto msgText = QObject::tr("Selected Direction is within %1 degrees of a standard direction. "
+                    "Replace selected Direction with %2?")
+                    .arg(QString::number(angleDeg))
+                    .arg(QString::fromStdString(DU::formatVector(closest)));
         QMessageBox::StandardButton rc = QMessageBox::question(
-            Gui::getMainWindow(),
-            QObject::tr("Direction is close to standard"),
+            Gui::getMainWindow(), QObject::tr("Direction is close to standard"),
             msgText,
-            QMessageBox::StandardButtons(QMessageBox::Yes | QMessageBox::No)
-        );
+            QMessageBox::StandardButtons(QMessageBox::Yes | QMessageBox::No));
         if (rc == QMessageBox::Yes) {
             return closest;
         }
@@ -2610,4 +2194,6 @@ Base::Vector3d checkDirectionVsBasis(Base::Vector3d dir)
 
     // not close to a basis vector.
     return dir;
+
 }
+

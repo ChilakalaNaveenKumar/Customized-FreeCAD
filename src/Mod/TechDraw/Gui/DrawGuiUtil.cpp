@@ -24,7 +24,7 @@
  ***************************************************************************/
 
 
-#include <sstream>
+# include <sstream>
 
 #include <QBitmap>
 #include <QColor>
@@ -36,9 +36,9 @@
 #include <QRectF>
 #include <QString>
 
-#include <BRepAdaptor_Surface.hxx>
-#include <BRepLProp_SLProps.hxx>
-#include <gp_Dir.hxx>
+# include <BRepAdaptor_Surface.hxx>
+# include <BRepLProp_SLProps.hxx>
+# include <gp_Dir.hxx>
 
 #include <App/Application.h>
 #include <App/Document.h>
@@ -91,15 +91,15 @@ void DrawGuiUtil::loadArrowBox(QComboBox* qcb)
 {
     qcb->clear();
     auto mwGrp = App::GetApplication().GetParameterGroupByPath(
-        "User parameter:BaseApp/Preferences/MainWindow"
-    );
+        "User parameter:BaseApp/Preferences/MainWindow");
 
     auto curStyleSheet = mwGrp->GetASCII("StyleSheet", "None");
     auto curTheme = mwGrp->GetASCII("Theme", "None");
 
     int i = 0;
     for (; i < ArrowPropEnum::ArrowCount; i++) {
-        qcb->addItem(QCoreApplication::translate("ArrowPropEnum", ArrowPropEnum::ArrowTypeEnums[i]));
+        qcb->addItem(
+            QCoreApplication::translate("ArrowPropEnum", ArrowPropEnum::ArrowTypeEnums[i]));
         QIcon itemIcon(QString::fromUtf8(ArrowPropEnum::ArrowTypeIcons[i].c_str()));
         if (isStyleSheetDark(curStyleSheet) || isStyleSheetDark(curTheme)) {
             QColor textColor = Preferences::lightTextColor().asValue<QColor>();
@@ -117,8 +117,7 @@ void DrawGuiUtil::loadBalloonShapeBox(QComboBox* qballooncb)
 {
     qballooncb->clear();
     auto mwGrp = App::GetApplication().GetParameterGroupByPath(
-        "User parameter:BaseApp/Preferences/MainWindow"
-    );
+        "User parameter:BaseApp/Preferences/MainWindow");
 
     auto curStyleSheet = mwGrp->GetASCII("StyleSheet", "None");
     auto curTheme = mwGrp->GetASCII("Theme", "None");
@@ -126,8 +125,7 @@ void DrawGuiUtil::loadBalloonShapeBox(QComboBox* qballooncb)
     int i = 0;
     for (; i < BalloonPropEnum::BalloonCount; i++) {
         qballooncb->addItem(
-            QCoreApplication::translate("BalloonPropEnum", BalloonPropEnum::BalloonTypeEnums[i])
-        );
+            QCoreApplication::translate("BalloonPropEnum", BalloonPropEnum::BalloonTypeEnums[i]));
         QIcon itemIcon(QString::fromUtf8(BalloonPropEnum::BalloonTypeIcons[i].c_str()));
         if (isStyleSheetDark(curStyleSheet) || isStyleSheetDark(curTheme)) {
             QColor textColor = Preferences::lightTextColor().asValue<QColor>();
@@ -145,8 +143,7 @@ void DrawGuiUtil::loadMattingStyleBox(QComboBox* qmattingcb)
 {
     qmattingcb->clear();
     auto mwGrp = App::GetApplication().GetParameterGroupByPath(
-        "User parameter:BaseApp/Preferences/MainWindow"
-    );
+        "User parameter:BaseApp/Preferences/MainWindow");
 
     auto curStyleSheet = mwGrp->GetASCII("StyleSheet", "None");
     auto curTheme = mwGrp->GetASCII("Theme", "None");
@@ -154,8 +151,7 @@ void DrawGuiUtil::loadMattingStyleBox(QComboBox* qmattingcb)
     int i = 0;
     for (; i < MattingPropEnum::MattingCount; i++) {
         qmattingcb->addItem(
-            QCoreApplication::translate("MattingPropEnum", MattingPropEnum::MattingTypeEnums[i])
-        );
+            QCoreApplication::translate("MattingPropEnum", MattingPropEnum::MattingTypeEnums[i]));
         QIcon itemIcon(QString::fromUtf8(MattingPropEnum::MattingTypeIcons[i].c_str()));
         if (isStyleSheetDark(curStyleSheet) || isStyleSheetDark(curTheme)) {
             QColor textColor = Preferences::lightTextColor().asValue<QColor>();
@@ -221,7 +217,8 @@ void DrawGuiUtil::loadLineGroupChoices(QComboBox* combo)
 
 
 //! make an icon that shows a sample of lineNumber in the current line standard
-QIcon DrawGuiUtil::iconForLine(size_t lineNumber, TechDraw::LineGenerator* generator)
+QIcon DrawGuiUtil::iconForLine(size_t lineNumber,
+                               TechDraw::LineGenerator* generator)
 {
     //    Base::Console().message("DGU::iconForLine(lineNumber: {})\n", lineNumber);
     constexpr int iconSize {64};
@@ -240,13 +237,12 @@ QIcon DrawGuiUtil::iconForLine(size_t lineNumber, TechDraw::LineGenerator* gener
 
     QSize lineIconSize(iconSize, iconSize);
     auto mwGrp = App::GetApplication().GetParameterGroupByPath(
-        "User parameter:BaseApp/Preferences/MainWindow"
-    );
+        "User parameter:BaseApp/Preferences/MainWindow");
 
     auto curStyleSheet = mwGrp->GetASCII("StyleSheet", "None");
     auto curTheme = mwGrp->GetASCII("Theme", "None");
 
-    QColor textColor {Qt::black};
+    QColor textColor{Qt::black};
     if (isStyleSheetDark(curStyleSheet) || isStyleSheetDark(curTheme)) {
         textColor = Preferences::lightTextColor().asValue<QColor>();
     }
@@ -312,11 +308,9 @@ TechDraw::DrawPage* DrawGuiUtil::findPage(Gui::Command* cmd, bool findAny)
             foundPageObjects.insert(foundPageObjects.end(), docPages.begin(), docPages.end());
         }
         if (foundPageObjects.empty()) {
-            QMessageBox::warning(
-                Gui::getMainWindow(),
-                QObject::tr("No page found"),
-                QObject::tr("No Drawing Pages available.")
-            );
+            QMessageBox::warning(Gui::getMainWindow(),
+                                 QObject::tr("No page found"),
+                                 QObject::tr("No Drawing Pages available."));
             return nullptr;
         }
 
@@ -346,9 +340,8 @@ TechDraw::DrawPage* DrawGuiUtil::findPage(Gui::Command* cmd, bool findAny)
     }
 
     // check Selection for a page
-    std::vector<App::DocumentObject*> selPages = Gui::Command::getSelection().getObjectsOfType(
-        TechDraw::DrawPage::getClassTypeId()
-    );
+    std::vector<App::DocumentObject*> selPages =
+        Gui::Command::getSelection().getObjectsOfType(TechDraw::DrawPage::getClassTypeId());
     if (selPages.empty()) {
         // no page in selection, try this document
         auto docPages = cmd->getDocument()->getObjectsOfType(TechDraw::DrawPage::getClassTypeId());
@@ -381,7 +374,7 @@ TechDraw::DrawPage* DrawGuiUtil::findPage(Gui::Command* cmd, bool findAny)
                 if (selName.empty()) {
                     showNoPageMessage();
                     return nullptr;
-                }
+            }
                 App::Document* doc = cmd->getDocument();
                 return static_cast<TechDraw::DrawPage*>(doc->getObject(selName.c_str()));
             }
@@ -421,19 +414,16 @@ TechDraw::DrawPage* DrawGuiUtil::findPage(Gui::Command* cmd, bool findAny)
 
 void DrawGuiUtil::showNoPageMessage()
 {
-    QMessageBox::warning(
-        Gui::getMainWindow(),
-        QObject::tr("No page selected"),
-        QObject::tr("This function needs a page.")
-    );
+    QMessageBox::warning(Gui::getMainWindow(),
+                    QObject::tr("No page selected"),
+                    QObject::tr("This function needs a page."));
 }
 
 bool DrawGuiUtil::isDraftObject(App::DocumentObject* obj)
 {
     bool result = false;
-    App::PropertyPythonObject* proxy = dynamic_cast<App::PropertyPythonObject*>(
-        obj->getPropertyByName("Proxy")
-    );
+    App::PropertyPythonObject* proxy =
+        dynamic_cast<App::PropertyPythonObject*>(obj->getPropertyByName("Proxy"));
 
     if (proxy) {
         // if no proxy, can not be Draft obj
@@ -465,9 +455,8 @@ bool DrawGuiUtil::isDraftObject(App::DocumentObject* obj)
 bool DrawGuiUtil::isArchObject(App::DocumentObject* obj)
 {
     bool result = false;
-    App::PropertyPythonObject* proxy = dynamic_cast<App::PropertyPythonObject*>(
-        obj->getPropertyByName("Proxy")
-    );
+    App::PropertyPythonObject* proxy =
+        dynamic_cast<App::PropertyPythonObject*>(obj->getPropertyByName("Proxy"));
 
     if (proxy) {
         // if no proxy, can not be Arch obj
@@ -497,9 +486,8 @@ bool DrawGuiUtil::isArchObject(App::DocumentObject* obj)
 bool DrawGuiUtil::isArchSection(App::DocumentObject* obj)
 {
     bool result = false;
-    App::PropertyPythonObject* proxy = dynamic_cast<App::PropertyPythonObject*>(
-        obj->getPropertyByName("Proxy")
-    );
+    App::PropertyPythonObject* proxy =
+        dynamic_cast<App::PropertyPythonObject*>(obj->getPropertyByName("Proxy"));
 
     if (proxy) {
         // if no proxy, can not be Arch obj
@@ -584,8 +572,11 @@ void DrawGuiUtil::dumpRectF(const char* text, const QRectF& r)
     double right = r.right();
     double top = r.top();
     double bottom = r.bottom();
-    Base::Console()
-        .message("Extents: L: {:.3f}, R: {:.3f}, T: {:.3f}, B: {:.3f}\n", left, right, top, bottom);
+    Base::Console().message("Extents: L: {:.3f}, R: {:.3f}, T: {:.3f}, B: {:.3f}\n",
+                            left,
+                            right,
+                            top,
+                            bottom);
     Base::Console().message("Size: W: {:.3f} H: {:.3f}\n", r.width(), r.height());
     Base::Console().message("Centre: ({:.3f}, {:.3f})\n", r.center().x(), r.center().y());
 }
@@ -629,10 +620,8 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawGuiUtil::get3DDirAndRot()
     return result;
 }
 
-std::pair<Base::Vector3d, Base::Vector3d> DrawGuiUtil::getProjDirFromFace(
-    App::DocumentObject* obj,
-    std::string faceName
-)
+std::pair<Base::Vector3d, Base::Vector3d> DrawGuiUtil::getProjDirFromFace(App::DocumentObject* obj,
+                                                                          std::string faceName)
 {
     std::pair<Base::Vector3d, Base::Vector3d> d3Dirs = get3DDirAndRot();
     std::pair<Base::Vector3d, Base::Vector3d> dirs;
@@ -642,12 +631,11 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawGuiUtil::getProjDirFromFace(
     projDir = d3Dirs.first;
     rotVec = d3Dirs.second;
 
-    auto ts = Part::Feature::getShape(
-        obj,
-        Part::ShapeOption::NeedSubElement | Part::ShapeOption::ResolveLink
-            | Part::ShapeOption::Transform,
-        faceName.c_str()
-    );
+    auto ts = Part::Feature::getShape(obj,
+                                        Part::ShapeOption::NeedSubElement
+                                      | Part::ShapeOption::ResolveLink
+                                      | Part::ShapeOption::Transform,
+                                      faceName.c_str());
 
     if (ts.IsNull() || ts.ShapeType() != TopAbs_FACE) {
         Base::Console().warning("getProjDirFromFace({}) is not a Face\n", faceName);
@@ -737,8 +725,7 @@ Base::Vector3d DrawGuiUtil::fromSceneCoords(const Base::Vector3d& sceneCoord, bo
     Base::Vector3d result;
     if (invert) {
         result = Rez::appX(DU::invertY(sceneCoord));
-    }
-    else {
+    } else {
         result = Rez::appX(sceneCoord);
     }
     return result;
@@ -750,8 +737,7 @@ Base::Vector3d DrawGuiUtil::toSceneCoords(const Base::Vector3d& pageCoord, bool 
     Base::Vector3d result;
     if (invert) {
         result = Rez::guiX(DU::invertY(pageCoord));
-    }
-    else {
+    } else {
         result = Rez::guiX(pageCoord);
     }
     return result;
@@ -760,7 +746,7 @@ Base::Vector3d DrawGuiUtil::toSceneCoords(const Base::Vector3d& pageCoord, bool 
 //! convert unscaled, unrotated point to scaled, rotated view coordinates
 Base::Vector3d DrawGuiUtil::toGuiPoint(DrawView* obj, const Base::Vector3d& toConvert)
 {
-    Base::Vector3d result {toConvert};
+    Base::Vector3d result{toConvert};
     auto rotDegrees = obj->Rotation.getValue();
     if (rotDegrees != 0.0) {
         result.RotateZ(Base::toRadians(rotDegrees));
@@ -774,10 +760,8 @@ Base::Vector3d DrawGuiUtil::toGuiPoint(DrawView* obj, const Base::Vector3d& toCo
 
 
 //! true if targetObj is in the selection list
-bool DrawGuiUtil::findObjectInSelection(
-    const std::vector<Gui::SelectionObject>& selection,
-    const App::DocumentObject& targetObject
-)
+bool DrawGuiUtil::findObjectInSelection(const std::vector<Gui::SelectionObject>& selection,
+                                        const App::DocumentObject& targetObject)
 {
     for (auto& selObj : selection) {
         if (&targetObject == selObj.getObject()) {
@@ -787,10 +771,8 @@ bool DrawGuiUtil::findObjectInSelection(
     return false;
 }
 
-std::vector<std::string> DrawGuiUtil::getSubsForSelectedObject(
-    const std::vector<Gui::SelectionObject>& selection,
-    App::DocumentObject* selectedObj
-)
+std::vector<std::string>  DrawGuiUtil::getSubsForSelectedObject(const std::vector<Gui::SelectionObject>& selection,
+                                                                App::DocumentObject* selectedObj)
 {
     for (auto& selObj : selection) {
         if (selectedObj == selObj.getObject()) {
@@ -802,8 +784,8 @@ std::vector<std::string> DrawGuiUtil::getSubsForSelectedObject(
 
 bool DrawGuiUtil::isStyleSheetDark(std::string curStyleSheet)
 {
-    if (curStyleSheet.find("dark") != std::string::npos
-        || curStyleSheet.find("Dark") != std::string::npos) {
+    if (curStyleSheet.find("dark") != std::string::npos ||
+        curStyleSheet.find("Dark") != std::string::npos) {
         return true;
     }
     return false;
@@ -830,12 +812,11 @@ void DrawGuiUtil::rotateToAlign(const QGIEdge* edge, const Base::Vector2d& direc
     rotateToAlign(dvp, oldDirection2d, direction);
 }
 
-//! The view of p1 and p2 will be rotated to make p1 and p2 aligned with direction (for instance
-//! horizontalle aligned)
+//! The view of p1 and p2 will be rotated to make p1 and p2 aligned with direction (for instance horizontalle aligned)
 void DrawGuiUtil::rotateToAlign(const QGIVertex* p1, const QGIVertex* p2, const Base::Vector2d& direction)
 {
     QGIViewPart* view = static_cast<QGIViewPart*>(p1->parentItem());
-    if (view != static_cast<QGIViewPart*>(p2->parentItem())) {
+    if(view != static_cast<QGIViewPart*>(p2->parentItem())) {
         Base::Console().error("Vertexes have to be from the same view!");
     }
 
@@ -844,16 +825,12 @@ void DrawGuiUtil::rotateToAlign(const QGIVertex* p1, const QGIVertex* p2, const 
     rotateToAlign(dvp, oldDirection, direction);
 }
 
-void DrawGuiUtil::rotateToAlign(
-    DrawViewPart* view,
-    const Base::Vector2d& oldDirection,
-    const Base::Vector2d& newDirection
-)
+void DrawGuiUtil::rotateToAlign(DrawViewPart* view, const Base::Vector2d& oldDirection, const Base::Vector2d& newDirection)
 {
     // If pointing counterclockwise, we need to rotate clockwise
     // If pointing clockwise, we need to rotate counter clockwise
     int cw = 1;
-    if (newDirection.Angle() > oldDirection.Angle()) {
+    if(newDirection.Angle() > oldDirection.Angle()) {
         cw = -1;
     }
 
@@ -862,12 +839,12 @@ void DrawGuiUtil::rotateToAlign(
     toRotate = Base::toDegrees(toRotate);
 
     // Rotate least amount possible
-    if (toRotate > 90) {
+    if(toRotate > 90) {
         // Instead of rotating 145 degrees to match direction
         // we only rotate -35 degrees
         toRotate = toRotate - 180;
     }
-    else if (toRotate < -90) {
+    else if(toRotate < -90) {
         toRotate = toRotate + 180;
     }
 

@@ -29,10 +29,10 @@
 //* References2D is only used to store the parent DVP
 
 
-#include <gp_Ax2.hxx>
-#include <gp_Pnt.hxx>
-#include <gp_Pnt2d.hxx>
-#include <HLRAlgo_Projector.hxx>
+# include <gp_Ax2.hxx>
+# include <gp_Pnt.hxx>
+# include <gp_Pnt2d.hxx>
+# include <HLRAlgo_Projector.hxx>
 
 
 #include <App/Document.h>
@@ -55,24 +55,24 @@ PROPERTY_SOURCE(TechDraw::LandmarkDimension, TechDraw::DrawViewDimension)
 
 LandmarkDimension::LandmarkDimension()
 {
-    static const char* group = "Landmark";
-    // this leaves a blank entry in position 1.
-    ADD_PROPERTY_TYPE(ReferenceTags, (""), group, App::Prop_Output, "Tags of Dimension Endpoints");
+    static const char *group = "Landmark";
+    //this leaves a blank entry in position 1.
+    ADD_PROPERTY_TYPE(ReferenceTags, ("") , group, App::Prop_Output, "Tags of Dimension Endpoints");
     std::vector<std::string> noTags;
     ReferenceTags.setValues(noTags);
 }
 
 LandmarkDimension::~LandmarkDimension()
-{}
+{
+}
 
 void LandmarkDimension::onChanged(const App::Property* prop)
 {
     if (!isRestoring()) {
-        // this is only good for new RD creation, not restore from disk?
+        //this is only good for new RD creation, not restore from disk?
         if (prop == &References3D) {
-            // handled in base class
-        }
-        else if (prop == &ReferenceTags) {
+            //handled in base class
+        } else if (prop == &ReferenceTags) {
             //???
         }
     }
@@ -85,7 +85,7 @@ short LandmarkDimension::mustExecute() const
     return DrawViewDimension::mustExecute();
 }
 
-App::DocumentObjectExecReturn* LandmarkDimension::execute()
+App::DocumentObjectExecReturn *LandmarkDimension::execute()
 {
     // Base::Console().message("LD::execute() - {}\n", getNameInDocument());
     if (!okToProceed()) {
@@ -97,8 +97,8 @@ App::DocumentObjectExecReturn* LandmarkDimension::execute()
 
     std::vector<DocumentObject*> features = References3D.getValues();
     // Base::Console().message("LD::execute - features: {}\n", features.size());
-    // if distance, required size = 2
-    // if angle, required size = 3;    //not implemented yet
+    //if distance, required size = 2
+    //if angle, required size = 3;    //not implemented yet
     unsigned int requiredSize = 2;
     if (features.size() < requiredSize) {
         return App::DocumentObject::StdReturn;
@@ -107,8 +107,8 @@ App::DocumentObjectExecReturn* LandmarkDimension::execute()
     std::vector<Base::Vector3d> points;
     std::vector<std::string> reprs = ReferenceTags.getValues();
     if (reprs.empty()) {
-        // add verts to dvp & vert tags to RD
-        for (auto& f : features) {
+        //add verts to dvp & vert tags to RD
+        for (auto& f: features) {
             Base::Vector3d loc3d = ShapeExtractor::getLocation3dFromFeat(f);
             Base::Vector3d loc2d = projectPoint(loc3d, dvp) * dvp->getScale();
             points.push_back(loc2d);
@@ -116,15 +116,14 @@ App::DocumentObjectExecReturn* LandmarkDimension::execute()
             reprs.push_back(tag);
         }
         ReferenceTags.setValues(reprs);
-    }
-    else {
-        // update dvp referenceverts locations
+    } else {
+        //update dvp referenceverts locations
         int index = 0;
-        for (auto& f : features) {
+        for (auto& f: features) {
             Base::Vector3d loc3d = ShapeExtractor::getLocation3dFromFeat(f);
             Base::Vector3d loc2d = projectPoint(loc3d, dvp) * dvp->getScale();
             points.push_back(loc2d);
-            dvp->updateReferenceVert(reprs.at(index), loc2d);  // sb by tag
+            dvp->updateReferenceVert(reprs.at(index), loc2d);  //sb by tag
             index++;
         }
     }
@@ -149,7 +148,7 @@ Base::Vector3d LandmarkDimension::projectPoint(const Base::Vector3d& pt, DrawVie
     Base::Vector3d alignedPt = pt - dvp->getOriginalCentroid();
     gp_Pnt gPt(alignedPt.x, alignedPt.y, alignedPt.z);
 
-    HLRAlgo_Projector projector(viewAxis);
+    HLRAlgo_Projector projector( viewAxis );
     gp_Pnt2d prjPnt;
     projector.Project(gPt, prjPnt);
     Base::Vector3d result(prjPnt.X(), prjPnt.Y(), 0.0);
@@ -158,7 +157,7 @@ Base::Vector3d LandmarkDimension::projectPoint(const Base::Vector3d& pt, DrawVie
 
 DrawViewDimension::RefType LandmarkDimension::getRefType() const
 {
-    // TODO: need changes here when other reference dim types added
+    //TODO: need changes here when other reference dim types added
     return DrawViewDimension::RefType::twoVertex;
 }
 
@@ -183,8 +182,8 @@ void LandmarkDimension::onDocumentRestored()
     std::vector<DocumentObject*> features = References3D.getValues();
     std::vector<Base::Vector3d> points;
     std::vector<std::string> tags;
-    // add verts to dvp & vert tags to RD
-    for (auto& f : features) {
+    //add verts to dvp & vert tags to RD
+    for (auto& f: features) {
         Base::Vector3d loc3d = ShapeExtractor::getLocation3dFromFeat(f);
         Base::Vector3d loc2d = projectPoint(loc3d, dvp) * dvp->getScale();
         points.push_back(loc2d);
@@ -208,9 +207,10 @@ void LandmarkDimension::unsetupObject()
     }
 
     std::vector<std::string> tags = ReferenceTags.getValues();
-    for (auto& t : tags) {
+    for (auto& t: tags) {
         dvp->removeReferenceVertex(t);
     }
     dvp->resetReferenceVerts();
     dvp->requestPaint();
 }
+

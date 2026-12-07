@@ -22,7 +22,7 @@
  *                                                                         *
  ***************************************************************************/
 
-#include <cmath>
+# include <cmath>
 
 
 #include <Mod/TechDraw/App/DrawViewSection.h>
@@ -48,7 +48,7 @@ void QGIViewSection::draw()
 
 void QGIViewSection::drawSectionFace()
 {
-    auto section(dynamic_cast<TechDraw::DrawViewSection*>(getViewObject()));
+    auto section( dynamic_cast<TechDraw::DrawViewSection *>(getViewObject()) );
     if (!section) {
         return;
     }
@@ -57,31 +57,28 @@ void QGIViewSection::drawSectionFace()
         return;
     }
 
-    ViewProviderViewSection* sectionVp = freecad_cast<ViewProviderViewSection*>(
-        QGIView::getViewProvider(section)
-    );
+    ViewProviderViewSection* sectionVp = freecad_cast<ViewProviderViewSection*>(QGIView::getViewProvider(section));
     if (!sectionVp) {
         return;
     }
 
-    auto sectionFaces(section->getTDFaceGeometry());
+    auto sectionFaces( section->getTDFaceGeometry() );
     if (sectionFaces.empty()) {
         return;
     }
 
-    float lineWidth = sectionVp->LineWidth.getValue();
+    float lineWidth    = sectionVp->LineWidth.getValue();
 
     std::vector<TechDraw::FacePtr>::iterator fit = sectionFaces.begin();
     int i = 0;
-    for (; fit != sectionFaces.end(); fit++, i++) {
+    for(; fit != sectionFaces.end(); fit++, i++) {
         QGIFace* newFace = drawFace(*fit, -1);
         newFace->setZValue(ZVALUE::SECTIONFACE);
         if (section->showSectionEdges()) {
             newFace->setDrawEdges(true);
             newFace->setStyle(Qt::SolidLine);
             newFace->setWidth(lineWidth);
-        }
-        else {
+        } else {
             newFace->setDrawEdges(false);
         }
 
@@ -90,14 +87,13 @@ void QGIViewSection::drawSectionFace()
         }
 
         QColor faceColor = (sectionVp->CutSurfaceColor.getValue()).asValue<QColor>();
-        faceColor.setAlpha((100 - sectionVp->CutSurfaceTransparency.getValue()) * 255 / 100);
+        faceColor.setAlpha((100 - sectionVp->CutSurfaceTransparency.getValue())*255/100);
 
         if (section->CutSurfaceDisplay.isValue("Color")) {
             newFace->isHatched(true);
             newFace->setFillColor(faceColor);
             newFace->setFillMode(faceColor.alpha() ? FillMode::PlainFill : FillMode::NoFill);
-        }
-        else if (section->CutSurfaceDisplay.isValue("SvgHatch")) {
+        } else if (section->CutSurfaceDisplay.isValue("SvgHatch")) {
             newFace->isHatched(true);
             newFace->setFillColor(faceColor);
             newFace->setFillMode(FillMode::SvgFill);
@@ -107,8 +103,7 @@ void QGIViewSection::drawSectionFace()
             newFace->setHatchOffset(section->HatchOffset.getValue());
             std::string hatchSpec = section->SvgIncluded.getValue();
             newFace->setHatchFile(hatchSpec);
-        }
-        else if (section->CutSurfaceDisplay.isValue("PatHatch")) {
+        } else if (section->CutSurfaceDisplay.isValue("PatHatch")) {
             newFace->isHatched(true);
             newFace->setFillColor(faceColor);
             newFace->setFillMode(FillMode::GeomHatchFill);
@@ -119,16 +114,13 @@ void QGIViewSection::drawSectionFace()
             newFace->setLineWeight(sectionVp->WeightPattern.getValue());
             std::vector<TechDraw::LineSet> lineSets = section->getDrawableLines(i);
             if (!lineSets.empty()) {
-                for (auto& ls : lineSets) {
+                for (auto& ls: lineSets) {
                     newFace->addLineSet(ls);
                 }
             }
-        }
-        else {
-            Base::Console().warning(
-                "QGIVS::draw - unknown CutSurfaceDisplay: {}\n",
-                section->CutSurfaceDisplay.getValue()
-            );
+        } else {
+            Base::Console().warning("QGIVS::draw - unknown CutSurfaceDisplay: {}\n",
+                                    section->CutSurfaceDisplay.getValue());
         }
 
         newFace->draw();
@@ -141,10 +133,9 @@ void QGIViewSection::drawSectionFace()
 void QGIViewSection::updateView(bool update)
 {
     Q_UNUSED(update);
-    auto viewPart(dynamic_cast<TechDraw::DrawViewSection*>(getViewObject()));
-    if (!viewPart) {
+    auto viewPart( dynamic_cast<TechDraw::DrawViewSection *>(getViewObject()) );
+    if (!viewPart)
         return;
-    }
     draw();
     QGIView::updateView(update);
 }

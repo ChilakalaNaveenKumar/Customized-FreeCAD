@@ -43,38 +43,30 @@ using namespace Measure;
 using DU = DrawUtil;
 using DimensionGeometry = TechDraw::DimensionGeometry;
 
-TechDraw::DrawViewPart* TechDraw::getReferencesFromSelection(
-    ReferenceVector& references2d,
-    ReferenceVector& references3d
-)
+TechDraw::DrawViewPart* TechDraw::getReferencesFromSelection(ReferenceVector& references2d,
+                                                             ReferenceVector& references3d)
 {
     TechDraw::DrawViewPart* dvp(nullptr);
     TechDraw::DrawViewDimension* dim(nullptr);
-    constexpr bool allowOnlySingle {false};
-    std::vector<Gui::SelectionObject> selectionAll = Gui::Selection().getSelectionEx(
-        "*",
-        App::DocumentObject::getClassTypeId(),
-        Gui::ResolveMode::NoResolve,
-        allowOnlySingle
-    );
+    constexpr bool allowOnlySingle{false};
+    std::vector<Gui::SelectionObject> selectionAll =
+            Gui::Selection().getSelectionEx("*",
+                                            App::DocumentObject::getClassTypeId(),
+                                            Gui::ResolveMode::NoResolve,
+                                            allowOnlySingle);
 
     for (auto& selItem : selectionAll) {
         if (selItem.getObject()->isDerivedFrom<TechDraw::DrawViewDimension>()) {
-            // we are probably repairing a dimension, but we will check later
-            dim = static_cast<TechDraw::DrawViewDimension*>(
-                selItem.getObject()
-            );  // NOLINT cppcoreguidelines-pro-type-static-cast-downcast
-        }
-        else if (selItem.getObject()->isDerivedFrom<TechDraw::DrawViewPart>()) {
-            // this could be a 2d geometry selection or just a DrawViewPart for context in
-            // a 3d selection
-            dvp = static_cast<TechDraw::DrawViewPart*>(
-                selItem.getObject()
-            );  // NOLINT cppcoreguidelines-pro-type-static-cast-downcast
+            //we are probably repairing a dimension, but we will check later
+            dim = static_cast<TechDraw::DrawViewDimension*>(selItem.getObject());  //NOLINT cppcoreguidelines-pro-type-static-cast-downcast
+        } else if (selItem.getObject()->isDerivedFrom<TechDraw::DrawViewPart>()) {
+            //this could be a 2d geometry selection or just a DrawViewPart for context in
+            //a 3d selection
+            dvp = static_cast<TechDraw::DrawViewPart*>(selItem.getObject());  //NOLINT cppcoreguidelines-pro-type-static-cast-downcast
             if (selItem.getSubNames().empty()) {
-                // there are no subNames, so we think this is a 3d case,
-                // and we only need to select the view. We set the reference
-                // subName to a null string to avoid later misunderstandings.
+                //there are no subNames, so we think this is a 3d case,
+                //and we only need to select the view. We set the reference
+                //subName to a null string to avoid later misunderstandings.
                 ReferenceEntry ref(dvp, std::string());
                 references2d.push_back(ref);
                 continue;
@@ -84,8 +76,7 @@ TechDraw::DrawViewPart* TechDraw::getReferencesFromSelection(
                 ReferenceEntry ref(dvp, ShapeFinder::getLastTerm(sub));
                 references2d.push_back(ref);
             }
-        }
-        else if (!selItem.getObject()->isDerivedFrom<TechDraw::DrawView>()) {
+        } else if (!selItem.getObject()->isDerivedFrom<TechDraw::DrawView>()) {
             App::DocumentObject* obj3d = selItem.getObject();
             // obj3d is a point object, in which case the sub will be empty instead of
             // containing Vertex1.  Inserting "Vertex1" here gets us through
@@ -93,8 +84,7 @@ TechDraw::DrawViewPart* TechDraw::getReferencesFromSelection(
             if (ShapeExtractor::isPointType(obj3d)) {
                 ReferenceEntry ref(obj3d, "Vertex1");
                 references3d.push_back(ref);
-            }
-            else {
+            } else {
                 // this is a regular 3d reference in form obj + long subelement
                 for (auto& sub3d : selItem.getSubNames()) {
                     if (!isValidSubElement(sub3d)) {
@@ -120,11 +110,10 @@ TechDraw::DrawViewPart* TechDraw::getReferencesFromSelection(
 
 //! verify that the proposed references contains valid geometries from a 2d DrawViewPart.
 DimensionGeometry TechDraw::validateDimSelection(
-    const ReferenceVector& references,       //[(dvp*, std::string),...,(dvp*, std::string)]
-    const StringVector& acceptableGeometry,  //"Edge", "Vertex", etc
-    const std::vector<int>& minimumCounts,  // how many of each geometry are needed for a good dimension
-    const std::vector<DimensionGeometry>& acceptableDimensionGeometrys
-)  // isVertical, isHorizontal, ...
+    const ReferenceVector& references,     //[(dvp*, std::string),...,(dvp*, std::string)]
+    const StringVector& acceptableGeometry,//"Edge", "Vertex", etc
+    const std::vector<int>& minimumCounts, //how many of each geometry are needed for a good dimension
+    const std::vector<DimensionGeometry>& acceptableDimensionGeometrys)//isVertical, isHorizontal, ...
 {
     StringVector subNames;
     TechDraw::DrawViewPart* dvpSave(nullptr);
@@ -138,40 +127,38 @@ DimensionGeometry TechDraw::validateDimSelection(
         }
     }
     if (!dvpSave) {
-        // must have 1 DVP in selection
+        //must have 1 DVP in selection
         return DimensionGeometry::isInvalid;
     }
 
     if (subNames.empty()) {
-        // no geometry referenced. can not make a dim from this mess. We are being called to
-        // validate a selection for a 3d reference
+        //no geometry referenced. can not make a dim from this mess. We are being called to validate
+        //a selection for a 3d reference
         return DimensionGeometry::isViewReference;
     }
 
     if (subNames.front().empty()) {
-        // can this still happen?
+        //can this still happen?
         return DimensionGeometry::isViewReference;
     }
 
-    // check for invalid geometry descriptors in the subNames
-    std::unordered_set<std::string> acceptableGeometrySet(
-        acceptableGeometry.begin(),
-        acceptableGeometry.end()
-    );
+    //check for invalid geometry descriptors in the subNames
+    std::unordered_set<std::string> acceptableGeometrySet(acceptableGeometry.begin(),
+                                                          acceptableGeometry.end());
     if (!TechDraw::validateSubnameList(subNames, acceptableGeometrySet)) {
-        // can not make a dimension from this
+        //can not make a dimension from this
         return DimensionGeometry::isInvalid;
     }
 
-    // check for wrong number of geometry
+    //check for wrong number of geometry
     GeomCountVector foundCounts;
     GeomCountMap minimumCountMap = loadRequiredCounts(acceptableGeometry, minimumCounts);
     if (!checkGeometryOccurrences(subNames, minimumCountMap)) {
-        // too many or too few geometry descriptors.
+        //too many or too few geometry descriptors.
         return DimensionGeometry::isInvalid;
     }
 
-    // we have a (potentially valid collection of 2d geometry
+    //we have a (potentially valid collection of 2d geometry
     ReferenceVector valid2dReferences;
     for (auto& sub : subNames) {
         ReferenceEntry validEntry(dvpSave, sub);
@@ -180,7 +167,7 @@ DimensionGeometry TechDraw::validateDimSelection(
 
     DimensionGeometry foundGeometry = getGeometryConfiguration(valid2dReferences);
     if (acceptableDimensionGeometrys.empty()) {
-        // if the list is empty, we are accepting anything
+        //if the list is empty, we are accepting anything
         return foundGeometry;
     }
     for (auto& acceptable : acceptableDimensionGeometrys) {
@@ -195,11 +182,10 @@ DimensionGeometry TechDraw::validateDimSelection(
 //! verify that the proposed references contains valid geometries from non-TechDraw objects.
 DimensionGeometry TechDraw::validateDimSelection3d(
     TechDraw::DrawViewPart* dvp,
-    const ReferenceVector& references,       //[(dvp*, std::string),...,(dvp*, std::string)]
-    const StringVector& acceptableGeometry,  //"Edge", "Vertex", etc
-    const std::vector<int>& minimumCounts,  // how many of each geometry are needed for a good dimension
-    const std::vector<DimensionGeometry>& acceptableDimensionGeometrys
-)  // isVertical, isHorizontal, ...
+    const ReferenceVector& references,     //[(dvp*, std::string),...,(dvp*, std::string)]
+    const StringVector& acceptableGeometry,//"Edge", "Vertex", etc
+    const std::vector<int>& minimumCounts, //how many of each geometry are needed for a good dimension
+    const std::vector<DimensionGeometry>& acceptableDimensionGeometrys)//isVertical, isHorizontal, ...
 {
     StringVector subNames;
     for (auto& ref : references) {
@@ -208,27 +194,25 @@ DimensionGeometry TechDraw::validateDimSelection3d(
         }
     }
 
-    // check for invalid geometry descriptors in the subNames
-    std::unordered_set<std::string> acceptableGeometrySet(
-        acceptableGeometry.begin(),
-        acceptableGeometry.end()
-    );
+    //check for invalid geometry descriptors in the subNames
+    std::unordered_set<std::string> acceptableGeometrySet(acceptableGeometry.begin(),
+                                                          acceptableGeometry.end());
     if (!TechDraw::validateSubnameList(subNames, acceptableGeometrySet)) {
-        // can not make a dimension from this
+        //can not make a dimension from this
         return DimensionGeometry::isInvalid;
     }
 
-    // check for wrong number of geometry
+    //check for wrong number of geometry
     GeomCountMap minimumCountMap = loadRequiredCounts(acceptableGeometry, minimumCounts);
     if (!checkGeometryOccurrences(subNames, minimumCountMap)) {
-        // too many or too few geometry descriptors.
+        //too many or too few geometry descriptors.
         return DimensionGeometry::isInvalid;
     }
 
-    // we have a (potentially valid collection of 3d geometry
+    //we have a (potentially valid collection of 3d geometry
     DimensionGeometry foundGeometry = getGeometryConfiguration3d(dvp, references);
     if (acceptableDimensionGeometrys.empty()) {
-        // if the list is empty, we are accepting anything
+        //if the list is empty, we are accepting anything
         return foundGeometry;
     }
     for (auto& acceptable : acceptableDimensionGeometrys) {
@@ -243,59 +227,58 @@ DimensionGeometry TechDraw::validateDimSelection3d(
 
 bool TechDraw::validateSubnameList(const StringVector& subNames, const GeometrySet& acceptableGeometrySet)
 {
-    for (auto& sub : subNames) {  // NOLINT (std::ranges::all_of())
+    for (auto& sub : subNames) {    // NOLINT (std::ranges::all_of())
         std::string geometryType = DrawUtil::getGeomTypeFromName(ShapeFinder::getLastTerm(sub));
         if (!acceptableGeometrySet.contains(geometryType)) {
-            // this geometry type is not allowed
+            //this geometry type is not allowed
             return false;
         }
     }
     return true;
 }
 
-// count how many of each "Edge", "Vertex, etc and compare totals to required minimum
+//count how many of each "Edge", "Vertex, etc and compare totals to required minimum
 bool TechDraw::checkGeometryOccurrences(const StringVector& subNames, GeomCountMap keyedMinimumCounts)
 {
-    // how many of each geometry descriptor are input
+    //how many of each geometry descriptor are input
     GeomCountMap foundCounts;
     for (auto& sub : subNames) {
         std::string geometryType = DrawUtil::getGeomTypeFromName(ShapeFinder::getLastTerm(sub));
         auto it0(foundCounts.find(geometryType));
         if (it0 == foundCounts.end()) {
-            // first occurrence of this geometryType
+            //first occurrence of this geometryType
             foundCounts[geometryType] = 1;
-        }
-        else {
-            // already have this geometryType
+        } else {
+            //already have this geometryType
             it0->second++;
         }
     }
 
-    // hybrid dims (vertex-edge) can skip this check
+    //hybrid dims (vertex-edge) can skip this check
     if (foundCounts.size() > 1) {
-        // this is a hybrid dimension
+        //this is a hybrid dimension
         return true;
     }
 
-    // check found geometry counts against required counts
+    //check found geometry counts against required counts
     for (auto& foundItem : foundCounts) {
         std::string currentKey = foundItem.first;
         int foundCount = foundItem.second;
         auto itAccept = keyedMinimumCounts.find(currentKey);
         if (itAccept == keyedMinimumCounts.end()) {
-            // not supposed to happen by this point
+            //not supposed to happen by this point
             throw Base::IndexError("Dimension validation counts and geometry do not match");
         }
         if (foundCount < keyedMinimumCounts[currentKey]) {
-            // not enough of this type of geom to make a good dimension - ex 1 Vertex
+            //not enough of this type of geom to make a good dimension - ex 1 Vertex
             return false;
         }
     }
-    // we have no complaints about the input
+    //we have no complaints about the input
     return true;
 }
 
-// return the first valid configuration contained in the already validated references
+//return the first valid configuration contained in the already validated references
 DimensionGeometry TechDraw::getGeometryConfiguration(ReferenceVector valid2dReferences)
 {
     DimensionGeometry config = isValidHybrid(valid2dReferences);
@@ -324,33 +307,30 @@ DimensionGeometry TechDraw::getGeometryConfiguration(ReferenceVector valid2dRefe
     return DimensionGeometry::isInvalid;
 }
 
-// return the first valid configuration contained in the already validated references
-DimensionGeometry TechDraw::getGeometryConfiguration3d(
-    DrawViewPart* dvp,
-    const ReferenceVector& valid3dReferences
-)
+//return the first valid configuration contained in the already validated references
+DimensionGeometry TechDraw::getGeometryConfiguration3d(DrawViewPart* dvp,
+                                                       const ReferenceVector& valid3dReferences)
 {
-    // first we check for whole object references
+    //first we check for whole object references
     ReferenceVector wholeObjectRefs;
     ReferenceVector subElementRefs;
     for (auto& ref : valid3dReferences) {
         if (ref.isWholeObject()) {
             wholeObjectRefs.push_back(ref);
-        }
-        else {
+        } else {
             subElementRefs.push_back(ref);
         }
     }
     if (subElementRefs.empty()) {
-        // only whole object references
+        //only whole object references
         return DimensionGeometry::isMultiEdge;
     }
     if (!wholeObjectRefs.empty()) {
-        // mix of whole object and subelement refs
-        return DimensionGeometry::isMultiEdge;  //??? correct ???
+        //mix of whole object and subelement refs
+        return DimensionGeometry::isMultiEdge;//??? correct ???
     }
 
-    // only have subelement refs
+    //only have subelement refs
     DimensionGeometry config = isValidMultiEdge3d(dvp, valid3dReferences);
     if (config > DimensionGeometry::isInvalid) {
         return config;
@@ -376,12 +356,10 @@ DimensionGeometry TechDraw::getGeometryConfiguration3d(
     return DimensionGeometry::isInvalid;
 }
 
-// fill the GeomCountMap with pairs made from corresponding items in acceptableGeometry
-// and minimumCounts
-GeomCountMap TechDraw::loadRequiredCounts(
-    const StringVector& acceptableGeometry,
-    const std::vector<int>& minimumCounts
-)
+//fill the GeomCountMap with pairs made from corresponding items in acceptableGeometry
+//and minimumCounts
+GeomCountMap TechDraw::loadRequiredCounts(const StringVector& acceptableGeometry,
+                                          const std::vector<int>& minimumCounts)
 {
     if (acceptableGeometry.size() != minimumCounts.size()) {
         throw Base::IndexError("acceptableGeometry and minimum counts have different sizes.");
@@ -404,13 +382,13 @@ DimensionGeometry TechDraw::isValidSingleEdge(const ReferenceEntry& ref)
         return DimensionGeometry::isInvalid;
     }
 
-    // the Name starts with "Edge"
+    //the Name starts with "Edge"
     std::string geomName = DrawUtil::getGeomTypeFromName(ref.getSubName());
     if (geomName != "Edge") {
         return DimensionGeometry::isInvalid;
     }
 
-    // the geometry exists (redundant?)
+    //the geometry exists (redundant?)
     int GeoId(TechDraw::DrawUtil::getIndexFromName(ref.getSubName()));
     TechDraw::BaseGeomPtr geom = objFeat->getGeomByIndex(GeoId);
     if (!geom) {
@@ -448,7 +426,7 @@ DimensionGeometry TechDraw::isValidSingleEdge(const ReferenceEntry& ref)
 DimensionGeometry TechDraw::isValidSingleEdge3d(DrawViewPart* dvp, const ReferenceEntry& ref)
 {
     (void)dvp;
-    // the Name starts with "Edge"
+    //the Name starts with "Edge"
     std::string geomName = DrawUtil::getGeomTypeFromName(ref.getSubName());
     if (geomName != "Edge") {
         return DimensionGeometry::isInvalid;
@@ -495,7 +473,7 @@ DimensionGeometry TechDraw::isValidSingleFace(const ReferenceEntry& ref)
         return DimensionGeometry::isInvalid;
     }
 
-    // the Name starts with "Edge"
+    //the Name starts with "Edge"
     std::string geomName = DrawUtil::getGeomTypeFromName(ref.getSubName());
     if (geomName != "Face") {
         return DimensionGeometry::isInvalid;
@@ -513,7 +491,7 @@ DimensionGeometry TechDraw::isValidSingleFace(const ReferenceEntry& ref)
 DimensionGeometry TechDraw::isValidSingleFace3d(DrawViewPart* dvp, const ReferenceEntry& ref)
 {
     (void)dvp;
-    // the Name starts with "Face"
+    //the Name starts with "Face"
     std::string geomName = DrawUtil::getGeomTypeFromName(ref.getSubName());
     if (geomName != "Face") {
         return DimensionGeometry::isInvalid;
@@ -532,29 +510,29 @@ DimensionGeometry TechDraw::isValidSingleFace3d(DrawViewPart* dvp, const Referen
 //! dimensions support more than 2 edges
 DimensionGeometry TechDraw::isValidMultiEdge(const ReferenceVector& refs)
 {
-    // there has to be at least 2
+    //there has to be at least 2
     if (refs.size() < 2) {
         return DimensionGeometry::isInvalid;
     }
 
-    // they all must start with "Edge"
-    const std::string matchToken {"Edge"};
+    //they all must start with "Edge"
+    const std::string matchToken{"Edge"};
     if (!refsMatchToken(refs, matchToken)) {
         return DimensionGeometry::isInvalid;
     }
 
     auto objFeat0(dynamic_cast<TechDraw::DrawViewPart*>(refs.at(0).getObject()));
     if (!objFeat0) {
-        // probably redundant
+        //probably redundant
         throw Base::RuntimeError("Logic error in isValidMultiEdge");
     }
 
     if (refs.size() > 2) {
-        // many edges, must be an extent?
+        //many edges, must be an extent?
         return DimensionGeometry::isMultiEdge;
     }
 
-    // exactly 2 edges. could be angle, could be distance
+    //exactly 2 edges. could be angle, could be distance
     int GeoId0(TechDraw::DrawUtil::getIndexFromName(refs.at(0).getSubName()));
     int GeoId1(TechDraw::DrawUtil::getIndexFromName(refs.at(1).getSubName()));
     TechDraw::BaseGeomPtr geom0 = objFeat0->getGeomByIndex(GeoId0);
@@ -563,21 +541,22 @@ DimensionGeometry TechDraw::isValidMultiEdge(const ReferenceVector& refs)
     if (geom0->getGeomType() == GeomType::GENERIC && geom1->getGeomType() == GeomType::GENERIC) {
         TechDraw::GenericPtr gen0 = std::static_pointer_cast<TechDraw::Generic>(geom0);
         TechDraw::GenericPtr gen1 = std::static_pointer_cast<TechDraw::Generic>(geom1);
-        if (gen0->points.size() > 2 || gen1->points.size() > 2) {  // the edge is a polyline
-            return DimensionGeometry::isInvalid;                   // not supported yet
+        if (gen0->points.size() > 2 || gen1->points.size() > 2) {//the edge is a polyline
+            return DimensionGeometry::isInvalid;                                    //not supported yet
         }
         Base::Vector3d line0 = gen0->points.at(1) - gen0->points.at(0);
         line0.Normalize();
         Base::Vector3d line1 = gen1->points.at(1) - gen1->points.at(0);
         line1.Normalize();
-        auto lineDot {line0.Dot(line1)};
-        if (lineDot >= 1 || lineDot <= -1) {
+        auto lineDot{line0.Dot(line1)};
+        if (lineDot >= 1 ||
+            lineDot <= -1) {
             // the edges are parallel
-            return DimensionGeometry::isDiagonal;  // distance || line
+            return DimensionGeometry::isDiagonal;    //distance || line
         }
-        return DimensionGeometry::isAngle;  // angle or distance
+        return DimensionGeometry::isAngle;       //angle or distance
     }
-    return DimensionGeometry::isDiagonal;  // two edges, not both straight lines
+    return DimensionGeometry::isDiagonal;  //two edges, not both straight lines
 }
 
 //! verify that the edge references can make a dimension. Currently only extent
@@ -585,13 +564,13 @@ DimensionGeometry TechDraw::isValidMultiEdge(const ReferenceVector& refs)
 DimensionGeometry TechDraw::isValidMultiEdge3d(DrawViewPart* dvp, const ReferenceVector& refs)
 {
     (void)dvp;
-    // there has to be at least 2
+    //there has to be at least 2
     if (refs.size() < 2) {
         return DimensionGeometry::isInvalid;
     }
 
-    // they all must start with "Edge"
-    const std::string matchToken {"Edge"};
+    //they all must start with "Edge"
+    const std::string matchToken{"Edge"};
     if (!refsMatchToken(refs, matchToken)) {
         return DimensionGeometry::isInvalid;
     }
@@ -600,7 +579,7 @@ DimensionGeometry TechDraw::isValidMultiEdge3d(DrawViewPart* dvp, const Referenc
     for (auto& ref : refs) {
         std::vector<TopoDS_Shape> shapesAll = ShapeExtractor::getShapesFromObject(ref.getObject());
         if (shapesAll.empty()) {
-            // reference has no geometry
+            //reference has no geometry
             return DimensionGeometry::isInvalid;
         }
     }
@@ -614,20 +593,18 @@ DimensionGeometry TechDraw::isValidMultiEdge3d(DrawViewPart* dvp, const Referenc
         TopoDS_Edge edge = TopoDS::Edge(geometry);
         BRepAdaptor_Curve adapt(edge);
         if (adapt.GetType() != GeomAbs_Line) {
-            // not a line, so this must be an extent dim?
+            //not a line, so this must be an extent dim?
             return DimensionGeometry::isMultiEdge;
         }
         edgesAll.push_back(edge);
     }
     if (edgesAll.size() > 2) {
-        // must be an extent dimension of lines?
+        //must be an extent dimension of lines?
         return DimensionGeometry::isMultiEdge;
     }
 
     if (edgesAll.size() == 2) {
-        auto first0 = Base::convertTo<Base::Vector3d>(
-            BRep_Tool::Pnt(TopExp::FirstVertex(edgesAll.at(0)))
-        );
+        auto first0 = Base::convertTo<Base::Vector3d>(BRep_Tool::Pnt(TopExp::FirstVertex(edgesAll.at(0))));
         auto last0 = Base::convertTo<Base::Vector3d>(
             BRep_Tool::Pnt(TopExp::LastVertex(edgesAll.at(0)))
         );
@@ -635,20 +612,17 @@ DimensionGeometry TechDraw::isValidMultiEdge3d(DrawViewPart* dvp, const Referenc
         auto first1 = Base::convertTo<Base::Vector3d>(
             BRep_Tool::Pnt(TopExp::FirstVertex(edgesAll.at(1)))
         );
-        auto last1 = Base::convertTo<Base::Vector3d>(
-            BRep_Tool::Pnt(TopExp::LastVertex(edgesAll.at(1)))
-        );
+        auto last1 = Base::convertTo<Base::Vector3d>(BRep_Tool::Pnt(TopExp::LastVertex(edgesAll.at(1))));
         Base::Vector3d line1 = last1 - first1;
         line0.Normalize();
         line1.Normalize();
-        auto lineDot {std::fabs(line0.Dot(line1))};
-        double localTolerance {std::numeric_limits<float>::epsilon()};  // this is as close as we
-                                                                        // can reliably measure
+        auto lineDot{std::fabs(line0.Dot(line1))};
+        double localTolerance{std::numeric_limits<float>::epsilon()};  // this is as close as we can reliably measure
         if (DU::fpCompare(lineDot, 1, localTolerance)) {
-            // lines are parallel, must be distance dim
+            //lines are parallel, must be distance dim
             return DimensionGeometry::isDiagonal;
         }
-        // lines are skew, could be angle, could be distance?
+        //lines are skew, could be angle, could be distance?
         return DimensionGeometry::isAngle;
     }
 
@@ -660,23 +634,22 @@ DimensionGeometry TechDraw::isValidVertexes(const ReferenceVector& refs)
 {
     auto* dvp(dynamic_cast<TechDraw::DrawViewPart*>(refs.front().getObject()));
     if (!dvp) {
-        // probably redundant
+        //probably redundant
         throw Base::RuntimeError("Logic error in isValidVertexes");
     }
 
-    const std::string matchToken {"Vertex"};
+    const std::string matchToken{"Vertex"};
     if (!refsMatchToken(refs, matchToken)) {
         return DimensionGeometry::isInvalid;
     }
 
     if (refs.size() == 2) {
-        // 2 vertices can only make a distance dimension
+        //2 vertices can only make a distance dimension
         TechDraw::VertexPtr v0 = dvp->getVertex(refs.at(0).getSubName());
         TechDraw::VertexPtr v1 = dvp->getVertex(refs.at(1).getSubName());
         return lineOrientation(v0->point(), v1->point());
-    }
-    else if (refs.size() == 3) {
-        // three vertices make an angle dimension
+    } else if (refs.size() == 3) {
+        //three vertices make an angle dimension
         return DimensionGeometry::isAngle3Pt;
     }
 
@@ -688,13 +661,13 @@ DimensionGeometry TechDraw::isValidVertexes(const ReferenceVector& refs)
 DimensionGeometry TechDraw::isValidVertexes3d(DrawViewPart* dvp, const ReferenceVector& refs)
 {
     (void)dvp;
-    const std::string matchToken {"Vertex"};
+    const std::string matchToken{"Vertex"};
     if (!refsMatchToken(refs, matchToken)) {
         return DimensionGeometry::isInvalid;
     }
 
     if (refs.size() == 2) {
-        // 2 vertices can only make a distance dimension
+        //2 vertices can only make a distance dimension
         TopoDS_Shape geometry0 = refs.at(0).getGeometry();
         TopoDS_Shape geometry1 = refs.at(1).getGeometry();
         if (geometry0.IsNull() || geometry1.IsNull() || geometry0.ShapeType() != TopAbs_VERTEX
@@ -709,8 +682,8 @@ DimensionGeometry TechDraw::isValidVertexes3d(DrawViewPart* dvp, const Reference
     }
 
     if (refs.size() == 3) {
-        // three vertices make an angle dimension
-        // we could check here that all the geometries are Vertex
+        //three vertices make an angle dimension
+        //we could check here that all the geometries are Vertex
         return DimensionGeometry::isAngle3Pt;
     }
 
@@ -736,7 +709,7 @@ DimensionGeometry TechDraw::isValidHybrid(const ReferenceVector& refs)
         }
     }
     if (vertexCount > 0 && edgeCount > 0) {
-        // must be a diagonal dim? could it be DimensionGeometry::isHorizontal or isVertical?
+        //must be a diagonal dim? could it be DimensionGeometry::isHorizontal or isVertical?
         return DimensionGeometry::isHybrid;
     }
 
@@ -747,24 +720,20 @@ DimensionGeometry TechDraw::isValidHybrid(const ReferenceVector& refs)
 DimensionGeometry TechDraw::isValidHybrid3d(DrawViewPart* dvp, const ReferenceVector& refs)
 {
     (void)dvp;
-    // we can reuse the 2d check here.
+    //we can reuse the 2d check here.
     return isValidHybrid(refs);
 }
 
-// handle situations where revised geometry type is valid but not suitable for existing dimType
-long int TechDraw::mapGeometryTypeToDimType(
-    long int dimType,
-    DimensionGeometry geometry2d,
-    DimensionGeometry geometry3d
-)
+//handle situations where revised geometry type is valid but not suitable for existing dimType
+long int TechDraw::mapGeometryTypeToDimType(long int dimType, DimensionGeometry geometry2d,
+                                            DimensionGeometry geometry3d)
 {
     if (geometry2d == DimensionGeometry::isInvalid && geometry3d == DimensionGeometry::isInvalid) {
-        // probably an error, but we can't do anything with this
+        //probably an error, but we can't do anything with this
         return dimType;
     }
 
-    if (geometry2d == DimensionGeometry::isViewReference
-        && geometry3d != DimensionGeometry::isInvalid) {
+    if (geometry2d == DimensionGeometry::isViewReference && geometry3d != DimensionGeometry::isInvalid) {
         switch (geometry3d) {
             case DimensionGeometry::isDiagonal:
                 return DrawViewDimension::Distance;
@@ -803,9 +772,9 @@ long int TechDraw::mapGeometryTypeToDimType(
 
 //! true if all the input references have subelements that match the geometry
 //! type token.
-bool TechDraw::refsMatchToken(const ReferenceVector& refs, const std::string& matchToken)
+bool  TechDraw::refsMatchToken(const ReferenceVector& refs, const std::string& matchToken)
 {
-    // NOLINTNEXTLINE
+    //NOLINTNEXTLINE
     for (auto& entry : refs) {
         std::string entryToken = DU::getGeomTypeFromName(entry.getSubName(false));
         if (entryToken != matchToken) {
@@ -816,7 +785,8 @@ bool TechDraw::refsMatchToken(const ReferenceVector& refs, const std::string& ma
 }
 
 
-DimensionGeometry TechDraw::lineOrientation(const Base::Vector3d& point0, const Base::Vector3d& point1)
+DimensionGeometry TechDraw::lineOrientation(const Base::Vector3d& point0,
+                                            const Base::Vector3d& point1)
 {
     Base::Vector3d line = point1 - point0;
     if (fabs(line.y) < std::numeric_limits<float>::epsilon()) {
@@ -849,7 +819,9 @@ bool TechDraw::isValidSubElement(const std::string& subElementName)
     }
 
     std::string lastGeom = DrawUtil::getGeomTypeFromName(last);
-    if (lastGeom == "Vertex" || lastGeom == "Edge" || lastGeom == "Face") {
+    if (lastGeom == "Vertex" ||
+        lastGeom == "Edge" ||
+        lastGeom == "Face") {
         return true;
     }
 

@@ -22,15 +22,15 @@
  *                                                                         *
  ***************************************************************************/
 
-#include <cmath>
+# include <cmath>
 
-#include <QFileInfo>
-#include <QGraphicsView>
-#include <QPainter>
-#include <QPainterPath>
-#include <QPointF>
-#include <QRectF>
-#include <QTransform>
+# include <QFileInfo>
+# include <QGraphicsView>
+# include <QPainter>
+# include <QPainterPath>
+# include <QPointF>
+# include <QRectF>
+# include <QTransform>
 
 #include <App/Application.h>
 #include <Base/Console.h>
@@ -54,17 +54,17 @@ using namespace TechDraw;
 
 using DU = DrawUtil;
 
-QGIFace::QGIFace(int index)
-    : projIndex(index)
-    , m_hatchRotation(0.0)
+QGIFace::QGIFace(int index) :
+    projIndex(index),
+    m_hatchRotation(0.0)
 {
     isHatched(false);
     setFlag(QGraphicsItem::ItemClipsChildrenToShape, true);
 
-    setStyle(Qt::NoPen);  // don't draw face lines, just fill for debugging
-    // setStyle(Qt::DashLine);
+    setStyle(Qt::NoPen);    //don't draw face lines, just fill for debugging
+    //setStyle(Qt::DashLine);
 
-    m_texture = QPixmap();  // empty texture
+    m_texture = QPixmap();                      //empty texture
 
     m_svgHatchArea = new QGCustomRect();
     m_svgHatchArea->setParentItem(this);
@@ -83,7 +83,7 @@ QGIFace::QGIFace(int index)
     m_patMaker = new PATPathMaker(this, 1.0, 1.0);
     setHatchColor(PreferencesGui::getAccessibleQColor(QColor(Qt::black)));
     m_patMaker->setLineWidth(0.5);
-    setLineWeight(0.0);  // 0 = cosmetic
+    setLineWeight(0.0);                   //0 = cosmetic
 }
 
 QGIFace::~QGIFace()
@@ -94,15 +94,9 @@ QGIFace::~QGIFace()
 
 QColor QGIFace::getDefaultFillColor()
 {
-    QColor color = Base::Color(
-                       static_cast<uint32_t>(
-                           Preferences::getPreferenceGroup("Colors")->GetUnsigned("FaceColor", COLWHITE)
-                       )
-    )
-                       .asValue<QColor>();
-    color.setAlpha(
-        Preferences::getPreferenceGroup("Colors")->GetBool("ClearFace", false) ? ALPHALOW : ALPHAHIGH
-    );
+    QColor color = Base::Color(static_cast<uint32_t>(Preferences::getPreferenceGroup("Colors")->GetUnsigned("FaceColor", COLWHITE)))
+                   .asValue<QColor>();
+    color.setAlpha(Preferences::getPreferenceGroup("Colors")->GetBool("ClearFace", false) ? ALPHALOW : ALPHAHIGH);
     return color;
 }
 
@@ -115,28 +109,26 @@ void QGIFace::draw()
     if (isHatched()) {
         if (m_mode == FillMode::GeomHatchFill) {
             // PAT fill
-            // GeomHatch does not appear in pdf if clipping is set to true
+            //GeomHatch does not appear in pdf if clipping is set to true
             setFlag(QGraphicsItem::ItemClipsChildrenToShape, false);
             if (!m_lineSets.empty()) {
                 m_brush.setTexture(QPixmap());
                 m_fillNormal = getDefaultFillStyle();
                 m_brush.setStyle(m_fillNormal);
-                for (auto& ls : m_lineSets) {
+                for (auto& ls: m_lineSets) {
                     lineSetToFillItems(ls);
                 }
             }
-        }
-        else if (m_mode == FillMode::SvgFill) {
+        } else if (m_mode == FillMode::SvgFill) {
             m_brush.setTexture(QPixmap());
             m_fillNormal = getDefaultFillStyle();
             m_brush.setStyle(m_fillNormal);
-            setFlag(QGraphicsItem::ItemClipsChildrenToShape, true);
+            setFlag(QGraphicsItem::ItemClipsChildrenToShape,true);
             loadSvgHatch(m_fileSpec);
             if (exporting()) {
                 buildPixHatch();
                 m_imageSvgHatchArea->show();
-            }
-            else {
+            } else {
                 buildSvgHatch();
                 m_svgHatchArea->show();
             }
@@ -145,8 +137,7 @@ void QGIFace::draw()
             // setTexture sets the texture style itself, setStyle(TexturePattern) is invalid
             m_texture = textureFromBitmap(m_fileSpec);
             m_brush.setTexture(m_texture);
-        }
-        else if (m_mode == FillMode::PlainFill) {
+        } else if (m_mode == FillMode::PlainFill) {
             setFill(m_colNormalFill, m_fillNormal);
         }
     }
@@ -155,39 +146,34 @@ void QGIFace::draw()
 }
 
 /// show the face style & colour in normal configuration
-void QGIFace::setPrettyNormal()
+void QGIFace::setPrettyNormal() 
 {
     if (isHatched() && (m_mode == FillMode::BitmapFill)) {  // hatch with bitmap fill
         m_brush.setTexture(m_texture);
-    }
-    else {
+    } else {
         m_brush.setStyle(Qt::SolidPattern);
     }
     QGIPrimPath::setPrettyNormal();
 }
 
 /// show the face style & colour in preselect configuration
-void QGIFace::setPrettyPre()
-{
+void QGIFace::setPrettyPre() {
     m_brush.setStyle(Qt::SolidPattern);
     QGIPrimPath::setPrettyPre();
 }
 
 /// show the face style & colour in selected configuration
-void QGIFace::setPrettySel()
-{
+void QGIFace::setPrettySel() {
     m_brush.setStyle(Qt::SolidPattern);
     QGIPrimPath::setPrettySel();
 }
 
 /// show or hide the edges of this face.  Usually just for debugging
-void QGIFace::setDrawEdges(bool state)
-{
+void QGIFace::setDrawEdges(bool state) {
     if (state) {
         setStyle(Qt::DashLine);
-    }
-    else {
-        setStyle(Qt::NoPen);  // don't draw face lines, just fill
+    } else {
+        setStyle(Qt::NoPen);    //don't draw face lines, just fill
     }
 }
 
@@ -201,38 +187,37 @@ void QGIFace::loadSvgHatch(std::string fileSpec)
 {
     QString qfs(QString::fromUtf8(fileSpec.data(), fileSpec.size()));
     QFile file(qfs);
-    if (!file.open(QFile::ReadOnly | QFile::Text)) {
+    if (!file.open(QFile::ReadOnly | QFile::Text))  {
         Base::Console().error("QGIFace could not read {}\n", fileSpec);
         return;
     }
     m_svgXML = file.readAll();
 
-    // search in the file for the "stroke" specification in order to find out what declaration style
-    // is used this is necessary to apply a color set by the user to the SVG
+    // search in the file for the "stroke" specification in order to find out what declaration style is used
+    // this is necessary to apply a color set by the user to the SVG
     QByteArray pattern("stroke:");
     QByteArrayMatcher matcher(pattern);
     int pos = 0;
     if (matcher.indexIn(m_svgXML, pos) != -1) {
-        SVGCOLPREFIX = "stroke:";  // declaration part of a style="" statement
-    }
-    else {
-        SVGCOLPREFIX = "stroke=\"";  // declaration of its own
+        SVGCOLPREFIX = "stroke:"; // declaration part of a style="" statement
+    } else {
+        SVGCOLPREFIX = "stroke=\""; // declaration of its own
     }
 }
 
 void QGIFace::setFillMode(FillMode mode)
 {
     m_mode = mode;
-    if ((m_mode == FillMode::NoFill) || (m_mode == FillMode::PlainFill)) {
+    if ((m_mode == FillMode::NoFill) ||
+        (m_mode == FillMode::PlainFill)) {
         isHatched(false);
-    }
-    else {
+    } else {
         isHatched(true);
     }
 }
 
 /// update the outline of this face
-void QGIFace::setOutline(const QPainterPath& path)
+void QGIFace::setOutline(const QPainterPath & path)
 {
     setPath(path);
 }
@@ -253,7 +238,7 @@ void QGIFace::lineSetToFillItems(LineSet& ls)
 
 QPen QGIFace::setGeomPen()
 {
-    QPen result {m_patMaker->getPen()};
+    QPen result{m_patMaker->getPen()};
     // do not need standard lines here as we are using the PAT spec to control dash pattern
     result.setStyle(Qt::SolidLine);
 
@@ -264,10 +249,10 @@ QPen QGIFace::setGeomPen()
 // not used currently
 double QGIFace::getXForm()
 {
-    // try to keep the pattern the same when View scales
+    //try to keep the pattern the same when View scales
     auto ourScene = scene();
     if (ourScene) {
-        auto viewsAll = ourScene->views();  // ptrs to views
+        auto viewsAll = ourScene->views();     //ptrs to views
         if (!viewsAll.empty()) {
             auto view = viewsAll.at(0);
             auto iView = view->transform().inverted();
@@ -302,7 +287,7 @@ void QGIFace::buildSvgHatch()
 
     double overlayWidth = tilesWide * wTile;
     double overlayHeight = tilesHigh * hTile;
-    m_svgHatchArea->setRect(0., 0., overlayWidth, -overlayHeight);
+    m_svgHatchArea->setRect(0., 0., overlayWidth,-overlayHeight);
     m_svgHatchArea->centerAt(faceCenter);
 
     QByteArray before = QString::fromStdString(SVGCOLPREFIX + SVGCOLDEFAULT).toUtf8();
@@ -319,16 +304,11 @@ void QGIFace::buildSvgHatch()
             tile->setScale(m_fillScale);
             tile->setSharedRenderer(m_sharedRender);
             tile->setParentItem(m_svgHatchArea);
-            tile->setPos(
-                iw * wTile + getHatchOffset().x,
-                -overlayWidth + ih * hTile + getHatchOffset().y
-            );
+            tile->setPos(iw*wTile + getHatchOffset().x,
+                         -overlayWidth + ih*hTile + getHatchOffset().y);
             tileCount++;
             if (tileCount > m_maxTile) {
-                Base::Console().warning(
-                    "SVG tile count exceeded: {}. Change hatch scale or raise limit.\n",
-                    tileCount
-                );
+                Base::Console().warning("SVG tile count exceeded: {}. Change hatch scale or raise limit.\n", tileCount);
                 break;
             }
         }
@@ -360,7 +340,7 @@ void QGIFace::buildPixHatch()
     // handle color by brute force find & replace
     QByteArray before = QString::fromStdString(SVGCOLPREFIX + SVGCOLDEFAULT).toUtf8();
     QByteArray after = QString::fromStdString(SVGCOLPREFIX + m_svgCol).toUtf8();
-    QByteArray colorXML = m_svgXML.replace(before, after);
+    QByteArray colorXML = m_svgXML.replace(before,after);
 
 
     // TODO: there is a lot of switching back and forth between svg, QPixmap and QImage here that I
@@ -383,7 +363,7 @@ void QGIFace::buildPixHatch()
 
     // convert the QImage into a QPixmap
     QPixmap tilePixmap(round(wTile), round(hTile));
-    tilePixmap = QPixmap::fromImage(svgImage);
+    tilePixmap  = QPixmap::fromImage(svgImage);
     if (tilePixmap.isNull()) {
         Base::Console().error("QGIF::buildPixHatch - tilePixmap is null\n");
         return;
@@ -406,14 +386,12 @@ void QGIFace::buildPixHatch()
     long int tileCount = 0;
     for (int iw = 0; iw < int(tilesWide); iw++) {
         for (int ih = 0; ih < int(tilesHigh); ih++) {
-            painter2.drawPixmap(
-                QRectF(iw * wTile, ih * hTile, wTile, hTile),  // target rect
-                tilePixmap,
-                QRectF(0, 0, wTile, hTile)
-            );  // source rect
+            painter2.drawPixmap(QRectF(iw * wTile, ih * hTile, wTile, hTile),   //target rect
+                               tilePixmap,
+                               QRectF(0, 0, wTile, hTile));  //source rect
             tileCount++;
             if (tileCount > m_maxTile) {
-                Base::Console().warning("Pixmap tile count exceeded: {}\n", tileCount);
+                Base::Console().warning("Pixmap tile count exceeded: {}\n",tileCount);
                 break;
             }
         }
@@ -426,10 +404,11 @@ void QGIFace::buildPixHatch()
     QPixmap fieldPixmap(overlayWidth, overlayHeight);
     fieldPixmap = QPixmap::fromImage(tileField);
 
-    // TODO: figure out how to rotate the pixmap without it looking terrible - far worse than the
-    // unrotated pixmap.  svg hatch exported to svg will not be shown rotated QTransform
-    // xFormPixmap; xFormPixmap.rotate(m_hatchRotation); xFormPixmap.translate(getHatchOffset().x,
-    // getHatchOffset().y); m_imageSvgHatchArea->load(fieldPixmap.transformed(xFormPixmap));
+    // TODO: figure out how to rotate the pixmap without it looking terrible - far worse than the unrotated pixmap.  svg hatch exported to svg will not be shown rotated
+    // QTransform xFormPixmap;
+    // xFormPixmap.rotate(m_hatchRotation);
+    // xFormPixmap.translate(getHatchOffset().x, getHatchOffset().y);
+    // m_imageSvgHatchArea->load(fieldPixmap.transformed(xFormPixmap));
 
     QPixmap nothing;
     m_imageSvgHatchArea->setPixmap(nothing);
@@ -465,7 +444,7 @@ QPixmap QGIFace::textureFromBitmap(std::string fileSpec) const
 
     QString qfs(QString::fromUtf8(fileSpec.data(), fileSpec.size()));
     QFile file(qfs);
-    if (!file.open(QFile::ReadOnly)) {
+    if (!file.open(QFile::ReadOnly))  {
         Base::Console().error("QGIFace could not read {}\n", fileSpec);
         return pix;
     }
@@ -505,5 +484,7 @@ bool QGIFace::exporting() const
     if (!tdScene) {
         return false;
     }
-    return tdScene->getExportingSvg() || tdScene->getExportingPdf();
+    return tdScene->getExportingSvg() ||
+           tdScene->getExportingPdf();
 }
+

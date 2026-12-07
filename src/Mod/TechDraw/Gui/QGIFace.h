@@ -45,34 +45,27 @@ class QGCustomSvg;
 class QGCustomRect;
 class QGCustomImage;
 
-constexpr int SVGSIZEW {64};  // width and height of standard FC SVG pattern
-constexpr int SVGSIZEH {64};
-constexpr uint32_t COLWHITE {0xffffffff};  // white
-constexpr int ALPHALOW {0};
-constexpr int ALPHAHIGH {255};
-constexpr long int MAXTILES {10000L};
-const std::string SVGCOLDEFAULT = "#000000";  // black
+    constexpr int SVGSIZEW{64};                     //width and height of standard FC SVG pattern
+    constexpr int SVGSIZEH{64};
+    constexpr uint32_t COLWHITE{0xffffffff};    // white
+    constexpr int ALPHALOW{0};
+    constexpr int ALPHAHIGH{255};
+    constexpr long int MAXTILES{10000L};
+    const std::string SVGCOLDEFAULT = "#000000";  // black
 
-class QGIFace: public QGIPrimPath
+class QGIFace : public QGIPrimPath
 {
 public:
     explicit QGIFace(int index = -1);
     ~QGIFace() override;
 
-    enum
-    {
-        Type = UserType::QGIFace
-    };
-    int type() const override
-    {
-        return Type;
-    }
+    enum {Type = UserType::QGIFace};
+    int type() const override { return Type;}
     QRectF boundingRect() const override;
     QPainterPath shape() const override;
 
 public:
-    enum class FillMode
-    {
+    enum class FillMode {
         NoFill,
         FromFile,
         SvgFill,
@@ -80,11 +73,8 @@ public:
         GeomHatchFill,
         PlainFill
     };
-    std::string SVGCOLPREFIX = "";  // will be determined on runtime
-    int getProjIndex() const
-    {
-        return projIndex;
-    }
+    std::string SVGCOLPREFIX = ""; // will be determined on runtime
+    int getProjIndex() const { return projIndex; }
 
     void draw();
     void setPrettyNormal() override;
@@ -94,36 +84,29 @@ public:
     virtual void setOutline(const QPainterPath& path);
 
     QColor getDefaultFillColor() override;
-    Qt::BrushStyle getDefaultFillStyle() override
-    {
+    Qt::BrushStyle getDefaultFillStyle() override {
         return Qt::SolidPattern;
     }
 
-    // shared fill parms
-    void isHatched(bool state)
-    {
-        m_isHatched = state;
-    }
-    bool isHatched()
-    {
-        return m_isHatched;
-    }
+    //shared fill parms
+    void isHatched(bool state) {m_isHatched = state; }
+    bool isHatched() {return m_isHatched;}
     void setFillMode(FillMode mode);
 
-    // general hatch parms & methods
+    //general hatch parms & methods
     void setHatchColor(Base::Color color);
     void setHatchColor(QColor color);
     void setHatchScale(double scale);
 
-    // svg fill parms & methods
+    //svg fill parms & methods
     void setHatchFile(std::string fileSpec);
     void loadSvgHatch(std::string fileSpec);
     void buildSvgHatch();
 
-    // tiled pixmap fill from svg
+    //tiled pixmap fill from svg
     void buildPixHatch();
 
-    // PAT fill parms & methods
+    //PAT fill parms & methods
     void setLineWeight(double weight);
 
     void addLineSet(TechDraw::LineSet& ls);
@@ -135,27 +118,14 @@ public:
 
     QPixmap textureFromBitmap(std::string fileSpec) const;
 
-    // Qt uses clockwise degrees
-    void setHatchRotation(double degrees)
-    {
-        m_hatchRotation = -degrees;
-    }
-    double getHatchRotation() const
-    {
-        return -m_hatchRotation;
-    }
+    //Qt uses clockwise degrees
+    void setHatchRotation(double degrees) { m_hatchRotation = -degrees; }
+    double getHatchRotation() const { return -m_hatchRotation; }
 
-    void setHatchOffset(Base::Vector3d offset)
-    {
-        m_hatchOffset = offset;
-    }
-    Base::Vector3d getHatchOffset()
-    {
-        return m_hatchOffset;
-    }
+    void setHatchOffset(Base::Vector3d offset) { m_hatchOffset = offset; }
+    Base::Vector3d getHatchOffset() { return m_hatchOffset; }
 
-    void paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget = nullptr) override
-    {
+    void paint(QPainter * painter, const QStyleOptionGraphicsItem * option, QWidget * widget = nullptr ) override {
         QGIPrimPath::paint(painter, option, widget);
     }
 
@@ -165,11 +135,7 @@ protected:
     void getParameters();
 
     std::vector<double> offsetDash(const std::vector<double> dv, const double offset);
-    QPainterPath dashedPPath(
-        const std::vector<double> dv,
-        const Base::Vector3d start,
-        const Base::Vector3d end
-    );
+    QPainterPath dashedPPath(const std::vector<double> dv, const Base::Vector3d start, const Base::Vector3d end);
     double dashRemain(const std::vector<double> dv, const double offset);
     double calcOffset(TechDraw::BaseGeomPtr geom, TechDraw::LineSet ls);
 
@@ -178,38 +144,36 @@ protected:
     std::vector<double> decodeDashSpec(TechDraw::DashSpec dash);
 
 
-    bool multiselectEligible() override
-    {
-        return true;
-    }
+    bool multiselectEligible() override { return true; }
 
     bool exporting() const;
 
 
 private:
     std::vector<TechDraw::LineSet> m_lineSets;
-    long int m_maxTile {0};
+    long int m_maxTile{0};
 
-    int projIndex;  // index of face in Projection. -1 for SectionFace.
+    int projIndex;                              //index of face in Projection. -1 for SectionFace.
 
     QGCustomRect* m_svgHatchArea;
     QGCustomImage* m_imageSvgHatchArea;
 
     QByteArray m_svgXML;
-    std::string m_svgCol {SVGCOLDEFAULT};
-    std::string m_fileSpec;  // for svg & bitmaps
+    std::string m_svgCol{SVGCOLDEFAULT};
+    std::string m_fileSpec;   //for svg & bitmaps
 
-    double m_fillScale {1.0};
-    bool m_isHatched {false};
+    double m_fillScale{1.0};
+    bool m_isHatched{false};
     QGIFace::FillMode m_mode;
-    QPixmap m_texture;  //
+    QPixmap m_texture;                          //
 
-    double m_hatchRotation {0.0};
+    double m_hatchRotation{0.0};
     Base::Vector3d m_hatchOffset;
 
-    QSvgRenderer* m_sharedRender;
+    QSvgRenderer *m_sharedRender;
 
     PATPathMaker* m_patMaker;
+
 };
 
-}  // namespace TechDrawGui
+}

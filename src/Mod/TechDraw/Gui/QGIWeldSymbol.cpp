@@ -23,9 +23,9 @@
  ***************************************************************************/
 
 #include <qpainter.h>
-#include <cmath>
-#include <QGraphicsScene>
-#include <QPainterPath>
+# include <cmath>
+# include <QGraphicsScene>
+# include <QPainterPath>
 
 
 #include <Base/Console.h>
@@ -56,13 +56,13 @@ using DU = DrawUtil;
 
 
 //**************************************************************
-QGIWeldSymbol::QGIWeldSymbol()
-    : m_arrowFeat(nullptr)
-    , m_otherFeat(nullptr)
-    , m_tailText(new QGCustomText())
-    , m_fieldFlag(new QGIPrimPath())
-    , m_allAround(new QGIVertex(-1))
-    , m_blockDraw(false)
+QGIWeldSymbol::QGIWeldSymbol() :
+    m_arrowFeat(nullptr),
+    m_otherFeat(nullptr),
+    m_tailText(new QGCustomText()),
+    m_fieldFlag(new QGIPrimPath()),
+    m_allAround(new QGIVertex(-1)),
+    m_blockDraw(false)
 {
     setFiltersChildEvents(true);
     setFlag(QGraphicsItem::ItemIsMovable, false);
@@ -70,10 +70,11 @@ QGIWeldSymbol::QGIWeldSymbol()
     setCacheMode(QGraphicsItem::NoCache);
     setZValue(ZVALUE::DIMENSION);
 
-    m_tailText->setPlainText(QStringLiteral(" "));
+    m_tailText->setPlainText(
+                QStringLiteral(" "));
     addToGroup(m_tailText);
     m_tailText->hide();
-    m_tailText->setPos(0.0, 0.0);  // avoid bRect issues
+    m_tailText->setPos(0.0, 0.0);         //avoid bRect issues
 
     addToGroup(m_allAround);
     m_allAround->setPos(0.0, 0.0);
@@ -102,17 +103,15 @@ QGIWeldSymbol::QGIWeldSymbol()
     setPrettyNormal();
 }
 
-QVariant QGIWeldSymbol::itemChange(GraphicsItemChange change, const QVariant& value)
+QVariant QGIWeldSymbol::itemChange(GraphicsItemChange change, const QVariant &value)
 {
     if (change == ItemSelectedHasChanged && scene()) {
-        if (isSelected()) {
+        if(isSelected()) {
             setPrettySel();
-        }
-        else {
+        } else {
             setPrettyNormal();
         }
-    }
-    else if (change == ItemSceneChange && scene()) {
+    } else if(change == ItemSceneChange && scene()) {
         // nothing special!
     }
     return QGIView::itemChange(change, value);
@@ -122,7 +121,7 @@ void QGIWeldSymbol::updateView(bool update)
 {
     Q_UNUSED(update);
 
-    TechDraw::DrawWeldSymbol* feature = getFeature();
+    TechDraw::DrawWeldSymbol *feature = getFeature();
     if (!feature) {
         Base::Console().warning("QGIWS::updateView - no feature!\n");
         return;
@@ -170,13 +169,14 @@ void QGIWeldSymbol::drawTile(TechDraw::DrawTileWeld* tileFeat)
     if (!symbol) {
         return;
     }
-    auto vp = dynamic_cast<ViewProviderWeld*>(getViewProvider(symbol));
+    auto vp = dynamic_cast<ViewProviderWeld *>(getViewProvider(symbol));
     if (!vp) {
         return;
     }
 
     std::string fontName = vp->Font.getValue();
-    int fontSize = QGIView::exactFontSize(vp->Font.getValue(), vp->TileFontSize.getValue());
+    int         fontSize = QGIView::exactFontSize(vp->Font.getValue(),
+                                                  vp->TileFontSize.getValue());
 
     double featScale = getLeader()->getScale();
 
@@ -203,20 +203,21 @@ void QGIWeldSymbol::drawTile(TechDraw::DrawTileWeld* tileFeat)
 
     auto localAxes = getLocalAxes();
     tile->setLocalAxes(localAxes.first, localAxes.second);
-    auto tilePos = tile->calcTilePosition();  // this is not the center! pos is left and up from center
+    auto tilePos = tile->calcTilePosition();    // this is not the center! pos is left and up from center
 
     auto rotationDeg = getLastSegAngle();
-    Base::Vector3d stdX {1, 0, 0};
+    Base::Vector3d stdX{1, 0, 0};
     auto xdir = localAxes.first;
     auto dot = stdX.Dot(xdir);
-    constexpr double DegreesHalfCircle {180.0};
+    constexpr double DegreesHalfCircle{180.0};
     if (dot < 0) {
         rotationDeg -= DegreesHalfCircle;
     }
-    tile->setRotation(rotationDeg);  // Qt angles are clockwise
+    tile->setRotation(rotationDeg);        // Qt angles are clockwise
 
     tile->draw();
     tile->setPos(tilePos);
+
 }
 
 void QGIWeldSymbol::drawAllAround()
@@ -226,8 +227,7 @@ void QGIWeldSymbol::drawAllAround()
 
     if (getFeature()->AllAround.getValue()) {
         m_allAround->show();
-    }
-    else {
+    } else {
 
         m_allAround->hide();
         return;
@@ -238,23 +238,22 @@ void QGIWeldSymbol::drawAllAround()
     m_allAround->setFill(Qt::NoBrush);
     m_allAround->setRadius(PreferencesGui::dimFontSizePX());
 
-    auto qgiLead = dynamic_cast<QGILeaderLine*>(getQGIVByName(getLeader()->getNameInDocument()));
+    auto qgiLead = dynamic_cast<QGILeaderLine *>(getQGIVByName(getLeader()->getNameInDocument()));
     if (qgiLead) {
-        m_allAround->setWidth(qgiLead->getLineWidth());
+         m_allAround->setWidth(qgiLead->getLineWidth());
     }
     m_allAround->setZValue(ZVALUE::DIMENSION);
 }
 
 void QGIWeldSymbol::drawTailText()
 {
-    constexpr double DegreesHalfCircle {180.0};
-    constexpr double verticalBRectAdjustFactor {1.2};  // text bounding rect is bigger than font size
-                                                       // and text is not vertically aligned with brect
-                                                       // midline, so we artificially bump the text
-                                                       // size so the middle aligns with the leader
+    constexpr double DegreesHalfCircle{180.0};
+    constexpr double verticalBRectAdjustFactor{1.2};    // text bounding rect is bigger than font size and text is not
+                                                        // vertically aligned with brect midline, so we artificially
+                                                        // bump the text size so the middle aligns with the leader
 
     QPointF textPos = getTailPoint();
-    m_tailText->setPos(textPos);  // avoid messing up brect with empty item at 0, 0 !!!
+    m_tailText->setPos(textPos);  //avoid messing up brect with empty item at 0, 0 !!!
     std::string tText = getFeature()->TailText.getValue();
     if (tText.empty()) {
         m_tailText->hide();
@@ -267,21 +266,20 @@ void QGIWeldSymbol::drawTailText()
     if (!symbol) {
         return;
     }
-    auto vp = dynamic_cast<ViewProviderWeld*>(getViewProvider(symbol));
+    auto vp = dynamic_cast<ViewProviderWeld *>(getViewProvider(symbol));
     if (!vp) {
         return;
     }
     QString qFontName = QString::fromStdString(vp->Font.getValue());
-    int fontSize = QGIView::exactFontSize(
-        vp->Font.getValue(),
-        vp->FontSize.getValue()
-    );  // this is different from the size used in the tiles
+    int fontSize = QGIView::exactFontSize(vp->Font.getValue(),
+                                          vp->FontSize.getValue());     // this is different from the size used in the tiles
 
     m_font.setFamily(qFontName);
     m_font.setPixelSize(fontSize);
 
     m_tailText->setFont(m_font);
-    m_tailText->setPlainText(QString::fromUtf8(tText.c_str()));
+    m_tailText->setPlainText(
+                QString::fromUtf8(tText.c_str()));
     m_tailText->setColor(getCurrentColor());
     m_tailText->setZValue(ZVALUE::DIMENSION);
 
@@ -295,9 +293,8 @@ void QGIWeldSymbol::drawTailText()
     auto localAxes = getLocalAxes();
     auto xdir = localAxes.first;
     auto ydir = localAxes.second;
-    Base::Vector3d stdX {1, 0, 0};
-    auto xdirStartOffset = DU::toQPointF(xdir * brWidth)
-        * -1;  // start of text in xDir when leader points left
+    Base::Vector3d stdX{1, 0, 0};
+    auto xdirStartOffset = DU::toQPointF(xdir * brWidth) * -1;  // start of text in xDir when leader points left
     auto dot = stdX.Dot(xdir);
     if (dot < 0) {
         angleDeg -= DegreesHalfCircle;
@@ -309,7 +306,7 @@ void QGIWeldSymbol::drawTailText()
     auto yAdjust = DU::toQPointF(ydir * (brHeight * verticalBRectAdjustFactor) / 2);
 
     // QGCustomText doesn't know about rotation so we can't use the justify methods
-    QPointF justPoint = textPos - xAdjust + yAdjust;  // original
+    QPointF justPoint = textPos - xAdjust + yAdjust;            // original
     justPoint += xdirStartOffset;
 
     m_tailText->setPos(justPoint);
@@ -327,8 +324,7 @@ void QGIWeldSymbol::drawFieldFlag()
 
     if (getFeature()->FieldWeld.getValue()) {
         m_fieldFlag->show();
-    }
-    else {
+    } else {
         m_fieldFlag->hide();
         return;
     }
@@ -337,33 +333,31 @@ void QGIWeldSymbol::drawFieldFlag()
     auto xdir = localAxes.first;
     auto ydir = localAxes.second;
 
-    // TODO: similar code used here and in QGITiled to handle leader points left.  different
-    // actions, though. used here and QGITile.
-    Base::Vector3d stdX {1, 0, 0};
+    // TODO: similar code used here and in QGITiled to handle leader points left.  different actions, though.
+    // used here and QGITile.
+    Base::Vector3d stdX{1, 0, 0};
     auto dot = stdX.Dot(xdir);
     if (dot < 0) {
         // our leader points left, so yDir should be +Y, but we need -Y up
         ydir = -ydir;
     }
 
-    // NOLINTBEGIN readability-magic-numbers
-    std::vector<QPointF> flagPoints = {
-        QPointF(0.0, 0.0),
-        DU::toQPointF(ydir * 3.0),
-        DU::toQPointF(xdir * -2.0 + ydir * 2.5),
-        DU::toQPointF(ydir * 2.0)
-    };
-    // NOLINTEND readability-magic-numbers
+// NOLINTBEGIN readability-magic-numbers
+    std::vector<QPointF> flagPoints = { QPointF(0.0, 0.0),
+                                        DU::toQPointF(ydir * 3.0),
+                                        DU::toQPointF(xdir * -2.0 + ydir * 2.5),
+                                        DU::toQPointF(ydir * 2.0) };
+// NOLINTEND readability-magic-numbers
 
     double scale = (float)PreferencesGui::dimFontSizePX() / 2;
     QPainterPath path;
     path.moveTo(flagPoints.at(0) * scale);
     size_t iSeg = 1;
-    for (; iSeg < flagPoints.size(); iSeg++) {
+    for ( ; iSeg < flagPoints.size(); iSeg++) {
         path.lineTo(flagPoints.at(iSeg) * scale);
     }
 
-    auto qgiLead = dynamic_cast<QGILeaderLine*>(getQGIVByName(getLeader()->getNameInDocument()));
+    auto qgiLead = dynamic_cast<QGILeaderLine *>(getQGIVByName(getLeader()->getNameInDocument()));
     if (qgiLead) {
         m_fieldFlag->setWidth(qgiLead->getLineWidth());
     }
@@ -382,8 +376,7 @@ void QGIWeldSymbol::getTileFeats()
         TechDraw::DrawTileWeld* tempTile = tiles.at(0);
         if (tempTile->TileRow.getValue() == 0) {
             m_arrowFeat = tempTile;
-        }
-        else {
+        } else {
             m_otherFeat = tempTile;
         }
     }
@@ -391,8 +384,7 @@ void QGIWeldSymbol::getTileFeats()
         TechDraw::DrawTileWeld* tempTile = tiles.at(1);
         if (tempTile->TileRow.getValue() == 0) {
             m_arrowFeat = tempTile;
-        }
-        else {
+        } else {
             m_otherFeat = tempTile;
         }
     }
@@ -401,15 +393,15 @@ void QGIWeldSymbol::getTileFeats()
 void QGIWeldSymbol::removeQGITiles()
 {
     std::vector<QGITile*> tilesAll = getQGITiles();
-    for (auto tile : tilesAll) {
-        QList<QGraphicsItem*> tChildren = tile->childItems();
-        for (auto tc : tChildren) {
-            tile->removeFromGroup(tc);
-            if (scene()) {
-                scene()->removeItem(tc);
+    for (auto tile: tilesAll) {
+            QList<QGraphicsItem*> tChildren = tile->childItems();
+            for (auto tc: tChildren) {
+                tile->removeFromGroup(tc);
+                if (scene()) {
+                    scene()->removeItem(tc);
+                }
+                delete tc;
             }
-            delete tc;
-        }
         removeFromGroup(tile);
         scene()->removeItem(tile);
         delete tile;
@@ -420,37 +412,35 @@ std::vector<QGITile*> QGIWeldSymbol::getQGITiles() const
 {
     std::vector<QGITile*> result;
     QList<QGraphicsItem*> children = childItems();
-    for (auto& child : children) {
-        auto tile = dynamic_cast<QGITile*>(child);
-        if (tile) {
+    for (auto& child:children) {
+         auto tile = dynamic_cast<QGITile*>(child);
+         if (tile) {
             result.push_back(tile);
-        }
-    }
-    return result;
+         }
+     }
+     return result;
 }
 
-void QGIWeldSymbol::hoverEnterEvent(QGraphicsSceneHoverEvent* event)
+void QGIWeldSymbol::hoverEnterEvent(QGraphicsSceneHoverEvent *event)
 {
     Q_UNUSED(event);
     if (isSelected()) {
         setCurrentColor(getSelectColor());
         setPrettySel();
-    }
-    else {
+    } else {
         setCurrentColor(getPreColor());
         setPrettyPre();
     }
     QGIView::hoverEnterEvent(event);
 }
 
-void QGIWeldSymbol::hoverLeaveEvent(QGraphicsSceneHoverEvent* event)
+void QGIWeldSymbol::hoverLeaveEvent(QGraphicsSceneHoverEvent *event)
 {
     Q_UNUSED(event);
-    if (isSelected()) {
+    if(isSelected()) {
         setCurrentColor(getSelectColor());
         setPrettySel();
-    }
-    else {
+    } else {
         setCurrentColor(getNormalColor());
         setPrettyNormal();
     }
@@ -459,14 +449,14 @@ void QGIWeldSymbol::hoverLeaveEvent(QGraphicsSceneHoverEvent* event)
 
 void QGIWeldSymbol::drawBorder()
 {
-    ////Weld Symbols have no border!
-    //    QGIView::drawBorder();   //good for debugging
+////Weld Symbols have no border!
+//    QGIView::drawBorder();   //good for debugging
 }
 
 void QGIWeldSymbol::setPrettyNormal()
 {
     std::vector<QGITile*> tilesAll = getQGITiles();
-    for (auto tile : tilesAll) {
+    for (auto tile: tilesAll) {
         tile->setColor(getNormalColor());
         tile->draw();
     }
@@ -482,7 +472,7 @@ void QGIWeldSymbol::setPrettyNormal()
 void QGIWeldSymbol::setPrettyPre()
 {
     std::vector<QGITile*> tilesAll = getQGITiles();
-    for (auto tile : tilesAll) {
+    for (auto tile: tilesAll) {
         tile->setColor(getPreColor());
         tile->draw();
     }
@@ -499,7 +489,7 @@ void QGIWeldSymbol::setPrettyPre()
 void QGIWeldSymbol::setPrettySel()
 {
     std::vector<QGITile*> tilesAll = getQGITiles();
-    for (auto tile : tilesAll) {
+    for (auto tile: tilesAll) {
         tile->setColor(getSelectColor());
         tile->draw();
     }
@@ -536,17 +526,17 @@ QPointF QGIWeldSymbol::getTailPoint()
 
 TechDraw::DrawWeldSymbol* QGIWeldSymbol::getFeature()
 {
-    return dynamic_cast<TechDraw::DrawWeldSymbol*>(getViewObject());
+    return dynamic_cast<TechDraw::DrawWeldSymbol *>(getViewObject());
 }
 
-TechDraw::DrawLeaderLine* QGIWeldSymbol::getLeader()
+TechDraw::DrawLeaderLine *QGIWeldSymbol::getLeader()
 {
-    DrawWeldSymbol* feature = getFeature();
+    DrawWeldSymbol *feature = getFeature();
     if (!feature) {
         return nullptr;
     }
 
-    return dynamic_cast<TechDraw::DrawLeaderLine*>(feature->Leader.getValue());
+    return dynamic_cast<TechDraw::DrawLeaderLine *>(feature->Leader.getValue());
 }
 
 //! get the angle for the transformed last segment
@@ -561,14 +551,14 @@ std::pair<Base::Vector3d, Base::Vector3d> QGIWeldSymbol::getLocalAxes()
 {
     auto localX = getLeader()->lastSegmentDirection();
     auto localY = DU::invertY(localX);
-    localY.RotateZ(std::numbers::pi / 2);
+    localY.RotateZ(std::numbers::pi/2);
     localY.Normalize();
     localY = DU::invertY(localY);
     return {localX, localY};
 }
 
 
-// preference
+//preference
 QColor QGIWeldSymbol::prefNormalColor()
 {
     setNormalColor(PreferencesGui::leaderQColor());
@@ -610,7 +600,7 @@ QRectF QGIWeldSymbol::customBoundingRect() const
     }
 
     std::vector<QGITile*> qgTiles = getQGITiles();
-    for (auto& tile : qgTiles) {
+    for (auto& tile: qgTiles) {
         QRectF childRect = mapFromItem(tile, tile->boundingRect()).boundingRect();
         result = result.united(childRect);
     }
@@ -623,15 +613,14 @@ QPainterPath QGIWeldSymbol::shape() const
     return QGraphicsItemGroup::shape();
 }
 
-void QGIWeldSymbol::paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget)
-{
+void QGIWeldSymbol::paint ( QPainter * painter, const QStyleOptionGraphicsItem * option, QWidget * widget) {
     QStyleOptionGraphicsItem myOption(*option);
     myOption.state &= ~QStyle::State_Selected;
 
-    // painter->setPen(Qt::red);
-    // painter->drawRect(boundingRect());          //good for debugging
+   // painter->setPen(Qt::red);
+   // painter->drawRect(boundingRect());          //good for debugging
 
-    QGIView::paint(painter, &myOption, widget);
+    QGIView::paint (painter, &myOption, widget);
 }
 
 

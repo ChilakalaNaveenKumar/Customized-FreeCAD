@@ -21,30 +21,30 @@
  *   Suite 330, Boston, MA  02111-1307, USA                                *
  *                                                                         *
  ***************************************************************************/
-// DrawComplexSection processing overview
-// for Strategy = Offset, DCS is much the same as DVS
-// for Strategy = Aligned, there are many differences
+//DrawComplexSection processing overview
+//for Strategy = Offset, DCS is much the same as DVS
+//for Strategy = Aligned, there are many differences
 
-// execute
-//     sectionExec(getShapeToCut()*)
+//execute
+//    sectionExec(getShapeToCut()*)
 
-// sectionExec
-//     makeSectionCut(baseShape)
+//sectionExec
+//    makeSectionCut(baseShape)
 
-// makeSectionCut (separate thread)
-//     note that the section cut is not required for Aligned strategy,
-//     but it is useful for debugging
-//     m_cuttingTool = makeCuttingTool* (DVSTool.brep)
-//     m_cutPieces = (baseShape - m_cuttingTool) (DVSCutPieces.brep)
+//makeSectionCut (separate thread)
+//    note that the section cut is not required for Aligned strategy,
+//    but it is useful for debugging
+//    m_cuttingTool = makeCuttingTool* (DVSTool.brep)
+//    m_cutPieces = (baseShape - m_cuttingTool) (DVSCutPieces.brep)
 
-// onSectionCutFinished
-//     m_preparedShape = prepareShape(m_cutPieces)* - centered, scaled, rotated
-//     geometryObject = DVP::buildGeometryObject(m_preparedShape)  (HLR)
+//onSectionCutFinished
+//    m_preparedShape = prepareShape(m_cutPieces)* - centered, scaled, rotated
+//    geometryObject = DVP::buildGeometryObject(m_preparedShape)  (HLR)
 
-// postHlrTasks
-//     faceIntersections = findSectionPlaneIntersections
-//     m_sectionTopoDSFaces = alignSectionFaces(faceIntersections)
-//     m_tdSectionFaces = makeTDSectionFaces(m_sectionTopoDSFaces)
+//postHlrTasks
+//    faceIntersections = findSectionPlaneIntersections
+//    m_sectionTopoDSFaces = alignSectionFaces(faceIntersections)
+//    m_tdSectionFaces = makeTDSectionFaces(m_sectionTopoDSFaces)
 
 //* for Aligned, we use a different ShapeToCut, as the standard one will
 //  cause many coincident face problems later
@@ -139,36 +139,26 @@ using DU = DrawUtil;
 // DrawComplexSection
 //===========================================================================
 
-// NOLINTBEGIN
+//NOLINTBEGIN
 PROPERTY_SOURCE(TechDraw::DrawComplexSection, TechDraw::DrawViewSection)
 
-const char* DrawComplexSection::ProjectionStrategyEnums[]
-    = {"Offset", "Aligned", "NoParallel", nullptr};
-// NOLINTEND
+const char* DrawComplexSection::ProjectionStrategyEnums[] = {"Offset", "Aligned", "NoParallel",
+                                                             nullptr};
+//NOLINTEND
 
-DrawComplexSection::DrawComplexSection()
-    : m_waitingForAlign(false)
+DrawComplexSection::DrawComplexSection() :
+    m_waitingForAlign(false)
 {
     static const char* fgroup = "Cutting Tool";
 
-    // NOLINTBEGIN
-    ADD_PROPERTY_TYPE(
-        CuttingToolWireObject,
-        (nullptr),
-        fgroup,
-        App::Prop_None,
-        "A sketch that describes the cutting tool"
-    );
+//NOLINTBEGIN
+    ADD_PROPERTY_TYPE(CuttingToolWireObject, (nullptr), fgroup, App::Prop_None,
+                      "A sketch that describes the cutting tool");
     CuttingToolWireObject.setScope(App::LinkScope::Global);
     ProjectionStrategy.setEnums(ProjectionStrategyEnums);
-    ADD_PROPERTY_TYPE(
-        ProjectionStrategy,
-        ((long)0),
-        fgroup,
-        App::Prop_None,
-        "Make a single cut, or use the profile in pieces"
-    );
-    // NOLINTEND
+    ADD_PROPERTY_TYPE(ProjectionStrategy, ((long)0), fgroup, App::Prop_None,
+                      "Make a single cut, or use the profile in pieces");
+//NOLINTEND
 }
 
 TopoDS_Shape DrawComplexSection::makeCuttingTool(double dMax)
@@ -179,7 +169,7 @@ TopoDS_Shape DrawComplexSection::makeCuttingTool(double dMax)
     }
 
     if (debugSection()) {
-        BRepTools::Write(profileWire, "DCSmakeCuttingTool_profileWire.brep");  // debug
+        BRepTools::Write(profileWire, "DCSmakeCuttingTool_profileWire.brep");//debug
     }
 
     // use "canBuild(profile, sectionnormal)" or validateProfileDirection?
@@ -187,21 +177,16 @@ TopoDS_Shape DrawComplexSection::makeCuttingTool(double dMax)
         // Offset. Warn if profile is not quite aligned with section normal. if
         // the profile and normal are misaligned, the check below for empty "solids"
         // will not be correct.
-        constexpr double AngleThresholdDeg {5.0};
+        constexpr double AngleThresholdDeg{5.0};
         // bool isOK =
         validateOffsetProfile(profileWire, SectionNormal.getValue(), AngleThresholdDeg);
     }
 
     // TODO: this check should be in TaskComplexSection also.  here it prevents a hard occ crash
     //       if the sketch can't be made into an appropriate face/prism.
-    if (CuttingToolWireObject.getValue()->isDerivedFrom(
-            Base::Type::fromName("Sketcher::SketchObject")
-        )) {
+    if (CuttingToolWireObject.getValue()->isDerivedFrom(Base::Type::fromName("Sketcher::SketchObject"))) {
         if (!validateSketchNormal(CuttingToolWireObject.getValue())) {
-            Base::Console().warning(
-                "cutting object not aligned with section normal in {}\n",
-                Label.getValue()
-            );
+            Base::Console().warning("cutting object not aligned with section normal in {}\n", Label.getValue());
         }
     }
 
@@ -211,7 +196,7 @@ TopoDS_Shape DrawComplexSection::makeCuttingTool(double dMax)
 
     TopoDS_Shape cuttingTool = cuttingToolFromProfile(profileWire, dMax);
     if (debugSection()) {
-        BRepTools::Write(cuttingTool, "DCSmakeCuttingTool_cuttingToo.brep");  // debug
+        BRepTools::Write(cuttingTool, "DCSmakeCuttingTool_cuttingToo.brep");//debug
     }
     if (cuttingTool.IsNull()) {
         return {};
@@ -221,16 +206,16 @@ TopoDS_Shape DrawComplexSection::makeCuttingTool(double dMax)
     auto extrudeDir = Base::convertTo<gp_Dir>(getReferenceAxis());
     gp_Vec extrudeVec = 2 * dMax * extrudeDir;
     m_toolFaceShape = BRepPrimAPI_MakePrism(profileWire, extrudeVec).Shape();
-    m_toolFaceShape
-        = ShapeUtils::moveShape(m_toolFaceShape, Base::convertTo<Base::Vector3d>(extrudeDir) * -dMax);
+    m_toolFaceShape = ShapeUtils::moveShape(m_toolFaceShape, Base::convertTo<Base::Vector3d>(extrudeDir) * -dMax);
     if (debugSection()) {
-        BRepTools::Write(m_toolFaceShape, "DCSmakeCuttingTool_m_toolFaceShape.brep");  // debug
+        BRepTools::Write(m_toolFaceShape, "DCSmakeCuttingTool_m_toolFaceShape.brep");   //debug
     }
 
-    if (cuttingTool.ShapeType() == TopAbs_COMPSOLID || cuttingTool.ShapeType() == TopAbs_COMPOUND) {
-        // Composite Solids do not cut well if they contain "solids" with no volume. This
-        // happens if the profile has segments parallel to the extrude direction.
-        // We need to disassemble it and only keep the real solids.
+    if (cuttingTool.ShapeType() == TopAbs_COMPSOLID ||
+        cuttingTool.ShapeType() == TopAbs_COMPOUND) {
+        //Composite Solids do not cut well if they contain "solids" with no volume. This
+        //happens if the profile has segments parallel to the extrude direction.
+        //We need to disassemble it and only keep the real solids.
         return removeEmptyShapes(cuttingTool);
     }
 
@@ -240,18 +225,18 @@ TopoDS_Shape DrawComplexSection::makeCuttingTool(double dMax)
 TopoDS_Shape DrawComplexSection::getShapeToPrepare() const
 {
     if (ProjectionStrategy.getValue() == 0) {
-        // Offset. Use regular section behaviour
+        //Offset. Use regular section behaviour
         return DrawViewSection::getShapeToPrepare();
     }
-    // Aligned (or NoParallel) strategy
-    return m_saveShape;  // the original input shape
+    //Aligned (or NoParallel) strategy
+    return m_saveShape;//the original input shape
 }
 
-// get the shape ready for projection and cut surface finding
+//get the shape ready for projection and cut surface finding
 TopoDS_Shape DrawComplexSection::prepareShape(const TopoDS_Shape& cutShape, double shapeSize)
 {
     if (ProjectionStrategy.getValue() == 0) {
-        // Offset. Use regular section behaviour
+        //Offset. Use regular section behaviour
         return DrawViewSection::prepareShape(cutShape, shapeSize);
     }
 
@@ -264,12 +249,12 @@ TopoDS_Shape DrawComplexSection::prepareShape(const TopoDS_Shape& cutShape, doub
     // center it here
     m_preparedShape = ShapeUtils::scaleShape(m_alignResult, getScale());
     if (!DrawUtil::fpCompare(Rotation.getValue(), 0.0)) {
-        m_preparedShape
-            = ShapeUtils::rotateShape(m_preparedShape, getProjectionCS(), Rotation.getValue());
+        m_preparedShape =
+            ShapeUtils::rotateShape(m_preparedShape, getProjectionCS(), Rotation.getValue());
     }
 
     if (debugSection()) {
-        BRepTools::Write(m_preparedShape, "DCSprepareShape_preparedShape.brep");  // debug
+        BRepTools::Write(m_preparedShape, "DCSprepareShape_preparedShape.brep"); //debug
     }
 
     return m_preparedShape;
@@ -279,24 +264,19 @@ TopoDS_Shape DrawComplexSection::prepareShape(const TopoDS_Shape& cutShape, doub
 void DrawComplexSection::makeSectionCut(const TopoDS_Shape& baseShape)
 {
     if (ProjectionStrategy.getValue() == 0) {
-        // Offset. Use regular section behaviour
+        //Offset. Use regular section behaviour
         return DrawViewSection::makeSectionCut(baseShape);
     }
 
     try {
-        connectAlignWatcher = QObject::connect(
-            &m_alignWatcher,
-            &QFutureWatcherBase::finished,
-            &m_alignWatcher,
-            [this] { this->onSectionCutFinished(); }
-        );
+        connectAlignWatcher =
+            QObject::connect(&m_alignWatcher, &QFutureWatcherBase::finished, &m_alignWatcher,
+                             [this] { this->onSectionCutFinished(); });
 
         // We create a lambda closure to hold a copy of baseShape.
         // This is important because this variable might be local to the calling
         // function and might get destructed before the parallel processing finishes.
-        auto lambda = [this, baseShape] {
-            this->makeAlignedPieces(baseShape);
-        };
+        auto lambda = [this, baseShape]{this->makeAlignedPieces(baseShape);};
         m_alignFuture = QtConcurrent::run(std::move(lambda));
         m_alignWatcher.setFuture(m_alignFuture);
         waitingForAlign(true);
@@ -312,9 +292,9 @@ void DrawComplexSection::makeSectionCut(const TopoDS_Shape& baseShape)
 
 void DrawComplexSection::onSectionCutFinished()
 {
-    if (m_cutFuture.isRunning() ||    // waitingForCut()
-        m_alignFuture.isRunning()) {  // waitingForAlign()
-        // can not continue yet.  return until the other thread ends
+    if (m_cutFuture.isRunning() ||  //waitingForCut()
+        m_alignFuture.isRunning()) {//waitingForAlign()
+        //can not continue yet.  return until the other thread ends
         return;
     }
 
@@ -343,30 +323,27 @@ void DrawComplexSection::makeAlignedPieces(const TopoDS_Shape& rawShape)
 
     // the reversers control left to right vs right to left (or top to bottom vs bottom to top)
     // arrangement of the cut pieces.
-    double horizReverser {1.0};
-    double verticalReverser {1.0};
+    double horizReverser{1.0};
+    double verticalReverser{1.0};
     gp_Vec gProfileVec = makeProfileVector(profileWire);
     auto isProfileVertical = getReversers(gProfileVec, horizReverser, verticalReverser);
 
     // we should wind up with one entry per segment of the profile
     // this should be done with map and a response class
-    std::vector<TopoDS_Shape> pieces(edgesAll.size());      // results of cutting source with each
-                                                            // segment's tool shape
-    std::vector<double> pieceXSizeAll(edgesAll.size());     // size in sectionCS.XDirection (width)
-    std::vector<double> pieceYSizeAll(edgesAll.size());     // size in sectionCS.YDirection (height)
-    std::vector<double> pieceZSizeAll(edgesAll.size());     // size in sectionCS.Direction (depth)
-    std::vector<double> pieceVerticalAll(edgesAll.size());  // displacement of piece in vertical
-                                                            // direction
+    std::vector<TopoDS_Shape> pieces(edgesAll.size());       // results of cutting source with each segment's tool shape
+    std::vector<double> pieceXSizeAll(edgesAll.size());      //size in sectionCS.XDirection (width)
+    std::vector<double> pieceYSizeAll(edgesAll.size());      //size in sectionCS.YDirection (height)
+    std::vector<double> pieceZSizeAll(edgesAll.size());    //size in sectionCS.Direction (depth)
+    std::vector<double> pieceVerticalAll(edgesAll.size());   // displacement of piece in vertical direction
 
     auto uSectionNormal = SectionNormal.getValue();
     uSectionNormal.Normalize();
     auto uRotateAxis = getReferenceAxis();
     uRotateAxis.Normalize();
 
-    // these normals will be pointing into a tool made from the profile. We want the normal pointing
-    // into the remaining material shape, so we will reverse the normal at time of use.
-    std::vector<std::pair<int, Base::Vector3d>> faceNormals
-        = getSegmentViewDirections(profileWire, uSectionNormal);
+    // these normals will be pointing into a tool made from the profile. We want the normal pointing into
+    // the remaining material shape, so we will reverse the normal at time of use.
+    std::vector<std::pair<int, Base::Vector3d>> faceNormals = getSegmentViewDirections(profileWire, uSectionNormal);
 
     // faceNormals are not in the same order as the faces(sometimes??).
     TopExp_Explorer expFaces(m_toolFaceShape, TopAbs_FACE);
@@ -377,8 +354,8 @@ void DrawComplexSection::makeAlignedPieces(const TopoDS_Shape& rawShape)
             continue;
         }
 
-        // faceNormals point into toolShape. we want to intersect with remaining material, so
-        // reverse the normal.
+        // faceNormals point into toolShape. we want to intersect with remaining material, so reverse
+        // the normal.
         std::pair<int, Base::Vector3d> segmentPair = findNormalForFace(face, faceNormals, edgesAll);
         int segmentIndex = segmentPair.first;
         Base::Vector3d segmentNormal = segmentPair.second * -1;
@@ -389,18 +366,17 @@ void DrawComplexSection::makeAlignedPieces(const TopoDS_Shape& rawShape)
             continue;
         }
 
-        double pieceVertical {0};
-        TopoDS_Shape rotatedPiece
-            = cutAndRotatePiece(rawShape, face, segmentIndex, segmentNormal, pieceVertical);
+        double pieceVertical{0};
+        TopoDS_Shape rotatedPiece = cutAndRotatePiece(rawShape, face, segmentIndex, segmentNormal, pieceVertical);
         if (debugSection()) {
             stringstream ss;
             ss << "DCSmakeAlignedPieces_cutAndRotatedPiece" << segmentIndex << ".brep";
-            BRepTools::Write(rotatedPiece, ss.str().c_str());  // debug
+            BRepTools::Write(rotatedPiece, ss.str().c_str());//debug
         }
 
         AlignedSizeResponse sizeResponse = getAlignedSize(rotatedPiece, segmentIndex);
         Base::Vector3d pieceSize = sizeResponse.pieceSize;
-        pieceXSizeAll.at(segmentIndex) = pieceSize.x;  // size in ProjectionCS.
+        pieceXSizeAll.at(segmentIndex) = pieceSize.x;    // size in ProjectionCS.
         pieceYSizeAll.at(segmentIndex) = pieceSize.y;
         pieceZSizeAll.at(segmentIndex) = pieceSize.z;
         pieceVerticalAll.at(segmentIndex) = pieceVertical;
@@ -408,14 +384,14 @@ void DrawComplexSection::makeAlignedPieces(const TopoDS_Shape& rawShape)
         if (debugSection()) {
             stringstream ss;
             ss << "DCSAlignedPiece" << segmentIndex << ".brep";
-            BRepTools::Write(sizeResponse.alignedPiece, ss.str().c_str());  // debug
+            BRepTools::Write(sizeResponse.alignedPiece, ss.str().c_str());//debug
         }
 
         auto pieceOnPlane = movePieceToPaperPlane(sizeResponse.alignedPiece, sizeResponse.zMax);
         if (debugSection()) {
             stringstream ss;
             ss << "DCSpieceOnPlane" << segmentIndex << ".brep";
-            BRepTools::Write(pieceOnPlane, ss.str().c_str());  // debug
+            BRepTools::Write(pieceOnPlane, ss.str().c_str());//debug
         }
         // pieceOnPlane is on the paper plane, with piece centroid at the origin
         pieces.at(segmentIndex) = pieceOnPlane;
@@ -427,7 +403,7 @@ void DrawComplexSection::makeAlignedPieces(const TopoDS_Shape& rawShape)
         return;
     }
 
-    // space the pieces "horizontally" or "vertically" in OXYZ
+    //space the pieces "horizontally" or "vertically" in OXYZ
     double movementReverser = isProfileVertical ? verticalReverser : horizReverser;
     auto movementAxis = gp_Vec(gp::OX().Direction());
     auto alignmentAxis = gp_Vec(gp::OY().Direction().Reversed());
@@ -444,25 +420,19 @@ void DrawComplexSection::makeAlignedPieces(const TopoDS_Shape& rawShape)
         if (isProfileVertical) {
             pieceSizeMoveDist = pieceYSizeAll.at(iPiece);
         }
-        auto movedPiece = distributePiece(
-            pieces.at(iPiece),
-            pieceSizeMoveDist,
-            pieceVerticalAll.at(iPiece),
-            alignmentAxis,
-            gMovementVector,
-            cursorPosition
-        );
+        auto movedPiece = distributePiece(pieces.at(iPiece), pieceSizeMoveDist, pieceVerticalAll.at(iPiece),
+                                   alignmentAxis, gMovementVector, cursorPosition);
         pieces.at(iPiece) = movedPiece;
         cursorPosition += pieceSizeMoveDist;
 
         if (debugSection()) {
             stringstream ss;
             ss << "DCSMovedPiece" << iPiece << ".brep";
-            BRepTools::Write(pieces.at(iPiece), ss.str().c_str());  // debug
+            BRepTools::Write(pieces.at(iPiece), ss.str().c_str());//debug
         }
     }
 
-    // make a compound of the aligned pieces
+    //make a compound of the aligned pieces
     BRep_Builder builder;
     TopoDS_Compound comp;
     builder.MakeCompound(comp);
@@ -470,24 +440,23 @@ void DrawComplexSection::makeAlignedPieces(const TopoDS_Shape& rawShape)
         builder.Add(comp, piece);
     }
 
-    // center the compound along SectionCS XDirection
-    Base::Vector3d centerVector = Base::convertTo<Base::Vector3d>(gMovementVector) * cursorPosition
-        / -2;
+    //center the compound along SectionCS XDirection
+    Base::Vector3d centerVector = Base::convertTo<Base::Vector3d>(gMovementVector) * cursorPosition / -2;
     TopoDS_Shape centeredCompound = ShapeUtils::moveShape(comp, centerVector);
 
     if (debugSection()) {
-        BRepTools::Write(centeredCompound, "DCSmap40CenteredCompound.brep");  // debug
+        BRepTools::Write(centeredCompound, "DCSmap40CenteredCompound.brep");//debug
     }
 
     // re-align our shape with the projection CS
-    gp_Ax3 stdCS;  // OXYZ
+    gp_Ax3 stdCS;                                 //OXYZ
     gp_Trsf xPieceAlign;
     xPieceAlign.SetTransformation(getProjectionCS(), stdCS);
     BRepBuilderAPI_Transform mkTransAlign(centeredCompound, xPieceAlign);
     TopoDS_Shape alignedCompound = mkTransAlign.Shape();
 
     if (debugSection()) {
-        BRepTools::Write(alignedCompound, "DCSmap50AlignedCompound.brep");  // debug
+        BRepTools::Write(alignedCompound, "DCSmap50AlignedCompound.brep");//debug
     }
 
     m_alignResult = alignedCompound;
@@ -497,30 +466,29 @@ void DrawComplexSection::makeAlignedPieces(const TopoDS_Shape& rawShape)
 //! Aligned complex sections need to intersect the final cut shape (which in this
 //! case is a compound of individual cuts) with the "effective" (flattened) section plane.
 //! Profiles containing curves need special handling (not implemented).
-TopoDS_Compound DrawComplexSection::findSectionPlaneIntersections(const TopoDS_Shape& shapeToIntersect)
+TopoDS_Compound
+DrawComplexSection::findSectionPlaneIntersections(const TopoDS_Shape& shapeToIntersect)
 {
     if (shapeToIntersect.IsNull()) {
         // this shouldn't happen
-        Base::Console().warning(
-            "DCS::findSectionPlaneInter - {} - cut shape is Null\n",
-            getNameInDocument()
-        );
+        Base::Console().warning("DCS::findSectionPlaneInter - {} - cut shape is Null\n",
+                                getNameInDocument());
         return {};
     }
-    if (ProjectionStrategy.getValue() == 0) {  // Offset
+    if (ProjectionStrategy.getValue() == 0) {//Offset
         return singleToolIntersections(shapeToIntersect);
     }
 
     return alignedToolIntersections(shapeToIntersect);
 }
 
-// Intersect cutShape with each segment of the cutting tool
+//Intersect cutShape with each segment of the cutting tool
 TopoDS_Compound DrawComplexSection::singleToolIntersections(const TopoDS_Shape& cutShape)
 {
     App::DocumentObject* toolObj = CuttingToolWireObject.getValue();
     if (!isLinearProfile(toolObj)) {
-        // TODO: special handling required here
-        //         Base::Console().message("DCS::singleToolIntersection - profile has curves\n");
+        //TODO: special handling required here
+        //        Base::Console().message("DCS::singleToolIntersection - profile has curves\n");
     }
 
     BRep_Builder builder;
@@ -545,8 +513,7 @@ TopoDS_Compound DrawComplexSection::singleToolIntersections(const TopoDS_Shape& 
     return result;
 }
 
-// Intersect cutShape with the effective (flattened paper plane) cutting plane to generate cut
-// surface faces
+//Intersect cutShape with the effective (flattened paper plane) cutting plane to generate cut surface faces
 TopoDS_Compound DrawComplexSection::alignedToolIntersections(const TopoDS_Shape& cutShape)
 {
     BRep_Builder builder;
@@ -555,20 +522,15 @@ TopoDS_Compound DrawComplexSection::alignedToolIntersections(const TopoDS_Shape&
 
     App::DocumentObject* toolObj = CuttingToolWireObject.getValue();
     if (!isLinearProfile(toolObj)) {
-        // TODO: special handling here?
-        //         Base::Console().message("DCS::alignedToolIntersection - profile has curves\n");
+        //TODO: special handling here?
+        //        Base::Console().message("DCS::alignedToolIntersection - profile has curves\n");
     }
 
     gp_Pln effectivePlane = getSectionPlane();
-    // aligned result can be much wider than the shape itself, so we use an
-    // infinite face.
-    BRepBuilderAPI_MakeFace mkFace(
-        effectivePlane,
-        -Precision::Infinite(),
-        Precision::Infinite(),
-        -Precision::Infinite(),
-        Precision::Infinite()
-    );
+    //aligned result can be much wider than the shape itself, so we use an
+    //infinite face.
+    BRepBuilderAPI_MakeFace mkFace(effectivePlane, -Precision::Infinite(), Precision::Infinite(),
+                                   -Precision::Infinite(), Precision::Infinite());
     TopoDS_Face cuttingFace = mkFace.Face();
 
     TopExp_Explorer expFaces(cutShape, TopAbs_FACE);
@@ -583,7 +545,7 @@ TopoDS_Compound DrawComplexSection::alignedToolIntersections(const TopoDS_Shape&
         }
     }
     if (debugSection()) {
-        BRepTools::Write(result, "DCSmakeAlignedPieces_AlignedIntersectionResult.brep");  // debug
+        BRepTools::Write(result, "DCSmakeAlignedPieces_AlignedIntersectionResult.brep");//debug
     }
     return result;
 }
@@ -591,7 +553,7 @@ TopoDS_Compound DrawComplexSection::alignedToolIntersections(const TopoDS_Shape&
 TopoDS_Compound DrawComplexSection::alignSectionFaces(const TopoDS_Shape& faceIntersections)
 {
     if (ProjectionStrategy.getValue() == 0) {
-        // Offset. Use regular section behaviour
+        //Offset. Use regular section behaviour
         return DrawViewSection::alignSectionFaces(faceIntersections);
     }
 
@@ -600,19 +562,19 @@ TopoDS_Compound DrawComplexSection::alignSectionFaces(const TopoDS_Shape& faceIn
 
 TopoDS_Shape DrawComplexSection::getShapeToIntersect()
 {
-    if (ProjectionStrategy.getValue() == 0) {  // Offset
+    if (ProjectionStrategy.getValue() == 0) {//Offset
         return DrawViewSection::getShapeToIntersect();
     }
-    // Aligned
+    //Aligned
     return m_preparedShape;
 }
 
 TopoDS_Shape DrawComplexSection::getShapeForDetail() const
 {
-    if (ProjectionStrategy.getValue() == 0) {  // Offset
+    if (ProjectionStrategy.getValue() == 0) {//Offset
         return DrawViewSection::getShapeForDetail();
     }
-    // Aligned
+    //Aligned
     return m_preparedShape;
 }
 
@@ -639,7 +601,7 @@ TopoDS_Wire DrawComplexSection::makeProfileWire(App::DocumentObject* toolObj)
         profileWire = makeNoseToTailWire(toolShape);
     }
     else {
-        // we have already checked that the shape is a wire or an edge in isProfileObject
+        //we have already checked that the shape is a wire or an edge in isProfileObject
         TopoDS_Edge edge = TopoDS::Edge(toolShape);
         profileWire = BRepBuilderAPI_MakeWire(edge).Wire();
     }
@@ -655,7 +617,7 @@ gp_Vec DrawComplexSection::makeProfileVector(const TopoDS_Wire& profileWire)
 }
 
 
-// make drawable td geometry for section line
+//make drawable td geometry for section line
 BaseGeomPtrVector DrawComplexSection::makeSectionLineGeometry()
 {
     BaseGeomPtrVector result;
@@ -663,8 +625,8 @@ BaseGeomPtrVector DrawComplexSection::makeSectionLineGeometry()
     if (baseDvp) {
         TopoDS_Wire lineWire = makeSectionLineWire();
         // projectedWire will be Y inverted
-        TopoDS_Shape projectedWire
-            = GeometryObject::projectSimpleShape(lineWire, baseDvp->getProjectionCS());
+        TopoDS_Shape projectedWire =
+            GeometryObject::projectSimpleShape(lineWire, baseDvp->getProjectionCS());
         TopExp_Explorer expEdges(projectedWire, TopAbs_EDGE);
         for (; expEdges.More(); expEdges.Next()) {
             BaseGeomPtr edge = BaseGeom::baseFactory(TopoDS::Edge(expEdges.Current()));
@@ -674,7 +636,7 @@ BaseGeomPtrVector DrawComplexSection::makeSectionLineGeometry()
     return result;
 }
 
-// get the end points of the section wire
+//get the end points of the section wire
 std::pair<Base::Vector3d, Base::Vector3d> DrawComplexSection::sectionLineEnds()
 {
     std::pair<Base::Vector3d, Base::Vector3d> result;
@@ -698,10 +660,9 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawComplexSection::sectionLineEnds()
 }
 
 //! get the directions (in 3d) of the section line arrows.
-//! the arrows on the section line are line of sight - from eye to preserved material.  In a simple
-//! section, this is opposite to the section normal.  In the complex section, we need the
-//! perpendicular direction most opposite to the SectionNormal. The arrows should be perpendicular
-//! to their profile segment.
+//! the arrows on the section line are line of sight - from eye to preserved material.  In a simple section,
+//! this is opposite to the section normal.  In the complex section, we need the perpendicular direction most
+//! opposite to the SectionNormal. The arrows should be perpendicular to their profile segment.
 std::pair<Base::Vector3d, Base::Vector3d> DrawComplexSection::sectionLineArrowDirs()
 {
     App::DocumentObject* toolObj = CuttingToolWireObject.getValue();
@@ -710,8 +671,8 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawComplexSection::sectionLineArrowDi
         throw Base::RuntimeError("Complex section profile wire is null");
     }
 
-    std::vector<std::pair<int, Base::Vector3d>> segmentNormals
-        = getSegmentViewDirections(profileWire, SectionNormal.getValue());
+    std::vector<std::pair<int, Base::Vector3d>> segmentNormals =
+                                getSegmentViewDirections(profileWire, SectionNormal.getValue());
     if (segmentNormals.empty()) {
         throw Base::RuntimeError("A complex section failed to create profile segment view directions");
     }
@@ -719,12 +680,13 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawComplexSection::sectionLineArrowDi
     Base::Vector3d firstArrowDir = segmentNormals.front().second * -1;
     Base::Vector3d lastArrowDir = segmentNormals.back().second * -1;
 
-    return {firstArrowDir, lastArrowDir};
+    return { firstArrowDir, lastArrowDir };
 }
 
 
 //! makes a representation of the 3d arrow directions on the base view's coord system
-std::pair<Base::Vector3d, Base::Vector3d> DrawComplexSection::sectionLineArrowDirsMapped()
+std::pair<Base::Vector3d, Base::Vector3d>
+            DrawComplexSection::sectionLineArrowDirsMapped()
 {
     std::pair<Base::Vector3d, Base::Vector3d> arrowDirsRaw = sectionLineArrowDirs();
     TopoDS_Edge firstMapped = mapEdgeToBase(arrowDirsRaw.first);
@@ -734,7 +696,7 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawComplexSection::sectionLineArrowDi
     arrowEnds = getSegmentEnds(lastMapped);
     Base::Vector3d lastDir = arrowEnds.second - arrowEnds.first;
 
-    return {firstDir, lastDir};
+    return { firstDir, lastDir };
 }
 
 
@@ -748,7 +710,7 @@ Base::Vector3d DrawComplexSection::getReferenceAxis() const
 }
 
 
-// make a wire suitable for projection on a base view
+//make a wire suitable for projection on a base view
 TopoDS_Wire DrawComplexSection::makeSectionLineWire()
 {
     TopoDS_Wire lineWire;
@@ -761,9 +723,10 @@ TopoDS_Wire DrawComplexSection::makeSectionLineWire()
             return {};
         }
         Base::Vector3d centroid = baseDvp->getCurrentCentroid();
-        TopoDS_Shape sTrans = ShapeUtils::ShapeUtils::moveShape(toolShape, centroid * -1.0);
+        TopoDS_Shape sTrans =
+            ShapeUtils::ShapeUtils::moveShape(toolShape, centroid * -1.0);
         TopoDS_Shape sScaled = ShapeUtils::scaleShape(sTrans, baseDvp->getScale());
-        // we don't mirror the scaled shape here as it will be mirrored by the projection
+        //we don't mirror the scaled shape here as it will be mirrored by the projection
 
         if (sScaled.ShapeType() == TopAbs_WIRE) {
             lineWire = makeNoseToTailWire(sScaled);
@@ -773,11 +736,9 @@ TopoDS_Wire DrawComplexSection::makeSectionLineWire()
             lineWire = BRepBuilderAPI_MakeWire(edge).Wire();
         }
         else {
-            // probably can't happen as cut profile has been checked before this
-            Base::Console().warning(
-                "DCS::makeSectionLineGeometry - profile is type: {}\n",
-                static_cast<int>(sScaled.ShapeType())
-            );
+            //probably can't happen as cut profile has been checked before this
+            Base::Console().warning("DCS::makeSectionLineGeometry - profile is type: {}\n",
+                                    static_cast<int>(sScaled.ShapeType()));
             return {};
         }
     }
@@ -785,8 +746,8 @@ TopoDS_Wire DrawComplexSection::makeSectionLineWire()
 }
 
 
-// find the points where the section line changes direction, and the direction
-// of the profile before and after the point
+//find the points where the section line changes direction, and the direction
+//of the profile before and after the point
 ChangePointVector DrawComplexSection::getChangePointsFromSectionLine()
 {
     ChangePointVector result;
@@ -795,12 +756,12 @@ ChangePointVector DrawComplexSection::getChangePointsFromSectionLine()
     if (baseDvp) {
         TopoDS_Wire lineWire = makeSectionLineWire();
         // projectedWire will be Y inverted
-        TopoDS_Shape projectedWire
-            = GeometryObject::projectSimpleShape(lineWire, baseDvp->getProjectionCS());
+        TopoDS_Shape projectedWire =
+            GeometryObject::projectSimpleShape(lineWire, baseDvp->getProjectionCS());
         if (projectedWire.IsNull()) {
             return result;
         }
-        // get UNIQUE points along the projected profile
+        //get UNIQUE points along the projected profile
         TopExp_Explorer expVertex(projectedWire, TopAbs_VERTEX);
         gp_Pnt previousPoint(Precision::Infinite(), Precision::Infinite(), Precision::Infinite());
         for (; expVertex.More(); expVertex.Next()) {
@@ -826,7 +787,7 @@ ChangePointVector DrawComplexSection::getChangePointsFromSectionLine()
             result.push_back(point);
         }
 
-        // make start and end marks
+        //make start and end marks
         gp_Pnt location0 = allPoints.at(0);
         gp_Pnt location1 = allPoints.at(1);
         gp_Dir postDir = gp_Dir(location1.XYZ() - location0.XYZ());
@@ -846,8 +807,9 @@ ChangePointVector DrawComplexSection::getChangePointsFromSectionLine()
 gp_Ax2 DrawComplexSection::getCSFromBase(const std::string& sectionName) const
 {
     App::DocumentObject* base = BaseView.getValue();
-    if (!base || !base->isDerivedFrom<TechDraw::DrawViewPart>()) {  // is second clause necessary?
-        // if this DCS does not have a baseView, we must use the existing SectionCS
+    if (!base
+        || !base->isDerivedFrom<TechDraw::DrawViewPart>()) {//is second clause necessary?
+        //if this DCS does not have a baseView, we must use the existing SectionCS
         return getSectionCS();
     }
     return DrawViewSection::getCSFromBase(sectionName);
@@ -855,29 +817,21 @@ gp_Ax2 DrawComplexSection::getCSFromBase(const std::string& sectionName) const
 
 // check for profile segments that are almost, but not quite in the same direction
 // as the section normal direction.  this often indicates a problem with the direction
-// being slightly wrong.  see
-// https://forum.freecad.org/viewtopic.php?t=79017&sid=612a62a60f5db955ee071a7aaa362dbb
-bool DrawComplexSection::validateOffsetProfile(
-    const TopoDS_Wire& profile,
-    Base::Vector3d direction,
-    double angleThresholdDeg
-) const
+// being slightly wrong.  see https://forum.freecad.org/viewtopic.php?t=79017&sid=612a62a60f5db955ee071a7aaa362dbb
+bool DrawComplexSection::validateOffsetProfile(const TopoDS_Wire& profile, Base::Vector3d direction, double angleThresholdDeg) const
 {
-    constexpr double HalfCircleDegrees {180.0};
+    constexpr double HalfCircleDegrees{180.0};
     double angleThresholdRad = angleThresholdDeg * std::numbers::pi / HalfCircleDegrees;
     TopExp_Explorer explEdges(profile, TopAbs_EDGE);
     for (; explEdges.More(); explEdges.Next()) {
-        std::pair<Base::Vector3d, Base::Vector3d> segmentEnds = getSegmentEnds(
-            TopoDS::Edge(explEdges.Current())
-        );
+        std::pair<Base::Vector3d, Base::Vector3d> segmentEnds = getSegmentEnds(TopoDS::Edge(explEdges.Current()));
         Base::Vector3d segmentDir = segmentEnds.second - segmentEnds.first;
         double angleRad = segmentDir.GetAngle(direction);
-        if (angleRad < angleThresholdRad && angleRad > 0.0) {
+        if (angleRad < angleThresholdRad &&
+            angleRad > 0.0) {
             // profile segment is slightly skewed. possible bad SectionNormal?
-            Base::Console().warning(
-                "{} profile is slightly skewed. Check SectionNormal low decimal places\n",
-                getNameInDocument()
-            );
+            Base::Console().warning("{} profile is slightly skewed. Check SectionNormal low decimal places\n",
+                                    getNameInDocument());
             return false;
         }
     }
@@ -886,7 +840,8 @@ bool DrawComplexSection::validateOffsetProfile(
 
 
 // next two methods could be templated (??) to handle edge/wire
-std::pair<Base::Vector3d, Base::Vector3d> DrawComplexSection::getSegmentEnds(const TopoDS_Edge& segment)
+std::pair<Base::Vector3d, Base::Vector3d>
+                            DrawComplexSection::getSegmentEnds(const TopoDS_Edge& segment)
 {
     TopoDS_Vertex tvFirst;
     TopoDS_Vertex tvLast;
@@ -899,7 +854,8 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawComplexSection::getSegmentEnds(con
     return result;
 }
 
-std::pair<Base::Vector3d, Base::Vector3d> DrawComplexSection::getWireEnds(const TopoDS_Wire& wire)
+std::pair<Base::Vector3d, Base::Vector3d>
+                            DrawComplexSection::getWireEnds(const TopoDS_Wire& wire)
 {
     TopoDS_Vertex tvFirst;
     TopoDS_Vertex tvLast;
@@ -913,17 +869,17 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawComplexSection::getWireEnds(const 
 }
 
 
-// get the "effective" (flattened paper plane) section plane for Aligned and
-// the regular sectionPlane for Offset.
+//get the "effective" (flattened paper plane) section plane for Aligned and
+//the regular sectionPlane for Offset.
 gp_Pln DrawComplexSection::getSectionPlane() const
 {
     if (ProjectionStrategy.getValue() == 0) {
-        // Offset. Use regular section behaviour
+        //Offset. Use regular section behaviour
         return DrawViewSection::getSectionPlane();
     }
 
     //"Aligned" projection (Aligned Section)
-    // this is the same as DVS::getSectionPlane except that the plane origin is not the SectionOrigin
+    //this is the same as DVS::getSectionPlane except that the plane origin is not the SectionOrigin
     Base::Vector3d vSectionNormal = SectionNormal.getValue();
     gp_Dir gSectionNormal(vSectionNormal.x, vSectionNormal.y, vSectionNormal.z);
     gp_Pnt gOrigin(0.0, 0.0, 0.0);
@@ -936,33 +892,30 @@ bool DrawComplexSection::isBaseValid() const
 {
     App::DocumentObject* base = BaseView.getValue();
     if (!base) {
-        // complex section is not based on an existing DVP
+        //complex section is not based on an existing DVP
         return true;
     }
     if (!base->isDerivedFrom<TechDraw::DrawViewPart>()) {
-        // this is probably an error somewhere. the valid options are base = a DVP,
-        // or no base
+        //this is probably an error somewhere. the valid options are base = a DVP,
+        //or no base
         return false;
     }
-    // have a base and it is a DVP
+    //have a base and it is a DVP
     return true;
 }
 
 
-// if the profile is not nicely positioned within the vertical span of the shape, we might not
-// overlap the shape after extrusion.  As long as the profile is within the extent of the shape in
-// the extrude direction we should be ok.
-bool DrawComplexSection::validateProfilePosition(
-    const TopoDS_Wire& profileWire,
-    const gp_Ax2& sectionCS
-) const
+//if the profile is not nicely positioned within the vertical span of the shape, we might not overlap
+//the shape after extrusion.  As long as the profile is within the extent of the shape in the
+//extrude direction we should be ok.
+bool DrawComplexSection::validateProfilePosition(const TopoDS_Wire& profileWire, const gp_Ax2& sectionCS) const
 {
     auto wireEnds = getWireEnds(profileWire);
     auto gpFirst = Base::convertTo<gp_Pnt>(wireEnds.first);
     gp_Vec gProfileVector = makeProfileVector(profileWire);
 
-    // since bounding boxes are aligned with the cardinal directions, we need to find
-    // the appropriate direction to use when validating the profile position
+    //since bounding boxes are aligned with the cardinal directions, we need to find
+    //the appropriate direction to use when validating the profile position
     gp_Vec gSectionVector = getSectionCS().Direction().Reversed();
     gp_Vec gExtrudeVector = gSectionVector.Crossed(gProfileVector);
     Base::Vector3d vClosestBasis = DrawUtil::closestBasis(gp_Dir(gExtrudeVector), sectionCS);
@@ -971,7 +924,7 @@ bool DrawComplexSection::validateProfilePosition(
     Bnd_Box shapeBox;
     shapeBox.SetGap(0.0);
     BRepBndLib::AddOptimal(m_saveShape, shapeBox);
-    double xMin = 0, xMax = 0, yMin = 0, yMax = 0, zMin = 0, zMax = 0;  // NOLINT
+    double xMin = 0, xMax = 0, yMin = 0, yMax = 0, zMin = 0, zMax = 0;   //NOLINT
     shapeBox.Get(xMin, yMin, zMin, xMax, yMax, zMax);
     double spanLow = xMin;
     double spanHigh = xMax;
@@ -988,24 +941,24 @@ bool DrawComplexSection::validateProfilePosition(
     }
 
     if (spanLow > spanCheck || spanHigh < spanCheck) {
-        // profile is not within span of shape
+        //profile is not within span of shape
         return false;
     }
-    // profile is within span of shape
+    //profile is within span of shape
     return true;
 }
 
 bool DrawComplexSection::showSegment(gp_Dir segmentNormal) const
 {
     if (ProjectionStrategy.getValue() < 2) {
-        // Offset or Aligned are always true
+        //Offset or Aligned are always true
         return true;
     }
 
     Base::Vector3d vSectionNormal = SectionNormal.getValue();
     gp_Dir gSectionNormal(vSectionNormal.x, vSectionNormal.y, vSectionNormal.z);
-    // segment normal is perpendicular to section normal, so segment is parallel to section normal,
-    // and for ProjectionStrategy "NoParallel", we don't display these segments.
+    //segment normal is perpendicular to section normal, so segment is parallel to section normal,
+    //and for ProjectionStrategy "NoParallel", we don't display these segments.
     return !DU::fpCompare(fabs(gSectionNormal.Dot(segmentNormal)), 0.0);
 }
 
@@ -1014,7 +967,7 @@ bool DrawComplexSection::showSegment(const Base::Vector3d& segmentNormal) const
     return showSegment(Base::convertTo<gp_Dir>(segmentNormal));
 }
 
-// Can we make a ComplexSection using this profile and sectionNormal?
+//Can we make a ComplexSection using this profile and sectionNormal?
 bool DrawComplexSection::canBuild(gp_Ax2 sectionCS, App::DocumentObject* profileObject)
 {
     if (!isProfileObject(profileObject)) {
@@ -1023,7 +976,7 @@ bool DrawComplexSection::canBuild(gp_Ax2 sectionCS, App::DocumentObject* profile
 
     TopoDS_Shape shape = ShapeExtractor::getLocatedShape(profileObject);
     if (BRep_Tool::IsClosed(shape)) {
-        // closed profiles don't have a profile vector but should always make a section?
+        //closed profiles don't have a profile vector but should always make a section?
         return true;
     }
 
@@ -1046,9 +999,9 @@ gp_Dir DrawComplexSection::getFaceNormal(TopoDS_Face& face)
     double uMid = (uParmFirst + uParmLast) / 2;
     double vMid = (vParmFirst + vParmLast) / 2;
 
-    constexpr double PropTolerance {0.01};
+    constexpr double PropTolerance{0.01};
     BRepLProp_SLProps prop(adapt, uMid, vMid, 1, PropTolerance);
-    gp_Dir normalDir(0.0, 0.0, 1.0);  // default
+    gp_Dir normalDir(0.0, 0.0, 1.0);//default
     if (prop.IsNormalDefined()) {
         normalDir = prop.Normal();
     }
@@ -1057,17 +1010,18 @@ gp_Dir DrawComplexSection::getFaceNormal(TopoDS_Face& face)
 
 bool DrawComplexSection::boxesIntersect(TopoDS_Face& face, TopoDS_Shape& shape)
 {
-    constexpr double OverlapTolerance {0.1};
+    constexpr double OverlapTolerance{0.1};
     Bnd_Box box0;
     Bnd_Box box1;
     BRepBndLib::Add(face, box0);
-    box0.SetGap(OverlapTolerance);  // generous
+    box0.SetGap(OverlapTolerance);  //generous
     BRepBndLib::Add(shape, box1);
     box1.SetGap(OverlapTolerance);
     return !box0.IsOut(box1);
 }
 
-TopoDS_Shape DrawComplexSection::shapeShapeIntersect(const TopoDS_Shape& shape0, const TopoDS_Shape& shape1)
+TopoDS_Shape DrawComplexSection::shapeShapeIntersect(const TopoDS_Shape& shape0,
+                                                     const TopoDS_Shape& shape1)
 {
     FCBRepAlgoAPI_Common anOp;
     anOp.SetFuzzyValue(EWTOLERANCE);
@@ -1078,18 +1032,16 @@ TopoDS_Shape DrawComplexSection::shapeShapeIntersect(const TopoDS_Shape& shape0,
     anOp.SetArguments(anArg1);
     anOp.SetTools(anArg2);
     anOp.Build();
-    TopoDS_Shape result = anOp.Shape();  // always a compound
+    TopoDS_Shape result = anOp.Shape();//always a compound
     if (isTrulyEmpty(result)) {
         return {};
     }
     return result;
 }
 
-// find all the intersecting regions of face and shape
-std::vector<TopoDS_Face> DrawComplexSection::faceShapeIntersect(
-    const TopoDS_Face& face,
-    const TopoDS_Shape& shape
-)
+//find all the intersecting regions of face and shape
+std::vector<TopoDS_Face> DrawComplexSection::faceShapeIntersect(const TopoDS_Face& face,
+                                                                const TopoDS_Shape& shape)
 {
     TopoDS_Shape intersect = shapeShapeIntersect(face, shape);
     if (intersect.IsNull()) {
@@ -1121,7 +1073,7 @@ TopoDS_Wire DrawComplexSection::makeNoseToTailWire(const TopoDS_Shape& inShape)
     BRepBuilderAPI_MakeWire mkWire;
 
     std::list<TopoDS_Edge> sortedList;
-    if (inEdges.empty()) {
+    if (inEdges.empty() ) {
         return {};
     }
 
@@ -1141,32 +1093,30 @@ TopoDS_Wire DrawComplexSection::makeNoseToTailWire(const TopoDS_Shape& inShape)
     return mkWire.Wire();
 }
 
-// static
+//static
 bool DrawComplexSection::isProfileObject(App::DocumentObject* obj)
 {
-    // if the object's shape is a wire or an edge, then it can be a profile object
-    TopoDS_Shape shape
-        = Part::Feature::getShape(obj, Part::ShapeOption::ResolveLink | Part::ShapeOption::Transform);
+    //if the object's shape is a wire or an edge, then it can be a profile object
+    TopoDS_Shape shape = Part::Feature::getShape(obj, Part::ShapeOption::ResolveLink | Part::ShapeOption::Transform);
     if (shape.IsNull()) {
         return false;
     }
     if (shape.ShapeType() == TopAbs_WIRE || shape.ShapeType() == TopAbs_EDGE) {
         return true;
     }
-    // don't know what this is, but it isn't suitable as a profile
+    //don't know what this is, but it isn't suitable as a profile
     return false;
 }
 
 bool DrawComplexSection::isMultiSegmentProfile(App::DocumentObject* obj)
 {
-    // if the object's shape is a wire or an edge, then it can be a profile object
-    TopoDS_Shape shape
-        = Part::Feature::getShape(obj, Part::ShapeOption::ResolveLink | Part::ShapeOption::Transform);
+    //if the object's shape is a wire or an edge, then it can be a profile object
+    TopoDS_Shape shape = Part::Feature::getShape(obj, Part::ShapeOption::ResolveLink | Part::ShapeOption::Transform);
     if (shape.IsNull()) {
         return false;
     }
     if (shape.ShapeType() == TopAbs_EDGE) {
-        // only have 1 edge, can't be multisegment;
+        //only have 1 edge, can't be multisegment;
         return false;
     }
     if (shape.ShapeType() == TopAbs_WIRE) {
@@ -1186,16 +1136,15 @@ bool DrawComplexSection::isMultiSegmentProfile(App::DocumentObject* obj)
     return false;
 }
 
-// check if the profile has curves in it
+//check if the profile has curves in it
 bool DrawComplexSection::isLinearProfile(App::DocumentObject* obj)
 {
-    TopoDS_Shape shape
-        = Part::Feature::getShape(obj, Part::ShapeOption::ResolveLink | Part::ShapeOption::Transform);
+    TopoDS_Shape shape = Part::Feature::getShape(obj, Part::ShapeOption::ResolveLink | Part::ShapeOption::Transform);
     if (shape.IsNull()) {
         return false;
     }
     if (shape.ShapeType() == TopAbs_EDGE) {
-        // only have 1 edge
+        //only have 1 edge
         TopoDS_Edge edge = TopoDS::Edge(shape);
         BRepAdaptor_Curve adapt(edge);
         return (adapt.GetType() == GeomAbs_Line);
@@ -1211,17 +1160,17 @@ bool DrawComplexSection::isLinearProfile(App::DocumentObject* obj)
                 return false;
             }
         }
-        // all the edges in the wire are lines
+        //all the edges in the wire are lines
         return true;
     }
 
-    // this shouldn't happen
+    //this shouldn't happen
     return false;
 }
 
-// a compound with no content is not considered IsNull by OCC.  A more thorough check
-// is required.
-// https://dev.opencascade.org/content/compound-empty
+//a compound with no content is not considered IsNull by OCC.  A more thorough check
+//is required.
+//https://dev.opencascade.org/content/compound-empty
 bool DrawComplexSection::isTrulyEmpty(const TopoDS_Shape& inShape)
 {
     bool hasContent = !inShape.IsNull() && TopoDS_Iterator(inShape).More();
@@ -1247,13 +1196,9 @@ TopoDS_Shape DrawComplexSection::removeEmptyShapes(const TopoDS_Shape& roughTool
     return comp;
 }
 
-//! reversers determine if the cut pieces are arranged left to right or right to left (down to up/up
-//! to down) returns true if the profile vector is vertical.
-bool DrawComplexSection::getReversers(
-    const gp_Vec& gProfileVec,
-    double& horizReverser,
-    double& verticalReverser
-)
+//! reversers determine if the cut pieces are arranged left to right or right to left (down to up/up to down)
+//! returns true if the profile vector is vertical.
+bool DrawComplexSection::getReversers(const gp_Vec& gProfileVec, double& horizReverser, double& verticalReverser)
 {
     bool isProfileVertical = true;
     auto sectionCS = getSectionCS();
@@ -1261,19 +1206,19 @@ bool DrawComplexSection::getReversers(
     auto sectionCSY = sectionCS.YDirection();
     auto verticalDot = gProfileVec.Dot(sectionCSY);
     if (DU::fpCompare(fabs(verticalDot), 0, EWTOLERANCE)) {
-        // profile is +/- normal to Y.
+        //profile is +/- normal to Y.
         isProfileVertical = false;
     }
 
-    horizReverser = 1.0;  // profile vector points to right, so we move to right
+    horizReverser = 1.0;     //profile vector points to right, so we move to right
     if (gProfileVec.Dot(sectionCSX) < 0.0) {
-        // profileVec does not point towards stdX (right in paper space)
+        //profileVec does not point towards stdX (right in paper space)
         horizReverser = -1.0;
     }
 
-    verticalReverser = 1.0;  // profile vector points to top, so we will move pieces upwards
+    verticalReverser = 1.0;//profile vector points to top, so we will move pieces upwards
     if (gProfileVec.Dot(sectionCSY) < 0.0) {
-        // profileVec does not point towards stdY (up in paper space)
+        //profileVec does not point towards stdY (up in paper space)
         verticalReverser = -1.0;
     }
 
@@ -1284,9 +1229,10 @@ bool DrawComplexSection::getReversers(
 //! align a copy of the piece with OXYZ so we can use bounding box to get
 //! width, depth, height of the piece. We copy the piece so the transformation
 //! does not affect the original.
-AlignedSizeResponse DrawComplexSection::getAlignedSize(const TopoDS_Shape& pieceRotated, int iPiece) const
+AlignedSizeResponse DrawComplexSection::getAlignedSize(const TopoDS_Shape& pieceRotated,
+                                                  int iPiece) const
 {
-    gp_Ax3 stdCS;  // OXYZ
+    gp_Ax3 stdCS;                                 //OXYZ
     BRepBuilderAPI_Copy BuilderPieceCopy(pieceRotated);
     TopoDS_Shape copyPieceRotatedShape = BuilderPieceCopy.Shape();
     gp_Trsf xPieceAlign;
@@ -1303,31 +1249,29 @@ AlignedSizeResponse DrawComplexSection::getAlignedSize(const TopoDS_Shape& piece
     if (debugSection()) {
         stringstream ss;
         ss << "DCSDpieceAligned" << iPiece << ".brep";
-        BRepTools::Write(pieceAligned, ss.str().c_str());  // debug
+        BRepTools::Write(pieceAligned, ss.str().c_str());//debug
         ss.clear();
         ss.str(std::string());
     }
     Bnd_Box shapeBox;
     shapeBox.SetGap(0.0);
     BRepBndLib::AddOptimal(pieceAligned, shapeBox);
-    double xMin = 0, xMax = 0, yMin = 0, yMax = 0, zMin = 0, zMax = 0;  // NOLINT
+    double xMin = 0, xMax = 0, yMin = 0, yMax = 0, zMin = 0, zMax = 0;  //NOLINT
     shapeBox.Get(xMin, yMin, zMin, xMax, yMax, zMax);
     double pieceXSize(xMax - xMin);
     double pieceYSize(yMax - yMin);
     double pieceZSize(zMax - zMin);
-    Base::Vector3d pieceSize {pieceXSize, pieceYSize, pieceZSize};
+    Base::Vector3d pieceSize{pieceXSize, pieceYSize, pieceZSize};
     return {pieceAligned, pieceSize, zMax};
 }
 
 //! cut the rawShape with a tool derived from the segmentFace and align the result with the
 //! page plane.  Also supplies the piece size.
-TopoDS_Shape DrawComplexSection::cutAndRotatePiece(
-    const TopoDS_Shape& rawShape,
-    const TopoDS_Face& segmentFace,
-    int iPiece,  // for debug only
-    Base::Vector3d uOrientedSegmentNormal,
-    double& pieceVertical
-)
+TopoDS_Shape DrawComplexSection::cutAndRotatePiece(const TopoDS_Shape& rawShape,
+                                                      const TopoDS_Face& segmentFace,
+                                                      int iPiece,               // for debug only
+                                                      Base::Vector3d uOrientedSegmentNormal,
+                                                      double& pieceVertical)
 {
     auto segmentNormal = Base::convertTo<gp_Vec>(uOrientedSegmentNormal);
     auto rotateAxis = Base::convertTo<gp_Vec>(getReferenceAxis());
@@ -1342,7 +1286,7 @@ TopoDS_Shape DrawComplexSection::cutAndRotatePiece(
     if (debugSection()) {
         stringstream ss;
         ss << "DCSAintersect" << iPiece << ".brep";
-        BRepTools::Write(intersect, ss.str().c_str());  // debug
+        BRepTools::Write(intersect, ss.str().c_str());//debug
         ss.clear();
         ss.str(std::string());
     }
@@ -1364,15 +1308,15 @@ TopoDS_Shape DrawComplexSection::cutAndRotatePiece(
     if (debugSection()) {
         stringstream ss;
         ss << "DCSBpieceCentered" << iPiece << ".brep";
-        BRepTools::Write(pieceCentered, ss.str().c_str());  // debug
+        BRepTools::Write(pieceCentered, ss.str().c_str());//debug
         ss.clear();
         ss.str(std::string());
     }
 
-    // rotate the intersection so interesting face is aligned with what will
-    //  become the paper plane.
-    double faceAngle
-        = gp_Vec(getSectionCS().Direction().Reversed()).AngleWithRef(segmentNormal, rotateAxis);
+    //rotate the intersection so interesting face is aligned with what will
+    // become the paper plane.
+    double faceAngle =
+        gp_Vec(getSectionCS().Direction().Reversed()).AngleWithRef(segmentNormal, rotateAxis);
     gp_Ax1 faceAxis(gp_Pnt(0.0, 0.0, 0.0), rotateAxis);
     gp_Ax3 stdCS;
     gp_Ax3 pieceCS;
@@ -1387,8 +1331,8 @@ TopoDS_Shape DrawComplexSection::cutAndRotatePiece(
 
 TopoDS_Shape DrawComplexSection::movePieceToPaperPlane(const TopoDS_Shape& piece, double sizeMax)
 {
-    // now we need to move the piece so that the interesting face is coincident
-    // with the paper plane (stdXY).  This will be a move along stdZ by -zMax.
+    //now we need to move the piece so that the interesting face is coincident
+    //with the paper plane (stdXY).  This will be a move along stdZ by -zMax.
     gp_Vec toPaperPlane = gp::OZ().Direction().XYZ() * sizeMax * -1.0;
     gp_Trsf xPieceToPlane;
     xPieceToPlane.SetTranslation(toPaperPlane);
@@ -1400,14 +1344,12 @@ TopoDS_Shape DrawComplexSection::movePieceToPaperPlane(const TopoDS_Shape& piece
 }
 
 //! move the piece to its position across the page (X for a left right profile)
-TopoDS_Shape DrawComplexSection::distributePiece(
-    const TopoDS_Shape& piece,
-    double pieceSizeInDirection,
-    double verticalDisplace,
-    const gp_Vec& alignmentAxis,
-    const gp_Vec& gMovementVector,
-    double cursorPosition
-)
+TopoDS_Shape DrawComplexSection::distributePiece(const TopoDS_Shape& piece,
+                                                 double pieceSizeInDirection,
+                                                 double verticalDisplace,
+                                                 const gp_Vec& alignmentAxis,
+                                                 const gp_Vec& gMovementVector,
+                                                 double cursorPosition)
 {
     double pieceTotalDistanceToMove = cursorPosition + pieceSizeInDirection / 2;
     gp_Vec alignmentVector = alignmentAxis * verticalDisplace * -1;
@@ -1444,10 +1386,9 @@ std::vector<TopoDS_Edge> DrawComplexSection::getUniqueEdges(const TopoDS_Wire& w
 
 //! Find the correct view directions for the profile segments by making a face from the profile and
 //! extruding it into a solid, then examining the faces of the solid.
-std::vector<std::pair<int, Base::Vector3d>> DrawComplexSection::getSegmentViewDirections(
-    const TopoDS_Wire& profileWire,
-    Base::Vector3d sectionNormal
-) const
+std::vector<std::pair<int, Base::Vector3d>>
+DrawComplexSection::getSegmentViewDirections(const TopoDS_Wire& profileWire,
+                                             Base::Vector3d sectionNormal) const
 {
     auto edgesAll = getUniqueEdges(profileWire);
     if (edgesAll.empty()) {
@@ -1459,16 +1400,13 @@ std::vector<std::pair<int, Base::Vector3d>> DrawComplexSection::getSegmentViewDi
     if (!checkSectionCS()) {
         // results will likely be incorrect
         // this message will show for every recompute of the complex section.
-        Base::Console()
-            .warning("Coordinate system for ComplexSection is invalid. Check SectionNormal, Direction or XDirection.\n");
+        Base::Console().warning("Coordinate system for ComplexSection is invalid. Check SectionNormal, Direction or XDirection.\n");
     }
 
     auto profileVector = Base::convertTo<Base::Vector3d>(makeProfileVector(profileWire));
     auto parallelDot = profileVector.Dot(sectionNormal);
     if (DU::fpCompare(std::fabs(parallelDot), 1, EWTOLERANCE)) {
-        Base::Console().warning(
-            "Section normal is parallel to profile vector. Results may be incorrect.\n"
-        );
+        Base::Console().warning("Section normal is parallel to profile vector. Results may be incorrect.\n");
     }
 
 
@@ -1477,7 +1415,7 @@ std::vector<std::pair<int, Base::Vector3d>> DrawComplexSection::getSegmentViewDi
     std::vector<TopoDS_Edge> relocatedEdgesAll = getUniqueEdges(profileWire);
 
     if (debugSection()) {
-        BRepTools::Write(profileSolidTool, "DCStoolFromProfile.brep");  // debug
+        BRepTools::Write(profileSolidTool, "DCStoolFromProfile.brep");//debug
     }
 
     std::vector<Base::Vector3d> profileNormals;
@@ -1495,8 +1433,7 @@ std::vector<std::pair<int, Base::Vector3d>> DrawComplexSection::getSegmentViewDi
             // face on solid with Forward orientation will have a normal that points out of the
             // solid.  With Reverse orientation the normal will point into the solid. We want the
             // direction into the solid.
-            // "Face normal shows where body material is – it lies ‘behind' the face. In a correct
-            // solid body all face normals go ‘outward' (see below):"
+            // "Face normal shows where body material is – it lies ‘behind' the face. In a correct solid body all face normals go ‘outward' (see below):"
             // https://opencascade.blogspot.com/2009/02/continued.html
             normal *= -1;
         }
@@ -1512,7 +1449,7 @@ std::vector<std::pair<int, Base::Vector3d>> DrawComplexSection::getSegmentViewDi
             continue;
         }
         // this is an interesting face, get the normal and edge
-        int iSegment {0};
+        int iSegment{0};
         for (auto& segment : edgesAll) {
             if (faceContainsEndpoints(segment, face)) {
                 std::pair<int, Base::Vector3d> newEntry;
@@ -1522,17 +1459,15 @@ std::vector<std::pair<int, Base::Vector3d>> DrawComplexSection::getSegmentViewDi
                 break;
             }
             iSegment++;
-        }
+         }
     }
     std::sort(normalKV.begin(), normalKV.end(), DrawComplexSection::normalLess);
 
     return normalKV;
 }
 
-void DrawComplexSection::assignFaceRepresentations(
-    const std::vector<TechDraw::FacePtr>& faces,
-    const std::vector<TopoDS_Face>& occFaces
-)
+void DrawComplexSection::assignFaceRepresentations(const std::vector<TechDraw::FacePtr>& faces,
+                                                   const std::vector<TopoDS_Face>& occFaces)
 {
     showProgressMessage(getNameInDocument(), "is mapping face representations");
 
@@ -1549,8 +1484,7 @@ void DrawComplexSection::assignFaceRepresentations(
     // Map the drawing 2D faces to shape 3D faces with discovering the topmost ones
     auto mapping = ShapeUtils::mapImageFacesToModelFaces(occFaces, shapeFaces, projector, true);
 
-    // Process all 2D faces, mark them correctly and add the faces identified as sections to the
-    // section compound
+    // Process all 2D faces, mark them correctly and add the faces identified as sections to the section compound
     Handle(IntTools_Context) context = new IntTools_Context();
     BRep_Builder builder;
     builder.MakeCompound(m_sectionTopoDSFaces);
@@ -1566,16 +1500,11 @@ void DrawComplexSection::assignFaceRepresentations(
             faces[i]->setRepresentation(FaceRepresentation::Failed);
         }
         else {
-            // This 2D face is a result of projecting a solid 3D face, but let's check if it is a
-            // section face
+            // This 2D face is a result of projecting a solid 3D face, but let's check if it is a section face
             faces[i]->setRepresentation(FaceRepresentation::Opaque);
-            for (TopExp_Explorer explorer(unprojectedSectionFaces, TopAbs_FACE); explorer.More();
-                 explorer.Next()) {
-                if (BOPTools_AlgoTools::AreFacesSameDomain(
-                        TopoDS::Face(explorer.Current()),
-                        shapeFaces[it->second],
-                        context
-                    )) {
+            for (TopExp_Explorer explorer(unprojectedSectionFaces, TopAbs_FACE); explorer.More(); explorer.Next()) {
+                if (BOPTools_AlgoTools::AreFacesSameDomain(TopoDS::Face(explorer.Current()),
+                                                           shapeFaces[it->second], context)) {
                     // This 2D face is a result of mapping a 3D section face
                     faces[i]->setRepresentation(FaceRepresentation::Sliced);
                     builder.Add(m_sectionTopoDSFaces, occFaces[i]);
@@ -1589,20 +1518,14 @@ void DrawComplexSection::assignFaceRepresentations(
     unprojectedSectionFaces.Nullify();
 
     // As last step build the geometry section faces from the OCC section faces
-    for (TopExp_Explorer explorer(m_sectionTopoDSFaces, TopAbs_FACE); explorer.More();
-         explorer.Next()) {
-        TechDraw::FacePtr sectionFace = std::make_shared<TechDraw::Face>(
-            TopoDS::Face(explorer.Current())
-        );
+    for (TopExp_Explorer explorer(m_sectionTopoDSFaces, TopAbs_FACE); explorer.More(); explorer.Next()) {
+        TechDraw::FacePtr sectionFace = std::make_shared<TechDraw::Face>(TopoDS::Face(explorer.Current()));
         m_tdSectionFaces.push_back(sectionFace);
     }
 }
 
 //! true if the endpoints of edgeToMatch are vertexes of faceToSearch
-bool DrawComplexSection::faceContainsEndpoints(
-    const TopoDS_Edge& edgeToMatch,
-    const TopoDS_Face& faceToSearch
-)
+bool DrawComplexSection::faceContainsEndpoints(const TopoDS_Edge& edgeToMatch, const TopoDS_Face& faceToSearch)
 {
     std::pair<Base::Vector3d, Base::Vector3d> edgeEnds = getSegmentEnds(edgeToMatch);
     bool matchedFirst = pointOnFace(edgeEnds.first, faceToSearch);
@@ -1612,7 +1535,8 @@ bool DrawComplexSection::faceContainsEndpoints(
 
 
 //! extrudes a face made from a wire along the reference axis
-TopoDS_Shape DrawComplexSection::profileToSolid(const TopoDS_Wire& closedProfileWire, double dMax) const
+TopoDS_Shape DrawComplexSection::profileToSolid(const TopoDS_Wire& closedProfileWire,
+                                                double dMax) const
 {
     BRepBuilderAPI_MakeFace mkFace(closedProfileWire);
     if (!mkFace.IsDone()) {
@@ -1628,7 +1552,7 @@ TopoDS_Shape DrawComplexSection::profileToSolid(const TopoDS_Wire& closedProfile
     BRepPrimAPI_MakePrism mkPrism(face, Base::convertTo<gp_Vec>(extrudeVector));
     auto profileSolid = mkPrism.Shape();
 
-    return profileSolid;
+     return profileSolid;
 }
 
 
@@ -1641,7 +1565,7 @@ TopoDS_Edge DrawComplexSection::mapEdgeToBase(const TopoDS_Edge& inEdge)
     BRepBuilderAPI_Copy BuilderEdgeCopy(inEdge);
     TopoDS_Edge edgeCopy = TopoDS::Edge(BuilderEdgeCopy.Shape());
 
-    gp_Ax3 stdCS;  // OXYZ
+    gp_Ax3 stdCS;                                 //OXYZ
     gp_Trsf xmapEdgeToBase;
     xmapEdgeToBase.SetTransformation(stdCS, baseDvp->getProjectionCS());
     BRepBuilderAPI_Transform mkMappedEdge(edgeCopy, xmapEdgeToBase);
@@ -1654,22 +1578,21 @@ TopoDS_Edge DrawComplexSection::mapEdgeToBase(const Base::Vector3d& inVector)
     if (inVector.Length() == 0) {
         throw Base::RuntimeError("Complex section received a request to map a null edge");
     }
-    gp_Pnt origin(0, 0, 0);
-    gp_Pnt endPoint {Base::convertTo<gp_Pnt>(inVector)};
+    gp_Pnt origin(0,0,0);
+    gp_Pnt endPoint{Base::convertTo<gp_Pnt>(inVector)};
     TopoDS_Edge edgeToMap = BRepBuilderAPI_MakeEdge(origin, endPoint);
     return mapEdgeToBase(edgeToMap);
 }
 
 
 //! +/- same code as in Import::SketchExportHelper
-std::pair<Base::Vector3d, Base::Vector3d> DrawComplexSection::sketchNormalAndX(
-    App::DocumentObject* sketchObj
-)
+std::pair< Base::Vector3d, Base::Vector3d> DrawComplexSection::sketchNormalAndX(App::DocumentObject* sketchObj)
 {
     auto sketch = dynamic_cast<Part::Feature*>(sketchObj);
-    if (!sketch || !sketchObj->isDerivedFrom(Base::Type::fromName("Sketcher::SketchObject"))) {
+    if (!sketch ||
+        !sketchObj->isDerivedFrom(Base::Type::fromName("Sketcher::SketchObject"))) {
         // should be a throw? up to the caller to enforce this??
-        return {Base::Vector3d(0, 0, 0), Base::Vector3d(0, 0, 0)};
+        return { Base::Vector3d(0,0,0), Base::Vector3d(0,0,0) };
     }
 
     auto plm = sketch->globalPlacement();
@@ -1689,8 +1612,8 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawComplexSection::sketchNormalAndX(
 //! true if sketch normal is +/- parallel to base view's projection direction.
 bool DrawComplexSection::validateSketchNormal(App::DocumentObject* sketchObject) const
 {
-    if (!sketchObject
-        || !sketchObject->isDerivedFrom(Base::Type::fromName("Sketcher::SketchObject"))) {
+    if (!sketchObject ||
+        !sketchObject->isDerivedFrom(Base::Type::fromName("Sketcher::SketchObject"))) {
         return false;
     }
 
@@ -1702,9 +1625,10 @@ bool DrawComplexSection::validateSketchNormal(App::DocumentObject* sketchObject)
 
 
 // find the index of the profile segment that corresponds to a face in the cutting tool
-int DrawComplexSection::getSegmentIndex(const TopoDS_Face& face, const std::vector<TopoDS_Edge>& edgesAll)
+int DrawComplexSection::getSegmentIndex(const TopoDS_Face& face,
+                                        const std::vector<TopoDS_Edge>& edgesAll)
 {
-    int iSegment {0};
+    int iSegment{0};
     for (auto& segment : edgesAll) {
         if (faceContainsEndpoints(segment, face)) {
             return iSegment;
@@ -1716,11 +1640,10 @@ int DrawComplexSection::getSegmentIndex(const TopoDS_Face& face, const std::vect
 
 
 //! find the normal for a face in a key-value pair of (index, normal).
-std::pair<int, Base::Vector3d> DrawComplexSection::findNormalForFace(
-    const TopoDS_Face& face,
-    const std::vector<std::pair<int, Base::Vector3d>>& normalKV,
-    const std::vector<TopoDS_Edge>& segmentEdges
-)
+std::pair<int, Base::Vector3d>
+DrawComplexSection::findNormalForFace(const TopoDS_Face& face,
+                                      const std::vector<std::pair<int, Base::Vector3d>>& normalKV,
+                                      const std::vector<TopoDS_Edge>& segmentEdges)
 {
     int index = getSegmentIndex(face, segmentEdges);
     if (index < 0) {
@@ -1744,10 +1667,7 @@ bool DrawComplexSection::pointOnFace(Base::Vector3d point, const TopoDS_Face& fa
 
 
 //! make a cutting tool from a closed shape.  up to the caller to make sure the face is sensible.
-TopoDS_Shape DrawComplexSection::makeCuttingToolFromClosedProfile(
-    const TopoDS_Wire& profileWire,
-    double dMax
-)
+TopoDS_Shape DrawComplexSection::makeCuttingToolFromClosedProfile(const TopoDS_Wire& profileWire, double dMax)
 {
     TopoDS_Face toolFace;
     try {
@@ -1776,23 +1696,17 @@ bool DrawComplexSection::validateProfileAlignment(const TopoDS_Wire& profileWire
         // the profile and normal are misaligned, the check below for empty "solids"
         // will not be correct.
         // just a warning here, so don't fail on this
-        constexpr double AngleThresholdDeg {5.0};
+        constexpr double AngleThresholdDeg{5.0};
         if (!validateOffsetProfile(profileWire, SectionNormal.getValue(), AngleThresholdDeg)) {
             Base::Console().warning("{}: profile and section normal are misaligned\n", Label.getValue());
         }
     }
 
-    // TODO: this check should be in TaskComplexSection also.  In complex section, it prevents a
-    // hard occ crash
+    // TODO: this check should be in TaskComplexSection also.  In complex section, it prevents a hard occ crash
     //       if the sketch can't be made into an appropriate face/prism.
-    if (CuttingToolWireObject.getValue()->isDerivedFrom(
-            Base::Type::fromName("Sketcher::SketchObject")
-        )) {
+    if (CuttingToolWireObject.getValue()->isDerivedFrom(Base::Type::fromName("Sketcher::SketchObject"))) {
         if (!validateSketchNormal(CuttingToolWireObject.getValue())) {
-            Base::Console().error(
-                "{}: cutting object not aligned with section normal\n",
-                Label.getValue()
-            );
+            Base::Console().error("{}: cutting object not aligned with section normal\n", Label.getValue());
             return false;
         }
     }
@@ -1802,12 +1716,13 @@ bool DrawComplexSection::validateProfileAlignment(const TopoDS_Wire& profileWire
 
 
 //! make a cutting tool from the profile and section normal.
-TopoDS_Shape DrawComplexSection::cuttingToolFromProfile(const TopoDS_Wire& inProfileWire, double dMax) const
+TopoDS_Shape DrawComplexSection::cuttingToolFromProfile(const TopoDS_Wire& inProfileWire,
+                                                        double dMax) const
 {
     TopoDS_Wire profileWireClosed = closeProfileForCut(inProfileWire, dMax);
 
     if (debugSection()) {
-        BRepTools::Write(profileWireClosed, "DCSprofileWireClosed.brep");  // debug
+        BRepTools::Write(profileWireClosed, "DCSprofileWireClosed.brep");     //debug
     }
 
     TopoDS_Shape solid = profileToSolid(profileWireClosed, dMax);
@@ -1818,7 +1733,8 @@ TopoDS_Shape DrawComplexSection::cuttingToolFromProfile(const TopoDS_Wire& inPro
     return solid;
 }
 
-TopoDS_Wire DrawComplexSection::closeProfileForCut(const TopoDS_Wire& profileWire, double dMax) const
+TopoDS_Wire DrawComplexSection::closeProfileForCut(const TopoDS_Wire& profileWire,
+                                                   double dMax) const
 {
     // TODO: do these conversions gp_Pnt <-> Base::Vector3d <-> QPointF cause our problems with low
     //       digits?
@@ -1827,7 +1743,7 @@ TopoDS_Wire DrawComplexSection::closeProfileForCut(const TopoDS_Wire& profileWir
     TopoDS_Shape flatShape = GeometryObject::simpleProjection(profileWire, baseDvp->getProjectionCS());
     TopoDS_Wire flatWire = makeNoseToTailWire(flatShape);
     if (debugSection()) {
-        BRepTools::Write(flatWire, "DCSflatCloseWire.brep");  // debug
+        BRepTools::Write(flatWire, "DCSflatCloseWire.brep");     //debug
     }
 
     std::pair<Base::Vector3d, Base::Vector3d> pvEnds = getWireEnds(flatWire);
@@ -1836,7 +1752,7 @@ TopoDS_Wire DrawComplexSection::closeProfileForCut(const TopoDS_Wire& profileWir
 
     Base::Vector3d midPWPoint = (firstPWPoint + lastPWPoint) / 2;
     Base::Vector3d SNPoint = SectionNormal.getValue() * dMax;
-    Base::Vector3d awayDirection = SNPoint - midPWPoint;  // from midpoint to snpoint
+    Base::Vector3d awayDirection = SNPoint - midPWPoint;   // from midpoint to snpoint
     awayDirection.Normalize();
 
     std::vector<TopoDS_Edge> profileEdges = DU::shapeToVector(flatWire);
@@ -1853,12 +1769,9 @@ TopoDS_Wire DrawComplexSection::closeProfileForCut(const TopoDS_Wire& profileWir
     firstExtendDir.Normalize();
     Base::Vector3d firstExtendStartPoint = edgeEnds.second;
     double firstInternalDistance = (midPWPoint - firstExtendStartPoint).Length();
-    Base::Vector3d firstExtendEndPoint = firstExtendStartPoint
-        + firstExtendDir * (dMax - firstInternalDistance);
-    TopoDS_Edge firstReplacementEdge = BRepBuilderAPI_MakeEdge(
-        Base::convertTo<gp_Pnt>(firstExtendStartPoint),
-        Base::convertTo<gp_Pnt>(firstExtendEndPoint)
-    );
+    Base::Vector3d firstExtendEndPoint = firstExtendStartPoint + firstExtendDir * (dMax - firstInternalDistance);
+    TopoDS_Edge firstReplacementEdge = BRepBuilderAPI_MakeEdge(Base::convertTo<gp_Pnt>(firstExtendStartPoint),
+                                                               Base::convertTo<gp_Pnt>(firstExtendEndPoint));
 
     TopoDS_Edge lastEdge = profileEdges.back();
     edgeEnds = getSegmentEnds(lastEdge);
@@ -1866,22 +1779,17 @@ TopoDS_Wire DrawComplexSection::closeProfileForCut(const TopoDS_Wire& profileWir
     lastExtendDir.Normalize();
     Base::Vector3d lastExtendStartPoint = edgeEnds.first;
     double lastInternalDistance = (midPWPoint - lastExtendStartPoint).Length();
-    Base::Vector3d lastExtendEndPoint = lastExtendStartPoint
-        + lastExtendDir * (dMax - lastInternalDistance);
-    TopoDS_Edge lastReplacementEdge = BRepBuilderAPI_MakeEdge(
-        Base::convertTo<gp_Pnt>(lastExtendStartPoint),
-        Base::convertTo<gp_Pnt>(lastExtendEndPoint)
-    );
+    Base::Vector3d lastExtendEndPoint = lastExtendStartPoint + lastExtendDir * (dMax - lastInternalDistance);
+    TopoDS_Edge lastReplacementEdge = BRepBuilderAPI_MakeEdge(Base::convertTo<gp_Pnt>(lastExtendStartPoint),
+                                                               Base::convertTo<gp_Pnt>(lastExtendEndPoint));
 
     Base::Vector3d pointOnArc = midPWPoint + awayDirection * dMax;
 
     Handle(Geom_TrimmedCurve) circleArc;
     try {
-        GC_MakeArcOfCircle mkArc(
-            Base::convertTo<gp_Pnt>(lastExtendEndPoint),
-            Base::convertTo<gp_Pnt>(pointOnArc),
-            Base::convertTo<gp_Pnt>(firstExtendEndPoint)
-        );
+        GC_MakeArcOfCircle mkArc(Base::convertTo<gp_Pnt>(lastExtendEndPoint),
+                                 Base::convertTo<gp_Pnt>(pointOnArc),
+                                 Base::convertTo<gp_Pnt>(firstExtendEndPoint));
         circleArc = mkArc.Value();
         if (!mkArc.IsDone()) {
             throw Base::RuntimeError("Complex section failed to create arc");
@@ -1898,8 +1806,7 @@ TopoDS_Wire DrawComplexSection::closeProfileForCut(const TopoDS_Wire& profileWir
     std::vector<TopoDS_Edge> newProfileEdges;
     newProfileEdges.emplace_back(firstReplacementEdge);
     if (oldProfileEdges.size() > 2) {
-        newProfileEdges
-            .insert(newProfileEdges.end(), oldProfileEdges.begin() + 1, oldProfileEdges.end() - 1);
+        newProfileEdges.insert(newProfileEdges.end(), oldProfileEdges.begin()+1, oldProfileEdges.end()-1);
     }
     newProfileEdges.emplace_back(lastReplacementEdge);
     newProfileEdges.emplace_back(circleEdge);
@@ -1912,29 +1819,24 @@ TopoDS_Wire DrawComplexSection::closeProfileForCut(const TopoDS_Wire& profileWir
 }
 
 //! make a rectangular wire based on the single edge
-TopoDS_Wire DrawComplexSection::closeSingleEdgeProfile(const TopoDS_Edge& singleEdge, double dMax) const
+TopoDS_Wire DrawComplexSection::closeSingleEdgeProfile(const TopoDS_Edge& singleEdge,
+                                                       double dMax) const
 {
     std::pair<Base::Vector3d, Base::Vector3d> edgeEnds = getSegmentEnds(singleEdge);
 
     Base::Vector3d midEdgePoint = ((edgeEnds.first + edgeEnds.second) / 2);
     Base::Vector3d SNPoint = SectionNormal.getValue() * dMax;
-    Base::Vector3d awayDirection = SNPoint - midEdgePoint;  // from midpoint to snpoint
+    Base::Vector3d awayDirection = SNPoint - midEdgePoint;   // from midpoint to snpoint
     awayDirection.Normalize();
 
     Base::Vector3d far0 = edgeEnds.first + awayDirection * dMax;
     Base::Vector3d far1 = edgeEnds.second + awayDirection * dMax;
-    TopoDS_Edge farEdge = BRepBuilderAPI_MakeEdge(
-        Base::convertTo<gp_Pnt>(far1),
-        Base::convertTo<gp_Pnt>(far0)
-    );  // switch these parms?
-    TopoDS_Edge nearToFarEdge = BRepBuilderAPI_MakeEdge(
-        Base::convertTo<gp_Pnt>(edgeEnds.second),
-        Base::convertTo<gp_Pnt>(far1)
-    );
-    TopoDS_Edge farToNearEdge = BRepBuilderAPI_MakeEdge(
-        Base::convertTo<gp_Pnt>(far0),
-        Base::convertTo<gp_Pnt>(edgeEnds.first)
-    );
+    TopoDS_Edge farEdge = BRepBuilderAPI_MakeEdge(Base::convertTo<gp_Pnt>(far1 ),
+                                                  Base::convertTo<gp_Pnt>(far0));   //switch these parms?
+    TopoDS_Edge nearToFarEdge = BRepBuilderAPI_MakeEdge(Base::convertTo<gp_Pnt>(edgeEnds.second),
+                                                        Base::convertTo<gp_Pnt>(far1));
+    TopoDS_Edge farToNearEdge = BRepBuilderAPI_MakeEdge(Base::convertTo<gp_Pnt>(far0),
+                                                        Base::convertTo<gp_Pnt>(edgeEnds.first));
 
     BRepBuilderAPI_MakeWire mkWire;
     mkWire.Add(singleEdge);
@@ -1956,10 +1858,7 @@ bool DrawComplexSection::isFacePlanar(const TopoDS_Face& face)
 
 
 //! compare 2 normal entries for sorting on segment index
-bool DrawComplexSection::normalLess(
-    const std::pair<int, Base::Vector3d>& n1,
-    const std::pair<int, Base::Vector3d>& n2
-)
+bool DrawComplexSection::normalLess(const std::pair<int, Base::Vector3d>& n1, const std::pair<int, Base::Vector3d>& n2)
 {
     return n1.first < n2.first;
 }
@@ -1971,8 +1870,7 @@ namespace App
 {
 /// @cond DOXERR
 PROPERTY_SOURCE_TEMPLATE(TechDraw::DrawComplexSectionPython, TechDraw::DrawComplexSection)
-template<>
-const char* TechDraw::DrawComplexSectionPython::getViewProviderName() const
+template<> const char* TechDraw::DrawComplexSectionPython::getViewProviderName() const
 {
     return "TechDrawGui::ViewProviderDrawingView";
 }
@@ -1989,4 +1887,4 @@ PyObject* TechDraw::DrawComplexSectionPython::getPyObject()
 
 // explicit template instantiation
 template class TechDrawExport FeaturePythonT<TechDraw::DrawComplexSection>;
-}  // namespace App
+}// namespace App

@@ -22,8 +22,8 @@
  *                                                                         *
  ***************************************************************************/
 
-#include <QMessageBox>
-#include <sstream>
+# include <QMessageBox>
+# include <sstream>
 
 
 #include <App/Document.h>
@@ -61,7 +61,7 @@ using namespace TechDrawGui;
 using namespace TechDraw;
 using DU = DrawUtil;
 
-// internal functions
+//internal functions
 bool _checkSelectionHatch(Gui::Command* cmd);
 
 //===========================================================================
@@ -71,15 +71,15 @@ bool _checkSelectionHatch(Gui::Command* cmd);
 DEF_STD_CMD_A(CmdTechDrawToggleFrame)
 
 CmdTechDrawToggleFrame::CmdTechDrawToggleFrame()
-    : Command("TechDraw_ToggleFrame")
+  : Command("TechDraw_ToggleFrame")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Toggle View Frames");
-    sToolTipText = QT_TR_NOOP("Toggles visibility of view frames and vertices");
-    sWhatsThis = "TechDraw_Toggle";
-    sStatusTip = sToolTipText;
-    sPixmap = "actions/TechDraw_ToggleFrame";
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Toggle View Frames");
+    sToolTipText    = QT_TR_NOOP("Toggles visibility of view frames and vertices");
+    sWhatsThis      = "TechDraw_Toggle";
+    sStatusTip      = sToolTipText;
+    sPixmap         = "actions/TechDraw_ToggleFrame";
 }
 
 // This is a toggle.  Each press flips the fame state.
@@ -100,13 +100,10 @@ void CmdTechDrawToggleFrame::activated(int iMsg)
         return;
     }
 
-    auto mvp = dynamic_cast<MDIViewPage*>(Gui::getMainWindow()->activeWindow());
+    auto mvp = dynamic_cast<MDIViewPage *>(Gui::getMainWindow()->activeWindow());
     if (!mvp) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("No TechDraw Page"),
-            QObject::tr("Need a TechDraw Page for this command")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("No TechDraw Page"),
+            QObject::tr("Need a TechDraw Page for this command"));
         return;
     }
 
@@ -137,14 +134,14 @@ bool CmdTechDrawToggleFrame::isActive()
 DEF_STD_CMD_A(CmdTechDrawToggleGrid)
 
 CmdTechDrawToggleGrid::CmdTechDrawToggleGrid()
-    : Command("TechDraw_ToggleGrid")
+  : Command("TechDraw_ToggleGrid")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Toggle Grid");
+    sAppModule   = "TechDraw";
+    sGroup       = QT_TR_NOOP("TechDraw");
+    sMenuText    = QT_TR_NOOP("Toggle Grid");
     sToolTipText = QT_TR_NOOP("Toggles the grid on the active page");
-    sWhatsThis = "TechDraw_ToggleGrid";
-    sStatusTip = sToolTipText;
+    sWhatsThis   = "TechDraw_ToggleGrid";
+    sStatusTip   = sToolTipText;
 }
 
 void CmdTechDrawToggleGrid::activated(int iMsg)
@@ -173,15 +170,15 @@ bool CmdTechDrawToggleGrid::isActive()
 DEF_STD_CMD_A(CmdTechDrawHatch)
 
 CmdTechDrawHatch::CmdTechDrawHatch()
-    : Command("TechDraw_Hatch")
+  : Command("TechDraw_Hatch")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Image Hatch");
-    sToolTipText = QT_TR_NOOP("Applies a hatch pattern to the selected faces using an image file");
-    sWhatsThis = "TechDraw_Hatch";
-    sStatusTip = sToolTipText;
-    sPixmap = "actions/TechDraw_Hatch";
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Image Hatch");
+    sToolTipText    = QT_TR_NOOP("Applies a hatch pattern to the selected faces using an image file");
+    sWhatsThis      = "TechDraw_Hatch";
+    sStatusTip      = sToolTipText;
+    sPixmap         = "actions/TechDraw_Hatch";
 }
 
 void CmdTechDrawHatch::activated(int iMsg)
@@ -192,29 +189,27 @@ void CmdTechDrawHatch::activated(int iMsg)
     }
 
     std::vector<Gui::SelectionObject> selection = getSelection().getSelectionEx();
-    auto partFeat(dynamic_cast<TechDraw::DrawViewPart*>(selection[0].getObject()));
+    auto partFeat( dynamic_cast<TechDraw::DrawViewPart *>(selection[0].getObject()) );
     if (!partFeat) {
         return;
     }
-    const std::vector<std::string>& subNames = selection[0].getSubNames();
+    const std::vector<std::string> &subNames = selection[0].getSubNames();
     TechDraw::DrawPage* page = partFeat->findParentPage();
     std::string PageName = page->getNameInDocument();
     std::vector<int> selFaces;
-    for (auto& s : subNames) {
+    for (auto& s: subNames) {
         int f = TechDraw::DrawUtil::getIndexFromName(s);
         selFaces.push_back(f);
     }
 
     bool removeOld = false;
     std::vector<TechDraw::DrawHatch*> hatchObjs = partFeat->getHatches();
-    for (auto& s : subNames) {  // all the faces selected in DVP
+    for (auto& s: subNames) {                             //all the faces selected in DVP
         int face = TechDraw::DrawUtil::getIndexFromName(s);
         if (TechDraw::DrawHatch::faceIsHatched(face, hatchObjs)) {
-            QMessageBox::StandardButton rc = QMessageBox::question(
-                Gui::getMainWindow(),
-                QObject::tr("Replace hatch?"),
-                QObject::tr("Some faces in the selection are already hatched. Replace?")
-            );
+            QMessageBox::StandardButton rc =
+                    QMessageBox::question(Gui::getMainWindow(), QObject::tr("Replace hatch?"),
+                            QObject::tr("Some faces in the selection are already hatched. Replace?"));
             if (rc != QMessageBox::StandardButton::Yes) {
                 return;
             }
@@ -226,20 +221,20 @@ void CmdTechDrawHatch::activated(int iMsg)
 
     if (removeOld) {
         openCommand(QT_TRANSLATE_NOOP("Command", "Remove old hatch"));
-        std::vector<std::pair<int, TechDraw::DrawHatch*>> toRemove;
-        for (auto& h : hatchObjs) {  // all the hatch objects for selected DVP
+        std::vector<std::pair< int, TechDraw::DrawHatch*> > toRemove;
+        for (auto& h: hatchObjs) {             //all the hatch objects for selected DVP
             std::vector<std::string> hatchSubs = h->Source.getSubValues();
-            for (auto& hs : hatchSubs) {  // all the Faces in this hatch object
+            for (auto& hs: hatchSubs) {        //all the Faces in this hatch object
                 int hatchFace = TechDraw::DrawUtil::getIndexFromName(hs);
                 if (auto it = std::ranges::find(selFaces, hatchFace); it != selFaces.end()) {
-                    std::pair<int, TechDraw::DrawHatch*> removeItem;
+                    std::pair< int, TechDraw::DrawHatch*> removeItem;
                     removeItem.first = hatchFace;
                     removeItem.second = h;
                     toRemove.push_back(removeItem);
                 }
             }
         }
-        for (auto& r : toRemove) {
+        for (auto& r: toRemove) {
             r.second->removeSub(r.first);
             if (r.second->empty()) {
                 doCommand(Doc, "App.activeDocument().removeObject('%s')", r.second->getNameInDocument());
@@ -270,54 +265,48 @@ bool CmdTechDrawHatch::isActive()
 DEF_STD_CMD_A(CmdTechDrawGeometricHatch)
 
 CmdTechDrawGeometricHatch::CmdTechDrawGeometricHatch()
-    : Command("TechDraw_GeometricHatch")
+  : Command("TechDraw_GeometricHatch")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Geometric Hatch");
-    sToolTipText = QT_TR_NOOP("Applies a geometric hatch pattern to the selected faces");
-    sWhatsThis = "TechDraw_GeometricHatch";
-    sStatusTip = sToolTipText;
-    sPixmap = "actions/TechDraw_GeometricHatch";
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Geometric Hatch");
+    sToolTipText    = QT_TR_NOOP("Applies a geometric hatch pattern to the selected faces");
+    sWhatsThis      = "TechDraw_GeometricHatch";
+    sStatusTip      = sToolTipText;
+    sPixmap         = "actions/TechDraw_GeometricHatch";
 }
 
 void CmdTechDrawGeometricHatch::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
-    if (!_checkSelectionHatch(this)) {  // same requirements as hatch - page, DrawViewXXX, face
+    if (!_checkSelectionHatch(this)) {                 //same requirements as hatch - page, DrawViewXXX, face
         return;
     }
 
     std::vector<Gui::SelectionObject> selection = getSelection().getSelectionEx();
-    auto objFeat(dynamic_cast<TechDraw::DrawViewPart*>(selection[0].getObject()));
+    auto objFeat( dynamic_cast<TechDraw::DrawViewPart *>(selection[0].getObject()) );
     if (!objFeat) {
         return;
     }
-    const std::vector<std::string>& subNames = selection[0].getSubNames();
+    const std::vector<std::string> &subNames = selection[0].getSubNames();
     TechDraw::DrawPage* page = objFeat->findParentPage();
     std::string PageName = page->getNameInDocument();
 
     std::string FeatName = getUniqueObjectName("GeomHatch");
 
     // TODO: the structured label for GeomHatch (and Hatch) should be retired.
-    //    std::stringstream featLabel;
-    //    featLabel << FeatName << "FX" << TechDraw::DrawUtil::getIndexFromName(subNames.at(0));
+//    std::stringstream featLabel;
+//    featLabel << FeatName << "FX" << TechDraw::DrawUtil::getIndexFromName(subNames.at(0));
 
     openCommand(QT_TRANSLATE_NOOP("Command", "Create GeomHatch"));
     doCommand(Doc, "App.activeDocument().addObject('TechDraw::DrawGeomHatch', '%s')", FeatName.c_str());
-    //    doCommand(Doc, "App.activeDocument().%s.Label = '%s'", FeatName.c_str(),
-    //    featLabel.str().c_str());
-    doCommand(
-        Doc,
-        "App.activeDocument().%s.translateLabel('DrawGeomHatch', 'GeomHatch', '%s')",
-        FeatName.c_str(),
-        FeatName.c_str()
-    );
+//    doCommand(Doc, "App.activeDocument().%s.Label = '%s'", FeatName.c_str(), featLabel.str().c_str());
+    doCommand(Doc, "App.activeDocument().%s.translateLabel('DrawGeomHatch', 'GeomHatch', '%s')",
+              FeatName.c_str(), FeatName.c_str());
 
-    auto geomhatch(static_cast<TechDraw::DrawGeomHatch*>(getDocument()->getObject(FeatName.c_str())));
+    auto geomhatch( static_cast<TechDraw::DrawGeomHatch *>(getDocument()->getObject(FeatName.c_str())) );
     geomhatch->Source.setValue(objFeat, subNames);
-    Gui::ViewProvider* vp
-        = Gui::Application::Instance->getDocument(getDocument())->getViewProvider(geomhatch);
+    Gui::ViewProvider* vp = Gui::Application::Instance->getDocument(getDocument())->getViewProvider(geomhatch);
     TechDrawGui::ViewProviderGeomHatch* hvp = dynamic_cast<TechDrawGui::ViewProviderGeomHatch*>(vp);
     if (!hvp) {
         return;
@@ -347,15 +336,15 @@ bool CmdTechDrawGeometricHatch::isActive()
 DEF_STD_CMD_A(CmdTechDrawImage)
 
 CmdTechDrawImage::CmdTechDrawImage()
-    : Command("TechDraw_Image")
+  : Command("TechDraw_Image")
 {
     // setting the Gui eye-candy
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Bitmap Image");
-    sToolTipText = QT_TR_NOOP("Inserts a bitmap from a file into the current page");
-    sWhatsThis = "TechDraw_Image";
-    sStatusTip = QT_TR_NOOP("Insert bitmap from a file into a page");
-    sPixmap = "actions/TechDraw_Image";
+    sGroup        = QT_TR_NOOP("TechDraw");
+    sMenuText     = QT_TR_NOOP("Bitmap Image");
+    sToolTipText  = QT_TR_NOOP("Inserts a bitmap from a file into the current page");
+    sWhatsThis    = "TechDraw_Image";
+    sStatusTip    = QT_TR_NOOP("Insert bitmap from a file into a page");
+    sPixmap       = "actions/TechDraw_Image";
 }
 
 void CmdTechDrawImage::activated(int iMsg)
@@ -372,12 +361,10 @@ void CmdTechDrawImage::activated(int iMsg)
         {QObject::tr("Image files"), {"*.jpg", "*.jpeg", "*.png", "*.bmp"}},
         Gui::FileDialog::Filter::AllFiles(),
     };
-    QString fileName = Gui::FileDialog::getOpenFileName(
-        Gui::getMainWindow(),
+    QString fileName = Gui::FileDialog::getOpenFileName(Gui::getMainWindow(),
         QObject::tr("Select an image file"),
         Preferences::defaultSymbolDir(),
-        filterList
-    );
+        filterList);
     if (fileName.isEmpty()) {
         return;
     }
@@ -389,31 +376,18 @@ void CmdTechDrawImage::activated(int iMsg)
 
     openCommand(QT_TRANSLATE_NOOP("Command", "Create Image"));
     doCommand(Doc, "App.activeDocument().addObject('TechDraw::DrawViewImage', '%s')", FeatName.c_str());
-    doCommand(
-        Doc,
-        "App.activeDocument().%s.translateLabel('DrawViewImage', 'Image', '%s')",
-        FeatName.c_str(),
-        FeatName.c_str()
-    );
+    doCommand(Doc, "App.activeDocument().%s.translateLabel('DrawViewImage', 'Image', '%s')",
+              FeatName.c_str(), FeatName.c_str());
     doCommand(Doc, "App.activeDocument().%s.ImageFile = '%s'", FeatName.c_str(), filespec.c_str());
 
     auto baseView = CommandHelpers::firstViewInSelection(this);
     if (baseView) {
         auto baseName = baseView->getNameInDocument();
-        doCommand(
-            Doc,
-            "App.activeDocument().%s.Owner = App.activeDocument().%s",
-            FeatName.c_str(),
-            baseName
-        );
+        doCommand(Doc, "App.activeDocument().%s.Owner = App.activeDocument().%s",
+                  FeatName.c_str(), baseName);
     }
 
-    doCommand(
-        Doc,
-        "App.activeDocument().%s.addView(App.activeDocument().%s)",
-        PageName.c_str(),
-        FeatName.c_str()
-    );
+    doCommand(Doc, "App.activeDocument().%s.addView(App.activeDocument().%s)", PageName.c_str(), FeatName.c_str());
     updateActive();
     commitCommand();
 }
@@ -425,7 +399,7 @@ bool CmdTechDrawImage::isActive()
 
 void CreateTechDrawCommandsDecorate()
 {
-    Gui::CommandManager& rcCmdMgr = Gui::Application::Instance->commandManager();
+    Gui::CommandManager &rcCmdMgr = Gui::Application::Instance->commandManager();
 
     rcCmdMgr.addCommand(new CmdTechDrawHatch());
     rcCmdMgr.addCommand(new CmdTechDrawGeometricHatch());
@@ -433,64 +407,46 @@ void CreateTechDrawCommandsDecorate()
     rcCmdMgr.addCommand(new CmdTechDrawToggleFrame());
     rcCmdMgr.addCommand(new CmdTechDrawToggleGrid());
 
-    //    rcCmdMgr.addCommand(new CmdTechDrawLeaderLine());
-    //    rcCmdMgr.addCommand(new CmdTechDrawRichTextAnnotation());
+//    rcCmdMgr.addCommand(new CmdTechDrawLeaderLine());
+//    rcCmdMgr.addCommand(new CmdTechDrawRichTextAnnotation());
 }
 
 //===========================================================================
 // Selection Validation Helpers
 //===========================================================================
 
-bool _checkSelectionHatch(Gui::Command* cmd)
-{
+bool _checkSelectionHatch(Gui::Command* cmd) {
     std::vector<Gui::SelectionObject> selection = cmd->getSelection().getSelectionEx();
     if (selection.empty()) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Incorrect Selection"),
-            QObject::tr("Select a face first")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Incorrect Selection"),
+                             QObject::tr("Select a face first"));
         return false;
     }
 
-    TechDraw::DrawViewPart* objFeat = dynamic_cast<TechDraw::DrawViewPart*>(selection[0].getObject());
-    if (!objFeat) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Incorrect Selection"),
-            QObject::tr("No TechDraw object in selection")
-        );
+    TechDraw::DrawViewPart * objFeat = dynamic_cast<TechDraw::DrawViewPart *>(selection[0].getObject());
+    if(!objFeat) {
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Incorrect Selection"),
+                             QObject::tr("No TechDraw object in selection"));
         return false;
     }
 
-    std::vector<App::DocumentObject*> pages = cmd->getDocument()->getObjectsOfType(
-        TechDraw::DrawPage::getClassTypeId()
-    );
-    if (pages.empty()) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Incorrect Selection"),
-            QObject::tr("Create a page to insert")
-        );
+    std::vector<App::DocumentObject*> pages = cmd->getDocument()->getObjectsOfType(TechDraw::DrawPage::getClassTypeId());
+    if (pages.empty()){
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Incorrect Selection"),
+            QObject::tr("Create a page to insert"));
         return false;
     }
 
-    const std::vector<std::string>& SubNames = selection[0].getSubNames();
+    const std::vector<std::string> &SubNames = selection[0].getSubNames();
     if (SubNames.empty()) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Incorrect Selection"),
-            QObject::tr("No faces to hatch in this selection")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Incorrect Selection"),
+        QObject::tr("No faces to hatch in this selection"));
         return false;
     }
     std::string gType = TechDraw::DrawUtil::getGeomTypeFromName(SubNames.at(0));
     if (!(gType == "Face")) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Incorrect Selection"),
-            QObject::tr("No faces to hatch in this selection")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Incorrect Selection"),
+        QObject::tr("No faces to hatch in this selection"));
         return false;
     }
 

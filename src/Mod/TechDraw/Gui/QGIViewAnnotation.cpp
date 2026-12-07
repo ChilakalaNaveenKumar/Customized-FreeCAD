@@ -60,10 +60,9 @@ QGIViewAnnotation::QGIViewAnnotation()
 
     m_textItem = new QGCustomText();
     m_textItem->setTextInteractionFlags(Qt::NoTextInteraction);
-    // To allow on screen editing of text:
-    // m_textItem->setTextInteractionFlags(Qt::TextEditorInteraction);   //this works
-    // QObject::connect(QGraphicsTextItem::document(), SIGNAL(contentsChanged()), m_textItem,
-    // SLOT(updateText()));  //not tested
+    //To allow on screen editing of text:
+    //m_textItem->setTextInteractionFlags(Qt::TextEditorInteraction);   //this works
+    //QObject::connect(QGraphicsTextItem::document(), SIGNAL(contentsChanged()), m_textItem, SLOT(updateText()));  //not tested
     addToGroup(m_textItem);
     m_textItem->setPos(0., 0.);
 }
@@ -102,7 +101,7 @@ void QGIViewAnnotation::draw()
     rotateView();
 }
 
-// TODO: text is positioned slightly high (and left??) on page save to SVG file
+//TODO: text is positioned slightly high (and left??) on page save to SVG file
 
 void QGIViewAnnotation::drawAnnotation()
 {
@@ -120,8 +119,7 @@ void QGIViewAnnotation::drawAnnotation()
         if (line.find("\\x") == std::string::npos) {
             // not escaped
             annoText.push_back(line);
-        }
-        else {
+        } else {
             // is escaped
             std::string newLine = Base::Tools::escapedUnicodeToUtf8(line);
             annoText.push_back(newLine);
@@ -130,7 +128,7 @@ void QGIViewAnnotation::drawAnnotation()
 
     int scaledSize = exactFontSize(viewAnno->Font.getValue(), viewAnno->TextSize.getValue());
 
-    // build HTML/CSS formatting around Text lines
+    //build HTML/CSS formatting around Text lines
     std::stringstream ss;
     ss << "<html>\n<head>\n<style>\n";
     ss << "p {";
@@ -139,17 +137,13 @@ void QGIViewAnnotation::drawAnnotation()
     ss << "white-space:pre-wrap; ";  // keep runs of spaces
     if (viewAnno->TextStyle.isValue("Normal")) {
         ss << "font-weight:normal; font-style:normal; ";
-    }
-    else if (viewAnno->TextStyle.isValue("Bold")) {
+    } else if (viewAnno->TextStyle.isValue("Bold")) {
         ss << "font-weight:bold; font-style:normal; ";
-    }
-    else if (viewAnno->TextStyle.isValue("Italic")) {
+    } else if (viewAnno->TextStyle.isValue("Italic")) {
         ss << "font-weight:normal; font-style:italic; ";
-    }
-    else if (viewAnno->TextStyle.isValue("Bold-Italic")) {
+    } else if (viewAnno->TextStyle.isValue("Bold-Italic")) {
         ss << "font-weight:bold; font-style:italic; ";
-    }
-    else {
+    } else {
         Base::Console().warning("{} has invalid TextStyle\n", viewAnno->getNameInDocument());
         ss << "font-weight:normal; font-style:normal; ";
     }
@@ -158,7 +152,8 @@ void QGIViewAnnotation::drawAnnotation()
     c = TechDraw::Preferences::getAccessibleColor(c);
     ss << "color:" << c.asHexString() << "; ";
     ss << "}\n</style>\n</head>\n<body>\n<p>";
-    for (std::vector<std::string>::const_iterator it = annoText.begin(); it != annoText.end(); it++) {
+    for (std::vector<std::string>::const_iterator it = annoText.begin(); it != annoText.end();
+         it++) {
         if (it != annoText.begin()) {
             ss << "<br>";
         }
@@ -188,9 +183,8 @@ void QGIViewAnnotation::mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event)
 {
     // forwards the double click on the page to the view provider, as of the item in the tree was
     // double clicked, just like the QGILeaderLine
-    TechDraw::DrawViewAnnotation* annotation = dynamic_cast<TechDraw::DrawViewAnnotation*>(
-        getViewObject()
-    );
+    TechDraw::DrawViewAnnotation* annotation =
+        dynamic_cast<TechDraw::DrawViewAnnotation*>(getViewObject());
     if (!annotation) {
         return;
     }

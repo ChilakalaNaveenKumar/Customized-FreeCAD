@@ -38,7 +38,7 @@ std::string DrawViewPy::representation(void) const
 }
 
 //! replace the current Label with a translated version
-PyObject* DrawViewPy::translateLabel(PyObject* args)
+PyObject* DrawViewPy::translateLabel(PyObject *args)
 {
     PyObject* pyContext;
     PyObject* pyBaseName;
@@ -48,31 +48,28 @@ PyObject* DrawViewPy::translateLabel(PyObject* args)
     std::string uniqueName;
 
     if (!PyArg_ParseTuple(args, "OOO", &pyContext, &pyBaseName, &pyUniqueName)) {
-        throw Py::TypeError("Could not translate label - bad parameters.");
+            throw Py::TypeError("Could not translate label - bad parameters.");
     }
 
     Py_ssize_t size = 0;
     const char* cContext = PyUnicode_AsUTF8AndSize(pyContext, &size);
     if (cContext) {
         context = std::string(cContext, size);
-    }
-    else {
+    } else {
         throw Py::TypeError("Could not translate label - context not available.");
     }
 
     const char* cBaseName = PyUnicode_AsUTF8AndSize(pyBaseName, &size);
     if (cBaseName) {
         baseName = std::string(cBaseName, size);
-    }
-    else {
+    } else {
         throw Py::TypeError("Could not translate label - base name not available.");
     }
 
     const char* cUniqueName = PyUnicode_AsUTF8AndSize(pyUniqueName, &size);
     if (cUniqueName) {
         uniqueName = std::string(cUniqueName, size);
-    }
-    else {
+    } else {
         throw Py::TypeError("Could not translate label - unique name not available.");
     }
 
@@ -84,10 +81,10 @@ PyObject* DrawViewPy::translateLabel(PyObject* args)
 }
 
 //! return the correct scale for this view
-PyObject* DrawViewPy::getScale(PyObject* args) const
+PyObject* DrawViewPy::getScale(PyObject *args) const
 {
     if (!PyArg_ParseTuple(args, "")) {
-        throw Py::TypeError("Do not understand passed parameter.");
+            throw Py::TypeError("Do not understand passed parameter.");
     }
 
     DrawView* dv = getDrawViewPtr();
@@ -96,10 +93,10 @@ PyObject* DrawViewPy::getScale(PyObject* args) const
 }
 
 //! return the correct scale for this view
-PyObject* DrawViewPy::findParentPage(PyObject* args) const
+PyObject* DrawViewPy::findParentPage(PyObject *args) const
 {
     if (!PyArg_ParseTuple(args, "")) {
-        throw Py::TypeError("Do not understand passed parameter.");
+            throw Py::TypeError("Do not understand passed parameter.");
     }
 
     DrawView* dv = getDrawViewPtr();
@@ -112,7 +109,7 @@ PyObject* DrawViewPy::findParentPage(PyObject* args) const
 }
 
 
-PyObject* DrawViewPy::getCustomAttributes(const char* /*attr*/) const
+PyObject *DrawViewPy::getCustomAttributes(const char* /*attr*/) const
 {
     return nullptr;
 }

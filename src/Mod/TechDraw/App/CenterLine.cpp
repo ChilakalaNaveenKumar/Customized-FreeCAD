@@ -58,7 +58,7 @@ CenterLine::CenterLine()
     m_type = Type::FACE;
     m_flip2Line = false;
 
-    m_geometry = std::make_shared<TechDraw::BaseGeom>();
+    m_geometry = std::make_shared<TechDraw::BaseGeom> ();
 
     initialize();
 }
@@ -75,19 +75,17 @@ CenterLine::CenterLine(const TechDraw::CenterLine* cl)
     m_type = cl->m_type;
     m_flip2Line = cl->m_flip2Line;
 
-    m_geometry = cl->m_geometry;  // new BaseGeom(cl->m_geometry);??
+    m_geometry = cl->m_geometry;    //new BaseGeom(cl->m_geometry);??
 
     initialize();
 }
 
-CenterLine::CenterLine(
-    const TechDraw::BaseGeomPtr& bg,
-    const Mode m,
-    const double h,
-    const double v,
-    const double r,
-    const double x
-)
+CenterLine::CenterLine(const TechDraw::BaseGeomPtr& bg,
+                       const Mode m,
+                       const double h,
+                       const double v,
+                       const double r,
+                       const double x)
 {
     m_start = bg->getStartPoint();
     m_end = bg->getEndPoint();
@@ -104,15 +102,13 @@ CenterLine::CenterLine(
     initialize();
 }
 
-CenterLine::CenterLine(
-    const Base::Vector3d& pt1,
-    const Base::Vector3d& pt2,
-    const Mode m,
-    const double h,
-    const double v,
-    const double r,
-    const double x
-)
+CenterLine::CenterLine(const Base::Vector3d& pt1,
+                       const Base::Vector3d& pt2,
+                       const Mode m,
+                       const double h,
+                       const double v,
+                       const double r,
+                       const double x)
 {
     m_start = pt1;
     m_end = pt2;
@@ -127,6 +123,7 @@ CenterLine::CenterLine(
     m_geometry = BaseGeomPtrFromVectors(pt1, pt2);
 
     initialize();
+
 }
 
 CenterLine::~CenterLine()
@@ -141,7 +138,7 @@ CenterLine::~CenterLine()
 void CenterLine::initialize()
 {
     m_geometry->setClassOfEdge(EdgeClass::HARD);
-    m_geometry->setHlrVisible(true);
+    m_geometry->setHlrVisible( true);
     m_geometry->setCosmetic(true);
     m_geometry->source(SourceType::CENTERLINE);
     m_geometry->setCosmeticTag(getTagAsString());
@@ -159,14 +156,12 @@ TechDraw::BaseGeomPtr CenterLine::BaseGeomPtrFromVectors(Base::Vector3d pt1, Bas
     return bg;
 }
 
-CenterLine* CenterLine::CenterLineBuilder(
-    const DrawViewPart* partFeat,
-    const std::vector<std::string>& subNames,
-    const Mode mode,
-    const bool flip
-)
+CenterLine* CenterLine::CenterLineBuilder(const DrawViewPart* partFeat,
+                                          const std::vector<std::string>& subNames,
+                                          const Mode mode,
+                                          const bool flip)
 {
-    //    Base::Console().message("CL::CLBuilder()\n - subNames: {}\n", subNames.size());
+//    Base::Console().message("CL::CLBuilder()\n - subNames: {}\n", subNames.size());
     std::pair<Base::Vector3d, Base::Vector3d> ends;
     std::vector<std::string> faces;
     std::vector<std::string> edges;
@@ -176,29 +171,37 @@ CenterLine* CenterLine::CenterLineBuilder(
     Type type = Type::FACE;
     if (geomType == "Face") {
         type = Type::FACE;
-        ends = TechDraw::CenterLine::calcEndPoints(partFeat, subNames, mode, 0.0, 0.0, 0.0, 0.0);
+        ends = TechDraw::CenterLine::calcEndPoints(partFeat,
+                             subNames,
+                             mode,
+                             0.0,
+                             0.0, 0.0, 0.0);
         faces = subNames;
-    }
-    else if (geomType == "Edge") {
+    } else if (geomType == "Edge") {
         type = Type::EDGE;
-        ends = TechDraw::CenterLine::calcEndPoints2Lines(partFeat, subNames, mode, 0.0, 0.0, 0.0, 0.0, flip);
+        ends = TechDraw::CenterLine::calcEndPoints2Lines(partFeat,
+                         subNames,
+                         mode,
+                         0.0,
+                         0.0, 0.0, 0.0, flip);
         edges = subNames;
-    }
-    else if (geomType == "Vertex") {
+    } else if (geomType == "Vertex") {
         type = Type::VERTEX;
-        ends = TechDraw::CenterLine::calcEndPoints2Points(partFeat, subNames, mode, 0.0, 0.0, 0.0, 0.0, flip);
+        ends = TechDraw::CenterLine::calcEndPoints2Points(partFeat,
+                         subNames,
+                         mode,
+                         0.0,
+                         0.0, 0.0, 0.0, flip);
         verts = subNames;
     }
     if ((ends.first).IsEqual(ends.second, Precision::Confusion())) {
-        Base::Console().warning(
-            "CenterLineBuilder - endpoints are equal: {}\n",
-            DrawUtil::formatVector(ends.first)
-        );
+        Base::Console().warning("CenterLineBuilder - endpoints are equal: {}\n",
+                              DrawUtil::formatVector(ends.first));
         Base::Console().warning("CenterLineBuilder - check V/H/A and/or Flip parameters\n");
         return nullptr;
     }
 
-    auto* cl = new TechDraw::CenterLine(ends.first, ends.second);
+    auto * cl = new TechDraw::CenterLine(ends.first, ends.second);
     cl->m_type = type;
     cl->m_mode = mode;
     cl->m_faces = faces;
@@ -210,51 +213,35 @@ CenterLine* CenterLine::CenterLineBuilder(
 
 TechDraw::BaseGeomPtr CenterLine::scaledGeometry(const TechDraw::DrawViewPart* partFeat)
 {
-    //    Base::Console().message("CL::scaledGeometry() - m_type: {}\n", m_type);
+//    Base::Console().message("CL::scaledGeometry() - m_type: {}\n", m_type);
     double scale = partFeat->getScale();
     double viewAngleDeg = partFeat->Rotation.getValue();
     std::pair<Base::Vector3d, Base::Vector3d> ends;
     try {
-        if (m_faces.empty() && m_edges.empty() && m_verts.empty()) {
-            //            Base::Console().message("CL::scaledGeometry - no geometry to scale!\n");
-            // CenterLine was created by points without a geometry reference,
-            ends = calcEndPointsNoRef(
-                m_start,
-                m_end,
-                scale,
-                m_extendBy,
-                m_hShift,
-                m_vShift,
-                m_rotate,
-                viewAngleDeg
-            );
-        }
-        else if (m_type == Type::FACE) {
-            ends = calcEndPoints(partFeat, m_faces, m_mode, m_extendBy, m_hShift, m_vShift, m_rotate);
-        }
-        else if (m_type == Type::EDGE) {
-            ends = calcEndPoints2Lines(
-                partFeat,
-                m_edges,
-                m_mode,
-                m_extendBy,
-                m_hShift,
-                m_vShift,
-                m_rotate,
-                m_flip2Line
-            );
-        }
-        else if (m_type == Type::VERTEX) {
-            ends = calcEndPoints2Points(
-                partFeat,
-                m_verts,
-                m_mode,
-                m_extendBy,
-                m_hShift,
-                m_vShift,
-                m_rotate,
-                m_flip2Line
-            );
+        if (m_faces.empty() &&
+            m_edges.empty() &&
+            m_verts.empty() ) {
+//            Base::Console().message("CL::scaledGeometry - no geometry to scale!\n");
+            //CenterLine was created by points without a geometry reference,
+            ends = calcEndPointsNoRef(m_start, m_end, scale, m_extendBy,
+                                      m_hShift, m_vShift, m_rotate, viewAngleDeg);
+        } else if (m_type == Type::FACE) {
+            ends = calcEndPoints(partFeat,
+                                 m_faces,
+                                 m_mode, m_extendBy,
+                                 m_hShift, m_vShift, m_rotate);
+        } else if (m_type == Type::EDGE) {
+            ends = calcEndPoints2Lines(partFeat,
+                                       m_edges,
+                                       m_mode,
+                                       m_extendBy,
+                                       m_hShift, m_vShift, m_rotate, m_flip2Line);
+        } else if (m_type == Type::VERTEX) {
+            ends = calcEndPoints2Points(partFeat,
+                                        m_verts,
+                                        m_mode,
+                                        m_extendBy,
+                                        m_hShift, m_vShift, m_rotate, m_flip2Line);
         }
     }
 
@@ -267,7 +254,7 @@ TechDraw::BaseGeomPtr CenterLine::scaledGeometry(const TechDraw::DrawViewPart* p
     Base::Vector3d p2 = ends.second;
     if (p1.IsEqual(p2, 0.00001)) {
         Base::Console().warning("Centerline endpoints are equal. Could not draw.\n");
-        // what to do here?  //return current geom?
+        //what to do here?  //return current geom?
         return m_geometry;
     }
 
@@ -278,7 +265,7 @@ TechDraw::BaseGeomPtr CenterLine::scaledGeometry(const TechDraw::DrawViewPart* p
     TopoDS_Edge newEdge = TopoDS::Edge(s);
     TechDraw::BaseGeomPtr newGeom = TechDraw::BaseGeom::baseFactory(newEdge);
     newGeom->setClassOfEdge(EdgeClass::HARD);
-    newGeom->setHlrVisible(true);
+    newGeom->setHlrVisible( true);
     newGeom->setCosmetic(true);
     newGeom->source(SourceType::CENTERLINE);
     newGeom->setCosmeticTag(getTagAsString());
@@ -288,51 +275,35 @@ TechDraw::BaseGeomPtr CenterLine::scaledGeometry(const TechDraw::DrawViewPart* p
 
 TechDraw::BaseGeomPtr CenterLine::scaledAndRotatedGeometry(TechDraw::DrawViewPart* partFeat)
 {
-    //    Base::Console().message("CL::scaledGeometry() - m_type: {}\n", m_type);
+//    Base::Console().message("CL::scaledGeometry() - m_type: {}\n", m_type);
     double scale = partFeat->getScale();
     double viewAngleDeg = partFeat->Rotation.getValue();
     std::pair<Base::Vector3d, Base::Vector3d> ends;
     try {
-        if (m_faces.empty() && m_edges.empty() && m_verts.empty()) {
-            //            Base::Console().message("CL::scaledGeometry - no geometry to scale!\n");
-            // CenterLine was created by points without a geometry reference,
-            ends = calcEndPointsNoRef(
-                m_start,
-                m_end,
-                scale,
-                m_extendBy,
-                m_hShift,
-                m_vShift,
-                m_rotate,
-                viewAngleDeg
-            );
-        }
-        else if (m_type == Type::FACE) {
-            ends = calcEndPoints(partFeat, m_faces, m_mode, m_extendBy, m_hShift, m_vShift, m_rotate);
-        }
-        else if (m_type == Type::EDGE) {
-            ends = calcEndPoints2Lines(
-                partFeat,
-                m_edges,
-                m_mode,
-                m_extendBy,
-                m_hShift,
-                m_vShift,
-                m_rotate,
-                m_flip2Line
-            );
-        }
-        else if (m_type == Type::VERTEX) {
-            ends = calcEndPoints2Points(
-                partFeat,
-                m_verts,
-                m_mode,
-                m_extendBy,
-                m_hShift,
-                m_vShift,
-                m_rotate,
-                m_flip2Line
-            );
+        if (m_faces.empty() &&
+            m_edges.empty() &&
+            m_verts.empty() ) {
+//            Base::Console().message("CL::scaledGeometry - no geometry to scale!\n");
+            //CenterLine was created by points without a geometry reference,
+            ends = calcEndPointsNoRef(m_start, m_end, scale, m_extendBy,
+                                      m_hShift, m_vShift, m_rotate, viewAngleDeg);
+        } else if (m_type == Type::FACE) {
+            ends = calcEndPoints(partFeat,
+                                 m_faces,
+                                 m_mode, m_extendBy,
+                                 m_hShift, m_vShift, m_rotate);
+        } else if (m_type == Type::EDGE) {
+            ends = calcEndPoints2Lines(partFeat,
+                                       m_edges,
+                                       m_mode,
+                                       m_extendBy,
+                                       m_hShift, m_vShift, m_rotate, m_flip2Line);
+        } else if (m_type == Type::VERTEX) {
+            ends = calcEndPoints2Points(partFeat,
+                                        m_verts,
+                                        m_mode,
+                                        m_extendBy,
+                                        m_hShift, m_vShift, m_rotate, m_flip2Line);
         }
     }
 
@@ -346,22 +317,22 @@ TechDraw::BaseGeomPtr CenterLine::scaledAndRotatedGeometry(TechDraw::DrawViewPar
     Base::Vector3d p2 = ends.second;
     if (p1.IsEqual(p2, 0.00001)) {
         Base::Console().warning("Centerline endpoints are equal. Could not draw.\n");
-        // what to do here?  //return current geom?
+        //what to do here?  //return current geom?
         return m_geometry;
     }
 
     TopoDS_Edge newEdge;
-    if (getType() == Type::FACE) {
+    if (getType() == Type::FACE ) {
         gp_Pnt gp1(Base::convertTo<gp_Pnt>(p1));
         gp_Pnt gp2(Base::convertTo<gp_Pnt>(p2));
         TopoDS_Edge e = BRepBuilderAPI_MakeEdge(gp1, gp2);
         // Mirror shape in Y and scale
         TopoDS_Shape s = ShapeUtils::mirrorShape(e, gp_Pnt(0.0, 0.0, 0.0), scale);
         // rotate using OXYZ as the coordinate system
-        s = ShapeUtils::rotateShape(s, gp_Ax2(), -partFeat->Rotation.getValue());
+        s = ShapeUtils::rotateShape(s, gp_Ax2(), - partFeat->Rotation.getValue());
         newEdge = TopoDS::Edge(s);
-    }
-    else if (getType() == Type::EDGE || getType() == Type::VERTEX) {
+    } else if (getType() == Type::EDGE  ||
+               getType() == Type::VERTEX) {
         gp_Pnt gp1(Base::convertTo<gp_Pnt>(DU::invertY(p1 * scale)));
         gp_Pnt gp2(Base::convertTo<gp_Pnt>(DU::invertY(p2 * scale)));
         newEdge = BRepBuilderAPI_MakeEdge(gp1, gp2);
@@ -372,7 +343,7 @@ TechDraw::BaseGeomPtr CenterLine::scaledAndRotatedGeometry(TechDraw::DrawViewPar
         throw Base::RuntimeError("Failed to create center line");
     }
     newGeom->setClassOfEdge(EdgeClass::HARD);
-    newGeom->setHlrVisible(true);
+    newGeom->setHlrVisible( true);
     newGeom->setCosmetic(true);
     newGeom->source(SourceType::CENTERLINE);
     newGeom->setCosmeticTag(getTagAsString());
@@ -383,13 +354,24 @@ TechDraw::BaseGeomPtr CenterLine::scaledAndRotatedGeometry(TechDraw::DrawViewPar
 std::string CenterLine::toString() const
 {
     std::stringstream ss;
-    ss << m_start.x << ", " << m_start.y << ", " << m_start.z << ", " << m_end.x << ", " << m_end.y
-       << ", " << m_end.z << ", " << m_mode << ", " << m_type << ", " << m_hShift << ", " << m_vShift
-       << ", " << m_rotate << ", " << m_flip2Line << ", " << m_extendBy << ", " << m_faces.size();
+    ss << m_start.x << ", " <<
+          m_start.y << ", " <<
+          m_start.z << ", " <<
+          m_end.x << ", " <<
+          m_end.y << ", " <<
+          m_end.z << ", " <<
+          m_mode << ", " <<
+          m_type << ", " <<
+          m_hShift << ", " <<
+          m_vShift << ", " <<
+          m_rotate << ", " <<
+          m_flip2Line << ", " <<
+          m_extendBy << ", " <<
+          m_faces.size();
     if (!m_faces.empty()) {
-        for (auto& f : m_faces) {
+        for (auto& f: m_faces) {
             if (!f.empty()) {
-                ss << ", " << f;
+                ss << ", " << f ;
             }
         }
     }
@@ -406,12 +388,10 @@ void CenterLine::dump(const char* title)
 }
 
 //! rotate a notional 2d vector from p1 to p2 around its midpoint by angleDeg
-std::pair<Base::Vector3d, Base::Vector3d> CenterLine::rotatePointsAroundMid(
-    const Base::Vector3d& p1,
-    const Base::Vector3d& p2,
-    const Base::Vector3d& mid,
-    const double angleDeg
-)
+std::pair<Base::Vector3d, Base::Vector3d> CenterLine::rotatePointsAroundMid(const Base::Vector3d& p1,
+                                  const Base::Vector3d& p2,
+                                  const Base::Vector3d& mid,
+                                  const double angleDeg)
 {
     std::pair<Base::Vector3d, Base::Vector3d> result;
     double angleRad = Base::toRadians(angleDeg);
@@ -428,36 +408,33 @@ std::pair<Base::Vector3d, Base::Vector3d> CenterLine::rotatePointsAroundMid(
 }
 
 
-// end points for centerline with no geometry reference
-std::pair<Base::Vector3d, Base::Vector3d> CenterLine::calcEndPointsNoRef(
-    const Base::Vector3d& start,
-    const Base::Vector3d& end,
-    const double scale,
-    const double ext,
-    const double hShift,
-    const double vShift,
-    const double rotate,
-    const double viewAngleDeg
-)
+//end points for centerline with no geometry reference
+std::pair<Base::Vector3d, Base::Vector3d> CenterLine::calcEndPointsNoRef(const Base::Vector3d& start,
+                                                      const Base::Vector3d& end,
+                                                      const double scale,
+                                                      const double ext,
+                                                      const double hShift,
+                                                      const double vShift,
+                                                      const double rotate, const double viewAngleDeg)
 {
-    //    Base::Console().message("CL::calcEndPointsNoRef()\n");
+//    Base::Console().message("CL::calcEndPointsNoRef()\n");
     Base::Vector3d p1 = start;
     Base::Vector3d p2 = end;
     Base::Vector3d mid = (p1 + p2) / 2.0;
 
-    // extend
+    //extend
     Base::Vector3d clDir = p2 - p1;
     clDir.Normalize();
     p1 = p1 - (clDir * ext);
     p2 = p2 + (clDir * ext);
 
-    // rotate
+    //rotate
     if (!DrawUtil::fpCompare(rotate, 0.0)) {
-        // rotate p1, p2 about mid point
+        //rotate p1, p2 about mid point
         std::tie(p1, p2) = rotatePointsAroundMid(p1, p2, mid, rotate);
     }
 
-    // shift
+    //shift
     if (!DrawUtil::fpCompare(hShift, 0.0)) {
         double hss = hShift * scale;
         p1.x = p1.x + hss;
@@ -480,18 +457,16 @@ std::pair<Base::Vector3d, Base::Vector3d> CenterLine::calcEndPointsNoRef(
     return result;
 }
 
-// end points for face centerline
-std::pair<Base::Vector3d, Base::Vector3d> CenterLine::calcEndPoints(
-    const DrawViewPart* partFeat,
-    const std::vector<std::string>& faceNames,
-    const CenterLine::Mode mode,
-    const double ext,
-    const double hShift,
-    const double vShift,
-    const double rotate
-)
+//end points for face centerline
+std::pair<Base::Vector3d, Base::Vector3d> CenterLine::calcEndPoints(const DrawViewPart* partFeat,
+                                                      const std::vector<std::string>& faceNames,
+                                                      const CenterLine::Mode mode,
+                                                      const double ext,
+                                                      const double hShift,
+                                                      const double vShift,
+                                                      const double rotate)
 {
-    //    Base::Console().message("CL::calcEndPoints()\n");
+//    Base::Console().message("CL::calcEndPoints()\n");
     if (faceNames.empty()) {
         Base::Console().warning("CL::calcEndPoints - no faces!\n");
         return std::pair<Base::Vector3d, Base::Vector3d>();
@@ -503,14 +478,15 @@ std::pair<Base::Vector3d, Base::Vector3d> CenterLine::calcEndPoints(
     double scale = partFeat->getScale();
 
     std::vector<TopoDS_Edge> faceEdgesAll;
-    for (auto& fn : faceNames) {
+    for (auto& fn: faceNames) {
         if (TechDraw::DrawUtil::getGeomTypeFromName(fn) != "Face") {
             continue;
         }
         int idx = TechDraw::DrawUtil::getIndexFromName(fn);
-        std::vector<TechDraw::BaseGeomPtr> faceGeoms = partFeat->getFaceEdgesByIndex(idx);
+        std::vector<TechDraw::BaseGeomPtr> faceGeoms =
+                                                partFeat->getFaceEdgesByIndex(idx);
         if (!faceGeoms.empty()) {
-            for (auto& fe : faceGeoms) {
+            for (auto& fe: faceGeoms) {
                 if (!fe->getCosmetic()) {
                     faceEdgesAll.push_back(fe->getOCCEdge());
                 }
@@ -522,15 +498,12 @@ std::pair<Base::Vector3d, Base::Vector3d> CenterLine::calcEndPoints(
     if (partFeat->Rotation.getValue() != 0.0) {
         // unrotate the input shape to align with the cardinal axes so we can use bbox to
         // get size measurements
-        faceEdgeCompound = ShapeUtils::rotateShape(
-            faceEdgeCompound,
-            partFeat->getProjectionCS(),
-            partFeat->Rotation.getValue() * -1.0
-        );
+        faceEdgeCompound = ShapeUtils::rotateShape(faceEdgeCompound,
+                                                   partFeat->getProjectionCS(),
+                                                   partFeat->Rotation.getValue() * -1.0);
     }
     // get the center of the unrotated, scaled face
-    Base::Vector3d faceCenter
-        = ShapeUtils::findCentroidVec(faceEdgeCompound, partFeat->getProjectionCS());
+    Base::Vector3d faceCenter = ShapeUtils::findCentroidVec(faceEdgeCompound, partFeat->getProjectionCS());
     // we need to move the edges to the origin here to get the right limits from the bounding box
     faceEdgeCompound = ShapeUtils::moveShape(faceEdgeCompound, faceCenter * -1.0);
 
@@ -557,15 +530,13 @@ std::pair<Base::Vector3d, Base::Vector3d> CenterLine::calcEndPoints(
     Ymin = Ymid - Yspan;
 
     Base::Vector3d p1, p2;
-    if (mode == Mode::VERTICAL) {  // vertical
+    if (mode == Mode::VERTICAL) {                    //vertical
         p1 = Base::Vector3d(Xmid, Ymax, 0.0);
         p2 = Base::Vector3d(Xmid, Ymin, 0.0);
-    }
-    else if (mode == Mode::HORIZONTAL) {  // horizontal
+    } else if (mode == Mode::HORIZONTAL) {            //horizontal
         p1 = Base::Vector3d(Xmin, Ymid, 0.0);
         p2 = Base::Vector3d(Xmax, Ymid, 0.0);
-    }
-    else {  // vert == Mode::ALIGNED //aligned, but aligned doesn't make sense for face(s) bbox
+    } else {      //vert == Mode::ALIGNED //aligned, but aligned doesn't make sense for face(s) bbox
         Base::Console().message("CL::calcEndPoints - aligned is not applicable to Face center lines\n");
         p1 = Base::Vector3d(Xmid, Ymax, 0.0);
         p2 = Base::Vector3d(Xmid, Ymin, 0.0);
@@ -579,19 +550,19 @@ std::pair<Base::Vector3d, Base::Vector3d> CenterLine::calcEndPoints(
 
     Base::Vector3d mid = (p1 + p2) / 2.0;
 
-    // extend
+    //extend
     Base::Vector3d clDir = p2 - p1;
     clDir.Normalize();
     p1 = p1 - (clDir * ext);
     p2 = p2 + (clDir * ext);
 
-    // rotate
+    //rotate
     if (!DrawUtil::fpCompare(rotate, 0.0)) {
-        // rotate p1, p2 about mid point
+        //rotate p1, p2 about mid point
         std::tie(p1, p2) = rotatePointsAroundMid(p1, p2, mid, rotate);
     }
 
-    // shift
+    //shift
     if (!DrawUtil::fpCompare(hShift, 0.0)) {
         double hss = hShift * scale;
         p1.x = p1.x + hss;
@@ -609,22 +580,19 @@ std::pair<Base::Vector3d, Base::Vector3d> CenterLine::calcEndPoints(
     return result;
 }
 
-std::pair<Base::Vector3d, Base::Vector3d> CenterLine::calcEndPoints2Lines(
-    const DrawViewPart* partFeat,
-    const std::vector<std::string>& edgeNames,
-    const Mode mode,
-    const double ext,
-    const double hShift,
-    const double vShift,
-    const double rotate,
-    const bool flip
-)
+std::pair<Base::Vector3d, Base::Vector3d> CenterLine::calcEndPoints2Lines(const DrawViewPart* partFeat,
+                                                      const std::vector<std::string>& edgeNames,
+                                                      const Mode mode,
+                                                      const double ext,
+                                                      const double hShift,
+                                                      const double vShift,
+                                                      const double rotate,
+                                                      const bool flip)
 
 {
     Q_UNUSED(flip)
 
-    //    Base::Console().message("CL::calc2Lines() - mode: {} flip: {} edgeNames: {}\n", mode,
-    //    flip, edgeNames.size());
+//    Base::Console().message("CL::calc2Lines() - mode: {} flip: {} edgeNames: {}\n", mode, flip, edgeNames.size());
     std::pair<Base::Vector3d, Base::Vector3d> result;
     if (edgeNames.empty()) {
         Base::Console().warning("CL::calcEndPoints2Lines - no edges!\n");
@@ -634,7 +602,7 @@ std::pair<Base::Vector3d, Base::Vector3d> CenterLine::calcEndPoints2Lines(
     double scale = partFeat->getScale();
 
     std::vector<TechDraw::BaseGeomPtr> edges;
-    for (auto& en : edgeNames) {
+    for (auto& en: edgeNames) {
         if (TechDraw::DrawUtil::getGeomTypeFromName(en) != "Edge") {
             continue;
         }
@@ -642,8 +610,7 @@ std::pair<Base::Vector3d, Base::Vector3d> CenterLine::calcEndPoints2Lines(
         TechDraw::BaseGeomPtr bg = partFeat->getGeomByIndex(idx);
         if (bg) {
             edges.push_back(bg);
-        }
-        else {
+        } else {
             Base::Console().message("CL::calcEndPoints2Lines - no geom for index: {}\n", idx);
         }
     }
@@ -659,25 +626,25 @@ std::pair<Base::Vector3d, Base::Vector3d> CenterLine::calcEndPoints2Lines(
     Base::Vector3d l2p1 = DU::invertY(edges.back()->getStartPoint());
     Base::Vector3d l2p2 = DU::invertY(edges.back()->getEndPoint());
 
-    // The centerline is drawn using the midpoints of the two lines that connect l1p1-l2p1 and
-    // l1p2-l2p2. However, we don't know which point should be l1p1 to get a geometrically correct
-    // result, see https://wiki.freecad.org/File:TD-CenterLineFlip.png for an illustration of the
-    // problem. Thus we test this by a circulation test, see this post for a brief explanation:
+    // The centerline is drawn using the midpoints of the two lines that connect l1p1-l2p1 and l1p2-l2p2.
+    // However, we don't know which point should be l1p1 to get a geometrically correct result, see
+    // https://wiki.freecad.org/File:TD-CenterLineFlip.png for an illustration of the problem.
+    // Thus we test this by a circulation test, see this post for a brief explanation:
     // https://forum.freecad.org/viewtopic.php?p=505733#p505615
     if (DrawUtil::circulation(l1p1, l1p2, l2p1) != DrawUtil::circulation(l1p2, l2p2, l2p1)) {
-        Base::Vector3d temp;  // reverse line 1
+        Base::Vector3d temp; // reverse line 1
         temp = l1p1;
         l1p1 = l1p2;
         l1p2 = temp;
     }
 
     Base::Vector3d p1 = (l1p1 + l2p1) / 2.0;
-    Base::Vector3d p2 = (l1p2 + l2p2) / 2.0;
+    Base::Vector3d p2   = (l1p2 + l2p2) / 2.0;
     Base::Vector3d mid = (p1 + p2) / 2.0;
 
-    // if the proposed end points prevent the creation of a vertical or horizontal centerline, we
-    // need to prevent the "orientation" code below from creating identical endpoints.  This would
-    // create a zero length edge and cause problems later.
+    // if the proposed end points prevent the creation of a vertical or horizontal centerline, we need
+    // to prevent the "orientation" code below from creating identical endpoints.  This would create a
+    // zero length edge and cause problems later.
     bool inhibitVertical = false;
     bool inhibitHorizontal = false;
     if (DU::fpCompare(p1.y, p2.y, EWTOLERANCE)) {
@@ -685,40 +652,37 @@ std::pair<Base::Vector3d, Base::Vector3d> CenterLine::calcEndPoints2Lines(
         inhibitVertical = true;
     }
     if (DU::fpCompare(p1.x, p2.x, EWTOLERANCE)) {
-        // proposed end points are aligned horizontally, so we can't draw a horizontal line to
-        // connect them
+        // proposed end points are aligned horizontally, so we can't draw a horizontal line to connect them
         inhibitHorizontal = true;
     }
 
-    // orientation
+    //orientation
     if (partFeat->Rotation.getValue() == 0.0) {
         // if the view is rotated, then horizontal and vertical lose their meaning
         if (mode == CenterLine::Mode::VERTICAL && !inhibitVertical) {
             p1.x = mid.x;
             p2.x = mid.x;
-        }
-        else if (mode == CenterLine::Mode::HORIZONTAL && !inhibitHorizontal) {
+        } else if (mode == CenterLine::Mode::HORIZONTAL && !inhibitHorizontal) {
             p1.y = mid.y;
             p2.y = mid.y;
-        }
-        else if (mode == CenterLine::Mode::ALIGNED) {
+        } else if (mode == CenterLine::Mode::ALIGNED) {
             // no op
         }
     }
 
-    // extend
+    //extend
     Base::Vector3d clDir = p2 - p1;
     clDir.Normalize();
     p1 = p1 - (clDir * ext);
     p2 = p2 + (clDir * ext);
 
-    // rotate
+    //rotate
     if (!DrawUtil::fpCompare(rotate, 0.0)) {
-        // rotate p1, p2 about mid
+        //rotate p1, p2 about mid
         std::tie(p1, p2) = rotatePointsAroundMid(p1, p2, mid, rotate);
     }
 
-    // shift
+    //shift
     if (!DrawUtil::fpCompare(hShift, 0.0)) {
         double hss = hShift * scale;
         p1.x = p1.x + hss;
@@ -736,19 +700,17 @@ std::pair<Base::Vector3d, Base::Vector3d> CenterLine::calcEndPoints2Lines(
     return result;
 }
 
-std::pair<Base::Vector3d, Base::Vector3d> CenterLine::calcEndPoints2Points(
-    const DrawViewPart* partFeat,
-    const std::vector<std::string>& vertNames,
-    const Mode mode,
-    const double ext,
-    const double hShift,
-    const double vShift,
-    const double rotate,
-    const bool flip
-)
+std::pair<Base::Vector3d, Base::Vector3d> CenterLine::calcEndPoints2Points(const DrawViewPart* partFeat,
+                                                      const std::vector<std::string>& vertNames,
+                                                      const Mode mode,
+                                                      const double ext,
+                                                      const double hShift,
+                                                      const double vShift,
+                                                      const double rotate,
+                                                      const bool flip)
 
 {
-    //    Base::Console().message("CL::calc2Points() - mode: {}\n", mode);
+//    Base::Console().message("CL::calc2Points() - mode: {}\n", mode);
     if (vertNames.empty()) {
         Base::Console().warning("CL::calcEndPoints2Points - no points!\n");
         return std::pair<Base::Vector3d, Base::Vector3d>();
@@ -757,7 +719,7 @@ std::pair<Base::Vector3d, Base::Vector3d> CenterLine::calcEndPoints2Points(
     double scale = partFeat->getScale();
 
     std::vector<TechDraw::VertexPtr> points;
-    for (auto& vn : vertNames) {
+    for (auto& vn: vertNames) {
         if (TechDraw::DrawUtil::getGeomTypeFromName(vn) != "Vertex") {
             continue;
         }
@@ -776,9 +738,9 @@ std::pair<Base::Vector3d, Base::Vector3d> CenterLine::calcEndPoints2Points(
     Base::Vector3d mid = (v1 + v2) / 2.0;
     Base::Vector3d dir = v2 - v1;
 
-    // if the proposed end points prevent the creation of a vertical or horizontal centerline, we
-    // need to prevent the "orientation" code below from creating identical endpoints.  This would
-    // create a zero length edge and cause problems later.
+    // if the proposed end points prevent the creation of a vertical or horizontal centerline, we need
+    // to prevent the "orientation" code below from creating identical endpoints.  This would create a
+    // zero length edge and cause problems later.
 
     bool inhibitVertical = false;
     bool inhibitHorizontal = false;
@@ -791,20 +753,18 @@ std::pair<Base::Vector3d, Base::Vector3d> CenterLine::calcEndPoints2Points(
         inhibitVertical = true;
     }
 
-    // orientation
+    //orientation
     if (partFeat->Rotation.getValue() == 0.0) {
         // if the view is rotated, then horizontal and vertical lose their meaning
-        if (mode == Mode::VERTICAL && !inhibitVertical) {
-            // Vertical
+        if (mode == Mode::VERTICAL  && !inhibitVertical) {
+            //Vertical
             v1.x = mid.x;
             v2.x = mid.x;
-        }
-        else if (mode == Mode::HORIZONTAL && !inhibitHorizontal) {
-            // Horizontal
+        } else if (mode == Mode::HORIZONTAL && !inhibitHorizontal) {
+            //Horizontal
             v1.y = mid.y;
             v2.y = mid.y;
-        }
-        else if (mode == Mode::ALIGNED) {  // Aligned
+        } else if (mode == Mode::ALIGNED) {    //Aligned
             // no op
         }
     }
@@ -816,23 +776,23 @@ std::pair<Base::Vector3d, Base::Vector3d> CenterLine::calcEndPoints2Points(
     Base::Vector3d p1 = mid + clDir * (length / 2.0);
     Base::Vector3d p2 = mid - clDir * (length / 2.0);
 
-    if (flip) {  // is flip relevant to 2 point???
+    if (flip) {                   //is flip relevant to 2 point???
         Base::Vector3d temp = p1;
         p1 = p2;
         p2 = temp;
     }
 
-    // extend
+    //extend
     p1 = p1 + (clDir * ext);
     p2 = p2 - (clDir * ext);
 
-    // rotate
+    //rotate
     if (!DrawUtil::fpCompare(rotate, 0.0)) {
-        // rotate p1, p2 about mid
+        //rotate p1, p2 about mid
         std::tie(p1, p2) = rotatePointsAroundMid(p1, p2, mid, rotate);
     }
 
-    // shift
+    //shift
     if (!DrawUtil::fpCompare(hShift, 0.0)) {
         double hss = hShift * scale;
         p1.x = p1.x + hss;
@@ -852,104 +812,113 @@ std::pair<Base::Vector3d, Base::Vector3d> CenterLine::calcEndPoints2Points(
 }
 
 // Persistence implementers
-unsigned int CenterLine::getMemSize() const
+unsigned int CenterLine::getMemSize () const
 {
     return 1;
 }
 
-void CenterLine::Save(Base::Writer& writer) const
+void CenterLine::Save(Base::Writer &writer) const
 {
     writer.Stream() << writer.ind() << "<Start "
-                    << "X=\"" << m_start.x << "\" Y=\"" << m_start.y << "\" Z=\"" << m_start.z
-                    << "\"/>" << std::endl;
+                << "X=\"" <<  m_start.x <<
+                "\" Y=\"" <<  m_start.y <<
+                "\" Z=\"" <<  m_start.z <<
+                 "\"/>" << std::endl;
     writer.Stream() << writer.ind() << "<End "
-                    << "X=\"" << m_end.x << "\" Y=\"" << m_end.y << "\" Z=\"" << m_end.z << "\"/>"
-                    << std::endl;
-    writer.Stream() << writer.ind() << "<Mode value=\"" << m_mode << "\"/>" << std::endl;
-    writer.Stream() << writer.ind() << "<HShift value=\"" << m_hShift << "\"/>" << std::endl;
-    writer.Stream() << writer.ind() << "<VShift value=\"" << m_vShift << "\"/>" << std::endl;
-    writer.Stream() << writer.ind() << "<Rotate value=\"" << m_rotate << "\"/>" << std::endl;
-    writer.Stream() << writer.ind() << "<Extend value=\"" << m_extendBy << "\"/>" << std::endl;
-    writer.Stream() << writer.ind() << "<Type value=\"" << m_type << "\"/>" << std::endl;
-    writer.Stream() << writer.ind() << "<Flip value=\"" << m_flip2Line << "\"/>" << std::endl;
-    writer.Stream() << writer.ind() << "<Faces "
-                    << "FaceCount=\"" << m_faces.size() << "\">" << std::endl;
+                << "X=\"" <<  m_end.x <<
+                "\" Y=\"" <<  m_end.y <<
+                "\" Z=\"" <<  m_end.z <<
+                 "\"/>" << std::endl;
+    writer.Stream() << writer.ind() << "<Mode value=\"" << m_mode <<"\"/>" << std::endl;
+    writer.Stream() << writer.ind() << "<HShift value=\"" << m_hShift <<"\"/>" << std::endl;
+    writer.Stream() << writer.ind() << "<VShift value=\"" << m_vShift <<"\"/>" << std::endl;
+    writer.Stream() << writer.ind() << "<Rotate value=\"" << m_rotate <<"\"/>" << std::endl;
+    writer.Stream() << writer.ind() << "<Extend value=\"" << m_extendBy <<"\"/>" << std::endl;
+    writer.Stream() << writer.ind() << "<Type value=\"" << m_type <<"\"/>" << std::endl;
+    writer.Stream() << writer.ind() << "<Flip value=\"" << m_flip2Line <<"\"/>" << std::endl;
+    writer.Stream()
+         << writer.ind()
+             << "<Faces "
+                << "FaceCount=\"" <<  m_faces.size() <<
+             "\">" << std::endl;
 
     writer.incInd();
-    for (auto& f : m_faces) {
-        writer.Stream() << writer.ind() << "<Face value=\"" << f << "\"/>" << std::endl;
+    for (auto& f: m_faces) {
+        writer.Stream()
+            << writer.ind()
+            << "<Face value=\"" << f <<"\"/>" << std::endl;
     }
     writer.decInd();
 
     writer.Stream() << writer.ind() << "</Faces>" << std::endl;
 
-    writer.Stream() << writer.ind() << "<Edges "
-                    << "EdgeCount=\"" << m_edges.size() << "\">" << std::endl;
+    writer.Stream()
+         << writer.ind()
+             << "<Edges "
+                << "EdgeCount=\"" <<  m_edges.size() <<
+             "\">" << std::endl;
 
     writer.incInd();
-    for (auto& e : m_edges) {
-        writer.Stream() << writer.ind() << "<Edge value=\"" << e << "\"/>" << std::endl;
+    for (auto& e: m_edges) {
+        writer.Stream()
+            << writer.ind()
+            << "<Edge value=\"" << e <<"\"/>" << std::endl;
     }
     writer.decInd();
     writer.Stream() << writer.ind() << "</Edges>" << std::endl;
 
-    writer.Stream() << writer.ind() << "<CLPoints "
-                    << "CLPointCount=\"" << m_verts.size() << "\">" << std::endl;
+    writer.Stream()
+         << writer.ind()
+             << "<CLPoints "
+                << "CLPointCount=\"" <<  m_verts.size() <<
+             "\">" << std::endl;
 
     writer.incInd();
-    for (auto& p : m_verts) {
-        writer.Stream() << writer.ind() << "<CLPoint value=\"" << p << "\"/>" << std::endl;
+    for (auto& p: m_verts) {
+        writer.Stream()
+            << writer.ind()
+            << "<CLPoint value=\"" << p <<"\"/>" << std::endl;
     }
     writer.decInd();
-    writer.Stream() << writer.ind() << "</CLPoints>" << std::endl;
+    writer.Stream() << writer.ind() << "</CLPoints>" << std::endl ;
 
     // style is deprecated in favour of line number, but we still save and restore it
     // to avoid problems with old documents.
-    writer.Stream() << writer.ind() << "<Style value=\"" << m_format.getStyle() << "\"/>"
-                    << std::endl;
-    writer.Stream() << writer.ind() << "<Weight value=\"" << m_format.getWidth() << "\"/>"
-                    << std::endl;
-    writer.Stream() << writer.ind() << "<Color value=\"" << m_format.getColor().asHexString()
-                    << "\"/>" << std::endl;
+    writer.Stream() << writer.ind() << "<Style value=\"" <<  m_format.getStyle() << "\"/>" << std::endl;
+    writer.Stream() << writer.ind() << "<Weight value=\"" <<  m_format.getWidth() << "\"/>" << std::endl;
+    writer.Stream() << writer.ind() << "<Color value=\"" <<  m_format.getColor().asHexString() << "\"/>" << std::endl;
     const char v = m_format.getVisible() ? '1' : '0';
-    writer.Stream() << writer.ind() << "<Visible value=\"" << v << "\"/>" << std::endl;
+    writer.Stream() << writer.ind() << "<Visible value=\"" <<  v << "\"/>" << std::endl;
 
-    // stored geometry
+//stored geometry
     if (!m_geometry) {
         return Base::Console().error("CL::Save - m_geometry is null\n");
     }
 
-    writer.Stream() << writer.ind() << "<GeometryType value=\"" << m_geometry->getGeomType()
-                    << "\"/>" << std::endl;
+    writer.Stream() << writer.ind() << "<GeometryType value=\"" << m_geometry->getGeomType() <<"\"/>" << std::endl;
     if (m_geometry->getGeomType() == GeomType::GENERIC) {
         GenericPtr gen = std::static_pointer_cast<Generic>(m_geometry);
         gen->Save(writer);
-    }
-    else if (m_geometry->getGeomType() == GeomType::CIRCLE) {
+    } else if (m_geometry->getGeomType() == GeomType::CIRCLE) {
         TechDraw::CirclePtr circ = std::static_pointer_cast<TechDraw::Circle>(m_geometry);
         circ->Save(writer);
-    }
-    else if (m_geometry->getGeomType() == GeomType::ARCOFCIRCLE) {
+    } else if (m_geometry->getGeomType() == GeomType::ARCOFCIRCLE) {
         TechDraw::AOCPtr aoc = std::static_pointer_cast<TechDraw::AOC>(m_geometry);
         aoc->Save(writer);
-    }
-    else {
-        Base::Console().message(
-            "CL::Save - unimplemented geomType: {}\n",
-            static_cast<int>(m_geometry->getGeomType())
-        );
+    } else {
+        Base::Console().message("CL::Save - unimplemented geomType: {}\n", static_cast<int>(m_geometry->getGeomType()));
     }
 
-    writer.Stream() << writer.ind() << "<LineNumber value=\"" << m_format.getLineNumber() << "\"/>"
-                    << std::endl;
+    writer.Stream() << writer.ind() << "<LineNumber value=\"" <<  m_format.getLineNumber() << "\"/>" << std::endl;
+
 }
 
-void CenterLine::Restore(Base::XMLReader& reader)
+void CenterLine::Restore(Base::XMLReader &reader)
 {
     if (!CosmeticVertex::restoreCosmetic()) {
         return;
     }
-    //    Base::Console().message("CL::Restore - reading elements\n");
+//    Base::Console().message("CL::Restore - reading elements\n");
     // read my Element
     reader.readElement("Start");
     // get the value of my Attribute
@@ -982,7 +951,7 @@ void CenterLine::Restore(Base::XMLReader& reader)
     int count = reader.getAttribute<long>("FaceCount");
 
     int i = 0;
-    for (; i < count; i++) {
+    for ( ; i < count; i++) {
         reader.readElement("Face");
         std::string f = reader.getAttribute<const char*>("value");
         m_faces.push_back(f);
@@ -993,7 +962,7 @@ void CenterLine::Restore(Base::XMLReader& reader)
     count = reader.getAttribute<long>("EdgeCount");
 
     i = 0;
-    for (; i < count; i++) {
+    for ( ; i < count; i++) {
         reader.readElement("Edge");
         std::string e = reader.getAttribute<const char*>("value");
         m_edges.push_back(e);
@@ -1004,7 +973,7 @@ void CenterLine::Restore(Base::XMLReader& reader)
     count = reader.getAttribute<long>("CLPointCount");
 
     i = 0;
-    for (; i < count; i++) {
+    for ( ; i < count; i++) {
         reader.readElement("CLPoint");
         std::string p = reader.getAttribute<const char*>("value");
         m_verts.push_back(p);
@@ -1025,28 +994,25 @@ void CenterLine::Restore(Base::XMLReader& reader)
     reader.readElement("Visible");
     m_format.setVisible(reader.getAttribute<bool>("value"));
 
-    // stored geometry
+//stored geometry
     reader.readElement("GeometryType");
     GeomType gType = reader.getAttribute<GeomType>("value");
     if (gType == GeomType::GENERIC) {
-        TechDraw::GenericPtr gen = std::make_shared<TechDraw::Generic>();
+        TechDraw::GenericPtr gen = std::make_shared<TechDraw::Generic> ();
         gen->Restore(reader);
         gen->setOCCEdge(GeometryUtils::edgeFromGeneric(gen));
         m_geometry = gen;
-    }
-    else if (gType == GeomType::CIRCLE) {
-        TechDraw::CirclePtr circ = std::make_shared<TechDraw::Circle>();
+    } else if (gType == GeomType::CIRCLE) {
+        TechDraw::CirclePtr circ = std::make_shared<TechDraw::Circle> ();
         circ->Restore(reader);
         circ->setOCCEdge(GeometryUtils::edgeFromCircle(circ));
         m_geometry = circ;
-    }
-    else if (gType == GeomType::ARCOFCIRCLE) {
-        TechDraw::AOCPtr aoc = std::make_shared<TechDraw::AOC>();
+    } else if (gType == GeomType::ARCOFCIRCLE) {
+        TechDraw::AOCPtr aoc = std::make_shared<TechDraw::AOC> ();
         aoc->Restore(reader);
         aoc->setOCCEdge(GeometryUtils::edgeFromCircleArc(aoc));
         m_geometry = aoc;
-    }
-    else {
+    } else {
         Base::Console().warning("CL::Restore - unimplemented geomType: {}\n", static_cast<int>(gType));
     }
 
@@ -1056,12 +1022,11 @@ void CenterLine::Restore(Base::XMLReader& reader)
     // test for ISOLineNumber can be removed after testing.  It is a left over for the earlier
     // ISO only line handling.
     if (reader.readNextElement()) {
-        if (strcmp(reader.localName(), "LineNumber") == 0
-            || strcmp(reader.localName(), "ISOLineNumber") == 0) {
+        if(strcmp(reader.localName(),"LineNumber") == 0 ||
+           strcmp(reader.localName(),"ISOLineNumber") == 0 ) {
             // this centerline has an LineNumber attribute
             m_format.setLineNumber(reader.getAttribute<long>("value"));
-        }
-        else {
+        } else {
             // LineNumber not found.
             m_format.setLineNumber(LineFormat::InvalidLine);
         }
@@ -1093,7 +1058,7 @@ CenterLine* CenterLine::copy() const
     return newCL;
 }
 
-CenterLine* CenterLine::clone() const
+CenterLine *CenterLine::clone() const
 {
     CenterLine* cpy = this->copy();
     cpy->setTag(this->getTag());
@@ -1157,3 +1122,4 @@ bool CenterLine::getFlip() const
 {
     return m_flip2Line;
 }
+

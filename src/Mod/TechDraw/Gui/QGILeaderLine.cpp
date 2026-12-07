@@ -22,13 +22,13 @@
  *                                                                         *
  ***************************************************************************/
 
-#include <cmath>
+# include <cmath>
 
-#include <QGraphicsScene>
-#include <QGraphicsSceneMouseEvent>
-#include <QPainter>
-#include <QPainterPath>
-#include <QVector2D>
+# include <QGraphicsScene>
+# include <QGraphicsSceneMouseEvent>
+# include <QPainter>
+# include <QPainterPath>
+# include <QVector2D>
 
 #include <App/Document.h>
 #include <Base/Console.h>
@@ -57,12 +57,12 @@ using DGU = DrawGuiUtil;
 
 //**************************************************************
 QGILeaderLine::QGILeaderLine()
-    : m_lineColor(Qt::black)
-    , m_lineStyle(Qt::SolidLine)
-    , m_hasHover(false)
-    , m_saveX(0.0)
-    , m_saveY(0.0)
-    , m_blockDraw(false)
+    : m_lineColor(Qt::black),
+      m_lineStyle(Qt::SolidLine),
+      m_hasHover(false),
+      m_saveX(0.0),
+      m_saveY(0.0),
+      m_blockDraw(false)
 
 {
     setHandlesChildEvents(false);
@@ -100,7 +100,10 @@ QGILeaderLine::QGILeaderLine()
 
     setZValue(ZVALUE::DIMENSION);
 
-    QObject::connect(m_editPath, &QGEPath::pointsUpdated, this, &QGILeaderLine::onLineEditFinished);
+    QObject::connect(m_editPath,
+                     &QGEPath::pointsUpdated,
+                     this,
+                     &QGILeaderLine::onLineEditFinished);
 }
 
 QPainterPath QGILeaderLine::shape() const
@@ -158,13 +161,13 @@ QVariant QGILeaderLine::itemChange(GraphicsItemChange change, const QVariant& va
     return QGIView::itemChange(change, value);
 }
 
-// QGILL isn't draggable so skip QGIV::mousePress have event
+//QGILL isn't draggable so skip QGIV::mousePress have event
 void QGILeaderLine::mousePressEvent(QGraphicsSceneMouseEvent* event)
 {
     QGraphicsItem::mousePressEvent(event);
 }
 
-// QGILL isn't draggable so skip QGIV::Release
+//QGILL isn't draggable so skip QGIV::Release
 void QGILeaderLine::mouseReleaseEvent(QGraphicsSceneMouseEvent* event)
 {
     QGraphicsItem::mouseReleaseEvent(event);
@@ -206,8 +209,7 @@ void QGILeaderLine::hoverLeaveEvent(QGraphicsSceneHoverEvent* event)
 
 void QGILeaderLine::setNormalColorAll()
 {
-    //    Base::Console().message("QGILL::setNormalColorAll - normal color: {}\n",
-    //    qPrintable(getNormalColor().name()));
+    //    Base::Console().message("QGILL::setNormalColorAll - normal color: {}\n", qPrintable(getNormalColor().name()));
     QColor qc = prefNormalColor();
     m_line->setNormalColor(qc);
     m_editPath->setNormalColor(qc);
@@ -246,13 +248,13 @@ void QGILeaderLine::closeEdit()
 {
     //    Base::Console().message("QGIL::closeEdit()\n");
     if (m_editPath) {
-        m_editPath->onEndEdit();  // tell QEPath that edit session ended
+        m_editPath->onEndEdit();//tell QEPath that edit session ended
     }
 }
 
-//! scene coordinates of leaderline points are converted to real page coordinates as deltas from
-//! first point. line start point (X,Y of leader feature) is recomputed as displacement from
-//! parent's (0,0). signaled from QEPath
+//! scene coordinates of leaderline points are converted to real page coordinates as deltas from first point.
+//! line start point (X,Y of leader feature) is recomputed as displacement from parent's (0,0).
+//! signaled from QEPath
 void QGILeaderLine::onLineEditFinished(QPointF tipDisplace, std::vector<QPointF> scenePoints)
 {
     // Base::Console().message("QGILL::onLineEditFinished({}, {})\n",
@@ -269,7 +271,7 @@ void QGILeaderLine::onLineEditFinished(QPointF tipDisplace, std::vector<QPointF>
 
     if (!(TechDraw::DrawUtil::fpCompare(tipDisplace.x(), 0.0)
           && TechDraw::DrawUtil::fpCompare(tipDisplace.y(), 0.0))) {
-        // tip was moved. need to change AttachPoint
+        //tip was moved. need to change AttachPoint
         QPointF oldAttach = getAttachFromFeature();
         QPointF newAttach = oldAttach + (tipDisplace / baseScale);
         featLeader->setPosition(Rez::appX(newAttach.x()), Rez::appX(-newAttach.y()), true);
@@ -288,7 +290,7 @@ void QGILeaderLine::onLineEditFinished(QPointF tipDisplace, std::vector<QPointF>
     auto temp = featLeader->makeCanonicalPointsInverted(pageDeltas);
     featLeader->WayPoints.setValues(temp);
 
-    Q_EMIT editComplete();  // tell task editing is complete
+    Q_EMIT editComplete();//tell task editing is complete
 
     m_blockDraw = false;
     m_editPath->hide();
@@ -396,7 +398,7 @@ void QGILeaderLine::draw()
 
     // set the leader's Qt position from feature's X,Y and scale.
     // the feature's x,y is unscaled, unrotated and conventional Y
-    QPointF qPoint = DU::toQPointF(getAttachPoint());
+     QPointF qPoint = DU::toQPointF(getAttachPoint());
     // ???? why does the attach point not need Rez applied?
     setPos(qPoint);
 
@@ -407,10 +409,10 @@ void QGILeaderLine::draw()
     m_line->setStyle(m_lineStyle);
     m_line->setWidth(getLineWidth());
 
-    m_line->setPos(0, 0);  // make m_line coords == leader coords
+    m_line->setPos(0, 0);   //make m_line coords == leader coords
 
     std::vector<QPointF> qPoints = getWayPointsFromFeature();
-    if (qPoints.empty()) {
+    if (qPoints.empty() ) {
         Base::Console().message("QGILL::draw - no points\n");
         return;
     }
@@ -445,21 +447,23 @@ QPainterPath QGILeaderLine::makeLeaderPath(std::vector<QPointF> qPoints)
     QPointF endAdjVec(0.0, 0.0);
     double endAdjLength(0.0);
     if (qPoints.size() > 1) {
-        // make path adjustment to hide leaderline ends behind arrowheads
+        //make path adjustment to hide leaderline ends behind arrowheads
         ArrowType choice = static_cast<ArrowType>(featLeader->StartSymbol.getValue());
         if (choice != ArrowType::NONE) {
-            startAdjLength = QGIArrow::getOverlapAdjust(choice, QGIArrow::getPrefArrowSize());
+            startAdjLength = QGIArrow::getOverlapAdjust(choice,
+                                                        QGIArrow::getPrefArrowSize());
         }
         choice = static_cast<ArrowType>(featLeader->EndSymbol.getValue());
         if (choice != ArrowType::NONE) {
-            endAdjLength = QGIArrow::getOverlapAdjust(choice, QGIArrow::getPrefArrowSize());
+            endAdjLength = QGIArrow::getOverlapAdjust(choice,
+                                                      QGIArrow::getPrefArrowSize());
         }
 
-        // get adjustment directions
+        //get adjustment directions
         startAdjVec = qPoints.at(1) - qPoints.front();
         endAdjVec = (*(qPoints.end() - 2)) - qPoints.back();
 
-        // get adjustment vectors
+        //get adjustment vectors
         QVector2D startTemp(startAdjVec);
         QVector2D endTemp(endAdjVec);
         startTemp.normalize();
@@ -504,12 +508,9 @@ std::vector<QPointF> QGILeaderLine::getWayPointsFromFeature()
     // vPoints are in mm with conventional Y axis
     auto doScale = featLeader->Scalable.getValue();
     auto doRotate = featLeader->RotatesWithParent.getValue();
-    auto vPoints = featLeader->getScaledAndRotatedPoints(doScale, doRotate);
+    auto vPoints =  featLeader->getScaledAndRotatedPoints(doScale, doRotate);
     if (featLeader->AutoHorizontal.getValue()) {
-        vPoints = DrawLeaderLine::horizLastSegment(
-            vPoints,
-            featLeader->getBaseView()->Rotation.getValue()
-        );
+        vPoints = DrawLeaderLine::horizLastSegment(vPoints, featLeader->getBaseView()->Rotation.getValue());
     }
 
     std::vector<QPointF> qPoints;
@@ -519,8 +520,7 @@ std::vector<QPointF> QGILeaderLine::getWayPointsFromFeature()
         if (useOldCoords()) {
             // use points as saved in <= v0.21 (in Qt form, Rez'd and
             qPoints.push_back(DU::toQPointF(entry));
-        }
-        else {
+        } else {
             // use points as saved in >= v0.22
             qPoints.push_back(DU::toQPointF(Rez::guiX(entry)));
         }
@@ -594,13 +594,13 @@ void QGILeaderLine::drawBorder()
 
 
 //! return the position of the tip of the leader's arrow
-Base::Vector3d QGILeaderLine::getAttachPoint()
+Base::Vector3d  QGILeaderLine::getAttachPoint()
 {
     TechDraw::DrawLeaderLine* featLeader = getLeaderFeature();
     if (!featLeader) {
         return Base::Vector3d(0, 0, 0);
     }
-    TechDraw::DrawView* parent = featLeader->getBaseView();
+        TechDraw::DrawView* parent = featLeader->getBaseView();
 
     if (!parent) {
         return Base::Vector3d(0, 0, 0);
@@ -609,7 +609,7 @@ Base::Vector3d QGILeaderLine::getAttachPoint()
     double baseScale = featLeader->getBaseScale();
     double xPos = Rez::guiX(featLeader->X.getValue());
     double yPos = Rez::guiX(featLeader->Y.getValue());
-    Base::Vector3d vAttachPoint {xPos, yPos};
+    Base::Vector3d vAttachPoint{xPos, yPos};
     vAttachPoint = vAttachPoint * baseScale;
     double rotationRad = parent->Rotation.getValue() * std::numbers::pi / DegreesHalfCircle;
     if (rotationRad != 0.0) {
@@ -662,7 +662,8 @@ QRectF QGILeaderLine::boundingRect() const
     return shape().controlPointRect();
 }
 
-void QGILeaderLine::paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget)
+void QGILeaderLine::paint(QPainter* painter, const QStyleOptionGraphicsItem* option,
+                          QWidget* widget)
 {
     QStyleOptionGraphicsItem myOption(*option);
     myOption.state &= ~QStyle::State_Selected;

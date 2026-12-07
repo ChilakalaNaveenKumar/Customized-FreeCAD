@@ -39,7 +39,6 @@ import FreeCADGui as Gui
 
 import TechDrawTools.TDToolsUtil as Utils
 
-
 class CommandPositionSectionView:
     """Orthogonally align a section view with its source view."""
 
@@ -49,17 +48,11 @@ class CommandPositionSectionView:
 
     def GetResources(self):
         """Return a dictionary with data that will be used by the button or menu item."""
-        return {
-            "Pixmap": "TechDraw_ExtensionPositionSectionView.svg",
-            "Accel": "",
-            "MenuText": QT_TRANSLATE_NOOP(
-                "TechDraw_ExtensionPositionSectionView", "Position Section View"
-            ),
-            "ToolTip": QT_TRANSLATE_NOOP(
-                "TechDraw_ExtensionPositionSectionView",
-                "Aligns the selected section view with its source view orthogonally or the selected edge in the section view to the selected vertex in the base view",
-            ),
-        }
+        return {'Pixmap': 'TechDraw_ExtensionPositionSectionView.svg',
+                'Accel': "",
+                'MenuText': QT_TRANSLATE_NOOP("TechDraw_ExtensionPositionSectionView", "Position Section View"),
+                'ToolTip': QT_TRANSLATE_NOOP("TechDraw_ExtensionPositionSectionView",
+                  "Aligns the selected section view with its source view orthogonally or the selected edge in the section view to the selected vertex in the base view")}
 
     def Activated(self):
         """Run the following code when the command is activated (button pressed)."""
@@ -69,12 +62,12 @@ class CommandPositionSectionView:
         if len(selection) == 1:
             if Utils.getSelView():
                 sectionView = Utils.getSelView()
-                if sectionView.TypeId == "TechDraw::DrawViewSection":
+                if sectionView.TypeId == 'TechDraw::DrawViewSection':
                     baseView = sectionView.BaseView
                     if baseView.TypeId == "TechDraw::DrawProjGroupItem":
                         baseView = baseView.InList[0]
-                    basePoint = App.Vector(baseView.X, baseView.Y, 0.0)
-                    sectionPoint = App.Vector(sectionView.X, sectionView.Y, 0.0)
+                    basePoint = App.Vector(baseView.X,baseView.Y,0.0)
+                    sectionPoint = App.Vector(sectionView.X,sectionView.Y,0.0)
                     moveVector = sectionPoint.sub(basePoint)
                     if abs(moveVector.x) > abs(moveVector.y):
                         moveVector.x = 0.0
@@ -84,11 +77,11 @@ class CommandPositionSectionView:
                     return
 
         elif len(selection) == 2:
-            if Utils.getSelEdges() and Utils.getSelVertexes(1, 1):
+            if Utils.getSelEdges() and Utils.getSelVertexes(1,1):
                 sectionEdge = Utils.getSelEdges()
                 sectionDir = sectionEdge[0].Curve.Direction
                 sectionSel = sectionEdge[0].Vertexes
-                baseSel = Utils.getSelVertexes(1, 1)
+                baseSel = Utils.getSelVertexes(1,1)
                 sectionView = Utils.getSelView(0)
                 baseView = Utils.getSelView(1)
                 if baseView.TypeId == "TechDraw::DrawProjGroupItem":
@@ -97,11 +90,11 @@ class CommandPositionSectionView:
                 basePoint = baseSel[0].Point
                 sectionPoint = sectionSel[0].Point
                 Scale = baseView.Scale
-                centerBase = App.Vector(baseView.X, baseView.Y, 0)
-                basePoint = centerBase + basePoint * Scale
-                centerSection = App.Vector(sectionView.X, sectionView.Y, 0)
+                centerBase = App.Vector(baseView.X,baseView.Y,0)
+                basePoint = centerBase+basePoint*Scale
+                centerSection = App.Vector(sectionView.X,sectionView.Y,0)
                 sectionPoint = centerSection + sectionPoint * sectionView.Scale
-                sectionPoint = self.getTrianglePoint(sectionPoint, sectionDir, basePoint)
+                sectionPoint = self.getTrianglePoint(sectionPoint,sectionDir,basePoint)
                 moveVector = sectionPoint.sub(basePoint)
             else:
                 return
@@ -120,8 +113,8 @@ class CommandPositionSectionView:
         else:
             return False
 
-    def getTrianglePoint(self, p1, dir, p2):
-        """
+    def getTrianglePoint(self,p1,dir,p2):
+        '''
         Calculate the third vertex of a right triangle.
 
         Parameters:
@@ -130,7 +123,7 @@ class CommandPositionSectionView:
 
         Returns:
         p3 : the third vertex completing the right triangle
-        """
+        '''
         a = -dir.y
         b = dir.x
         c1 = p1.x * a + p1.y * b
@@ -138,8 +131,8 @@ class CommandPositionSectionView:
         ab = a * a + b * b
         x = (c1 * a - c2 * b) / ab
         y = (c2 * a + c1 * b) / ab
-        return App.Vector(x, y, 0.0)
-
+        return App.Vector(x,y,0.0)
 
 # The command must be "registered" with a unique name by calling its class.
-Gui.addCommand("TechDraw_ExtensionPositionSectionView", CommandPositionSectionView())
+Gui.addCommand('TechDraw_ExtensionPositionSectionView', CommandPositionSectionView())
+

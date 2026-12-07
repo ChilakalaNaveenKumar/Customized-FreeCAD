@@ -87,8 +87,8 @@ QPen LineGenerator::getBestPen(size_t isoNumber, Qt::PenStyle qtStyle, double wi
 //! 1-15 and ANSI lines are 1-4(?)  The line width is the nominal width in mm.
 QPen LineGenerator::getLinePen(size_t lineNumber, double nominalLineWidth)
 {
-    //    Base::Console().message("LG::getLinePen({}, {:.3f})\n",
-    //                             lineNumber, nominalLineWidth);
+//    Base::Console().message("LG::getLinePen({}, {:.3f})\n",
+//                             lineNumber, nominalLineWidth);
     QPen linePen;
     linePen.setWidthF(nominalLineWidth);
 
@@ -98,7 +98,7 @@ QPen LineGenerator::getLinePen(size_t lineNumber, double nominalLineWidth)
     // look terrible at the corners.
     linePen.setCapStyle((Qt::PenCapStyle)Preferences::LineCapStyle());
 
-    double proportionalAdjust {1.0};
+    double proportionalAdjust{1.0};
     if (!isCurrentProportional()) {
         // ANSI.Y14.2M.1992 lines are specified in actual element lengths, but Qt will draw
         // them as proportional to the line width.
@@ -108,7 +108,8 @@ QPen LineGenerator::getLinePen(size_t lineNumber, double nominalLineWidth)
     // valid line numbers are [1, number of line definitions]
     // line 1 is always (?) continuous
     // 0 substitutes for LineFormat::InvalidLine here
-    if (lineNumber < 2 || lineNumber > m_lineDefs.size()) {
+    if (lineNumber < 2 ||
+        lineNumber > m_lineDefs.size()) {
         // plain boring solid line (or possibly an invalid line number)
         linePen.setStyle(Qt::SolidLine);
         return linePen;
@@ -119,7 +120,7 @@ QPen LineGenerator::getLinePen(size_t lineNumber, double nominalLineWidth)
 
     // there are some lines with numbers >1 that are also continuous, and
     // a dash pattern is not applicable.
-    std::string naToken {"n/a"};
+    std::string naToken{"n/a"};
     if (elements.empty() || elements.front() == naToken) {
         // plain boring solid line (or possibly an invalid line number)
         linePen.setStyle(Qt::SolidLine);
@@ -127,7 +128,7 @@ QPen LineGenerator::getLinePen(size_t lineNumber, double nominalLineWidth)
     }
 
     // there is at least one line style (ASME #11 Other) that is "invisible"
-    std::string noLineToken {"noline"};
+    std::string noLineToken{"noline"};
     if (elements.front() == noLineToken) {
         linePen.setStyle(Qt::NoPen);
         return linePen;
@@ -138,16 +139,17 @@ QPen LineGenerator::getLinePen(size_t lineNumber, double nominalLineWidth)
     std::vector<double> dashPattern;
     bool firstElement(true);
     for (auto& entry : elements) {
-        if (firstElement && (entry == "Gap" || entry == "Space")) {
+        if (firstElement &&
+            (entry == "Gap" || entry == "Space") ) {
             // some dash patterns MAY begin with a gap/space, but Qt dash patterns are always
             // "mark, space, mark, space", so we handle this by offsetting the pattern
             // and skipping the first element.
-            linePen.setDashOffset(static_cast<double>(m_elementDefs[entry]) / proportionalAdjust);
+            linePen.setDashOffset(static_cast< double >(m_elementDefs[entry]) / proportionalAdjust);
             firstElement = false;
             continue;
         }
         firstElement = false;
-        dashPattern.push_back(static_cast<double>(m_elementDefs[entry]) / proportionalAdjust);
+        dashPattern.push_back(static_cast< double >(m_elementDefs[entry]) / proportionalAdjust);
     }
 
     QVector<double> qDashPattern(dashPattern.begin(), dashPattern.end());
@@ -213,13 +215,13 @@ std::map<std::string, int> LineGenerator::loadElements()
     std::string record;
     Base::FileInfo fi(parmFile);
     Base::ifstream inFile(fi, std::ifstream::in);
-    if (!inFile.is_open()) {
-        Base::Console().message("Cannot open line element def file: {}\n", parmFile);
+    if(!inFile.is_open()) {
+        Base::Console().message( "Cannot open line element def file: {}\n", parmFile);
         return result;
     }
     std::string line;
-    while (std::getline(inFile, line)) {
-        if (line.empty() || line.at(0) == '#') {
+    while ( std::getline(inFile, line) ){
+        if ( line.empty() || line.at(0) == '#' ) {
             // this is a comment or a blank line, ignore it
             continue;
         }
@@ -241,20 +243,21 @@ std::map<std::string, int> LineGenerator::loadElements()
 
 
 //! load the line definition file into memory
-std::vector<std::vector<std::string>> LineGenerator::getLineDefinitions()
+std::vector< std::vector<std::string> > LineGenerator::getLineDefinitions()
 {
-    std::vector<std::vector<std::string>> lineDefs;
+    std::vector< std::vector<std::string> > lineDefs;
     std::string record;
     Base::FileInfo fi(Preferences::currentLineDefFile());
     Base::ifstream inFile(fi, std::ifstream::in);
-    if (!inFile.is_open()) {
-        Base::Console().message("Cannot open line def file: {}\n", fi.filePath());
+    if(!inFile.is_open()) {
+        Base::Console().message( "Cannot open line def file: {}\n", fi.filePath());
         return lineDefs;
     }
 
     std::string line;
-    while (std::getline(inFile, line)) {
-        if (line.empty() || line.at(0) == '#') {
+    while ( std::getline(inFile, line) ) {
+        if (line.empty() ||
+            line.at(0) == '#') {
             // this is a comment or a blank line, ignore it
             continue;
         }
@@ -270,7 +273,7 @@ std::vector<std::vector<std::string>> LineGenerator::getLineDefinitions()
             continue;
         }
         std::vector<std::string> lineDefRow;
-        lineDefRow.insert(lineDefRow.end(), validTokens.begin() + 2, validTokens.end());
+        lineDefRow.insert(lineDefRow.end(), validTokens.begin()+2, validTokens.end());
         lineDefs.push_back(lineDefRow);
     }
 
@@ -282,7 +285,7 @@ std::vector<std::vector<std::string>> LineGenerator::getLineDefinitions()
 std::vector<std::string> LineGenerator::getAvailableLineStandards()
 {
     std::vector<std::string> result;
-    std::string lineDefToken {"LineDef"};
+    std::string lineDefToken{"LineDef"};
     Base::FileInfo fi(Preferences::lineDefinitionLocation());
     auto fiAll = fi.getDirectoryContent();
     for (auto& entry : fiAll) {
@@ -295,7 +298,7 @@ std::vector<std::string> LineGenerator::getAvailableLineStandards()
             result.emplace_back(fileName.substr(0, position - 1));
         }
     }
-    std::sort(result.begin(), result.end());
+    std::sort(result.begin(),result.end());
     return result;
 }
 
@@ -314,14 +317,15 @@ std::vector<std::string> LineGenerator::getLineDescriptions()
     std::string record;
     Base::FileInfo fi(Preferences::currentLineDefFile());
     Base::ifstream inFile(fi, std::ifstream::in);
-    if (!inFile.is_open()) {
-        Base::Console().message("Cannot open line def file: {}\n", fi.filePath());
+    if(!inFile.is_open()) {
+        Base::Console().message( "Cannot open line def file: {}\n", fi.filePath());
         return lineDescs;
     }
 
     std::string line;
-    while (std::getline(inFile, line)) {
-        if (line.empty() || line.at(0) == '#') {
+    while ( std::getline(inFile, line) ) {
+        if (line.empty() ||
+            line.at(0) == '#') {
             // this is a comment or a blank line, ignore it
             continue;
         }
@@ -345,11 +349,12 @@ std::vector<std::string> LineGenerator::getLineDescriptions()
 
 //! returns a string identifying the standards body which issued the active line
 //! standard
-std::string LineGenerator::getLineStandardsBody()
+std::string  LineGenerator::getLineStandardsBody()
 {
     int activeStandard = Preferences::lineStandard();
     std::vector<std::string> choices = getAvailableLineStandards();
-    if (activeStandard < 0 || (size_t)activeStandard >= choices.size()) {
+    if (activeStandard < 0 ||
+        (size_t) activeStandard >= choices.size()) {
         // there is a condition where the LineStandard parameter exists, but is -1 (the
         // qt value for no current index in a combobox).  This is likely caused by an old
         // development version writing an unvalidated value.  In this case, the existing but
@@ -358,7 +363,7 @@ std::string LineGenerator::getLineStandardsBody()
         // Preferences::lineStandard() will print a message about this every time it is called
         // (lots of messages!).
         activeStandard = 0;
-    }
+        }
     return getBodyFromString(choices.at(activeStandard));
 }
 

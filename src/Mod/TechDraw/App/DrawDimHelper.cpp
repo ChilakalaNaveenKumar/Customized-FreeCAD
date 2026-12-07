@@ -23,18 +23,18 @@
  ***************************************************************************/
 
 
-#include <cstdlib>
-#include <limits>
-#include <sstream>
+# include <cstdlib>
+# include <limits>
+# include <sstream>
 
-#include <Bnd_Box.hxx>
-#include <BRepBndLib.hxx>
-#include <BRep_Builder.hxx>
-#include <BRepBuilderAPI_MakeEdge.hxx>
-#include <BRepExtrema_DistShapeShape.hxx>
-#include <Geom_Line.hxx>
-#include <gp_Pln.hxx>
-#include <TopoDS_Edge.hxx>
+# include <Bnd_Box.hxx>
+# include <BRepBndLib.hxx>
+# include <BRep_Builder.hxx>
+# include <BRepBuilderAPI_MakeEdge.hxx>
+# include <BRepExtrema_DistShapeShape.hxx>
+# include <Geom_Line.hxx>
+# include <gp_Pln.hxx>
+# include <TopoDS_Edge.hxx>
 
 #include <App/Document.h>
 #include <App/DocumentObject.h>
@@ -59,11 +59,8 @@
 
 using namespace TechDraw;
 
-DrawViewDimension* DrawDimHelper::makeExtentDim(
-    DrawViewPart* dvp,
-    const std::string& dimType,
-    ReferenceVector references2d
-)
+DrawViewDimension* DrawDimHelper::makeExtentDim(DrawViewPart* dvp,
+    const std::string& dimType, ReferenceVector references2d)
 {
     std::vector<std::string> edgeNames;
     for (auto& ref : references2d) {
@@ -80,11 +77,8 @@ DrawViewDimension* DrawDimHelper::makeExtentDim(
     return makeExtentDim(dvp, edgeNames, direction);
 }
 
-DrawViewDimension* DrawDimHelper::makeExtentDim(
-    DrawViewPart* dvp,
-    std::vector<std::string> edgeNames,
-    int direction
-)
+DrawViewDimension* DrawDimHelper::makeExtentDim(DrawViewPart* dvp, std::vector<std::string> edgeNames,
+                                  int direction)
 {
     //    Base::Console().message("DDH::makeExtentDim() - dvp: {} edgeNames: {}\n",
     //                            dvp->Label.getValue(), edgeNames.size());
@@ -158,11 +152,7 @@ DrawViewDimension* DrawDimHelper::makeExtentDim(
     return dimExt;
 }
 
-void DrawDimHelper::makeExtentDim3d(
-    DrawViewPart* dvp,
-    const std::string& dimType,
-    ReferenceVector references3d
-)
+void DrawDimHelper::makeExtentDim3d(DrawViewPart* dvp, const std::string& dimType, ReferenceVector references3d)
 {
     int direction = dimType == "DistanceX" ? 0 : dimType == "DistanceY" ? 1 : 2;
     return makeExtentDim3d(dvp, references3d, direction);
@@ -239,23 +229,20 @@ void DrawDimHelper::makeExtentDim3d(DrawViewPart* dvp, ReferenceVector reference
 
     dimExt->recomputeFeature();
 }
-std::pair<Base::Vector3d, Base::Vector3d> DrawDimHelper::minMax(
-    DrawViewPart* dvp,
-    std::vector<std::string> edgeNames,
-    int direction
-)
+std::pair<Base::Vector3d, Base::Vector3d>
+DrawDimHelper::minMax(DrawViewPart* dvp, std::vector<std::string> edgeNames, int direction)
 {
     //    Base::Console().message("DDH::minMax() - edgeName: {}\n", edgeNames.size());
     std::pair<Base::Vector3d, Base::Vector3d> result;
     Base::Vector3d refMin;
     Base::Vector3d refMax;
 
-    gp_Ax3 projAx3;  // OXYZ
+    gp_Ax3 projAx3;// OXYZ
     gp_Pln projPlane(projAx3);
 
     BaseGeomPtrVector edgeGeomList;
     if (!edgeNames.empty() && !edgeNames.front().empty()) {
-        // we have edge names and the first one isn't null
+        //we have edge names and the first one isn't null
         for (auto& n : edgeNames) {
             std::string geomType = DrawUtil::getGeomTypeFromName(n);
             if (geomType == "Edge") {
@@ -281,7 +268,7 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawDimHelper::minMax(
     }
 
     Bnd_Box edgeBbx;
-    edgeBbx.SetGap(1.0);  // make the box a bit bigger
+    edgeBbx.SetGap(1.0);//make the box a bit bigger
 
     std::vector<TopoDS_Edge> inEdges;
     for (auto& bg : edgeGeomList) {
@@ -333,23 +320,25 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawDimHelper::minMax(
     return result;
 }
 
-// given list of curves, find the closest point from any curve to a boundary
-// computation intensive for a cosmetic result.
+//given list of curves, find the closest point from any curve to a boundary
+//computation intensive for a cosmetic result.
 gp_Pnt DrawDimHelper::findClosestPoint(std::vector<TopoDS_Edge> inEdges, TopoDS_Edge& boundary)
 {
     //    Base::Console().message("DDH::findClosestPoint() - edges: {}\n", inEdges.size());
     //
-    // find an extent point that is actually on one of the curves
+    //find an extent point that is actually on one of the curves
     double minDistance(std::numeric_limits<float>::max());
     gp_Pnt nearPoint;
     for (auto& edge : inEdges) {
         BRepExtrema_DistShapeShape extss(edge, boundary);
         if (!extss.IsDone()) {
-            Base::Console().warning("DDH::findClosestPoint - BRepExtrema_DistShapeShape failed - 1\n");
+            Base::Console().warning(
+                "DDH::findClosestPoint - BRepExtrema_DistShapeShape failed - 1\n");
             continue;
         }
         if (extss.NbSolution() == 0) {
-            Base::Console().warning("DDH::findClosestPoint - BRepExtrema_DistShapeShape failed - 2\n");
+            Base::Console().warning(
+                "DDH::findClosestPoint - BRepExtrema_DistShapeShape failed - 2\n");
             continue;
         }
         if (extss.Value() < minDistance) {
@@ -360,18 +349,15 @@ gp_Pnt DrawDimHelper::findClosestPoint(std::vector<TopoDS_Edge> inEdges, TopoDS_
     return nearPoint;
 }
 
-std::pair<Base::Vector3d, Base::Vector3d> DrawDimHelper::minMax3d(
-    DrawViewPart* dvp,
-    ReferenceVector references,
-    int direction
-)
+std::pair<Base::Vector3d, Base::Vector3d>
+DrawDimHelper::minMax3d(DrawViewPart* dvp, ReferenceVector references, int direction)
 {
     //    Base::Console().message("DDH::minMax3d() - references: {}\n", references.size());
     std::pair<Base::Vector3d, Base::Vector3d> result;
     Base::Vector3d refMin;
     Base::Vector3d refMax;
 
-    gp_Ax3 projAx3;  // OXYZ
+    gp_Ax3 projAx3;//OXYZ
     gp_Pln projPlane(projAx3);
 
     BRep_Builder builder;
@@ -390,15 +376,14 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawDimHelper::minMax3d(
         TopoDS_Shape shape = dvp->scaleAndRotate(ShapeUtils::centerShape(comp, centroid));
         comp = TopoDS::Compound(shape);
     }
-    catch (const Standard_TypeMismatch& e) {
-        Base::Console().error(
-            "DDH::minMax3d - Could not make compound from centered/scaled/rotated shape\n"
-        );
+    catch (const Standard_TypeMismatch &e) {
+        Base::Console().error("DDH::minMax3d - Could not make compound from centered/scaled/rotated shape\n");
         return result;
     }
 
-    // project the selected 3d shapes in the dvp's coord system
-    TechDraw::GeometryObjectPtr go(std::make_shared<TechDraw::GeometryObject>(std::string(), nullptr));
+    //project the selected 3d shapes in the dvp's coord system
+    TechDraw::GeometryObjectPtr go(
+        std::make_shared<TechDraw::GeometryObject>(std::string(), nullptr));
     go->setIsoCount(0);
     go->isPerspective(false);
     go->usePolygonHLR(false);
@@ -410,7 +395,7 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawDimHelper::minMax3d(
     }
 
     Bnd_Box shapeBbx;
-    shapeBbx.SetGap(1.0);  // make the box a bit bigger
+    shapeBbx.SetGap(1.0);//make the box a bit bigger
 
     std::vector<TopoDS_Edge> inEdges;
     for (auto& bg : edges) {
@@ -418,7 +403,7 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawDimHelper::minMax3d(
         BRepBndLib::Add(bg->getOCCEdge(), shapeBbx);
     }
 
-    // from here on this is the same as 2d method
+    //from here on this is the same as 2d method
     double minX, minY, minZ, maxX, maxY, maxZ;
     shapeBbx.Get(minX, minY, minZ, maxX, maxY, maxZ);
     double xMid = (maxX + minX) / 2.0;
@@ -463,13 +448,11 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawDimHelper::minMax3d(
     return result;
 }
 
-DrawViewDimension* DrawDimHelper::makeDistDim(
-    DrawViewPart* dvp,
-    std::string dimType,
-    Base::Vector3d inMin,  // is this scaled or unscaled??
-    Base::Vector3d inMax,  // expects scaled from makeExtentDim
-    bool extent
-)
+DrawViewDimension*
+DrawDimHelper::makeDistDim(DrawViewPart* dvp, std::string dimType,
+                           Base::Vector3d inMin,//is this scaled or unscaled??
+                           Base::Vector3d inMax,//expects scaled from makeExtentDim
+                           bool extent)
 {
     //    Base::Console().message("DDH::makeDistDim() - inMin: {} inMax: {}\n",
     //                            DrawUtil::formatVector(inMin),
@@ -492,12 +475,12 @@ DrawViewDimension* DrawDimHelper::makeDistDim(
 
     // invert the point so the math works correctly
     Base::Vector3d cleanMin = DrawUtil::invertY(inMin);
-    cleanMin = CosmeticVertex::makeCanonicalPoint(dvp, cleanMin);
+   cleanMin = CosmeticVertex::makeCanonicalPoint(dvp, cleanMin);
     std::string tag1 = dvp->addCosmeticVertex(cleanMin);
     int iGV1 = dvp->add1CVToGV(tag1);
 
     Base::Vector3d cleanMax = DrawUtil::invertY(inMax);
-    cleanMax = CosmeticVertex::makeCanonicalPoint(dvp, cleanMax);
+   cleanMax = CosmeticVertex::makeCanonicalPoint(dvp, cleanMax);
     std::string tag2 = dvp->addCosmeticVertex(cleanMax);
     int iGV2 = dvp->add1CVToGV(tag2);
 

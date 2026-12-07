@@ -35,7 +35,7 @@
 #include <Mod/TechDraw/App/DrawLeaderLine.h>
 #include <Mod/TechDraw/App/DrawViewBalloon.h>
 #include <Mod/TechDraw/App/DrawViewDimension.h>
-#include <Mod/TechDraw/App/LineGroup.h>
+    #include <Mod/TechDraw/App/LineGroup.h>
 
 #include "PreferencesGui.h"
 #include "ZVALUE.h"
@@ -49,8 +49,13 @@ using namespace TechDraw;
 
 PROPERTY_SOURCE(TechDrawGui::ViewProviderRichAnno, TechDrawGui::ViewProviderDrawingView)
 
-const char* ViewProviderRichAnno::LineStyleEnums[]
-    = {"NoLine", "Continuous", "Dash", "Dot", "DashDot", "DashDotDot", nullptr};
+const char* ViewProviderRichAnno::LineStyleEnums[] = { "NoLine",
+                                                  "Continuous",
+                                                  "Dash",
+                                                  "Dot",
+                                                  "DashDot",
+                                                  "DashDotDot",
+                                                  nullptr };
 
 //**************************************************************************
 // Construction/Destruction
@@ -59,15 +64,9 @@ ViewProviderRichAnno::ViewProviderRichAnno()
 {
     sPixmap = "actions/TechDraw_Annotation";
 
-    static const char* group = "Frame Format";
+    static const char *group = "Frame Format";
 
-    ADD_PROPERTY_TYPE(
-        LineWidth,
-        (getDefLineWeight()),
-        group,
-        (App::PropertyType)(App::Prop_None),
-        "Frame line width"
-    );
+    ADD_PROPERTY_TYPE(LineWidth, (getDefLineWeight()), group, (App::PropertyType)(App::Prop_None), "Frame line width");
     LineStyle.setEnums(LineStyleEnums);
     ADD_PROPERTY_TYPE(LineStyle, (1), group, (App::PropertyType)(App::Prop_None), "Frame line style");
     ADD_PROPERTY_TYPE(LineColor, (getDefLineColor()), group, App::Prop_None, "The color of the frame");
@@ -93,7 +92,7 @@ bool ViewProviderRichAnno::setEdit(int ModNum)
 
 bool ViewProviderRichAnno::doubleClicked()
 {
-    //    Base::Console().message("VPRA::doubleClicked()\n");
+//    Base::Console().message("VPRA::doubleClicked()\n");
     setEdit(ViewProvider::Default);
     return true;
 }
@@ -101,11 +100,11 @@ bool ViewProviderRichAnno::doubleClicked()
 void ViewProviderRichAnno::setupContextMenu(QMenu* menu, QObject* receiver, const char* member)
 {
     Gui::ActionFunction* func = new Gui::ActionFunction(menu);
-    QAction* act = menu->addAction(
-        QObject::tr("Edit %1").arg(QString::fromUtf8(getObject()->Label.getValue()))
-    );
+    QAction* act = menu->addAction(QObject::tr("Edit %1").arg(QString::fromUtf8(getObject()->Label.getValue())));
     act->setData(QVariant((int)ViewProvider::Default));
-    func->trigger(act, [this]() { this->startDefaultEditMode(); });
+    func->trigger(act, [this](){
+        this->startDefaultEditMode();
+    });
 
     ViewProviderDrawingView::setupContextMenu(menu, receiver, member);
 }
@@ -131,7 +130,9 @@ void ViewProviderRichAnno::updateData(const App::Property* prop)
 
 void ViewProviderRichAnno::onChanged(const App::Property* prop)
 {
-    if ((prop == &LineColor) || (prop == &LineWidth) || (prop == &LineStyle)) {
+    if ((prop == &LineColor) ||
+        (prop == &LineWidth) ||
+        (prop == &LineStyle)) {
         auto* qgiv = getQView();
         if (qgiv) {
             qgiv->updateView(true);
@@ -171,11 +172,7 @@ double ViewProviderRichAnno::getDefLineWeight()
     return TechDraw::LineGroup::getDefaultWidth("Graphic");
 }
 
-void ViewProviderRichAnno::handleChangedPropertyType(
-    Base::XMLReader& reader,
-    const char* TypeName,
-    App::Property* prop
-)
+void ViewProviderRichAnno::handleChangedPropertyType(Base::XMLReader &reader, const char *TypeName, App::Property *prop)
 // transforms properties that had been changed
 {
     // property LineWidth had App::PropertyFloat and was changed to App::PropertyLength
@@ -207,7 +204,7 @@ void ViewProviderRichAnno::handleChangedPropertyType(
     }
 }
 
-bool ViewProviderRichAnno::canDelete(App::DocumentObject* obj) const
+bool ViewProviderRichAnno::canDelete(App::DocumentObject *obj) const
 {
     // deletions of RichAnno objects don't destroy anything
     // thus we can pass this action
@@ -220,21 +217,21 @@ bool ViewProviderRichAnno::canDelete(App::DocumentObject* obj) const
 
 std::vector<App::DocumentObject*> ViewProviderRichAnno::claimChildren() const
 {
-    // What can reasonably have a RichAnno as a parent? A leader? a bit unconventional, but not
-    // forbidden. Another RichAnno? Maybe? Balloons? Dimensions? This is a bit of a corner case.
-    // Typically, a RichAnno would belong to something rather than owning something.
+    // What can reasonably have a RichAnno as a parent? A leader? a bit unconventional, but not forbidden.
+    // Another RichAnno? Maybe? Balloons? Dimensions? This is a bit of a corner case. Typically, a
+    // RichAnno would belong to something rather than owning something.
 
     std::vector<App::DocumentObject*> temp;
     const std::vector<App::DocumentObject*>& candidates = getViewObject()->getInList();
     for (auto& obj : candidates) {
-        if (obj->isDerivedFrom<TechDraw::DrawViewBalloon>()
-            || obj->isDerivedFrom<TechDraw::DrawLeaderLine>()
-            || obj->isDerivedFrom<TechDraw::DrawRichAnno>()
-            || obj->isDerivedFrom<TechDraw::DrawViewDimension>()) {
+        if (obj->isDerivedFrom<TechDraw::DrawViewBalloon>() ||
+            obj->isDerivedFrom<TechDraw::DrawLeaderLine>()  ||
+            obj->isDerivedFrom<TechDraw::DrawRichAnno>() ||
+            obj->isDerivedFrom<TechDraw::DrawViewDimension>() ) {
             temp.push_back(obj);
-        }
-    }
-    return temp;
+       }
+   }
+   return temp;
 }
 
 bool ViewProviderRichAnno::onDelete(const std::vector<std::string>& subs)

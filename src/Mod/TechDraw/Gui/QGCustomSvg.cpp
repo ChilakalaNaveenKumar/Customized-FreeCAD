@@ -22,9 +22,9 @@
  *                                                                         *
  ***************************************************************************/
 
-#include <QPainter>
-#include <QRectF>
-#include <QStyleOptionGraphicsItem>
+# include <QPainter>
+# include <QRectF>
+# include <QStyleOptionGraphicsItem>
 
 
 #include "QGCustomSvg.h"
@@ -64,12 +64,12 @@ void QGCustomSvg::centerAt(double cX, double cY)
     setPos(newX, newY);
 }
 
-bool QGCustomSvg::load(QByteArray* svgBytes)
+bool QGCustomSvg::load(QByteArray *svgBytes)
 {
     bool success = m_svgRender->load(*svgBytes);
     prepareGeometryChange();
     setSharedRenderer(m_svgRender);
-    return (success);
+    return(success);
 }
 
 bool QGCustomSvg::load(QString filename)
@@ -77,16 +77,15 @@ bool QGCustomSvg::load(QString filename)
     bool success = m_svgRender->load(filename);
     prepareGeometryChange();
     setSharedRenderer(m_svgRender);
-    return (success);
+    return(success);
 }
 
-void QGCustomSvg::paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget)
-{
+void QGCustomSvg::paint ( QPainter * painter, const QStyleOptionGraphicsItem * option, QWidget * widget) {
     QStyleOptionGraphicsItem myOption(*option);
     myOption.state &= ~QStyle::State_Selected;
 
-    //    painter->setPen(Qt::yellow);
-    //    painter->drawRect(boundingRect());          //good for debugging
+//    painter->setPen(Qt::yellow);
+//    painter->drawRect(boundingRect());          //good for debugging
 
-    QGraphicsSvgItem::paint(painter, &myOption, widget);
+    QGraphicsSvgItem::paint (painter, &myOption, widget);
 }

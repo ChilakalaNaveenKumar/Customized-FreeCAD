@@ -30,24 +30,21 @@
 
 #include <Mod/TechDraw/TechDrawGlobal.h>
 
-// #include <DrawViewDimension.h> Cyclic dependency issue!
+//#include <DrawViewDimension.h> Cyclic dependency issue!
 
 class QString;
 
-namespace TechDraw
-{
+namespace TechDraw {
 class DrawViewDimension;
 
-// TODO: Why is this a class if it has no state???
-class TechDrawExport DimensionFormatter
-{
+//TODO: Why is this a class if it has no state???
+class TechDrawExport DimensionFormatter {
 public:
-    enum class Format : int
-    {
-        UNALTERED,  // return the unaltered user string from the Units subsystem
-        FORMATTED,  // return value formatted according to the format spec and
-                    // preferences for useAltDecimals and showUnits
-        UNIT        // return only the unit of measure
+    enum class Format : int {
+        UNALTERED, // return the unaltered user string from the Units subsystem
+        FORMATTED, // return value formatted according to the format spec and
+                   // preferences for useAltDecimals and showUnits
+        UNIT       // return only the unit of measure
     };
 
     DimensionFormatter() = default;
@@ -56,7 +53,7 @@ public:
     {}
     ~DimensionFormatter() = default;
 
-    // void setDimension(DrawViewDimension* dim) { m_dimension = dim; }
+    //void setDimension(DrawViewDimension* dim) { m_dimension = dim; }
     bool isMultiValueSchema() const;
     //! unitValue, when given, picks the display unit (instead of value), so that a tolerance
     //! is shown in the unit of the dimension it belongs to.

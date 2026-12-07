@@ -23,16 +23,16 @@
  *                                                                         *
  ***************************************************************************/
 
-#include <cmath>
-#include <string>
+# include <cmath>
+# include <string>
 
-#include <QGuiApplication>
-#include <QGraphicsScene>
-#include <QGraphicsSceneMouseEvent>
-#include <QPaintDevice>
-#include <QPainter>
-#include <QPainterPath>
-#include <QSvgGenerator>
+# include <QGuiApplication>
+# include <QGraphicsScene>
+# include <QGraphicsSceneMouseEvent>
+# include <QPaintDevice>
+# include <QPainter>
+# include <QPainterPath>
+# include <QSvgGenerator>
 
 #include <App/Application.h>
 #include <App/Document.h>
@@ -61,7 +61,7 @@
 #include "QGSPage.h"
 
 
-// TODO: hide the Qt coord system (+y down).
+//TODO: hide the Qt coord system (+y down).
 
 using namespace TechDraw;
 using namespace TechDrawGui;
@@ -69,43 +69,30 @@ using DU = DrawUtil;
 using DGU = DrawGuiUtil;
 
 // Bubble outline needs a filled hit region so its interior is hoverable
-namespace
-{
-class QGIBalloonBubble: public QGIDimLines
-{
+namespace {
+class QGIBalloonBubble : public QGIDimLines {
 public:
-    explicit QGIBalloonBubble(QGIViewBalloon* b)
-        : m_balloon(b)
-    {
+    explicit QGIBalloonBubble(QGIViewBalloon* b) : m_balloon(b) {
         setAcceptHoverEvents(true);
     }
-    QPainterPath shape() const override
-    {
+    QPainterPath shape() const override {
         QPainterPath p = path();
         p.setFillRule(Qt::WindingFill);
         return p;
     }
-
 protected:
-    void hoverEnterEvent(QGraphicsSceneHoverEvent* e) override
-    {
-        if (m_balloon) {
-            m_balloon->hover(true);
-        }
+    void hoverEnterEvent(QGraphicsSceneHoverEvent* e) override {
+        if (m_balloon) m_balloon->hover(true);
         e->accept();
     }
-    void hoverLeaveEvent(QGraphicsSceneHoverEvent* e) override
-    {
-        if (m_balloon) {
-            m_balloon->hover(false);
-        }
+    void hoverLeaveEvent(QGraphicsSceneHoverEvent* e) override {
+        if (m_balloon) m_balloon->hover(false);
         e->accept();
     }
-
 private:
     QGIViewBalloon* m_balloon;
 };
-}  // namespace
+}
 
 QGIBalloonLabel::QGIBalloonLabel()
 {
@@ -160,8 +147,8 @@ void QGIBalloonLabel::mousePressEvent(QGraphicsSceneMouseEvent* event)
     }
 
     if (QGSPage::cleanModifierList(event->modifiers()) == Preferences::balloonDragModifiers()) {
-        if (!PreferencesGui::multiSelection()
-            || Preferences::multiselectModifiers() != Preferences::balloonDragModifiers()) {
+        if (!PreferencesGui::multiSelection() ||
+            Preferences::multiselectModifiers() != Preferences::balloonDragModifiers()) {
             // multiselect does not apply or does not conflict, so treat this is an origin drag
             m_originDrag = true;
         }
@@ -191,8 +178,7 @@ void QGIBalloonLabel::mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event)
     }
 
     auto ViewProvider = freecad_cast<ViewProviderBalloon*>(
-        qgivBalloon->getViewProvider(qgivBalloon->getViewObject())
-    );
+        qgivBalloon->getViewProvider(qgivBalloon->getViewObject()));
     if (!ViewProvider) {
         qWarning() << "QGIBalloonLabel::mouseDoubleClickEvent: No valid view provider";
         return;
@@ -216,35 +202,37 @@ void QGIBalloonLabel::hoverLeaveEvent(QGraphicsSceneHoverEvent* event)
     QGraphicsItem::hoverLeaveEvent(event);
 }
 
-QRectF QGIBalloonLabel::boundingRect() const
-{
-    if (verticalSep) {
+QRectF QGIBalloonLabel::boundingRect() const 
+{ 
+    if(verticalSep){
         return m_customBoundingRect;
     }
-    return childrenBoundingRect();
+    return childrenBoundingRect(); 
 }
 
-void QGIBalloonLabel::paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget)
+void QGIBalloonLabel::paint(QPainter* painter, const QStyleOptionGraphicsItem* option,
+                            QWidget* widget)
 {
     Q_UNUSED(widget);
     Q_UNUSED(painter);
     QStyleOptionGraphicsItem myOption(*option);
     myOption.state &= ~QStyle::State_Selected;
 
-    // QGraphicsObject/QGraphicsItem::paint gives link error.
+    //QGraphicsObject/QGraphicsItem::paint gives link error.
 }
 
 void QGIBalloonLabel::setPosFromCenter(const double& xCenter, const double& yCenter)
 {
-    // Get the font metrics to find the invisible descent space
+    //Get the font metrics to find the invisible descent space
     QFontMetrics fm(m_labelText->font());
 
     constexpr double Half = 2.0;
-
-    // Calculate the visual offset (push down by half the descent)
+    
+    //Calculate the visual offset (push down by half the descent)
     double visualYOffset = fm.descent() / Half;
 
-    setPos(xCenter - boundingRect().center().x(), yCenter - boundingRect().center().y() + visualYOffset);
+    setPos(xCenter - boundingRect().center().x(),
+           yCenter - boundingRect().center().y() + visualYOffset);
 }
 
 Base::Vector3d QGIBalloonLabel::getLabelCenter() const
@@ -252,12 +240,12 @@ Base::Vector3d QGIBalloonLabel::getLabelCenter() const
     return Base::Vector3d(getCenterX(), getCenterY(), 0.0);
 }
 
-void QGIBalloonLabel::setFont(const QFont& font)
-{
+void QGIBalloonLabel::setFont(const QFont& font) 
+{ 
     m_labelText->setFont(font);
-    for (auto* cell : m_cellTexts) {
+    for(auto* cell : m_cellTexts){     
         cell->setFont(font);
-    }
+    } 
 }
 
 void QGIBalloonLabel::setDimString(QString text)
@@ -273,26 +261,26 @@ void QGIBalloonLabel::setDimString(QString text, qreal maxWidth)
     m_labelText->setTextWidth(maxWidth);
 }
 
-void QGIBalloonLabel::setPrettySel()
-{
-    m_labelText->setPrettySel();
-    for (auto* cell : m_cellTexts) {
+void QGIBalloonLabel::setPrettySel() 
+{ 
+    m_labelText->setPrettySel(); 
+    for(auto* cell : m_cellTexts){
         cell->setPrettySel();
     }
 }
 
-void QGIBalloonLabel::setPrettyPre()
-{
-    m_labelText->setPrettyPre();
-    for (auto* cell : m_cellTexts) {
+void QGIBalloonLabel::setPrettyPre() 
+{ 
+    m_labelText->setPrettyPre(); 
+    for(auto* cell : m_cellTexts){
         cell->setPrettyPre();
     }
 }
 
-void QGIBalloonLabel::setPrettyNormal()
-{
-    m_labelText->setPrettyNormal();
-    for (auto* cell : m_cellTexts) {
+void QGIBalloonLabel::setPrettyNormal() 
+{ 
+    m_labelText->setPrettyNormal(); 
+    for(auto* cell : m_cellTexts){
         cell->setPrettyNormal();
     }
 }
@@ -301,7 +289,7 @@ void QGIBalloonLabel::setColor(QColor color)
 {
     m_colNormal = color;
     m_labelText->setColor(m_colNormal);
-    for (auto* cell : m_cellTexts) {
+    for(auto* cell : m_cellTexts){
         cell->setColor(m_colNormal);
     }
 }
@@ -310,7 +298,7 @@ void QGIBalloonLabel::buildCells(const QString& text, bool split, double shapeSc
 {
     prepareGeometryChange();
 
-    for (auto* cell : m_cellTexts) {
+    for(auto* cell : m_cellTexts){
         delete cell;
     }
 
@@ -318,7 +306,7 @@ void QGIBalloonLabel::buildCells(const QString& text, bool split, double shapeSc
     seps.clear();
     verticalSep = split;
 
-    if (!split) {
+    if(!split){
         m_labelText->setPlainText(text);
         m_labelText->show();
         return;
@@ -327,15 +315,15 @@ void QGIBalloonLabel::buildCells(const QString& text, bool split, double shapeSc
     m_labelText->hide();
     QStringList parts = text.split(QStringLiteral("|"));
 
-    double currentX = 0;  // this is a tracker for the separators position
+    double currentX = 0; //this is a tracker for the separators position
     constexpr double BasePadding = 2.0;
     double basePad = Rez::guiX(BasePadding);
     QFont font = m_labelText->font();
 
-    // we need to know the height so we can make the customBoundingRect
+    //we need to know the height so we can make the customBoundingRect 
     double maxTextHeight = m_labelText->boundingRect().height();
 
-    for (int i = 0; i < parts.size(); i++) {
+    for(int i=0; i < parts.size(); i++){
         QString cellString = parts[i];
 
         auto* cell = new QGCustomText();
@@ -350,7 +338,7 @@ void QGIBalloonLabel::buildCells(const QString& text, bool split, double shapeSc
         double cellWidth = 0;
 
         cellWidth = (rawTextWidth * shapeScale) + (basePad * 2 * shapeScale);
-
+        
         constexpr double Half = 2.0;
         double textOffsetX = (cellWidth - rawTextWidth) / Half;
         cell->setPos(currentX + textOffsetX, 0);
@@ -358,25 +346,21 @@ void QGIBalloonLabel::buildCells(const QString& text, bool split, double shapeSc
 
         currentX += cellWidth;
 
-        // if this is not the last cell in the list then save the current x coordinate
-        if (i < parts.size() - 1) {
+        //if this is not the last cell in the list then save the current x coordinate
+        if(i < parts.size()-1){
             seps.push_back(currentX);
         }
 
-        // store the cell so we can mange it in the styling functions
+        //store the cell so we can mange it in the styling functions
         m_cellTexts.push_back(cell);
     }
-    m_customBoundingRect = QRectF(0, 0, currentX, maxTextHeight);
+    m_customBoundingRect = QRectF(0,0,currentX,maxTextHeight);
 }
 
 //**************************************************************
 QGIViewBalloon::QGIViewBalloon()
-    : dvBalloon(nullptr)
-    , hasHover(false)
-    , m_lineWidth(0.0)
-    , m_obtuse(false)
-    , parent(nullptr)
-    , m_dragInProgress(false)
+    : dvBalloon(nullptr), hasHover(false), m_lineWidth(0.0), m_obtuse(false), parent(nullptr),
+      m_dragInProgress(false)
 {
     setHandlesChildEvents(false);
     setFlag(QGraphicsItem::ItemIsMovable, false);
@@ -414,7 +398,7 @@ QGIViewBalloon::QGIViewBalloon()
     balloonLines->setZValue(ZVALUE::DIMENSION);
     balloonLines->setStyle(Qt::SolidLine);
 
-    balloonShape->setZValue(ZVALUE::DIMENSION + 1);  // above balloonLines!
+    balloonShape->setZValue(ZVALUE::DIMENSION + 1);//above balloonLines!
     balloonShape->setStyle(Qt::SolidLine);
 
     balloonLabel->setPosFromCenter(0, 0);
@@ -422,12 +406,7 @@ QGIViewBalloon::QGIViewBalloon()
     // connecting the needed slots and signals
     QObject::connect(balloonLabel, &QGIBalloonLabel::dragging, this, &QGIViewBalloon::balloonLabelDragged);
 
-    QObject::connect(
-        balloonLabel,
-        &QGIBalloonLabel::dragFinished,
-        this,
-        &QGIViewBalloon::balloonLabelDragFinished
-    );
+    QObject::connect(balloonLabel, &QGIBalloonLabel::dragFinished, this, &QGIViewBalloon::balloonLabelDragFinished);
 
     QObject::connect(balloonLabel, &QGIBalloonLabel::selected, this, &QGIViewBalloon::select);
 
@@ -449,7 +428,7 @@ QVariant QGIViewBalloon::itemChange(GraphicsItemChange change, const QVariant& v
         return value;
     }
 
-    if (change == ItemPositionChange && scene()) {
+    if(change == ItemPositionChange && scene()) {
         // QGIVBalloon doesn't really change position the way other views do.
         // If we call QGIView::itemChange it will set the position to (0,0) instead of
         // using the label's position, and the Balloon will be in the wrong place.
@@ -465,7 +444,7 @@ bool QGIViewBalloon::getGroupSelection()
     return balloonLabel->isSelected();
 }
 
-// Set selection state for this and its children
+//Set selection state for this and its children
 void QGIViewBalloon::setGroupSelection(bool isSelected)
 {
     setSelected(isSelected);
@@ -546,7 +525,7 @@ void QGIViewBalloon::updateView(bool update)
     draw();
 }
 
-// update the bubble contents
+//update the bubble contents
 void QGIViewBalloon::updateBalloon(bool obtuse)
 {
     (void)obtuse;
@@ -573,15 +552,17 @@ void QGIViewBalloon::updateBalloon(bool obtuse)
     bool isRect = (strcmp(balloon->BubbleShape.getValueAsString(), "Rectangle") == 0);
     bool hasSeps = labelText.contains(QStringLiteral("|"));
     double shapeScale = balloon->ShapeScale.getValue();
-
-    balloonLabel->buildCells(labelText, (isRect && hasSeps), shapeScale);
+        
+    balloonLabel->buildCells(labelText,(isRect && hasSeps), shapeScale);
 
     balloonLabel->setDimString(labelText, Rez::guiX(balloon->TextWrapLen.getValue()));
 
-
+    
     float x = Rez::guiX(balloon->X.getValue() * refObj->getScale());
     float y = Rez::guiX(balloon->Y.getValue() * refObj->getScale());
     balloonLabel->setPosFromCenter(x, -y);
+
+
 }
 
 void QGIViewBalloon::balloonLabelDragged(bool originDrag)
@@ -591,9 +572,9 @@ void QGIViewBalloon::balloonLabelDragged(bool originDrag)
         return;
     }
 
-    if (!m_dragInProgress) {  // first drag movement
+    if (!m_dragInProgress) {//first drag movement
         m_dragInProgress = true;
-        if (originDrag) {  // moving whole thing, remember Origin offset from Bubble
+        if (originDrag) {//moving whole thing, remember Origin offset from Bubble
             m_saveOriginOffset = dvb->getOriginOffset();
             m_saveOrigin = DU::toVector3d(arrow->pos());
             m_savePosition = DU::toVector3d(balloonLabel->pos());
@@ -612,8 +593,8 @@ void QGIViewBalloon::balloonLabelDragged(bool originDrag)
         // since the dragging is not yet finished
         // TODO: we don't need to redraw if the graphic is not changing (other than location).
         //       all of the balloon components (box, text, line, arrow, etc) would have to be placed
-        //       into a QGraphicsItemGroup (or made children of a single QGI) in order to move them
-        //       in sync
+        //       into a QGraphicsItemGroup (or made children of a single QGI) in order to move them in
+        //       sync
         drawBalloon(true);
     }
 }
@@ -634,7 +615,7 @@ void QGIViewBalloon::balloonLabelDragFinished()
     }
     scale = balloonParent->getScale();
 
-    // set feature position (x, y) from graphic position
+    //set feature position (x, y) from graphic position
     double x = Rez::appX(balloonLabel->getCenterX() / scale);
     double y = Rez::appX(balloonLabel->getCenterY() / scale);
 
@@ -657,9 +638,9 @@ void QGIViewBalloon::balloonLabelDragFinished()
 
     // for the case that origin was also dragged, calc new origin and update feature
     if (m_originDragged) {
-        auto originGui = arrowPosInDrag();              // Qt rotated
-        auto originApp = originGui / scale;             // Qt rotated unscaled
-        originApp = Rez::appX(DU::invertY(originApp));  // App rotated
+        auto originGui = arrowPosInDrag();                  // Qt rotated
+        auto originApp = originGui / scale;                 // Qt rotated unscaled
+        originApp = Rez::appX(DU::invertY(originApp));      // App rotated
 
         auto originAppUnrotated = originApp;
         auto rotationDeg = balloonParent->Rotation.getValue();
@@ -690,7 +671,7 @@ void QGIViewBalloon::balloonLabelDragFinished()
     drawBalloon(false);
 }
 
-// from QGVP::mouseReleaseEvent - pos = eventPos in scene coords?
+//from QGVP::mouseReleaseEvent - pos = eventPos in scene coords?
 void QGIViewBalloon::placeBalloon(QPointF pos)
 {
     auto balloon(dynamic_cast<TechDraw::DrawViewBalloon*>(getViewObject()));
@@ -720,8 +701,8 @@ void QGIViewBalloon::placeBalloon(QPointF pos)
     if (partVP) {
         qgivParent = partVP->getQView();
         if (qgivParent) {
-            // tip position is mouse release pos in parentView coords ==> OriginX, OriginY
-            // bubble pos is some arbitrary shift from tip position ==> X, Y
+            //tip position is mouse release pos in parentView coords ==> OriginX, OriginY
+            //bubble pos is some arbitrary shift from tip position ==> X, Y
             viewPos = qgivParent->mapFromScene(pos);
             balloon->OriginX.setValue(Rez::appX(viewPos.x()) / balloonParent->getScale());
             balloon->OriginY.setValue(-Rez::appX(viewPos.y()) / balloonParent->getScale());
@@ -760,16 +741,17 @@ void QGIViewBalloon::drawBalloon(bool originDrag)
     using std::numbers::pi;
 
     if ((!originDrag) && m_dragInProgress) {
-        // TODO there are 2 drag status variables.  m_draggingInProgress appears to be the one to
-        // use? dragged shows false while drag is still in progress.
+        // TODO there are 2 drag status variables.  m_draggingInProgress appears to be the one to use?
+        // dragged shows false while drag is still in progress.
         return;
     }
 
     prepareGeometryChange();
 
     TechDraw::DrawViewBalloon* balloon = dynamic_cast<TechDraw::DrawViewBalloon*>(getViewObject());
-    if ((!balloon) || (!balloon->isDerivedFrom<TechDraw::DrawViewBalloon>())) {
-        // nothing to draw, don't try
+    if ((!balloon) ||
+        (!balloon->isDerivedFrom<TechDraw::DrawViewBalloon>())) {
+        //nothing to draw, don't try
         return;
     }
     if (balloon->isRestoring()) {
@@ -819,12 +801,8 @@ void QGIViewBalloon::drawBalloon(bool originDrag)
         double balloonRadius = sqrt(pow((textHeight / 2.0), 2) + pow((textWidth / 2.0), 2));
         balloonPath.moveTo(lblCenter.x, lblCenter.y);
         balloonRadius = balloonRadius * scale;
-        balloonPath.addEllipse(
-            lblCenter.x - balloonRadius,
-            lblCenter.y - balloonRadius,
-            balloonRadius * 2,
-            balloonRadius * 2
-        );
+        balloonPath.addEllipse(lblCenter.x - balloonRadius, lblCenter.y - balloonRadius,
+                               balloonRadius * 2, balloonRadius * 2);
         offsetLR = balloonRadius;
     }
     else if (strcmp(balloonType, "None") == 0) {
@@ -832,27 +810,24 @@ void QGIViewBalloon::drawBalloon(bool originDrag)
         offsetLR = (textWidth / 2.0) + Rez::guiX(2.0);
     }
     else if (strcmp(balloonType, "Rectangle") == 0) {
-        // because the buildCells function already did the horizontal scaling
-        // this width is perfectly accurate without needing to be multiplied by scale again
+        //because the buildCells function already did the horizontal scaling
+        //this width is perfectly accurate without needing to be multiplied by scale again
         textWidth = balloonLabel->boundingRect().width();
 
-        // the vertical height wasn't scaled in the horizontal cell loop
-        // so we need to scale it
+        //the vertical height wasn't scaled in the horizontal cell loop 
+        //so we need to scale it
         double basePad = Rez::guiX(2.0);
         textHeight = (balloonLabel->boundingRect().height() * scale) + (basePad * 2 * scale);
 
-        balloonPath.addRect(
-            lblCenter.x - (textWidth / 2.0),
-            lblCenter.y - (textHeight / 2.0),
-            textWidth,
-            textHeight
-        );
-
-        if (balloonLabel->getVerticalSep()) {
+        balloonPath.addRect(lblCenter.x - (textWidth / 2.0),
+                            lblCenter.y - (textHeight / 2.0),
+                            textWidth, textHeight);
+        
+        if(balloonLabel->getVerticalSep()){
 
             double startX = lblCenter.x - (textWidth / 2.0);
-
-            for (auto sep : balloonLabel->getSeps()) {
+            
+            for(auto sep : balloonLabel->getSeps()){
                 double lineX = startX + sep;
 
                 balloonPath.moveTo(lineX, lblCenter.y - (textHeight / 2.0));
@@ -871,44 +846,30 @@ void QGIViewBalloon::drawBalloon(bool originDrag)
         double startAngle = -pi / 2;
         double angle = startAngle;
         for (int i = 0; i < 4; i++) {
-            triangle
-                += QPointF(lblCenter.x + (radius * cos(angle)), lblCenter.y + (radius * sin(angle)));
+            triangle +=
+                QPointF(lblCenter.x + (radius * cos(angle)), lblCenter.y + (radius * sin(angle)));
             angle += (2 * pi / 3);
         }
-        balloonPath.moveTo(
-            lblCenter.x + (radius * cos(startAngle)),
-            lblCenter.y + (radius * sin(startAngle))
-        );
+        balloonPath.moveTo(lblCenter.x + (radius * cos(startAngle)),
+                           lblCenter.y + (radius * sin(startAngle)));
         balloonPath.addPolygon(triangle);
     }
     else if (strcmp(balloonType, "Inspection") == 0) {
-        // Add some room
+        //Add some room
         textWidth = (textWidth * scale) + Rez::guiX(2.0);
         textHeight = (textHeight * scale) + Rez::guiX(1.0);
         QPointF textBoxCorner(lblCenter.x - (textWidth / 2.0), lblCenter.y - (textHeight / 2.0));
         balloonPath.moveTo(textBoxCorner);
         balloonPath.lineTo(textBoxCorner.x() + textWidth, textBoxCorner.y());
-        balloonPath.arcTo(
-            textBoxCorner.x() + textWidth - (textHeight / 2.0),
-            textBoxCorner.y(),
-            textHeight,
-            textHeight,
-            90,
-            -180
-        );
+        balloonPath.arcTo(textBoxCorner.x() + textWidth - (textHeight / 2.0), textBoxCorner.y(),
+                          textHeight, textHeight, 90, -180);
         balloonPath.lineTo(textBoxCorner.x(), textBoxCorner.y() + textHeight);
-        balloonPath.arcTo(
-            textBoxCorner.x() - (textHeight / 2),
-            textBoxCorner.y(),
-            textHeight,
-            textHeight,
-            -90,
-            -180
-        );
+        balloonPath.arcTo(textBoxCorner.x() - (textHeight / 2), textBoxCorner.y(), textHeight,
+                          textHeight, -90, -180);
         offsetLR = (textWidth / 2.0) + (textHeight / 2.0);
     }
     else if (strcmp(balloonType, "Square") == 0) {
-        // Add some room
+        //Add some room
         textWidth = (textWidth * scale) + Rez::guiX(2.0);
         textHeight = (textHeight * scale) + Rez::guiX(1.0);
         double max = std::max(textWidth, textHeight);
@@ -924,14 +885,12 @@ void QGIViewBalloon::drawBalloon(bool originDrag)
         double startAngle = -2 * pi / 3;
         double angle = startAngle;
         for (int i = 0; i < 7; i++) {
-            triangle
-                += QPointF(lblCenter.x + (radius * cos(angle)), lblCenter.y + (radius * sin(angle)));
+            triangle +=
+                QPointF(lblCenter.x + (radius * cos(angle)), lblCenter.y + (radius * sin(angle)));
             angle += (2 * pi / 6);
         }
-        balloonPath.moveTo(
-            lblCenter.x + (radius * cos(startAngle)),
-            lblCenter.y + (radius * sin(startAngle))
-        );
+        balloonPath.moveTo(lblCenter.x + (radius * cos(startAngle)),
+                           lblCenter.y + (radius * sin(startAngle)));
         balloonPath.addPolygon(triangle);
     }
     else if (strcmp(balloonType, "Line") == 0) {
@@ -954,10 +913,8 @@ void QGIViewBalloon::drawBalloon(bool originDrag)
     dLineStart.x = lblCenter.x + offsetLR;
 
     if (DrawUtil::fpCompare(kinkLength, 0.0)
-        && strcmp(
-            balloonType,
-            "Line"
-        )) {  // if no kink, then dLine start sb on line from center to arrow
+        && strcmp(balloonType,
+                  "Line")) {//if no kink, then dLine start sb on line from center to arrow
         kinkPoint = dLineStart;
     }
     else {
@@ -974,9 +931,7 @@ void QGIViewBalloon::drawBalloon(bool originDrag)
     double yAdj = 0.0;
     ArrowType endType = static_cast<ArrowType>(balloon->EndType.getValue());
     double arrowAdj = QGIArrow::getOverlapAdjust(
-        endType,
-        balloon->EndTypeScale.getValue() * QGIArrow::getPrefArrowSize()
-    );
+        endType, balloon->EndTypeScale.getValue() * QGIArrow::getPrefArrowSize());
 
     if (endType == ArrowType::NONE) {
         arrow->hide();
@@ -1001,7 +956,7 @@ void QGIViewBalloon::drawBalloon(bool originDrag)
             if (arAngle < 0.0) {
                 arAngle += 360.0;
             }
-            // set the angle to closest cardinal direction
+            //set the angle to closest cardinal direction
             if ((45.0 < arAngle) && (arAngle < 135.0)) {
                 arAngle = 90.0;
             }
@@ -1026,8 +981,7 @@ void QGIViewBalloon::drawBalloon(bool originDrag)
     dLinePath.lineTo(arrowTipPosInParent.x - xAdj, arrowTipPosInParent.y - yAdj);
     balloonLines->setPath(dLinePath);
 
-    // This overwrites the previously created QPainterPath with empty one, in case it should be
-    // hidden.  Should be refactored.
+    // This overwrites the previously created QPainterPath with empty one, in case it should be hidden.  Should be refactored.
     if (!vp->LineVisible.getValue()) {
         arrow->hide();
         balloonLines->setPath(QPainterPath());
@@ -1076,11 +1030,12 @@ void QGIViewBalloon::setPrettyNormal(void)
 
 void QGIViewBalloon::drawBorder(void)
 {
-    // Dimensions have no border!
-    //     Base::Console().message("TRACE - QGIViewDimension::drawBorder - doing nothing!\n");
+    //Dimensions have no border!
+    //    Base::Console().message("TRACE - QGIViewDimension::drawBorder - doing nothing!\n");
 }
 
-void QGIViewBalloon::paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget)
+void QGIViewBalloon::paint(QPainter* painter, const QStyleOptionGraphicsItem* option,
+                           QWidget* widget)
 {
     QStyleOptionGraphicsItem myOption(*option);
     myOption.state &= ~QStyle::State_Selected;
@@ -1100,7 +1055,7 @@ void QGIViewBalloon::paint(QPainter* painter, const QStyleOptionGraphicsItem* op
 
 void QGIViewBalloon::setSvgPens(void)
 {
-    double svgLineFactor = 3.0;  // magic number.  should be a setting somewhere.
+    double svgLineFactor = 3.0;//magic number.  should be a setting somewhere.
     balloonLines->setWidth(m_lineWidth / svgLineFactor);
     balloonShape->setWidth(m_lineWidth / svgLineFactor);
     arrow->setWidth(arrow->getWidth() / svgLineFactor);
@@ -1140,13 +1095,12 @@ QColor QGIViewBalloon::prefNormalColor()
     return getNormalColor();
 }
 
-ArrowType QGIViewBalloon::prefDefaultArrow() const
-{
+ArrowType QGIViewBalloon::prefDefaultArrow() const {
     return Preferences::balloonArrow();
 }
 
-// should this be an object property or global preference?
-// when would you want a crooked pyramid?
+//should this be an object property or global preference?
+//when would you want a crooked pyramid?
 bool QGIViewBalloon::prefOrthoPyramid() const
 {
     return Preferences::getPreferenceGroup("Decorations")->GetBool("PyramidOrtho", true);
@@ -1175,16 +1129,13 @@ Base::Vector3d QGIViewBalloon::arrowPosInDrag()
 
 
 //! retrieves the appropriate label position and origin (arrow) point
-void QGIViewBalloon::getBalloonPoints(
-    TechDraw::DrawViewBalloon* balloon,
-    DrawView* refObj,
-    bool isDragging,
-    Base::Vector3d& labelPos,
-    Base::Vector3d& arrowPos
-)
+void QGIViewBalloon::getBalloonPoints(TechDraw::DrawViewBalloon* balloon, DrawView *refObj,
+                                      bool isDragging,
+                                      Base::Vector3d& labelPos,
+                                      Base::Vector3d& arrowPos)
 {
     float x, y;
-    Base::Vector3d originApp {balloon->OriginX.getValue(), balloon->OriginY.getValue(), 0.0};
+    Base::Vector3d originApp{balloon->OriginX.getValue(), balloon->OriginY.getValue(), 0.0};
     Base::Vector3d arrowTipPosInParent;
 
     // when not dragging take the X/Y properties otherwise the current label position
@@ -1194,13 +1145,12 @@ void QGIViewBalloon::getBalloonPoints(
         arrowTipPosInParent = DGU::toGuiPoint(refObj, originApp);
     }
     else {
-        x = balloonLabel->getCenterX();
-        y = -balloonLabel->getCenterY();  // invert from Qt scene units to R2 mm
+        x =  balloonLabel->getCenterX();
+        y = -balloonLabel->getCenterY();     // invert from Qt scene units to R2 mm
         if (m_originDragged) {
             // moving the whole bubble object. do not adjust origin point.
             arrowTipPosInParent = arrowPosInDrag();
-        }
-        else {
+        } else {
             // this is a bubble drag, so the origin must remain in the same position on the view.
             // if the parent view is rotated, the origin scene position must be rotated to match
             arrowTipPosInParent = DGU::toGuiPoint(refObj, originApp);
@@ -1216,8 +1166,8 @@ void QGIViewBalloon::getBalloonPoints(
 // QGIView::updatePositionFromFeatureXY here.
 void QGIViewBalloon::updatePositionFromFeatureXY()
 {
-    // TODO: opportunity to use this method to centralize positioning logic from
-    //       QGIViewBalloon::placeBalloon(), QGSPage::createBalloon(), etc.
+    //TODO: opportunity to use this method to centralize positioning logic from
+    //      QGIViewBalloon::placeBalloon(), QGSPage::createBalloon(), etc.
 }
 
 QPainterPath QGIViewBalloon::shape() const

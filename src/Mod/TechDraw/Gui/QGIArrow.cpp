@@ -22,8 +22,8 @@
  *                                                                         *
  ***************************************************************************/
 
-#include <cassert>
-#include <QPainterPath>
+# include <cassert>
+# include <QPainterPath>
 
 
 #include <Mod/TechDraw/App/ArrowPropEnum.h>
@@ -36,12 +36,12 @@
 using namespace TechDrawGui;
 using namespace TechDraw;
 
-QGIArrow::QGIArrow()
-    : m_fill(Qt::SolidPattern)
-    , m_size(getPrefArrowSize())
-    , m_style(ArrowType::FILLED_ARROW)
-    , m_dirMode(false)
-    , m_dir(Base::Vector3d(1.0, 0.0, 0.0))
+QGIArrow::QGIArrow() :
+    m_fill(Qt::SolidPattern),
+    m_size(getPrefArrowSize()),
+    m_style(ArrowType::FILLED_ARROW),
+    m_dirMode(false),
+    m_dir(Base::Vector3d(1.0, 0.0, 0.0))
 {
     setFlipped(false);
     setFillStyle(Qt::SolidPattern);
@@ -54,52 +54,40 @@ QGIArrow::QGIArrow()
     setFlag(QGraphicsItem::ItemIsMovable, false);
 }
 
-void QGIArrow::draw()
-{
+void QGIArrow::draw() {
     QPainterPath path;
     if (m_style == ArrowType::FILLED_ARROW) {
         if (m_dirMode) {
-            path = makeFilledTriangle(getDirection(), m_size, m_size / 6.0);
+            path = makeFilledTriangle(getDirection(), m_size, m_size/6.0);
+        } else {
+            path = makeFilledTriangle(m_size, m_size/6.0, isFlipped());     //"arrow l/w sb 3/1" ??
         }
-        else {
-            path = makeFilledTriangle(m_size, m_size / 6.0, isFlipped());  //"arrow l/w sb 3/1" ??
-        }
-    }
-    else if (m_style == ArrowType::OPEN_ARROW) {
+    } else if (m_style == ArrowType::OPEN_ARROW) {
         if (m_dirMode) {
-            path = makeOpenArrow(getDirection(), m_size, m_size / 3.0);  // broad arrow?
+            path = makeOpenArrow(getDirection(), m_size, m_size/3.0);          //broad arrow?
+        } else {
+            path = makeOpenArrow(m_size, m_size/3.0, isFlipped());
         }
-        else {
-            path = makeOpenArrow(m_size, m_size / 3.0, isFlipped());
-        }
-    }
-    else if (m_style == ArrowType::TICK) {
+    } else if (m_style == ArrowType::TICK) {
         if (m_dirMode) {
-            path = makeHashMark(getDirection(), m_size / 2.0, m_size / 2.0);  // big enough?
+            path = makeHashMark(getDirection(), m_size/2.0, m_size/2.0);       //big enough?
+        } else {
+            path = makeHashMark(m_size/2.0, m_size/2.0, isFlipped());       //big enough?
         }
-        else {
-            path = makeHashMark(m_size / 2.0, m_size / 2.0, isFlipped());  // big enough?
-        }
-    }
-    else if (m_style == ArrowType::DOT) {
-        path = makeDot(m_size / 2.0, m_size / 2.0, isFlipped());
-    }
-    else if (m_style == ArrowType::OPEN_CIRCLE) {
-        path = makeOpenDot(m_size / 2.0, m_size / 2.0, isFlipped());
-    }
-    else if (m_style == ArrowType::FORK) {
+    } else if (m_style == ArrowType::DOT) {
+        path = makeDot(m_size/2.0, m_size/2.0, isFlipped());
+    } else if (m_style == ArrowType::OPEN_CIRCLE) {
+        path = makeOpenDot(m_size/2.0, m_size/2.0, isFlipped());
+    } else if (m_style == ArrowType::FORK) {
         if (m_dirMode) {
-            path = makeForkArrow(getDirection(), m_size / 2.0, m_size / 2.0);  // big enough?
+            path = makeForkArrow(getDirection(), m_size/2.0, m_size/2.0);       //big enough?
+        } else {
+            path = makeForkArrow(m_size/2.0, m_size/2.0, isFlipped());       //big enough?
         }
-        else {
-            path = makeForkArrow(m_size / 2.0, m_size / 2.0, isFlipped());  // big enough?
-        }
-    }
-    else if (m_style == ArrowType::FILLED_TRIANGLE) {
+    } else if (m_style == ArrowType::FILLED_TRIANGLE){
         if (m_dirMode) {
             path = makePyramid(getDirection(), m_size);
-        }
-        else {
+        } else {
             path = makePyramid(m_size, isFlipped());
         }
     }
@@ -107,7 +95,7 @@ void QGIArrow::draw()
         path = QPainterPath();
     }
     else {
-        path = makeFilledTriangle(m_size, m_size / 6.0, isFlipped());  // sb a question mark or ???
+        path = makeFilledTriangle(m_size, m_size/6.0, isFlipped());     //sb a question mark or ???
     }
     setPath(path);
 }
@@ -120,7 +108,7 @@ void QGIArrow::setSize(double s)
 
 QPainterPath QGIArrow::makeFilledTriangle(double length, double width, bool flipped)
 {
-    //(0, 0) is tip of arrow
+//(0, 0) is tip of arrow
     if (!flipped) {
         length *= -1;
     }
@@ -136,8 +124,8 @@ QPainterPath QGIArrow::makeFilledTriangle(double length, double width, bool flip
 
 QPainterPath QGIArrow::makeFilledTriangle(Base::Vector3d dir, double length, double width)
 {
-    //(0, 0) is tip of arrow
-    // dir is direction arrow points
+//(0, 0) is tip of arrow
+// dir is direction arrow points
     Base::Vector3d negDir = -dir;
     negDir.Normalize();
     Base::Vector3d perp(-negDir.y, negDir.x, 0.0);
@@ -155,7 +143,7 @@ QPainterPath QGIArrow::makeFilledTriangle(Base::Vector3d dir, double length, dou
 
 QPainterPath QGIArrow::makeOpenArrow(double length, double width, bool flipped)
 {
-    //(0, 0) is tip of arrow
+//(0, 0) is tip of arrow
     if (!flipped) {
         length *= -1;
     }
@@ -170,7 +158,7 @@ QPainterPath QGIArrow::makeOpenArrow(double length, double width, bool flipped)
 
 QPainterPath QGIArrow::makeOpenArrow(Base::Vector3d dir, double length, double width)
 {
-    //(0, 0) is tip of arrow
+//(0, 0) is tip of arrow
     Base::Vector3d negDir = -dir;
     negDir.Normalize();
     Base::Vector3d perp(-negDir.y, negDir.x, 0.0);
@@ -186,10 +174,10 @@ QPainterPath QGIArrow::makeOpenArrow(Base::Vector3d dir, double length, double w
 }
 
 
-QPainterPath QGIArrow::makeHashMark(double length, double width, bool flipped)  // Arch tick
+QPainterPath QGIArrow::makeHashMark(double length, double width, bool flipped)   //Arch tick
 {
     double adjWidth = 1.0;
-    //(0, 0) is tip of arrow
+//(0, 0) is tip of arrow
     if (!flipped) {
         length *= -1;
         adjWidth *= -1;
@@ -201,7 +189,7 @@ QPainterPath QGIArrow::makeHashMark(double length, double width, bool flipped)  
     return path;
 }
 
-QPainterPath QGIArrow::makeHashMark(Base::Vector3d dir, double length, double width)  // Arch tick
+QPainterPath QGIArrow::makeHashMark(Base::Vector3d dir, double length, double width)   //Arch tick
 {
     double adjWidth = 1.0;
     Base::Vector3d negDir = -dir;
@@ -219,17 +207,12 @@ QPainterPath QGIArrow::makeHashMark(Base::Vector3d dir, double length, double wi
     return path;
 }
 
-QPainterPath QGIArrow::makeDot(double length, double width, bool flipped)  // closed dot
+QPainterPath QGIArrow::makeDot(double length, double width, bool flipped)   //closed dot
 {
     Q_UNUSED(flipped);
     QPainterPath path;
-    path.moveTo(0.0, 0.0);  ////(0, 0) is Center of dot
-    path.addEllipse(
-        Rez::guiX(-length / 2.0),
-        Rez::guiX(-width / 2.0),
-        Rez::guiX(length),
-        Rez::guiX(width)
-    );
+    path.moveTo(0.0, 0.0);                                  ////(0, 0) is Center of dot
+    path.addEllipse(Rez::guiX(-length/2.0), Rez::guiX(-width/2.0), Rez::guiX(length), Rez::guiX(width));
     setFillStyle(Qt::SolidPattern);
     return path;
 }
@@ -238,20 +221,15 @@ QPainterPath QGIArrow::makeOpenDot(double length, double width, bool flipped)
 {
     Q_UNUSED(flipped);
     QPainterPath path;
-    path.moveTo(0.0, 0.0);  ////(0, 0) is Center of dot
-    path.addEllipse(
-        Rez::guiX(-length / 2.0),
-        Rez::guiX(-width / 2.0),
-        Rez::guiX(length),
-        Rez::guiX(width)
-    );
+    path.moveTo(0.0, 0.0);                                  ////(0, 0) is Center of dot
+    path.addEllipse(Rez::guiX(-length/2.0), Rez::guiX(-width/2.0), Rez::guiX(length), Rez::guiX(width));
     setFillStyle(Qt::NoBrush);
     return path;
 }
 
 QPainterPath QGIArrow::makeForkArrow(double length, double width, bool flipped)
 {
-    //(0, 0) is tip of arrow
+//(0, 0) is tip of arrow
     if (flipped) {
         length *= -1;
     }
@@ -266,7 +244,7 @@ QPainterPath QGIArrow::makeForkArrow(double length, double width, bool flipped)
 
 QPainterPath QGIArrow::makeForkArrow(Base::Vector3d dir, double length, double width)
 {
-    //(0, 0) is tip of arrow
+//(0, 0) is tip of arrow
     Base::Vector3d negDir = -dir;
     Base::Vector3d normDir = dir;
     negDir.Normalize();
@@ -285,7 +263,7 @@ QPainterPath QGIArrow::makeForkArrow(Base::Vector3d dir, double length, double w
 
 QPainterPath QGIArrow::makePyramid(double length, bool flipped)
 {
-    double half_width = length / 2.;
+    double half_width = length/2.;
     double top = -length;
     double base = 0.;
     // [(0, -width), (0, width)] is base of arrow
@@ -341,8 +319,8 @@ double QGIArrow::getOverlapAdjust(ArrowType style, double size)
     // ex for fork and tick, adjustment sb zero. 0.25 is good for filled triangle, 0.1 for open arrow.
     // open circle sb = radius
     // NOTE: this may need to be adjusted to account for line thickness too.
-    //    Base::Console().message("QGIA::getOverlapAdjust({}, {:.3f}) \n", style, size);
-    switch (style) {
+//    Base::Console().message("QGIA::getOverlapAdjust({}, {:.3f}) \n", style, size);
+    switch(style) {
         case ArrowType::FILLED_ARROW:
             return 0.50 * size;
         case ArrowType::OPEN_ARROW:
@@ -352,7 +330,7 @@ double QGIArrow::getOverlapAdjust(ArrowType style, double size)
         case ArrowType::DOT:
             return 0.0;
         case ArrowType::OPEN_CIRCLE:
-            // diameter is size/2 so radius is size/4
+                        //diameter is size/2 so radius is size/4
             return 0.25 * size;
         case ArrowType::FORK:
             return 0.0;

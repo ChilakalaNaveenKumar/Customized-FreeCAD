@@ -23,12 +23,12 @@
  *                                                                         *
  ***************************************************************************/
 
-#include <QApplication>
-#include <QGraphicsSceneHoverEvent>
-#include <QGraphicsSceneMouseEvent>
-#include <QPainter>
-#include <QStyleOptionGraphicsItem>
-#include <QTransform>
+# include <QApplication>
+# include <QGraphicsSceneHoverEvent>
+# include <QGraphicsSceneMouseEvent>
+# include <QPainter>
+# include <QStyleOptionGraphicsItem>
+# include <QTransform>
 
 
 #include <App/Application.h>
@@ -78,16 +78,16 @@ using namespace TechDraw;
 using DU = DrawUtil;
 
 QGIView::QGIView()
-    : QGraphicsItemGroup()
-    , viewObj(nullptr)
-    , m_innerView(false)
-    , m_multiselectActivated(false)
-    , snapping(false)
-    , m_label(new QGCustomLabel())
-    , m_border(new QGCustomBorder())
-    , m_caption(new QGICaption())
-    , m_lock(new QGCustomImage())
-    , m_inhibitSnapOnPosChange(false)
+    :QGraphicsItemGroup(),
+    viewObj(nullptr),
+    m_innerView(false),
+    m_multiselectActivated(false),
+    snapping(false),
+    m_label(new QGCustomLabel()),
+    m_border(new QGCustomBorder()),
+    m_caption(new QGICaption()),
+    m_lock(new QGCustomImage()),
+    m_inhibitSnapOnPosChange(false)
 {
     setCacheMode(QGraphicsItem::NoCache);
     setHandlesChildEvents(false);
@@ -103,7 +103,7 @@ QGIView::QGIView()
     m_pen.setColor(m_colCurrent);
 
     m_decorPen.setStyle(Qt::DashLine);
-    m_decorPen.setWidth(0);  // 0 => 1px "cosmetic pen"
+    m_decorPen.setWidth(0); // 0 => 1px "cosmetic pen"
 
     addToGroup(m_label);
     addToGroup(m_border);
@@ -111,8 +111,8 @@ QGIView::QGIView()
     m_lock->setParentItem(m_border);
     m_lock->load(QStringLiteral(":/icons/TechDraw_Lock.svg"));
     QSize sizeLock = m_lock->imageSize();
-    m_lockWidth = (double)sizeLock.width();
-    m_lockHeight = (double)sizeLock.height();
+    m_lockWidth = (double) sizeLock.width();
+    m_lockHeight = (double) sizeLock.height();
 
     m_lock->hide();
     updateFrameVisibility();
@@ -121,78 +121,66 @@ QGIView::QGIView()
 void QGIView::isVisible(bool state)
 {
     auto feat = getViewObject();
-    if (!feat) {
-        return;
-    }
+    if (!feat) return;
     auto vp = QGIView::getViewProvider(feat);
-    if (!vp) {
-        return;
-    }
+    if (!vp) return;
     Gui::ViewProviderDocumentObject* vpdo = dynamic_cast<Gui::ViewProviderDocumentObject*>(vp);
-    if (!vpdo) {
-        return;
-    }
+    if (!vpdo) return;
     vpdo->Visibility.setValue(state);
 }
 
 bool QGIView::isVisible()
 {
     auto feat = getViewObject();
-    if (!feat) {
-        return false;
-    }
+    if (!feat) return false;
     auto vp = QGIView::getViewProvider(feat);
-    if (!vp) {
-        return false;
-    }
+    if (!vp) return false;
     Gui::ViewProviderDocumentObject* vpdo = dynamic_cast<Gui::ViewProviderDocumentObject*>(vp);
-    if (!vpdo) {
-        return false;
-    }
+    if (!vpdo) return false;
     return vpdo->Visibility.getValue();
 }
 
-// Gets selection state for this view and/or eventually its children
+//Gets selection state for this view and/or eventually its children
 bool QGIView::getGroupSelection()
 {
     return isSelected();
 }
 
-// Set selection state for this and its children
-// required for items like dimensions & balloons
+//Set selection state for this and its children
+//required for items like dimensions & balloons
 void QGIView::setGroupSelection(bool isSelected)
 {
     setSelected(isSelected);
 }
 
 // Set selection state of the feature (empty subName) or its sub items
-void QGIView::setGroupSelection(bool isSelected, const std::vector<std::string>& subNames)
+void QGIView::setGroupSelection(bool isSelected, const std::vector<std::string> &subNames)
 {
     Q_UNUSED(subNames);
     setGroupSelection(isSelected);
 }
 
-void QGIView::alignTo(QGraphicsItem* item, const QString& alignment)
+void QGIView::alignTo(QGraphicsItem*item, const QString &alignment)
 {
     alignHash.clear();
     alignHash.insert(alignment, item);
 }
 
-QVariant QGIView::itemChange(GraphicsItemChange change, const QVariant& value)
+QVariant QGIView::itemChange(GraphicsItemChange change, const QVariant &value)
 {
-    if (change == ItemPositionChange && scene()) {
-        QPointF newPos = value.toPointF();  // position within parent!
+    if(change == ItemPositionChange && scene()) {
+        QPointF newPos = value.toPointF();            //position within parent!
         TechDraw::DrawView* viewObj = getViewObject();
         auto* dpgi = dynamic_cast<TechDraw::DrawProjGroupItem*>(viewObj);
         if (dpgi && dpgi->getPGroup()) {
             // restrict movements of secondary views.
-            if (alignHash.size() == 1) {  // if aligned.
+            if(alignHash.size() == 1) {   //if aligned.
                 QGraphicsItem* item = alignHash.begin().value();
-                QString alignMode = alignHash.begin().key();
-                if (alignMode == QStringLiteral("Vertical")) {
+                QString alignMode   = alignHash.begin().key();
+                if(alignMode == QStringLiteral("Vertical")) {
                     newPos.setX(item->pos().x());
                 }
-                else if (alignMode == QStringLiteral("Horizontal")) {
+                else if(alignMode == QStringLiteral("Horizontal")) {
                     newPos.setY(item->pos().y());
                 }
             }
@@ -216,15 +204,13 @@ QVariant QGIView::itemChange(GraphicsItemChange change, const QVariant& value)
         if (isViewSelected()) {
             m_colCurrent = getSelectColor();
             m_lock->setVisible(getViewObject()->isLocked() && getViewObject()->showLock());
-        }
-        else {
+        } else {
             dragFinished();
 
             if (!m_isHovered) {
                 m_colCurrent = PreferencesGui::getAccessibleQColor(PreferencesGui::normalQColor());
                 m_lock->hide();
-            }
-            else {
+            } else {
                 m_colCurrent = getPreColor();
             }
         }
@@ -269,9 +255,9 @@ void QGIView::dragFinished()
         viewObj->getDocument()->openTransaction("Drag view");
     }
     // tell the feature that we have moved
-    Gui::ViewProvider* vp = getViewProvider(viewObj);
+    Gui::ViewProvider *vp = getViewProvider(viewObj);
     if (vp && !vp->isRestoring()) {
-        snapping = true;  // avoid triggering updateView by the VP updateData
+        snapping = true; // avoid triggering updateView by the VP updateData
         if (setX) {
             Gui::Command::doCommand(
                 Gui::Command::Doc,
@@ -321,7 +307,8 @@ void QGIView::snapPosition(QPointF& newPosition)
     }
 
     auto* dvp = freecad_cast<DrawViewPart*>(feature);
-    if (dvp && !dvp->hasGeometry()) {
+    if (dvp  &&
+        !dvp->hasGeometry()) {
         // too early. wait for updates to finish.
         return;
     }
@@ -343,8 +330,7 @@ void QGIView::snapPosition(QPointF& newPosition)
         return;
     }
 
-    // For general views we check if the view is close to aligned vertically or horizontally to
-    // another view.
+    // For general views we check if the view is close to aligned vertically or horizontally to another view.
 
     // if we are not a section view, then we could be in a projection group and
     // need to get the correct scene position.
@@ -364,7 +350,8 @@ void QGIView::snapPosition(QPointF& newPosition)
         auto viewDvp = freecad_cast<DrawViewPart*>(viewFeature);
 
         auto viewScenePos = view->scenePos();
-        if (viewDvp && DrawView::isProjGroupItem(viewDvp)) {
+        if (viewDvp &&
+            DrawView::isProjGroupItem(viewDvp)) {
             viewScenePos = DU::toQPointF(projItemPagePos(viewDvp));
             viewScenePos = DU::invertY(Rez::guiX(viewScenePos));
         }
@@ -375,9 +362,10 @@ void QGIView::snapPosition(QPointF& newPosition)
         auto xerror = fabs(newScenePos.x() - viewScenePos.x());
         auto yerror = fabs(newScenePos.y() - viewScenePos.y());
 
-        // if the smaller of vertical and horizontal errors is within the acceptable
-        // window, snap to position.
-        if (xerror <= yerror && xerror <= xwindow) {
+                // if the smaller of vertical and horizontal errors is within the acceptable
+                // window, snap to position.
+        if (xerror <= yerror  &&
+            xerror <= xwindow) {
             newScenePos.setX(viewScenePos.x());
             if (parentItem()) {
                 newScenePos = parentItem()->mapFromScene(newScenePos);
@@ -386,7 +374,8 @@ void QGIView::snapPosition(QPointF& newPosition)
             return;
         }
 
-        if (yerror < xerror && yerror <= ywindow) {
+        if (yerror < xerror &&
+            yerror <= ywindow) {
             newScenePos.setY(viewScenePos.y());
             if (parentItem()) {
                 newScenePos = parentItem()->mapFromScene(newScenePos);
@@ -405,7 +394,8 @@ void QGIView::snapPosition(QPointF& newPosition)
 // doing math on them, then converted back on return.
 // Note: section views are never inside a ProjectionGroup, so their position is
 // always in scene coordinates.
-void QGIView::snapSectionView(const TechDraw::DrawViewSection* sectionView, QPointF& newPosition)
+void QGIView::snapSectionView(const TechDraw::DrawViewSection* sectionView,
+                              QPointF& newPosition)
 {
     auto* baseView = sectionView->getBaseDVP();
     if (!baseView) {
@@ -432,29 +422,29 @@ void QGIView::snapSectionView(const TechDraw::DrawViewSection* sectionView, QPoi
     // find the scene position of the SO on the base view
     auto baseX = baseView->X.getValue();
     auto baseY = baseView->Y.getValue();
-    Base::Vector3d baseScenePos {baseX, baseY, 0};  // paper space position
+    Base::Vector3d baseScenePos{baseX, baseY, 0};       // paper space position
     if (DrawView::isProjGroupItem(baseView)) {
         baseScenePos = projItemPagePos(baseView);
     }
-    auto sectionOrg3d = sectionView->SectionOrigin.getValue();
-    auto shapeCenter3d = baseView->getCurrentCentroid();
-    auto baseShapeCenter = baseView->projectPoint(shapeCenter3d, false);
-    auto baseSectionOrg = baseView->projectPoint(sectionOrg3d, false);
-    auto baseSOOffset = (baseSectionOrg - baseShapeCenter) * baseView->getScale();
-    auto baseSOScenePos = baseScenePos + baseSOOffset;
+    auto sectionOrg3d      = sectionView->SectionOrigin.getValue();
+    auto shapeCenter3d     = baseView->getCurrentCentroid();
+    auto baseShapeCenter   = baseView->projectPoint(shapeCenter3d, false);
+    auto baseSectionOrg    = baseView->projectPoint(sectionOrg3d, false);
+    auto baseSOOffset      = (baseSectionOrg - baseShapeCenter) * baseView->getScale();
+    auto baseSOScenePos    = baseScenePos + baseSOOffset;
 
     // find the SO offset from origin on the rotated & scaled sectionView
-    auto sectionCutCenter = sectionView->projectPoint(sectionView->getCutCentroid(), false);
-    auto sectionSectionOrg = sectionView->projectPoint(sectionOrg3d, false);
-    auto sectionSOOffset = (sectionSectionOrg - sectionCutCenter) * sectionView->getScale();
+    auto sectionCutCenter     = sectionView->projectPoint(sectionView->getCutCentroid(), false);
+    auto sectionSectionOrg    = sectionView->projectPoint(sectionOrg3d, false);
+    auto sectionSOOffset      = (sectionSectionOrg - sectionCutCenter) * sectionView->getScale();
     auto sectionRotationDeg = sectionView->Rotation.getValue();
     sectionSOOffset.RotateZ(Base::toRadians(sectionRotationDeg));
 
-    // from here on, we work with scene units (1/10 mm)
+            // from here on, we work with scene units (1/10 mm)
     sectionSOOffset = Rez::guiX(sectionSOOffset);
-    baseSOScenePos = Rez::guiX(baseSOScenePos);
+    baseSOScenePos  = Rez::guiX(baseSOScenePos);
 
-    // check our alignment
+            // check our alignment
     auto newSOPosition = DU::invertY(DU::toVector3d(newPosition)) + sectionSOOffset;
 
     Base::Vector3d actualAlignmentVector = newSOPosition - baseSOScenePos;
@@ -478,7 +468,7 @@ void QGIView::snapSectionView(const TechDraw::DrawViewSection* sectionView, QPoi
     return;
 }
 
-Base::Vector3d QGIView::projItemPagePos(DrawViewPart* item)
+Base::Vector3d  QGIView::projItemPagePos(DrawViewPart* item)
 {
     if (!DrawView::isProjGroupItem(item)) {
         return Base::Vector3d(0, 0, 0);
@@ -488,21 +478,21 @@ Base::Vector3d QGIView::projItemPagePos(DrawViewPart* item)
 
     auto itemX = dpgi->X.getValue();
     auto itemY = dpgi->Y.getValue();
-    Base::Vector3d itemOffsetPos {itemX, itemY, 0};  // relative to group
+    Base::Vector3d itemOffsetPos{itemX, itemY, 0};       // relative to group
     auto groupX = group->X.getValue();
     auto groupY = group->Y.getValue();
-    Base::Vector3d groupPagePos {groupX, groupY, 0};  // relative to page
+    Base::Vector3d groupPagePos{groupX, groupY, 0};    // relative to page
     return groupPagePos + itemOffsetPos;
 }
 
 
-void QGIView::mousePressEvent(QGraphicsSceneMouseEvent* event)
+void QGIView::mousePressEvent(QGraphicsSceneMouseEvent * event)
 {
     // this is never called for balloons (and dimensions?) because the label objects do not
     // inherit from QGIView, but directly from QGraphicsItem. - wf
 
     Qt::KeyboardModifiers originalModifiers = event->modifiers();
-    if (event->button() & Qt::LeftButton) {
+    if (event->button()&Qt::LeftButton) {
         m_multiselectActivated = false;
     }
 
@@ -520,15 +510,15 @@ void QGIView::mousePressEvent(QGraphicsSceneMouseEvent* event)
     event->setModifiers(originalModifiers);
 }
 
-void QGIView::mouseMoveEvent(QGraphicsSceneMouseEvent* event)
+void QGIView::mouseMoveEvent(QGraphicsSceneMouseEvent * event)
 {
     QGraphicsItemGroup::mouseMoveEvent(event);
 }
 
-void QGIView::mouseReleaseEvent(QGraphicsSceneMouseEvent* event)
+void QGIView::mouseReleaseEvent(QGraphicsSceneMouseEvent * event)
 {
     Qt::KeyboardModifiers originalModifiers = event->modifiers();
-    if ((event->button() & Qt::LeftButton) && m_multiselectActivated) {
+    if ((event->button()&Qt::LeftButton) && m_multiselectActivated) {
         if (PreferencesGui::multiSelection()) {
             event->setModifiers(originalModifiers | Qt::ControlModifier);
         }
@@ -542,7 +532,7 @@ void QGIView::mouseReleaseEvent(QGraphicsSceneMouseEvent* event)
     event->setModifiers(originalModifiers);
 }
 
-void QGIView::mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event)
+void QGIView::mouseDoubleClickEvent(QGraphicsSceneMouseEvent *event)
 {
     auto* feature = getViewObject();
     if (!feature) {
@@ -568,7 +558,7 @@ void QGIView::mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event)
 }
 
 
-void QGIView::hoverEnterEvent(QGraphicsSceneHoverEvent* event)
+void QGIView::hoverEnterEvent(QGraphicsSceneHoverEvent *event)
 {
     QGraphicsItemGroup::hoverEnterEvent(event);
 
@@ -576,8 +566,7 @@ void QGIView::hoverEnterEvent(QGraphicsSceneHoverEvent* event)
 
     if (isViewSelected()) {
         m_colCurrent = getSelectColor();
-    }
-    else {
+    } else {
         m_colCurrent = getPreColor();
     }
 
@@ -589,7 +578,7 @@ void QGIView::hoverEnterEvent(QGraphicsSceneHoverEvent* event)
 }
 
 
-void QGIView::hoverLeaveEvent(QGraphicsSceneHoverEvent* event)
+void QGIView::hoverLeaveEvent(QGraphicsSceneHoverEvent *event)
 {
     QGraphicsItemGroup::hoverLeaveEvent(event);
 
@@ -598,8 +587,7 @@ void QGIView::hoverLeaveEvent(QGraphicsSceneHoverEvent* event)
     if (isViewSelected()) {
         m_colCurrent = getSelectColor();
         m_lock->setVisible(getViewObject()->isLocked() && getViewObject()->showLock());
-    }
-    else {
+    } else {
         m_colCurrent = PreferencesGui::getAccessibleQColor(PreferencesGui::normalQColor());
         m_lock->hide();
     }
@@ -608,8 +596,8 @@ void QGIView::hoverLeaveEvent(QGraphicsSceneHoverEvent* event)
     drawBorder();
 }
 
-//! get the X&Y position from the feature in Page coords (could be parent coords?), convert to Qt
-//! coords and update this graphic item's scene position.
+//! get the X&Y position from the feature in Page coords (could be parent coords?), convert to Qt coords and update
+//! this graphic item's scene position.
 void QGIView::updatePositionFromFeatureXY()
 {
     if (getViewObject()) {
@@ -626,12 +614,10 @@ QGIViewClip* QGIView::getClipGroup()
         return nullptr;
     }
 
-    auto parentClip(dynamic_cast<QGCustomClip*>(parentItem()));
-    if (!parentClip) {
-        return nullptr;
-    }
+    auto parentClip( dynamic_cast<QGCustomClip*>( parentItem() ) );
+    if (!parentClip) return nullptr;
 
-    auto parentView(dynamic_cast<QGIViewClip*>(parentClip->parentItem()));
+    auto parentView( dynamic_cast<QGIViewClip*>( parentClip->parentItem() ) );
     return parentView;
 }
 
@@ -660,18 +646,16 @@ void QGIView::updateView(bool forceUpdate)
     }
 }
 
-// QGIVP derived classes do not need a rotate view method as rotation is handled on App side.
+//QGIVP derived classes do not need a rotate view method as rotation is handled on App side.
 void QGIView::rotateView()
 {
-    // NOTE: QPainterPaths have to be rotated individually. This transform handles Rotation for
-    // everything else. Scale is handled in GeometryObject for DVP & descendents Objects not
-    // descended from DVP must setScale for themselves note that setTransform(, ,rotation, ,) is not
-    // the same as setRotation!!!
+    //NOTE: QPainterPaths have to be rotated individually. This transform handles Rotation for everything else.
+    //Scale is handled in GeometryObject for DVP & descendents
+    //Objects not descended from DVP must setScale for themselves
+    //note that setTransform(, ,rotation, ,) is not the same as setRotation!!!
     double rot = getViewObject()->Rotation.getValue();
     QPointF centre = boundingRect().center();
-    setTransform(
-        QTransform().translate(centre.x(), centre.y()).rotate(-rot).translate(-centre.x(), -centre.y())
-    );
+    setTransform(QTransform().translate(centre.x(), centre.y()).rotate(-rot).translate(-centre.x(), -centre.y()));
 }
 
 double QGIView::getScale()
@@ -682,7 +666,7 @@ double QGIView::getScale()
     }
     return feat->getScale();
 }
-const char* QGIView::getViewName() const
+const char * QGIView::getViewName() const
 {
     return viewName.c_str();
 }
@@ -692,21 +676,20 @@ const std::string QGIView::getViewNameAsString() const
 }
 
 
-TechDraw::DrawView* QGIView::getViewObject() const
+TechDraw::DrawView * QGIView::getViewObject() const
 {
     return viewObj;
 }
 
-void QGIView::setViewFeature(TechDraw::DrawView* obj)
+void QGIView::setViewFeature(TechDraw::DrawView *obj)
 {
-    if (!obj) {
+    if (!obj)
         return;
-    }
 
     viewObj = obj;
     viewName = obj->getNameInDocument();
 
-    // mark the actual QGraphicsItem so we can check what's in the scene later
+            //mark the actual QGraphicsItem so we can check what's in the scene later
     setData(0, QStringLiteral("QGIV"));
     setData(1, QString::fromUtf8(obj->getNameInDocument()));
 }
@@ -714,7 +697,7 @@ void QGIView::setViewFeature(TechDraw::DrawView* obj)
 void QGIView::toggleCache(bool state)
 {
     // temp for devl. chaching was hiding problems WF
-    // setCacheMode((state)? NoCache : NoCache);
+    //setCacheMode((state)? NoCache : NoCache);
     Q_UNUSED(state);
     setCacheMode(NoCache);
 }
@@ -723,8 +706,7 @@ void QGIView::draw()
 {
     if (isVisible()) {
         show();
-    }
-    else {
+    } else {
         hide();
     }
 }
@@ -733,7 +715,8 @@ void QGIView::prepareCaption()
 {
     m_caption->setDefaultTextColor(prefNormalColor());
     m_font.setFamily(Preferences::labelFontQString());
-    int fontSize = exactFontSize(Preferences::labelFont(), Preferences::labelFontSizeMM());
+    int fontSize = exactFontSize(Preferences::labelFont(),
+                                 Preferences::labelFontSizeMM());
     m_font.setPixelSize(fontSize);
     m_caption->setFont(m_font);
 
@@ -749,17 +732,15 @@ void QGIView::prepareCaption()
     m_caption->setPlainText(captionStr);
 }
 
-void QGIView::layoutDecorations(
-    const QRectF& contentArea,
-    const QRectF& captionRect,
-    const QRectF& labelRect,
-    QRectF& outFrameRect,
-    QPointF& outCaptionPos,
-    QPointF& outLabelPos,
-    QPointF& outLockPos
-) const
+void QGIView::layoutDecorations(const QRectF& contentArea,
+                              const QRectF& captionRect,
+                              const QRectF& labelRect,
+                              QRectF& outFrameRect,
+                              QPointF& outCaptionPos,
+                              QPointF& outLabelPos,
+                              QPointF& outLockPos) const
 {
-    constexpr double padding {10};
+    constexpr double padding{10};
     QRectF paddedContentArea = contentArea.adjusted(-padding, -padding, padding, padding);
 
     double frameWidth = paddedContentArea.width();
@@ -769,14 +750,11 @@ void QGIView::layoutDecorations(
     }
     double frameHeight = paddedContentArea.height();
 
-    outFrameRect = QRectF(
-                       paddedContentArea.center().x() - (frameWidth / 2),
-                       paddedContentArea.top(),
-                       frameWidth,
-                       frameHeight
-    )
-                       .adjusted(-padding, -padding, padding, padding);
-
+    outFrameRect = QRectF(paddedContentArea.center().x() - (frameWidth / 2),
+                          paddedContentArea.top(),
+                          frameWidth,
+                          frameHeight).adjusted(-padding, - padding, padding, padding);
+    
     outLockPos = QPointF(outFrameRect.left(), outFrameRect.bottom() - m_lockHeight);
 
     double firstTextVerticalPos = outFrameRect.top() - labelRect.height();
@@ -788,47 +766,38 @@ void QGIView::layoutDecorations(
 
     DrawView* view = getViewObject();
 
-    QPointF captionTopPos = QPointF(
-        outFrameRect.center().x() - (captionRect.width() / 2),
-        outFrameRect.top() - captionRect.height()
-    );
-    QPointF captionBottomPos
-        = QPointF(outFrameRect.center().x() - (captionRect.width() / 2), outFrameRect.bottom());
-    QPointF captionLeftPos = QPointF(
-        outFrameRect.left() - captionRect.width(),
-        outFrameRect.center().y() - (captionRect.height() / 2)
-    );
-    QPointF captionRightPos
-        = QPointF(outFrameRect.right(), outFrameRect.center().y() - (captionRect.height() / 2));
+    QPointF captionTopPos = QPointF(outFrameRect.center().x() - (captionRect.width() / 2),
+                              outFrameRect.top() - captionRect.height());
+    QPointF captionBottomPos = QPointF(outFrameRect.center().x() - (captionRect.width() / 2),
+                              outFrameRect.bottom());
+    QPointF captionLeftPos = QPointF(outFrameRect.left() - captionRect.width(),
+                              outFrameRect.center().y() - (captionRect.height() / 2));
+    QPointF captionRightPos = QPointF(outFrameRect.right(),
+                              outFrameRect.center().y() - (captionRect.height() / 2));
 
     if (view->CaptionSnap.getValue() == 0) {
         outCaptionPos = captionTopPos;
-    }
-    else if (view->CaptionSnap.getValue() == 1) {
+    } else if (view->CaptionSnap.getValue() == 1) {
         outCaptionPos = captionBottomPos;
-    }
-    else if (view->CaptionSnap.getValue() == 2) {
+    } else if (view->CaptionSnap.getValue() == 2) {
         outCaptionPos = captionLeftPos;
-    }
-    else if (view->CaptionSnap.getValue() == 3) {
+    } else if (view->CaptionSnap.getValue() == 3) {
         outCaptionPos = captionRightPos;
-    }
-    else {
+    } else {
         outCaptionPos = captionBottomPos;
     }
 }
 
 
-std::string QGIView::getScaleString(std::string originalString)
-{
-
+std::string QGIView::getScaleString(std::string originalString) {
+    
     auto removeDecimals = [](double scale) {
         const int decimals = Base::UnitsApi::getDecimals();
         std::ostringstream oss;
         oss.precision(decimals);
         oss << std::fixed << scale;
         std::string result = oss.str();
-
+    
         // Removes trailing zeros and removes the decimal point
         if (result.find('.') != std::string::npos) {
             while (result.back() == '0') {
@@ -856,8 +825,7 @@ std::string QGIView::getScaleString(std::string originalString)
         if (relativeScale < 1.0) {
             num1 = 1.0;
             num2 = 1.0 / relativeScale;
-        }
-        else {
+        } else {
             num1 = relativeScale;
             num2 = 1.0;
         }
@@ -870,14 +838,13 @@ std::string QGIView::getScaleString(std::string originalString)
     return originalString;
 }
 
-std::string QGIView::getRefString(std::string originalString)
-{
+std::string QGIView::getRefString(std::string originalString) {
     auto view = getViewObject();
 
     std::string refName;
     if (auto* section = dynamic_cast<TechDraw::DrawViewSection*>(view)) {
         refName = section->SectionSymbol.getValue();
-    }
+    } 
     else if (auto* detail = dynamic_cast<TechDraw::DrawViewDetail*>(view)) {
         refName = detail->Reference.getValue();
     }
@@ -901,7 +868,8 @@ void QGIView::drawBorder()
 
     m_label->setDefaultTextColor(m_colCurrent);
     m_font.setFamily(Preferences::labelFontQString());
-    int fontSize = exactFontSize(Preferences::labelFont(), Preferences::labelFontSizeMM());
+    int fontSize = exactFontSize(Preferences::labelFont(),
+                                 Preferences::labelFontSizeMM());
     m_font.setPixelSize(fontSize);
     m_label->setFont(m_font);
     QString labelStr = QString::fromStdString(getViewObject()->Label.getValue());
@@ -913,15 +881,8 @@ void QGIView::drawBorder()
 
     QPointF finalCaptionPos, finalLabelPos, finalLockPos;
 
-    layoutDecorations(
-        contentArea,
-        captionRect,
-        labelRect,
-        m_frameRect,
-        finalCaptionPos,
-        finalLabelPos,
-        finalLockPos
-    );
+    layoutDecorations(contentArea, captionRect, labelRect,
+                      m_frameRect, finalCaptionPos, finalLabelPos, finalLockPos);
 
     Base::Vector3d captionLocation = feat->CaptionLocation.getValue();
 
@@ -948,7 +909,7 @@ void QGIView::drawBorder()
     prepareGeometryChange();
 }
 
-void QGIView::paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget)
+void QGIView::paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget)
 {
     QStyleOptionGraphicsItem myOption(*option);
     myOption.state &= ~QStyle::State_Selected;
@@ -975,12 +936,16 @@ QRectF QGIView::frameRect() const
         }
         if (
             // we only want the area defined by the edges
-            child->type() != UserType::QGIRichAnno && child->type() != UserType::QGEPath
-            && child->type() != UserType::QGMText && child->type() != UserType::QGCustomBorder
-            && child->type() != UserType::QGCustomLabel && child->type() != UserType::QGICaption
-            && child->type() != UserType::QGIVertex && child->type() != UserType::QGICMark
-            && child->type() != UserType::QGIViewDimension && child->type() != UserType::QGIViewBalloon
-        ) {
+            child->type() != UserType::QGIRichAnno &&
+            child->type() != UserType::QGEPath &&
+            child->type() != UserType::QGMText &&
+            child->type() != UserType::QGCustomBorder &&
+            child->type() != UserType::QGCustomLabel &&
+            child->type() != UserType::QGICaption &&
+            child->type() != UserType::QGIVertex &&
+            child->type() != UserType::QGICMark  &&
+            child->type() != UserType::QGIViewDimension &&
+            child->type() != UserType::QGIViewBalloon) {
             QRectF childRect = mapFromItem(child, child->boundingRect()).boundingRect();
             result = result.united(childRect);
         }
@@ -999,9 +964,13 @@ QRectF QGIView::customChildrenBoundingRect() const
         if (!child->isVisible()) {
             continue;
         }
-        if (child->type() != UserType::QGIRichAnno && child->type() != UserType::QGEPath
-            && child->type() != UserType::QGMText && child->type() != UserType::QGCustomBorder
-            && child->type() != UserType::QGCustomLabel && child->type() != UserType::QGICaption &&
+        if (
+            child->type() != UserType::QGIRichAnno &&
+            child->type() != UserType::QGEPath &&
+            child->type() != UserType::QGMText &&
+            child->type() != UserType::QGCustomBorder &&
+            child->type() != UserType::QGCustomLabel &&
+            child->type() != UserType::QGICaption &&
             // we treat vertices as part of the boundingRect to allow loose vertices outside of the
             // area defined by the edges as in frameRect()
             // child->type() != UserType::QGIVertex &&
@@ -1021,9 +990,7 @@ QRectF QGIView::boundingRect() const
     totalRect = totalRect.united(m_caption->boundingRect().translated(m_caption->pos()));
 
     if (m_lock && m_lock->isVisible()) {
-        totalRect = totalRect.united(
-            m_border->mapRectToParent(m_lock->boundingRect().translated(m_lock->pos()))
-        );
+        totalRect = totalRect.united(m_border->mapRectToParent(m_lock->boundingRect().translated(m_lock->pos())));
     }
     if (totalRect.isEmpty()) {
         return QRectF(0, 0, 1, 1);
@@ -1071,7 +1038,7 @@ MDIViewPage* QGIView::getMDIViewPage() const
 
 ViewProviderPage* QGIView::getViewProviderPage(TechDraw::DrawView* dView)
 {
-    if (!dView) {
+    if (!dView)  {
         return nullptr;
     }
     TechDraw::DrawPage* page = dView->findParentPage();
@@ -1087,10 +1054,10 @@ ViewProviderPage* QGIView::getViewProviderPage(TechDraw::DrawView* dView)
     return freecad_cast<ViewProviderPage*>(activeGui->getViewProvider(page));
 }
 
-// remove a child of this from scene while keeping scene indexes valid
+//remove a child of this from scene while keeping scene indexes valid
 void QGIView::removeChild(QGIView* child)
 {
-    if (child && (child->parentItem() == this)) {
+    if (child && (child->parentItem() == this) ) {
         prepareGeometryChange();
         scene()->removeItem(child);
     }
@@ -1100,9 +1067,7 @@ void QGIView::hideFrame()
 {
     m_border->hide();
 
-    ViewProviderDrawingView* vp = freecad_cast<ViewProviderDrawingView*>(
-        getViewProvider(getViewObject())
-    );
+    ViewProviderDrawingView* vp = freecad_cast<ViewProviderDrawingView*>(getViewProvider(getViewObject()));
     if (vp && vp->KeepLabel.getValue()) {
         m_label->show();
     }
@@ -1120,9 +1085,9 @@ void QGIView::addArbitraryItem(QGraphicsItem* qgi)
     }
 }
 
-void QGIView::switchParentItem(QGIView* targetParent)
+void QGIView::switchParentItem(QGIView *targetParent)
 {
-    auto currentParent = dynamic_cast<QGIView*>(this->parentItem());
+    auto currentParent = dynamic_cast<QGIView *>(this->parentItem());
     if (currentParent != targetParent) {
         if (targetParent) {
             targetParent->addToGroup(this);
@@ -1135,7 +1100,7 @@ void QGIView::switchParentItem(QGIView* targetParent)
             while (currentParent) {
                 currentParent->removeFromGroup(this);
                 currentParent->updateView();
-                currentParent = dynamic_cast<QGIView*>(this->parentItem());
+                currentParent = dynamic_cast<QGIView *>(this->parentItem());
             }
         }
     }
@@ -1151,7 +1116,8 @@ void QGIView::setStack(int z)
 void QGIView::setStackFromVP()
 {
     TechDraw::DrawView* feature = getViewObject();
-    ViewProviderDrawingView* vpdv = static_cast<ViewProviderDrawingView*>(getViewProvider(feature));
+    ViewProviderDrawingView* vpdv = static_cast<ViewProviderDrawingView*>
+        (getViewProvider(feature));
     int z = vpdv->getZ();
     setStack(z);
 }
@@ -1173,25 +1139,22 @@ QColor QGIView::getSelectColor()
 
 Base::Reference<ParameterGrp> QGIView::getParmGroupCol()
 {
-    return App::GetApplication()
-        .GetUserParameter()
-        .GetGroup("BaseApp")
-        ->GetGroup("Preferences")
-        ->GetGroup("Mod/TechDraw/Colors");
+    return App::GetApplication().GetUserParameter()
+        .GetGroup("BaseApp")->GetGroup("Preferences")->GetGroup("Mod/TechDraw/Colors");
 }
 
-// convert input font size in mm to scene units
-// note that when used to set font size this will result in
-// text that is smaller than sizeInMillimetres.  If exactly
-// correct sized text is required, use exactFontSize.
+//convert input font size in mm to scene units
+//note that when used to set font size this will result in
+//text that is smaller than sizeInMillimetres.  If exactly
+//correct sized text is required, use exactFontSize.
 int QGIView::calculateFontPixelSize(double sizeInMillimetres)
 {
     // Calculate font size in pixels by using resolution conversion
     // and round to nearest integer
-    return (int)(Rez::guiX(sizeInMillimetres) + 0.5);
+    return (int) (Rez::guiX(sizeInMillimetres) + 0.5);
 }
 
-int QGIView::calculateFontPixelWidth(const QFont& font)
+int QGIView::calculateFontPixelWidth(const QFont &font)
 {
     // Return the width of digit 0, most likely the most wide digit
     return Gui::QtTools::horizontalAdvance(QFontMetrics(font), QChar::fromLatin1('0'));
@@ -1199,23 +1162,16 @@ int QGIView::calculateFontPixelWidth(const QFont& font)
 
 const double QGIView::DefaultFontSizeInMM = 5.0;
 
-void QGIView::dumpRect(const char* text, QRectF rect)
-{
-    Base::Console().message(
-        "DUMP - {} - rect: ({:.3f}, {:.3f}) x ({:.3f}, {:.3f})\n",
-        text,
-        rect.left(),
-        rect.top(),
-        rect.right(),
-        rect.bottom()
-    );
+void QGIView::dumpRect(const char* text, QRectF rect) {
+    Base::Console().message("DUMP - {} - rect: ({:.3f}, {:.3f}) x ({:.3f}, {:.3f})\n", text,
+                            rect.left(), rect.top(), rect.right(), rect.bottom());
 }
 
-// determine the required font size to generate text with upper case
-// letter height = nominalSize
+//determine the required font size to generate text with upper case
+//letter height = nominalSize
 int QGIView::exactFontSize(std::string fontFamily, double nominalSize)
 {
-    double sceneSize = Rez::guiX(nominalSize);  // desired height in scene units
+    double sceneSize = Rez::guiX(nominalSize);      //desired height in scene units
     QFont font;
     font.setFamily(QString::fromUtf8(fontFamily.c_str()));
     font.setPixelSize(sceneSize);
@@ -1254,26 +1210,22 @@ void QGIView::makeMark(QPointF pos, QColor color)
 
 void QGIView::updateFrameVisibility()
 {
-    ViewProviderDrawingView* vp = freecad_cast<ViewProviderDrawingView*>(
-        getViewProvider(getViewObject())
-    );
+    ViewProviderDrawingView* vp = freecad_cast<ViewProviderDrawingView*>(getViewProvider(getViewObject()));
     if (shouldShowFrame()) {
         m_border->show();
         m_label->show();
         if (m_lock && getViewObject()) {
             m_lock->setVisible(getViewObject()->isLocked() && getViewObject()->showLock());
         }
-    }
-    else {
+    } else {
         m_border->hide();
         if (vp && vp->KeepLabel.getValue()) {
             m_label->show();
-        }
-        else {
+        } else {
             m_label->hide();
         }
         if (m_lock) {
-            m_lock->hide();
+             m_lock->hide();
         }
     }
 }
@@ -1284,7 +1236,8 @@ bool QGIView::isViewSelected() const
     if (!viewObj || !viewObj->getDocument()) {
         return false;
     }
-    const auto selection = Gui::Selection().getSelectionEx(viewObj->getDocument()->getName());
+    const auto selection =
+        Gui::Selection().getSelectionEx(viewObj->getDocument()->getName());
     for (const auto& selObj : selection) {
         if (selObj.getObject() == viewObj) {
             return true;
@@ -1304,7 +1257,7 @@ bool QGIView::shouldShowFrame() const
     }
 
     ViewFrameMode frameMode = PreferencesGui::getViewFrameMode();
-    switch (frameMode) {
+    switch(frameMode) {
         case ViewFrameMode::Manual:
             return shouldShowFromViewProvider();
         case ViewFrameMode::AlwaysOn:
@@ -1356,14 +1309,13 @@ void QGIView::setMovableFlag()
 {
     if (getViewObject()->isLocked()) {
         setFlag(QGraphicsItem::ItemIsMovable, false);
-    }
-    else {
+    } else {
         setFlag(QGraphicsItem::ItemIsMovable, true);
     }
 }
 
 //! Retrieves objects of type T with given indexes
-template<typename T>
+template <typename T>
 std::vector<T> QGIView::getObjects(std::vector<int> indexes)
 {
     QList<QGraphicsItem*> children = childItems();

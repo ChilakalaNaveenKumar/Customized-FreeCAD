@@ -22,7 +22,7 @@
  *                                                                         *
  ***************************************************************************/
 
-#include <QStatusBar>
+# include <QStatusBar>
 
 
 #include <App/Document.h>
@@ -61,28 +61,28 @@ using namespace TechDrawGui;
 using DU = DrawUtil;
 using DGU = DrawGuiUtil;
 
-constexpr int MessageDisplayTime {3000};
+constexpr int MessageDisplayTime{3000};
 
-TaskLeaderLine::TaskLeaderLine(TechDrawGui::ViewProviderLeader* leadVP)
-    : ui(new Ui_TaskLeaderLine)
-    , m_tracker(nullptr)
-    , m_lineVP(leadVP)
-    , m_baseFeat(nullptr)
-    , m_basePage(nullptr)
-    , m_lineFeat(m_lineVP->getFeature())
-    , m_qgParent(nullptr)
-    , m_createMode(false)
-    , m_trackerMode(QGTracker::TrackerMode::None)
-    , m_saveContextPolicy(Qt::DefaultContextMenu)
-    , m_inProgressLock(false)
-    , m_qgLeader(nullptr)
-    , m_btnOK(nullptr)
-    , m_btnCancel(nullptr)
-    , m_pbTrackerState(TrackerAction::EDIT)
-    , m_saveX(0.0)
-    , m_saveY(0.0)
+TaskLeaderLine::TaskLeaderLine(TechDrawGui::ViewProviderLeader* leadVP) :
+    ui(new Ui_TaskLeaderLine),
+    m_tracker(nullptr),
+    m_lineVP(leadVP),
+    m_baseFeat(nullptr),
+    m_basePage(nullptr),
+    m_lineFeat(m_lineVP->getFeature()),
+    m_qgParent(nullptr),
+    m_createMode(false),
+    m_trackerMode(QGTracker::TrackerMode::None),
+    m_saveContextPolicy(Qt::DefaultContextMenu),
+    m_inProgressLock(false),
+    m_qgLeader(nullptr),
+    m_btnOK(nullptr),
+    m_btnCancel(nullptr),
+    m_pbTrackerState(TrackerAction::EDIT),
+    m_saveX(0.0),
+    m_saveY(0.0)
 {
-    // existence of leadVP is guaranteed by caller being ViewProviderLeaderLine.setEdit
+    //existence of leadVP is guaranteed by caller being ViewProviderLeaderLine.setEdit
 
 
     m_basePage = m_lineFeat->findParentPage();
@@ -91,7 +91,7 @@ TaskLeaderLine::TaskLeaderLine(TechDrawGui::ViewProviderLeader* leadVP)
     }
     App::DocumentObject* obj = m_lineFeat->LeaderParent.getValue();
     if (obj) {
-        if (obj->isDerivedFrom<TechDraw::DrawView>()) {
+        if (obj->isDerivedFrom<TechDraw::DrawView>() )  {
             m_baseFeat = static_cast<TechDraw::DrawView*>(m_lineFeat->LeaderParent.getValue());
         }
     }
@@ -105,7 +105,7 @@ TaskLeaderLine::TaskLeaderLine(TechDrawGui::ViewProviderLeader* leadVP)
         m_qgParent = m_vpp->getQGSPage()->findQViewForDocObj(m_baseFeat);
     }
 
-    // TODO: when/if leaders are allowed to be parented to Page, check for m_baseFeat will be removed
+    //TODO: when/if leaders are allowed to be parented to Page, check for m_baseFeat will be removed
     if (!m_baseFeat || !m_basePage) {
         Base::Console().error("TaskLeaderLine - bad parameters (2).  Cannot proceed.\n");
         return;
@@ -115,10 +115,14 @@ TaskLeaderLine::TaskLeaderLine(TechDrawGui::ViewProviderLeader* leadVP)
 
     setUiEdit();
 
-    m_attachPoint = Rez::guiX(Base::Vector3d(m_lineFeat->X.getValue(), -m_lineFeat->Y.getValue(), 0.0));
+    m_attachPoint = Rez::guiX(Base::Vector3d(m_lineFeat->X.getValue(),
+                                            -m_lineFeat->Y.getValue(),
+                                             0.0));
 
-    connect(ui->pbTracker, &QPushButton::clicked, this, &TaskLeaderLine::onTrackerClicked);
-    connect(ui->pbCancelEdit, &QPushButton::clicked, this, &TaskLeaderLine::onCancelEditClicked);
+    connect(ui->pbTracker, &QPushButton::clicked,
+            this, &TaskLeaderLine::onTrackerClicked);
+    connect(ui->pbCancelEdit, &QPushButton::clicked,
+            this, &TaskLeaderLine::onCancelEditClicked);
     ui->pbCancelEdit->setEnabled(false);
 
     saveState();
@@ -129,27 +133,28 @@ TaskLeaderLine::TaskLeaderLine(TechDrawGui::ViewProviderLeader* leadVP)
     }
 }
 
-// ctor for creation
-TaskLeaderLine::TaskLeaderLine(TechDraw::DrawView* baseFeat, TechDraw::DrawPage* page)
-    : ui(new Ui_TaskLeaderLine)
-    , m_tracker(nullptr)
-    , m_lineVP(nullptr)
-    , m_baseFeat(baseFeat)
-    , m_basePage(page)
-    , m_lineFeat(nullptr)
-    , m_qgParent(nullptr)
-    , m_createMode(true)
-    , m_trackerMode(QGTracker::TrackerMode::None)
-    , m_saveContextPolicy(Qt::DefaultContextMenu)
-    , m_inProgressLock(false)
-    , m_qgLeader(nullptr)
-    , m_btnOK(nullptr)
-    , m_btnCancel(nullptr)
-    , m_pbTrackerState(TrackerAction::PICK)
-    , m_saveX(0.0)
-    , m_saveY(0.0)
+//ctor for creation
+TaskLeaderLine::TaskLeaderLine(TechDraw::DrawView* baseFeat,
+                               TechDraw::DrawPage* page) :
+    ui(new Ui_TaskLeaderLine),
+    m_tracker(nullptr),
+    m_lineVP(nullptr),
+    m_baseFeat(baseFeat),
+    m_basePage(page),
+    m_lineFeat(nullptr),
+    m_qgParent(nullptr),
+    m_createMode(true),
+    m_trackerMode(QGTracker::TrackerMode::None),
+    m_saveContextPolicy(Qt::DefaultContextMenu),
+    m_inProgressLock(false),
+    m_qgLeader(nullptr),
+    m_btnOK(nullptr),
+    m_btnCancel(nullptr),
+    m_pbTrackerState(TrackerAction::PICK),
+    m_saveX(0.0),
+    m_saveY(0.0)
 {
-    // existence of basePage and baseFeat is checked in CmdTechDrawLeaderLine (CommandAnnotate.cpp)
+    //existence of basePage and baseFeat is checked in CmdTechDrawLeaderLine (CommandAnnotate.cpp)
 
     Gui::Document* activeGui = Gui::Application::Instance->getDocument(m_basePage->getDocument());
     Gui::ViewProvider* vp = activeGui->getViewProvider(m_basePage);
@@ -163,8 +168,10 @@ TaskLeaderLine::TaskLeaderLine(TechDraw::DrawView* baseFeat, TechDraw::DrawPage*
 
     setUiPrimary();
 
-    connect(ui->pbTracker, &QPushButton::clicked, this, &TaskLeaderLine::onTrackerClicked);
-    connect(ui->pbCancelEdit, &QPushButton::clicked, this, &TaskLeaderLine::onCancelEditClicked);
+    connect(ui->pbTracker, &QPushButton::clicked,
+            this, &TaskLeaderLine::onTrackerClicked);
+    connect(ui->pbCancelEdit, &QPushButton::clicked,
+            this, &TaskLeaderLine::onCancelEditClicked);
     ui->pbCancelEdit->setEnabled(false);
 
     m_trackerMode = QGTracker::TrackerMode::Line;
@@ -193,12 +200,12 @@ void TaskLeaderLine::restoreState()
 
 void TaskLeaderLine::updateTask()
 {
-    //    blockUpdate = true;
+//    blockUpdate = true;
 
-    //    blockUpdate = false;
+//    blockUpdate = false;
 }
 
-void TaskLeaderLine::changeEvent(QEvent* event)
+void TaskLeaderLine::changeEvent(QEvent *event)
 {
     if (event->type() == QEvent::LanguageChange) {
         ui->retranslateUi(this);
@@ -219,8 +226,7 @@ void TaskLeaderLine::setUiPrimary()
     if (m_vpp->getMDIViewPage()) {
         ui->pbTracker->setEnabled(true);
         ui->pbCancelEdit->setEnabled(true);
-    }
-    else {
+    } else {
         ui->pbTracker->setEnabled(false);
         ui->pbCancelEdit->setEnabled(false);
     }
@@ -239,8 +245,8 @@ void TaskLeaderLine::setUiPrimary()
     ui->cpLineColor->setColor(PreferencesGui::leaderColor().asValue<QColor>());
 }
 
-// switch widgets related to ViewProvider on/off
-// there is no ViewProvider until some time after feature is created.
+//switch widgets related to ViewProvider on/off
+//there is no ViewProvider until some time after feature is created.
 void TaskLeaderLine::enableVPUi(bool enable)
 {
     ui->cpLineColor->setEnabled(enable);
@@ -259,27 +265,16 @@ void TaskLeaderLine::setUiEdit()
 
         DrawGuiUtil::loadArrowBox(ui->cboxStartSym);
         ui->cboxStartSym->setCurrentIndex(m_lineFeat->StartSymbol.getValue());
-        connect(
-            ui->cboxStartSym,
-            qOverload<int>(&QComboBox::currentIndexChanged),
-            this,
-            &TaskLeaderLine::onStartSymbolChanged
-        );
+        connect(ui->cboxStartSym, qOverload<int>(&QComboBox::currentIndexChanged), this, &TaskLeaderLine::onStartSymbolChanged);
         DrawGuiUtil::loadArrowBox(ui->cboxEndSym);
         ui->cboxEndSym->setCurrentIndex(m_lineFeat->EndSymbol.getValue());
-        connect(
-            ui->cboxEndSym,
-            qOverload<int>(&QComboBox::currentIndexChanged),
-            this,
-            &TaskLeaderLine::onEndSymbolChanged
-        );
+        connect(ui->cboxEndSym, qOverload<int>(&QComboBox::currentIndexChanged), this, &TaskLeaderLine::onEndSymbolChanged);
 
         ui->pbTracker->setText(tr("Edit Points"));
         if (m_vpp->getMDIViewPage()) {
             ui->pbTracker->setEnabled(true);
             ui->pbCancelEdit->setEnabled(true);
-        }
-        else {
+        } else {
             ui->pbTracker->setEnabled(false);
             ui->pbCancelEdit->setEnabled(false);
         }
@@ -292,18 +287,8 @@ void TaskLeaderLine::setUiEdit()
     }
     connect(ui->cpLineColor, &ColorButton::changed, this, &TaskLeaderLine::onColorChanged);
     ui->dsbWeight->setMinimum(0);
-    connect(
-        ui->dsbWeight,
-        qOverload<double>(&QuantitySpinBox::valueChanged),
-        this,
-        &TaskLeaderLine::onLineWidthChanged
-    );
-    connect(
-        ui->cboxStyle,
-        qOverload<int>(&QComboBox::currentIndexChanged),
-        this,
-        &TaskLeaderLine::onLineStyleChanged
-    );
+    connect(ui->dsbWeight, qOverload<double>(&QuantitySpinBox::valueChanged), this, &TaskLeaderLine::onLineWidthChanged);
+    connect(ui->cboxStyle, qOverload<int>(&QComboBox::currentIndexChanged), this, &TaskLeaderLine::onLineStyleChanged);
 }
 
 void TaskLeaderLine::recomputeFeature()
@@ -358,34 +343,18 @@ void TaskLeaderLine::createLeaderFeature(std::vector<Base::Vector3d> sceneDeltas
     std::string PageName = m_basePage->getNameInDocument();
 
     int tid = Gui::Command::openActiveDocumentCommand(QT_TRANSLATE_NOOP("Command", "Create Leader"));
-    Command::doCommand(
-        Command::Doc,
-        "App.activeDocument().addObject('%s', '%s')",
-        m_leaderType.c_str(),
-        m_leaderName.c_str()
-    );
-    Command::doCommand(
-        Command::Doc,
-        "App.activeDocument().%s.translateLabel('DrawLeaderLine', 'LeaderLine', '%s')",
-        m_leaderName.c_str(),
-        m_leaderName.c_str()
-    );
+    Command::doCommand(Command::Doc, "App.activeDocument().addObject('%s', '%s')",
+                       m_leaderType.c_str(), m_leaderName.c_str());
+    Command::doCommand(Command::Doc, "App.activeDocument().%s.translateLabel('DrawLeaderLine', 'LeaderLine', '%s')",
+              m_leaderName.c_str(), m_leaderName.c_str());
 
-    Command::doCommand(
-        Command::Doc,
-        "App.activeDocument().%s.addView(App.activeDocument().%s)",
-        PageName.c_str(),
-        m_leaderName.c_str()
-    );
+    Command::doCommand(Command::Doc, "App.activeDocument().%s.addView(App.activeDocument().%s)",
+                       PageName.c_str(), m_leaderName.c_str());
 
-    double baseRotation {0};
+    double baseRotation{0};
     if (m_baseFeat) {
-        Command::doCommand(
-            Command::Doc,
-            "App.activeDocument().%s.LeaderParent = App.activeDocument().%s",
-            m_leaderName.c_str(),
-            m_baseFeat->getNameInDocument()
-        );
+        Command::doCommand(Command::Doc, "App.activeDocument().%s.LeaderParent = App.activeDocument().%s",
+                               m_leaderName.c_str(), m_baseFeat->getNameInDocument());
         baseRotation = m_baseFeat->Rotation.getValue();
     }
 
@@ -396,26 +365,25 @@ void TaskLeaderLine::createLeaderFeature(std::vector<Base::Vector3d> sceneDeltas
 
     if (obj->isDerivedFrom<TechDraw::DrawLeaderLine>()) {
         m_lineFeat = static_cast<TechDraw::DrawLeaderLine*>(obj);
-        auto forMath {m_attachPoint};
+        auto forMath{m_attachPoint};
         if (baseRotation != 0) {
             forMath = DU::invertY(forMath);
             forMath.RotateZ(-Base::toRadians(baseRotation));
             forMath = DU::invertY(forMath);
         }
         m_attachPoint = forMath;
-        m_lineFeat->setPosition(Rez::appX(m_attachPoint.x), Rez::appX(-m_attachPoint.y), true);
+        m_lineFeat->setPosition(Rez::appX(m_attachPoint.x), Rez::appX(- m_attachPoint.y), true);
         if (!sceneDeltas.empty()) {
             std::vector<Base::Vector3d> pageDeltas;
-            // convert deltas to mm. leader points are stored inverted, so we do not convert to
-            // conventional Y axis
+            // convert deltas to mm. leader points are stored inverted, so we do not convert to conventional Y axis
             for (auto& delta : sceneDeltas) {
                 Base::Vector3d deltaInPageCoords = Rez::appX(delta);
                 pageDeltas.push_back(deltaInPageCoords);
             }
 
             // already unrotated, now convert to unscaled, but inverted
-            bool doScale {true};
-            bool doRotate {false};
+            bool doScale{true};
+            bool doRotate{false};
             auto temp = m_lineFeat->makeCanonicalPointsInverted(pageDeltas, doScale, doRotate);
             m_lineFeat->WayPoints.setValues(temp);
         }
@@ -437,7 +405,7 @@ void TaskLeaderLine::createLeaderFeature(std::vector<Base::Vector3d> sceneDeltas
     Gui::Command::updateActive();
     Gui::Command::commitCommand(tid);
 
-    // trigger claimChildren in tree
+    //trigger claimChildren in tree
     if (m_baseFeat) {
         m_baseFeat->touch();
     }
@@ -452,10 +420,7 @@ void TaskLeaderLine::createLeaderFeature(std::vector<Base::Vector3d> sceneDeltas
 void TaskLeaderLine::dumpTrackerPoints(std::vector<Base::Vector3d>& tPoints) const
 {
     Base::Console().message("TTL::dumpTrackerPoints({})\n", tPoints.size());
-    Base::Console().message(
-        "TTL::dumpTrackerPoints - attach point: {}\n",
-        DU::formatVector(m_attachPoint)
-    );
+    Base::Console().message("TTL::dumpTrackerPoints - attach point: {}\n", DU::formatVector(m_attachPoint));
     for (auto& point : tPoints) {
         Base::Console().message("TTL::dumpTrackerPoints - a point: {}\n", DU::formatVector(point));
     }
@@ -463,9 +428,9 @@ void TaskLeaderLine::dumpTrackerPoints(std::vector<Base::Vector3d>& tPoints) con
 
 void TaskLeaderLine::updateLeaderFeature()
 {
-    //    Base::Console().message("TTL::updateLeaderFeature()\n");
+//    Base::Console().message("TTL::updateLeaderFeature()\n");
     int tid = Gui::Command::openActiveDocumentCommand(QT_TRANSLATE_NOOP("Command", "Edit Leader"));
-    // waypoints & x, y are updated by QGILeaderLine (for edits only!)
+    //waypoints & x, y are updated by QGILeaderLine (for edits only!)
     commonFeatureUpdate();
     Base::Color ac;
     ac.setValue<QColor>(ui->cpLineColor->color());
@@ -485,14 +450,14 @@ void TaskLeaderLine::updateLeaderFeature()
 void TaskLeaderLine::commonFeatureUpdate()
 {
     int start = ui->cboxStartSym->currentIndex();
-    int end = ui->cboxEndSym->currentIndex();
+    int end   = ui->cboxEndSym->currentIndex();
     m_lineFeat->StartSymbol.setValue(start);
     m_lineFeat->EndSymbol.setValue(end);
 }
 
 void TaskLeaderLine::removeFeature()
 {
-    //    Base::Console().message("TTL::removeFeature()\n");
+//    Base::Console().message("TTL::removeFeature()\n");
     if (!m_lineFeat) {
         return;
     }
@@ -500,27 +465,18 @@ void TaskLeaderLine::removeFeature()
     if (m_createMode) {
         try {
             std::string PageName = m_basePage->getNameInDocument();
-            Gui::Command::doCommand(
-                Gui::Command::Gui,
-                "App.activeDocument().%s.removeView(App.activeDocument().%s)",
-                PageName.c_str(),
-                m_lineFeat->getNameInDocument()
-            );
-            Gui::Command::doCommand(
-                Gui::Command::Gui,
-                "App.activeDocument().removeObject('%s')",
-                m_lineFeat->getNameInDocument()
-            );
+            Gui::Command::doCommand(Gui::Command::Gui, "App.activeDocument().%s.removeView(App.activeDocument().%s)",
+                                    PageName.c_str(), m_lineFeat->getNameInDocument());
+            Gui::Command::doCommand(Gui::Command::Gui, "App.activeDocument().removeObject('%s')",
+                                        m_lineFeat->getNameInDocument());
         }
         catch (...) {
             Base::Console().message("TTL::removeFeature - failed to delete feature\n");
             return;
         }
-    }
-    else {
+    } else {
         if (Gui::Command::hasPendingCommand()) {
-            std::vector<std::string> undos
-                = Gui::Application::Instance->activeDocument()->getUndoVector();
+            std::vector<std::string> undos = Gui::Application::Instance->activeDocument()->getUndoVector();
             Gui::Application::Instance->activeDocument()->undo(1);
         }
     }
@@ -535,7 +491,8 @@ void TaskLeaderLine::onTrackerClicked(bool clicked)
         return;
     }
 
-    if (m_pbTrackerState == TrackerAction::SAVE && getCreateMode()) {
+    if ( m_pbTrackerState == TrackerAction::SAVE &&
+         getCreateMode() ){
         if (m_tracker) {
             m_tracker->terminateDrawing();
         }
@@ -548,7 +505,8 @@ void TaskLeaderLine::onTrackerClicked(bool clicked)
         return;
     }
 
-    if (m_pbTrackerState == TrackerAction::SAVE && !getCreateMode()) {  // edit mode
+    if ( m_pbTrackerState == TrackerAction::SAVE &&
+         !getCreateMode() ) {                //edit mode
         if (m_qgLeader) {
             m_qgLeader->closeEdit();
         }
@@ -561,7 +519,7 @@ void TaskLeaderLine::onTrackerClicked(bool clicked)
         return;
     }
 
-    // TrackerAction::PICK or TrackerAction::EDIT
+    //TrackerAction::PICK or TrackerAction::EDIT
     if (getCreateMode()) {
         m_inProgressLock = true;
         m_saveContextPolicy = m_vpp->getMDIViewPage()->contextMenuPolicy();
@@ -578,10 +536,9 @@ void TaskLeaderLine::onTrackerClicked(bool clicked)
         ui->pbCancelEdit->setEnabled(true);
         m_pbTrackerState = TrackerAction::SAVE;
         enableTaskButtons(false);
-    }
-    else {  // edit mode
+    } else {    //edit mode
         // pageDeltas are in mm with conventional Y axis
-        auto pageDeltas = m_lineFeat->getScaledAndRotatedPoints();
+        auto pageDeltas =  m_lineFeat->getScaledAndRotatedPoints();
 
         m_sceneDeltas.clear();
         m_sceneDeltas.reserve(pageDeltas.size());
@@ -590,7 +547,7 @@ void TaskLeaderLine::onTrackerClicked(bool clicked)
             m_sceneDeltas.push_back(DGU::toSceneCoords(entry, false));
         }
 
-        if (!m_sceneDeltas.empty()) {  // regular edit session
+        if (!m_sceneDeltas.empty()) {    //regular edit session
             m_inProgressLock = true;
             m_saveContextPolicy = m_vpp->getMDIViewPage()->contextMenuPolicy();
             m_vpp->getMDIViewPage()->setContextMenuPolicy(Qt::PreventContextMenu);
@@ -598,13 +555,13 @@ void TaskLeaderLine::onTrackerClicked(bool clicked)
             auto qgLead = dynamic_cast<QGILeaderLine*>(qgiv);
 
             if (!qgLead) {
-                // tarfu
+                //tarfu
                 Base::Console().error("TaskLeaderLine - cannot find leader graphic\n");
-                // now what? throw will generate "unknown unhandled exception"
-            }
-            else {
+                //now what? throw will generate "unknown unhandled exception"
+            } else {
                 m_qgLeader = qgLead;
-                connect(qgLead, &QGILeaderLine::editComplete, this, &TaskLeaderLine::onPointEditComplete);
+                connect(qgLead, &QGILeaderLine::editComplete,
+                        this, &TaskLeaderLine::onPointEditComplete);
                 qgLead->startPathEdit();
                 QString msg = tr("Click and drag markers to adjust leader line");
                 getMainWindow()->statusBar()->show();
@@ -615,8 +572,7 @@ void TaskLeaderLine::onTrackerClicked(bool clicked)
                 m_pbTrackerState = TrackerAction::SAVE;
                 enableTaskButtons(false);
             }
-        }
-        else {  // need to recreate leaderline
+        } else { // need to recreate leaderline
             m_inProgressLock = true;
             m_saveContextPolicy = m_vpp->getMDIViewPage()->contextMenuPolicy();
             m_vpp->getMDIViewPage()->setContextMenuPolicy(Qt::PreventContextMenu);
@@ -638,7 +594,7 @@ void TaskLeaderLine::onTrackerClicked(bool clicked)
 
 void TaskLeaderLine::startTracker()
 {
-    //    Base::Console().message("TTL::startTracker()\n");
+//    Base::Console().message("TTL::startTracker()\n");
     if (!m_vpp->getQGSPage()) {
         return;
     }
@@ -649,10 +605,12 @@ void TaskLeaderLine::startTracker()
 
     if (!m_tracker) {
         m_tracker = new QGTracker(m_vpp->getQGSPage(), m_trackerMode);
-        QObject::connect(m_tracker, &QGTracker::drawingFinished, this, &TaskLeaderLine::onTrackerFinished);
-    }
-    else {
-        // this is too harsh. but need to avoid restarting process
+        QObject::connect(
+            m_tracker, &QGTracker::drawingFinished,
+            this     , &TaskLeaderLine::onTrackerFinished
+           );
+    } else {
+        //this is too harsh. but need to avoid restarting process
         throw Base::RuntimeError("TechDrawNewLeader - tracker already active\n");
     }
     setEditCursor(Qt::CrossCursor);
@@ -663,8 +621,8 @@ void TaskLeaderLine::startTracker()
 
 void TaskLeaderLine::onTrackerFinished(std::vector<QPointF> trackerScenePoints, QGIView* qgParent)
 {
-    // in this case, we already know who the parent is.  We don't need QGTracker to tell us.
-    (void)qgParent;
+    //in this case, we already know who the parent is.  We don't need QGTracker to tell us.
+    (void) qgParent;
     //    Base::Console().message("TTL::onTrackerFinished() - parent: {:X}\n", qgParent);
     if (trackerScenePoints.empty()) {
         Base::Console().error("TaskLeaderLine - no points available\n");
@@ -676,10 +634,9 @@ void TaskLeaderLine::onTrackerFinished(std::vector<QPointF> trackerScenePoints, 
         QPointF mapped = m_qgParent->mapFromScene(trackerScenePoints.front()) / scale;
         m_attachPoint = Base::Vector3d(mapped.x(), mapped.y(), 0.0);
         m_sceneDeltas = scenePointsToDeltas(trackerScenePoints);
-    }
-    else {
+    } else {
         Base::Console().message("TTL::onTrackerFinished - cannot find parent graphic!\n");
-        // blow up!?
+        //blow up!?
         throw Base::RuntimeError("TaskLeaderLine - cannot find parent graphic");
     }
 
@@ -688,11 +645,11 @@ void TaskLeaderLine::onTrackerFinished(std::vector<QPointF> trackerScenePoints, 
     Gui::getMainWindow()->showMessage(msg, MessageDisplayTime);
     enableTaskButtons(true);
 
-    // ??? why does the tracker go to sleep when we are finished with it? why not removeTracker
+            // ??? why does the tracker go to sleep when we are finished with it? why not removeTracker
     m_tracker->sleep(true);
     m_inProgressLock = false;
 
-    // can not pick points any more?
+            // can not pick points any more?
     ui->pbTracker->setEnabled(false);
     ui->pbCancelEdit->setEnabled(false);
 
@@ -705,7 +662,7 @@ void TaskLeaderLine::onTrackerFinished(std::vector<QPointF> trackerScenePoints, 
 // this is called at every possible exit path?
 void TaskLeaderLine::removeTracker()
 {
-    //    Base::Console().message("TTL::removeTracker()\n");
+//    Base::Console().message("TTL::removeTracker()\n");
     if (!m_vpp->getQGSPage()) {
         return;
     }
@@ -719,8 +676,8 @@ void TaskLeaderLine::removeTracker()
 void TaskLeaderLine::onCancelEditClicked(bool clicked)
 {
     Q_UNUSED(clicked);
-    //    Base::Console().message("TTL::onCancelEditClicked() m_pbTrackerState: {}\n",
-    //                            m_pbTrackerState);
+//    Base::Console().message("TTL::onCancelEditClicked() m_pbTrackerState: {}\n",
+//                            m_pbTrackerState);
     abandonEditSession();
     if (m_lineFeat) {
         m_lineFeat->requestPaint();
@@ -747,11 +704,10 @@ QGIView* TaskLeaderLine::findParentQGIV()
         return nullptr;
     }
 
-    return vpdv->getQView();
-    ;
+    return vpdv->getQView();;
 }
 
-void TaskLeaderLine::setEditCursor(const QCursor& cursor)
+void TaskLeaderLine::setEditCursor(const QCursor &cursor)
 {
     if (!m_vpp->getQGSPage()) {
         return;
@@ -772,12 +728,12 @@ std::vector<Base::Vector3d> TaskLeaderLine::scenePointsToDeltas(std::vector<QPoi
     std::vector<Base::Vector3d> result;
     auto frontPoint = DU::toVector3d(m_qgParent->mapFromScene(scenePoints.front()));
     result.reserve(scenePoints.size());
-    for (auto& point : scenePoints) {
+    for (auto& point: scenePoints) {
         auto viewPoint = m_qgParent->mapFromScene(point);
         auto vPoint = DU::toVector3d(viewPoint);
         auto delta = vPoint - frontPoint;
         auto rotationDeg = m_baseFeat->Rotation.getValue();
-        auto deltaUnrotated {delta};
+        auto deltaUnrotated{delta};
         if (rotationDeg != 0) {
             deltaUnrotated = DU::invertY(deltaUnrotated);
             deltaUnrotated.RotateZ(-Base::toRadians(rotationDeg));
@@ -790,12 +746,12 @@ std::vector<Base::Vector3d> TaskLeaderLine::scenePointsToDeltas(std::vector<QPoi
 }
 
 //******************************************************************************
-// void TaskLeaderLine::onPointEditComplete(std::vector<QPointF> pts, QGIView* parent)
+//void TaskLeaderLine::onPointEditComplete(std::vector<QPointF> pts, QGIView* parent)
 
 //! point edit session completed.  reset ui to initial state.
 void TaskLeaderLine::onPointEditComplete()
 {
-    //    Base::Console().message("TTL::onPointEditComplete()\n");
+//    Base::Console().message("TTL::onPointEditComplete()\n");
     m_inProgressLock = false;
 
     m_pbTrackerState = TrackerAction::EDIT;
@@ -810,8 +766,8 @@ void TaskLeaderLine::onPointEditComplete()
 //! start editing points again.  leave the existing tracker instance in place.
 void TaskLeaderLine::abandonEditSession()
 {
-    //    Base::Console().message("TTL::abandonEditSession()\n");
-    constexpr int MessageDuration {4000};
+//    Base::Console().message("TTL::abandonEditSession()\n");
+    constexpr int MessageDuration{4000};
     if (m_qgLeader) {
         // tell the graphics item that we are giving up so it should do any clean up it needs.
         m_qgLeader->abandonEdit();
@@ -829,7 +785,8 @@ void TaskLeaderLine::abandonEditSession()
     setEditCursor(Qt::ArrowCursor);
 }
 
-void TaskLeaderLine::saveButtons(QPushButton* btnOK, QPushButton* btnCancel)
+void TaskLeaderLine::saveButtons(QPushButton* btnOK,
+                             QPushButton* btnCancel)
 {
     m_btnOK = btnOK;
     m_btnCancel = btnCancel;
@@ -845,25 +802,23 @@ void TaskLeaderLine::enableTaskButtons(bool enable)
 
 bool TaskLeaderLine::accept()
 {
-    //    Base::Console().message("TTL::accept()\n");
+//    Base::Console().message("TTL::accept()\n");
     if (m_inProgressLock) {
-        // accept() button shouldn't be available if there is an edit in progress.
+        //accept() button shouldn't be available if there is an edit in progress.
         abandonEditSession();
         removeTracker();
         return true;
     }
 
     Gui::Document* doc = Gui::Application::Instance->getDocument(m_basePage->getDocument());
-    if (!doc) {
+    if (!doc)
         return false;
-    }
 
-    if (!getCreateMode()) {
-        //        removeTracker();
+    if (!getCreateMode())  {
+//        removeTracker();
         updateLeaderFeature();
-    }
-    else {
-        //        removeTracker();
+    } else {
+//        removeTracker();
         createLeaderFeature(m_sceneDeltas);
     }
     m_trackerMode = QGTracker::TrackerMode::None;
@@ -871,9 +826,8 @@ bool TaskLeaderLine::accept()
 
     Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");
 
-    if (m_vpp->getMDIViewPage()) {
+    if (m_vpp->getMDIViewPage())
         m_vpp->getMDIViewPage()->setContextMenuPolicy(m_saveContextPolicy);
-    }
 
     return true;
 }
@@ -881,29 +835,28 @@ bool TaskLeaderLine::accept()
 bool TaskLeaderLine::reject()
 {
     if (m_inProgressLock) {
-        //        Base::Console().message("TTL::reject - edit in progress!!\n");
-        // reject() button shouldn't be available if there is an edit in progress.
+//        Base::Console().message("TTL::reject - edit in progress!!\n");
+        //reject() button shouldn't be available if there is an edit in progress.
         abandonEditSession();
         removeTracker();
         return false;
     }
 
     Gui::Document* doc = Gui::Application::Instance->getDocument(m_basePage->getDocument());
-    if (!doc) {
+    if (!doc)
         return false;
-    }
 
-    if (getCreateMode() && m_lineFeat) {
+    if (getCreateMode() && m_lineFeat)  {
         removeFeature();
     }
-    else {
+    else  {
         restoreState();
     }
 
     m_trackerMode = QGTracker::TrackerMode::None;
     removeTracker();
 
-    // make sure any dangling objects are cleaned up
+    //make sure any dangling objects are cleaned up
     Gui::Command::doCommand(Gui::Command::Gui, "App.activeDocument().recompute()");
     Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");
 
@@ -915,16 +868,13 @@ bool TaskLeaderLine::reject()
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-TaskDlgLeaderLine::TaskDlgLeaderLine(TechDraw::DrawView* baseFeat, TechDraw::DrawPage* page)
+TaskDlgLeaderLine::TaskDlgLeaderLine(TechDraw::DrawView* baseFeat,
+                                     TechDraw::DrawPage* page)
     : TaskDialog()
 {
-    widget = new TaskLeaderLine(baseFeat, page);
-    taskbox = new Gui::TaskView::TaskBox(
-        Gui::BitmapFactory().pixmap("actions/TechDraw_LeaderLine"),
-        widget->windowTitle(),
-        true,
-        nullptr
-    );
+    widget  = new TaskLeaderLine(baseFeat, page);
+    taskbox = new Gui::TaskView::TaskBox(Gui::BitmapFactory().pixmap("actions/TechDraw_LeaderLine"),
+                                             widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
 }
@@ -932,23 +882,20 @@ TaskDlgLeaderLine::TaskDlgLeaderLine(TechDraw::DrawView* baseFeat, TechDraw::Dra
 TaskDlgLeaderLine::TaskDlgLeaderLine(TechDrawGui::ViewProviderLeader* leadVP)
     : TaskDialog()
 {
-    widget = new TaskLeaderLine(leadVP);
-    taskbox = new Gui::TaskView::TaskBox(
-        Gui::BitmapFactory().pixmap("actions/TechDraw_LeaderLine"),
-        widget->windowTitle(),
-        true,
-        nullptr
-    );
+    widget  = new TaskLeaderLine(leadVP);
+    taskbox = new Gui::TaskView::TaskBox(Gui::BitmapFactory().pixmap("actions/TechDraw_LeaderLine"),
+                                             widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
 }
 
 TaskDlgLeaderLine::~TaskDlgLeaderLine()
-{}
+{
+}
 
 void TaskDlgLeaderLine::update()
 {
-    //    widget->updateTask();
+//    widget->updateTask();
 }
 
 void TaskDlgLeaderLine::modifyStandardButtons(QDialogButtonBox* box)
@@ -960,10 +907,12 @@ void TaskDlgLeaderLine::modifyStandardButtons(QDialogButtonBox* box)
 
 //==== calls from the TaskView ===============================================================
 void TaskDlgLeaderLine::open()
-{}
+{
+}
 
 void TaskDlgLeaderLine::clicked(int)
-{}
+{
+}
 
 bool TaskDlgLeaderLine::accept()
 {

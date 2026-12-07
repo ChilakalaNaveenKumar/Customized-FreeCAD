@@ -34,13 +34,11 @@ std::string GeomFormatPy::representation(void) const
     return "<GeomFormat object>";
 }
 
-PyObject* GeomFormatPy::PyMake(struct _typeobject*, PyObject*, PyObject*)  // Python wrapper
+PyObject *GeomFormatPy::PyMake(struct _typeobject *, PyObject *, PyObject *)  // Python wrapper
 {
     // never create such objects with the constructor
-    PyErr_SetString(
-        PyExc_RuntimeError,
-        "You cannot create an instance of the abstract class 'GeomFormat'."
-    );
+    PyErr_SetString(PyExc_RuntimeError,
+        "You cannot create an instance of the abstract class 'GeomFormat'.");
     return nullptr;
 }
 
@@ -50,21 +48,19 @@ int GeomFormatPy::PyInit(PyObject* /*args*/, PyObject* /*kwd*/)
     return 0;
 }
 
-PyObject* GeomFormatPy::clone(PyObject* args) const
+PyObject* GeomFormatPy::clone(PyObject *args) const
 {
-    if (!PyArg_ParseTuple(args, "")) {
+    if (!PyArg_ParseTuple(args, ""))
         return nullptr;
-    }
 
     // PyMake always refuses, so wrap the new twin directly
     return new GeomFormatPy(this->getGeomFormatPtr()->clone());
 }
 
-PyObject* GeomFormatPy::copy(PyObject* args) const
+PyObject* GeomFormatPy::copy(PyObject *args) const
 {
-    if (!PyArg_ParseTuple(args, "")) {
+    if (!PyArg_ParseTuple(args, ""))
         return nullptr;
-    }
 
     return new GeomFormatPy(this->getGeomFormatPtr()->copy());
 }
@@ -75,7 +71,7 @@ Py::String GeomFormatPy::getTag(void) const
     return Py::String(tmp);
 }
 
-PyObject* GeomFormatPy::getCustomAttributes(const char* /*attr*/) const
+PyObject *GeomFormatPy::getCustomAttributes(const char* /*attr*/) const
 {
     return nullptr;
 }

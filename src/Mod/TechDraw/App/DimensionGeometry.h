@@ -34,67 +34,37 @@ namespace TechDraw
 {
 class DrawViewPart;
 
-// a convenient container for linear dimension end points
+//a convenient container for linear dimension end points
 class TechDrawExport pointPair
 {
 public:
     pointPair() = default;
     pointPair(const Base::Vector3d& point0, const Base::Vector3d& point1)
         : m_first(point0)
-        , m_second(point1) {};
+        , m_second(point1){};
 
-    pointPair(
-        const Base::Vector3d& point0,
-        const Base::Vector3d& point1,
-        const Base::Vector3d& extensionPoint0,
-        const Base::Vector3d& extensionPoint1
-    )
+    pointPair(const Base::Vector3d& point0, const Base::Vector3d& point1,
+              const Base::Vector3d& extensionPoint0, const Base::Vector3d& extensionPoint1)
         : m_first(point0)
         , m_second(point1)
         , m_useOverrideFirst(true)
         , m_overrideFirst(extensionPoint0)
         , m_useOverrideSecond(true)
-        , m_overrideSecond(extensionPoint1) {};
+        , m_overrideSecond(extensionPoint1){};
 
     pointPair(const pointPair& pp);
 
     pointPair& operator=(const pointPair& pp) = default;
 
-    Base::Vector3d first() const
-    {
-        return m_first;
-    }
-    void first(Base::Vector3d newFirst)
-    {
-        m_first = newFirst;
-    }
-    Base::Vector3d second() const
-    {
-        return m_second;
-    }
-    void second(Base::Vector3d newSecond)
-    {
-        m_second = newSecond;
-    }
+    Base::Vector3d first() const { return m_first; }
+    void first(Base::Vector3d newFirst) { m_first = newFirst; }
+    Base::Vector3d second() const { return m_second; }
+    void second(Base::Vector3d newSecond) { m_second = newSecond; }
     // extension line specific points
-    Base::Vector3d extensionLineFirst() const
-    {
-        return m_useOverrideFirst ? m_overrideFirst : m_first;
-    }
-    void overrideFirst(Base::Vector3d newFirst)
-    {
-        m_useOverrideFirst = true;
-        m_overrideFirst = newFirst;
-    }
-    Base::Vector3d extensionLineSecond() const
-    {
-        return m_useOverrideSecond ? m_overrideSecond : m_second;
-    }
-    void overrideSecond(Base::Vector3d newSecond)
-    {
-        m_useOverrideSecond = true;
-        m_overrideSecond = newSecond;
-    }
+    Base::Vector3d extensionLineFirst() const { return m_useOverrideFirst ? m_overrideFirst : m_first; }
+    void overrideFirst(Base::Vector3d newFirst) { m_useOverrideFirst = true;  m_overrideFirst = newFirst; }
+    Base::Vector3d extensionLineSecond() const { return m_useOverrideSecond ? m_overrideSecond : m_second; }
+    void overrideSecond(Base::Vector3d newSecond) { m_useOverrideSecond = true;  m_overrideSecond = newSecond; }
     void setExtensionLine(const pointPair& pp);
 
     void move(const Base::Vector3d& offset);
@@ -118,53 +88,25 @@ private:
     Base::Vector3d m_overrideSecond;
 };
 
-// a convenient container for angular dimension points
+//a convenient container for angular dimension points
 class TechDrawExport anglePoints
 {
 public:
     anglePoints();
-    anglePoints(const Base::Vector3d& apex, const Base::Vector3d& point0, Base::Vector3d point1)
-    {
-        vertex(apex);
-        first(point0);
-        second(point1);
-    }
+    anglePoints(const Base::Vector3d& apex, const Base::Vector3d& point0, Base::Vector3d point1) {
+        vertex(apex); first(point0); second(point1); }
     anglePoints(const anglePoints& ap);
 
-    anglePoints& operator=(const anglePoints& ap);
+    anglePoints& operator= (const anglePoints& ap);
 
-    pointPair ends() const
-    {
-        return m_ends;
-    }
-    void ends(const pointPair& newEnds)
-    {
-        m_ends = newEnds;
-    }
-    Base::Vector3d first() const
-    {
-        return m_ends.first();
-    }
-    void first(const Base::Vector3d& newFirst)
-    {
-        m_ends.first(newFirst);
-    }
-    Base::Vector3d second() const
-    {
-        return m_ends.second();
-    }
-    void second(const Base::Vector3d& newSecond)
-    {
-        m_ends.second(newSecond);
-    }
-    Base::Vector3d vertex() const
-    {
-        return m_vertex;
-    }
-    void vertex(const Base::Vector3d& newVertex)
-    {
-        m_vertex = newVertex;
-    }
+    pointPair ends() const { return m_ends; }
+    void ends(const pointPair& newEnds) { m_ends = newEnds; }
+    Base::Vector3d first() const { return m_ends.first(); }
+    void first(const Base::Vector3d& newFirst) { m_ends.first(newFirst); }
+    Base::Vector3d second() const { return m_ends.second(); }
+    void second(const Base::Vector3d& newSecond) { m_ends.second(newSecond); }
+    Base::Vector3d vertex() const { return m_vertex; }
+    void vertex(const Base::Vector3d& newVertex) { m_vertex = newVertex; }
 
     void move(const Base::Vector3d& offset);
     void project(const DrawViewPart* dvp);
@@ -181,14 +123,14 @@ private:
     Base::Vector3d m_vertex;
 };
 
-// a convenient container for diameter or radius dimension points
+//a convenient container for diameter or radius dimension points
 class TechDrawExport arcPoints
 {
 public:
     arcPoints();
     arcPoints(const arcPoints& ap) = default;
 
-    arcPoints& operator=(const arcPoints& ap);
+    arcPoints& operator= (const arcPoints& ap);
 
     void move(const Base::Vector3d& offset);
     void project(const DrawViewPart* dvp);
@@ -199,7 +141,7 @@ public:
     arcPoints toCanonicalForm(DrawViewPart* dvp) const;
     arcPoints toDisplayForm(DrawViewPart* dvp) const;
 
-    // TODO: setters and getters
+//TODO: setters and getters
     bool isArc;
     double radius;
     Base::Vector3d center;
@@ -209,36 +151,27 @@ public:
     bool arcCW;
 };
 
-// a convenient container for area dimension
+//a convenient container for area dimension
 class TechDrawExport areaPoint
 {
 public:
     areaPoint();
     areaPoint(const areaPoint& ap) = default;
 
-    areaPoint& operator=(const areaPoint& ap);
+    areaPoint& operator= (const areaPoint& ap);
 
     void move(const Base::Vector3d& offset);
     void project(const DrawViewPart* dvp);
     void invertY();
     void dump(const std::string& text) const;
 
-    double getFilledArea() const
-    {
-        return area;
-    }
-    double getActualArea() const
-    {
-        return actualArea;
-    }
-    Base::Vector3d getCenter() const
-    {
-        return center;
-    }
+    double getFilledArea() const { return area; }
+    double getActualArea() const { return actualArea; }
+    Base::Vector3d getCenter() const { return center; }
 
-    double area {0};        // this is the outer area without considering holes
-    double actualArea {0};  // this is the net area after holes are removed
-    Base::Vector3d center;  // this is geometric center of the outer face
+    double area{0};             // this is the outer area without considering holes
+    double actualArea{0};       // this is the net area after holes are removed
+    Base::Vector3d center;      // this is geometric center of the outer face
 };
 
-}  // end namespace TechDraw
+}   //end namespace TechDraw

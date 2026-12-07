@@ -120,10 +120,8 @@ bool DimensionAutoCorrect::referencesHaveValidGeometry(std::vector<bool>& refere
 //! try to correct references that point to non-existent geometry or when the saved
 //! geometry does not match the current geometry the reference points to.
 //! referenceState is the output of a previous use of referencesHaveValidGeometry.
-bool DimensionAutoCorrect::autocorrectReferences(
-    std::vector<bool>& referenceState,
-    ReferenceVector& repairedRefs
-) const
+bool DimensionAutoCorrect::autocorrectReferences(std::vector<bool>& referenceState,
+                                                 ReferenceVector& repairedRefs) const
 {
     // Base::Console().message("DAC::autocorrectReferences()\n");
     if (!Preferences::autoCorrectDimRefs()) {
@@ -196,7 +194,7 @@ bool DimensionAutoCorrect::autocorrectReferences(
 }
 
 //! fix a single reference with an exact match to geomToMatch
-bool DimensionAutoCorrect::fix1GeomExact(ReferenceEntry& refToFix, const TopoDS_Shape& geomToMatch) const
+bool DimensionAutoCorrect::fix1GeomExact(ReferenceEntry& refToFix, const TopoDS_Shape &geomToMatch) const
 {
     // Base::Console().message("DAC::fix1GeomExact()\n");
     ReferenceEntry fixedRef = refToFix;
@@ -226,7 +224,7 @@ bool DimensionAutoCorrect::fix1GeomExact(ReferenceEntry& refToFix, const TopoDS_
 
 
 //! fix a single reference with an Similar match to geomToMatch
-bool DimensionAutoCorrect::fix1GeomSimilar(ReferenceEntry& refToFix, const TopoDS_Shape& geomToMatch) const
+bool DimensionAutoCorrect::fix1GeomSimilar(ReferenceEntry& refToFix, const TopoDS_Shape &geomToMatch) const
 {
     // Base::Console().message("DAC::fix1GeomSimilar()\n");
     Part::TopoShape topoShapeToMatch(geomToMatch);
@@ -257,7 +255,8 @@ bool DimensionAutoCorrect::fix1GeomSimilar(ReferenceEntry& refToFix, const TopoD
 
 //! search the view for a 2d vertex that is the same as the saved reference geometry
 //! and return a reference pointing to the matching vertex
-bool DimensionAutoCorrect::findExactVertex2d(ReferenceEntry& refToFix, const Part::TopoShape& refGeom) const
+bool DimensionAutoCorrect::findExactVertex2d(ReferenceEntry& refToFix,
+                                             const Part::TopoShape& refGeom) const
 {
     // Base::Console().message("DAC::findExactVertex2d()\n");
     getMatcher()->setPointTolerance(EWTOLERANCE);
@@ -275,8 +274,8 @@ bool DimensionAutoCorrect::findExactVertex2d(ReferenceEntry& refToFix, const Par
 }
 
 
-//! search the view for a 2d edge that is the same as the saved reference geometry (from
-//! DVD::SavedGeometry) and return a reference pointing to the matching edge.
+//! search the view for a 2d edge that is the same as the saved reference geometry (from DVD::SavedGeometry)
+//! and return a reference pointing to the matching edge.
 bool DimensionAutoCorrect::findExactEdge2d(ReferenceEntry& refToFix, const Part::TopoShape& refGeom) const
 {
     // Base::Console().message("DAC::findExactEdge2d()\n");
@@ -296,7 +295,8 @@ bool DimensionAutoCorrect::findExactEdge2d(ReferenceEntry& refToFix, const Part:
 
 //! search the model for a 3d vertex that is the same as the saved reference geometry
 //! and return a reference pointing to the matching vertex
-bool DimensionAutoCorrect::findExactVertex3d(ReferenceEntry& refToFix, const Part::TopoShape& refGeom) const
+bool DimensionAutoCorrect::findExactVertex3d(ReferenceEntry& refToFix,
+                                             const Part::TopoShape& refGeom) const
 {
     // Base::Console().message("DAC::findExactVertex3d()\n");
     getMatcher()->setPointTolerance(EWTOLERANCE);
@@ -342,10 +342,7 @@ bool DimensionAutoCorrect::findExactEdge3d(ReferenceEntry& refToFix, const Part:
     // no match in refObj, so now search the cached objects
     for (auto& objectName : m_3dObjectCache) {
         auto object3d = getDimension()->getDocument()->getObject(objectName.c_str());
-        auto shape3d = Part::Feature::getShape(
-            object3d,
-            Part::ShapeOption::ResolveLink | Part::ShapeOption::Transform
-        );
+        auto shape3d = Part::Feature::getShape(object3d, Part::ShapeOption::ResolveLink | Part::ShapeOption::Transform);
         auto edgesAll = getDimension()->getEdges(shape3d);
         size_t iEdge {1};
         for (auto& edge : edgesAll) {
@@ -364,10 +361,8 @@ bool DimensionAutoCorrect::findExactEdge3d(ReferenceEntry& refToFix, const Part:
 
 //! search the view for a vertex that is within a tolerance of the saved reference geometry
 //! and return a reference pointing to the matching vertex
-bool DimensionAutoCorrect::findSimilarVertex2d(
-    ReferenceEntry& refToFix,
-    const Part::TopoShape& refGeom
-) const
+bool DimensionAutoCorrect::findSimilarVertex2d(ReferenceEntry& refToFix,
+                                               const Part::TopoShape& refGeom) const
 {
     // Base::Console().message("DAC::findSimilarVertex2d()\n");
     (void)refToFix;
@@ -378,7 +373,8 @@ bool DimensionAutoCorrect::findSimilarVertex2d(
 
 //! search the view for a 2d edge that is similar to the saved reference geometry
 //! and return a reference pointing to the similar edge.
-bool DimensionAutoCorrect::findSimilarEdge2d(ReferenceEntry& refToFix, const Part::TopoShape& refGeom) const
+bool DimensionAutoCorrect::findSimilarEdge2d(ReferenceEntry& refToFix,
+                                             const Part::TopoShape& refGeom) const
 {
     // Base::Console().message("DAC::findSimilarEdge2d()\n");
     (void)refToFix;
@@ -390,10 +386,8 @@ bool DimensionAutoCorrect::findSimilarEdge2d(ReferenceEntry& refToFix, const Par
 //! search the referenced 3d object and the object cache for a vertex that is within
 //! a tolerance of the saved reference geometry and return a reference pointing
 //! to the matching vertex
-bool DimensionAutoCorrect::findSimilarVertex3d(
-    ReferenceEntry& refToFix,
-    const Part::TopoShape& refGeom
-) const
+bool DimensionAutoCorrect::findSimilarVertex3d(ReferenceEntry& refToFix,
+                                               const Part::TopoShape& refGeom) const
 {
     // Base::Console().message("DAC::findSimilarVertex3d()\n");
     (void)refToFix;
@@ -405,7 +399,8 @@ bool DimensionAutoCorrect::findSimilarVertex3d(
 //! search the referenced 3d object and the object cache for an edge that is
 //! similar to the saved reference geometry and return a reference pointing
 //! to the similar edge
-bool DimensionAutoCorrect::findSimilarEdge3d(ReferenceEntry& refToFix, const Part::TopoShape& refGeom) const
+bool DimensionAutoCorrect::findSimilarEdge3d(ReferenceEntry& refToFix,
+                                             const Part::TopoShape& refGeom) const
 {
     // Base::Console().message("DAC::findSimilarEdge3d({})\n", refToFix.getObjectName());
     (void)refToFix;
@@ -415,17 +410,14 @@ bool DimensionAutoCorrect::findSimilarEdge3d(ReferenceEntry& refToFix, const Par
 }
 
 //! compare the geometry pointed to by a reference to the corresponding saved geometry
-bool DimensionAutoCorrect::isMatchingGeometry(
-    const ReferenceEntry& ref,
-    const Part::TopoShape& savedGeometry
-) const
+bool DimensionAutoCorrect::isMatchingGeometry(const ReferenceEntry& ref,
+                                              const Part::TopoShape& savedGeometry) const
 {
     Part::TopoShape temp;
     if (ref.is3d()) {
         auto shape3d = ShapeFinder::getLocatedShape(*ref.getObject(), ref.getSubName(true));
         temp = Part::TopoShape(shape3d);
-    }
-    else {
+    } else {
         auto shape2d = ref.getGeometry();
         temp = Part::TopoShape(shape2d);
     }
@@ -446,11 +438,9 @@ bool DimensionAutoCorrect::isMatchingGeometry(
 //! search obj (3d object with a shape) for a match to refVertex.  This is always
 //! an exact match for phase 1 (GeometryMatcher), but in phase 2 (GeometryGuesser)
 //! a similar match will be allowed.
-ReferenceEntry DimensionAutoCorrect::searchObjForVert(
-    App::DocumentObject* obj,
-    const Part::TopoShape& refVertex,
-    bool exact
-) const
+ReferenceEntry DimensionAutoCorrect::searchObjForVert(App::DocumentObject* obj,
+                                                      const Part::TopoShape& refVertex,
+                                                      bool exact) const
 {
     (void)exact;
     auto shape3d = ShapeFinder::getLocatedShape(*obj, "");
@@ -474,15 +464,14 @@ ReferenceEntry DimensionAutoCorrect::searchObjForVert(
 
 //! search View (2d part display) for a match to refVertex.  This can be an
 //! exact or Similar match depending on the setting of exact.
-ReferenceEntry DimensionAutoCorrect::searchViewForVert(
-    DrawViewPart* obj,
-    const Part::TopoShape& refVertex,
-    bool exact
-) const
+ReferenceEntry DimensionAutoCorrect::searchViewForVert(DrawViewPart* obj,
+                                                       const Part::TopoShape& refVertex,
+                                                       bool exact) const
 {
     // Base::Console().message("DAC::searchViewForVert()\n");
     (void)exact;
-    std::vector<TechDraw::VertexPtr> gVertexAll = getDimension()->getViewPart()->getVertexGeometry();
+    std::vector<TechDraw::VertexPtr> gVertexAll =
+        getDimension()->getViewPart()->getVertexGeometry();
     getMatcher()->setPointTolerance(EWTOLERANCE);
     int iVertex = 0;
     for (auto& vert : gVertexAll) {
@@ -499,10 +488,8 @@ ReferenceEntry DimensionAutoCorrect::searchViewForVert(
 }
 
 //! search View (2d part display) for an exact match to refEdge.
-ReferenceEntry DimensionAutoCorrect::searchViewForExactEdge(
-    DrawViewPart* obj,
-    const Part::TopoShape& refEdge
-) const
+ReferenceEntry DimensionAutoCorrect::searchViewForExactEdge(DrawViewPart* obj,
+                                                            const Part::TopoShape& refEdge) const
 {
     // Base::Console().message("DAC::searchViewForExactEdge()\n");
     auto gEdgeAll = getDimension()->getViewPart()->getEdgeGeometry();
@@ -523,10 +510,8 @@ ReferenceEntry DimensionAutoCorrect::searchViewForExactEdge(
 
 
 //! search View (2d part display) for an edge that is similar to refEdge
-ReferenceEntry DimensionAutoCorrect::searchViewForSimilarEdge(
-    DrawViewPart* obj,
-    const Part::TopoShape& refEdge
-) const
+ReferenceEntry DimensionAutoCorrect::searchViewForSimilarEdge(DrawViewPart* obj,
+                                                              const Part::TopoShape& refEdge) const
 {
     // Base::Console().message("DAC::searchViewForSimilarEdge()\n");
     (void)obj;
@@ -537,16 +522,13 @@ ReferenceEntry DimensionAutoCorrect::searchViewForSimilarEdge(
 
 //! search model for for a 3d edge that is a match to refEdge
 //! note that only the exact match is implemented in phase 1
-ReferenceEntry DimensionAutoCorrect::searchObjForEdge(
-    App::DocumentObject* obj,
-    const Part::TopoShape& refEdge,
-    bool exact
-) const
+ReferenceEntry DimensionAutoCorrect::searchObjForEdge(App::DocumentObject* obj,
+                                                      const Part::TopoShape& refEdge,
+                                                      bool exact) const
 {
     // Base::Console().message("DAC::searchObjForEdge({})\n", obj->Label.getValue());
     (void)exact;
-    auto shape3d
-        = Part::Feature::getShape(obj, Part::ShapeOption::ResolveLink | Part::ShapeOption::Transform);
+    auto shape3d = Part::Feature::getShape(obj, Part::ShapeOption::ResolveLink | Part::ShapeOption::Transform);
     if (shape3d.IsNull()) {
         // how to handle this?
         return {};
@@ -615,3 +597,4 @@ GeometryMatcher* DimensionAutoCorrect::getMatcher() const
 {
     return getDimension()->getMatcher();
 }
+

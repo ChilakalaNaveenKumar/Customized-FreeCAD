@@ -55,30 +55,27 @@ using namespace TechDraw;
 using namespace TechDrawGui;
 using DU = DrawUtil;
 
-// ctor for creation
-TaskComplexSection::TaskComplexSection(
-    TechDraw::DrawPage* page,
-    TechDraw::DrawViewPart* baseView,
-    std::vector<App::DocumentObject*> shapes,
-    std::vector<App::DocumentObject*> xShapes,
-    App::DocumentObject* profileObject,
-    std::vector<std::string> profileSubs
-)
-    : ui(new Ui_TaskComplexSection)
-    , m_page(page)
-    , m_baseView(baseView)
-    , m_section(nullptr)
-    , m_shapes(shapes)
-    , m_xShapes(xShapes)
-    , m_profileObject(profileObject)
-    , m_profileSubs(profileSubs)
-    , m_dirName("Aligned")
-    , m_createMode(true)
-    , m_applyDeferred(0)
-    , m_angle(0.0)
-    , m_directionIsSet(false)
-    , m_modelIsDirty(false)
-    , m_scaleEdited(false)
+//ctor for creation
+TaskComplexSection::TaskComplexSection(TechDraw::DrawPage* page, TechDraw::DrawViewPart* baseView,
+                                       std::vector<App::DocumentObject*> shapes,
+                                       std::vector<App::DocumentObject*> xShapes,
+                                       App::DocumentObject* profileObject,
+                                       std::vector<std::string> profileSubs) :
+    ui(new Ui_TaskComplexSection),
+    m_page(page),
+    m_baseView(baseView),
+    m_section(nullptr),
+    m_shapes(shapes),
+    m_xShapes(xShapes),
+    m_profileObject(profileObject),
+    m_profileSubs(profileSubs),
+    m_dirName("Aligned"),
+    m_createMode(true),
+    m_applyDeferred(0),
+    m_angle(0.0),
+    m_directionIsSet(false),
+    m_modelIsDirty(false),
+    m_scaleEdited(false)
 {
     m_sectionName = std::string();
     if (m_page) {
@@ -93,25 +90,25 @@ TaskComplexSection::TaskComplexSection(
     saveSectionState();
     setUiPrimary();
 
-    m_applyDeferred = 0;  // setting the direction widgets causes an increment of the deferred
-                          // count, so we reset the counter and the message.
+    m_applyDeferred = 0;//setting the direction widgets causes an increment of the deferred count,
+                        //so we reset the counter and the message.
 }
 
-// ctor for edit
-TaskComplexSection::TaskComplexSection(TechDraw::DrawComplexSection* complexSection)
-    : ui(new Ui_TaskComplexSection)
-    , m_page(nullptr)
-    , m_baseView(nullptr)
-    , m_section(complexSection)
-    , m_profileObject(nullptr)
-    , m_dirName("Aligned")
-    , m_sectionName(m_section->getNameInDocument())
-    , m_createMode(false)
-    , m_applyDeferred(0)
-    , m_angle(0.0)
-    , m_directionIsSet(true)
-    , m_modelIsDirty(false)
-    , m_scaleEdited(false)
+//ctor for edit
+TaskComplexSection::TaskComplexSection(TechDraw::DrawComplexSection* complexSection) :
+    ui(new Ui_TaskComplexSection),
+    m_page(nullptr),
+    m_baseView(nullptr),
+    m_section(complexSection),
+    m_profileObject(nullptr),
+    m_dirName("Aligned"),
+    m_sectionName(m_section->getNameInDocument()),
+    m_createMode(false),
+    m_applyDeferred(0),
+    m_angle(0.0),
+    m_directionIsSet(true),
+    m_modelIsDirty(false),
+    m_scaleEdited(false)
 {
     m_doc = m_section->getDocument();
     m_page = m_section->findParentPage();
@@ -134,8 +131,8 @@ TaskComplexSection::TaskComplexSection(TechDraw::DrawComplexSection* complexSect
     saveSectionState();
     setUiEdit();
 
-    m_applyDeferred = 0;  // setting the direction widgets causes an increment of the deferred
-                          // count, so we reset the counter and the message.
+    m_applyDeferred = 0;//setting the direction widgets causes an increment of the deferred count,
+                        //so we reset the counter and the message.
     ui->lPendingUpdates->setText(QString());
 }
 
@@ -156,8 +153,8 @@ void TaskComplexSection::setUiPrimary()
 
     if (m_baseView) {
         ui->leBaseView->setText(QString::fromStdString(m_baseView->getNameInDocument()));
-        // if there is a baseView, we don't know the sectionNormal yet and have to wait until
-        // one is picked in the dialog
+        //if there is a baseView, we don't know the sectionNormal yet and have to wait until
+        //one is picked in the dialog
         Base::Vector3d defaultNormal(-1.0, 0.0, 0.0);
         m_saveNormal = defaultNormal;
         m_saveXDir = Base::Vector3d(0.0, 1.0, 0.0);
@@ -166,15 +163,15 @@ void TaskComplexSection::setUiPrimary()
         m_viewDirectionWidget->setValueNoNotify(Base::Vector3d(1.0, 0.0, 0.0));
     }
     else {
-        // if there is no baseView, we use the 3d view to determine the SectionNormal
-        // and XDirection.
+        //if there is no baseView, we use the 3d view to determine the SectionNormal
+        //and XDirection.
         std::pair<Base::Vector3d, Base::Vector3d> dirs = DrawGuiUtil::get3DDirAndRot();
         m_saveNormal = dirs.first;
         m_saveXDir = dirs.second;
-        m_viewDirectionWidget->setValue(m_saveNormal * -1);  // this will propagate to m_compass
+        m_viewDirectionWidget->setValue(m_saveNormal * -1);//this will propagate to m_compass
     }
 
-    // don't allow updates until a direction is picked
+    //don't allow updates until a direction is picked
     ui->pbUpdateNow->setEnabled(false);
     ui->cbLiveUpdate->setEnabled(false);
     ui->lPendingUpdates->setText(tr("No direction set"));
@@ -203,7 +200,7 @@ void TaskComplexSection::setUiEdit()
         m_viewDirectionWidget->setValueNoNotify(projectedViewDirection * -1);
     }
     else {
-        // no local angle makes sense if there is no baseView?
+        //no local angle makes sense if there is no baseView?
         m_viewDirectionWidget->setValue(sectionNormalVec * -1.0);
     }
 }
@@ -211,10 +208,9 @@ void TaskComplexSection::setUiEdit()
 void TaskComplexSection::setUiCommon()
 {
     ui->leSectionObjects->setText(sourcesToString());
-    ui->leProfileObject->setText(
-        QString::fromStdString(m_profileObject->getNameInDocument()) + QStringLiteral(" / ")
-        + QString::fromStdString(m_profileObject->Label.getValue())
-    );
+    ui->leProfileObject->setText(QString::fromStdString(m_profileObject->getNameInDocument())
+                                 + QStringLiteral(" / ")
+                                 + QString::fromStdString(m_profileObject->Label.getValue()));
 
     m_compass = new CompassWidget(this);
     auto layout = ui->compassLayout;
@@ -237,28 +233,16 @@ void TaskComplexSection::setUiCommon()
     connect(ui->pbUpdateNow, &QPushButton::clicked, this, &TaskComplexSection::updateNowClicked);
     connect(ui->cbLiveUpdate, &QCheckBox::clicked, this, &TaskComplexSection::liveUpdateClicked);
 
-    connect(
-        ui->pbSectionObjects,
-        &QPushButton::clicked,
-        this,
-        &TaskComplexSection::onSectionObjectsUseSelectionClicked
-    );
-    connect(
-        ui->pbProfileObject,
-        &QPushButton::clicked,
-        this,
-        &TaskComplexSection::onProfileObjectsUseSelectionClicked
-    );
+    connect(ui->pbSectionObjects, &QPushButton::clicked, this,
+            &TaskComplexSection::onSectionObjectsUseSelectionClicked);
+    connect(ui->pbProfileObject, &QPushButton::clicked, this,
+            &TaskComplexSection::onProfileObjectsUseSelectionClicked);
 
-    connect(
-        m_viewDirectionWidget,
-        &VectorEditWidget::valueChanged,
-        this,
-        &TaskComplexSection::slotViewDirectionChanged
-    );
+    connect(m_viewDirectionWidget, &VectorEditWidget::valueChanged, this,
+            &TaskComplexSection::slotViewDirectionChanged);
 }
 
-// save the start conditions
+//save the start conditions
 void TaskComplexSection::saveSectionState()
 {
     if (m_section) {
@@ -278,10 +262,10 @@ void TaskComplexSection::saveSectionState()
     }
 }
 
-// restore the start conditions
+//restore the start conditions
 void TaskComplexSection::restoreSectionState()
 {
-    if (!m_section) {
+    if (!m_section){
         return;
     }
 
@@ -315,7 +299,7 @@ void TaskComplexSection::onSectionObjectsUseSelectionClicked()
     ui->leSectionObjects->setText(sourcesToString());
 }
 
-// the VectorEditWidget reports a change in direction
+//the VectorEditWidget reports a change in direction
 void TaskComplexSection::slotViewDirectionChanged(Base::Vector3d newDirection)
 {
     Base::Vector3d projectedViewDirection = newDirection;
@@ -329,8 +313,8 @@ void TaskComplexSection::slotViewDirectionChanged(Base::Vector3d newDirection)
     applyAligned();
 }
 
-// the CompassWidget reports the view direction.  This is the reverse of the
-// SectionNormal
+//the CompassWidget reports the view direction.  This is the reverse of the
+//SectionNormal
 void TaskComplexSection::slotChangeAngle(double newAngle)
 {
     double angleRadians = Base::toRadians(newAngle);
@@ -390,13 +374,13 @@ void TaskComplexSection::onScaleChanged()
 void TaskComplexSection::onProfileObjectsUseSelectionClicked()
 {
     std::vector<Gui::SelectionObject> selection = Gui::Selection().getSelectionEx();
-    // check for single selection and ability to make profile from selected object
+    //check for single selection and ability to make profile from selected object
     if (!selection.empty()) {
         m_profileObject = selection.front().getObject();
         ui->leProfileObject->setText(
-            QString::fromStdString(m_profileObject->getNameInDocument()) + QStringLiteral(" / ")
-            + QString::fromStdString(m_profileObject->Label.getValue())
-        );
+            QString::fromStdString(m_profileObject->getNameInDocument())
+            + QStringLiteral(" / ")
+            + QString::fromStdString(m_profileObject->Label.getValue()));
     }
 }
 void TaskComplexSection::scaleTypeChanged(int index)
@@ -451,15 +435,9 @@ void TaskComplexSection::enableAll(bool enable)
     }
 }
 
-void TaskComplexSection::liveUpdateClicked()
-{
-    apply(true);
-}
+void TaskComplexSection::liveUpdateClicked() { apply(true); }
 
-void TaskComplexSection::updateNowClicked()
-{
-    apply(true);
-}
+void TaskComplexSection::updateNowClicked() { apply(true); }
 
 QString TaskComplexSection::sourcesToString()
 {
@@ -485,11 +463,10 @@ QString TaskComplexSection::sourcesToString()
 bool TaskComplexSection::apply(bool forceUpdate)
 {
     if (!ui->cbLiveUpdate->isChecked() && !forceUpdate) {
-        // nothing to do
+        //nothing to do
         m_applyDeferred++;
-        QString msgLiteral = QString::fromUtf8(
-            QT_TRANSLATE_NOOP("TaskComplexSection", " updates pending")
-        );
+        QString msgLiteral =
+            QString::fromUtf8(QT_TRANSLATE_NOOP("TaskComplexSection", " updates pending"));
         QString msgNumber = QString::number(m_applyDeferred);
         ui->lPendingUpdates->setText(msgNumber + msgLiteral);
         return false;
@@ -497,20 +474,20 @@ bool TaskComplexSection::apply(bool forceUpdate)
 
     Base::Vector3d localUnit = m_viewDirectionWidget->value();
     if (m_baseView) {
-        if (!DrawComplexSection::canBuild(m_baseView->localVectorToCS(localUnit), m_profileObject)) {
-            Base::Console().error("Cannot build complex section with this profile and direction (1)\n");
+        if (!DrawComplexSection::canBuild(m_baseView->localVectorToCS(localUnit),
+                                          m_profileObject)) {
+            Base::Console().error(
+                "Cannot build complex section with this profile and direction (1)\n");
             return false;
         }
     }
     else {
         gp_Pnt stdOrigin(0.0, 0.0, 0.0);
-        gp_Ax2 sectionCS(
-            stdOrigin,
-            Base::convertTo<gp_Dir>(m_saveNormal),
-            Base::convertTo<gp_Dir>(m_saveXDir)
-        );
+        gp_Ax2 sectionCS(stdOrigin, Base::convertTo<gp_Dir>(m_saveNormal),
+                         Base::convertTo<gp_Dir>(m_saveXDir));
         if (!DrawComplexSection::canBuild(sectionCS, m_profileObject)) {
-            Base::Console().error("Cannot build complex section with this profile and direction (2)\n");
+            Base::Console().error(
+                "Cannot build complex section with this profile and direction (2)\n");
             return false;
         }
     }
@@ -537,11 +514,8 @@ bool TaskComplexSection::apply(bool forceUpdate)
         m_baseView->requestPaint();
     }
     if (!m_section->checkSectionCS()) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Possible coordinate system error"),
-            QObject::tr("Check SectionNormal, Direction and/or XDirection.")
-        );
+            QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Possible coordinate system error"),
+                                               QObject::tr("Check SectionNormal, Direction and/or XDirection."));
     }
 
 
@@ -566,96 +540,56 @@ void TaskComplexSection::applyAligned()
 
 //*******************************************************************
 
-// pointer to created view is not returned, but stored in m_section
+//pointer to created view is not returned, but stored in m_section
 void TaskComplexSection::createComplexSection()
 {
-    int tid = Gui::Command::openActiveDocumentCommand(
-        QT_TRANSLATE_NOOP("Command", "Create Complex Section")
-    );
+    int tid = Gui::Command::openActiveDocumentCommand(QT_TRANSLATE_NOOP("Command", "Create Complex Section"));
     if (!m_section) {
-        const std::string objectName {QT_TR_NOOP("ComplexSection")};
+        const std::string objectName{QT_TR_NOOP("ComplexSection")};
         m_sectionName = m_page->getDocument()->getUniqueObjectName(objectName.c_str());
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.addObject('TechDraw::DrawComplexSection', '%s')",
-            m_sectionName.c_str()
-        );
+        Command::doCommand(Command::Doc, "App.ActiveDocument.addObject('TechDraw::DrawComplexSection', '%s')",
+                           m_sectionName.c_str());
 
-        // section labels (Section A-A) are not unique, and are not the same as the object name
-        // (SectionView) we pluck the generated suffix from the object name and append it to
-        // "Section" to generate unique Labels
+        // section labels (Section A-A) are not unique, and are not the same as the object name (SectionView)
+        // we pluck the generated suffix from the object name and append it to "Section" to generate
+        // unique Labels
         QString qTemp = ui->leSymbol->text();
         std::string temp = Base::Tools::escapeEncodeString(qTemp.toStdString());
         std::string sectionLabel = Base::Tools::escapeEncodeString(makeSectionLabel());
         std::string sectionCaption = Base::Tools::escapeEncodeString("SECTION <REF> - <REF>");
 
-        // NOLINTBEGIN
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.SectionSymbol = '%s'",
-            m_sectionName.c_str(),
-            temp.c_str()
-        );
+        //NOLINTBEGIN
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.SectionSymbol = '%s'",
+                           m_sectionName.c_str(), temp.c_str());
 
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.Label = '%s'",
-            m_sectionName.c_str(),
-            sectionLabel.c_str()
-        );
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.Caption = '%s'",
-            m_sectionName.c_str(),
-            sectionCaption.c_str()
-        );
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.addView(App.ActiveDocument.%s)",
-            m_page->getNameInDocument(),
-            m_sectionName.c_str()
-        );
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.Label = '%s'",
+                           m_sectionName.c_str(),
+                           sectionLabel.c_str());
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.Caption = '%s'",
+                           m_sectionName.c_str(),
+                           sectionCaption.c_str());
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.addView(App.ActiveDocument.%s)",
+                           m_page->getNameInDocument(), m_sectionName.c_str());
 
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.Scale = %0.6f",
-            m_sectionName.c_str(),
-            ui->sbScale->value()
-        );
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.Scale = %0.6f",
+                           m_sectionName.c_str(), ui->sbScale->value());
 
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.Scale = %0.7f",
-            m_sectionName.c_str(),
-            ui->sbScale->value()
-        );
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.Scale = %0.7f",
+                           m_sectionName.c_str(), ui->sbScale->value());
 
         int scaleType = ui->cmbScaleType->currentIndex();
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.ScaleType = %d",
-            m_sectionName.c_str(),
-            scaleType
-        );
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.ScaleType = %d",
+                           m_sectionName.c_str(), scaleType);
         int projectionStrategy = ui->cmbStrategy->currentIndex();
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.ProjectionStrategy = %d",
-            m_sectionName.c_str(),
-            projectionStrategy
-        );
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.ProjectionStrategy = %d",
+                           m_sectionName.c_str(), projectionStrategy);
 
-        Command::doCommand(
-            Command::Doc,
-            "App.activeDocument().%s.SectionOrigin = FreeCAD.Vector(0.0, 0.0, 0.0)",
-            m_sectionName.c_str()
-        );
-        Command::doCommand(
-            Command::Doc,
-            "App.activeDocument().%s.SectionDirection = 'Aligned'",
-            m_sectionName.c_str()
-        );
-        // NOLINTEND
+        Command::doCommand(Command::Doc,
+                           "App.activeDocument().%s.SectionOrigin = FreeCAD.Vector(0.0, 0.0, 0.0)",
+                           m_sectionName.c_str());
+        Command::doCommand(Command::Doc, "App.activeDocument().%s.SectionDirection = 'Aligned'",
+                           m_sectionName.c_str());
+        //NOLINTEND
 
         App::DocumentObject* newObj = m_page->getDocument()->getObject(m_sectionName.c_str());
         m_section = dynamic_cast<TechDraw::DrawComplexSection*>(newObj);
@@ -664,25 +598,22 @@ void TaskComplexSection::createComplexSection()
         }
         Base::Vector3d localUnit = m_viewDirectionWidget->value();
         if (m_baseView) {
-            // NOLINTNEXTLINE
-            Command::doCommand(
-                Command::Doc,
-                "App.ActiveDocument.%s.BaseView = App.ActiveDocument.%s",
-                m_sectionName.c_str(),
-                m_baseView->getNameInDocument()
-            );
+            //NOLINTNEXTLINE
+            Command::doCommand(Command::Doc,
+                               "App.ActiveDocument.%s.BaseView = App.ActiveDocument.%s",
+                               m_sectionName.c_str(), m_baseView->getNameInDocument());
             m_section->setCSFromBase(localUnit * -1.0);
             m_section->Source.setValues(m_baseView->Source.getValues());
             m_section->XSource.setValues(m_baseView->XSource.getValues());
         }
         else {
             if (m_directionIsSet) {
-                // if we have changed the direction, use the local unit to create a CS
+                //if we have changed the direction, use the local unit to create a CS
                 m_section->setCSFromLocalUnit(localUnit * -1.0);
             }
             else {
-                // if we have not changed the direction, we should use the 3d directions saved in
-                // the constructor
+                //if we have not changed the direction, we should use the 3d directions saved in the
+                //constructor
                 m_section->SectionNormal.setValue(m_saveNormal);
                 m_section->Direction.setValue(m_saveNormal);
                 m_section->XDirection.setValue(m_saveXDir);
@@ -695,16 +626,13 @@ void TaskComplexSection::createComplexSection()
         m_section->Source.setValues(m_shapes);
         m_section->XSource.setValues(m_xShapes);
 
-        // auto orientation of view relative to base view
+        //auto orientation of view relative to base view
         double viewDirectionAngle = m_compass->positiveValue();
         double rotation = requiredRotation(viewDirectionAngle);
-        // NOLINTNEXTLINE
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.Rotation = %.6f",
-            m_sectionName.c_str(),
-            rotation
-        );
+        //NOLINTNEXTLINE
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.Rotation = %.6f",
+                           m_sectionName.c_str(), rotation);
+
     }
     Gui::Command::commitCommand(tid);
 }
@@ -716,61 +644,33 @@ void TaskComplexSection::updateComplexSection()
         return;
     }
 
-    int tid = Gui::Command::openActiveDocumentCommand(
-        QT_TRANSLATE_NOOP("Command", "Edit Section View")
-    );
+    int tid = Gui::Command::openActiveDocumentCommand(QT_TRANSLATE_NOOP("Command", "Edit Section View"));
     if (m_section) {
         QString qTemp = ui->leSymbol->text();
         std::string temp = Base::Tools::escapeEncodeString(qTemp.toStdString());
         std::string sectionLabel = Base::Tools::escapeEncodeString(makeSectionLabel());
-        // NOLINTBEGIN
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.SectionSymbol = '%s'",
-            m_sectionName.c_str(),
-            temp.c_str()
-        );
+        //NOLINTBEGIN
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.SectionSymbol = '%s'",
+                           m_sectionName.c_str(), temp.c_str());
 
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.Label = '%s'",
-            m_sectionName.c_str(),
-            sectionLabel.c_str()
-        );
-        Command::doCommand(
-            Command::Doc,
-            "App.activeDocument().%s.translateLabel('DrawViewSection', 'Section', '%s')",
-            m_sectionName.c_str(),
-            sectionLabel.c_str()
-        );
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.Label = '%s'",
+                           m_sectionName.c_str(),
+                           sectionLabel.c_str());
+        Command::doCommand(Command::Doc, "App.activeDocument().%s.translateLabel('DrawViewSection', 'Section', '%s')",
+              m_sectionName.c_str(), sectionLabel.c_str());
 
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.Scale = %0.7f",
-            m_sectionName.c_str(),
-            ui->sbScale->value()
-        );
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.Scale = %0.7f",
+                           m_sectionName.c_str(), ui->sbScale->value());
 
         int scaleType = ui->cmbScaleType->currentIndex();
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.ScaleType = %d",
-            m_sectionName.c_str(),
-            scaleType
-        );
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.ScaleType = %d",
+                           m_sectionName.c_str(), scaleType);
         int projectionStrategy = ui->cmbStrategy->currentIndex();
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.ProjectionStrategy = %d",
-            m_sectionName.c_str(),
-            projectionStrategy
-        );
-        Command::doCommand(
-            Command::Doc,
-            "App.activeDocument().%s.SectionDirection = 'Aligned'",
-            m_sectionName.c_str()
-        );
-        // NOLINTEND
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.ProjectionStrategy = %d",
+                           m_sectionName.c_str(), projectionStrategy);
+        Command::doCommand(Command::Doc, "App.activeDocument().%s.SectionDirection = 'Aligned'",
+                           m_sectionName.c_str());
+        //NOLINTEND
 
         m_section->CuttingToolWireObject.setValue(m_profileObject);
         m_section->SectionDirection.setValue("Aligned");
@@ -781,32 +681,28 @@ void TaskComplexSection::updateComplexSection()
             m_section->XSource.setValues(m_baseView->XSource.getValues());
         }
         else {
-            // without a baseView, our choice of SectionNormal and XDirection may well be wrong
+            //without a baseView, our choice of SectionNormal and XDirection may well be wrong
             m_section->Source.setValues(m_shapes);
             m_section->XSource.setValues(m_xShapes);
         }
 
-        // auto orientation of view relative to base view
+        //auto orientation of view relative to base view
         double viewDirectionAngle = m_compass->positiveValue();
         double rotation = requiredRotation(viewDirectionAngle);
 
-        // NOLINTNEXTLINE
-        Command::doCommand(
-            Command::Doc,
-            "App.ActiveDocument.%s.Rotation = %.6f",
-            m_sectionName.c_str(),
-            rotation
-        );
+        //NOLINTNEXTLINE
+        Command::doCommand(Command::Doc, "App.ActiveDocument.%s.Rotation = %.6f",
+                           m_sectionName.c_str(), rotation);
     }
     Gui::Command::commitCommand(tid);
 }
 
 std::string TaskComplexSection::makeSectionLabel()
 {
-    const std::string objectName {QT_TR_NOOP("ComplexSection")};
-    std::string uniqueSuffix {m_sectionName.substr(objectName.length(), std::string::npos)};
+    const std::string objectName{QT_TR_NOOP("ComplexSection")};
+    std::string uniqueSuffix{m_sectionName.substr(objectName.length(), std::string::npos)};
     std::string uniqueLabel = "Section" + uniqueSuffix;
-    return (uniqueLabel);
+    return ( uniqueLabel );
 }
 
 
@@ -839,16 +735,16 @@ bool TaskComplexSection::isSectionValid()
     return sectionObj != nullptr;
 }
 
-// get required rotation from input angle in [0, 360]
-// NOTE: shared code with simple section - reuse opportunity
+//get required rotation from input angle in [0, 360]
+//NOTE: shared code with simple section - reuse opportunity
 double TaskComplexSection::requiredRotation(double inputAngleDeg)
 {
-    constexpr double PiOver4Degrees {90};
-    constexpr double PiOver2Degrees {180};
+    constexpr double PiOver4Degrees{90};
+    constexpr double PiOver2Degrees{180};
     double rotation = inputAngleDeg - PiOver4Degrees;
     if (rotation == PiOver2Degrees) {
-        // if the view direction is 90/270, then the section is drawn properly and no
-        // rotation is needed.  90.0 becomes 0.0, but 270.0 needs special handling.
+        //if the view direction is 90/270, then the section is drawn properly and no
+        //rotation is needed.  90.0 becomes 0.0, but 270.0 needs special handling.
         rotation = 0.0;
     }
     return rotation;
@@ -858,42 +754,35 @@ double TaskComplexSection::requiredRotation(double inputAngleDeg)
 bool TaskComplexSection::accept()
 {
     apply(true);
-    Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");  // NOLINT
+    Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");   //NOLINT
     return true;
 }
 
 bool TaskComplexSection::reject()
 {
-    if (!m_section) {  // no section created, nothing to undo
-        Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");  // NOLINT
+    if (!m_section) {//no section created, nothing to undo
+        Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");   //NOLINT
         return false;
     }
 
-    if (!isSectionValid()) {  // section !exist. nothing to undo
+    if (!isSectionValid()) {//section !exist. nothing to undo
         if (isBaseValid()) {
             m_baseView->requestPaint();
         }
-        Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");  // NOLINT
+        Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");   //NOLINT
         return false;
     }
 
     if (m_createMode) {
         std::string SectionName = m_section->getNameInDocument();
-        // NOLINTBEGIN
-        Gui::Command::doCommand(
-            Gui::Command::Gui,
-            "App.ActiveDocument.%s.removeView(App.ActiveDocument.%s)",
-            m_savePageName.c_str(),
-            SectionName.c_str()
-        );
-        Gui::Command::doCommand(
-            Gui::Command::Gui,
-            "App.ActiveDocument.removeObject('%s')",
-            SectionName.c_str()
-        );
-        // NOLINTEND
-    }
-    else {
+        //NOLINTBEGIN
+        Gui::Command::doCommand(Gui::Command::Gui,
+                                "App.ActiveDocument.%s.removeView(App.ActiveDocument.%s)",
+                                m_savePageName.c_str(), SectionName.c_str());
+        Gui::Command::doCommand(Gui::Command::Gui, "App.ActiveDocument.removeObject('%s')",
+                                SectionName.c_str());
+        //NOLINTEND
+    } else {
         if (m_modelIsDirty) {
             restoreSectionState();
             m_section->recomputeFeature();
@@ -905,7 +794,7 @@ bool TaskComplexSection::reject()
         m_baseView->requestPaint();
     }
     Gui::Command::updateActive();
-    Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");  // NOLINT
+    Gui::Command::doCommand(Gui::Command::Gui, "Gui.ActiveDocument.resetEdit()");   //NOLINT
 
     return false;
 }
@@ -918,22 +807,17 @@ void TaskComplexSection::changeEvent(QEvent* event)
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-TaskDlgComplexSection::TaskDlgComplexSection(
-    TechDraw::DrawPage* page,
-    TechDraw::DrawViewPart* baseView,
-    std::vector<App::DocumentObject*> shapes,
-    std::vector<App::DocumentObject*> xShapes,
-    App::DocumentObject* profileObject,
-    std::vector<std::string> profileSubs
-)
+TaskDlgComplexSection::TaskDlgComplexSection(TechDraw::DrawPage* page,
+                                             TechDraw::DrawViewPart* baseView,
+                                             std::vector<App::DocumentObject*> shapes,
+                                             std::vector<App::DocumentObject*> xShapes,
+                                             App::DocumentObject* profileObject,
+                                             std::vector<std::string> profileSubs)
 {
     widget = new TaskComplexSection(page, baseView, shapes, xShapes, profileObject, profileSubs);
-    taskbox = new Gui::TaskView::TaskBox(
-        Gui::BitmapFactory().pixmap("actions/TechDraw_ComplexSection"),
-        widget->windowTitle(),
-        true,
-        nullptr
-    );
+    taskbox =
+        new Gui::TaskView::TaskBox(Gui::BitmapFactory().pixmap("actions/TechDraw_ComplexSection"),
+                                   widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
 }
@@ -941,12 +825,9 @@ TaskDlgComplexSection::TaskDlgComplexSection(
 TaskDlgComplexSection::TaskDlgComplexSection(TechDraw::DrawComplexSection* complexSection)
     : widget(new TaskComplexSection(complexSection))
 {
-    taskbox = new Gui::TaskView::TaskBox(
-        Gui::BitmapFactory().pixmap("actions/TechDraw_ComplexSection"),
-        widget->windowTitle(),
-        true,
-        nullptr
-    );
+    taskbox =
+        new Gui::TaskView::TaskBox(Gui::BitmapFactory().pixmap("actions/TechDraw_ComplexSection"),
+                                   widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
 }
@@ -957,8 +838,7 @@ void TaskDlgComplexSection::update()
 }
 
 //==== calls from the TaskView ===============================================================
-void TaskDlgComplexSection::open()
-{}
+void TaskDlgComplexSection::open() {}
 
 bool TaskDlgComplexSection::accept()
 {
@@ -972,5 +852,5 @@ bool TaskDlgComplexSection::reject()
     return true;
 }
 
-// NOLINTNEXTLINE
+//NOLINTNEXTLINE
 #include <Mod/TechDraw/Gui/moc_TaskComplexSection.cpp>

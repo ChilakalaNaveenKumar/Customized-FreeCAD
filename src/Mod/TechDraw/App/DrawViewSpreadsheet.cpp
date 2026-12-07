@@ -53,54 +53,41 @@ PROPERTY_SOURCE(TechDraw::DrawViewSpreadsheet, TechDraw::DrawViewSymbol)
 
 DrawViewSpreadsheet::DrawViewSpreadsheet()
 {
-    static const char* vgroup = "Spreadsheet";
+    static const char *vgroup = "Spreadsheet";
 
-    ADD_PROPERTY_TYPE(Source, (nullptr), vgroup, App::Prop_None, "Spreadsheet to view");
+    ADD_PROPERTY_TYPE(Source ,(nullptr), vgroup, App::Prop_None, "Spreadsheet to view");
     Source.setScope(App::LinkScope::Global);
-    ADD_PROPERTY_TYPE(CellStart, ("A1"), vgroup, App::Prop_None, "The top left cell of the range to display");
-    ADD_PROPERTY_TYPE(
-        CellEnd,
-        ("B2"),
-        vgroup,
-        App::Prop_None,
-        "The bottom right cell of the range to display"
-    );
-    ADD_PROPERTY_TYPE(
-        Font,
-        (Preferences::labelFont().c_str()),
-        vgroup,
-        App::Prop_None,
-        "The name of the font to use"
-    );
-    ADD_PROPERTY_TYPE(
-        TextColor,
-        (0.0f, 0.0f, 0.0f),
-        vgroup,
-        App::Prop_None,
-        "The default color of the text and lines"
-    );
+    ADD_PROPERTY_TYPE(CellStart ,("A1"), vgroup, App::Prop_None, "The top left cell of the range to display");
+    ADD_PROPERTY_TYPE(CellEnd ,("B2"), vgroup, App::Prop_None, "The bottom right cell of the range to display");
+    ADD_PROPERTY_TYPE(Font ,(Preferences::labelFont().c_str()),
+                                                         vgroup, App::Prop_None, "The name of the font to use");
+    ADD_PROPERTY_TYPE(TextColor, (0.0f, 0.0f, 0.0f), vgroup, App::Prop_None, "The default color of the text and lines");
     ADD_PROPERTY_TYPE(TextSize, (12.0), vgroup, App::Prop_None, "The size of the text");
     ADD_PROPERTY_TYPE(LineWidth, (0.35), vgroup, App::Prop_None, "The thickness of the cell lines");
 
-    ADD_PROPERTY_TYPE(
-        Owner,
-        (nullptr),
-        vgroup,
-        (App::PropertyType)(App::Prop_None),
-        "Feature to which this sheet is attached"
-    );
+    ADD_PROPERTY_TYPE(Owner, (nullptr), vgroup, (App::PropertyType)(App::Prop_None),
+                      "Feature to which this sheet is attached");
 
     EditableTexts.setStatus(App::Property::Hidden, true);
+
 }
 
 DrawViewSpreadsheet::~DrawViewSpreadsheet()
-{}
+{
+}
 
 short DrawViewSpreadsheet::mustExecute() const
 {
     if (!isRestoring()) {
-        if (Source.isTouched() || CellStart.isTouched() || CellEnd.isTouched() || Font.isTouched()
-            || TextSize.isTouched() || TextColor.isTouched() || LineWidth.isTouched()) {
+        if (
+            Source.isTouched()  ||
+            CellStart.isTouched() ||
+            CellEnd.isTouched() ||
+            Font.isTouched() ||
+            TextSize.isTouched() ||
+            TextColor.isTouched() ||
+            LineWidth.isTouched()
+        ) {
             return 1;
         }
     }
@@ -113,20 +100,17 @@ void DrawViewSpreadsheet::onChanged(const App::Property* prop)
     TechDraw::DrawView::onChanged(prop);
 }
 
-App::DocumentObjectExecReturn* DrawViewSpreadsheet::execute()
+App::DocumentObjectExecReturn *DrawViewSpreadsheet::execute()
 {
     App::DocumentObject* link = Source.getValue();
     std::string scellstart = CellStart.getValue();
     std::string scellend = CellEnd.getValue();
-    if (!link) {
+    if (!link)
         return new App::DocumentObjectExecReturn("No spreadsheet linked");
-    }
-    if (!link->isDerivedFrom<Spreadsheet::Sheet>()) {
+    if (!link->isDerivedFrom<Spreadsheet::Sheet>())
         return new App::DocumentObjectExecReturn("The linked object is not a spreadsheet");
-    }
-    if (scellstart.empty() || scellend.empty()) {
+    if (scellstart.empty() || scellend.empty())
         return new App::DocumentObjectExecReturn("Empty cell value");
-    }
 
     Symbol.setValue(getSheetImage());
 
@@ -134,30 +118,25 @@ App::DocumentObjectExecReturn* DrawViewSpreadsheet::execute()
     return TechDraw::DrawView::execute();
 }
 
-std::vector<std::string> DrawViewSpreadsheet::getAvailColumns()
+std::vector <std::string> DrawViewSpreadsheet::getAvailColumns()
 {
     // builds a list of available columns: A, B, ... Y, Z, AA, AB, ... ZY, ZZ.
-    const std::string alphabet[] {"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M",
-                                  "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"};
+    const std::string alphabet [] {"A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"};
 
-    std::vector<std::string> availcolumns {std::begin(alphabet), std::end(alphabet)};
+    std::vector <std::string> availcolumns { std::begin (alphabet), std::end (alphabet) };
 
-    for (const std::string& left : alphabet) {
-        for (const std::string& right : alphabet) {
+    for (const std::string &left : alphabet)
+        for (const std::string &right : alphabet)
             availcolumns.push_back(left + right);
-        }
-    }
 
     return availcolumns;
 }
 
 std::string DrawViewSpreadsheet::getSVGHead()
 {
-    return std::string("<svg\n")
-        + std::string("	xmlns=\"http://www.w3.org/2000/svg\" version=\"1.1\"\n")
-        + std::string(
-               "	xmlns:freecad=\"https://www.freecad.org/wiki/index.php?title=Svg_Namespace\">\n"
-        );
+    return std::string("<svg\n") +
+           std::string("	xmlns=\"http://www.w3.org/2000/svg\" version=\"1.1\"\n") +
+           std::string("	xmlns:freecad=\"https://www.freecad.org/wiki/index.php?title=Svg_Namespace\">\n");
 }
 
 std::string DrawViewSpreadsheet::getSVGTail()
@@ -172,24 +151,21 @@ std::string DrawViewSpreadsheet::getSheetImage()
     std::string scellstart = CellStart.getValue();
     std::string scellend = CellEnd.getValue();
 
-    // s/s columns are A, B,C, ... ZX, ZY, ZZ
-    // lower case characters are not valid
+    //s/s columns are A, B,C, ... ZX, ZY, ZZ
+    //lower case characters are not valid
     transform(scellstart.begin(), scellstart.end(), scellstart.begin(), ::toupper);
     transform(scellend.begin(), scellend.end(), scellend.begin(), ::toupper);
 
     std::string colPart;
     std::string rowPart;
-    boost::regex re {"([A-Z]*)([0-9]*)"};
+    boost::regex re{"([A-Z]*)([0-9]*)"};
     boost::smatch what;
     int iRowStart = 0, iRowEnd = 0;
     std::string sColStart, sColEnd;
     if (boost::regex_search(scellstart, what, re)) {
         if (what.size() < 3) {
-            Base::Console().error(
-                "{} - start cell ({}) is invalid\n",
-                getNameInDocument(),
-                CellStart.getValue()
-            );
+            Base::Console().error("{} - start cell ({}) is invalid\n", getNameInDocument(),
+                                  CellStart.getValue());
             return std::string();
         }
 
@@ -200,17 +176,16 @@ std::string DrawViewSpreadsheet::getSheetImage()
             iRowStart = std::stoi(rowPart);
         }
         catch (...) {
-            Base::Console().error("{} - start cell ({}) invalid row\n", getNameInDocument(), rowPart);
+            Base::Console().error("{} - start cell ({}) invalid row\n",
+                                    getNameInDocument(), rowPart);
             return std::string();
         }
     }
 
     if (boost::regex_search(scellend, what, re)) {
         if (what.size() < 3) {
-            Base::Console()
-                .error("{} - end cell ({}) is invalid\n", getNameInDocument(), CellEnd.getValue());
-        }
-        else {
+            Base::Console().error("{} - end cell ({}) is invalid\n", getNameInDocument(), CellEnd.getValue());
+        } else {
             colPart = what[1];
             sColEnd = colPart;
             rowPart = what[2];
@@ -218,30 +193,34 @@ std::string DrawViewSpreadsheet::getSheetImage()
                 iRowEnd = std::stoi(rowPart);
             }
             catch (...) {
-                Base::Console().error("{} - end cell ({}) invalid row\n", getNameInDocument(), rowPart);
+                Base::Console().error("{} - end cell ({}) invalid row\n",
+                                      getNameInDocument(), rowPart);
                 return std::string();
             }
         }
     }
 
-    const std::vector<std::string> availcolumns = getAvailColumns();
+    const std::vector <std::string> availcolumns = getAvailColumns();
 
-    // validate range start column in sheet's available columns
+    //validate range start column in sheet's available columns
     int iAvailColStart = colInList(availcolumns, sColStart);
-    if (iAvailColStart < 0) {  // not found range start column in availcolumns list
-        Base::Console().error("DVS - {} - start Column ({}) is invalid\n", getNameInDocument(), sColStart);
+    if (iAvailColStart < 0) {               //not found range start column in availcolumns list
+        Base::Console().error("DVS - {} - start Column ({}) is invalid\n",
+                               getNameInDocument(), sColStart);
         return std::string();
     }
 
-    // validate range end column in sheet's available columns
+    //validate range end column in sheet's available columns
     int iAvailColEnd = colInList(availcolumns, sColEnd);
     if (iAvailColEnd < 0) {
-        Base::Console().error("DVS - {} - end Column ({}) is invalid\n", getNameInDocument(), sColEnd);
+        Base::Console().error("DVS - {} - end Column ({}) is invalid\n",
+                              getNameInDocument(), sColEnd);
         return std::string();
     }
 
-    // check for logical range
-    if ((iAvailColStart > iAvailColEnd) || (iRowStart > iRowEnd)) {
+    //check for logical range
+    if ( (iAvailColStart > iAvailColEnd) ||
+         (iRowStart > iRowEnd) ) {
         Base::Console().error("{} - cell range is illogical\n", getNameInDocument());
         return std::string();
     }
@@ -256,7 +235,7 @@ std::string DrawViewSpreadsheet::getSheetImage()
     }
 
     int iRow = iRowStart;
-    for (; iRow <= iRowEnd; iRow++) {
+    for ( ; iRow <= iRowEnd ; iRow++) {
         validRowNumbers.push_back(iRow);
     }
 
@@ -279,14 +258,12 @@ std::string DrawViewSpreadsheet::getSheetImage()
     std::vector<std::string> skiplist;
 
     for (std::vector<std::string>::const_iterator col = validColNames.begin();
-         col != validColNames.end();
-         ++col) {
+         col != validColNames.end(); ++col) {
         // create a group for each column
         result << "  <g id=\"" << ViewName << "_col" << (*col) << "\">" << std::endl;
         float naturalColumnWidth = 0.0;
         for (std::vector<int>::const_iterator row = validRowNumbers.begin();
-             row != validRowNumbers.end();
-             ++row) {
+             row != validRowNumbers.end(); ++row) {
             // get cell size
             std::stringstream srow;
             srow << (*row);
@@ -308,21 +285,16 @@ std::string DrawViewSpreadsheet::getSheetImage()
                     std::string temp = contentAsQuantity.getUserString();
                     DrawUtil::encodeXmlSpecialChars(temp);
                     field << temp;
-                }
-                else if (
-                    prop->isDerivedFrom<App::PropertyFloat>()
-                    || prop->isDerivedFrom<App::PropertyInteger>()
-                ) {
+                } else if (prop->isDerivedFrom<App::PropertyFloat>() ||
+                           prop->isDerivedFrom<App::PropertyInteger>()) {
                     std::string temp = cell->getFormattedQuantity();
                     DrawUtil::encodeXmlSpecialChars(temp);
                     field << temp;
-                }
-                else if (prop->isDerivedFrom<App::PropertyString>()) {
+                } else if (prop->isDerivedFrom<App::PropertyString>()) {
                     std::string temp = static_cast<App::PropertyString*>(prop)->getValue();
                     DrawUtil::encodeXmlSpecialChars(temp);
                     field << temp;
-                }
-                else {
+                } else {
                     Base::Console().error("DVSS: Unknown property type\n");
                 }
                 celltext = field.str();
@@ -344,30 +316,24 @@ std::string DrawViewSpreadsheet::getSheetImage()
                 }
                 if (cell->getStyle(st)) {
                     for (std::set<std::string>::const_iterator i = st.begin(); i != st.end(); ++i) {
-                        if ((*i) == "bold") {
+                         if ((*i) == "bold")
                             textstyle += "font-weight: bold; ";
-                        }
-                        else if ((*i) == "italic") {
+                        else if ((*i) == "italic")
                             textstyle += "font-style: italic; ";
-                        }
-                        else if ((*i) == "underline") {
+                        else if ((*i) == "underline")
                             textstyle += "text-decoration: underline; ";
-                        }
                     }
                 }
                 if (cell->getSpans(rowspan, colspan)) {
-                    for (int i = 0; i < colspan; ++i) {
-                        for (int j = 0; j < rowspan; ++j) {
-                            App::CellAddress nextcell(address.row() + j, address.col() + i);
-                            if (i > 0) {
+                    for (int i=0; i<colspan; ++i) {
+                        for (int j=0; j<rowspan; ++j) {
+                            App::CellAddress nextcell(address.row()+j, address.col()+i);
+                            if (i > 0)
                                 cellwidth += sheet->getColumnWidth(nextcell.col());
-                            }
-                            if (j > 0) {
+                            if (j > 0)
                                 cellheight += sheet->getRowHeight(nextcell.row());
-                            }
-                            if ((i > 0) || (j > 0)) {
+                            if ( (i > 0) || (j > 0) )
                                 skiplist.push_back(nextcell.toString());
-                            }
                         }
                     }
                 }
@@ -379,24 +345,18 @@ std::string DrawViewSpreadsheet::getSheetImage()
                        << cellwidth << "\" height=\"" << cellheight << "\" style=\"fill:" << bcolor
                        << ";stroke-width:" << LineWidth.getValue() / getScale()
                        << ";stroke:" << c.asHexString() << ";\" />" << std::endl;
-                if (alignment & Spreadsheet::Cell::ALIGNMENT_LEFT) {
+                if (alignment & Spreadsheet::Cell::ALIGNMENT_LEFT)
                     result << "    <text style=\"" << textstyle << "\" x=\""
                            << coloffset + TextSize.getValue() / 2 << "\" y=\""
-                           << rowoffset + TextBaselineHeightRatio * cellheight
-                           << "\" font-family=\"";
-                }
-                if (alignment & Spreadsheet::Cell::ALIGNMENT_HCENTER) {
+                           << rowoffset + TextBaselineHeightRatio * cellheight << "\" font-family=\"";
+                if (alignment & Spreadsheet::Cell::ALIGNMENT_HCENTER)
                     result << "    <text text-anchor=\"middle\" style=\"" << textstyle << "\" x=\""
                            << coloffset + cellwidth / 2 << "\" y=\""
-                           << rowoffset + TextBaselineHeightRatio * cellheight
-                           << "\" font-family=\"";
-                }
-                if (alignment & Spreadsheet::Cell::ALIGNMENT_RIGHT) {
+                           << rowoffset + TextBaselineHeightRatio * cellheight << "\" font-family=\"";
+                if (alignment & Spreadsheet::Cell::ALIGNMENT_RIGHT)
                     result << "    <text text-anchor=\"end\" style=\"" << textstyle << "\" x=\""
                            << coloffset + (cellwidth - TextSize.getValue() / 2) << "\" y=\""
-                           << rowoffset + TextBaselineHeightRatio * cellheight
-                           << "\" font-family=\"";
-                }
+                           << rowoffset + TextBaselineHeightRatio * cellheight << "\" font-family=\"";
                 if ((alignment & Spreadsheet::Cell::ALIGNMENT_LEFT)
                     || (alignment & Spreadsheet::Cell::ALIGNMENT_HCENTER)
                     || (alignment & Spreadsheet::Cell::ALIGNMENT_RIGHT)) {
@@ -404,15 +364,14 @@ std::string DrawViewSpreadsheet::getSheetImage()
                            << " font-size=\"" << TextSize.getValue() << "\""
                            << " fill=\"" << fcolor << "\">" << celltext << "</text>" << std::endl;
                 }
-                if (!(alignment & Spreadsheet::Cell::ALIGNMENT_LEFT)
-                    && !(alignment & Spreadsheet::Cell::ALIGNMENT_RIGHT)
-                    && !(alignment & Spreadsheet::Cell::ALIGNMENT_HCENTER)) {
+                if (!(alignment & Spreadsheet::Cell::ALIGNMENT_LEFT) &&
+                    !(alignment & Spreadsheet::Cell::ALIGNMENT_RIGHT) &&
+                    !(alignment & Spreadsheet::Cell::ALIGNMENT_HCENTER) ) {
                     // no horizontal alignment specified, so we will default to
                     // Spreadsheet::Cell::ALIGNMENT_LEFT
                     result << "    <text style=\"" << textstyle << "\" x=\""
                            << coloffset + TextSize.getValue() / 2 << "\" y=\""
-                           << rowoffset + TextBaselineHeightRatio * cellheight
-                           << "\" font-family=\"";
+                           << rowoffset + TextBaselineHeightRatio * cellheight << "\" font-family=\"";
                     result << Font.getValue() << "\""
                            << " font-size=\"" << TextSize.getValue() << "\""
                            << " fill=\"" << fcolor << "\">" << celltext << "</text>" << std::endl;
@@ -431,14 +390,16 @@ std::string DrawViewSpreadsheet::getSheetImage()
     result << getSVGTail();
 
     return result.str();
+
 }
 
-// find index of column name "toFind" in "list" of column names
-int DrawViewSpreadsheet::colInList(const std::vector<std::string>& list, const std::string& toFind)
+//find index of column name "toFind" in "list" of column names
+int DrawViewSpreadsheet::colInList(const std::vector<std::string>& list,
+                                   const std::string& toFind)
 {
     const auto match = std::ranges::find(list, toFind);
     if (match == std::end(list)) {
-        return -1;  // Error value
+        return -1; // Error value
     }
 
     return match - std::begin(list);
@@ -446,13 +407,10 @@ int DrawViewSpreadsheet::colInList(const std::vector<std::string>& list, const s
 
 // Python Drawing feature ---------------------------------------------------------
 
-namespace App
-{
+namespace App {
 /// @cond DOXERR
 PROPERTY_SOURCE_TEMPLATE(TechDraw::DrawViewSpreadsheetPython, TechDraw::DrawViewSpreadsheet)
-template<>
-const char* TechDraw::DrawViewSpreadsheetPython::getViewProviderName() const
-{
+template<> const char* TechDraw::DrawViewSpreadsheetPython::getViewProviderName() const {
     return "TechDrawGui::ViewProviderSpreadsheet";
 }
 template<>
@@ -468,4 +426,5 @@ PyObject* TechDraw::DrawViewSpreadsheetPython::getPyObject()
 
 // explicit template instantiation
 template class TechDrawExport FeaturePythonT<TechDraw::DrawViewSpreadsheet>;
-}  // namespace App
+}
+

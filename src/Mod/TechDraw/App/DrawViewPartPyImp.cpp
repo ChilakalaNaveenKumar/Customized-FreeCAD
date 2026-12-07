@@ -23,11 +23,11 @@
  ***************************************************************************/
 
 
-#include <BRepBuilderAPI_MakeVertex.hxx>
-#include <gp_Pnt.hxx>
-#include <TopoDS.hxx>
-#include <TopoDS_Edge.hxx>
-#include <TopoDS_Shape.hxx>
+# include <BRepBuilderAPI_MakeVertex.hxx>
+# include <gp_Pnt.hxx>
+# include <TopoDS.hxx>
+# include <TopoDS_Edge.hxx>
+# include <TopoDS_Shape.hxx>
 
 
 #include <Base/Console.h>
@@ -59,13 +59,12 @@ std::string DrawViewPartPy::representation() const
 {
     return {"<DrawViewPart object>"};
 }
-// TODO: gets & sets for geometry
+//TODO: gets & sets for geometry
 
-PyObject* DrawViewPartPy::getVisibleEdges(PyObject* args)
+PyObject* DrawViewPartPy::getVisibleEdges(PyObject *args)
 {
-    // NOLINTNEXTLINE
-    PyObject* conventionalCoords = Py_False;  // false for gui display (+Y down), true for
-                                              // calculations (+Y up)
+    //NOLINTNEXTLINE
+    PyObject* conventionalCoords = Py_False;    // false for gui display (+Y down), true for calculations (+Y up)
     if (!PyArg_ParseTuple(args, "|O!", &PyBool_Type, &conventionalCoords)) {
         throw Py::ValueError("Expected '[conventionalCoords=True/False] or None' ");
     }
@@ -73,7 +72,7 @@ PyObject* DrawViewPartPy::getVisibleEdges(PyObject* args)
     DrawViewPart* dvp = getDrawViewPartPtr();
     Py::List pEdgeList;
     std::vector<TechDraw::BaseGeomPtr> geoms = dvp->getEdgeGeometry();
-    for (auto& g : geoms) {
+    for (auto& g: geoms) {
         if (g->getHlrVisible()) {
             TopoDS_Edge occEdge = g->getOCCEdge();
             if (PyBool_Check(conventionalCoords) && conventionalCoords == Py_True) {
@@ -88,11 +87,10 @@ PyObject* DrawViewPartPy::getVisibleEdges(PyObject* args)
     return Py::new_reference_to(pEdgeList);
 }
 
-PyObject* DrawViewPartPy::getHiddenEdges(PyObject* args)
+PyObject* DrawViewPartPy::getHiddenEdges(PyObject *args)
 {
-    PyObject* conventionalCoords = Py_False;  // false for gui display (+Y down), true for
-                                              // calculations (+Y up)
-    // NOLINTNEXTLINE
+    PyObject* conventionalCoords = Py_False;    // false for gui display (+Y down), true for calculations (+Y up)
+    //NOLINTNEXTLINE
     if (!PyArg_ParseTuple(args, "|O!", &PyBool_Type, &conventionalCoords)) {
         throw Py::ValueError("Expected '[conventionalCoords=True/False] or None' ");
     }
@@ -100,7 +98,7 @@ PyObject* DrawViewPartPy::getHiddenEdges(PyObject* args)
     DrawViewPart* dvp = getDrawViewPartPtr();
     Py::List pEdgeList;
     std::vector<TechDraw::BaseGeomPtr> geoms = dvp->getEdgeGeometry();
-    for (auto& g : geoms) {
+    for (auto& g: geoms) {
         if (!g->getHlrVisible()) {
             TopoDS_Edge occEdge = g->getOCCEdge();
             if (PyBool_Check(conventionalCoords) && conventionalCoords == Py_True) {
@@ -115,11 +113,10 @@ PyObject* DrawViewPartPy::getHiddenEdges(PyObject* args)
     return Py::new_reference_to(pEdgeList);
 }
 
-PyObject* DrawViewPartPy::getVisibleVertexes(PyObject* args)
+PyObject* DrawViewPartPy::getVisibleVertexes(PyObject *args)
 {
-    PyObject* conventionalCoords = Py_False;  // false for gui display (+Y down), true for
-                                              // calculations (+Y up)
-    // NOLINTNEXTLINE
+    PyObject* conventionalCoords = Py_False;    // false for gui display (+Y down), true for calculations (+Y up)
+    //NOLINTNEXTLINE
     if (!PyArg_ParseTuple(args, "|O!", &PyBool_Type, &conventionalCoords)) {
         throw Py::ValueError("Expected '[conventionalCoords=True/False] or None' ");
     }
@@ -127,7 +124,7 @@ PyObject* DrawViewPartPy::getVisibleVertexes(PyObject* args)
     DrawViewPart* dvp = getDrawViewPartPtr();
     Py::List pVertexList;
     auto vertsAll = dvp->getVertexGeometry();
-    for (auto& vert : vertsAll) {
+    for (auto& vert: vertsAll) {
         if (vert->getHlrVisible()) {
             Base::Vector3d vertPoint = vert->point();
             if (PyBool_Check(conventionalCoords) && conventionalCoords == Py_True) {
@@ -141,11 +138,10 @@ PyObject* DrawViewPartPy::getVisibleVertexes(PyObject* args)
     return Py::new_reference_to(pVertexList);
 }
 
-PyObject* DrawViewPartPy::getHiddenVertexes(PyObject* args)
+PyObject* DrawViewPartPy::getHiddenVertexes(PyObject *args)
 {
-    PyObject* conventionalCoords = Py_False;  // false for gui display (+Y down), true for
-                                              // calculations (+Y up)
-    // NOLINTNEXTLINE
+    PyObject* conventionalCoords = Py_False;    // false for gui display (+Y down), true for calculations (+Y up)
+    //NOLINTNEXTLINE
     if (!PyArg_ParseTuple(args, "|O!", &PyBool_Type, &conventionalCoords)) {
         throw Py::ValueError("Expected '[conventionalCoords=True/False] or None' ");
     }
@@ -153,7 +149,7 @@ PyObject* DrawViewPartPy::getHiddenVertexes(PyObject* args)
     DrawViewPart* dvp = getDrawViewPartPtr();
     Py::List pVertexList;
     auto vertsAll = dvp->getVertexGeometry();
-    for (auto& vert : vertsAll) {
+    for (auto& vert: vertsAll) {
         if (!vert->getHlrVisible()) {
             Base::Vector3d vertPoint = vert->point();
             if (PyBool_Check(conventionalCoords) && conventionalCoords == Py_True) {
@@ -168,7 +164,7 @@ PyObject* DrawViewPartPy::getHiddenVertexes(PyObject* args)
 }
 
 
-PyObject* DrawViewPartPy::requestPaint(PyObject* args)
+PyObject* DrawViewPartPy::requestPaint(PyObject *args)
 {
     if (!PyArg_ParseTuple(args, "")) {
         return nullptr;
@@ -180,7 +176,7 @@ PyObject* DrawViewPartPy::requestPaint(PyObject* args)
     Py_Return;
 }
 
-PyObject* DrawViewPartPy::getGeometricCenter(PyObject* args)
+PyObject* DrawViewPartPy::getGeometricCenter(PyObject *args)
 {
     if (!PyArg_ParseTuple(args, "")) {
         return nullptr;
@@ -193,7 +189,7 @@ PyObject* DrawViewPartPy::getGeometricCenter(PyObject* args)
 
 
 // remove all cosmetics
-PyObject* DrawViewPartPy::clearCosmeticVertices(PyObject* args)
+PyObject* DrawViewPartPy::clearCosmeticVertices(PyObject *args)
 {
     if (!PyArg_ParseTuple(args, "")) {
         return nullptr;
@@ -205,7 +201,7 @@ PyObject* DrawViewPartPy::clearCosmeticVertices(PyObject* args)
     Py_Return;
 }
 
-PyObject* DrawViewPartPy::clearCosmeticEdges(PyObject* args)
+PyObject* DrawViewPartPy::clearCosmeticEdges(PyObject *args)
 {
     if (!PyArg_ParseTuple(args, "")) {
         return nullptr;
@@ -216,7 +212,7 @@ PyObject* DrawViewPartPy::clearCosmeticEdges(PyObject* args)
 
     Py_Return;
 }
-PyObject* DrawViewPartPy::refreshCosmeticEdges(PyObject* args)
+PyObject* DrawViewPartPy::refreshCosmeticEdges(PyObject *args)
 {
     if (!PyArg_ParseTuple(args, "")) {
         return nullptr;
@@ -228,7 +224,7 @@ PyObject* DrawViewPartPy::refreshCosmeticEdges(PyObject* args)
     Py_Return;
 }
 
-PyObject* DrawViewPartPy::refreshCosmeticVertexes(PyObject* args)
+PyObject* DrawViewPartPy::refreshCosmeticVertexes(PyObject *args)
 {
     if (!PyArg_ParseTuple(args, "")) {
         return nullptr;
@@ -240,7 +236,7 @@ PyObject* DrawViewPartPy::refreshCosmeticVertexes(PyObject* args)
     Py_Return;
 }
 
-PyObject* DrawViewPartPy::refreshCenterlines(PyObject* args)
+PyObject* DrawViewPartPy::refreshCenterlines(PyObject *args)
 {
     if (!PyArg_ParseTuple(args, "")) {
         return nullptr;
@@ -252,7 +248,7 @@ PyObject* DrawViewPartPy::refreshCenterlines(PyObject* args)
     Py_Return;
 }
 
-PyObject* DrawViewPartPy::refreshAllCosmetic(PyObject* args)
+PyObject* DrawViewPartPy::refreshAllCosmetic(PyObject *args)
 {
     if (!PyArg_ParseTuple(args, "")) {
         return nullptr;
@@ -265,7 +261,7 @@ PyObject* DrawViewPartPy::refreshAllCosmetic(PyObject* args)
 }
 
 
-PyObject* DrawViewPartPy::clearCenterLines(PyObject* args)
+PyObject* DrawViewPartPy::clearCenterLines(PyObject *args)
 {
     if (!PyArg_ParseTuple(args, "")) {
         return nullptr;
@@ -277,7 +273,7 @@ PyObject* DrawViewPartPy::clearCenterLines(PyObject* args)
     Py_Return;
 }
 
-PyObject* DrawViewPartPy::clearGeomFormats(PyObject* args)
+PyObject* DrawViewPartPy::clearGeomFormats(PyObject *args)
 {
     if (!PyArg_ParseTuple(args, "")) {
         return nullptr;
@@ -290,7 +286,7 @@ PyObject* DrawViewPartPy::clearGeomFormats(PyObject* args)
 }
 
 //********* Cosmetic Vertex Routines *******************************************
-PyObject* DrawViewPartPy::makeCosmeticVertex(PyObject* args)
+PyObject* DrawViewPartPy::makeCosmeticVertex(PyObject *args)
 {
     PyObject* pPnt1 = nullptr;
     if (!PyArg_ParseTuple(args, "O!", &(Base::VectorPy::Type), &pPnt1)) {
@@ -299,10 +295,7 @@ PyObject* DrawViewPartPy::makeCosmeticVertex(PyObject* args)
 
     DrawViewPart* dvp = getDrawViewPartPtr();
     if (!dvp->hasGeometry()) {
-        Base::Console().error(
-            "{} has no geometry yet. Can not add cosmetic vertex.\n",
-            dvp->Label.getValue()
-        );
+        Base::Console().error("{} has no geometry yet. Can not add cosmetic vertex.\n", dvp->Label.getValue());
         Py_Return;
     }
     Base::Vector3d pnt1 = static_cast<Base::VectorPy*>(pPnt1)->value();
@@ -310,11 +303,11 @@ PyObject* DrawViewPartPy::makeCosmeticVertex(PyObject* args)
     dvp->add1CVToGV(id);
     dvp->requestPaint();
 
-    return PyUnicode_FromString(id.c_str());  // return tag for new CV
+    return PyUnicode_FromString(id.c_str());   //return tag for new CV
 }
 
 //! make a cosmetic vertex from a 3d point
-PyObject* DrawViewPartPy::makeCosmeticVertex3d(PyObject* args)
+PyObject* DrawViewPartPy::makeCosmeticVertex3d(PyObject *args)
 {
     PyObject* pPnt1 = nullptr;
     if (!PyArg_ParseTuple(args, "O!", &(Base::VectorPy::Type), &pPnt1)) {
@@ -323,10 +316,7 @@ PyObject* DrawViewPartPy::makeCosmeticVertex3d(PyObject* args)
 
     DrawViewPart* dvp = getDrawViewPartPtr();
     if (!dvp->hasGeometry()) {
-        Base::Console().error(
-            "{} has no geometry yet. Can not add cosmetic vertex.\n",
-            dvp->Label.getValue()
-        );
+        Base::Console().error("{} has no geometry yet. Can not add cosmetic vertex.\n", dvp->Label.getValue());
         Py_Return;
     }
     Base::Vector3d pnt1 = static_cast<Base::VectorPy*>(pPnt1)->value();
@@ -338,18 +328,18 @@ PyObject* DrawViewPartPy::makeCosmeticVertex3d(PyObject* args)
     // this is a real world point, it is not scaled or rotated, so so it is in canonical form
     // add and invert the point.
     std::string id = dvp->addCosmeticVertex(projected);
-    // int link =
+    //int link =
     dvp->add1CVToGV(id);
     dvp->refreshCVGeoms();
     dvp->requestPaint();
 
-    return PyUnicode_FromString(id.c_str());  // return tag for new CV
+    return PyUnicode_FromString(id.c_str());   //return tag for new CV
 }
 
-// get by unique tag
-PyObject* DrawViewPartPy::getCosmeticVertex(PyObject* args)
+//get by unique tag
+PyObject* DrawViewPartPy::getCosmeticVertex(PyObject *args)
 {
-    const char* id {};  // unique tag
+    const char* id{};                      //unique tag
     if (!PyArg_ParseTuple(args, "s", &id)) {
         return nullptr;
     }
@@ -363,10 +353,10 @@ PyObject* DrawViewPartPy::getCosmeticVertex(PyObject* args)
     Py_Return;
 }
 
-// get by selection name
-PyObject* DrawViewPartPy::getCosmeticVertexBySelection(PyObject* args)
+//get by selection name
+PyObject* DrawViewPartPy::getCosmeticVertexBySelection(PyObject *args)
 {
-    const char* selName;  // Selection routine name - "Vertex0"
+    const char* selName;           //Selection routine name - "Vertex0"
     if (!PyArg_ParseTuple(args, "s", &selName)) {
         return nullptr;
     }
@@ -380,10 +370,10 @@ PyObject* DrawViewPartPy::getCosmeticVertexBySelection(PyObject* args)
     Py_Return;
 }
 
-PyObject* DrawViewPartPy::removeCosmeticVertex(PyObject* args)
+PyObject* DrawViewPartPy::removeCosmeticVertex(PyObject *args)
 {
     DrawViewPart* dvp = getDrawViewPartPtr();
-    const char* tag {};
+    const char* tag{};
     if (PyArg_ParseTuple(args, "s", &tag)) {
         dvp->removeCosmeticVertex(tag);
         dvp->refreshCVGeoms();
@@ -408,15 +398,12 @@ PyObject* DrawViewPartPy::removeCosmeticVertex(PyObject* args)
         return nullptr;
     }
 
-    if (PySequence_Check(pDelList)) {
+    if (PySequence_Check(pDelList))  {
         Py::Sequence sequence(pDelList);
         for (const auto& item : sequence) {
-            if (!PyObject_TypeCheck(item.ptr(), &(TechDraw::CosmeticVertexPy::Type))) {
-                PyErr_Format(
-                    PyExc_TypeError,
-                    "Types in sequence must be 'CosmeticVertex', not %s",
-                    Py_TYPE(item.ptr())->tp_name
-                );
+            if (!PyObject_TypeCheck(item.ptr(), &(TechDraw::CosmeticVertexPy::Type)))  {
+                PyErr_Format(PyExc_TypeError ,"Types in sequence must be 'CosmeticVertex', not %s",
+                    Py_TYPE(item.ptr())->tp_name);
                 return nullptr;
             }
             auto* cvPy = static_cast<TechDraw::CosmeticVertexPy*>(item.ptr());
@@ -436,7 +423,7 @@ PyObject* DrawViewPartPy::removeCosmeticVertex(PyObject* args)
 
 //********* Cosmetic Line Routines *********************************************
 
-PyObject* DrawViewPartPy::makeCosmeticLine(PyObject* args)
+PyObject* DrawViewPartPy::makeCosmeticLine(PyObject *args)
 {
     // the input points are expected to use conventional coordinates (Y up) and need to be inverted
     // before building the line
@@ -446,30 +433,19 @@ PyObject* DrawViewPartPy::makeCosmeticLine(PyObject* args)
     double weight = LineFormat::getDefEdgeWidth();
     Base::Color defCol = LineFormat::getDefEdgeColor();
     PyObject* pColor = nullptr;
-    int lineNumber {1};  // solid line default
+    int lineNumber{1};   // solid line default
 
-    if (!PyArg_ParseTuple(
-            args,
-            "O!O!|idO!i",
-            &(Base::VectorPy::Type),
-            &pPnt1,
-            &(Base::VectorPy::Type),
-            &pPnt2,
-            &style,
-            &weight,
-            &PyTuple_Type,
-            &pColor,
-            &lineNumber
-        )) {
+    if (!PyArg_ParseTuple(args, "O!O!|idO!i", &(Base::VectorPy::Type), &pPnt1,
+                                        &(Base::VectorPy::Type), &pPnt2,
+                                        &style, &weight,
+                                        &PyTuple_Type, &pColor,
+                                        &lineNumber)) {
         return nullptr;
     }
 
     DrawViewPart* dvp = getDrawViewPartPtr();
     if (!dvp->hasGeometry()) {
-        Base::Console().error(
-            "{} has no geometry yet. Can not add cosmetic line.\n",
-            dvp->Label.getValue()
-        );
+        Base::Console().error("{} has no geometry yet. Can not add cosmetic line.\n", dvp->Label.getValue());
         Py_Return;
     }
 
@@ -487,14 +463,14 @@ PyObject* DrawViewPartPy::makeCosmeticLine(PyObject* args)
         PyErr_SetString(PyExc_RuntimeError, "DVPPI:makeCosmeticLine - line creation failed");
         return nullptr;
     }
-    // int link =
+    //int link =
     dvp->add1CEToGE(newTag);
     dvp->requestPaint();
 
-    return PyUnicode_FromString(newTag.c_str());  // return tag for new CE
+    return PyUnicode_FromString(newTag.c_str());   //return tag for new CE
 }
 
-PyObject* DrawViewPartPy::makeCosmeticLine3D(PyObject* args)
+PyObject* DrawViewPartPy::makeCosmeticLine3D(PyObject *args)
 {
     // input points are expected to be conventional 3d points
     PyObject* pPnt1 = nullptr;
@@ -503,30 +479,19 @@ PyObject* DrawViewPartPy::makeCosmeticLine3D(PyObject* args)
     double weight = LineFormat::getDefEdgeWidth();
     Base::Color defCol = LineFormat::getDefEdgeColor();
     PyObject* pColor = nullptr;
-    int lineNumber {1};  // solid line default
+    int lineNumber{1};   // solid line default
 
-    if (!PyArg_ParseTuple(
-            args,
-            "O!O!|idO!i",
-            &(Base::VectorPy::Type),
-            &pPnt1,
-            &(Base::VectorPy::Type),
-            &pPnt2,
-            &style,
-            &weight,
-            &PyTuple_Type,
-            &pColor,
-            &lineNumber
-        )) {
+    if (!PyArg_ParseTuple(args, "O!O!|idO!i", &(Base::VectorPy::Type), &pPnt1,
+                                        &(Base::VectorPy::Type), &pPnt2,
+                                        &style, &weight,
+                                        &PyTuple_Type, &pColor,
+                                        &lineNumber)) {
         return nullptr;
     }
 
     DrawViewPart* dvp = getDrawViewPartPtr();
     if (!dvp->hasGeometry()) {
-        Base::Console().error(
-            "{} has no geometry yet. Can not add cosmetic line.\n",
-            dvp->Label.getValue()
-        );
+        Base::Console().error("{} has no geometry yet. Can not add cosmetic line.\n", dvp->Label.getValue());
         Py_Return;
     }
     Base::Vector3d centroid = dvp->getOriginalCentroid();
@@ -555,50 +520,40 @@ PyObject* DrawViewPartPy::makeCosmeticLine3D(PyObject* args)
         PyErr_SetString(PyExc_RuntimeError, "DVPPI:makeCosmeticLine - line creation failed");
         return nullptr;
     }
-    // int link =
+    //int link =
     dvp->add1CEToGE(newTag);
     dvp->requestPaint();
 
-    return PyUnicode_FromString(newTag.c_str());  // return tag for new CE
+    return PyUnicode_FromString(newTag.c_str());   //return tag for new CE
 }
 
-PyObject* DrawViewPartPy::makeCosmeticCircle(PyObject* args)
+PyObject* DrawViewPartPy::makeCosmeticCircle(PyObject *args)
 {
     PyObject* pPnt1 = nullptr;
-    constexpr double DefaultRadius {5.0};
+    constexpr double DefaultRadius{5.0};
     double radius = DefaultRadius;
     int style = LineFormat::getDefEdgeStyle();
     double weight = LineFormat::getDefEdgeWidth();
     Base::Color defCol = LineFormat::getDefEdgeColor();
     PyObject* pColor = nullptr;
-    int lineNumber {1};  // solid line default
+    int lineNumber{1};   // solid line default
 
-    if (!PyArg_ParseTuple(
-            args,
-            "O!d|idO!i",
-            &(Base::VectorPy::Type),
-            &pPnt1,
-            &radius,
-            &style,
-            &weight,
-            &PyTuple_Type,
-            &pColor,
-            &lineNumber
-        )) {
+    if (!PyArg_ParseTuple(args, "O!d|idO!i", &(Base::VectorPy::Type), &pPnt1,
+                                        &radius,
+                                        &style, &weight,
+                                        &PyTuple_Type, &pColor,
+                                        &lineNumber)) {
         return nullptr;
     }
 
     DrawViewPart* dvp = getDrawViewPartPtr();
     if (!dvp->hasGeometry()) {
-        Base::Console().error(
-            "{} has no geometry yet. Can not add cosmetic circle.\n",
-            dvp->Label.getValue()
-        );
+        Base::Console().error("{} has no geometry yet. Can not add cosmetic circle.\n", dvp->Label.getValue());
         Py_Return;
     }
 
     Base::Vector3d pnt1 = static_cast<Base::VectorPy*>(pPnt1)->value();
-    TechDraw::BaseGeomPtr bg = std::make_shared<TechDraw::Circle>(pnt1, radius);
+    TechDraw::BaseGeomPtr bg = std::make_shared<TechDraw::Circle> (pnt1, radius);
     std::string newTag = dvp->addCosmeticEdge(bg->inverted());
     TechDraw::CosmeticEdge* ce = dvp->getCosmeticEdge(newTag);
     if (ce) {
@@ -612,18 +567,18 @@ PyObject* DrawViewPartPy::makeCosmeticCircle(PyObject* args)
         PyErr_SetString(PyExc_RuntimeError, "DVPPI:makeCosmeticCircle - circle creation failed");
         return nullptr;
     }
-    // int link =
+    //int link =
     dvp->add1CEToGE(newTag);
     dvp->requestPaint();
 
-    return PyUnicode_FromString(newTag.c_str());  // return tag for new CE
+    return PyUnicode_FromString(newTag.c_str());   //return tag for new CE
 }
 
-PyObject* DrawViewPartPy::makeCosmeticCircleArc(PyObject* args)
+PyObject* DrawViewPartPy::makeCosmeticCircleArc(PyObject *args)
 {
     PyObject* pPnt1 = nullptr;
-    constexpr double DefaultRadius {5.0};
-    constexpr double DegreesInCircle {360.0};
+    constexpr double DefaultRadius{5.0};
+    constexpr double DegreesInCircle{360.0};
     double radius = DefaultRadius;
     double angle1 = 0.0;
     double angle2 = DegreesInCircle;
@@ -631,37 +586,133 @@ PyObject* DrawViewPartPy::makeCosmeticCircleArc(PyObject* args)
     double weight = LineFormat::getDefEdgeWidth();
     Base::Color defCol = LineFormat::getDefEdgeColor();
     PyObject* pColor = nullptr;
-    int lineNumber {1};  // solid line default
+    int lineNumber{1};   // solid line default
 
-    if (!PyArg_ParseTuple(
-            args,
-            "O!ddd|idO!i",
-            &(Base::VectorPy::Type),
-            &pPnt1,
-            &radius,
-            &angle1,
-            &angle2,
-            &style,
-            &weight,
-            &PyTuple_Type,
-            &pColor,
-            &lineNumber
-        )) {
+    if (!PyArg_ParseTuple(args, "O!ddd|idO!i", &(Base::VectorPy::Type), &pPnt1,
+                                        &radius, &angle1, &angle2,
+                                        &style, &weight, &PyTuple_Type, &pColor,
+                                        &lineNumber)) {
         return nullptr;
     }
 
-    // from here on is almost duplicate of makeCosmeticCircle
+    //from here on is almost duplicate of makeCosmeticCircle
     DrawViewPart* dvp = getDrawViewPartPtr();
     if (!dvp->hasGeometry()) {
-        Base::Console().error(
-            "{} has no geometry yet. Can not add cosmetic circle arc.\n",
-            dvp->Label.getValue()
-        );
+        Base::Console().error("{} has no geometry yet. Can not add cosmetic circle arc.\n", dvp->Label.getValue());
         Py_Return;
     }
 
     Base::Vector3d pnt1 = static_cast<Base::VectorPy*>(pPnt1)->value();
-    TechDraw::BaseGeomPtr bg = std::make_shared<TechDraw::AOC>(pnt1, radius, angle1, angle2);
+    TechDraw::BaseGeomPtr bg = std::make_shared<TechDraw::AOC> (pnt1, radius, angle1, angle2);
+    std::string newTag = dvp->addCosmeticEdge(bg->inverted());
+    TechDraw::CosmeticEdge* ce = dvp->getCosmeticEdge(newTag);
+    if (ce) {
+        ce->permaRadius = radius;
+        ce->m_format.setStyle(style);
+        ce->m_format.setWidth(weight);
+        if (!pColor){
+            ce->m_format.setColor(defCol);
+        }
+        else {
+            ce->m_format.setColor(DrawUtil::pyTupleToColor(pColor));
+        }
+        ce->m_format.setLineNumber(lineNumber);
+    }
+    else {
+        PyErr_SetString(PyExc_RuntimeError, "DVPPI:makeCosmeticCircleArc - arc creation failed");
+        return nullptr;
+    }
+
+    //int link =
+    dvp->add1CEToGE(newTag);
+    dvp->requestPaint();
+
+    return PyUnicode_FromString(newTag.c_str());   //return tag for new CE
+}
+
+PyObject* DrawViewPartPy::makeCosmeticCircle3d(PyObject *args)
+{
+    PyObject* pPnt1 = nullptr;
+    constexpr double DefaultRadius{5.0};
+    double radius = DefaultRadius;
+    int style = LineFormat::getDefEdgeStyle();
+    double weight = LineFormat::getDefEdgeWidth();
+    Base::Color defCol = LineFormat::getDefEdgeColor();
+    PyObject* pColor = nullptr;
+    int lineNumber{1};   // solid line default
+
+    if (!PyArg_ParseTuple(args, "O!d|idO!i", &(Base::VectorPy::Type), &pPnt1,
+                                        &radius,
+                                        &style, &weight,
+                                        &PyTuple_Type, &pColor,
+                                        &lineNumber)) {
+        return nullptr;
+    }
+
+    DrawViewPart* dvp = getDrawViewPartPtr();
+    if (!dvp->hasGeometry()) {
+        Base::Console().error("{} has no geometry yet. Can not add cosmetic circle.\n", dvp->Label.getValue());
+        Py_Return;
+    }
+
+    Base::Vector3d pnt1 = static_cast<Base::VectorPy*>(pPnt1)->value();
+    // center, project and invert the 3d point
+    Base::Vector3d centroid = dvp->getOriginalCentroid();
+    pnt1 = DrawUtil::invertY(dvp->projectPoint(pnt1 - centroid));
+    TechDraw::BaseGeomPtr bg = std::make_shared<TechDraw::Circle> (pnt1, radius);
+    std::string newTag = dvp->addCosmeticEdge(bg->inverted());
+    TechDraw::CosmeticEdge* ce = dvp->getCosmeticEdge(newTag);
+    if (ce) {
+        ce->permaRadius = radius;
+        ce->m_format.setStyle(style);
+        ce->m_format.setWidth(weight);
+        ce->m_format.setColor(pColor ? DrawUtil::pyTupleToColor(pColor) : defCol);
+        ce->m_format.setLineNumber(lineNumber);
+    }
+    else {
+        PyErr_SetString(PyExc_RuntimeError, "DVPPI:makeCosmeticCircle - circle creation failed");
+        return nullptr;
+    }
+    //int link =
+    dvp->add1CEToGE(newTag);
+    dvp->requestPaint();
+
+    return PyUnicode_FromString(newTag.c_str());   //return tag for new CE
+}
+
+PyObject* DrawViewPartPy::makeCosmeticCircleArc3d(PyObject *args)
+{
+    PyObject* pPnt1 = nullptr;
+    constexpr double DefaultRadius{5.0};
+    double radius = DefaultRadius;
+    double angle1 = 0.0;
+    constexpr double DegreesInCircle{360.0};
+    double angle2 = DegreesInCircle;
+    int style = LineFormat::getDefEdgeStyle();
+    double weight = LineFormat::getDefEdgeWidth();
+    Base::Color defCol = LineFormat::getDefEdgeColor();
+    PyObject* pColor = nullptr;
+    int lineNumber{1};   // solid line default
+
+    if (!PyArg_ParseTuple(args, "O!ddd|idO!i", &(Base::VectorPy::Type), &pPnt1,
+                                        &radius, &angle1, &angle2,
+                                        &style, &weight, &PyTuple_Type, &pColor,
+                                        &lineNumber)) {
+        return nullptr;
+    }
+
+    //from here on is almost duplicate of makeCosmeticCircle
+    DrawViewPart* dvp = getDrawViewPartPtr();
+    if (!dvp->hasGeometry()) {
+        Base::Console().error("{} has no geometry yet. Can not add cosmetic circle arc.\n", dvp->Label.getValue());
+        Py_Return;
+    }
+
+    Base::Vector3d pnt1 = static_cast<Base::VectorPy*>(pPnt1)->value();
+    // center, project and invert the 3d point
+    Base::Vector3d centroid = dvp->getOriginalCentroid();
+    pnt1 = DrawUtil::invertY(dvp->projectPoint(pnt1 - centroid));
+    TechDraw::BaseGeomPtr bg = std::make_shared<TechDraw::AOC> (pnt1, radius, angle1, angle2);
     std::string newTag = dvp->addCosmeticEdge(bg->inverted());
     TechDraw::CosmeticEdge* ce = dvp->getCosmeticEdge(newTag);
     if (ce) {
@@ -681,150 +732,18 @@ PyObject* DrawViewPartPy::makeCosmeticCircleArc(PyObject* args)
         return nullptr;
     }
 
-    // int link =
+    //int link =
     dvp->add1CEToGE(newTag);
     dvp->requestPaint();
 
-    return PyUnicode_FromString(newTag.c_str());  // return tag for new CE
-}
-
-PyObject* DrawViewPartPy::makeCosmeticCircle3d(PyObject* args)
-{
-    PyObject* pPnt1 = nullptr;
-    constexpr double DefaultRadius {5.0};
-    double radius = DefaultRadius;
-    int style = LineFormat::getDefEdgeStyle();
-    double weight = LineFormat::getDefEdgeWidth();
-    Base::Color defCol = LineFormat::getDefEdgeColor();
-    PyObject* pColor = nullptr;
-    int lineNumber {1};  // solid line default
-
-    if (!PyArg_ParseTuple(
-            args,
-            "O!d|idO!i",
-            &(Base::VectorPy::Type),
-            &pPnt1,
-            &radius,
-            &style,
-            &weight,
-            &PyTuple_Type,
-            &pColor,
-            &lineNumber
-        )) {
-        return nullptr;
-    }
-
-    DrawViewPart* dvp = getDrawViewPartPtr();
-    if (!dvp->hasGeometry()) {
-        Base::Console().error(
-            "{} has no geometry yet. Can not add cosmetic circle.\n",
-            dvp->Label.getValue()
-        );
-        Py_Return;
-    }
-
-    Base::Vector3d pnt1 = static_cast<Base::VectorPy*>(pPnt1)->value();
-    // center, project and invert the 3d point
-    Base::Vector3d centroid = dvp->getOriginalCentroid();
-    pnt1 = DrawUtil::invertY(dvp->projectPoint(pnt1 - centroid));
-    TechDraw::BaseGeomPtr bg = std::make_shared<TechDraw::Circle>(pnt1, radius);
-    std::string newTag = dvp->addCosmeticEdge(bg->inverted());
-    TechDraw::CosmeticEdge* ce = dvp->getCosmeticEdge(newTag);
-    if (ce) {
-        ce->permaRadius = radius;
-        ce->m_format.setStyle(style);
-        ce->m_format.setWidth(weight);
-        ce->m_format.setColor(pColor ? DrawUtil::pyTupleToColor(pColor) : defCol);
-        ce->m_format.setLineNumber(lineNumber);
-    }
-    else {
-        PyErr_SetString(PyExc_RuntimeError, "DVPPI:makeCosmeticCircle - circle creation failed");
-        return nullptr;
-    }
-    // int link =
-    dvp->add1CEToGE(newTag);
-    dvp->requestPaint();
-
-    return PyUnicode_FromString(newTag.c_str());  // return tag for new CE
-}
-
-PyObject* DrawViewPartPy::makeCosmeticCircleArc3d(PyObject* args)
-{
-    PyObject* pPnt1 = nullptr;
-    constexpr double DefaultRadius {5.0};
-    double radius = DefaultRadius;
-    double angle1 = 0.0;
-    constexpr double DegreesInCircle {360.0};
-    double angle2 = DegreesInCircle;
-    int style = LineFormat::getDefEdgeStyle();
-    double weight = LineFormat::getDefEdgeWidth();
-    Base::Color defCol = LineFormat::getDefEdgeColor();
-    PyObject* pColor = nullptr;
-    int lineNumber {1};  // solid line default
-
-    if (!PyArg_ParseTuple(
-            args,
-            "O!ddd|idO!i",
-            &(Base::VectorPy::Type),
-            &pPnt1,
-            &radius,
-            &angle1,
-            &angle2,
-            &style,
-            &weight,
-            &PyTuple_Type,
-            &pColor,
-            &lineNumber
-        )) {
-        return nullptr;
-    }
-
-    // from here on is almost duplicate of makeCosmeticCircle
-    DrawViewPart* dvp = getDrawViewPartPtr();
-    if (!dvp->hasGeometry()) {
-        Base::Console().error(
-            "{} has no geometry yet. Can not add cosmetic circle arc.\n",
-            dvp->Label.getValue()
-        );
-        Py_Return;
-    }
-
-    Base::Vector3d pnt1 = static_cast<Base::VectorPy*>(pPnt1)->value();
-    // center, project and invert the 3d point
-    Base::Vector3d centroid = dvp->getOriginalCentroid();
-    pnt1 = DrawUtil::invertY(dvp->projectPoint(pnt1 - centroid));
-    TechDraw::BaseGeomPtr bg = std::make_shared<TechDraw::AOC>(pnt1, radius, angle1, angle2);
-    std::string newTag = dvp->addCosmeticEdge(bg->inverted());
-    TechDraw::CosmeticEdge* ce = dvp->getCosmeticEdge(newTag);
-    if (ce) {
-        ce->permaRadius = radius;
-        ce->m_format.setStyle(style);
-        ce->m_format.setWidth(weight);
-        if (!pColor) {
-            ce->m_format.setColor(defCol);
-        }
-        else {
-            ce->m_format.setColor(DrawUtil::pyTupleToColor(pColor));
-        }
-        ce->m_format.setLineNumber(lineNumber);
-    }
-    else {
-        PyErr_SetString(PyExc_RuntimeError, "DVPPI:makeCosmeticCircleArc - arc creation failed");
-        return nullptr;
-    }
-
-    // int link =
-    dvp->add1CEToGE(newTag);
-    dvp->requestPaint();
-
-    return PyUnicode_FromString(newTag.c_str());  // return tag for new CE
+    return PyUnicode_FromString(newTag.c_str());   //return tag for new CE
 }
 
 //********** Cosmetic Edge *****************************************************
 
-PyObject* DrawViewPartPy::getCosmeticEdge(PyObject* args)
+PyObject* DrawViewPartPy::getCosmeticEdge(PyObject *args)
 {
-    char* tag {};
+    char* tag{};
     if (!PyArg_ParseTuple(args, "s", &tag)) {
         return nullptr;
     }
@@ -839,9 +758,9 @@ PyObject* DrawViewPartPy::getCosmeticEdge(PyObject* args)
     return nullptr;
 }
 
-PyObject* DrawViewPartPy::getCosmeticEdgeBySelection(PyObject* args)
+PyObject* DrawViewPartPy::getCosmeticEdgeBySelection(PyObject *args)
 {
-    char* name {};
+    char* name{};
     if (!PyArg_ParseTuple(args, "s", &name)) {
         return nullptr;
     }
@@ -857,9 +776,9 @@ PyObject* DrawViewPartPy::getCosmeticEdgeBySelection(PyObject* args)
     return nullptr;
 }
 
-PyObject* DrawViewPartPy::removeCosmeticEdge(PyObject* args)
+PyObject* DrawViewPartPy::removeCosmeticEdge(PyObject *args)
 {
-    char* tag {};
+    char* tag{};
     if (!PyArg_ParseTuple(args, "s", &tag)) {
         return nullptr;
     }
@@ -872,9 +791,9 @@ PyObject* DrawViewPartPy::removeCosmeticEdge(PyObject* args)
 
 //********** Center Line *******************************************************
 
-PyObject* DrawViewPartPy::makeCenterLine(PyObject* args)
+PyObject* DrawViewPartPy::makeCenterLine(PyObject *args)
 {
-    PyObject* pSubs {};
+    PyObject* pSubs{};
     CenterLine::Mode mode = CenterLine::Mode::VERTICAL;
     std::vector<std::string> subs;
 
@@ -884,16 +803,13 @@ PyObject* DrawViewPartPy::makeCenterLine(PyObject* args)
 
     DrawViewPart* dvp = getDrawViewPartPtr();
     if (!dvp->hasGeometry()) {
-        Base::Console().error(
-            "{} has no geometry yet. Can not add center line.\n",
-            dvp->Label.getValue()
-        );
+        Base::Console().error("{} has no geometry yet. Can not add center line.\n", dvp->Label.getValue());
         Py_Return;
     }
 
     int size = PyList_Size(pSubs);
     int i = 0;
-    for (; i < size; i++) {
+    for ( ; i < size; i++) {
         PyObject* po = PyList_GetItem(pSubs, i);
         if (PyUnicode_Check(po)) {
             std::string s = PyUnicode_AsUTF8(po);
@@ -908,7 +824,7 @@ PyObject* DrawViewPartPy::makeCenterLine(PyObject* args)
     CenterLine* cl = nullptr;
     std::string tag;
     if (!subs.empty()) {
-        cl = CenterLine::CenterLineBuilder(dvp, subs, mode);  // vert, horiz, align
+        cl = CenterLine::CenterLineBuilder(dvp, subs, mode);     //vert, horiz, align
         if (cl) {
             tag = dvp->addCenterLine(cl);
         }
@@ -917,16 +833,16 @@ PyObject* DrawViewPartPy::makeCenterLine(PyObject* args)
             return nullptr;
         }
     }
-    // int link =
+    //int link =
     dvp->add1CLToGE(tag);
     dvp->requestPaint();
 
-    return PyUnicode_FromString(tag.c_str());  // return tag for new CV
+    return PyUnicode_FromString(tag.c_str());   //return tag for new CV
 }
 
-PyObject* DrawViewPartPy::getCenterLine(PyObject* args)
+PyObject* DrawViewPartPy::getCenterLine(PyObject *args)
 {
-    char* tag {};
+    char* tag{};
     if (!PyArg_ParseTuple(args, "s", &tag)) {
         return nullptr;
     }
@@ -934,15 +850,15 @@ PyObject* DrawViewPartPy::getCenterLine(PyObject* args)
     DrawViewPart* dvp = getDrawViewPartPtr();
     TechDraw::CenterLine* cl = dvp->getCenterLine(tag);
     if (cl) {
-        return cl->getPyObject();
+        return  cl->getPyObject();
     }
     PyErr_Format(PyExc_ValueError, "DVPPI::getCenterLine - centerLine %s not found", tag);
     return nullptr;
 }
 
-PyObject* DrawViewPartPy::getCenterLineBySelection(PyObject* args)
+PyObject* DrawViewPartPy::getCenterLineBySelection(PyObject *args)
 {
-    char* tag {};
+    char* tag{};
     if (!PyArg_ParseTuple(args, "s", &tag)) {
         return nullptr;
     }
@@ -952,17 +868,13 @@ PyObject* DrawViewPartPy::getCenterLineBySelection(PyObject* args)
     if (cl) {
         return cl->getPyObject();
     }
-    PyErr_Format(
-        PyExc_ValueError,
-        "DVPPI::getCenterLinebySelection - centerLine for tag %s not found",
-        tag
-    );
+    PyErr_Format(PyExc_ValueError, "DVPPI::getCenterLinebySelection - centerLine for tag %s not found", tag);
     return nullptr;
 }
 
-PyObject* DrawViewPartPy::removeCenterLine(PyObject* args)
+PyObject* DrawViewPartPy::removeCenterLine(PyObject *args)
 {
-    char* tag {};
+    char* tag{};
     if (!PyArg_ParseTuple(args, "s", &tag)) {
         return nullptr;
     }
@@ -975,16 +887,16 @@ PyObject* DrawViewPartPy::removeCenterLine(PyObject* args)
 
 //********** Geometry Edge *****************************************************
 
-PyObject* DrawViewPartPy::formatGeometricEdge(PyObject* args)
+PyObject* DrawViewPartPy::formatGeometricEdge(PyObject *args)
 {
     int idx = -1;
     int style = Qt::SolidLine;
     Base::Color color = LineFormat::getDefEdgeColor();
-    constexpr double DefaultWeight {0.5};
+    constexpr double DefaultWeight{0.5};
     double weight = DefaultWeight;
     int visible = 1;
-    PyObject* pColor {};
-    int lineNumber {1};  // solid line default
+    PyObject* pColor{};
+    int lineNumber{1};   // solid line default
 
     if (!PyArg_ParseTuple(args, "iidOi", &idx, &style, &weight, &pColor, &visible, &lineNumber)) {
         return nullptr;
@@ -998,40 +910,35 @@ PyObject* DrawViewPartPy::formatGeometricEdge(PyObject* args)
         gf->m_format.setColor(color);
         gf->m_format.setWidth(weight);
         gf->m_format.setVisible(visible);
-        gf->m_format.setLineNumber(TechDraw::LineGenerator::fromQtStyle((Qt::PenStyle)style));
+        gf->m_format.setLineNumber(TechDraw::LineGenerator::fromQtStyle((Qt::PenStyle) style));
     }
     else {
-        TechDraw::LineFormat fmt(
-            style,
-            weight,
-            color,
-            visible,
-            TechDraw::LineGenerator::fromQtStyle((Qt::PenStyle)style)
-        );
+        TechDraw::LineFormat fmt(style, weight, color, visible,
+                                TechDraw::LineGenerator::fromQtStyle((Qt::PenStyle) style));
         auto* newGF = new TechDraw::GeomFormat(idx, fmt);
-        //                    int idx =
+//                    int idx =
         dvp->addGeomFormat(newGF);
     }
 
     Py_Return;
 }
 
-//! applies a line format to an edge.  The line format is built from the parameters: line number,
-//! width, color (RGBA), visible.
-PyObject* DrawViewPartPy::decorateLine(PyObject* args)
+//! applies a line format to an edge.  The line format is built from the parameters: line number, width, color (RGBA),
+//! visible.
+PyObject* DrawViewPartPy::decorateLine(PyObject *args)
 {
-    char* selName {};  // Selection routine name - "Edge0"
-    int lineNumber {};
-    double weight {};
-    int visible {};
-    PyObject* pColor {};
+    char* selName{};           //Selection routine name - "Edge0"
+    int lineNumber{};
+    double weight{};
+    int visible{};
+    PyObject* pColor{};
 
     if (!PyArg_ParseTuple(args, "sidOp", &selName, &lineNumber, &weight, &pColor, &visible)) {
         return nullptr;
     }
 
-    const TechDraw::LineFormat
-        format(Qt::NoPen, weight, DrawUtil::pyTupleToColor(pColor), visible, lineNumber);
+    const TechDraw::LineFormat format(Qt::NoPen, weight, DrawUtil::pyTupleToColor(pColor),
+                                     visible, lineNumber);
     DrawViewPart* dvp = getDrawViewPartPtr();
     int edgeIndex = DrawUtil::getIndexFromName(std::string(selName));
 
@@ -1042,7 +949,7 @@ PyObject* DrawViewPartPy::decorateLine(PyObject* args)
     }
     if (geom->getCosmetic()) {
         if (geom->source() == SourceType::COSMETICEDGE) {
-            TechDraw::CosmeticEdge* ce = dvp->getCosmeticEdgeBySelection(selName);
+            TechDraw::CosmeticEdge *ce = dvp->getCosmeticEdgeBySelection(selName);
             if (ce) {
                 ce->m_format = format;
             }
@@ -1050,7 +957,7 @@ PyObject* DrawViewPartPy::decorateLine(PyObject* args)
         }
 
         if (geom->source() == SourceType::CENTERLINE) {
-            TechDraw::CenterLine* cl = dvp->getCenterLineBySelection(selName);
+            TechDraw::CenterLine *cl = dvp->getCenterLineBySelection(selName);
             if (cl) {
                 cl->m_format = format;
             }
@@ -1071,7 +978,7 @@ PyObject* DrawViewPartPy::decorateLine(PyObject* args)
 
 
 //------------------------------------------------------------------------------
-PyObject* DrawViewPartPy::getEdgeByIndex(PyObject* args)
+PyObject* DrawViewPartPy::getEdgeByIndex(PyObject *args)
 {
     int edgeIndex = 0;
     if (!PyArg_ParseTuple(args, "i", &edgeIndex)) {
@@ -1080,26 +987,24 @@ PyObject* DrawViewPartPy::getEdgeByIndex(PyObject* args)
 
     DrawViewPart* dvp = getDrawViewPartPtr();
 
-    // this is scaled and +Yup
-    // need unscaled and +Ydown
+    //this is scaled and +Yup
+    //need unscaled and +Ydown
     TechDraw::BaseGeomPtr geom = dvp->getGeomByIndex(edgeIndex);
     if (!geom) {
         PyErr_SetString(PyExc_ValueError, "Wrong edge index");
         return nullptr;
     }
 
-    TopoDS_Shape temp = ShapeUtils::mirrorShapeVec(
-        geom->getOCCEdge(),
-        Base::Vector3d(0.0, 0.0, 0.0),
-        1.0 / dvp->getScale()
-    );
+    TopoDS_Shape temp = ShapeUtils::mirrorShapeVec(geom->getOCCEdge(),
+                                      Base::Vector3d(0.0, 0.0, 0.0),
+                                      1.0 / dvp->getScale());
 
     TopoDS_Edge outEdge = TopoDS::Edge(temp);
 
     return new Part::TopoShapeEdgePy(new Part::TopoShape(outEdge));
 }
 
-PyObject* DrawViewPartPy::getVertexByIndex(PyObject* args)
+PyObject* DrawViewPartPy::getVertexByIndex(PyObject *args)
 {
     int vertexIndex = 0;
     if (!PyArg_ParseTuple(args, "i", &vertexIndex)) {
@@ -1108,8 +1013,8 @@ PyObject* DrawViewPartPy::getVertexByIndex(PyObject* args)
 
     DrawViewPart* dvp = getDrawViewPartPtr();
 
-    // this is scaled and +Yup
-    // need unscaled and +Ydown
+    //this is scaled and +Yup
+    //need unscaled and +Ydown
     TechDraw::VertexPtr vert = dvp->getProjVertexByIndex(vertexIndex);
     if (!vert) {
         PyErr_SetString(PyExc_ValueError, "Wrong vertex index");
@@ -1125,10 +1030,10 @@ PyObject* DrawViewPartPy::getVertexByIndex(PyObject* args)
     return new Part::TopoShapeVertexPy(new Part::TopoShape(outVertex));
 }
 
-PyObject* DrawViewPartPy::getEdgeBySelection(PyObject* args)
+PyObject* DrawViewPartPy::getEdgeBySelection(PyObject *args)
 {
     int edgeIndex = 0;
-    char* selName {};  // Selection routine name - "Edge0"
+    char* selName{};           //Selection routine name - "Edge0"
     if (!PyArg_ParseTuple(args, "s", &selName)) {
         return nullptr;
     }
@@ -1136,29 +1041,27 @@ PyObject* DrawViewPartPy::getEdgeBySelection(PyObject* args)
     edgeIndex = DrawUtil::getIndexFromName(std::string(selName));
     DrawViewPart* dvp = getDrawViewPartPtr();
 
-    // this is scaled and +Yup
-    // need unscaled and +Ydown
+    //this is scaled and +Yup
+    //need unscaled and +Ydown
     TechDraw::BaseGeomPtr geom = dvp->getGeomByIndex(edgeIndex);
     if (!geom) {
         PyErr_SetString(PyExc_ValueError, "Wrong edge index");
         return nullptr;
     }
 
-    TopoDS_Shape temp = ShapeUtils::mirrorShapeVec(
-        geom->getOCCEdge(),
-        Base::Vector3d(0.0, 0.0, 0.0),
-        1.0 / dvp->getScale()
-    );
+    TopoDS_Shape temp = ShapeUtils::mirrorShapeVec(geom->getOCCEdge(),
+                                      Base::Vector3d(0.0, 0.0, 0.0),
+                                      1.0 / dvp->getScale());
 
     TopoDS_Edge outEdge = TopoDS::Edge(temp);
 
     return new Part::TopoShapeEdgePy(new Part::TopoShape(outEdge));
 }
 
-PyObject* DrawViewPartPy::getVertexBySelection(PyObject* args)
+PyObject* DrawViewPartPy::getVertexBySelection(PyObject *args)
 {
     int vertexIndex = 0;
-    const char* selName {};  // Selection routine name - "Vertex0"
+    const char* selName{};           //Selection routine name - "Vertex0"
     if (!PyArg_ParseTuple(args, "s", &selName)) {
         return nullptr;
     }
@@ -1166,8 +1069,8 @@ PyObject* DrawViewPartPy::getVertexBySelection(PyObject* args)
     vertexIndex = DrawUtil::getIndexFromName(std::string(selName));
     DrawViewPart* dvp = getDrawViewPartPtr();
 
-    // this is scaled and +Yup
-    // need unscaled and +Ydown
+    //this is scaled and +Yup
+    //need unscaled and +Ydown
     TechDraw::VertexPtr vert = dvp->getProjVertexByIndex(vertexIndex);
     if (!vert) {
         PyErr_SetString(PyExc_ValueError, "Wrong vertex index");
@@ -1182,7 +1085,7 @@ PyObject* DrawViewPartPy::getVertexBySelection(PyObject* args)
     return new Part::TopoShapeVertexPy(new Part::TopoShape(outVertex));
 }
 
-PyObject* DrawViewPartPy::projectPoint(PyObject* args)
+PyObject* DrawViewPartPy::projectPoint(PyObject *args)
 {
     PyObject* pPoint = nullptr;
     PyObject* pInvert = Py_False;
@@ -1193,14 +1096,13 @@ PyObject* DrawViewPartPy::projectPoint(PyObject* args)
     bool invert = Base::asBoolean(pInvert);
 
     DrawViewPart* dvp = getDrawViewPartPtr();
-    Base::Vector3d projection
-        = dvp->projectPoint(static_cast<Base::VectorPy*>(pPoint)->value(), invert);
+    Base::Vector3d projection = dvp->projectPoint(static_cast<Base::VectorPy*>(pPoint)->value(), invert);
 
     return new Base::VectorPy(new Base::Vector3d(projection));
 }
 
 //==============================================================================
-PyObject* DrawViewPartPy::getCustomAttributes(const char* /*attr*/) const
+PyObject *DrawViewPartPy::getCustomAttributes(const char* /*attr*/) const
 {
     return nullptr;
 }

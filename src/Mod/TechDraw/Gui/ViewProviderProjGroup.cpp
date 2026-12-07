@@ -24,12 +24,12 @@
 
 #include <FCConfig.h>
 
-#ifdef FC_OS_WIN32
-# include <windows.h>
-#endif
-#include <QMenu>
-#include <QMessageBox>
-#include <QTextStream>
+# ifdef FC_OS_WIN32
+#  include <windows.h>
+# endif
+# include <QMenu>
+# include <QMessageBox>
+# include <QTextStream>
 
 #include <App/DocumentObject.h>
 #include <Gui/Control.h>
@@ -70,9 +70,9 @@ bool ViewProviderProjGroup::setEdit(int ModNum)
     // object unsets and sets its edit mode without closing
     // the task panel
     auto* dlg = Gui::Control().activeDialog();
-    auto* projDlg = qobject_cast<TaskDlgProjGroup*>(dlg);
+    auto* projDlg = qobject_cast<TaskDlgProjGroup *>(dlg);
     if (projDlg && projDlg->getViewProvider() != this) {
-        projDlg = nullptr;  // another sketch left open its task panel
+        projDlg = nullptr; // another sketch left open its task panel
     }
 
     // clear the selection (convenience)
@@ -82,8 +82,7 @@ bool ViewProviderProjGroup::setEdit(int ModNum)
     if (projDlg) {
         projDlg->setCreateMode(false);
         Gui::Control().showDialog(projDlg);
-    }
-    else {
+    } else {
         Gui::Control().showDialog(new TaskDlgProjGroup(getObject(), false));
     }
 
@@ -96,7 +95,7 @@ bool ViewProviderProjGroup::doubleClicked()
     return true;
 }
 
-bool ViewProviderProjGroup::onDelete(const std::vector<std::string>& parms)
+bool ViewProviderProjGroup::onDelete(const std::vector<std::string> & parms)
 {
     Q_UNUSED(parms)
     // warn the user if the ProjGroup is not empty
@@ -142,50 +141,38 @@ bool ViewProviderProjGroup::onDelete(const std::vector<std::string>& parms)
 
     // if there are section or detail views we cannot delete because this would break them
     if (!ViewList.empty()) {
-        bodyMessageStream << qApp->translate(
-            "Std_Delete",
-            "The group cannot be deleted because its items have the following\nsection or detail "
-            "views, or leader lines that would get broken:"
-        );
+        bodyMessageStream << qApp->translate("Std_Delete",
+            "The group cannot be deleted because its items have the following\nsection or detail views, or leader lines that would get broken:");
         bodyMessageStream << '\n';
         for (const auto& ListIterator : ViewList) {
             bodyMessageStream << '\n' << QString::fromUtf8(ListIterator.c_str());
         }
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            qApp->translate("Std_Delete", "Object dependencies"),
-            bodyMessage,
-            QMessageBox::Ok
-        );
+        QMessageBox::warning(Gui::getMainWindow(),
+            qApp->translate("Std_Delete", "Object dependencies"), bodyMessage,
+            QMessageBox::Ok);
         return false;
     }
 
-    if (!objs.empty()) {
+    if (!objs.empty())
+    {
         // generate dialog
-        bodyMessageStream << qApp->translate(
-            "Std_Delete",
-            "The projection group is not empty, therefore\nthe following referencing objects might "
-            "be lost:"
-        );
+        bodyMessageStream << qApp->translate("Std_Delete",
+            "The projection group is not empty, therefore\nthe following referencing objects might be lost:");
         bodyMessageStream << '\n';
         for (auto ObjIterator : objs) {
             bodyMessageStream << '\n' << QString::fromUtf8(ObjIterator->Label.getValue());
         }
         bodyMessageStream << "\n\n" << QObject::tr("Are you sure you want to continue?");
         // show and evaluate dialog
-        int DialogResult = QMessageBox::warning(
-            Gui::getMainWindow(),
-            qApp->translate("Std_Delete", "Object dependencies"),
-            bodyMessage,
-            QMessageBox::Yes,
-            QMessageBox::No
-        );
+        int DialogResult = QMessageBox::warning(Gui::getMainWindow(),
+            qApp->translate("Std_Delete", "Object dependencies"), bodyMessage,
+            QMessageBox::Yes, QMessageBox::No);
         return (DialogResult == QMessageBox::Yes);
     }
     return true;
 }
 
-bool ViewProviderProjGroup::canDelete(App::DocumentObject* obj) const
+bool ViewProviderProjGroup::canDelete(App::DocumentObject *obj) const
 {
     // deletions of views from a ProjGroup don't necessarily destroy anything
     // thus we can pass this action
@@ -208,13 +195,13 @@ std::vector<App::DocumentObject*> ViewProviderProjGroup::claimChildren() const
     // why does this need a try/catch??
     try {
         for (auto& obj : candidates) {
-            if (obj->isDerivedFrom<TechDraw::DrawViewBalloon>()
-                || obj->isDerivedFrom<TechDraw::DrawLeaderLine>()
-                || obj->isDerivedFrom<TechDraw::DrawRichAnno>()) {
+            if (obj->isDerivedFrom<TechDraw::DrawViewBalloon>() ||
+                obj->isDerivedFrom<TechDraw::DrawLeaderLine>()  ||
+                obj->isDerivedFrom<TechDraw::DrawRichAnno>()) {
                 temp.push_back(obj);
             }
         }
-        //        return temp;
+//        return temp;
     }
     catch (...) {
         return {};
@@ -250,9 +237,9 @@ void ViewProviderProjGroup::regroupSubViews()
     auto scene = vpPage->getQGSPage();
     auto dpgQView = getQView();
 
-    auto viewsAll = getObject()->getViewsAsDPGI();
+    auto viewsAll =  getObject()->getViewsAsDPGI();
     for (auto& view : viewsAll) {
-        auto viewQView = dynamic_cast<QGIViewPart*>(scene->findQViewForDocObj(view));
+        auto viewQView = dynamic_cast<QGIViewPart *>(scene->findQViewForDocObj(view));
         if (viewQView) {
             scene->addItemToParent(viewQView, dpgQView);
         }
@@ -287,3 +274,5 @@ void ViewProviderProjGroup::onChangeAutoDistribute()
         secondary->updateView(false);
     }
 }
+
+

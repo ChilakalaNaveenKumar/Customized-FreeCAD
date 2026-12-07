@@ -22,39 +22,39 @@
  *                                                                         *
  ***************************************************************************/
 
-#include <QApplication>
-#include <QLabel>
-#include <QLineEdit>
-#include <QMessageBox>
-#include <cctype>
-#include <cmath>
-#include <sstream>
-#include <BRepGProp.hxx>
-#include <GProp_GProps.hxx>
+# include <QApplication>
+# include <QLabel>
+# include <QLineEdit>
+# include <QMessageBox>
+# include <cctype>
+# include <cmath>
+# include <sstream>
+# include <BRepGProp.hxx>
+# include <GProp_GProps.hxx>
 
 
-#include <App/Document.h>
-#include <App/DocumentObject.h>
-#include <Base/Console.h>
-#include <Base/Type.h>
-#include <Base/Tools.h>
-#include <Gui/Action.h>
-#include <Gui/Application.h>
-#include <Gui/BitmapFactory.h>
-#include <Gui/Command.h>
-#include <Gui/Control.h>
-#include <Gui/MainWindow.h>
-#include <Gui/Selection/Selection.h>
-#include <Gui/Selection/SelectionObject.h>
+# include <App/Document.h>
+# include <App/DocumentObject.h>
+# include <Base/Console.h>
+# include <Base/Type.h>
+# include <Base/Tools.h>
+# include <Gui/Action.h>
+# include <Gui/Application.h>
+# include <Gui/BitmapFactory.h>
+# include <Gui/Command.h>
+# include <Gui/Control.h>
+# include <Gui/MainWindow.h>
+# include <Gui/Selection/Selection.h>
+# include <Gui/Selection/SelectionObject.h>
 
-#include <Mod/TechDraw/App/Cosmetic.h>
-#include <Mod/TechDraw/App/DrawViewBalloon.h>
-#include <Mod/TechDraw/App/DrawViewDimension.h>
-#include <Mod/TechDraw/App/DrawPage.h>
-#include <Mod/TechDraw/App/DrawUtil.h>
-#include <Mod/TechDraw/App/DrawViewPart.h>
-#include <Mod/TechDraw/App/Preferences.h>
-#include <Mod/TechDraw/App/LineGroup.h>
+# include <Mod/TechDraw/App/Cosmetic.h>
+# include <Mod/TechDraw/App/DrawViewBalloon.h>
+# include <Mod/TechDraw/App/DrawViewDimension.h>
+# include <Mod/TechDraw/App/DrawPage.h>
+# include <Mod/TechDraw/App/DrawUtil.h>
+# include <Mod/TechDraw/App/DrawViewPart.h>
+# include <Mod/TechDraw/App/Preferences.h>
+# include <Mod/TechDraw/App/LineGroup.h>
 
 #include "DrawGuiUtil.h"
 #include "TaskCustomizeFormat.h"
@@ -65,65 +65,49 @@
 using namespace TechDrawGui;
 using namespace TechDraw;
 
-namespace TechDrawGui
-{
-// internal structures and sort functions
-struct dimVertex
-{
-    // save a dimension defining vertex and its point
-    std::string name;
-    Base::Vector3d point;
-};
+namespace TechDrawGui {
+    //internal structures and sort functions
+    struct dimVertex {
+        // save a dimension defining vertex and its point
+        std::string name;
+        Base::Vector3d point;
+    };
 
-struct
-{
-    bool operator()(dimVertex a, dimVertex b) const
-    {
-        return a.point.x < b.point.x;
-    }
-} sortX;
+    struct {
+        bool operator()(dimVertex a, dimVertex b) const { return a.point.x < b.point.x; }
+    } sortX;
 
-struct
-{
-    bool operator()(dimVertex a, dimVertex b) const
-    {
-        return a.point.y < b.point.y;
-    }
-} sortY;
+    struct {
+        bool operator()(dimVertex a, dimVertex b) const { return a.point.y < b.point.y; }
+    } sortY;
 
-// internal helper functions
-void _selectDimensionAttributes(Gui::Command* cmd);
-std::vector<TechDraw::DrawViewDimension*> _getDimensions(
-    std::vector<Gui::SelectionObject> selection,
-    std::string needDimType
-);
-std::vector<dimVertex> _getVertexInfo(TechDraw::DrawViewPart* objFeat, std::vector<std::string> subNames);
-TechDraw::DrawViewDimension* _createLinDimension(
-    TechDraw::DrawViewPart* objFeat,
-    std::string startVertex,
-    std::string endVertex,
-    std::string dimType
-);
-bool _checkSelection(Gui::Command* cmd, std::vector<Gui::SelectionObject>& selection, std::string message);
-bool _checkSelAndObj(
-    Gui::Command* cmd,
-    std::vector<Gui::SelectionObject>& selection,
-    TechDraw::DrawViewPart*& objFeat,
-    std::string message
-);
-bool _checkSelObjAndSubs(
-    Gui::Command* cmd,
-    std::vector<Gui::SelectionObject>& selection,
-    TechDraw::DrawViewPart*& objFeat,
-    std::string message
-);
-}  // namespace TechDrawGui
+    //internal helper functions
+    void _selectDimensionAttributes(Gui::Command* cmd);
+    std::vector<TechDraw::DrawViewDimension*>_getDimensions(std::vector<Gui::SelectionObject> selection, std::string needDimType);
+    std::vector<dimVertex> _getVertexInfo(TechDraw::DrawViewPart* objFeat,
+        std::vector<std::string> subNames);
+    TechDraw::DrawViewDimension* _createLinDimension(
+        TechDraw::DrawViewPart* objFeat,
+        std::string startVertex,
+        std::string endVertex,
+        std::string dimType);
+    bool _checkSelection(Gui::Command* cmd,
+        std::vector<Gui::SelectionObject>& selection,
+        std::string message);
+    bool _checkSelAndObj(Gui::Command* cmd,
+        std::vector<Gui::SelectionObject>& selection,
+        TechDraw::DrawViewPart*& objFeat,
+        std::string message);
+    bool _checkSelObjAndSubs(Gui::Command* cmd,
+        std::vector<Gui::SelectionObject>& selection,
+        TechDraw::DrawViewPart*& objFeat,
+        std::string message);
+}
 
 //===========================================================================
 // TechDraw_ExtensionInsertDiameter
 //===========================================================================
-void execInsertPrefixChar(Gui::Command* cmd, const std::string& prefixFormat)
-{
+void execInsertPrefixChar(Gui::Command* cmd, const std::string& prefixFormat) {
     // insert a prefix character into the format specifier
     std::vector<Gui::SelectionObject> selection;
     if (!_checkSelection(cmd, selection, QObject::tr("TechDraw Insert Prefix").toStdString())) {
@@ -179,13 +163,13 @@ DEF_STD_CMD_A(CmdTechDrawExtensionInsertDiameter)
 CmdTechDrawExtensionInsertDiameter::CmdTechDrawExtensionInsertDiameter()
     : Command("TechDraw_ExtensionInsertDiameter")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Insert '⌀' Prefix");
-    sToolTipText = QT_TR_NOOP("Inserts a '⌀' symbol at the beginning of the dimension");
-    sWhatsThis = "TechDraw_ExtensionInsertDiameter";
-    sStatusTip = sMenuText;
-    sPixmap = "TechDraw_ExtensionInsertDiameter";
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Insert '⌀' Prefix");
+    sToolTipText    = QT_TR_NOOP("Inserts a '⌀' symbol at the beginning of the dimension");
+    sWhatsThis      = "TechDraw_ExtensionInsertDiameter";
+    sStatusTip      = sMenuText;
+    sPixmap         = "TechDraw_ExtensionInsertDiameter";
 }
 
 void CmdTechDrawExtensionInsertDiameter::activated(int iMsg)
@@ -210,19 +194,19 @@ DEF_STD_CMD_A(CmdTechDrawExtensionInsertSquare)
 CmdTechDrawExtensionInsertSquare::CmdTechDrawExtensionInsertSquare()
     : Command("TechDraw_ExtensionInsertSquare")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Insert '□' Prefix");
-    sToolTipText = QT_TR_NOOP("Inserts a '□' symbol at the beginning of the dimension");
-    sWhatsThis = "TechDraw_ExtensionInsertSquare";
-    sStatusTip = sMenuText;
-    sPixmap = "TechDraw_ExtensionInsertSquare";
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Insert '□' Prefix");
+    sToolTipText    = QT_TR_NOOP("Inserts a '□' symbol at the beginning of the dimension");
+    sWhatsThis      = "TechDraw_ExtensionInsertSquare";
+    sStatusTip      = sMenuText;
+    sPixmap         = "TechDraw_ExtensionInsertSquare";
 }
 
 void CmdTechDrawExtensionInsertSquare::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
-    execInsertPrefixChar(this, "□");  // □ white square U+25A1
+    execInsertPrefixChar(this, "□");    //□ white square U+25A1
 }
 
 bool CmdTechDrawExtensionInsertSquare::isActive()
@@ -241,20 +225,20 @@ DEF_STD_CMD_A(CmdTechDrawExtensionInsertRepetition)
 CmdTechDrawExtensionInsertRepetition::CmdTechDrawExtensionInsertRepetition()
     : Command("TechDraw_ExtensionInsertRepetition")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Insert 'n×' Prefix");
-    sToolTipText = QT_TR_NOOP("Inserts a repeated feature count at the beginning of the dimension");
-    sWhatsThis = "TechDraw_ExtensionInsertRepetition";
-    sStatusTip = sMenuText;
-    sPixmap = "TechDraw_ExtensionInsertRepetition";
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Insert 'n×' Prefix");
+    sToolTipText    = QT_TR_NOOP("Inserts a repeated feature count at the beginning of the dimension");
+    sWhatsThis      = "TechDraw_ExtensionInsertRepetition";
+    sStatusTip      = sMenuText;
+    sPixmap         = "TechDraw_ExtensionInsertRepetition";
 }
 
 void CmdTechDrawExtensionInsertRepetition::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
 
-    execInsertPrefixChar(this, "%s× ");  // × Multiplication sign U+00D7
+    execInsertPrefixChar(this, "%s× "); //× Multiplication sign U+00D7
 }
 
 bool CmdTechDrawExtensionInsertRepetition::isActive()
@@ -268,16 +252,16 @@ bool CmdTechDrawExtensionInsertRepetition::isActive()
 // TechDraw_ExtensionRemovePrefixChar
 //===========================================================================
 
-void execRemovePrefixChar(Gui::Command* cmd)
-{
+void execRemovePrefixChar(Gui::Command* cmd) {
     // remove a prefix character from the format specifier
     std::vector<Gui::SelectionObject> selection;
-    if (!_checkSelection(cmd, selection, QT_TRANSLATE_NOOP("Command", "TechDraw Remove Prefix"))) {
+    if (!_checkSelection(cmd, selection, QT_TRANSLATE_NOOP("Command","TechDraw Remove Prefix"))) {
         return;
     }
 
     cmd->openCommand(QT_TRANSLATE_NOOP("Command", "Remove Prefix"));
-    for (auto selected : selection) {
+    for (auto selected : selection)
+    {
         auto object = selected.getObject();
         if (object->isDerivedFrom<TechDraw::DrawViewDimension>()) {
             auto dim = static_cast<TechDraw::DrawViewDimension*>(selected.getObject());
@@ -297,13 +281,13 @@ DEF_STD_CMD_A(CmdTechDrawExtensionRemovePrefixChar)
 CmdTechDrawExtensionRemovePrefixChar::CmdTechDrawExtensionRemovePrefixChar()
     : Command("TechDraw_ExtensionRemovePrefixChar")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Remove Prefix");
-    sToolTipText = QT_TR_NOOP("Removes the prefix symbols at the beginning of the dimension");
-    sWhatsThis = "TechDraw_ExtensionRemovePrefixChar";
-    sStatusTip = sMenuText;
-    sPixmap = "TechDraw_ExtensionRemovePrefixChar";
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Remove Prefix");
+    sToolTipText    = QT_TR_NOOP("Removes the prefix symbols at the beginning of the dimension");
+    sWhatsThis      = "TechDraw_ExtensionRemovePrefixChar";
+    sStatusTip      = sMenuText;
+    sPixmap         = "TechDraw_ExtensionRemovePrefixChar";
 }
 
 void CmdTechDrawExtensionRemovePrefixChar::activated(int iMsg)
@@ -328,12 +312,12 @@ DEF_STD_CMD_ACL(CmdTechDrawExtensionInsertPrefixGroup)
 CmdTechDrawExtensionInsertPrefixGroup::CmdTechDrawExtensionInsertPrefixGroup()
     : Command("TechDraw_ExtensionInsertPrefixGroup")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Insert '⌀' Prefix");
-    sToolTipText = QT_TR_NOOP("Inserts a '⌀' symbol at the beginning of the dimension text");
-    sWhatsThis = "TechDraw_ExtensionInsertPrefixGroup";
-    sStatusTip = sMenuText;
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Insert '⌀' Prefix");
+    sToolTipText    = QT_TR_NOOP("Inserts a '⌀' symbol at the beginning of the dimension text");
+    sWhatsThis      = "TechDraw_ExtensionInsertPrefixGroup";
+    sStatusTip      = sMenuText;
 }
 
 void CmdTechDrawExtensionInsertPrefixGroup::activated(int iMsg)
@@ -341,31 +325,28 @@ void CmdTechDrawExtensionInsertPrefixGroup::activated(int iMsg)
     //    Base::Console().message("CMD::ExtensionLinePPGroup - activated({})\n", iMsg);
     Gui::TaskView::TaskDialog* dlg = Gui::Control().activeDialog();
     if (dlg) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Task in progress"),
-            QObject::tr("Close active task dialog and try again")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Task in progress"),
+            QObject::tr("Close active task dialog and try again"));
         return;
     }
 
     Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
     pcAction->setIcon(pcAction->actions().at(iMsg)->icon());
     switch (iMsg) {
-        case 0:  // insert "⌀" as prefix
-            execInsertPrefixChar(this, "⌀");
-            break;
-        case 1:  // insert "□" as prefix
-            execInsertPrefixChar(this, "□");
-            break;
-        case 2:  // insert "n×" as prefix
-            execInsertPrefixChar(this, "%s× ");
-            break;
-        case 3:  // remove prefix characters
-            execRemovePrefixChar(this);
-            break;
-        default:
-            Base::Console().message("CMD::CVGrp - invalid iMsg: {}\n", iMsg);
+    case 0:                 //insert "⌀" as prefix
+        execInsertPrefixChar(this, "⌀");
+        break;
+    case 1:                 //insert "□" as prefix
+        execInsertPrefixChar(this, "□");
+        break;
+    case 2:                 //insert "n×" as prefix
+        execInsertPrefixChar(this, "%s× ");
+        break;
+    case 3:                 //remove prefix characters
+        execRemovePrefixChar(this);
+        break;
+    default:
+        Base::Console().message("CMD::CVGrp - invalid iMsg: {}\n", iMsg);
     };
 }
 
@@ -406,49 +387,30 @@ void CmdTechDrawExtensionInsertPrefixGroup::languageChange()
 {
     Command::languageChange();
 
-    if (!_pcAction) {
+    if (!_pcAction)
         return;
-    }
     Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
     QList<QAction*> a = pcAction->actions();
 
     QAction* arc1 = a[0];
     arc1->setText(QApplication::translate("CmdTechDrawExtensionInsertDiameter", "Insert '⌀' Prefix"));
-    arc1->setToolTip(
-        QApplication::translate(
-            "CmdTechDrawExtensionInsertDiameter",
-            "Inserts a '⌀' symbol at the beginning of the dimension"
-        )
-    );
+    arc1->setToolTip(QApplication::translate("CmdTechDrawExtensionInsertDiameter",
+"Inserts a '⌀' symbol at the beginning of the dimension"));
     arc1->setStatusTip(arc1->text());
     QAction* arc2 = a[1];
     arc2->setText(QApplication::translate("CmdTechDrawExtensionInsertSquare", "Insert '□' Prefix"));
-    arc2->setToolTip(
-        QApplication::translate(
-            "CmdTechDrawExtensionInsertSquare",
-            "Inserts a '□' symbol at the beginning of the dimension"
-        )
-    );
+    arc2->setToolTip(QApplication::translate("CmdTechDrawExtensionInsertSquare",
+"Inserts a '□' symbol at the beginning of the dimension"));
     arc2->setStatusTip(arc2->text());
     QAction* arc3 = a[2];
-    arc3->setText(
-        QApplication::translate("CmdTechDrawExtensionInsertRepetition", "Insert 'n×' Prefix")
-    );
-    arc3->setToolTip(
-        QApplication::translate(
-            "CmdTechDrawExtensionInsertRepetition",
-            "Inserts a repeated feature count at the beginning of the dimension"
-        )
-    );
+    arc3->setText(QApplication::translate("CmdTechDrawExtensionInsertRepetition", "Insert 'n×' Prefix"));
+    arc3->setToolTip(QApplication::translate("CmdTechDrawExtensionInsertRepetition",
+"Inserts a repeated feature count at the beginning of the dimension"));
     arc3->setStatusTip(arc3->text());
     QAction* arc4 = a[3];
     arc4->setText(QApplication::translate("TechDraw_ExtensionremovePrefixChar", "Remove Prefix"));
-    arc4->setToolTip(
-        QApplication::translate(
-            "TechDraw_ExtensionremovePrefixChar",
-            "Removes the prefix symbols at the beginning of the dimension"
-        )
-    );
+    arc4->setToolTip(QApplication::translate("TechDraw_ExtensionremovePrefixChar",
+"Removes the prefix symbols at the beginning of the dimension"));
     arc4->setStatusTip(arc4->text());
 }
 
@@ -463,15 +425,10 @@ bool CmdTechDrawExtensionInsertPrefixGroup::isActive()
 // TechDraw_ExtensionIncreaseDecimal
 //===========================================================================
 
-void execIncreaseDecreaseDecimal(Gui::Command* cmd, int delta)
-{
+void execIncreaseDecreaseDecimal(Gui::Command* cmd, int delta) {
     // increase or decrease number of decimal places of a measure
     std::vector<Gui::SelectionObject> selection;
-    if (!_checkSelection(
-            cmd,
-            selection,
-            QT_TRANSLATE_NOOP("QObject", "TechDraw Increase/Decrease Decimal")
-        )) {
+    if (!_checkSelection(cmd, selection, QT_TRANSLATE_NOOP("QObject","TechDraw Increase/Decrease Decimal"))) {
         return;
     }
 
@@ -507,13 +464,13 @@ DEF_STD_CMD_A(CmdTechDrawExtensionIncreaseDecimal)
 CmdTechDrawExtensionIncreaseDecimal::CmdTechDrawExtensionIncreaseDecimal()
     : Command("TechDraw_ExtensionIncreaseDecimal")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Increase Decimal Places");
-    sToolTipText = QT_TR_NOOP("Increases the number of decimal places of the dimension");
-    sWhatsThis = "TechDraw_ExtensionIncreaseDecimal";
-    sStatusTip = sMenuText;
-    sPixmap = "TechDraw_ExtensionIncreaseDecimal";
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Increase Decimal Places");
+    sToolTipText    = QT_TR_NOOP("Increases the number of decimal places of the dimension");
+    sWhatsThis      = "TechDraw_ExtensionIncreaseDecimal";
+    sStatusTip      = sMenuText;
+    sPixmap         = "TechDraw_ExtensionIncreaseDecimal";
 }
 
 void CmdTechDrawExtensionIncreaseDecimal::activated(int iMsg)
@@ -538,13 +495,13 @@ DEF_STD_CMD_A(CmdTechDrawExtensionDecreaseDecimal)
 CmdTechDrawExtensionDecreaseDecimal::CmdTechDrawExtensionDecreaseDecimal()
     : Command("TechDraw_ExtensionDecreaseDecimal")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Decrease Decimal Places");
-    sToolTipText = QT_TR_NOOP("Decreases the number of decimal places of the dimension");
-    sWhatsThis = "TechDraw_ExtensionDecreaseDecimal";
-    sStatusTip = sMenuText;
-    sPixmap = "TechDraw_ExtensionDecreaseDecimal";
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Decrease Decimal Places");
+    sToolTipText    = QT_TR_NOOP("Decreases the number of decimal places of the dimension");
+    sWhatsThis      = "TechDraw_ExtensionDecreaseDecimal";
+    sStatusTip      = sMenuText;
+    sPixmap         = "TechDraw_ExtensionDecreaseDecimal";
 }
 
 void CmdTechDrawExtensionDecreaseDecimal::activated(int iMsg)
@@ -569,12 +526,12 @@ DEF_STD_CMD_ACL(CmdTechDrawExtensionIncreaseDecreaseGroup)
 CmdTechDrawExtensionIncreaseDecreaseGroup::CmdTechDrawExtensionIncreaseDecreaseGroup()
     : Command("TechDraw_ExtensionIncreaseDecreaseGroup")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Increase Decimal Places");
-    sToolTipText = QT_TR_NOOP("Increases the number of decimal places of the dimension");
-    sWhatsThis = "TechDraw_ExtensionIncreaseDecreaseGroup";
-    sStatusTip = sMenuText;
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Increase Decimal Places");
+    sToolTipText    = QT_TR_NOOP("Increases the number of decimal places of the dimension");
+    sWhatsThis      = "TechDraw_ExtensionIncreaseDecreaseGroup";
+    sStatusTip      = sMenuText;
 }
 
 void CmdTechDrawExtensionIncreaseDecreaseGroup::activated(int iMsg)
@@ -582,25 +539,22 @@ void CmdTechDrawExtensionIncreaseDecreaseGroup::activated(int iMsg)
     //    Base::Console().message("CMD::ExtensionIncreaseDecreaseGroup - activated({})\n", iMsg);
     Gui::TaskView::TaskDialog* dlg = Gui::Control().activeDialog();
     if (dlg) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Task in progress"),
-            QObject::tr("Close active task dialog and try again")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Task in progress"),
+            QObject::tr("Close active task dialog and try again"));
         return;
     }
 
     Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
     pcAction->setIcon(pcAction->actions().at(iMsg)->icon());
     switch (iMsg) {
-        case 0:  // increase decimal places
-            execIncreaseDecreaseDecimal(this, 1);
-            break;
-        case 1:  // decrease decimal places
-            execIncreaseDecreaseDecimal(this, -1);
-            break;
-        default:
-            Base::Console().message("CMD::CVGrp - invalid iMsg: {}\n", iMsg);
+    case 0:                 //increase decimal places
+        execIncreaseDecreaseDecimal(this, 1);
+        break;
+    case 1:                 //decrease decimal places
+        execIncreaseDecreaseDecimal(this, -1);
+        break;
+    default:
+        Base::Console().message("CMD::CVGrp - invalid iMsg: {}\n", iMsg);
     };
 }
 
@@ -633,33 +587,20 @@ void CmdTechDrawExtensionIncreaseDecreaseGroup::languageChange()
 {
     Command::languageChange();
 
-    if (!_pcAction) {
+    if (!_pcAction)
         return;
-    }
     Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
     QList<QAction*> a = pcAction->actions();
 
     QAction* arc1 = a[0];
-    arc1->setText(
-        QApplication::translate("CmdTechDrawExtensionIncreaseDecimal", "Increase Decimal Places")
-    );
-    arc1->setToolTip(
-        QApplication::translate(
-            "CmdTechDrawExtensionIncreaseDecimal",
-            "Increases the number of decimal places of the dimension"
-        )
-    );
+    arc1->setText(QApplication::translate("CmdTechDrawExtensionIncreaseDecimal", "Increase Decimal Places"));
+    arc1->setToolTip(QApplication::translate("CmdTechDrawExtensionIncreaseDecimal",
+"Increases the number of decimal places of the dimension"));
     arc1->setStatusTip(arc1->text());
     QAction* arc2 = a[1];
-    arc2->setText(
-        QApplication::translate("CmdTechDrawExtensionDecreaseDecimal", "Decrease Decimal Places")
-    );
-    arc2->setToolTip(
-        QApplication::translate(
-            "CmdTechDrawExtensionDecreaseDecimal",
-            "Decreases the number of decimal places of the dimension"
-        )
-    );
+    arc2->setText(QApplication::translate("CmdTechDrawExtensionDecreaseDecimal", "Decrease Decimal Places"));
+    arc2->setToolTip(QApplication::translate("CmdTechDrawExtensionDecreaseDecimal",
+"Decreases the number of decimal places of the dimension"));
     arc2->setStatusTip(arc2->text());
 }
 
@@ -674,13 +615,10 @@ bool CmdTechDrawExtensionIncreaseDecreaseGroup::isActive()
 // TechDraw_ExtensionPosHorizChainDimension
 //===========================================================================
 
-void execPosHorizChainDimension(Gui::Command* cmd)
-{
+void execPosHorizChainDimension(Gui::Command* cmd) {
     // position a horizontal dimension chain
     std::vector<Gui::SelectionObject> selection;
-    if (
-        !_checkSelection(cmd, selection, QT_TRANSLATE_NOOP("QObject", "TechDraw PosHorizChainDimension"))
-    ) {
+    if (!_checkSelection(cmd, selection, QT_TRANSLATE_NOOP("QObject","TechDraw PosHorizChainDimension"))) {
         return;
     }
 
@@ -688,11 +626,9 @@ void execPosHorizChainDimension(Gui::Command* cmd)
     std::vector<TechDraw::DrawViewDimension*> validDimension;
     validDimension = _getDimensions(selection, "DistanceX");
     if (validDimension.empty()) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
+        QMessageBox::warning(Gui::getMainWindow(),
             QObject::tr("TechDraw PosHorizChainDimension"),
-            QObject::tr("No horizontal dimensions selected")
-        );
+            QObject::tr("No horizontal dimensions selected"));
         return;
     }
     float yMaster = validDimension[0]->Y.getValue();
@@ -711,16 +647,16 @@ DEF_STD_CMD_A(CmdTechDrawExtensionPosHorizChainDimension)
 CmdTechDrawExtensionPosHorizChainDimension::CmdTechDrawExtensionPosHorizChainDimension()
     : Command("TechDraw_ExtensionPosHorizChainDimension")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Align Horizontal Chain Dimensions");
-    sToolTipText = QT_TR_NOOP("Aligns the horizontal dimensions to create a chain dimension:<br>\
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Align Horizontal Chain Dimensions");
+    sToolTipText    = QT_TR_NOOP("Aligns the horizontal dimensions to create a chain dimension:<br>\
 - Select two or more horizontal dimensions<br>\
 - The first dimension defines the position<br>\
 - Click this tool");
-    sWhatsThis = "TechDraw_ExtensionPosHorizChainDimension";
-    sStatusTip = sMenuText;
-    sPixmap = "TechDraw_ExtensionPosHorizChainDimension";
+    sWhatsThis      = "TechDraw_ExtensionPosHorizChainDimension";
+    sStatusTip      = sMenuText;
+    sPixmap         = "TechDraw_ExtensionPosHorizChainDimension";
 }
 
 void CmdTechDrawExtensionPosHorizChainDimension::activated(int iMsg)
@@ -740,13 +676,10 @@ bool CmdTechDrawExtensionPosHorizChainDimension::isActive()
 // TechDraw_ExtensionPosVertChainDimension
 //===========================================================================
 
-void execPosVertChainDimension(Gui::Command* cmd)
-{
+void execPosVertChainDimension(Gui::Command* cmd) {
     // position a vertical dimension chain
     std::vector<Gui::SelectionObject> selection;
-    if (
-        !_checkSelection(cmd, selection, QT_TRANSLATE_NOOP("QObject", "TechDraw PosVertChainDimension"))
-    ) {
+    if (!_checkSelection(cmd, selection, QT_TRANSLATE_NOOP("QObject","TechDraw PosVertChainDimension"))) {
         return;
     }
 
@@ -754,11 +687,9 @@ void execPosVertChainDimension(Gui::Command* cmd)
     std::vector<TechDraw::DrawViewDimension*> validDimension;
     validDimension = _getDimensions(selection, "DistanceY");
     if (validDimension.empty()) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
+        QMessageBox::warning(Gui::getMainWindow(),
             QObject::tr("TechDraw PosVertChainDimension"),
-            QObject::tr("No vertical dimensions selected")
-        );
+            QObject::tr("No vertical dimensions selected"));
         return;
     }
     float xMaster = validDimension[0]->X.getValue();
@@ -778,16 +709,16 @@ DEF_STD_CMD_A(CmdTechDrawExtensionPosVertChainDimension)
 CmdTechDrawExtensionPosVertChainDimension::CmdTechDrawExtensionPosVertChainDimension()
     : Command("TechDraw_ExtensionPosVertChainDimension")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Align Vertical Chain Dimensions");
-    sToolTipText = QT_TR_NOOP("Aligns the vertical dimensions to create a chain dimension:<br>\
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Align Vertical Chain Dimensions");
+    sToolTipText    = QT_TR_NOOP("Aligns the vertical dimensions to create a chain dimension:<br>\
 - Select two or more vertical dimensions<br>\
 - The first dimension defines the position<br>\
 - Click this tool");
-    sWhatsThis = "TechDraw_ExtensionPosVertChainDimension";
-    sStatusTip = sMenuText;
-    sPixmap = "TechDraw_ExtensionPosVertChainDimension";
+    sWhatsThis      = "TechDraw_ExtensionPosVertChainDimension";
+    sStatusTip      = sMenuText;
+    sPixmap         = "TechDraw_ExtensionPosVertChainDimension";
 }
 
 void CmdTechDrawExtensionPosVertChainDimension::activated(int iMsg)
@@ -807,15 +738,10 @@ bool CmdTechDrawExtensionPosVertChainDimension::isActive()
 // TechDraw_ExtensionPosObliqueChainDimension
 //===========================================================================
 
-void execPosObliqueChainDimension(Gui::Command* cmd)
-{
+void execPosObliqueChainDimension(Gui::Command* cmd) {
     // position an oblique dimension chain
     std::vector<Gui::SelectionObject> selection;
-    if (!_checkSelection(
-            cmd,
-            selection,
-            QT_TRANSLATE_NOOP("QObject", "TechDraw PosObliqueChainDimension")
-        )) {
+    if (!_checkSelection(cmd, selection, QT_TRANSLATE_NOOP("QObject","TechDraw PosObliqueChainDimension"))) {
         return;
     }
 
@@ -823,11 +749,9 @@ void execPosObliqueChainDimension(Gui::Command* cmd)
     std::vector<TechDraw::DrawViewDimension*> validDimension;
     validDimension = _getDimensions(selection, "Distance");
     if (validDimension.empty()) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
+        QMessageBox::warning(Gui::getMainWindow(),
             QObject::tr("TechDraw PosObliqueChainDimension"),
-            QObject::tr("No oblique dimensions selected")
-        );
+            QObject::tr("No oblique dimensions selected"));
         return;
     }
     float xMaster = validDimension[0]->X.getValue();
@@ -852,23 +776,23 @@ DEF_STD_CMD_A(CmdTechDrawExtensionPosObliqueChainDimension)
 CmdTechDrawExtensionPosObliqueChainDimension::CmdTechDrawExtensionPosObliqueChainDimension()
     : Command("TechDraw_ExtensionPosObliqueChainDimension")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Align Oblique Chain Dimensions");
-    sToolTipText = QT_TR_NOOP("Aligns the oblique dimensions to create a chain dimension:<br>\
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Align Oblique Chain Dimensions");
+    sToolTipText    = QT_TR_NOOP("Aligns the oblique dimensions to create a chain dimension:<br>\
 - Select two or more parallel oblique dimensions<br>\
 - The first dimension defines the position<br>\
 - Click this tool");
-    sWhatsThis = "TechDraw_ExtensionPosObliqueChainDimension";
-    sStatusTip = sMenuText;
-    sPixmap = "TechDraw_ExtensionPosObliqueChainDimension";
+    sWhatsThis      = "TechDraw_ExtensionPosObliqueChainDimension";
+    sStatusTip      = sMenuText;
+    sPixmap         = "TechDraw_ExtensionPosObliqueChainDimension";
 }
 
 void CmdTechDrawExtensionPosObliqueChainDimension::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
     execPosObliqueChainDimension(this);
-    /// Base::Console().message("TechDraw_ExtensionPosObliqueChainDimension started\n");
+    ///Base::Console().message("TechDraw_ExtensionPosObliqueChainDimension started\n");
 }
 
 bool CmdTechDrawExtensionPosObliqueChainDimension::isActive()
@@ -887,15 +811,15 @@ DEF_STD_CMD_ACL(CmdTechDrawExtensionPosChainDimensionGroup)
 CmdTechDrawExtensionPosChainDimensionGroup::CmdTechDrawExtensionPosChainDimensionGroup()
     : Command("TechDraw_ExtensionPosChainDimensionGroup")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Align Horizontal Chain Dimensions");
-    sToolTipText = QT_TR_NOOP("Aligns the horizontal dimensions to create a chain dimension:<br>\
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Align Horizontal Chain Dimensions");
+    sToolTipText    = QT_TR_NOOP("Aligns the horizontal dimensions to create a chain dimension:<br>\
 - Select two or more horizontal dimensions<br>\
 - The first dimension defines the position<br>\
 - Click this tool");
-    sWhatsThis = "TechDraw_ExtensionPosChainDimensionGroup";
-    sStatusTip = sMenuText;
+    sWhatsThis      = "TechDraw_ExtensionPosChainDimensionGroup";
+    sStatusTip      = sMenuText;
 }
 
 void CmdTechDrawExtensionPosChainDimensionGroup::activated(int iMsg)
@@ -903,28 +827,25 @@ void CmdTechDrawExtensionPosChainDimensionGroup::activated(int iMsg)
     //    Base::Console().message("CMD::ExtensionPosChainDimensionGroup - activated({})\n", iMsg);
     Gui::TaskView::TaskDialog* dlg = Gui::Control().activeDialog();
     if (dlg) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Task in progress"),
-            QObject::tr("Close active task dialog and try again")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Task in progress"),
+            QObject::tr("Close active task dialog and try again"));
         return;
     }
 
     Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
     pcAction->setIcon(pcAction->actions().at(iMsg)->icon());
     switch (iMsg) {
-        case 0:  // position horizontal chain dimensions
-            execPosHorizChainDimension(this);
-            break;
-        case 1:  // position vertical chain dimensions
-            execPosVertChainDimension(this);
-            break;
-        case 2:  // position oblique chain dimensions
-            execPosObliqueChainDimension(this);
-            break;
-        default:
-            Base::Console().message("CMD::CVGrp - invalid iMsg: {}\n", iMsg);
+    case 0:                 //position horizontal chain dimensions
+        execPosHorizChainDimension(this);
+        break;
+    case 1:                 //position vertical chain dimensions
+        execPosVertChainDimension(this);
+        break;
+    case 2:                 //position oblique chain dimensions
+        execPosObliqueChainDimension(this);
+        break;
+    default:
+        Base::Console().message("CMD::CVGrp - invalid iMsg: {}\n", iMsg);
     };
 }
 
@@ -961,62 +882,34 @@ void CmdTechDrawExtensionPosChainDimensionGroup::languageChange()
 {
     Command::languageChange();
 
-    if (!_pcAction) {
+    if (!_pcAction)
         return;
-    }
     Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
     QList<QAction*> a = pcAction->actions();
 
     QAction* arc1 = a[0];
-    arc1->setText(
-        QApplication::translate(
-            "CmdTechDrawExtensionPosHorizChainDimension",
-            "Position Horizontal Chain Dimensions"
-        )
-    );
-    arc1->setToolTip(
-        QApplication::translate(
-            "CmdTechDrawExtensionPosHorizChainDimension",
-            "Aligns the horizontal dimensions to create a chain dimension:<br>\
+    arc1->setText(QApplication::translate("CmdTechDrawExtensionPosHorizChainDimension", "Position Horizontal Chain Dimensions"));
+    arc1->setToolTip(QApplication::translate("CmdTechDrawExtensionPosHorizChainDimension",
+"Aligns the horizontal dimensions to create a chain dimension:<br>\
 - Select two or more horizontal dimensions<br>\
 - The first dimension defines the position<br>\
-- Click this tool"
-        )
-    );
+- Click this tool"));
     arc1->setStatusTip(arc1->text());
     QAction* arc2 = a[1];
-    arc2->setText(
-        QApplication::translate(
-            "CmdTechDrawExtensionPosVertChainDimension",
-            "Position Vertical Chain Dimensions"
-        )
-    );
-    arc2->setToolTip(
-        QApplication::translate(
-            "CmdTechDrawExtensionPosVertChainDimension",
-            "Aligns the vertical dimensions to create a chain dimension:<br>\
+    arc2->setText(QApplication::translate("CmdTechDrawExtensionPosVertChainDimension", "Position Vertical Chain Dimensions"));
+    arc2->setToolTip(QApplication::translate("CmdTechDrawExtensionPosVertChainDimension",
+"Aligns the vertical dimensions to create a chain dimension:<br>\
 - Select two or more vertical dimensions<br>\
 - The first dimension defines the position<br>\
-- Click this tool"
-        )
-    );
+- Click this tool"));
     arc2->setStatusTip(arc2->text());
     QAction* arc3 = a[2];
-    arc3->setText(
-        QApplication::translate(
-            "CmdTechDrawExtensionPosObliqueChainDimension",
-            "Position Oblique Chain Dimensions"
-        )
-    );
-    arc3->setToolTip(
-        QApplication::translate(
-            "CmdTechDrawExtensionPosObliqueChainDimension",
-            "Aligns the oblique dimensions to create a chain dimension:<br>\
+    arc3->setText(QApplication::translate("CmdTechDrawExtensionPosObliqueChainDimension", "Position Oblique Chain Dimensions"));
+    arc3->setToolTip(QApplication::translate("CmdTechDrawExtensionPosObliqueChainDimension",
+"Aligns the oblique dimensions to create a chain dimension:<br>\
 - Select two or more parallel oblique dimensions<br>\
 - The first dimension defines the position<br>\
-- Click this tool"
-        )
-    );
+- Click this tool"));
     arc3->setStatusTip(arc3->text());
 }
 
@@ -1031,13 +924,10 @@ bool CmdTechDrawExtensionPosChainDimensionGroup::isActive()
 // TechDraw_ExtensionCascadeHorizDimension
 //===========================================================================
 
-void execCascadeHorizDimension(Gui::Command* cmd)
-{
+void execCascadeHorizDimension(Gui::Command* cmd) {
     // cascade horizontal dimensions
     std::vector<Gui::SelectionObject> selection;
-    if (
-        !_checkSelection(cmd, selection, QT_TRANSLATE_NOOP("QObject", "TechDraw CascadeHorizDimension"))
-    ) {
+    if (!_checkSelection(cmd, selection, QT_TRANSLATE_NOOP("QObject","TechDraw CascadeHorizDimension"))) {
         return;
     }
 
@@ -1045,18 +935,15 @@ void execCascadeHorizDimension(Gui::Command* cmd)
     std::vector<TechDraw::DrawViewDimension*> validDimension;
     validDimension = _getDimensions(selection, "DistanceX");
     if (validDimension.empty()) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
+        QMessageBox::warning(Gui::getMainWindow(),
             QObject::tr("TechDraw CascadeHorizDimension"),
-            QObject::tr("No horizontal dimensions selected")
-        );
+            QObject::tr("No horizontal dimensions selected"));
         return;
     }
     float yMaster = validDimension[0]->Y.getValue();
     float dimDistance = activeDimAttributes.getCascadeSpacing();
-    if (std::signbit(yMaster)) {
+    if (std::signbit(yMaster))
         dimDistance = -dimDistance;
-    }
     for (auto dim : validDimension) {
         dim->Y.setValue(yMaster);
         pointPair pp = dim->getLinearPoints();
@@ -1073,17 +960,17 @@ DEF_STD_CMD_A(CmdTechDrawExtensionCascadeHorizDimension)
 CmdTechDrawExtensionCascadeHorizDimension::CmdTechDrawExtensionCascadeHorizDimension()
     : Command("TechDraw_ExtensionCascadeHorizDimension")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Cascade Horizontal Dimensions");
-    sToolTipText = QT_TR_NOOP("Evenly spaces the selected horizontal dimensions:<br>\
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Cascade Horizontal Dimensions");
+    sToolTipText    = QT_TR_NOOP("Evenly spaces the selected horizontal dimensions:<br>\
 - Specify the cascade spacing (optional)<br>\
 - Select two or more horizontal dimensions<br>\
 - The first dimension defines the position<br>\
 - Click this tool");
-    sWhatsThis = "TechDraw_ExtensionCascadeHorizDimension";
-    sStatusTip = sMenuText;
-    sPixmap = "TechDraw_ExtensionCascadeHorizDimension";
+    sWhatsThis      = "TechDraw_ExtensionCascadeHorizDimension";
+    sStatusTip      = sMenuText;
+    sPixmap         = "TechDraw_ExtensionCascadeHorizDimension";
 }
 
 void CmdTechDrawExtensionCascadeHorizDimension::activated(int iMsg)
@@ -1103,11 +990,10 @@ bool CmdTechDrawExtensionCascadeHorizDimension::isActive()
 // TechDraw_ExtensionCascadeVertDimension
 //===========================================================================
 
-void execCascadeVertDimension(Gui::Command* cmd)
-{
+void execCascadeVertDimension(Gui::Command* cmd) {
     // cascade vertical dimensions
     std::vector<Gui::SelectionObject> selection;
-    if (!_checkSelection(cmd, selection, QT_TRANSLATE_NOOP("QObject", "TechDraw CascadeVertDimension"))) {
+    if (!_checkSelection(cmd, selection, QT_TRANSLATE_NOOP("QObject","TechDraw CascadeVertDimension"))) {
         return;
     }
 
@@ -1115,18 +1001,15 @@ void execCascadeVertDimension(Gui::Command* cmd)
     std::vector<TechDraw::DrawViewDimension*> validDimension;
     validDimension = _getDimensions(selection, "DistanceY");
     if (validDimension.empty()) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
+        QMessageBox::warning(Gui::getMainWindow(),
             QObject::tr("TechDraw CascadeVertDimension"),
-            QObject::tr("No vertical dimensions selected")
-        );
+            QObject::tr("No vertical dimensions selected"));
         return;
     }
     float xMaster = validDimension[0]->X.getValue();
     float dimDistance = activeDimAttributes.getCascadeSpacing();
-    if (std::signbit(xMaster)) {
+    if (std::signbit(xMaster))
         dimDistance = -dimDistance;
-    }
     double fontSize = Preferences::dimFontSizeMM();
     for (auto dim : validDimension) {
         dim->X.setValue(xMaster);
@@ -1144,17 +1027,17 @@ DEF_STD_CMD_A(CmdTechDrawExtensionCascadeVertDimension)
 CmdTechDrawExtensionCascadeVertDimension::CmdTechDrawExtensionCascadeVertDimension()
     : Command("TechDraw_ExtensionCascadeVertDimension")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Cascade Vertical Dimensions");
-    sToolTipText = QT_TR_NOOP("Evenly spaces the selected vertical dimensions:<br>\
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Cascade Vertical Dimensions");
+    sToolTipText    = QT_TR_NOOP("Evenly spaces the selected vertical dimensions:<br>\
 - Specify the cascade spacing (optional)<br>\
 - Select two or more vertical dimensions<br>\
 - The first dimension defines the position<br>\
 - Click this tool");
-    sWhatsThis = "TechDraw_ExtensionCascadeVertDimension";
-    sStatusTip = sMenuText;
-    sPixmap = "TechDraw_ExtensionCascadeVertDimension";
+    sWhatsThis      = "TechDraw_ExtensionCascadeVertDimension";
+    sStatusTip      = sMenuText;
+    sPixmap         = "TechDraw_ExtensionCascadeVertDimension";
 }
 
 void CmdTechDrawExtensionCascadeVertDimension::activated(int iMsg)
@@ -1174,13 +1057,10 @@ bool CmdTechDrawExtensionCascadeVertDimension::isActive()
 // TechDraw_ExtensionCascadeObliqueDimension
 //===========================================================================
 
-void execCascadeObliqueDimension(Gui::Command* cmd)
-{
+void execCascadeObliqueDimension(Gui::Command* cmd) {
     // cascade oblique dimensions
     std::vector<Gui::SelectionObject> selection;
-    if (
-        !_checkSelection(cmd, selection, QT_TRANSLATE_NOOP("QObject", "TechDraw CascadeObliqueDimension"))
-    ) {
+    if (!_checkSelection(cmd, selection, QT_TRANSLATE_NOOP("QObject","TechDraw CascadeObliqueDimension"))) {
         return;
     }
 
@@ -1188,11 +1068,9 @@ void execCascadeObliqueDimension(Gui::Command* cmd)
     std::vector<TechDraw::DrawViewDimension*> validDimension;
     validDimension = _getDimensions(selection, "Distance");
     if (validDimension.empty()) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
+        QMessageBox::warning(Gui::getMainWindow(),
             QObject::tr("TechDraw CascadeObliqueDimension"),
-            QObject::tr("No oblique dimensions selected")
-        );
+            QObject::tr("No oblique dimensions selected"));
         return;
     }
     float xMaster = validDimension[0]->X.getValue();
@@ -1224,24 +1102,24 @@ DEF_STD_CMD_A(CmdTechDrawExtensionCascadeObliqueDimension)
 CmdTechDrawExtensionCascadeObliqueDimension::CmdTechDrawExtensionCascadeObliqueDimension()
     : Command("TechDraw_ExtensionCascadeObliqueDimension")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Cascade Oblique Dimensions");
-    sToolTipText = QT_TR_NOOP("Evenly spaces the selected oblique dimensions:<br>\
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Cascade Oblique Dimensions");
+    sToolTipText    = QT_TR_NOOP("Evenly spaces the selected oblique dimensions:<br>\
 - Specify the cascade spacing (optional)<br>\
 - Select two or more parallel oblique dimensions<br>\
 - The first dimension defines the position<br>\
 - Click this tool");
-    sWhatsThis = "TechDraw_ExtensionCascadeObliqueDimension";
-    sStatusTip = sMenuText;
-    sPixmap = "TechDraw_ExtensionCascadeObliqueDimension";
+    sWhatsThis      = "TechDraw_ExtensionCascadeObliqueDimension";
+    sStatusTip      = sMenuText;
+    sPixmap         = "TechDraw_ExtensionCascadeObliqueDimension";
 }
 
 void CmdTechDrawExtensionCascadeObliqueDimension::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
     execCascadeObliqueDimension(this);
-    /// Base::Console().message("TechDraw_ExtensionPosObliqueChainDimension started\n");
+    ///Base::Console().message("TechDraw_ExtensionPosObliqueChainDimension started\n");
 }
 
 bool CmdTechDrawExtensionCascadeObliqueDimension::isActive()
@@ -1260,16 +1138,16 @@ DEF_STD_CMD_ACL(CmdTechDrawExtensionCascadeDimensionGroup)
 CmdTechDrawExtensionCascadeDimensionGroup::CmdTechDrawExtensionCascadeDimensionGroup()
     : Command("TechDraw_ExtensionCascadeDimensionGroup")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Cascade Horizontal Dimensions");
-    sToolTipText = QT_TR_NOOP("Evenly spaces the selected horizontal dimensions:<br>\
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Cascade Horizontal Dimensions");
+    sToolTipText    = QT_TR_NOOP("Evenly spaces the selected horizontal dimensions:<br>\
 - Specify the cascade spacing (optional)<br>\
 - Select two or more horizontal dimensions<br>\
 - The first dimension defines the position<br>\
 - Click this tool");
-    sWhatsThis = "TechDraw_ExtensionCascadeDimensionGroup";
-    sStatusTip = sMenuText;
+    sWhatsThis      = "TechDraw_ExtensionCascadeDimensionGroup";
+    sStatusTip      = sMenuText;
 }
 
 void CmdTechDrawExtensionCascadeDimensionGroup::activated(int iMsg)
@@ -1277,28 +1155,25 @@ void CmdTechDrawExtensionCascadeDimensionGroup::activated(int iMsg)
     //    Base::Console().message("CMD::ExtensionCascadeDimansionGroup - activated({})\n", iMsg);
     Gui::TaskView::TaskDialog* dlg = Gui::Control().activeDialog();
     if (dlg) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Task in progress"),
-            QObject::tr("Close active task dialog and try again")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Task in progress"),
+            QObject::tr("Close active task dialog and try again"));
         return;
     }
 
     Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
     pcAction->setIcon(pcAction->actions().at(iMsg)->icon());
     switch (iMsg) {
-        case 0:  // cascade horizontal dimensions
-            execCascadeHorizDimension(this);
-            break;
-        case 1:  // cascade vertical dimensions
-            execCascadeVertDimension(this);
-            break;
-        case 2:  // cascade oblique dimensions
-            execCascadeObliqueDimension(this);
-            break;
-        default:
-            Base::Console().message("CMD::CVGrp - invalid iMsg: {}\n", iMsg);
+    case 0:                 //cascade horizontal dimensions
+        execCascadeHorizDimension(this);
+        break;
+    case 1:                 //cascade vertical dimensions
+        execCascadeVertDimension(this);
+        break;
+    case 2:                 //cascade oblique dimensions
+        execCascadeObliqueDimension(this);
+        break;
+    default:
+        Base::Console().message("CMD::CVGrp - invalid iMsg: {}\n", iMsg);
     };
 }
 
@@ -1335,56 +1210,37 @@ void CmdTechDrawExtensionCascadeDimensionGroup::languageChange()
 {
     Command::languageChange();
 
-    if (!_pcAction) {
+    if (!_pcAction)
         return;
-    }
     Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
     QList<QAction*> a = pcAction->actions();
 
     QAction* arc1 = a[0];
-    arc1->setText(
-        QApplication::translate("CmdTechDrawExtensionCascadeHorizDimension", "Cascade Horizontal Dimensions")
-    );
-    arc1->setToolTip(
-        QApplication::translate(
-            "CmdTechDrawExtensionCascadeHorizDimension",
-            "Evenly spaces the selected horizontal dimensions:<br>\
+    arc1->setText(QApplication::translate("CmdTechDrawExtensionCascadeHorizDimension", "Cascade Horizontal Dimensions"));
+    arc1->setToolTip(QApplication::translate("CmdTechDrawExtensionCascadeHorizDimension",
+"Evenly spaces the selected horizontal dimensions:<br>\
 - Specify the cascade spacing (optional)<br>\
 - Select two or more horizontal dimensions<br>\
 - The first dimension defines the position<br>\
-- Click this tool"
-        )
-    );
+- Click this tool"));
     arc1->setStatusTip(arc1->text());
     QAction* arc2 = a[1];
-    arc2->setText(
-        QApplication::translate("CmdTechDrawExtensionCascadeVertDimension", "Cascade Vertical Dimensions")
-    );
-    arc2->setToolTip(
-        QApplication::translate(
-            "CmdTechDrawExtensionCascadeVertDimension",
-            "Evenly spaces the selected vertical dimensions:<br>\
+    arc2->setText(QApplication::translate("CmdTechDrawExtensionCascadeVertDimension", "Cascade Vertical Dimensions"));
+    arc2->setToolTip(QApplication::translate("CmdTechDrawExtensionCascadeVertDimension",
+"Evenly spaces the selected vertical dimensions:<br>\
 - Specify the cascade spacing (optional)<br>\
 - Select two or more vertical dimensions<br>\
 - The first dimension defines the position<br>\
-- Click this tool"
-        )
-    );
+- Click this tool"));
     arc2->setStatusTip(arc2->text());
     QAction* arc3 = a[2];
-    arc3->setText(
-        QApplication::translate("CmdTechDrawExtensionCascadeObliqueDimension", "Cascade Oblique Dimensions")
-    );
-    arc3->setToolTip(
-        QApplication::translate(
-            "CmdTechDrawExtensionCascadeObliqueDimension",
-            "Evenly spaces the selected oblique dimensions:<br>\
+    arc3->setText(QApplication::translate("CmdTechDrawExtensionCascadeObliqueDimension", "Cascade Oblique Dimensions"));
+    arc3->setToolTip(QApplication::translate("CmdTechDrawExtensionCascadeObliqueDimension",
+"Evenly spaces the selected oblique dimensions:<br>\
 - Specify the cascade spacing (optional)<br>\
 - Select two or more parallel oblique dimensions<br>\
 - The first dimension defines the position<br>\
-- Click this tool"
-        )
-    );
+- Click this tool"));
     arc3->setStatusTip(arc3->text());
 }
 
@@ -1399,17 +1255,11 @@ bool CmdTechDrawExtensionCascadeDimensionGroup::isActive()
 // TechDraw_ExtensionCreateHorizChainDimension
 //===========================================================================
 
-void execCreateHorizChainDimension(Gui::Command* cmd)
-{
-    // create a horizontal chain dimension
+void execCreateHorizChainDimension(Gui::Command* cmd) {
+    //create a horizontal chain dimension
     std::vector<Gui::SelectionObject> selection;
     TechDraw::DrawViewPart* objFeat;
-    if (!_checkSelObjAndSubs(
-            cmd,
-            selection,
-            objFeat,
-            QT_TRANSLATE_NOOP("QObject", "TechDraw Create Horizontal Chain Dimension")
-        )) {
+    if (!_checkSelObjAndSubs(cmd, selection, objFeat, QT_TRANSLATE_NOOP("QObject","TechDraw Create Horizontal Chain Dimension"))) {
         return;
     }
 
@@ -1426,9 +1276,8 @@ void execCreateHorizChainDimension(Gui::Command* cmd)
             TechDraw::pointPair pp = dim->getLinearPoints();
             Base::Vector3d mid = (pp.first() + pp.second()) / 2.0;
             dim->X.setValue(mid.x);
-            if (n == 0) {
+            if (n == 0)
                 yMaster = -mid.y;
-            }
             dim->Y.setValue(yMaster);
         }
     }
@@ -1443,23 +1292,21 @@ DEF_STD_CMD_A(CmdTechDrawExtensionCreateHorizChainDimension)
 CmdTechDrawExtensionCreateHorizChainDimension::CmdTechDrawExtensionCreateHorizChainDimension()
     : Command("TechDraw_ExtensionCreateHorizChainDimension")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Horizontal Chain Dimension");
-    sToolTipText = QT_TR_NOOP(
-        "Inserts a sequence of aligned horizontal dimensions to at least "
-        "three selected vertices"
-    );
-    sWhatsThis = "TechDraw_ExtensionCreateHorizChainDimension";
-    sStatusTip = sMenuText;
-    sPixmap = "TechDraw_ExtensionCreateHorizChainDimension";
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Horizontal Chain Dimension");
+    sToolTipText    = QT_TR_NOOP("Inserts a sequence of aligned horizontal dimensions to at least "
+            "three selected vertices");
+    sWhatsThis      = "TechDraw_ExtensionCreateHorizChainDimension";
+    sStatusTip      = sMenuText;
+    sPixmap         = "TechDraw_ExtensionCreateHorizChainDimension";
 }
 
 void CmdTechDrawExtensionCreateHorizChainDimension::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
     execCreateHorizChainDimension(this);
-    // execSortieren(this);
+    //execSortieren(this);
 }
 
 bool CmdTechDrawExtensionCreateHorizChainDimension::isActive()
@@ -1473,17 +1320,11 @@ bool CmdTechDrawExtensionCreateHorizChainDimension::isActive()
 // TechDraw_ExtensionCreateVertChainDimension
 //===========================================================================
 
-void execCreateVertChainDimension(Gui::Command* cmd)
-{
-    // create a vertical chain dimension
+void execCreateVertChainDimension(Gui::Command* cmd) {
+    //create a vertical chain dimension
     std::vector<Gui::SelectionObject> selection;
     TechDraw::DrawViewPart* objFeat;
-    if (!_checkSelObjAndSubs(
-            cmd,
-            selection,
-            objFeat,
-            QT_TRANSLATE_NOOP("QObject", "TechDraw Create Vertical Chain Dimension")
-        )) {
+    if (!_checkSelObjAndSubs(cmd, selection, objFeat, QT_TRANSLATE_NOOP("QObject","TechDraw Create Vertical Chain Dimension"))) {
         return;
     }
 
@@ -1500,9 +1341,8 @@ void execCreateVertChainDimension(Gui::Command* cmd)
             dim = _createLinDimension(objFeat, allVertexes[n].name, allVertexes[n + 1].name, "DistanceY");
             TechDraw::pointPair pp = dim->getLinearPoints();
             Base::Vector3d mid = (pp.first() + pp.second()) / 2.0;
-            if (n == 0) {
+            if (n == 0)
                 xMaster = mid.x;
-            }
             dim->X.setValue(xMaster);
             dim->Y.setValue(-mid.y + 0.5 * fontSize);
         }
@@ -1518,16 +1358,14 @@ DEF_STD_CMD_A(CmdTechDrawExtensionCreateVertChainDimension)
 CmdTechDrawExtensionCreateVertChainDimension::CmdTechDrawExtensionCreateVertChainDimension()
     : Command("TechDraw_ExtensionCreateVertChainDimension")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Vertical Chain Dimension");
-    sToolTipText = QT_TR_NOOP(
-        "Inserts a sequence of aligned vertical dimensions to at least "
-        "three selected vertices"
-    );
-    sWhatsThis = "TechDraw_ExtensionCreateVertChainDimension";
-    sStatusTip = sMenuText;
-    sPixmap = "TechDraw_ExtensionCreateVertChainDimension";
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Vertical Chain Dimension");
+    sToolTipText    = QT_TR_NOOP("Inserts a sequence of aligned vertical dimensions to at least "
+            "three selected vertices");
+    sWhatsThis      = "TechDraw_ExtensionCreateVertChainDimension";
+    sStatusTip      = sMenuText;
+    sPixmap         = "TechDraw_ExtensionCreateVertChainDimension";
 }
 
 void CmdTechDrawExtensionCreateVertChainDimension::activated(int iMsg)
@@ -1547,17 +1385,11 @@ bool CmdTechDrawExtensionCreateVertChainDimension::isActive()
 // TechDraw_ExtensionCreateObliqueChainDimension
 //===========================================================================
 
-void execCreateObliqueChainDimension(Gui::Command* cmd)
-{
+void execCreateObliqueChainDimension(Gui::Command* cmd) {
     // create an oblique chain dimension
     std::vector<Gui::SelectionObject> selection;
     TechDraw::DrawViewPart* objFeat;
-    if (!_checkSelObjAndSubs(
-            cmd,
-            selection,
-            objFeat,
-            QT_TRANSLATE_NOOP("QObject", "TechDraw Create Oblique Chain Dimension")
-        )) {
+    if (!_checkSelObjAndSubs(cmd, selection, objFeat, QT_TRANSLATE_NOOP("QObject","TechDraw Create Oblique Chain Dimension"))){
         return;
     }
 
@@ -1569,7 +1401,7 @@ void execCreateObliqueChainDimension(Gui::Command* cmd)
     }
 
     auto dims = makeObliqueChainDimension(refs);
-    if (dims.empty()) {
+    if(dims.empty()){
         cmd->abortCommand();
     }
     else {
@@ -1580,9 +1412,7 @@ void execCreateObliqueChainDimension(Gui::Command* cmd)
     }
 }
 
-std::vector<DrawViewDimension*> TechDrawGui::makeObliqueChainDimension(
-    std::vector<TechDraw::ReferenceEntry> refs
-)
+std::vector<DrawViewDimension*> TechDrawGui::makeObliqueChainDimension(std::vector<TechDraw::ReferenceEntry> refs)
 {
     if (refs.empty()) {
         return {};
@@ -1618,8 +1448,7 @@ std::vector<DrawViewDimension*> TechDrawGui::makeObliqueChainDimension(
                 newVertex.name = ss.str();
                 newVertex.point = nextPoint;
                 carrierVertexes.push_back(newVertex);
-                Base::Vector3d oldCanon
-                    = CosmeticVertex::makeCanonicalPointInverted(objFeat, oldVertex.point);
+                Base::Vector3d oldCanon = CosmeticVertex::makeCanonicalPointInverted(objFeat, oldVertex.point);
                 std::string edgeTag = objFeat->addCosmeticEdge(oldCanon, cvPoint);
                 auto edge = objFeat->getCosmeticEdge(edgeTag);
                 edge->m_format.setStyle(1);
@@ -1627,20 +1456,14 @@ std::vector<DrawViewDimension*> TechDrawGui::makeObliqueChainDimension(
                 edge->m_format.setWidth(TechDraw::LineGroup::getDefaultWidth("Thin"));
                 edge->m_format.setColor(Base::Color(0.0f, 0.0f, 0.0f));
             }
-            else {
+            else
                 carrierVertexes.push_back(oldVertex);
-            }
         }
         std::sort(carrierVertexes.begin(), carrierVertexes.end(), sortX);
         double fontSize = Preferences::dimFontSizeMM();
         for (long unsigned int n = 0; n < allVertexes.size() - 1; n++) {
             TechDraw::DrawViewDimension* dim;
-            dim = _createLinDimension(
-                objFeat,
-                carrierVertexes[n].name,
-                carrierVertexes[n + 1].name,
-                "Distance"
-            );
+            dim = _createLinDimension(objFeat, carrierVertexes[n].name, carrierVertexes[n + 1].name, "Distance");
             TechDraw::pointPair pp = dim->getLinearPoints();
             Base::Vector3d mid = (pp.first() + pp.second()) / 2.0 + delta;
             dim->X.setValue(mid.x);
@@ -1657,16 +1480,14 @@ DEF_STD_CMD_A(CmdTechDrawExtensionCreateObliqueChainDimension)
 CmdTechDrawExtensionCreateObliqueChainDimension::CmdTechDrawExtensionCreateObliqueChainDimension()
     : Command("TechDraw_ExtensionCreateObliqueChainDimension")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Oblique Chain Dimension");
-    sToolTipText = QT_TR_NOOP(
-        "Inserts a sequence of aligned oblique dimensions to at least "
-        "three selected vertices, where the first two define the direction"
-    );
-    sWhatsThis = "TechDraw_ExtensionCreateObliqueChainDimension";
-    sStatusTip = sMenuText;
-    sPixmap = "TechDraw_ExtensionCreateObliqueChainDimension";
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Oblique Chain Dimension");
+    sToolTipText    = QT_TR_NOOP("Inserts a sequence of aligned oblique dimensions to at least "
+            "three selected vertices, where the first two define the direction");
+    sWhatsThis      = "TechDraw_ExtensionCreateObliqueChainDimension";
+    sStatusTip      = sMenuText;
+    sPixmap         = "TechDraw_ExtensionCreateObliqueChainDimension";
 }
 
 void CmdTechDrawExtensionCreateObliqueChainDimension::activated(int iMsg)
@@ -1691,15 +1512,13 @@ DEF_STD_CMD_ACL(CmdTechDrawExtensionCreateChainDimensionGroup)
 CmdTechDrawExtensionCreateChainDimensionGroup::CmdTechDrawExtensionCreateChainDimensionGroup()
     : Command("TechDraw_ExtensionCreateChainDimensionGroup")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Horizontal Chain Dimension");
-    sToolTipText = QT_TR_NOOP(
-        "Inserts a sequence of aligned horizontal dimensions to at least "
-        "three selected vertices, where the first two define the direction"
-    );
-    sWhatsThis = "TechDraw_ExtensionCreateChainDimensionGroup";
-    sStatusTip = sMenuText;
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Horizontal Chain Dimension");
+    sToolTipText    = QT_TR_NOOP("Inserts a sequence of aligned horizontal dimensions to at least "
+            "three selected vertices, where the first two define the direction");
+    sWhatsThis      = "TechDraw_ExtensionCreateChainDimensionGroup";
+    sStatusTip      = sMenuText;
 }
 
 void CmdTechDrawExtensionCreateChainDimensionGroup::activated(int iMsg)
@@ -1707,28 +1526,25 @@ void CmdTechDrawExtensionCreateChainDimensionGroup::activated(int iMsg)
     //    Base::Console().message("CMD::ExtensionCascadeDimansionGroup - activated({})\n", iMsg);
     Gui::TaskView::TaskDialog* dlg = Gui::Control().activeDialog();
     if (dlg) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Task in progress"),
-            QObject::tr("Close active task dialog and try again")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Task in progress"),
+            QObject::tr("Close active task dialog and try again"));
         return;
     }
 
     Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
     pcAction->setIcon(pcAction->actions().at(iMsg)->icon());
     switch (iMsg) {
-        case 0:  // create horizontal chain dimensions
-            execCreateHorizChainDimension(this);
-            break;
-        case 1:  // create vertical chain dimensions
-            execCreateVertChainDimension(this);
-            break;
-        case 2:  // create oblique chain dimensions
-            execCreateObliqueChainDimension(this);
-            break;
-        default:
-            Base::Console().message("CMD::CVGrp - invalid iMsg: {}\n", iMsg);
+    case 0:                 //create horizontal chain dimensions
+        execCreateHorizChainDimension(this);
+        break;
+    case 1:                 //create vertical chain dimensions
+        execCreateVertChainDimension(this);
+        break;
+    case 2:                 //create oblique chain dimensions
+        execCreateObliqueChainDimension(this);
+        break;
+    default:
+        Base::Console().message("CMD::CVGrp - invalid iMsg: {}\n", iMsg);
     };
 }
 
@@ -1765,47 +1581,25 @@ void CmdTechDrawExtensionCreateChainDimensionGroup::languageChange()
 {
     Command::languageChange();
 
-    if (!_pcAction) {
+    if (!_pcAction)
         return;
-    }
     Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
     QList<QAction*> a = pcAction->actions();
 
     QAction* arc1 = a[0];
-    arc1->setText(
-        QApplication::translate("CmdTechDrawExtensionCreateHorizChainDimension", "Horizontal Chain Dimension")
-    );
-    arc1->setToolTip(
-        QApplication::translate(
-            "CmdTechDrawExtensionCreateHorizChainDimension",
-            "Inserts a sequence of aligned horizontal dimensions to at least three selected "
-            "vertices, where the first two define the direction"
-        )
-    );
+    arc1->setText(QApplication::translate("CmdTechDrawExtensionCreateHorizChainDimension", "Horizontal Chain Dimension"));
+    arc1->setToolTip(QApplication::translate("CmdTechDrawExtensionCreateHorizChainDimension",
+"Inserts a sequence of aligned horizontal dimensions to at least three selected vertices, where the first two define the direction"));
     arc1->setStatusTip(arc1->text());
     QAction* arc2 = a[1];
-    arc2->setText(
-        QApplication::translate("CmdTechDrawExtensionCreateVertChainDimension", "Vertical Chain Dimension")
-    );
-    arc2->setToolTip(
-        QApplication::translate(
-            "CmdTechDrawExtensionCreateVertChainDimension",
-            "Inserts a sequence of aligned vertical dimensions to at least three selected "
-            "vertices, where the first two define the direction"
-        )
-    );
+    arc2->setText(QApplication::translate("CmdTechDrawExtensionCreateVertChainDimension", "Vertical Chain Dimension"));
+    arc2->setToolTip(QApplication::translate("CmdTechDrawExtensionCreateVertChainDimension",
+"Inserts a sequence of aligned vertical dimensions to at least three selected vertices, where the first two define the direction"));
     arc2->setStatusTip(arc2->text());
     QAction* arc3 = a[2];
-    arc3->setText(
-        QApplication::translate("CmdTechDrawExtensionCreateObliqueChainDimension", "Oblique Chain Dimension")
-    );
-    arc3->setToolTip(
-        QApplication::translate(
-            "CmdTechDrawExtensionCreateObliqueChainDimension",
-            "Inserts a sequence of aligned oblique dimensions to at least three selected vertices, "
-            "where the first two define the direction"
-        )
-    );
+    arc3->setText(QApplication::translate("CmdTechDrawExtensionCreateObliqueChainDimension", "Oblique Chain Dimension"));
+    arc3->setToolTip(QApplication::translate("CmdTechDrawExtensionCreateObliqueChainDimension",
+"Inserts a sequence of aligned oblique dimensions to at least three selected vertices, where the first two define the direction"));
     arc3->setStatusTip(arc3->text());
 }
 
@@ -1820,17 +1614,11 @@ bool CmdTechDrawExtensionCreateChainDimensionGroup::isActive()
 // TechDraw_ExtensionCreateHorizCoordDimension
 //===========================================================================
 
-void execCreateHorizCoordDimension(Gui::Command* cmd)
-{
-    // create horizontal coordinate dimensions
+void execCreateHorizCoordDimension(Gui::Command* cmd) {
+    //create horizontal coordinate dimensions
     std::vector<Gui::SelectionObject> selection;
     TechDraw::DrawViewPart* objFeat;
-    if (!_checkSelObjAndSubs(
-            cmd,
-            selection,
-            objFeat,
-            QT_TRANSLATE_NOOP("QObject", "TechDraw Create Horizontal Coordinate Dimension")
-        )) {
+    if (!_checkSelObjAndSubs(cmd, selection, objFeat, QT_TRANSLATE_NOOP("QObject","TechDraw Create Horizontal Coordinate Dimension"))) {
         return;
     }
 
@@ -1847,9 +1635,8 @@ void execCreateHorizCoordDimension(Gui::Command* cmd)
         }
         float dimDistance = activeDimAttributes.getCascadeSpacing();
         float yMaster = allVertexes[0].point.y - dimDistance;
-        if (std::signbit(yMaster)) {
+        if (std::signbit(yMaster))
             dimDistance = -dimDistance;
-        }
         for (long unsigned int n = 0; n < allVertexes.size() - 1; n++) {
             TechDraw::DrawViewDimension* dim;
             dim = _createLinDimension(objFeat, allVertexes[0].name, allVertexes[n + 1].name, "DistanceX");
@@ -1870,14 +1657,13 @@ DEF_STD_CMD_A(CmdTechDrawExtensionCreateHorizCoordDimension)
 CmdTechDrawExtensionCreateHorizCoordDimension::CmdTechDrawExtensionCreateHorizCoordDimension()
     : Command("TechDraw_ExtensionCreateHorizCoordDimension")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Horizontal Coordinate Dimension");
-    sToolTipText
-        = QT_TR_NOOP("Adds evenly spaced horizontal dimensions between 3 or more vertices aligned to a shared baseline");
-    sWhatsThis = "TechDraw_ExtensionCreateHorizCoordDimension";
-    sStatusTip = sMenuText;
-    sPixmap = "TechDraw_ExtensionCreateHorizCoordDimension";
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Horizontal Coordinate Dimension");
+    sToolTipText    = QT_TR_NOOP("Adds evenly spaced horizontal dimensions between 3 or more vertices aligned to a shared baseline");
+    sWhatsThis      = "TechDraw_ExtensionCreateHorizCoordDimension";
+    sStatusTip      = sMenuText;
+    sPixmap         = "TechDraw_ExtensionCreateHorizCoordDimension";
 }
 
 void CmdTechDrawExtensionCreateHorizCoordDimension::activated(int iMsg)
@@ -1897,17 +1683,11 @@ bool CmdTechDrawExtensionCreateHorizCoordDimension::isActive()
 // TechDraw_ExtensionCreateVertCoordDimension
 //===========================================================================
 
-void execCreateVertCoordDimension(Gui::Command* cmd)
-{
-    // create vertical coordinate dimensions
+void execCreateVertCoordDimension(Gui::Command* cmd) {
+    //create vertical coordinate dimensions
     std::vector<Gui::SelectionObject> selection;
     TechDraw::DrawViewPart* objFeat;
-    if (!_checkSelObjAndSubs(
-            cmd,
-            selection,
-            objFeat,
-            QT_TRANSLATE_NOOP("QObject", "TechDraw Create Vertical Coord dimension")
-        )) {
+    if (!_checkSelObjAndSubs(cmd, selection, objFeat, QT_TRANSLATE_NOOP("QObject","TechDraw Create Vertical Coord dimension"))) {
         return;
     }
     cmd->openCommand(QT_TRANSLATE_NOOP("Command", "Create vert coord dimension"));
@@ -1923,9 +1703,8 @@ void execCreateVertCoordDimension(Gui::Command* cmd)
         }
         float dimDistance = activeDimAttributes.getCascadeSpacing();
         float xMaster = allVertexes[0].point.x + dimDistance;
-        if (std::signbit(xMaster)) {
+        if (std::signbit(xMaster))
             dimDistance = -dimDistance;
-        }
         double fontSize = Preferences::dimFontSizeMM();
         for (long unsigned int n = 0; n < allVertexes.size() - 1; n++) {
             TechDraw::DrawViewDimension* dim;
@@ -1947,14 +1726,13 @@ DEF_STD_CMD_A(CmdTechDrawExtensionCreateVertCoordDimension)
 CmdTechDrawExtensionCreateVertCoordDimension::CmdTechDrawExtensionCreateVertCoordDimension()
     : Command("TechDraw_ExtensionCreateVertCoordDimension")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Vertical Coordinate Dimension");
-    sToolTipText
-        = QT_TR_NOOP("Adds evenly spaced vertical dimensions between 3 or more vertices aligned to a shared baseline");
-    sWhatsThis = "TechDraw_ExtensionCreateVertCoordDimension";
-    sStatusTip = sMenuText;
-    sPixmap = "TechDraw_ExtensionCreateVertCoordDimension";
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Vertical Coordinate Dimension");
+    sToolTipText    = QT_TR_NOOP("Adds evenly spaced vertical dimensions between 3 or more vertices aligned to a shared baseline");
+    sWhatsThis      = "TechDraw_ExtensionCreateVertCoordDimension";
+    sStatusTip      = sMenuText;
+    sPixmap         = "TechDraw_ExtensionCreateVertCoordDimension";
 }
 
 void CmdTechDrawExtensionCreateVertCoordDimension::activated(int iMsg)
@@ -1974,17 +1752,11 @@ bool CmdTechDrawExtensionCreateVertCoordDimension::isActive()
 // TechDraw_ExtensionCreateObliqueCoordDimension
 //===========================================================================
 
-void execCreateObliqueCoordDimension(Gui::Command* cmd)
-{
-    // create oblique coordinate dimensions
+void execCreateObliqueCoordDimension(Gui::Command* cmd) {
+    //create oblique coordinate dimensions
     std::vector<Gui::SelectionObject> selection;
-    TechDraw::DrawViewPart* objFeat {nullptr};
-    if (!_checkSelObjAndSubs(
-            cmd,
-            selection,
-            objFeat,
-            QT_TRANSLATE_NOOP("QObject", "TechDraw Create Oblique Coord Dimension")
-        )) {
+    TechDraw::DrawViewPart* objFeat{nullptr};
+    if (!_checkSelObjAndSubs(cmd, selection, objFeat, QT_TRANSLATE_NOOP("QObject","TechDraw Create Oblique Coord Dimension"))) {
         return;
     }
 
@@ -2007,9 +1779,7 @@ void execCreateObliqueCoordDimension(Gui::Command* cmd)
     }
 }
 
-std::vector<DrawViewDimension*> TechDrawGui::makeObliqueCoordDimension(
-    std::vector<TechDraw::ReferenceEntry> refs
-)
+std::vector<DrawViewDimension*> TechDrawGui::makeObliqueCoordDimension(std::vector<TechDraw::ReferenceEntry> refs)
 {
     if (refs.empty()) {
         return {};
@@ -2043,8 +1813,7 @@ std::vector<DrawViewDimension*> TechDrawGui::makeObliqueCoordDimension(
                 newVertex.name = ss.str();
                 newVertex.point = nextPoint;
                 carrierVertexes.push_back(newVertex);
-                Base::Vector3d oldCanon
-                    = CosmeticVertex::makeCanonicalPointInverted(objFeat, oldVertex.point);
+                Base::Vector3d oldCanon = CosmeticVertex::makeCanonicalPointInverted(objFeat, oldVertex.point);
                 std::string edgeTag = objFeat->addCosmeticEdge(oldCanon, cvPoint);
                 auto edge = objFeat->getCosmeticEdge(edgeTag);
                 edge->m_format.setStyle(1);
@@ -2065,12 +1834,7 @@ std::vector<DrawViewDimension*> TechDrawGui::makeObliqueCoordDimension(
         double fontSize = Preferences::dimFontSizeMM();
         for (long unsigned int n = 0; n < allVertexes.size() - 1; n++) {
             TechDraw::DrawViewDimension* dim;
-            dim = _createLinDimension(
-                objFeat,
-                carrierVertexes[0].name,
-                carrierVertexes[n + 1].name,
-                "Distance"
-            );
+            dim = _createLinDimension(objFeat, carrierVertexes[0].name, carrierVertexes[n + 1].name, "Distance");
             TechDraw::pointPair pp = dim->getLinearPoints();
             Base::Vector3d mid = (pp.first() + pp.second()) / 2.0 + delta * (n + 1);
             dim->X.setValue(mid.x);
@@ -2087,14 +1851,13 @@ DEF_STD_CMD_A(CmdTechDrawExtensionCreateObliqueCoordDimension)
 CmdTechDrawExtensionCreateObliqueCoordDimension::CmdTechDrawExtensionCreateObliqueCoordDimension()
     : Command("TechDraw_ExtensionCreateObliqueCoordDimension")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Oblique Coordinate Dimension");
-    sToolTipText
-        = QT_TR_NOOP("Adds evenly spaced oblique dimensions between 3 or more vertices aligned to a shared baseline");
-    sWhatsThis = "TechDraw_ExtensionCreateObliqueCoordDimension";
-    sStatusTip = sMenuText;
-    sPixmap = "TechDraw_ExtensionCreateObliqueCoordDimension";
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Oblique Coordinate Dimension");
+    sToolTipText    = QT_TR_NOOP("Adds evenly spaced oblique dimensions between 3 or more vertices aligned to a shared baseline");
+    sWhatsThis      = "TechDraw_ExtensionCreateObliqueCoordDimension";
+    sStatusTip      = sMenuText;
+    sPixmap         = "TechDraw_ExtensionCreateObliqueCoordDimension";
 }
 
 void CmdTechDrawExtensionCreateObliqueCoordDimension::activated(int iMsg)
@@ -2119,13 +1882,12 @@ DEF_STD_CMD_ACL(CmdTechDrawExtensionCreateCoordDimensionGroup)
 CmdTechDrawExtensionCreateCoordDimensionGroup::CmdTechDrawExtensionCreateCoordDimensionGroup()
     : Command("TechDraw_ExtensionCreateCoordDimensionGroup")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Horizontal Coordinate Dimension");
-    sToolTipText
-        = QT_TR_NOOP("Adds evenly spaced horizontal dimensions between 3 or more vertices aligned to a shared baseline");
-    sWhatsThis = "TechDraw_ExtensionCreateCoordDimensionGroup";
-    sStatusTip = sMenuText;
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Horizontal Coordinate Dimension");
+    sToolTipText    = QT_TR_NOOP("Adds evenly spaced horizontal dimensions between 3 or more vertices aligned to a shared baseline");
+    sWhatsThis      = "TechDraw_ExtensionCreateCoordDimensionGroup";
+    sStatusTip      = sMenuText;
 }
 
 void CmdTechDrawExtensionCreateCoordDimensionGroup::activated(int iMsg)
@@ -2133,28 +1895,25 @@ void CmdTechDrawExtensionCreateCoordDimensionGroup::activated(int iMsg)
     //    Base::Console().message("CMD::ExtensionCascadeDimansionGroup - activated({})\n", iMsg);
     Gui::TaskView::TaskDialog* dlg = Gui::Control().activeDialog();
     if (dlg) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Task in progress"),
-            QObject::tr("Close active task dialog and try again")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Task in progress"),
+            QObject::tr("Close active task dialog and try again"));
         return;
     }
 
     Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
     pcAction->setIcon(pcAction->actions().at(iMsg)->icon());
     switch (iMsg) {
-        case 0:  // create horizontal coordinate dimensions
-            execCreateHorizCoordDimension(this);
-            break;
-        case 1:  // create vertical coordinate dimensions
-            execCreateVertCoordDimension(this);
-            break;
-        case 2:  // create oblique coordinate dimensions
-            execCreateObliqueCoordDimension(this);
-            break;
-        default:
-            Base::Console().message("CMD::CVGrp - invalid iMsg: {}\n", iMsg);
+    case 0:                 //create horizontal coordinate dimensions
+        execCreateHorizCoordDimension(this);
+        break;
+    case 1:                 //create vertical coordinate dimensions
+        execCreateVertCoordDimension(this);
+        break;
+    case 2:                 //create oblique coordinate dimensions
+        execCreateObliqueCoordDimension(this);
+        break;
+    default:
+        Base::Console().message("CMD::CVGrp - invalid iMsg: {}\n", iMsg);
     };
 }
 
@@ -2191,56 +1950,25 @@ void CmdTechDrawExtensionCreateCoordDimensionGroup::languageChange()
 {
     Command::languageChange();
 
-    if (!_pcAction) {
+    if (!_pcAction)
         return;
-    }
     Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
     QList<QAction*> a = pcAction->actions();
 
     QAction* arc1 = a[0];
-    arc1->setText(
-        QApplication::translate(
-            "CmdTechDrawExtensionCreateHorizCoordDimension",
-            "Horizontal Coordinate Dimension"
-        )
-    );
-    arc1->setToolTip(
-        QApplication::translate(
-            "CmdTechDrawExtensionCreateHorizCoordDimension",
-            "Adds evenly spaced horizontal dimensions between 3 or more vertices aligned to a "
-            "shared baseline"
-        )
-    );
+    arc1->setText(QApplication::translate("CmdTechDrawExtensionCreateHorizCoordDimension", "Horizontal Coordinate Dimension"));
+    arc1->setToolTip(QApplication::translate("CmdTechDrawExtensionCreateHorizCoordDimension",
+"Adds evenly spaced horizontal dimensions between 3 or more vertices aligned to a shared baseline"));
     arc1->setStatusTip(arc1->text());
     QAction* arc2 = a[1];
-    arc2->setText(
-        QApplication::translate(
-            "CmdTechDrawExtensionCreateVertCoordDimension",
-            "Vertical Coordinate Dimension"
-        )
-    );
-    arc2->setToolTip(
-        QApplication::translate(
-            "CmdTechDrawExtensionCreateVertCoordDimension",
-            "Adds evenly spaced vertical dimensions between 3 or more vertices aligned to a shared "
-            "baseline"
-        )
-    );
+    arc2->setText(QApplication::translate("CmdTechDrawExtensionCreateVertCoordDimension", "Vertical Coordinate Dimension"));
+    arc2->setToolTip(QApplication::translate("CmdTechDrawExtensionCreateVertCoordDimension",
+"Adds evenly spaced vertical dimensions between 3 or more vertices aligned to a shared baseline"));
     arc2->setStatusTip(arc2->text());
     QAction* arc3 = a[2];
-    arc3->setText(
-        QApplication::translate(
-            "CmdTechDrawExtensionCreateObliqueCoordDimension",
-            "Oblique Coordinate Dimension"
-        )
-    );
-    arc3->setToolTip(
-        QApplication::translate(
-            "CmdTechDrawExtensionCreateObliqueCoordDimension",
-            "Adds evenly spaced oblique dimensions between 3 or more vertices aligned to a shared "
-            "baseline"
-        )
-    );
+    arc3->setText(QApplication::translate("CmdTechDrawExtensionCreateObliqueCoordDimension", "Oblique Coordinate Dimension"));
+    arc3->setToolTip(QApplication::translate("CmdTechDrawExtensionCreateObliqueCoordDimension",
+"Adds evenly spaced oblique dimensions between 3 or more vertices aligned to a shared baseline"));
     arc3->setStatusTip(arc3->text());
 }
 
@@ -2255,17 +1983,11 @@ bool CmdTechDrawExtensionCreateCoordDimensionGroup::isActive()
 // TechDraw_ExtensionCreateHorizChamferDimension
 //===========================================================================
 
-void execCreateHorizChamferDimension(Gui::Command* cmd)
-{
-    // create a horizontal chamfer dimension
+void execCreateHorizChamferDimension(Gui::Command* cmd) {
+    //create a horizontal chamfer dimension
     std::vector<Gui::SelectionObject> selection;
     TechDraw::DrawViewPart* objFeat;
-    if (!_checkSelObjAndSubs(
-            cmd,
-            selection,
-            objFeat,
-            QT_TRANSLATE_NOOP("QObject", "TechDraw Create Horizontal Chamfer Dimension")
-        )) {
+    if (!_checkSelObjAndSubs(cmd, selection, objFeat, QT_TRANSLATE_NOOP("QObject","TechDraw Create Horizontal Chamfer Dimension"))) {
         return;
     }
 
@@ -2277,9 +1999,8 @@ void execCreateHorizChamferDimension(Gui::Command* cmd)
         TechDraw::DrawViewDimension* dim;
         dim = _createLinDimension(objFeat, allVertexes[0].name, allVertexes[1].name, "DistanceX");
         float yMax = std::max(abs(allVertexes[0].point.y), abs(allVertexes[1].point.y)) + 7.0;
-        if (std::signbit(allVertexes[0].point.y)) {
+        if (std::signbit(allVertexes[0].point.y))
             yMax = -yMax;
-        }
         TechDraw::pointPair pp = dim->getLinearPoints();
         Base::Vector3d mid = (pp.first() + pp.second()) / 2.0;
         dim->X.setValue(mid.x);
@@ -2302,15 +2023,13 @@ DEF_STD_CMD_A(CmdTechDrawExtensionCreateHorizChamferDimension)
 CmdTechDrawExtensionCreateHorizChamferDimension::CmdTechDrawExtensionCreateHorizChamferDimension()
     : Command("TechDraw_ExtensionCreateHorizChamferDimension")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Horizontal Chamfer Dimension");
-    sToolTipText = QT_TR_NOOP(
-        "Inserts a horizontal size and angle dimension for a chamfer from 2 selected vertices"
-    );
-    sWhatsThis = "TechDraw_ExtensionCreateHorizChamferDimension";
-    sStatusTip = sMenuText;
-    sPixmap = "TechDraw_ExtensionCreateHorizChamferDimension";
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Horizontal Chamfer Dimension");
+    sToolTipText    = QT_TR_NOOP("Inserts a horizontal size and angle dimension for a chamfer from 2 selected vertices");
+    sWhatsThis      = "TechDraw_ExtensionCreateHorizChamferDimension";
+    sStatusTip      = sMenuText;
+    sPixmap         = "TechDraw_ExtensionCreateHorizChamferDimension";
 }
 
 void CmdTechDrawExtensionCreateHorizChamferDimension::activated(int iMsg)
@@ -2330,17 +2049,11 @@ bool CmdTechDrawExtensionCreateHorizChamferDimension::isActive()
 // TechDraw_ExtensionCreateVertChamferDimension
 //===========================================================================
 
-void execCreateVertChamferDimension(Gui::Command* cmd)
-{
-    // create a vertical chamfer dimension
+void execCreateVertChamferDimension(Gui::Command* cmd) {
+    //create a vertical chamfer dimension
     std::vector<Gui::SelectionObject> selection;
     TechDraw::DrawViewPart* objFeat;
-    if (!_checkSelObjAndSubs(
-            cmd,
-            selection,
-            objFeat,
-            QT_TRANSLATE_NOOP("QObject", "TechDraw Create Vertical Chamfer Dimension")
-        )) {
+    if (!_checkSelObjAndSubs(cmd, selection, objFeat, QT_TRANSLATE_NOOP("QObject","TechDraw Create Vertical Chamfer Dimension"))) {
         return;
     }
 
@@ -2352,9 +2065,8 @@ void execCreateVertChamferDimension(Gui::Command* cmd)
         TechDraw::DrawViewDimension* dim;
         dim = _createLinDimension(objFeat, allVertexes[0].name, allVertexes[1].name, "DistanceY");
         float xMax = std::max(abs(allVertexes[0].point.x), abs(allVertexes[1].point.x)) + 7.0;
-        if (std::signbit(allVertexes[0].point.x)) {
+        if (std::signbit(allVertexes[0].point.x))
             xMax = -xMax;
-        }
         TechDraw::pointPair pp = dim->getLinearPoints();
         Base::Vector3d mid = (pp.first() + pp.second()) / 2.0;
         dim->X.setValue(xMax);
@@ -2377,15 +2089,13 @@ DEF_STD_CMD_A(CmdTechDrawExtensionCreateVertChamferDimension)
 CmdTechDrawExtensionCreateVertChamferDimension::CmdTechDrawExtensionCreateVertChamferDimension()
     : Command("TechDraw_ExtensionCreateVertChamferDimension")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Vertical Chamfer Dimension");
-    sToolTipText = QT_TR_NOOP(
-        "Inserts a vertical size and angle dimension for a chamfer from 2 selected vertices"
-    );
-    sWhatsThis = "TechDraw_ExtensionCreateVertChamferDimension";
-    sStatusTip = sMenuText;
-    sPixmap = "TechDraw_ExtensionCreateVertChamferDimension";
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Vertical Chamfer Dimension");
+    sToolTipText    = QT_TR_NOOP("Inserts a vertical size and angle dimension for a chamfer from 2 selected vertices");
+    sWhatsThis      = "TechDraw_ExtensionCreateVertChamferDimension";
+    sStatusTip      = sMenuText;
+    sPixmap         = "TechDraw_ExtensionCreateVertChamferDimension";
 }
 
 void CmdTechDrawExtensionCreateVertChamferDimension::activated(int iMsg)
@@ -2410,14 +2120,12 @@ DEF_STD_CMD_ACL(CmdTechDrawExtensionChamferDimensionGroup)
 CmdTechDrawExtensionChamferDimensionGroup::CmdTechDrawExtensionChamferDimensionGroup()
     : Command("TechDraw_ExtensionChamferDimensionGroup")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Horizontal Chamfer Dimension");
-    sToolTipText = QT_TR_NOOP(
-        "Inserts a horizontal size and angle dimension for a chamfer from 2 selected vertices"
-    );
-    sWhatsThis = "TechDraw_ExtensionChamferDimensionGroup";
-    sStatusTip = sMenuText;
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Horizontal Chamfer Dimension");
+    sToolTipText    = QT_TR_NOOP("Inserts a horizontal size and angle dimension for a chamfer from 2 selected vertices");
+    sWhatsThis      = "TechDraw_ExtensionChamferDimensionGroup";
+    sStatusTip      = sMenuText;
 }
 
 void CmdTechDrawExtensionChamferDimensionGroup::activated(int iMsg)
@@ -2425,25 +2133,22 @@ void CmdTechDrawExtensionChamferDimensionGroup::activated(int iMsg)
     //    Base::Console().message("CMD::ExtensionIncreaseDecreaseGroup - activated({})\n", iMsg);
     Gui::TaskView::TaskDialog* dlg = Gui::Control().activeDialog();
     if (dlg) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr("Task in progress"),
-            QObject::tr("Close active task dialog and try again")
-        );
+        QMessageBox::warning(Gui::getMainWindow(), QObject::tr("Task in progress"),
+            QObject::tr("Close active task dialog and try again"));
         return;
     }
 
     Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
     pcAction->setIcon(pcAction->actions().at(iMsg)->icon());
     switch (iMsg) {
-        case 0:  // create a horizontal chamfer dimension
-            execCreateHorizChamferDimension(this);
-            break;
-        case 1:  // create a vertical chamfer dimension
-            execCreateVertChamferDimension(this);
-            break;
-        default:
-            Base::Console().message("CMD::CVGrp - invalid iMsg: {}\n", iMsg);
+    case 0:                 //create a horizontal chamfer dimension
+        execCreateHorizChamferDimension(this);
+        break;
+    case 1:                 //create a vertical chamfer dimension
+        execCreateVertChamferDimension(this);
+        break;
+    default:
+        Base::Console().message("CMD::CVGrp - invalid iMsg: {}\n", iMsg);
     };
 }
 
@@ -2476,36 +2181,20 @@ void CmdTechDrawExtensionChamferDimensionGroup::languageChange()
 {
     Command::languageChange();
 
-    if (!_pcAction) {
+    if (!_pcAction)
         return;
-    }
     Gui::ActionGroup* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
     QList<QAction*> a = pcAction->actions();
 
     QAction* arc1 = a[0];
-    arc1->setText(
-        QApplication::translate(
-            "CmdTechDrawExtensionCreateHorizChamferDimension",
-            "Horizontal Chamfer Dimension"
-        )
-    );
-    arc1->setToolTip(
-        QApplication::translate(
-            "CmdTechDrawExtensionCreateHorizChamferDimension",
-            "Inserts a horizontal size and angle dimension for a chamfer from 2 selected vertices"
-        )
-    );
+    arc1->setText(QApplication::translate("CmdTechDrawExtensionCreateHorizChamferDimension", "Horizontal Chamfer Dimension"));
+    arc1->setToolTip(QApplication::translate("CmdTechDrawExtensionCreateHorizChamferDimension",
+"Inserts a horizontal size and angle dimension for a chamfer from 2 selected vertices"));
     arc1->setStatusTip(arc1->text());
     QAction* arc2 = a[1];
-    arc2->setText(
-        QApplication::translate("CmdTechDrawExtensionCreateVertChamferDimension", "Vertical Chamfer Dimension")
-    );
-    arc2->setToolTip(
-        QApplication::translate(
-            "CmdTechDrawExtensionCreateVertChamferDimension",
-            "Inserts a vertical size and angle dimension for a chamfer from 2 selected vertices"
-        )
-    );
+    arc2->setText(QApplication::translate("CmdTechDrawExtensionCreateVertChamferDimension", "Vertical Chamfer Dimension"));
+    arc2->setToolTip(QApplication::translate("CmdTechDrawExtensionCreateVertChamferDimension",
+"Inserts a vertical size and angle dimension for a chamfer from 2 selected vertices"));
     arc2->setStatusTip(arc2->text());
 }
 
@@ -2525,27 +2214,21 @@ DEF_STD_CMD_A(CmdTechDrawExtensionCreateLengthArc)
 CmdTechDrawExtensionCreateLengthArc::CmdTechDrawExtensionCreateLengthArc()
     : Command("TechDraw_ExtensionCreateLengthArc")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Arc Length Dimension");
-    sToolTipText = QT_TR_NOOP("Inserts an arc length dimension to the selected arc");
-    sWhatsThis = "TechDraw_ExtensionCreateLengthArc";
-    sStatusTip = sMenuText;
-    sPixmap = "TechDraw_ExtensionCreateLengthArc";
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Arc Length Dimension");
+    sToolTipText    = QT_TR_NOOP("Inserts an arc length dimension to the selected arc");
+    sWhatsThis      = "TechDraw_ExtensionCreateLengthArc";
+    sStatusTip      = sMenuText;
+    sPixmap         = "TechDraw_ExtensionCreateLengthArc";
 }
 
-void CmdTechDrawExtensionCreateLengthArc::activated(int iMsg)
-{
+void CmdTechDrawExtensionCreateLengthArc::activated(int iMsg) {
     // create arc length dimension
     Q_UNUSED(iMsg);
     std::vector<Gui::SelectionObject> selection;
     TechDraw::DrawViewPart* objFeat;
-    if (!_checkSelObjAndSubs(
-            this,
-            selection,
-            objFeat,
-            QT_TRANSLATE_NOOP("QObject", "TechDraw Create Arc Length Dimension")
-        )) {
+    if (!_checkSelObjAndSubs(this, selection, objFeat, QT_TRANSLATE_NOOP("QObject","TechDraw Create Arc Length Dimension"))) {
         return;
     }
 
@@ -2578,29 +2261,27 @@ bool CmdTechDrawExtensionCreateLengthArc::isActive()
 DEF_STD_CMD_A(CmdTechDrawExtensionCustomizeFormat)
 
 CmdTechDrawExtensionCustomizeFormat::CmdTechDrawExtensionCustomizeFormat()
-    : Command("TechDraw_ExtensionCustomizeFormat")
+  : Command("TechDraw_ExtensionCustomizeFormat")
 {
-    sAppModule = "TechDraw";
-    sGroup = QT_TR_NOOP("TechDraw");
-    sMenuText = QT_TR_NOOP("Customize Format Label");
-    sToolTipText = QT_TR_NOOP("Customizes the format label of a selected dimension or balloon");
-    sWhatsThis = "TechDraw_ExtensionCustomizeFormat";
-    sStatusTip = sToolTipText;
-    sPixmap = "TechDraw_ExtensionCustomizeFormat";
+    sAppModule      = "TechDraw";
+    sGroup          = QT_TR_NOOP("TechDraw");
+    sMenuText       = QT_TR_NOOP("Customize Format Label");
+    sToolTipText    = QT_TR_NOOP("Customizes the format label of a selected dimension or balloon");
+    sWhatsThis      = "TechDraw_ExtensionCustomizeFormat";
+    sStatusTip      = sToolTipText;
+    sPixmap         = "TechDraw_ExtensionCustomizeFormat";
 }
 
 void CmdTechDrawExtensionCustomizeFormat::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
     std::vector<Gui::SelectionObject> selected;
-    if (!_checkSelection(this, selected, QT_TRANSLATE_NOOP("QObject", "TechDraw Customize Format"))) {
+    if (!_checkSelection(this, selected, QT_TRANSLATE_NOOP("QObject","TechDraw Customize Format")))
         return;
-    }
     auto object = selected[0].getObject();
-    if (object->isDerivedFrom<TechDraw::DrawViewDimension>()
-        || object->isDerivedFrom<TechDraw::DrawViewBalloon>()) {
+    if (object->isDerivedFrom<TechDraw::DrawViewDimension>() ||
+        object->isDerivedFrom<TechDraw::DrawViewBalloon>())
         Gui::Control().showDialog(new TaskDlgCustomizeFormat(object));
-    }
 }
 
 bool CmdTechDrawExtensionCustomizeFormat::isActive()
@@ -2655,167 +2336,131 @@ DrawViewDimension* TechDrawGui::makeArcLengthDimension(const ReferenceEntry& ref
     return dim;
 }
 
-namespace TechDrawGui
-{
-//===========================================================================
-// internal helper routines
-//===========================================================================
+namespace TechDrawGui {
+    //===========================================================================
+    // internal helper routines
+    //===========================================================================
 
-bool _checkSelection(Gui::Command* cmd, std::vector<Gui::SelectionObject>& selection, std::string message)
-{
-    // check selection of getSelectionEx()
-    selection = cmd->getSelection().getSelectionEx();
-    if (selection.empty()) {
-        QMessageBox::warning(
-            Gui::getMainWindow(),
-            QObject::tr(message.c_str()),
-            QObject::tr("Selection is empty")
-        );
-        return false;
-    }
-    return true;
-}
-
-bool _checkSelAndObj(
-    Gui::Command* cmd,
-    std::vector<Gui::SelectionObject>& selection,
-    TechDraw::DrawViewPart*& objFeat,
-    std::string message
-)
-{
-    // check selection of getSelectionEx() and selection[0].getObject()
-    if (_checkSelection(cmd, selection, message)) {
-        objFeat = dynamic_cast<TechDraw::DrawViewPart*>(selection[0].getObject());
-        if (!objFeat) {
-            QMessageBox::warning(
-                Gui::getMainWindow(),
+    bool _checkSelection(Gui::Command* cmd,
+        std::vector<Gui::SelectionObject>& selection,
+        std::string message) {
+        // check selection of getSelectionEx()
+        selection = cmd->getSelection().getSelectionEx();
+        if (selection.empty()) {
+            QMessageBox::warning(Gui::getMainWindow(),
                 QObject::tr(message.c_str()),
-                QObject::tr("No object selected")
-            );
+                QObject::tr("Selection is empty"));
             return false;
         }
+        return true;
     }
-    else {
-        // nothing selected
-        return false;
-    }
-    return true;
-}
 
-bool _checkSelObjAndSubs(
-    Gui::Command* cmd,
-    std::vector<Gui::SelectionObject>& selection,
-    TechDraw::DrawViewPart*& objFeat,
-    std::string message
-)
-{
-    // check selection of getSelectionEx() and selection[0].getObject()
-    if (_checkSelAndObj(cmd, selection, objFeat, message)) {
-        auto subs = selection[0].getSubNames();
-        if (subs.empty()) {
-            QMessageBox::warning(
-                Gui::getMainWindow(),
-                QObject::tr(message.c_str()),
-                QObject::tr("No sub-elements selected")
-            );
+    bool _checkSelAndObj(Gui::Command* cmd,
+        std::vector<Gui::SelectionObject>& selection,
+        TechDraw::DrawViewPart*& objFeat,
+        std::string message) {
+        // check selection of getSelectionEx() and selection[0].getObject()
+        if (_checkSelection(cmd, selection, message)) {
+            objFeat = dynamic_cast<TechDraw::DrawViewPart*>(selection[0].getObject());
+            if (!objFeat) {
+                QMessageBox::warning(Gui::getMainWindow(),
+                    QObject::tr(message.c_str()),
+                    QObject::tr("No object selected"));
+                return false;
+            }
+        } else {
+            // nothing selected
             return false;
         }
+        return true;
     }
-    else {
-        // nothing selected
-        return false;
-    }
-    return true;
-}
 
-TechDraw::DrawViewDimension* _createLinDimension(
-    TechDraw::DrawViewPart* objFeat,
-    std::string startVertex,
-    std::string endVertex,
-    std::string dimType
-)
-// create a new linear dimension
-{
-    TechDraw::DrawPage* page = objFeat->findParentPage();
-    std::string PageName = page->getNameInDocument();
-    std::string FeatName = objFeat->getDocument()->getUniqueObjectName("Dimension");
-    std::vector<App::DocumentObject*> objs;
-    std::vector<std::string> subs;
-    objs.push_back(objFeat);
-    objs.push_back(objFeat);
-    subs.push_back(startVertex);
-    subs.push_back(endVertex);
-    Gui::Command::doCommand(
-        Gui::Command::Doc,
-        "App.activeDocument().addObject('TechDraw::DrawViewDimension', '%s')",
-        FeatName.c_str()
-    );
-    Gui::Command::doCommand(
-        Gui::Command::Doc,
-        "App.activeDocument().%s.Type = '%s'",
-        FeatName.c_str(),
-        dimType.c_str()
-    );
-    auto dim = dynamic_cast<TechDraw::DrawViewDimension*>(
-        objFeat->getDocument()->getObject(FeatName.c_str())
-    );
-    if (!dim) {
-        throw Base::TypeError("CmdTechDrawExtensionCreateLinDimension - dim not found\n");
-    }
-    dim->References2D.setValues(objs, subs);
-    Gui::Command::doCommand(
-        Gui::Command::Doc,
-        "App.activeDocument().%s.addView(App.activeDocument().%s)",
-        PageName.c_str(),
-        FeatName.c_str()
-    );
-
-    // Touch the parent feature so the dimension in tree view appears as a child
-    objFeat->touch();
-    dim->recomputeFeature();
-    return dim;
-}
-
-std::vector<dimVertex> _getVertexInfo(TechDraw::DrawViewPart* objFeat, std::vector<std::string> subNames)
-{
-    // get subNames and coordinates of all selected vertexes
-    std::vector<dimVertex> vertexes;
-    dimVertex nextVertex;
-    for (const std::string& name : subNames) {
-        std::string geoType = TechDraw::DrawUtil::getGeomTypeFromName(name);
-        if (geoType == "Vertex") {
-            int geoId = TechDraw::DrawUtil::getIndexFromName(name);
-            TechDraw::VertexPtr vert = objFeat->getProjVertexByIndex(geoId);
-            nextVertex.name = name;
-            nextVertex.point.x = vert->point().x;
-            nextVertex.point.y = vert->point().y;
-            nextVertex.point.z = 0.0;
-            vertexes.push_back(nextVertex);
+    bool _checkSelObjAndSubs(Gui::Command* cmd,
+        std::vector<Gui::SelectionObject>& selection,
+        TechDraw::DrawViewPart*& objFeat,
+        std::string message) {
+        // check selection of getSelectionEx() and selection[0].getObject()
+        if (_checkSelAndObj(cmd, selection, objFeat, message)) {
+            auto subs = selection[0].getSubNames();
+            if (subs.empty()) {
+                QMessageBox::warning(Gui::getMainWindow(),
+                    QObject::tr(message.c_str()),
+                    QObject::tr("No sub-elements selected"));
+                return false;
+            }
+        } else {
+            // nothing selected
+            return false;
         }
+        return true;
     }
-    return vertexes;
-}
 
-std::vector<TechDraw::DrawViewDimension*> _getDimensions(
-    std::vector<Gui::SelectionObject> selection,
-    std::string needDimType
-)
-{
-    // get all selected dimensions of type needDimType
-    std::vector<TechDraw::DrawViewDimension*> validDimension;
-    for (auto selected : selection) {
-        auto object = selected.getObject();
-        if (object->isDerivedFrom<TechDraw::DrawViewDimension>()) {
-            auto dim = static_cast<TechDraw::DrawViewDimension*>(selected.getObject());
-            std::string dimType = dim->Type.getValueAsString();
-            if (dimType == needDimType) {
-                validDimension.push_back(dim);
+    TechDraw::DrawViewDimension* _createLinDimension(
+        TechDraw::DrawViewPart* objFeat,
+        std::string startVertex,
+        std::string endVertex,
+        std::string dimType)
+        // create a new linear dimension
+    {
+        TechDraw::DrawPage* page = objFeat->findParentPage();
+        std::string PageName = page->getNameInDocument();
+        std::string FeatName = objFeat->getDocument()->getUniqueObjectName("Dimension");
+        std::vector<App::DocumentObject*> objs;
+        std::vector<std::string> subs;
+        objs.push_back(objFeat);
+        objs.push_back(objFeat);
+        subs.push_back(startVertex);
+        subs.push_back(endVertex);
+        Gui::Command::doCommand(Gui::Command::Doc, "App.activeDocument().addObject('TechDraw::DrawViewDimension', '%s')", FeatName.c_str());
+        Gui::Command::doCommand(Gui::Command::Doc, "App.activeDocument().%s.Type = '%s'", FeatName.c_str(), dimType.c_str());
+        auto dim = dynamic_cast<TechDraw::DrawViewDimension*>(objFeat->getDocument()->getObject(FeatName.c_str()));
+        if (!dim){
+            throw Base::TypeError("CmdTechDrawExtensionCreateLinDimension - dim not found\n");
+        }
+        dim->References2D.setValues(objs, subs);
+        Gui::Command::doCommand(Gui::Command::Doc, "App.activeDocument().%s.addView(App.activeDocument().%s)", PageName.c_str(), FeatName.c_str());
+
+        // Touch the parent feature so the dimension in tree view appears as a child
+        objFeat->touch();
+        dim->recomputeFeature();
+        return dim;
+    }
+
+    std::vector<dimVertex> _getVertexInfo(TechDraw::DrawViewPart* objFeat,
+        std::vector<std::string> subNames) {
+        // get subNames and coordinates of all selected vertexes
+        std::vector<dimVertex> vertexes;
+        dimVertex nextVertex;
+        for (const std::string& name : subNames) {
+            std::string geoType = TechDraw::DrawUtil::getGeomTypeFromName(name);
+            if (geoType == "Vertex") {
+                int geoId = TechDraw::DrawUtil::getIndexFromName(name);
+                TechDraw::VertexPtr vert = objFeat->getProjVertexByIndex(geoId);
+                nextVertex.name = name;
+                nextVertex.point.x = vert->point().x;
+                nextVertex.point.y = vert->point().y;
+                nextVertex.point.z = 0.0;
+                vertexes.push_back(nextVertex);
             }
         }
+        return vertexes;
     }
-    return validDimension;
+
+    std::vector<TechDraw::DrawViewDimension*>_getDimensions(std::vector<Gui::SelectionObject> selection, std::string needDimType) {
+        // get all selected dimensions of type needDimType
+        std::vector<TechDraw::DrawViewDimension*> validDimension;
+        for (auto selected : selection) {
+            auto object = selected.getObject();
+            if (object->isDerivedFrom<TechDraw::DrawViewDimension>()) {
+                auto dim = static_cast<TechDraw::DrawViewDimension*>(selected.getObject());
+                std::string dimType = dim->Type.getValueAsString();
+                if (dimType == needDimType)
+                    validDimension.push_back(dim);
+            }
+        }
+        return validDimension;
+    }
 }
-}  // namespace TechDrawGui
 
 //------------------------------------------------------------------------------
 void CreateTechDrawCommandsExtensionDims()

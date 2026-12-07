@@ -44,11 +44,9 @@
 #include <vector>
 #include <QPen>
 
-namespace TechDraw
-{
+namespace TechDraw {
 
-class TechDrawExport LineGenerator
-{
+class TechDrawExport LineGenerator {
 public:
     LineGenerator();
     ~LineGenerator() = default;
@@ -82,11 +80,11 @@ public:
 
 private:
     static std::map<std::string, int> loadElements();
-    static std::vector<std::vector<std::string>> getLineDefinitions();
+    static std::vector< std::vector<std::string> > getLineDefinitions();
 
     std::map<std::string, int> m_elementDefs;
-    std::vector<std::vector<std::string>> m_lineDefs;
-    std::vector<std::string> m_lineDescs;
+    std::vector< std::vector<std::string> > m_lineDefs;
+    std::vector< std::string > m_lineDescs;
 };
 
-}  // namespace TechDraw
+}

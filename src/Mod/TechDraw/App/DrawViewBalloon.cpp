@@ -42,8 +42,8 @@
 
 using namespace TechDraw;
 
-App::PropertyFloatConstraint::Constraints DrawViewBalloon::SymbolScaleRange
-    = {Precision::Confusion(), std::numeric_limits<double>::max(), (0.1)};
+App::PropertyFloatConstraint::Constraints DrawViewBalloon::SymbolScaleRange = {
+    Precision::Confusion(), std::numeric_limits<double>::max(), (0.1)};
 
 //===========================================================================
 // DrawViewBalloon
@@ -58,67 +58,39 @@ App::PropertyFloatConstraint::Constraints DrawViewBalloon::SymbolScaleRange
 
 PROPERTY_SOURCE(TechDraw::DrawViewBalloon, TechDraw::DrawView)
 
-const char* DrawViewBalloon::balloonTypeEnums[]
-    = {"Circular", "None", "Triangle", "Inspection", "Hexagon", "Square", "Rectangle", "Line", nullptr};
+const char* DrawViewBalloon::balloonTypeEnums[] = {"Circular",   "None",    "Triangle",
+                                                   "Inspection", "Hexagon", "Square",
+                                                   "Rectangle",  "Line",    nullptr};
 
 DrawViewBalloon::DrawViewBalloon()
 {
     ADD_PROPERTY_TYPE(Text, (""), "", App::Prop_None, "The text to be displayed");
-    ADD_PROPERTY_TYPE(
-        SourceView,
-        (nullptr),
-        "",
-        (App::PropertyType)(App::Prop_None),
-        "Source view for balloon"
-    );
+    ADD_PROPERTY_TYPE(SourceView, (nullptr), "", (App::PropertyType)(App::Prop_None),
+                      "Source view for balloon");
     ADD_PROPERTY_TYPE(OriginX, (0), "", (App::PropertyType)(App::Prop_None), "Balloon origin x");
     ADD_PROPERTY_TYPE(OriginY, (0), "", (App::PropertyType)(App::Prop_None), "Balloon origin y");
 
     EndType.setEnums(ArrowPropEnum::ArrowTypeEnums);
-    ADD_PROPERTY_TYPE(
-        EndType,
-        (static_cast<int>(Preferences::balloonArrow())),
-        "",
-        (App::PropertyType)(App::Prop_None),
-        "End symbol for the balloon line"
-    );
+    ADD_PROPERTY_TYPE(EndType, (static_cast<int>(Preferences::balloonArrow())), "", (App::PropertyType)(App::Prop_None),
+                      "End symbol for the balloon line");
 
-    ADD_PROPERTY_TYPE(
-        EndTypeScale,
-        (1.0),
-        "",
-        (App::PropertyType)(App::Prop_None),
-        "End symbol scale factor"
-    );
+    ADD_PROPERTY_TYPE(EndTypeScale, (1.0), "", (App::PropertyType)(App::Prop_None),
+                      "End symbol scale factor");
     EndTypeScale.setConstraints(&SymbolScaleRange);
 
     BubbleShape.setEnums(balloonTypeEnums);
-    ADD_PROPERTY_TYPE(
-        BubbleShape,
-        (Preferences::balloonShape()),
-        "",
-        (App::PropertyType)(App::Prop_None),
-        "Shape of the balloon bubble"
-    );
+    ADD_PROPERTY_TYPE(BubbleShape, (Preferences::balloonShape()), "", (App::PropertyType)(App::Prop_None),
+                      "Shape of the balloon bubble");
 
-    ADD_PROPERTY_TYPE(ShapeScale, (1.0), "", (App::PropertyType)(App::Prop_None), "Balloon shape scale");
+    ADD_PROPERTY_TYPE(ShapeScale, (1.0), "", (App::PropertyType)(App::Prop_None),
+                      "Balloon shape scale");
     ShapeScale.setConstraints(&SymbolScaleRange);
 
-    ADD_PROPERTY_TYPE(
-        TextWrapLen,
-        (-1),
-        "",
-        (App::PropertyType)(App::Prop_None),
-        "Text wrap length; -1 means no wrap"
-    );
+    ADD_PROPERTY_TYPE(TextWrapLen, (-1), "", (App::PropertyType)(App::Prop_None),
+                      "Text wrap length; -1 means no wrap");
 
-    ADD_PROPERTY_TYPE(
-        KinkLength,
-        (Preferences::balloonKinkLength()),
-        "",
-        (App::PropertyType)(App::Prop_None),
-        "Distance from symbol to leader kink"
-    );
+    ADD_PROPERTY_TYPE(KinkLength, (Preferences::balloonKinkLength()), "", (App::PropertyType)(App::Prop_None),
+                      "Distance from symbol to leader kink");
 
     SourceView.setScope(App::LinkScope::Global);
     // hide the DrawView properties that don't apply to Dimensions
@@ -131,8 +103,7 @@ DrawViewBalloon::DrawViewBalloon()
     Caption.setStatus(App::Property::Hidden, true);
 }
 
-DrawViewBalloon::~DrawViewBalloon()
-{}
+DrawViewBalloon::~DrawViewBalloon() {}
 
 void DrawViewBalloon::onChanged(const App::Property* prop)
 {
@@ -146,11 +117,8 @@ void DrawViewBalloon::onChanged(const App::Property* prop)
     DrawView::onChanged(prop);
 }
 
-void DrawViewBalloon::handleChangedPropertyName(
-    Base::XMLReader& reader,
-    const char* TypeName,
-    const char* PropName
-)
+void DrawViewBalloon::handleChangedPropertyName(Base::XMLReader& reader, const char* TypeName,
+                                                const char* PropName)
 {
     Base::Type type = Base::Type::fromName(TypeName);
     // was sourceView in the past, now is SourceView
@@ -174,11 +142,8 @@ void DrawViewBalloon::handleChangedPropertyName(
     }
 }
 
-void DrawViewBalloon::handleChangedPropertyType(
-    Base::XMLReader& reader,
-    const char* TypeName,
-    App::Property* prop
-)
+void DrawViewBalloon::handleChangedPropertyType(Base::XMLReader& reader, const char* TypeName,
+                                                App::Property* prop)
 // transforms properties that had been changed
 {
     // also check for changed properties of the base class
@@ -213,7 +178,7 @@ void DrawViewBalloon::handleChangedPropertyType(
     }
 }
 
-// NOTE: DocumentObject::mustExecute returns 1/0 and not true/false
+//NOTE: DocumentObject::mustExecute returns 1/0 and not true/false
 short DrawViewBalloon::mustExecute() const
 {
     if (!isRestoring() && Text.isTouched()) {
@@ -254,7 +219,7 @@ App::DocumentObjectExecReturn* DrawViewBalloon::execute()
 
 void DrawViewBalloon::setOrigin(Base::Vector3d newOrigin)
 {
-    // suspend onChanged/recompute?
+    //suspend onChanged/recompute?
     OriginX.setValue(newOrigin.x);
     OriginY.setValue(newOrigin.y);
     origin = QPointF(newOrigin.x, newOrigin.y);

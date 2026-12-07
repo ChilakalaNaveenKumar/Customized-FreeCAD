@@ -69,63 +69,48 @@ public:
     //! mirrors a shape around the y axis.  this is need to deal with Qt's odd coordinate choice
     //! where the Y-axis has increasing values in the down direction. also performs a scaling of the
     //! input shaft
-    static TopoDS_Shape mirrorShape(
-        const TopoDS_Shape& input,
-        const gp_Pnt& inputCenter = gp_Pnt(0.0, 0.0, 0.0),
-        double scale = 1.0
-    );
+    static TopoDS_Shape mirrorShape(const TopoDS_Shape& input,
+                                        const gp_Pnt& inputCenter = gp_Pnt(0.0, 0.0, 0.0),
+                                        double scale = 1.0);
     //! another mirroring routine that modifies the shape to conform with the Qt coordinate system.
     static TopoDS_Shape invertGeometry(const TopoDS_Shape s);
 
-    //! scales a shape uniformly in all directions
+//! scales a shape uniformly in all directions
     static TopoDS_Shape scaleShape(const TopoDS_Shape& input, double scale);
 
-    //! rotates a shape around the Z axis of a coordinate system
-    static TopoDS_Shape rotateShape(const TopoDS_Shape& input, const gp_Ax2& coordSys, double rotAngle);
+//! rotates a shape around the Z axis of a coordinate system
+    static TopoDS_Shape rotateShape(const TopoDS_Shape& input, const gp_Ax2& coordSys,
+                                        double rotAngle);
 
-    //! moves a shape in a direction and distance specified by the motion parameter
+//! moves a shape in a direction and distance specified by the motion parameter
     static TopoDS_Shape moveShape(const TopoDS_Shape& input, const Base::Vector3d& motion);
 
-    //! move a shape such that its centroid is aligned with the origin point of a CoordinateSystem
+//! move a shape such that its centroid is aligned with the origin point of a CoordinateSystem
     static TopoDS_Shape centerShape(const TopoDS_Shape& input, const Base::Vector3d& centroid);
 
-    //! Returns the centroid of shape, as viewed according to direction
+//! Returns the centroid of shape, as viewed according to direction
     static gp_Pnt findCentroid(const TopoDS_Shape& shape);
     static gp_Pnt findCentroid(const TopoDS_Shape& shape, const Base::Vector3d& direction);
     static gp_Pnt findCentroid(const TopoDS_Shape& shape, const gp_Ax2& viewAxis);
-    static Base::Vector3d findCentroidVec(const TopoDS_Shape& shape, const Base::Vector3d& direction);
+    static Base::Vector3d findCentroidVec(const TopoDS_Shape& shape,
+                                              const Base::Vector3d& direction);
     static Base::Vector3d findCentroidVec(const TopoDS_Shape& shape, const gp_Ax2& cs);
 
-    //! Tries to find a point inside the given face
+//! Tries to find a point inside the given face
     static std::optional<gp_Pnt> findPointInsideFace(const TopoDS_Face& face);
 
-    //! Returns a mapping from 2D drawing faces (key indices) to 3D model faces (value indices),
-    //! errors being values < 0
-    static std::unordered_map<int, int> mapImageFacesToModelFaces(
-        const std::vector<TopoDS_Face>& image,
-        const std::vector<TopoDS_Face>& model,
-        const HLRAlgo_Projector& projector,
-        bool topmost = true
-    );
+//! Returns a mapping from 2D drawing faces (key indices) to 3D model faces (value indices), errors being values < 0
+    static std::unordered_map<int, int> mapImageFacesToModelFaces(const std::vector<TopoDS_Face>& image,
+                    const std::vector<TopoDS_Face>& model, const HLRAlgo_Projector& projector, bool topmost = true);
 
-    //! creates a RH coordinate system with the origin at origin and the Z axis along direction.
-    //  the flip will cause the Z axis to be the reversed of direction
-    static gp_Ax2 getViewAxis(
-        const Base::Vector3d origin,
-        const Base::Vector3d& direction,
-        const bool flip = true
-    );
-    static gp_Ax2 getViewAxis(
-        const Base::Vector3d origin,
-        const Base::Vector3d& direction,
-        const Base::Vector3d& xAxis,
-        const bool flip = true
-    );
-    static gp_Ax2 legacyViewAxis1(
-        const Base::Vector3d origin,
-        const Base::Vector3d& direction,
-        const bool flip = true
-    );
+//! creates a RH coordinate system with the origin at origin and the Z axis along direction.
+//  the flip will cause the Z axis to be the reversed of direction
+    static gp_Ax2 getViewAxis(const Base::Vector3d origin, const Base::Vector3d& direction,
+                                  const bool flip = true);
+    static  gp_Ax2 getViewAxis(const Base::Vector3d origin, const Base::Vector3d& direction,
+                                  const Base::Vector3d& xAxis, const bool flip = true);
+    static gp_Ax2 legacyViewAxis1(const Base::Vector3d origin, const Base::Vector3d& direction,
+                                      const bool flip = true);
 
     static std::pair<Base::Vector3d, Base::Vector3d> getEdgeEnds(TopoDS_Edge edge);
 
@@ -140,4 +125,4 @@ public:
     static TopoDS_Face fromQtAsFace(const TopoDS_Shape& inShape);
 };
 
-}  // namespace TechDraw
+}

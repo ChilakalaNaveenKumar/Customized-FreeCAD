@@ -22,7 +22,7 @@
  *                                                                         *
  ***************************************************************************/
 
-#include <QListWidget>
+# include <QListWidget>
 
 
 #include <App/Application.h>
@@ -34,26 +34,26 @@
 using namespace Gui;
 using namespace TechDrawGui;
 
-SymbolChooser::SymbolChooser(QWidget* parent, QString startDir, QString source)
-    : QDialog(parent)
-    , ui(new Ui_SymbolChooser)
-    , m_symbolDir(startDir)
-    , m_source(source)
+SymbolChooser::SymbolChooser(QWidget *parent,
+                             QString startDir,
+                             QString source) :
+    QDialog(parent),
+    ui(new Ui_SymbolChooser),
+    m_symbolDir(startDir),
+    m_source(source)
 {
     ui->setupUi(this);
-    connect(ui->fcSymbolDir, &FileChooser::fileNameChanged, this, &SymbolChooser::onDirectoryChanged);
-    connect(
-        ui->lwSymbols,
-        &QListWidget::itemClicked,  // double click?
-        this,
-        &SymbolChooser::onItemClicked
-    );
+    connect(ui->fcSymbolDir, &FileChooser::fileNameChanged,
+            this, &SymbolChooser::onDirectoryChanged);
+    connect(ui->lwSymbols, &QListWidget::itemClicked,    //double click?
+            this, &SymbolChooser::onItemClicked);
 
     setUiPrimary();
 }
 
 SymbolChooser::~SymbolChooser()
-{}
+{
+}
 
 void SymbolChooser::setUiPrimary()
 {
@@ -63,8 +63,7 @@ void SymbolChooser::setUiPrimary()
     if (!m_symbolDir.isEmpty()) {
         ui->fcSymbolDir->setFileName(m_symbolDir);
         loadSymbolNames(m_symbolDir);
-    }
-    else {
+    } else {
         std::string resourceDir = App::Application::getResourceDir();
         std::string defPath = "Mod/TechDraw/Symbols/Welding/AWS/";
         resourceDir = resourceDir + defPath;
@@ -86,11 +85,12 @@ void SymbolChooser::onOKClicked()
 {
     QDialog::accept();
     QListWidgetItem* sourceItem = ui->lwSymbols->currentItem();
-    if (!sourceItem) {
+    if (!sourceItem)
         return;
-    }
     QString targetText = sourceItem->text();
-    m_symbolPath = m_symbolDir + targetText + QStringLiteral(".svg");
+    m_symbolPath = m_symbolDir +
+                   targetText +
+                   QStringLiteral(".svg");
 
     Q_EMIT symbolSelected(m_symbolPath, m_source);
 }
@@ -107,7 +107,9 @@ void SymbolChooser::onItemClicked(QListWidgetItem* item)
     // Are item and currentItem() the same? Should use item?
     QListWidgetItem* sourceItem = ui->lwSymbols->currentItem();
     QString targetText = sourceItem->text();
-    m_symbolPath = m_symbolDir + targetText + QStringLiteral(".svg");
+    m_symbolPath = m_symbolDir +
+                   targetText +
+                   QStringLiteral(".svg");
     Q_EMIT symbolSelected(m_symbolPath, m_source);
 
     // Base::Console().message("SC::onOKClicked - symbol: {}\n", qPrintable(m_symbolPath));
@@ -116,7 +118,7 @@ void SymbolChooser::onItemClicked(QListWidgetItem* item)
 
 void SymbolChooser::onDirectoryChanged(const QString& newDir)
 {
-    ui->lwSymbols->clear();  // Remove all previous symbols
+    ui->lwSymbols->clear(); // Remove all previous symbols
     // Base::Console().message("SC::onDirectoryChanged({})\n", qPrintable(newDir));
     m_symbolDir = newDir + QStringLiteral("/");
     loadSymbolNames(m_symbolDir);
@@ -129,7 +131,7 @@ void SymbolChooser::loadSymbolNames(QString pathToSymbols)
     symbolDir.setFilter(QDir::Files);
     QStringList fileNames = symbolDir.entryList();
 
-    for (auto& fn : fileNames) {
+    for (auto& fn: fileNames) {
         QString text = (new QFileInfo(fn))->baseName();
         QIcon icon(pathToSymbols + fn);
 

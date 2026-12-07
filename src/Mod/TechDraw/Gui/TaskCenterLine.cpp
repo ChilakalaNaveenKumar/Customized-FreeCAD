@@ -52,34 +52,32 @@ using DU = DrawUtil;
 using Mode = CenterLine::Mode;
 using Type = CenterLine::Type;
 
-// ctor for edit
-TaskCenterLine::TaskCenterLine(
-    TechDraw::DrawViewPart* partFeat,
-    TechDraw::DrawPage* page,
-    std::string edgeName,
-    bool editMode
-)
-    : ui(new Ui_TaskCenterLine)
-    , m_partFeat(partFeat)
-    , m_basePage(page)
-    , m_createMode(false)
-    , m_btnOK(nullptr)
-    , m_btnCancel(nullptr)
-    , m_edgeName(edgeName)
-    , m_type(Type::FACE)
-    , m_mode(Mode::VERTICAL)
-    , m_editMode(editMode)
+//ctor for edit
+TaskCenterLine::TaskCenterLine(TechDraw::DrawViewPart* partFeat,
+                               TechDraw::DrawPage* page,
+                               std::string edgeName,
+                               bool editMode) :
+    ui(new Ui_TaskCenterLine),
+    m_partFeat(partFeat),
+    m_basePage(page),
+    m_createMode(false),
+    m_btnOK(nullptr),
+    m_btnCancel(nullptr),
+    m_edgeName(edgeName),
+    m_type(Type::FACE),
+    m_mode(Mode::VERTICAL),
+    m_editMode(editMode)
 {
     ui->setupUi(this);
 
     m_geomIndex = DrawUtil::getIndexFromName(m_edgeName);
-    const TechDraw::BaseGeomPtrVector& geoms = partFeat->getEdgeGeometry();
+    const TechDraw::BaseGeomPtrVector &geoms = partFeat->getEdgeGeometry();
     BaseGeomPtr bg = geoms.at(m_geomIndex);
     std::string tag = bg->getCosmeticTag();
     m_cl = partFeat->getCenterLine(tag);
-    // existence of m_cl is checked in CommandAnnotate
+    //existence of m_cl is checked in CommandAnnotate
     m_type = m_cl->m_type;
-    m_mode = m_cl->m_mode;
+   m_mode = m_cl->m_mode;
 
     setUiEdit();
     // connect the dialog objects
@@ -88,41 +86,36 @@ TaskCenterLine::TaskCenterLine(
     orig_cl = *m_cl;
 }
 
-// ctor for creation
-TaskCenterLine::TaskCenterLine(
-    TechDraw::DrawViewPart* partFeat,
-    TechDraw::DrawPage* page,
-    std::vector<std::string> subNames,
-    bool editMode
-)
-    : ui(new Ui_TaskCenterLine)
-    , m_partFeat(partFeat)
-    , m_basePage(page)
-    , m_createMode(true)
-    , m_btnOK(nullptr)
-    , m_btnCancel(nullptr)
-    , m_subNames(subNames)
-    , m_geomIndex(0)
-    , m_cl(nullptr)
-    , m_type(Type::FACE)
-    , m_mode(Mode::VERTICAL)
-    , m_editMode(editMode)
+//ctor for creation
+TaskCenterLine::TaskCenterLine(TechDraw::DrawViewPart* partFeat,
+                               TechDraw::DrawPage* page,
+                               std::vector<std::string> subNames,
+                               bool editMode) :
+    ui(new Ui_TaskCenterLine),
+    m_partFeat(partFeat),
+    m_basePage(page),
+    m_createMode(true),
+    m_btnOK(nullptr),
+    m_btnCancel(nullptr),
+    m_subNames(subNames),
+    m_geomIndex(0),
+    m_cl(nullptr),
+    m_type(Type::FACE),
+    m_mode(Mode::VERTICAL),
+    m_editMode(editMode)
 {
-    // existence of page and feature are checked by isActive method of calling command
+    //existence of page and feature are checked by isActive method of calling command
 
     ui->setupUi(this);
     std::string check = subNames.front();
     std::string geomType = TechDraw::DrawUtil::getGeomTypeFromName(check);
     if (geomType == "Face") {
         m_type = Type::FACE;
-    }
-    else if (geomType == "Edge") {
+    } else if (geomType == "Edge") {
         m_type = Type::EDGE;
-    }
-    else if (geomType == "Vertex") {
+    } else if (geomType == "Vertex") {
         m_type = Type::VERTEX;
-    }
-    else {
+    } else {
         Base::Console().error("TaskCenterLine - unknown geometry type: {}.  Cannot proceed.\n", geomType);
         return;
     }
@@ -136,12 +129,14 @@ TaskCenterLine::TaskCenterLine(
 }
 
 TaskCenterLine::~TaskCenterLine()
-{}
+{
+}
 
 void TaskCenterLine::updateTask()
-{}
+{
+}
 
-void TaskCenterLine::changeEvent(QEvent* event)
+void TaskCenterLine::changeEvent(QEvent *event)
 {
     if (event->type() == QEvent::LanguageChange) {
         ui->retranslateUi(this);
@@ -151,51 +146,19 @@ void TaskCenterLine::changeEvent(QEvent* event)
 void TaskCenterLine::setUiConnect()
 {
     // first enabling/disabling
-    if (m_type == Type::FACE) {  // if face, then aligned is not possible
+    if (m_type == Type::FACE) // if face, then aligned is not possible
         ui->rbAligned->setEnabled(false);
-    }
-    else {
+    else
         ui->rbAligned->setEnabled(true);
-    }
 
     // now connection
     connect(ui->cpLineColor, &ColorButton::changed, this, &TaskCenterLine::onColorChanged);
-    connect(
-        ui->dsbWeight,
-        qOverload<double>(&QuantitySpinBox::valueChanged),
-        this,
-        &TaskCenterLine::onWeightChanged
-    );
-    connect(
-        ui->cboxStyle,
-        qOverload<int>(&QComboBox::currentIndexChanged),
-        this,
-        &TaskCenterLine::onStyleChanged
-    );
-    connect(
-        ui->qsbVertShift,
-        qOverload<double>(&QuantitySpinBox::valueChanged),
-        this,
-        &TaskCenterLine::onShiftVertChanged
-    );
-    connect(
-        ui->qsbHorizShift,
-        qOverload<double>(&QuantitySpinBox::valueChanged),
-        this,
-        &TaskCenterLine::onShiftHorizChanged
-    );
-    connect(
-        ui->qsbExtend,
-        qOverload<double>(&QuantitySpinBox::valueChanged),
-        this,
-        &TaskCenterLine::onExtendChanged
-    );
-    connect(
-        ui->qsbRotate,
-        qOverload<double>(&QuantitySpinBox::valueChanged),
-        this,
-        &TaskCenterLine::onRotationChanged
-    );
+    connect(ui->dsbWeight, qOverload<double>(&QuantitySpinBox::valueChanged), this, &TaskCenterLine::onWeightChanged);
+    connect(ui->cboxStyle, qOverload<int>(&QComboBox::currentIndexChanged), this, &TaskCenterLine::onStyleChanged);
+    connect(ui->qsbVertShift, qOverload<double>(&QuantitySpinBox::valueChanged), this, &TaskCenterLine::onShiftVertChanged);
+    connect(ui->qsbHorizShift, qOverload<double>(&QuantitySpinBox::valueChanged), this, &TaskCenterLine::onShiftHorizChanged);
+    connect(ui->qsbExtend, qOverload<double>(&QuantitySpinBox::valueChanged), this, &TaskCenterLine::onExtendChanged);
+    connect(ui->qsbRotate, qOverload<double>(&QuantitySpinBox::valueChanged), this, &TaskCenterLine::onRotationChanged);
     connect(ui->bgOrientation, &QButtonGroup::idClicked, this, &TaskCenterLine::onOrientationChanged);
 }
 
@@ -206,7 +169,7 @@ void TaskCenterLine::setUiPrimary()
     if (m_partFeat) {
         std::string baseName = m_partFeat->getNameInDocument();
         ui->leBaseView->setText(QString::fromStdString(baseName));
-        for (auto& s : m_subNames) {
+        for (auto& s: m_subNames) {
             QString listItem = QString::fromStdString(s);
             ui->lstSubList->addItem(listItem);
         }
@@ -215,7 +178,7 @@ void TaskCenterLine::setUiPrimary()
     ui->dsbWeight->setValue(getCenterWidth());
 
     DrawGuiUtil::loadLineStyleChoices(ui->cboxStyle);
-    if (ui->cboxStyle->count() >= Preferences::CenterLineStyle()) {
+    if (ui->cboxStyle->count() >= Preferences::CenterLineStyle() ) {
         ui->cboxStyle->setCurrentIndex(Preferences::CenterLineStyle() - 1);
     }
 
@@ -233,12 +196,12 @@ void TaskCenterLine::setUiPrimary()
     ui->qsbRotate->setDecimals(precision);
 
     if (m_type == Type::EDGE) {
-        Mode orientation = checkPathologicalEdges(m_mode);
-        setUiOrientation(orientation);
+       Mode orientation = checkPathologicalEdges(m_mode);
+       setUiOrientation(orientation);
     }
     if (m_type == Type::VERTEX) {
-        Mode orientation = checkPathologicalVertices(m_mode);
-        setUiOrientation(orientation);
+       Mode orientation = checkPathologicalVertices(m_mode);
+       setUiOrientation(orientation);
     }
 }
 
@@ -255,22 +218,19 @@ void TaskCenterLine::setUiEdit()
     ui->dsbWeight->setValue(m_cl->m_format.getWidth());
 
     DrawGuiUtil::loadLineStyleChoices(ui->cboxStyle);
-    if (ui->cboxStyle->count() >= m_cl->m_format.getStyle()) {
+    if (ui->cboxStyle->count() >= m_cl->m_format.getStyle() ) {
         ui->cboxStyle->setCurrentIndex(m_cl->m_format.getStyle() - 1);
     }
 
     ui->rbVertical->setChecked(false);
     ui->rbHorizontal->setChecked(false);
     ui->rbAligned->setChecked(false);
-    if (m_cl->m_mode == Mode::VERTICAL) {
+    if (m_cl->m_mode == Mode::VERTICAL)
         ui->rbVertical->setChecked(true);
-    }
-    else if (m_cl->m_mode == Mode::HORIZONTAL) {
+    else if (m_cl->m_mode == Mode::HORIZONTAL)
         ui->rbHorizontal->setChecked(true);
-    }
-    else if (m_cl->m_mode == Mode::ALIGNED) {
+    else if (m_cl->m_mode == Mode::ALIGNED)
         ui->rbAligned->setChecked(true);
-    }
 
     Base::Quantity qVal;
     qVal.setUnit(Base::Unit::Length);
@@ -294,23 +254,18 @@ void TaskCenterLine::onOrientationChanged()
     if (!m_cl) {
         return;
     }
-    if (ui->rbVertical->isChecked()) {
+    if (ui->rbVertical->isChecked())
         m_cl->m_mode = Mode::VERTICAL;
-    }
-    else if (ui->rbHorizontal->isChecked()) {
+    else if (ui->rbHorizontal->isChecked())
         m_cl->m_mode = Mode::HORIZONTAL;
-    }
-    else if (ui->rbAligned->isChecked()) {
+    else if (ui->rbAligned->isChecked())
         m_cl->m_mode = Mode::ALIGNED;
-    }
     // for centerlines between 2 lines we cannot just recompute
     // because the new orientation might lead to an invalid centerline
-    if (m_type == Type::EDGE) {
+    if (m_type == Type::EDGE)
         updateOrientation();
-    }
-    else {
+    else
         m_partFeat->recomputeFeature();
-    }
 }
 
 void TaskCenterLine::onShiftHorizChanged()
@@ -445,16 +400,13 @@ Mode TaskCenterLine::checkPathologicalVertices(Mode inMode)
 //******************************************************************************
 void TaskCenterLine::createCenterLine()
 {
-    int tid = Gui::Command::openActiveDocumentCommand(
-        QT_TRANSLATE_NOOP("Command", "Create Centerline")
-    );
+    int tid = Gui::Command::openActiveDocumentCommand(QT_TRANSLATE_NOOP("Command", "Create Centerline"));
 
     // check for illogical parameters
     if (m_type == Type::EDGE) {
         // between lines
         m_mode = checkPathologicalEdges(m_mode);
-    }
-    else if (m_type == Type::VERTEX) {
+    } else if (m_type == Type::VERTEX) {
         // between points
         m_mode = checkPathologicalVertices(m_mode);
     }
@@ -499,23 +451,19 @@ void TaskCenterLine::updateOrientation()
     // When the orientation was changed, it can be that the centerline becomes invalid
     // this can lead to a crash, see e.g.
     // https://forum.freecad.org/viewtopic.php?f=35&t=44255&start=20#p503220
-    // The centerline creation can fail if m_type is edge and both selected edges are vertical or
-    // horizontal.
+    // The centerline creation can fail if m_type is edge and both selected edges are vertical or horizontal.
     Mode orientation = m_cl->m_mode;
     if (m_type == Type::EDGE) {
         // between lines
         if (!m_edgeName.empty() && !m_cl->m_edges.empty()) {
-            // we have an existing centerline, not a freshly created one, and it is a centerline
-            // between edges
+             // we have an existing centerline, not a freshly created one, and it is a centerline between edges
             m_subNames = m_cl->m_edges;
             orientation = checkPathologicalEdges(orientation);
         }
-    }
-    else if (m_type == Type::VERTEX) {
+    } else if (m_type == Type::VERTEX) {
         // between points
         if (!m_edgeName.empty() && !m_cl->m_verts.empty()) {
-            // we have an existing centerline, not a freshly created one, and it is a centerline
-            // between points
+             // we have an existing centerline, not a freshly created one, and it is a centerline between points
             m_subNames = m_cl->m_verts;
             orientation = checkPathologicalVertices(orientation);
         }
@@ -534,8 +482,7 @@ void TaskCenterLine::setUiOrientation(Mode orientation)
     if (orientation == Mode::VERTICAL) {
         ui->rbVertical->setChecked(true);
         ui->rbHorizontal->setChecked(false);
-    }
-    else if (orientation == Mode::HORIZONTAL) {
+    } else if (orientation == Mode::HORIZONTAL) {
         ui->rbVertical->setChecked(false);
         ui->rbHorizontal->setChecked(true);
     }
@@ -544,7 +491,8 @@ void TaskCenterLine::setUiOrientation(Mode orientation)
     ui->rbHorizontal->blockSignals(false);
 }
 
-void TaskCenterLine::saveButtons(QPushButton* btnOK, QPushButton* btnCancel)
+void TaskCenterLine::saveButtons(QPushButton* btnOK,
+                             QPushButton* btnCancel)
 {
     m_btnOK = btnOK;
     m_btnCancel = btnCancel;
@@ -581,9 +529,8 @@ double TaskCenterLine::getExtendBy()
 bool TaskCenterLine::accept()
 {
     Gui::Document* doc = Gui::Application::Instance->getDocument(m_basePage->getDocument());
-    if (!doc) {
+    if (!doc)
         return false;
-    }
 
     Gui::Command::updateActive();
     doc->commitCommand();
@@ -595,11 +542,10 @@ bool TaskCenterLine::accept()
 bool TaskCenterLine::reject()
 {
     Gui::Document* doc = Gui::Application::Instance->getDocument(m_basePage->getDocument());
-    if (!doc) {
+    if (!doc)
         return false;
-    }
 
-    if (getCreateMode() && m_partFeat) {
+    if (getCreateMode() && m_partFeat)  {
         // undo the centerline creation
         doc->undo(1);
     }
@@ -617,9 +563,8 @@ bool TaskCenterLine::reject()
         m_cl->m_type = (&orig_cl)->m_type;
     }
 
-    if (m_partFeat) {
+    if (m_partFeat)
         m_partFeat->recomputeFeature();
-    }
     Gui::Command::doCommand(Gui::Command::Gui, "App.activeDocument().recompute()");
     doc->resetEdit();
 
@@ -628,51 +573,41 @@ bool TaskCenterLine::reject()
 
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-TaskDlgCenterLine::TaskDlgCenterLine(
-    TechDraw::DrawViewPart* partFeat,
-    TechDraw::DrawPage* page,
-    std::vector<std::string> subNames,
-    bool editMode
-)
+TaskDlgCenterLine::TaskDlgCenterLine(TechDraw::DrawViewPart* partFeat,
+                                     TechDraw::DrawPage* page,
+                                     std::vector<std::string> subNames,
+                                     bool editMode)
     : TaskDialog()
 {
-    widget = new TaskCenterLine(partFeat, page, subNames, editMode);
-    taskbox = new Gui::TaskView::TaskBox(
-        Gui::BitmapFactory().pixmap("actions/TechDraw_FaceCenterLine"),
-        widget->windowTitle(),
-        true,
-        nullptr
-    );
+    widget  = new TaskCenterLine(partFeat, page, subNames, editMode);
+    taskbox = new Gui::TaskView::TaskBox(Gui::BitmapFactory().pixmap("actions/TechDraw_FaceCenterLine"),
+                                             widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
     setAutoCloseOnTransactionChange(true);
 }
 
-TaskDlgCenterLine::TaskDlgCenterLine(
-    TechDraw::DrawViewPart* partFeat,
-    TechDraw::DrawPage* page,
-    std::string edgeName,
-    bool editMode
-)
+TaskDlgCenterLine::TaskDlgCenterLine(TechDraw::DrawViewPart* partFeat,
+                                     TechDraw::DrawPage* page,
+                                     std::string edgeName,
+                                     bool editMode)
     : TaskDialog()
 {
-    widget = new TaskCenterLine(partFeat, page, edgeName, editMode);
-    taskbox = new Gui::TaskView::TaskBox(
-        Gui::BitmapFactory().pixmap("actions/TechDraw_FaceCenterLine"),
-        widget->windowTitle(),
-        true,
-        nullptr
-    );
+    widget  = new TaskCenterLine(partFeat, page, edgeName, editMode);
+    taskbox = new Gui::TaskView::TaskBox(Gui::BitmapFactory().pixmap("actions/TechDraw_FaceCenterLine"),
+                                             widget->windowTitle(), true, nullptr);
     taskbox->groupLayout()->addWidget(widget);
     Content.push_back(taskbox);
     setAutoCloseOnTransactionChange(true);
 }
 
 TaskDlgCenterLine::~TaskDlgCenterLine()
-{}
+{
+}
 
 void TaskDlgCenterLine::update()
-{}
+{
+}
 
 void TaskDlgCenterLine::modifyStandardButtons(QDialogButtonBox* box)
 {
@@ -683,10 +618,12 @@ void TaskDlgCenterLine::modifyStandardButtons(QDialogButtonBox* box)
 
 //==== calls from the TaskView ===============================================================
 void TaskDlgCenterLine::open()
-{}
+{
+}
 
 void TaskDlgCenterLine::clicked(int)
-{}
+{
+}
 
 bool TaskDlgCenterLine::accept()
 {
