@@ -23,9 +23,9 @@
  ***************************************************************************/
 
 
-# include <cstdlib>
-# include <cstring>
-# include <sstream>
+#include <cstdlib>
+#include <cstring>
+#include <sstream>
 
 
 #include <App/Document.h>
@@ -46,34 +46,44 @@ PROPERTY_SOURCE(TechDraw::DrawViewDimExtent, TechDraw::DrawViewDimension)
 
 DrawViewDimExtent::DrawViewDimExtent(void)
 {
-    App::PropertyLinkSubList       Source;                       //DrawViewPart & SubElements(Edges)
-    App::PropertyLinkSubList       Source3d;                     //Part::Feature(s) & SubElements
-
-    ADD_PROPERTY_TYPE(Source, (nullptr, nullptr), "", (App::PropertyType)(App::Prop_Output), "View containing the  dimension");
+    ADD_PROPERTY_TYPE(
+        Source,
+        (nullptr, nullptr),
+        "",
+        (App::PropertyType)(App::Prop_Output),
+        "View containing the  dimension"
+    );
     Source.setScope(App::LinkScope::Global);
 
-    //Source3d is a candidate for deprecation as References3D contains the same information
-    ADD_PROPERTY_TYPE(Source3d, (nullptr, nullptr), "", (App::PropertyType)(App::Prop_Output), "3D geometry to be dimensioned");
+    // Source3d is a candidate for deprecation as References3D contains the same information
+    ADD_PROPERTY_TYPE(
+        Source3d,
+        (nullptr, nullptr),
+        "",
+        (App::PropertyType)(App::Prop_Output),
+        "3D geometry to be dimensioned"
+    );
     Source3d.setScope(App::LinkScope::Global);
-    ADD_PROPERTY_TYPE(DirExtent ,(0), "", App::Prop_Output, "Horizontal / Vertical");
+    ADD_PROPERTY_TYPE(DirExtent, (0), "", App::Prop_Output, "Horizontal / Vertical");
 
-    //CosmeticTags is a candidate for deprecation
-    ADD_PROPERTY_TYPE(CosmeticTags ,(""), "", App::Prop_Output, "Id of cosmetic endpoints");
-
+    // CosmeticTags is a candidate for deprecation
+    ADD_PROPERTY_TYPE(CosmeticTags, (""), "", App::Prop_Output, "Id of cosmetic endpoints");
 }
 
-App::DocumentObjectExecReturn *DrawViewDimExtent::execute(void)
+App::DocumentObjectExecReturn* DrawViewDimExtent::execute(void)
 {
-//    Base::Console().message("DVDE::execute() - {}\n", getNameInDocument());
+    //    Base::Console().message("DVDE::execute() - {}\n", getNameInDocument());
     if (!keepUpdated()) {
         return App::DocumentObject::StdReturn;
     }
     App::DocumentObject* docObj = Source.getValue();
-    if (!docObj)
+    if (!docObj) {
         return App::DocumentObject::StdReturn;
+    }
     DrawViewPart* dvp = freecad_cast<DrawViewPart*>(docObj);
-    if (!dvp)
+    if (!dvp) {
         return App::DocumentObject::StdReturn;
+    }
 
     ReferenceVector references = getEffectiveReferences();
 
@@ -81,9 +91,7 @@ App::DocumentObjectExecReturn *DrawViewDimExtent::execute(void)
     resetAngular();
     resetArc();
 
-    if ( Type.isValue("Distance")  ||
-        Type.isValue("DistanceX") ||
-        Type.isValue("DistanceY") )  {
+    if (Type.isValue("Distance") || Type.isValue("DistanceX") || Type.isValue("DistanceY")) {
         setLinearPoints(getPointsExtent(references));
     }
 
@@ -94,32 +102,32 @@ App::DocumentObjectExecReturn *DrawViewDimExtent::execute(void)
 //! validate 2D references - only checks if the target exists
 bool DrawViewDimExtent::checkReferences2D() const
 {
-//    Base::Console().message("DVDE::checkReferences2d() - {}\n", getNameInDocument());
-    const std::vector<App::DocumentObject*> &objects = References2D.getValues();
+    //    Base::Console().message("DVDE::checkReferences2d() - {}\n", getNameInDocument());
+    const std::vector<App::DocumentObject*>& objects = References2D.getValues();
     if (objects.empty()) {
         return false;
     }
 
-    const std::vector<std::string> &subElements = References2D.getSubValues();
-    //extent dims are the only dims allowed to have no subElements
+    const std::vector<std::string>& subElements = References2D.getSubValues();
+    // extent dims are the only dims allowed to have no subElements
     if (subElements.empty() || subElements.front().empty()) {
         return true;
     }
 
-    //if we have an object and a non-empty subelement list, then extent dims are the same as other dims
+    // if we have an object and a non-empty subelement list, then extent dims are the same as other dims
     return DrawViewDimension::checkReferences2D();
 }
 pointPair DrawViewDimExtent::getPointsExtent(ReferenceVector references)
 {
-//    Base::Console().message("DVD::getPointsExtent() - {}\n", getNameInDocument());
+    //    Base::Console().message("DVD::getPointsExtent() - {}\n", getNameInDocument());
     App::DocumentObject* refObject = references.front().getObject();
     int direction = DirExtent.getValue();
     if (refObject->isDerivedFrom<TechDraw::DrawViewPart>()) {
         auto dvp = static_cast<TechDraw::DrawViewPart*>(refObject);
 
-        std::vector<std::string> edgeNames;     //empty list means we are using all the edges
+        std::vector<std::string> edgeNames;  // empty list means we are using all the edges
         if (!references.at(0).getSubName().empty()) {
-            //this is the usual case of selected edges in a dvp
+            // this is the usual case of selected edges in a dvp
             for (auto& ref : references) {
                 if (ref.getSubName().empty()) {
                     continue;
@@ -130,22 +138,18 @@ pointPair DrawViewDimExtent::getPointsExtent(ReferenceVector references)
                 }
             }
         }
-        std::pair<Base::Vector3d, Base::Vector3d> endPoints =
-            DrawDimHelper::minMax(dvp,
-                                  edgeNames,
-                                  direction);
+        std::pair<Base::Vector3d, Base::Vector3d> endPoints
+            = DrawDimHelper::minMax(dvp, edgeNames, direction);
         return pointPair(endPoints.first, endPoints.second);
     }
 
-    //this is a 3d reference
-    std::pair<Base::Vector3d, Base::Vector3d> endPoints =
-            DrawDimHelper::minMax3d(getViewPart(),
-                                    references,
-                                    direction);
+    // this is a 3d reference
+    std::pair<Base::Vector3d, Base::Vector3d> endPoints
+        = DrawDimHelper::minMax3d(getViewPart(), references, direction);
     return pointPair(endPoints.first, endPoints.second);
 }
 
-PyObject *DrawViewDimExtent::getPyObject(void)
+PyObject* DrawViewDimExtent::getPyObject(void)
 {
     if (PythonObject.is(Py::_None())) {
         // ref counter is set to 1
