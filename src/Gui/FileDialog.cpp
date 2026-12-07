@@ -1540,6 +1540,10 @@ SelectModule::Dict SelectModule::exportHandler(const QStringList& fileNames, con
                     dict[file] = mod;
                 }
             }
+            else {
+                // Cancelled: do not export with the default module (as importHandler does)
+                return {};
+            }
         }
     }
 
