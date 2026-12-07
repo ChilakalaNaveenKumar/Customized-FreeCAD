@@ -2592,6 +2592,61 @@ def t_p1405():
     log("PIT-P1405", res, "PASS" if ok else "FAIL")
 
 
+def t_33445():
+    # the completion pop-up shows a few long upper-case names fully, without a scroll bar (GH-33445)
+    from PySide6 import QtTest
+
+    doc = App.newDocument("T33445")
+    vs = doc.addObject("App::VarSet", "VarSet")
+    for n in ("WWWWMMMMWWWWMMMM_ONE", "WWWWMMMMWWWWMMMM_TWO", "WWWWMMMMWWWWMMMM_SIX"):
+        vs.addProperty("App::PropertyLength", n)
+    vs.addProperty("App::PropertyLength", "Target")
+    doc.recompute()
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    pump(300)
+    spin = Gui.UiLoader().createWidget("Gui::QuantitySpinBox")
+    spin.setProperty("unit", "mm")
+    spin.setProperty("binding", doc.Name + "#VarSet.Target")
+    spin.show()
+    spin.setFocus()
+    QtTest.QTest.keyClicks(spin, "=")
+    pump(300)
+    res = {}
+    dlg = next(
+        (
+            w
+            for w in QtWidgets.QApplication.allWidgets()
+            if w.objectName() == "DlgExpressionInput" and w.isVisible()
+        ),
+        None,
+    )
+    if dlg is not None:
+        expr = dlg.findChild(QtWidgets.QPlainTextEdit, "expression")
+        expr.setFocus()
+        QtTest.QTest.keyClicks(expr, "VarSet.WWWW")
+        pump(500)
+        comp = expr.findChildren(QtWidgets.QCompleter)[0]
+        pop = comp.popup()
+        res["visible"] = pop.isVisible()
+        res["rows"] = comp.completionModel().rowCount()
+        res["scroll bar"] = pop.verticalScrollBar().isVisible()
+        res["width/needed"] = (pop.viewport().width(), pop.sizeHintForColumn(0))
+        dlg.reject()
+    spin.close()
+    spin.deleteLater()
+    pump(200)
+    mw.showMinimized()
+    App.closeDocument(doc.Name)
+    ok = (
+        res.get("visible")
+        and res.get("rows") == 3
+        and not res.get("scroll bar")
+        and res["width/needed"][0] >= res["width/needed"][1]
+    )
+    log("GH-33445", res, "PASS" if ok else "FAIL")
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 for t in [
