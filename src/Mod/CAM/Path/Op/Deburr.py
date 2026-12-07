@@ -254,6 +254,8 @@ class ObjectDeburr(PathEngraveBase.ObjectOp):
             max_h = -99999
             radius_top = 0
             radius_bottom = 0
+            # a taper below the job tolerance is a vertical wall, not an inner angled face
+            taper_tol = self.job.GeometryTolerance.Value if getattr(self, "job", None) else 0.01
 
             for f in subs:
                 Path.Log.debug(f"  Sub: {f}")
@@ -305,7 +307,7 @@ class ObjectDeburr(PathEngraveBase.ObjectOp):
                                     edges.append(new_edge)
 
                                     # Modify offset for inner angled faces
-                                    if radius_bottom < radius_top:
+                                    if radius_top - radius_bottom > taper_tol:
                                         offset -= 2 * extraOffset
 
                                     break
@@ -356,7 +358,7 @@ class ObjectDeburr(PathEngraveBase.ObjectOp):
                                         edges.append(new_edge)
 
                                         # Modify offset for inner angled faces
-                                        if radius_bottom < radius_top:
+                                        if radius_top - radius_bottom > taper_tol:
                                             offset -= 2 * extraOffset
 
                                         break
@@ -410,7 +412,7 @@ class ObjectDeburr(PathEngraveBase.ObjectOp):
         # Set value of side
         obj.Side = side[0]
         # Check side extra for angled faces
-        if radius_top > radius_bottom:
+        if radius_top - radius_bottom > taper_tol:
             obj.Side = "Inside"
 
         zValues = []
