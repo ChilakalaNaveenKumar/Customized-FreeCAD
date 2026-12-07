@@ -2020,6 +2020,8 @@ std::set<ObjectIdentifier> DocumentObject::getPropertyUses(const App::Property *
     auto* objProp = freecad_cast<DocumentObject*>(prop->getContainer());
     std::vector<App::DocumentObject*> inList = objProp->getInList();
 
+    // expressions of the owner itself (e.g. var2 = var1 in one VarSet) are uses too (GH-34223)
+    getPropertyUsesObj(uses, objProp, prop);
     for (auto* obj : inList) {
         getPropertyUsesObj(uses, obj, prop);
     }

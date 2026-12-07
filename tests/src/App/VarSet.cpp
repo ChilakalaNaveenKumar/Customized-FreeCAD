@@ -28,6 +28,8 @@
 #include <App/Application.h>
 #include "App/Document.h"
 #include <App/VarSet.h>
+#include <App/Expression.h>
+#include <App/ObjectIdentifier.h>
 #include <src/App/InitApplication.h>
 
 using ::testing::NotNull;
@@ -98,3 +100,18 @@ TEST_F(VarSet, addProperty)
 }
 
 // NOLINTEND(readability-magic-numbers)
+
+// GH-34223: a use inside the same VarSet is reported by getPropertyUses
+TEST_F(VarSet, propertyUsesIncludeOwnExpressions)
+{
+    auto* varSet = doc()->addObject("App::VarSet", "VarSet");
+    auto* var1 = varSet->addDynamicProperty("App::PropertyLength", "var1");
+    varSet->addDynamicProperty("App::PropertyLength", "var2");
+    varSet->setExpression(
+        App::ObjectIdentifier::parse(varSet, "var2"),
+        std::shared_ptr<App::Expression>(App::Expression::parse(varSet, "var1"))
+    );
+    auto uses = App::DocumentObject::getPropertyUses(var1);
+    ASSERT_EQ(uses.size(), 1U);
+    EXPECT_EQ(uses.begin()->getPropertyName(), "var2");
+}
