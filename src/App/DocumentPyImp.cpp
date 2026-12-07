@@ -394,9 +394,9 @@ PyObject* DocumentPy::addObject(PyObject* args, PyObject* kwd)
     }
     // Allows one to hide the handling with Proxy in client python code
     if (obj) {
+        // the python binding class to the document object
+        Py::Object pyftr = Py::asObject(pcFtr->getPyObject());
         try {
-            // the python binding class to the document object
-            Py::Object pyftr = Py::asObject(pcFtr->getPyObject());
             // 'pyobj' is the python class with the implementation for DocumentObject
             Py::Object pyobj(obj);
             if (pyobj.hasAttr("__object__")) {
@@ -419,7 +419,15 @@ PyObject* DocumentPy::addObject(PyObject* args, PyObject* kwd)
                     e.reportException();
                 }
             }
+        }
+        catch (Py::Exception&) {
+            // a failing object proxy is reported, not silently dropped (PIT-P0079)
+            Base::PyException e;
+            e.reportException();
+            return Py::new_reference_to(pyftr);
+        }
 
+        try {
             // if a document class is set we also need a view provider defined which must be
             // something different to None
             Py::Object pyvp;
@@ -436,11 +444,12 @@ PyObject* DocumentPy::addObject(PyObject* args, PyObject* kwd)
 
             Py::Object pyprx(pyftr.getAttr("ViewObject"));
             pyprx.setAttr("Proxy", pyvp);
-            return Py::new_reference_to(pyftr);
         }
         catch (Py::Exception& e) {
+            // no view provider without the GUI
             e.clear();
         }
+        return Py::new_reference_to(pyftr);
     }
     return pcFtr->getPyObject();
 }
