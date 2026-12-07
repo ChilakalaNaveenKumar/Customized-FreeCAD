@@ -325,6 +325,28 @@ private Q_SLOTS:
         QCOMPARE(spinBox->isNormalized(), normalized);
     }
 
+    // GH-11690: the angle text of the civil engineering schema is read back as the same angle
+    void test_CivilAngleTextRoundTrips()  // NOLINT
+    {
+        Base::UnitsApi::setSchema("ImperialCivil");
+
+        Gui::QuantitySpinBox spinBox;
+        spinBox.setKeyboardTracking(false);
+        spinBox.setUnit(Base::Unit::Angle);
+        spinBox.setValue(Base::Quantity(33.25, Base::Unit::Angle));
+        spinBox.show();
+        const QString formatted = spinBox.text();
+        qInfo() << "civil angle text" << formatted;
+        QCOMPARE(spinBox.rawValue(), 33.25);
+        auto* edit = spinBox.findChild<QLineEdit*>();
+        QVERIFY(edit != nullptr);
+        edit->setText(formatted);
+        QTest::keyClick(&spinBox, Qt::Key_Return);
+        Base::UnitsApi::setSchema(standardSchema.toStdString());
+        QVERIFY(spinBox.hasValidInput());
+        QVERIFY(qAbs(spinBox.rawValue() - 33.25) < 1e-6);
+    }
+
     void test_isNormalizedImperialInMetricSchema()  // NOLINT
     {
         // The standard schema displays this as 457.20 mm, a value the user has not seen yet,
