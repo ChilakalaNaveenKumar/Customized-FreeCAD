@@ -77,6 +77,7 @@ void SubSystem::initialize(VEC_pD& params, MAP_pD_pD& reductionmap)
     }
 
     plist.clear();
+    pstart.clear();
     MAP_pD_I rindex;
     if (!reductionmap.empty()) {
         int i = 0;
@@ -87,6 +88,7 @@ void SubSystem::initialize(VEC_pD& params, MAP_pD_pD& reductionmap)
                 MAP_pD_I::const_iterator itp = pindex.find(itr->second);
                 if (itp == pindex.end()) {  // the reduction target is not in plist yet, so add it now
                     plist.push_back(itr->second);
+                    pstart.push_back(*itt);
                     rindex[itr->first] = i;
                     pindex[itr->second] = i;
                     i++;
@@ -97,6 +99,7 @@ void SubSystem::initialize(VEC_pD& params, MAP_pD_pD& reductionmap)
             }
             else if (pindex.find(*itt) == pindex.end()) {  // not in plist yet, so add it now
                 plist.push_back(*itt);
+                pstart.push_back(*itt);
                 pindex[*itt] = i;
                 i++;
             }
@@ -104,6 +107,7 @@ void SubSystem::initialize(VEC_pD& params, MAP_pD_pD& reductionmap)
     }
     else {
         plist = tmpplist;
+        pstart = tmpplist;
     }
 
     psize = static_cast<int>(plist.size());
@@ -111,7 +115,7 @@ void SubSystem::initialize(VEC_pD& params, MAP_pD_pD& reductionmap)
     pmap.clear();
     for (int j = 0; j < psize; j++) {
         pmap[plist[j]] = &pvals[j];
-        pvals[j] = *plist[j];
+        pvals[j] = *pstart[j];
     }
     for (MAP_pD_I::const_iterator itr = rindex.begin(); itr != rindex.end(); ++itr) {
         pmap[itr->first] = &pvals[itr->second];
@@ -142,9 +146,10 @@ void SubSystem::initialize(VEC_pD& params, MAP_pD_pD& reductionmap)
 
 void SubSystem::redirectParams()
 {
-    // copying values to pvals
-    for (MAP_pD_pD::const_iterator p = pmap.begin(); p != pmap.end(); ++p) {
-        *(p->second) = *(p->first);
+    // copying values to pvals: a reduced group starts from its first (oldest) parameter, not
+    // from whichever member has the highest address
+    for (int j = 0; j < psize; j++) {
+        pvals[j] = *pstart[j];
     }
 
     // redirect constraints to point to pvals

@@ -1216,6 +1216,35 @@ class TestSketcherSolver(unittest.TestCase):
             msg=msg or "The given shapes are not spaced by the expected distance.",
         )
 
+    # GH-31355
+    def testCoincidentCircleCentreMovesToThePolygonVertex(self):
+        import random
+        from ProfileLib import RegularPolygon
+
+        FreeCAD.setActiveDocument(self.Doc.Name)
+        for run in range(8):
+            random.seed(1000 + run)
+            sketch = self.Doc.addObject("Sketcher::SketchObject", "Polygon%d" % run)
+            RegularPolygon.makeRegularPolygon(sketch, 10, vec(0, 0), vec(30, 0), True)
+            sides = [i for i, g in enumerate(sketch.Geometry) if isinstance(g, Part.LineSegment)]
+            before = [sketch.Geometry[i].StartPoint for i in sides]
+            for k in range(5):
+                side = random.choice(sides)
+                centre = vec(random.uniform(-60, 60), random.uniform(-60, 60))
+                circle = sketch.addGeometry(Part.Circle(centre, xy_normal, 3), False)
+                # the issue's macro has the circle first and the vertex first: use both orders
+                if k % 2:
+                    constraint = Sketcher.Constraint("Coincident", side, 1, circle, 3)
+                else:
+                    constraint = Sketcher.Constraint("Coincident", circle, 3, side, 1)
+                sketch.addConstraint(constraint)
+                self.assertEqual(sketch.solve(), 0)
+                moved = sketch.Geometry[circle].Center - before[sides.index(side)]
+                self.assertLess(moved.Length, 1e-6, "run %d: the vertex left its place" % run)
+            after = [sketch.Geometry[i].StartPoint for i in sides]
+            for old, new in zip(before, after):
+                self.assertLess((old - new).Length, 1e-6, "run %d: the polygon changed" % run)
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("SketchSolverTest")

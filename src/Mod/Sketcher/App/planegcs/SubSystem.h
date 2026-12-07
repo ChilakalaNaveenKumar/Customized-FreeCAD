@@ -42,6 +42,7 @@ private:
     std::vector<Constraint*> clist;
     VEC_pD plist;    // pointers to the original parameters
     MAP_pD_pD pmap;  // redirection map from the original parameters to pvals
+    VEC_pD pstart;   // per plist entry: the parameter whose value the entry starts from
     VEC_D pvals;     // current variables vector (psize)
                      //        JacobianMatrix jacobi;  // jacobi matrix of the residuals
     std::map<Constraint*, VEC_pD> c2p;                // constraint to parameter adjacency list
