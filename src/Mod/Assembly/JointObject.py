@@ -982,8 +982,15 @@ class Joint:
             )
             transform_plc = target_jcs * moving_part_global_jcs.inverse()
 
+        recomputing = joint.Document.Recomputing
         for part in parts_to_move:
-            part.Placement = transform_plc * part.Placement
+            new_plc = transform_plc * part.Placement
+            if part.Placement.isSame(new_plc, 1e-9):
+                continue
+            part.Placement = new_plc
+            if recomputing:
+                # Like the solver: a move made during a recompute leaves no part touched.
+                part.purgeTouched()
 
         return True
 

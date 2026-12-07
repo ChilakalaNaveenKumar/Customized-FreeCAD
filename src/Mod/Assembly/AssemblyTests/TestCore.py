@@ -342,6 +342,32 @@ class TestCore(AssemblyTestBase):
             self.assembly.solve()
             self.assertTrue(plate.Placement.isSame(before, 1e-6), corner)
 
+    def test_joint_offset_expression_leaves_no_link_touched(self):  # GH-27360
+        sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")
+        sheet.set("A1", "7")
+        boxes = [self.doc.addObject("Part::Box", name) for name in ("BoxA", "BoxB")]
+        links = []
+        for box in boxes:
+            link = self.assembly.newObject("App::Link", "Link")
+            link.LinkedObject = box
+            links.append(link)
+        links[1].Placement.Base = App.Vector(30, 5, 2)
+        self.doc.recompute()
+        ground = self.jointgroup.newObject("App::FeaturePython", "GroundedJoint")
+        JointObject.GroundedJoint(ground, links[0])
+        joint = self.jointgroup.newObject("App::FeaturePython", "Fixed")
+        JointObject.Joint(joint, 0)
+        joint.Proxy.setJointConnectors(
+            joint, [[links[1], ["Face6", "Vertex7"]], [links[0], ["Face6", "Vertex7"]]]
+        )
+        joint.setExpression("Offset2.Base.z", "Sheet.A1")
+        for value, z in (("7", -7), ("9", -9), ("9", -9)):
+            sheet.set("A1", value)
+            self.doc.recompute()
+            touched = [o.Name for o in self.doc.Objects if "Touched" in o.State]
+            self.assertEqual(touched, [], value)
+            self.assertAlmostEqual(links[1].Placement.Base.z, z, 6)
+
     def test_cylinder_stored_as_bspline_seats_on_its_real_axis(self):  # GH-34604
         import Part
 
