@@ -27,6 +27,8 @@
 
 #include <algorithm>
 #include <array>
+#include <exception>
+#include <optional>
 
 #include <Base/Console.h>
 #include <Base/Exception.h>
@@ -42,6 +44,7 @@
 #include "DocumentPy.h"
 #include "DocumentObserverPython.h"
 #include "DocumentObjectPy.h"
+#include "MainThreadSignal.h"
 #include "RecoverySnapshot.h"
 
 #include <Base/CrashReporter/Manager.h>
@@ -69,6 +72,38 @@ PyObject* setUnknownDocumentError(const char* name)
         PyErr_Format(PyExc_NameError, "Unknown document '%s'", name);
     }
     return nullptr;
+}
+
+// Documents create and close GUI windows, which must happen on the main thread: from a
+// Python worker thread run the call there, without holding the GIL meanwhile (GH-33849)
+template<typename Function>
+auto onMainThread(Function&& function) -> decltype(function())
+{
+    if (!MainThreadSignalConfig::hasHooks() || MainThreadSignalConfig::isMainThread()) {
+        return function();
+    }
+    std::optional<decltype(function())> result;
+    std::exception_ptr error;
+    Py_BEGIN_ALLOW_THREADS
+    MainThreadSignalConfig::invoke(
+        [&]() {
+            try {
+                result.emplace(function());
+            }
+            catch (...) {
+                error = std::current_exception();
+            }
+        },
+        /*blocking=*/true
+    );
+    Py_END_ALLOW_THREADS
+    if (error) {
+        std::rethrow_exception(error);
+    }
+    if (!result) {
+        throw Base::RuntimeError("the main thread did not run the document call");
+    }
+    return *result;
 }
 }  // namespace
 
@@ -169,9 +204,10 @@ PyObject* ApplicationPy::sOpenDocument(PyObject* /*self*/, PyObject* args, PyObj
         };
 
         // return new document
-        return (GetApplication()
-                    .openDocument(EncodedName.c_str(), initFlags)
-                    ->getPyObject());
+        return onMainThread([&]() {
+                   return GetApplication().openDocument(EncodedName.c_str(), initFlags);
+               })
+            ->getPyObject();
     }
     catch (const Base::Exception& e) {
         PyErr_SetString(PyExc_IOError, e.what());
@@ -212,9 +248,9 @@ PyObject* ApplicationPy::sNewDocument(PyObject* /*self*/, PyObject* args, PyObje
             .createView = !Base::asBoolean(hidden),
             .temporary = Base::asBoolean(temp)
         };
-        App::Document* doc = GetApplication().newDocument(docName,
-                                                          usrName,
-                                                          initFlags);
+        App::Document* doc = onMainThread([&]() {
+            return GetApplication().newDocument(docName, usrName, initFlags);
+        });
         PyMem_Free(docName);
         PyMem_Free(usrName);
         return doc->getPyObject();
@@ -242,46 +278,50 @@ PyObject* ApplicationPy::sSetActiveDocument(PyObject* /*self*/, PyObject* args)
 
 PyObject* ApplicationPy::sCloseDocument(PyObject* /*self*/, PyObject* args)
 {
-    char* pstr = nullptr;
-    if (PyArg_ParseTuple(args, "s", &pstr)) {
-        Document* doc = GetApplication().getDocument(pstr);
-        if (!doc) {
-            return setUnknownDocumentError(pstr);
-        }
-        if (!doc->isClosable()) {
-            PyErr_Format(PyExc_RuntimeError, "The document '%s' is not closable for the moment", pstr);
-            return nullptr;
+    PY_TRY
+    {
+        char* pstr = nullptr;
+        if (PyArg_ParseTuple(args, "s", &pstr)) {
+            Document* doc = GetApplication().getDocument(pstr);
+            if (!doc) {
+                return setUnknownDocumentError(pstr);
+            }
+            if (!doc->isClosable()) {
+                PyErr_Format(PyExc_RuntimeError, "The document '%s' is not closable for the moment", pstr);
+                return nullptr;
+            }
+
+            if (!onMainThread([&]() { return GetApplication().closeDocument(pstr); })) {
+                PyErr_Format(PyExc_RuntimeError, "Closing the document '%s' failed", pstr);
+                return nullptr;
+            }
+
+            Py_Return;
         }
 
-        if (!GetApplication().closeDocument(pstr)) {
-            PyErr_Format(PyExc_RuntimeError, "Closing the document '%s' failed", pstr);
-            return nullptr;
-        }
+        PyErr_Clear();
+        PyObject* docpy {};
+        if (PyArg_ParseTuple(args, "O!", &App::DocumentPy::Type, &docpy)) {
+            Document* doc = static_cast<App::DocumentPy*>(docpy)->getDocumentPtr();
+            if (!doc) {
+                PyErr_Format(PyExc_RuntimeError, "Invalid document");
+                return nullptr;
+            }
 
-        Py_Return;
+            if (!doc->isClosable()) {
+                PyErr_Format(PyExc_RuntimeError, "The document '%s' is not closable for the moment", doc->getName());
+                return nullptr;
+            }
+
+            if (!onMainThread([&]() { return GetApplication().closeDocument(doc); })) {
+                PyErr_Format(PyExc_RuntimeError, "Closing the document '%s' failed", doc->getName());
+                return nullptr;
+            }
+
+            Py_Return;
+        }
     }
-
-    PyErr_Clear();
-    PyObject* docpy {};
-    if (PyArg_ParseTuple(args, "O!", &App::DocumentPy::Type, &docpy)) {
-        Document* doc = static_cast<App::DocumentPy*>(docpy)->getDocumentPtr();
-        if (!doc) {
-            PyErr_Format(PyExc_RuntimeError, "Invalid document");
-            return nullptr;
-        }
-
-        if (!doc->isClosable()) {
-            PyErr_Format(PyExc_RuntimeError, "The document '%s' is not closable for the moment", doc->getName());
-            return nullptr;
-        }
-
-        if (!GetApplication().closeDocument(doc)) {
-            PyErr_Format(PyExc_RuntimeError, "Closing the document '%s' failed", doc->getName());
-            return nullptr;
-        }
-
-        Py_Return;
-    }
+    PY_CATCH;
 
     PyErr_SetString(PyExc_TypeError, "Expect str or Document");
     return nullptr;
