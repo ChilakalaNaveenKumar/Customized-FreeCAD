@@ -302,3 +302,19 @@ class TestYamlToolBitSerializer(_BaseToolBitSerializerTestCase, PathTestWithAsse
             self.serializer_class.deserialize(yaml_data, id="test_id", dependencies=dependencies),
         )
         self.assertEqual(deserialized_bit.id, "test_id")
+
+
+class TestCamoticsToolBitShapes(PathTestWithAssets):
+    def test_shapes_map_to_the_camotics_shape_names(self):
+        from Path.Tool.toolbit.serializers.camotics import CamoticsToolBitSerializer
+
+        expected = {
+            "endmill": "Cylindrical",
+            "ballend": "Ballnose",
+            "v-bit": "Conical",
+            "chamfer": "Snubnose",
+        }
+        for shape_id, shape in expected.items():
+            bit = ToolBit.from_shape_id(shape_id + ".fcstd")
+            data = json.loads(CamoticsToolBitSerializer.serialize(bit))
+            self.assertEqual(data["shape"], shape, shape_id)

@@ -84,7 +84,7 @@ class CamoticsToolBitSerializer(AssetSerializer):
         toolitem["diameter"] = asset.get_diameter().Value or 2
         toolitem["description"] = asset.label
         toolitem["length"] = asset.get_length().Value or 10
-        toolitem["shape"] = SHAPEMAP.get(asset.get_shape_name(), "Cylindrical")
+        toolitem["shape"] = SHAPEMAP.get(asset.get_shape_name().lower(), "Cylindrical")
         return json.dumps(toolitem).encode("ascii", "ignore")
 
     @classmethod

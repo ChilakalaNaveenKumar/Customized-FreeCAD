@@ -137,6 +137,7 @@ class CamoticsSimulation(QtCore.QObject):
         "endmill": "Cylindrical",
         "taperedballnose": "Ballnose",
         "v-bit": "Conical",
+        "vbit": "Conical",
         "chamfer": "Snubnose",
     }
 
