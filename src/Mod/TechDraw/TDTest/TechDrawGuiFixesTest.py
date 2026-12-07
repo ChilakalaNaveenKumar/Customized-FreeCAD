@@ -608,6 +608,34 @@ class TechDrawGuiFixesTest(unittest.TestCase):
             self.assertAlmostEqual(rect.center().y(), centre.y(), delta=rect.height() * 0.05)
         self.assertAlmostEqual(rects[1].width() / rects[0].width(), 2.0, places=2)
 
+    def testVectorEditCollapseHidesFields(self):
+        """PIT-P0804: collapsing the view direction editor hides its fields; the read-out is read-only"""
+        profile = self.doc.addObject("Part::Line", "Profile2")
+        profile.X1, profile.Y1, profile.X2, profile.Y2 = -5.0, 5.0, 15.0, 5.0
+        dcs = self.doc.addObject("TechDraw::DrawComplexSection", "Complex2")
+        self.page.addView(dcs)
+        dcs.BaseView = self.view
+        dcs.Source = self.view.Source
+        dcs.CuttingToolWireObject = profile
+        dcs.Direction = (0.0, 1.0, 0.0)
+        dcs.SectionNormal = (0.0, 1.0, 0.0)
+        self.doc.recompute()
+        self.waitForViews()
+        FreeCADGui.getDocument(self.doc).setEdit(dcs.Name)
+        wait(300)
+        editor = FreeCADGui.getMainWindow().findChild(QtWidgets.QWidget, "VectorEdit")
+        self.assertIsNotNone(editor)
+        button = editor.findChild(QtWidgets.QToolButton, "tbExpand")
+        readout = editor.findChild(QtWidgets.QLineEdit, "leVectorDisplay")
+        self.assertTrue(readout.isReadOnly())
+        button.setChecked(True)
+        field = editor.findChild(QtWidgets.QWidget, "dsbX")
+        self.assertIsNotNone(field)
+        self.assertTrue(field.isVisibleTo(editor))
+        button.setChecked(False)
+        self.assertFalse(field.isVisibleTo(editor))
+        FreeCADGui.Control.closeDialog()
+
 
 if __name__ == "__main__":
     unittest.main()
