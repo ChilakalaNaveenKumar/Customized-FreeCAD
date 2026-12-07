@@ -81,7 +81,6 @@ std::vector<std::string> TaskWidgetPathCompound::getList() const
         QString name = item->text();
         QStringList result;
         result = name.split(QRegularExpression(QStringLiteral("\\s+")));
-        std::cout << result[0].toStdString() << std::endl;
         names.push_back(result[0].toStdString());
     }
     return names;
@@ -133,9 +132,13 @@ bool TaskDlgPathCompound::accept()
         App::DocumentObject* pcPath = static_cast<App::DocumentObject*>(
             pcDoc->getObject(names[i].c_str())
         );
-        paths.push_back(pcPath);
+        if (pcPath) {
+            paths.push_back(pcPath);
+        }
     }
+    pcDoc->openTransaction("Change Path Compound");
     pcCompound->Group.setValues(paths);
+    pcDoc->commitTransaction();
     Gui::Command::doCommand(Gui::Command::Gui, "Gui.activeDocument().resetEdit()");
     return true;
 }
