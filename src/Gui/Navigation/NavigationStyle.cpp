@@ -2808,13 +2808,15 @@ void NavigationStyle::openPopupMenu(const SbVec2s& position)
         contextMenu->insertSeparator(posAction);
     }
 
-    auto clarifyFunction = [pickAction](QAction* selectedAction) {
+    auto clarifyFunction = [this, pickAction, position](QAction* selectedAction) {
         if (selectedAction == pickAction) {
-            // Execute the Clarify Selection command at this position
+            // popup() does not block, so restore the right-click point for the command
+            rightClickPosition = position;
             auto cmd = Application::Instance->commandManager().getCommandByName("Std_ClarifySelection");
             if (cmd && cmd->isActive()) {
                 cmd->invoke(0);  // required placeholder value - we don't use group command
             }
+            rightClickPosition.reset();
         }
     };
 
