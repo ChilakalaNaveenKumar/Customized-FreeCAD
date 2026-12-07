@@ -108,7 +108,14 @@ App::DocumentObjectExecReturn* Chamfer::execute()
         }
 
         TopoShape res(0);
-        this->Shape.setValue(res.makeElementShape(mkChamfer, baseTopoShape, Part::OpCodes::Chamfer));
+        res.makeElementShape(mkChamfer, baseTopoShape, Part::OpCodes::Chamfer);
+        // OCC can return a broken blend without reporting a failure: keep the last good shape
+        if (!res.isValid() && baseTopoShape.isValid()) {
+            return new App::DocumentObjectExecReturn(
+                "The chamfer result is not a valid shape. Try another size or fewer edges."
+            );
+        }
+        this->Shape.setValue(res);
         return Part::FilletBase::execute();
     }
     catch (Standard_Failure& e) {

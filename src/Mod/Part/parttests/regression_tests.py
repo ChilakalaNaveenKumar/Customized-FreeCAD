@@ -643,6 +643,56 @@ class RegressionTests(unittest.TestCase):
                 self.assertAlmostEqual(feature.Shape.Volume, expected.Volume, delta=1.0, msg=label)
             self.assertEqual(len(fuse.Shape.Solids), 1)
 
+    def test_fillet_with_invalid_result_is_an_error(self):
+        """GH-20085: a fillet or chamfer that OCCT returns as an invalid shape is an error"""
+        doc = self.Doc
+        box = Part.makeBox(20, 20, 20)
+        rounded = box.makeFillet(3, box.Edges)
+        # square hole as large as the flat part of the top face: its corners meet the round corners
+        cut = rounded.cut(Part.makeBox(14, 14, 5, Vector(3, 3, 15)))
+        self.assertTrue(cut.isValid())
+        indices = [
+            i + 1
+            for i, e in enumerate(cut.Edges)
+            if not e.Degenerated
+            and e.Curve.TypeId == "Part::GeomLine"
+            and abs(e.Length - 5) < 1e-6
+            and abs(e.Vertexes[0].Point.z - e.Vertexes[1].Point.z) > 4
+        ]
+        self.assertEqual(len(indices), 4)
+        edges = [cut.Edges[i - 1] for i in indices]
+        for make in (cut.makeFillet, cut.makeChamfer):
+            try:
+                result = make(1, edges)
+            except Part.OCCError:
+                continue
+            self.assertTrue(result.isValid(), make.__name__)
+        base = doc.addObject("Part::Feature", "Base")
+        base.Shape = cut
+        floorEdge = [
+            i + 1
+            for i, e in enumerate(cut.Edges)
+            if not e.Degenerated
+            and abs(e.Length - 14) < 1e-6
+            and all(abs(v.Point.z - 15) < 1e-6 for v in e.Vertexes)
+        ][0]
+        for typeName in ("Part::Fillet", "Part::Chamfer"):
+            feature = doc.addObject(typeName, "Dress")
+            feature.Base = base
+            feature.Edges = [(floorEdge, 1.0, 1.0)]
+            doc.recompute()
+            self.assertTrue(feature.isValid(), typeName)
+            good = feature.Shape.copy()
+            self.assertTrue(good.isValid(), typeName)
+            feature.Edges = [(i, 1.0, 1.0) for i in indices]
+            doc.recompute()
+            if feature.isValid():
+                self.assertTrue(feature.Shape.isValid(), typeName)
+            else:
+                self.assertTrue(feature.Shape.isValid(), typeName)
+                self.assertAlmostEqual(feature.Shape.Volume, good.Volume, places=6, msg=typeName)
+            doc.removeObject(feature.Name)
+
     def tearDown(self):
         """Clean up our test, optionally preserving the test document"""
         # This flag allows doing something like this:

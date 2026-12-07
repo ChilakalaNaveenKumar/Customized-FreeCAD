@@ -1260,9 +1260,13 @@ PyObject* TopoShapePy::makeFillet(PyObject* args) const
     }
     PY_TRY
     {
-        return Py::new_reference_to(
-            shape2pyshape(getTopoShapePtr()->makeElementFillet(getPyShapes(obj), radius1, radius2))
-        );
+        TopoShape result = getTopoShapePtr()->makeElementFillet(getPyShapes(obj), radius1, radius2);
+        // OCC can return a broken blend without reporting a failure
+        if (!result.isValid() && getTopoShapePtr()->isValid()) {
+            PyErr_SetString(PartExceptionOCCError, "The fillet result is not a valid shape");
+            return nullptr;
+        }
+        return Py::new_reference_to(shape2pyshape(result));
     }
     PY_CATCH_OCC
     PyErr_Clear();
@@ -1321,10 +1325,17 @@ PyObject* TopoShapePy::makeChamfer(PyObject* args) const
     }
     PY_TRY
     {
-        return Py::new_reference_to(shape2pyshape(
-            getTopoShapePtr()
-                ->makeElementChamfer(getPyShapes(obj), Part::ChamferType::twoDistances, radius1, radius2)
-        ));
+        TopoShape result = getTopoShapePtr()->makeElementChamfer(
+            getPyShapes(obj),
+            Part::ChamferType::twoDistances,
+            radius1,
+            radius2
+        );
+        if (!result.isValid() && getTopoShapePtr()->isValid()) {
+            PyErr_SetString(PartExceptionOCCError, "The chamfer result is not a valid shape");
+            return nullptr;
+        }
+        return Py::new_reference_to(shape2pyshape(result));
     }
     PY_CATCH_OCC
     PyErr_Clear();

@@ -117,7 +117,14 @@ App::DocumentObjectExecReturn* Fillet::execute()
         }
 
         TopoShape res(0);
-        this->Shape.setValue(res.makeElementShape(mkFillet, baseTopoShape, Part::OpCodes::Fillet));
+        res.makeElementShape(mkFillet, baseTopoShape, Part::OpCodes::Fillet);
+        // OCC can return a broken blend without reporting a failure: keep the last good shape
+        if (!res.isValid() && baseTopoShape.isValid()) {
+            return new App::DocumentObjectExecReturn(
+                "The fillet result is not a valid shape. Try another size or fewer edges."
+            );
+        }
+        this->Shape.setValue(res);
         return Part::FilletBase::execute();
     }
     catch (Standard_Failure& e) {
