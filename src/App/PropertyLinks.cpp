@@ -460,6 +460,42 @@ static std::vector<std::string> rescueDriftedElement(const GeoFeature& geo, cons
     return names;
 }
 
+// A referenced name that only gained or lost a postfix (e.g. ';:G;OFF;...' when a binder's
+// offset turns on or off) still identifies the element if exactly one name matches (GH-23339)
+static std::vector<std::string> rescueRenamedElement(const GeoFeature& geo, const char* element)
+{
+    auto prop = geo.getPropertyOfGeometry();
+    auto data = prop ? prop->getComplexData() : nullptr;
+    const char* name = element ? Data::isMappedElement(element) : nullptr;
+    if (!data || !name) {
+        return {};
+    }
+    std::string mapped(name);
+    std::string type;
+    if (auto dot = mapped.rfind('.'); dot != std::string::npos) {
+        type = Data::IndexedName(mapped.c_str() + dot + 1).getType();
+        mapped.resize(dot);
+    }
+    const std::string postfix = std::string(Data::ELEMENT_MAP_PREFIX) + ":";
+    std::vector<std::string> names;
+    for (const auto& item : data->getElementMap()) {
+        std::string current = item.name.toString();
+        bool gained = current.size() > mapped.size() && current.starts_with(mapped)
+            && current.compare(mapped.size(), postfix.size(), postfix) == 0;
+        bool lost = mapped.size() > current.size() && mapped.starts_with(current)
+            && mapped.compare(current.size(), postfix.size(), postfix) == 0;
+        if ((gained || lost) && (type.empty() || type == item.index.getType())) {
+            names.push_back(item.index.toString());
+        }
+    }
+    if (names.size() != 1) {
+        return {};
+    }
+    FC_WARN("recovered renamed element reference " << mapped << " -> " << names.front() << " in "
+                                                    << geo.getFullName());
+    return names;
+}
+
 bool PropertyLinkBase::_updateElementReference(DocumentObject* feature,
                                                App::DocumentObject* obj,
                                                std::string& sub,
@@ -523,6 +559,9 @@ bool PropertyLinkBase::_updateElementReference(DocumentObject* feature,
             if (names.empty()) {
                 // try floating point tolerance
                 names = geo->searchElementCache(oldElement, Data::SearchOptions());
+            }
+            if (names.empty() && missing) {
+                names = rescueRenamedElement(*geo, element);
             }
             if (names.empty() && missing) {
                 names = rescueDriftedElement(*geo, oldElement);

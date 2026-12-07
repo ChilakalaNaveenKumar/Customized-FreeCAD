@@ -1147,3 +1147,41 @@ TEST(PropertyRenameUndo, changeAndRenameInOneTransaction)
     Base::PyGILStateLocker lock;
     EXPECT_TRUE(Base::Interpreter().runStringObject("_result").isTrue());
 }
+
+// GH-23339, GH-27709: a sketch's external edge from a binder follows the binder's Offset turning
+// on and off, although the edge names gain or lose the offset postfix
+TEST(ElementReference, followsBinderOffsetPostfix)
+{
+    tests::initApplication();
+    Base::Interpreter().runString(
+        "import FreeCAD, Part, PartDesign, Sketcher\n"
+        "_d = FreeCAD.newDocument('BinderOffset')\n"
+        "_b0 = _d.addObject('PartDesign::Body', 'Body')\n"
+        "_sk = _b0.newObject('Sketcher::SketchObject', 'Sketch')\n"
+        "_p = [(0, 0), (20, 0), (20, 10), (0, 10)]\n"
+        "for i in range(4):\n"
+        "    _sk.addGeometry(Part.LineSegment(FreeCAD.Vector(*_p[i], 0), "
+        "FreeCAD.Vector(*_p[(i + 1) % 4], 0)))\n"
+        "_d.recompute()\n"
+        "_b1 = _d.addObject('PartDesign::Body', 'Body001')\n"
+        "_bi = _b1.newObject('PartDesign::SubShapeBinder', 'Binder')\n"
+        "_bi.Support = [(_sk, '')]\n"
+        "_bi.OffsetJoinType = 'Tangent'\n"
+        "_d.recompute()\n"
+        "_s1 = _b1.newObject('Sketcher::SketchObject', 'Sketch001')\n"
+        "_d.recompute()\n"
+        "_e = [i + 1 for i, ed in enumerate(_bi.Shape.Edges) if ed.BoundBox.YLength < 1e-9 "
+        "and ed.BoundBox.YMax < 0.5][0]\n"
+        "_s1.addExternal(_bi.Name, 'Edge%d' % _e)\n"
+        "_d.recompute()\n"
+        "_ys = []\n"
+        "for _off in (1.0, 2.0, 0.0, 1.0):\n"
+        "    _bi.Offset = _off\n"
+        "    _d.recompute()\n"
+        "    _ys.append(round(_s1.ExternalGeo[2].StartPoint.y, 6))\n"
+        "_result = _ys == [-1.0, -2.0, 0.0, -1.0]\n"
+        "FreeCAD.closeDocument(_d.Name)\n"
+    );
+    Base::PyGILStateLocker lock;
+    EXPECT_TRUE(Base::Interpreter().runStringObject("_result").isTrue());
+}
