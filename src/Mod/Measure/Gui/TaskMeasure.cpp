@@ -117,18 +117,6 @@ void addUnitLabels(QComboBox* combo, const Base::Unit& unit)
     }
 }
 
-QString preferredUnitForMeasureType(const App::MeasureType* measureType)
-{
-    Base::Unit unit = unitForMeasureType(measureType);
-    if (unit == Base::Unit()) {
-        return QString();
-    }
-    double factor;
-    std::string unitString;
-    Base::UnitsApi::schemaTranslate(Base::Quantity(1.0, unit), factor, unitString);
-    return QString::fromStdString(unitString);
-}
-
 }  // namespace
 
 TaskMeasure::TaskMeasure()
@@ -360,7 +348,8 @@ void TaskMeasure::tryUpdate()
         std::string mod = Base::Type::getModuleName(sub->getTypeId().getName());
         if (!App::MeasureManager::hasMeasureHandler(mod.c_str())) {
             Base::Console().message("No measure handler available for geometry of module: {}\n", mod);
-            clearSelection();
+            // Clearing inside the selection callback re-enters the 3D view's selection handling.
+            QTimer::singleShot(0, this, &TaskMeasure::clearSelection);
             return;
         }
     }
@@ -435,7 +424,6 @@ void TaskMeasure::updateUnitDropdown(const App::MeasureType* measureType)
 {
     const QString previousUnit = unitSwitch->currentData().toString();
     const Base::Unit unit = unitForMeasureType(measureType);
-    const QString defaultUnit = preferredUnitForMeasureType(measureType);
 
     QSignalBlocker unitSwitchBlocker(unitSwitch);
 
@@ -443,18 +431,10 @@ void TaskMeasure::updateUnitDropdown(const App::MeasureType* measureType)
     addUnitLabels(unitSwitch, unit);
 
     if (unitSwitch->count() > 0) {
-        if (!previousUnit.isEmpty()) {
-            int unitIndex = unitSwitch->findData(previousUnit);
-            if (unitIndex >= 0) {
-                unitSwitch->setCurrentIndex(unitIndex);
-                return;
-            }
-        }
-
-        int unitIndex = unitSwitch->findData(defaultUnit);
-        if (unitIndex >= 0) {
-            unitSwitch->setCurrentIndex(unitIndex);
-        }
+        // The first entry has no unit override so the active unit schema formats the result.
+        unitSwitch->insertItem(0, tr("Default"), QString());
+        int unitIndex = previousUnit.isEmpty() ? 0 : unitSwitch->findData(previousUnit);
+        unitSwitch->setCurrentIndex(unitIndex >= 0 ? unitIndex : 0);
     }
 }
 

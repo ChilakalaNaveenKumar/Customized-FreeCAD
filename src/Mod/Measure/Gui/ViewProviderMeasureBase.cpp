@@ -499,8 +499,11 @@ void ViewProviderMeasureBase::updateData(const App::Property* prop)
         // Update label
         std::string userLabel(obj->Label.getValue());
         auto colonPos = userLabel.find(':');
-        std::string name = colonPos != std::string::npos ? userLabel.substr(0, colonPos)
-                                                         : obj->getNameInDocument();
+        // keep the name the user typed; only the part after the first colon is the result
+        std::string name = colonPos != std::string::npos ? userLabel.substr(0, colonPos) : userLabel;
+        if (name.empty()) {
+            name = obj->getNameInDocument();
+        }
         obj->Label.setValue((name + ": ") + obj->getResultString());
     }
 
