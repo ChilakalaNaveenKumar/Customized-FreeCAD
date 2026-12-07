@@ -43,7 +43,7 @@ std::string ShapeFix_FixSmallFacePy::representation() const
 PyObject* ShapeFix_FixSmallFacePy::PyMake(struct _typeobject*, PyObject*, PyObject*)  // Python wrapper
 {
     // create a new instance of ShapeFix_FacePy
-    return new ShapeFix_FixSmallFacePy(new ShapeFix_FixSmallFace);
+    return new ShapeFix_FixSmallFacePy(nullptr);
 }
 
 // constructor method
@@ -52,6 +52,8 @@ int ShapeFix_FixSmallFacePy::PyInit(PyObject* args, PyObject* /*kwds*/)
     if (!PyArg_ParseTuple(args, "")) {
         return -1;
     }
+
+    setHandle(new ShapeFix_FixSmallFace);
     return 0;
 }
 

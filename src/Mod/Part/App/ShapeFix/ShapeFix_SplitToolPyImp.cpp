@@ -51,7 +51,7 @@ PyObject* ShapeFix_SplitToolPy::PyMake(struct _typeobject*, PyObject*, PyObject*
 // constructor method
 int ShapeFix_SplitToolPy::PyInit(PyObject* args, PyObject* /*kwds*/)
 {
-    if (PyArg_ParseTuple(args, "")) {
+    if (!PyArg_ParseTuple(args, "")) {
         return -1;
     }
     return 0;

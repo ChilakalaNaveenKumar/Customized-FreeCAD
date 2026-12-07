@@ -923,7 +923,9 @@ PyObject* GeometrySurfacePy::intersect(PyObject* args) const
                 Py_INCREF(this);
                 PyTuple_SetItem(t, 0, const_cast<GeometrySurfacePy*>(this));
                 PyTuple_SetItem(t, 1, PyFloat_FromDouble(prec));
-                return curve->intersectCS(t);
+                PyObject* res = curve->intersectCS(t);
+                Py_DECREF(t);
+                return res;
             }
             else {
                 return nullptr;

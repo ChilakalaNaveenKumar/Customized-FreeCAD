@@ -147,7 +147,7 @@ int TopoShapePy::PyInit(PyObject* args, PyObject* keywds)
     if (!Base::Wrapped_ParseTupleAndKeywords(
             args,
             keywds,
-            "|OsiO!",
+            "|OslO!",
             kwlist,
             &pcObj,
             &op,

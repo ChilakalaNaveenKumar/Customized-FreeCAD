@@ -123,7 +123,7 @@ int Hyperbola2dPy::PyInit(PyObject* args, PyObject* kwds)
             &minor
         )) {
         Base::Vector2d c = Py::toVector2d(pV);
-        GCE2d_MakeHyperbola me(gp_Ax2d(gp_Pnt2d(c.x, c.y), gp_Dir2d(0.0, 1.0)), major, minor);
+        GCE2d_MakeHyperbola me(gp_Ax2d(gp_Pnt2d(c.x, c.y), gp_Dir2d(1.0, 0.0)), major, minor);
         if (!me.IsDone()) {
             PyErr_SetString(PartExceptionOCCError, gce_ErrorStatusText(me.Status()));
             return -1;

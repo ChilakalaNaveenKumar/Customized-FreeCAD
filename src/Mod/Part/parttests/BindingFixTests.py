@@ -1,0 +1,152 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+import unittest
+
+import FreeCAD
+import Part
+
+from FreeCAD import Base
+
+
+class PartBindingFixTests(unittest.TestCase):
+    """Regression tests for the Part Python bindings."""
+
+    def test_split_tool_constructible(self):
+        tool = Part.ShapeFix.SplitTool()
+        self.assertIsNotNone(tool)
+        with self.assertRaises(TypeError):
+            Part.ShapeFix.SplitTool(1)
+
+    def test_fix_small_face_and_solid_constructible(self):
+        box = Part.makeBox(1, 1, 1)
+        fsf = Part.ShapeFix.FixSmallFace()
+        fsf.init(box)
+        fsf.perform()
+        fss = Part.ShapeFix.FixSmallSolid()
+        fss.setFixMode(0)
+        self.assertIsNotNone(fss)
+
+    def test_intersect_keeps_coincident_end_points(self):
+        a = Part.LineSegment(Base.Vector(0, 0, 0), Base.Vector(1, 0, 0))
+        b = Part.LineSegment(Base.Vector(1, 0, 0), Base.Vector(2, 0, 0))
+        points = a.intersectCC(b)
+        self.assertGreater(len(points), 0)
+        for p in points:
+            self.assertAlmostEqual(p.X, 1)
+            self.assertAlmostEqual(p.Y, 0)
+
+    def test_ellipse2d_center_form_major_axis_on_x(self):
+        ellipse = Part.Geom2d.Ellipse2d(Base.Vector2d(0, 0), 3, 1)
+        self.assertAlmostEqual(abs(ellipse.Focus1.x), 8**0.5, places=6)
+        self.assertAlmostEqual(ellipse.Focus1.y, 0, places=6)
+
+    def test_double_extension_keeps_double_precision(self):
+        ext = Part.GeometryDoubleExtension()
+        ext.Value = 0.1
+        self.assertEqual(ext.Value, 0.1)
+
+    def test_offset_basis_is_copied_and_validated(self):
+        circle = Part.Circle(Base.Vector(0, 0, 0), Base.Vector(0, 0, 1), 5)
+        offset = Part.OffsetCurve(circle, 1.0, Base.Vector(0, 0, 1))
+        circle.Radius = 10
+        self.assertAlmostEqual(offset.BasisCurve.Radius, 5)
+        with self.assertRaises(TypeError):
+            offset.BasisCurve = 42
+        plane = Part.Plane()
+        osurf = Part.OffsetSurface(Part.Plane(), 1.0)
+        osurf.BasisSurface = plane
+        with self.assertRaises(TypeError):
+            osurf.BasisSurface = "x"
+
+    def test_bezier_constructors_reject_arguments(self):
+        with self.assertRaises(TypeError):
+            Part.BezierCurve([Base.Vector(0, 0, 0), Base.Vector(1, 1, 0)])
+        with self.assertRaises(TypeError):
+            Part.BezierSurface(1)
+
+    def test_shape_negative_tag(self):
+        shape = Part.Shape(tag=-5)
+        self.assertEqual(shape.Tag, -5)
+
+    def test_sorted_clusters_of_invalid_edges(self):
+        edge = Part.makeLine(Base.Vector(0, 0, 0), Base.Vector(1e-9, 0, 0))
+        self.assertEqual(len(Part.getSortedClusters([edge])), 0)
+
+    def test_make_filled_face_keyword_arguments(self):
+        box = Part.makeBox(10, 10, 1)
+        edges = box.Faces[4].Edges
+        face = Part.makeFilledFace(edges, degree=3, numIter=2, tol3d=1e-3)
+        self.assertTrue(face.isValid())
+        self.assertAlmostEqual(face.Area, 100, places=1)
+        face = Part.makeFilledFace(edges, orders=[(edges[0], 0)])
+        self.assertTrue(face.isValid())
+        with self.assertRaises(TypeError):
+            Part.makeFilledFace(edges, surface=42)
+
+    def test_geometry_string_extension_xml_escaped(self):
+        geo = Part.Circle()
+        ext = Part.GeometryStringExtension()
+        ext.Name = 'a"b'
+        ext.Value = 'x"y<z&'
+        geo.setExtension(ext)
+        import xml.dom.minidom
+
+        dom = xml.dom.minidom.parseString("<Root>" + geo.Content + "</Root>")
+        node = dom.getElementsByTagName("GeoExtension")[0]
+        self.assertEqual(node.getAttribute("value"), 'x"y<z&')
+        self.assertEqual(node.getAttribute("name"), 'a"b')
+
+
+class PartPythonFixTests(unittest.TestCase):
+    """Regression tests for the Part Python helper modules."""
+
+    def setUp(self):
+        self.doc = FreeCAD.newDocument("PartPythonFixTests")
+
+    def tearDown(self):
+        FreeCAD.closeDocument(self.doc.Name)
+
+    def test_shape_of_max_vol_zero_volume_pieces(self):
+        from JoinFeatures import shapeOfMaxVol
+
+        face = Part.makePlane(1, 1)
+        self.assertFalse(shapeOfMaxVol(Part.makeCompound([face])).isNull())
+
+    def test_cutout_legacy_on_compound_base(self):
+        from BOPTools import JoinAPI
+
+        base = Part.makeCompound(
+            [Part.makeBox(2, 2, 2), Part.makeBox(2, 2, 2, Base.Vector(5, 0, 0))]
+        )
+        tool = Part.makeBox(1, 1, 1)
+        result = JoinAPI.cutout_legacy(base, tool)
+        self.assertAlmostEqual(result.Volume, 15, places=6)
+
+    def test_boptools_reload_all(self):
+        import BOPTools
+
+        BOPTools.reloadAll()
+
+    def test_compound_filter_invert_with_range(self):
+        import CompoundTools.CompoundFilter as CF
+
+        boxes = [Part.makeBox(1, 1, 1, Base.Vector(3 * i, 0, 0)) for i in range(4)]
+        base = self.doc.addObject("Part::Feature", "Base")
+        base.Shape = Part.makeCompound(boxes)
+        flt = CF.makeCompoundFilter("Filter")
+        flt.Base = base
+        flt.FilterType = "specific items"
+        flt.items = "0:2"
+        self.doc.recompute()
+        self.assertEqual(len(flt.Shape.Solids), 2)
+        flt.Invert = True
+        self.doc.recompute()
+        self.assertEqual(len(flt.Shape.Solids), 2)
+        self.assertAlmostEqual(flt.Shape.BoundBox.XMin, 6, places=6)
+
+    def test_tolerance_set_without_objects(self):
+        import BOPTools.ToleranceFeatures as TF
+
+        obj = TF.makeToleranceSet("Tol")
+        self.doc.recompute()
+        self.assertIn("Invalid", obj.State)

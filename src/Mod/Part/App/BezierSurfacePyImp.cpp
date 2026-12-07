@@ -53,8 +53,11 @@ PyObject* BezierSurfacePy::PyMake(struct _typeobject*, PyObject*, PyObject*)  //
 }
 
 // constructor method
-int BezierSurfacePy::PyInit(PyObject* /*args*/, PyObject* /*kwd*/)
+int BezierSurfacePy::PyInit(PyObject* args, PyObject* /*kwd*/)
 {
+    if (!PyArg_ParseTuple(args, "")) {
+        return -1;
+    }
     return 0;
 }
 

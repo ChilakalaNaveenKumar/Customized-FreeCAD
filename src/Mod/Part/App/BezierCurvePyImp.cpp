@@ -54,8 +54,11 @@ PyObject* BezierCurvePy::PyMake(struct _typeobject*, PyObject*, PyObject*)  // P
 }
 
 // constructor method
-int BezierCurvePy::PyInit(PyObject* /*args*/, PyObject* /*kwd*/)
+int BezierCurvePy::PyInit(PyObject* args, PyObject* /*kwd*/)
 {
+    if (!PyArg_ParseTuple(args, "")) {
+        return -1;
+    }
     return 0;
 }
 

@@ -41,7 +41,7 @@ std::string ShapeFix_FixSmallSolidPy::representation() const
 
 PyObject* ShapeFix_FixSmallSolidPy::PyMake(struct _typeobject*, PyObject*, PyObject*)  // Python wrapper
 {
-    return new ShapeFix_FixSmallSolidPy(new ShapeFix_FixSmallSolid);
+    return new ShapeFix_FixSmallSolidPy(nullptr);
 }
 
 // constructor method
@@ -50,6 +50,8 @@ int ShapeFix_FixSmallSolidPy::PyInit(PyObject* args, PyObject* /*kwds*/)
     if (!PyArg_ParseTuple(args, "")) {
         return -1;
     }
+
+    setHandle(new ShapeFix_FixSmallSolid);
     return 0;
 }
 

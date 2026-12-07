@@ -94,7 +94,7 @@ Py::Float GeometryDoubleExtensionPy::getValue() const
 
 void GeometryDoubleExtensionPy::setValue(Py::Float value)
 {
-    this->getGeometryDoubleExtensionPtr()->setValue(float(value));
+    this->getGeometryDoubleExtensionPtr()->setValue(double(value));
 }
 
 

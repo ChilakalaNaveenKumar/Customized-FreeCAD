@@ -358,10 +358,11 @@ PyObject* MakePrismPy::curves(PyObject* args) const
     for (int i = S.Lower(); i <= S.Upper(); ++i) {
         Handle(Geom_Curve) hC = S.Value(i);
         if (hC.IsNull()) {
+            tuple.setItem(i - S.Lower(), Py::None());
             continue;
         }
         std::unique_ptr<GeomCurve> gc(Part::makeFromCurve(hC));
-        tuple.setItem(i, Py::asObject(gc->getPyObject()));
+        tuple.setItem(i - S.Lower(), Py::asObject(gc->getPyObject()));
     }
 
     return Py::new_reference_to(tuple);

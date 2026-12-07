@@ -112,11 +112,14 @@ void OffsetSurfacePy::setBasisSurface(Py::Object arg)
         try {
             Handle(Geom_OffsetSurface)
                 surf2 = Handle(Geom_OffsetSurface)::DownCast(getGeometryPtr()->handle());
-            surf2->SetBasisSurface(surf);
+            surf2->SetBasisSurface(Handle(Geom_Surface)::DownCast(surf->Copy()));
         }
         catch (Standard_Failure& e) {
             throw Py::RuntimeError(e.GetMessageString());
         }
+    }
+    else {
+        throw Py::TypeError("BasisSurface must be a surface");
     }
 }
 

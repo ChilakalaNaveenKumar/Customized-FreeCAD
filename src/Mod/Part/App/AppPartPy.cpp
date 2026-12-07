@@ -1162,7 +1162,7 @@ private:
                 }
                 const TopoDS_Shape& sh
                     = static_cast<TopoShapePy*>((*iter).ptr())->getTopoShapePtr()->getShape();
-                f(sh, (*iter).ptr(), err);
+                f(sh, tuple.getItem(1).ptr(), err);
             }
         }
     }
@@ -1198,10 +1198,11 @@ private:
         if (!Base::Wrapped_ParseTupleAndKeywords(
                 args.ptr(),
                 kwds.ptr(),
-                "O|O!OOIIIOddddIIs",
+                "O|OOOIIIOddddIIs",
                 kwd_list,
                 &obj,
                 &pySurface,
+                &supports,
                 &orders,
                 &params.degree,
                 &params.ptsoncurve,
@@ -1218,9 +1219,11 @@ private:
             throw Py::Exception();
         }
         params.anisotropy = PyObject_IsTrue(anisotropy);
-        TopoShape surface;
         if (pySurface != Py_None) {
-            surface = *static_cast<TopoShapePy*>(pySurface)->getTopoShapePtr();
+            if (!PyObject_TypeCheck(pySurface, &(Part::TopoShapePy::Type))) {
+                throw Py::TypeError("Expects 'surface' to be a shape");
+            }
+            params.surface = *static_cast<TopoShapePy*>(pySurface)->getTopoShapePtr();
         }
         parseSequence(
             supports,
@@ -1283,10 +1286,11 @@ private:
         if (!Base::Wrapped_ParseTupleAndKeywords(
                 args.ptr(),
                 kwds.ptr(),
-                "O|O!OOIIIOddddIIs",
+                "O|OOOIIIOddddIIs",
                 kwd_list,
                 &obj,
                 &pySurface,
+                &supports,
                 &orders,
                 &params.degree,
                 &params.ptsoncurve,
@@ -1303,9 +1307,11 @@ private:
             throw Py::Exception();
         }
         params.anisotropy = PyObject_IsTrue(anisotropy);
-        TopoShape surface;
         if (pySurface != Py_None) {
-            surface = *static_cast<TopoShapePy*>(pySurface)->getTopoShapePtr();
+            if (!PyObject_TypeCheck(pySurface, &(Part::TopoShapePy::Type))) {
+                throw Py::TypeError("Expects 'surface' to be a shape");
+            }
+            params.surface = *static_cast<TopoShapePy*>(pySurface)->getTopoShapePtr();
         }
         parseSequence(
             supports,
