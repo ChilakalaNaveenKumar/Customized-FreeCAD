@@ -508,6 +508,44 @@ def test_dropping_tools_onto_the_shown_library_keeps_them():  # PIT-P0935
     )
 
 
+def test_gcode_open_imports_a_macro_preprocessor_from_a_scripts_named_path():  # PIT-P0893
+    import PathGui
+
+    root = tempfile.mkdtemp()
+    macros = os.path.join(root, "myscripts")  # contains "scripts" but is not the scripts folder
+    os.makedirs(macros)
+    marker = os.path.join(root, "opened.txt")
+    with open(os.path.join(macros, "lanetest_pre.py"), "w") as f:
+        f.write("import builtins\n\ndef open(filename):\n")
+        f.write("    builtins.open(%r, 'w').write(filename)\n" % marker)
+    gcode = os.path.join(root, "part.nc")
+    with open(gcode, "w") as f:
+        f.write("G0 X1\n")
+    grp = App.ParamGet("User parameter:BaseApp/Preferences/Macro")
+    saved = grp.GetString("MacroPath")
+    grp.SetString("MacroPath", macros)
+    sys.path.insert(0, macros)
+
+    def choose():
+        dlg = QtGui.QApplication.activeModalWidget()
+        if dlg is None:
+            QtCore.QTimer.singleShot(100, choose)
+            return
+        combo = dlg.findChild(QtGui.QComboBox)
+        combo.setCurrentIndex(combo.findText("lanetest_pre"))
+        dlg.accept()
+
+    QtCore.QTimer.singleShot(100, choose)
+    try:
+        PathGui.open(gcode)
+    except Exception as e:
+        check(False, "opening with a macro preprocessor raised %r" % (e,))
+    finally:
+        grp.SetString("MacroPath", saved)
+        sys.path.remove(macros)
+    check(os.path.exists(marker), "the preprocessor in %s was imported and run" % macros)
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
