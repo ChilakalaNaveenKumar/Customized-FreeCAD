@@ -60,7 +60,8 @@ void SoFCColorBarNotifier::detach(SoFCColorBar* bar)
 void SoFCColorBarNotifier::OnChange(ParameterGrp::SubjectType& caller, ParameterGrp::MessageType reason)
 {
     const ParameterGrp& grp = dynamic_cast<ParameterGrp&>(caller);
-    if (strcmp(reason, "CbLabelTextSize") == 0 || strcmp(reason, "CbLabelColor") == 0) {
+    if (strcmp(reason, "CbLabelTextSize") == 0 || strcmp(reason, "CbLabelColor") == 0
+        || strcmp(reason, "ColorBarPosition") == 0) {
         SoLabelTextFormat format;
         format.textSize = static_cast<int>(grp.GetInt("CbLabelTextSize", format.textSize));
         format.textColor = static_cast<uint32_t>(grp.GetUnsigned("CbLabelColor", format.textColor));

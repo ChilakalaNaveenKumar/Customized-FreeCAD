@@ -721,7 +721,18 @@ float SoFCColorBar::getBounds(
         maximumY = baseY / ratio;
     }
 
-    return getBoundingWidth(size);
+    // Measure with the bar in the middle: a label outside the view has no box (coin3d/coin#417)
+    const float width = maximumX - minimumX;
+    presentation->setViewport(colorScale->mode(), 0.0F, minimumY, width, maximumY, 0.0F);
+    const float labelWidth = getBoundingWidth(size);
+    // View/ColorBarPosition 1: bar at the left edge, labels to its right (0: right edge)
+    ParameterGrp::handle hGrp = Gui::WindowParameter::getDefaultParameter()->GetGroup("View");
+    if (hGrp->GetInt("ColorBarPosition", 0) == 1) {
+        minimumX = -minimumX + labelWidth;
+        maximumX = minimumX + width;
+    }
+
+    return labelWidth;
 }
 
 void SoFCColorBar::customize()

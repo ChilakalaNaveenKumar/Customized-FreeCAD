@@ -119,6 +119,7 @@ void DlgSettingsViewColor::saveSettings()
     ui->TreeActiveColor->onSave();
     ui->CbLabelColor->onSave();
     ui->CbLabelTextSize->onSave();
+    ui->ColorBarPosition->onSave();
 }
 
 void DlgSettingsViewColor::loadSettings()
@@ -135,6 +136,7 @@ void DlgSettingsViewColor::loadSettings()
     ui->TreeActiveColor->onRestore();
     ui->CbLabelColor->onRestore();
     ui->CbLabelTextSize->onRestore();
+    ui->ColorBarPosition->onRestore();
 
     if (ui->radioButtonSimple->isChecked()) {
         onRadioButtonSimpleToggled(true);
