@@ -1527,6 +1527,57 @@ def t_15824():
     )
 
 
+def t_29672():
+    # MDI tab close buttons move with their tabs when the tab bar scrolls (GH-29672)
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    mw.resize(700, 600)
+    docs = [App.newDocument("TabScroll%02d" % i) for i in range(12)]
+    pump(800)
+    mdi = mw.findChild(QtWidgets.QMdiArea)
+    bar = mdi.findChild(QtWidgets.QTabBar)
+    res = {}
+    if bar is not None:
+        side = QtWidgets.QTabBar.RightSide
+
+        def offsets():
+            out = []
+            for i in range(bar.count()):
+                b = bar.tabButton(i, side) or bar.tabButton(i, QtWidgets.QTabBar.LeftSide)
+                if b is not None and b.isVisible():
+                    r = bar.tabRect(i)
+                    out.append(b.geometry().center().x() - r.right())
+            return out
+
+        bar.setCurrentIndex(0)
+        pump(300)
+        before = offsets()
+        pos = QtCore.QPointF(bar.width() / 2, bar.height() / 2)
+        for i in range(6):
+            ev = QtGui.QWheelEvent(
+                pos,
+                QtCore.QPointF(bar.mapToGlobal(pos.toPoint())),
+                QtCore.QPoint(-120, 0),
+                QtCore.QPoint(-120, 0),
+                QtCore.Qt.NoButton,
+                QtCore.Qt.NoModifier,
+                QtCore.Qt.ScrollUpdate,
+                False,
+            )
+            QtWidgets.QApplication.sendEvent(bar, ev)
+            pump(100)
+        pump(400)
+        after = offsets()
+        res = {"before": before[:3], "after": after[:3]}
+        res["ok"] = bool(after) and max(after) - min(after) <= 2 and max(before) - min(before) <= 2
+    for d in docs:
+        App.closeDocument(d.Name)
+    mw.showMinimized()
+    log(
+        "GH-29672 close button offsets to tab right edge:", res, "PASS" if res.get("ok") else "FAIL"
+    )
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 for t in [
