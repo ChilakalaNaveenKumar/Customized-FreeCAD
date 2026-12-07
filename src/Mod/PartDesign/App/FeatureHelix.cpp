@@ -31,9 +31,11 @@
 #include <BRepBuilderAPI_MakeSolid.hxx>
 #include <BRepBuilderAPI_Sewing.hxx>
 #include <BRepClass3d_SolidClassifier.hxx>
+#include <BRepGProp.hxx>
 #include <BRepOffsetAPI_MakePipe.hxx>
 #include <BRepOffsetAPI_MakePipeShell.hxx>
 #include <BRepPrimAPI_MakeRevol.hxx>
+#include <GProp_GProps.hxx>
 #include <ShapeFix_ShapeTolerance.hxx>
 #include <ShapeFix_Solid.hxx>
 #include <Precision.hxx>
@@ -438,6 +440,16 @@ App::DocumentObjectExecReturn* Helix::execute()
         Part::TopoShape boolOp(0, getDocument()->getStringHasher());
         boolOp.makeElementBoolean(getBooleanMaker(), {base, result});
 
+        // Turns that touch each other can make OCC return a broken or empty boolean result
+        // without any failure (GH-18072)
+        if (isBrokenBoolean(boolOp, base)) {
+            return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP(
+                "Exception",
+                "Helix: the boolean operation produced an invalid shape. The turns probably "
+                "touch or cut each other: change the pitch, the cone angle or the profile slightly."
+            ));
+        }
+
         if (!isSingleSolidRuleSatisfied(boolOp.getShape())) {
             return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP(
                 "Exception",
@@ -492,6 +504,22 @@ void Helix::updateAxis()
 
     Base.setValue(base.x, base.y, base.z);
     Axis.setValue(dir.x, dir.y, dir.z);
+}
+
+bool Helix::isBrokenBoolean(const Part::TopoShape& result, const Part::TopoShape& base)
+{
+    if (result.isNull() || !result.isValid()) {
+        return true;
+    }
+    GProp_GProps before;
+    GProp_GProps after;
+    BRepGProp::VolumeProperties(base.getShape(), before);
+    BRepGProp::VolumeProperties(result.getShape(), after);
+    const double slack = 1e-6 * std::abs(before.Mass());
+    // adding must not lose material and removing must not gain any
+    return getAddSubType() == FeatureAddSub::Type::Subtractive
+        ? after.Mass() > before.Mass() + slack
+        : after.Mass() < before.Mass() - slack;
 }
 
 TopoDS_Shape Helix::generateHelixPath(double breakAtTurn)

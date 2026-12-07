@@ -92,6 +92,9 @@ protected:
     /// generate helix and move it to the right location.
     TopoDS_Shape generateHelixPath(double breakAtTurn = 1.);
 
+    /// true if the boolean result is invalid or lost (additive) or gained (subtractive) material
+    bool isBrokenBoolean(const Part::TopoShape& result, const Part::TopoShape& base);
+
     // project shape on plane. Used for detecting self intersection.
     TopoDS_Shape projectShape(const TopoDS_Shape& input, const gp_Ax2& plane);
 

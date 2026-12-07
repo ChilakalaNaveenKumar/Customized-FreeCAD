@@ -535,5 +535,56 @@ class TestHelix(unittest.TestCase):
         self.assertAlmostEqual(helix.Pitch.Value, 20 / 3)
         self.assertTrue(helix.isValid())
 
+    def testProfileOnePitchTallOnCylinder(self):
+        """GH-18072: a profile exactly one pitch tall makes turns that touch each other;
+        the thread on a cylinder was silently broken (or empty) at cone angle 0. It is now
+        either right or reported as an error"""
+        for subtractive, tip, height in ((False, 7, 20), (False, 7, 10), (True, 3, 20)):
+            with self.subTest(subtractive=subtractive, height=height):
+                body = self.Doc.addObject("PartDesign::Body", "Body")
+                base = body.newObject("Sketcher::SketchObject", "Base")
+                base.AttachmentSupport = (self.Doc.getObject("XY_Plane"), [""])
+                base.MapMode = "FlatFace"
+                base.addGeometry(Part.Circle(Base.Vector(0, 0, 0), Base.Vector(0, 0, 1), 5))
+                pad = body.newObject("PartDesign::Pad", "Pad")
+                pad.Profile = base
+                pad.Length = height
+                sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+                sketch.AttachmentSupport = (self.Doc.getObject("XZ_Plane"), [""])
+                sketch.MapMode = "FlatFace"
+                points = [Base.Vector(5, 0, 0), Base.Vector(tip, 5, 0), Base.Vector(5, 10, 0)]
+                for index, point in enumerate(points):
+                    sketch.addGeometry(Part.LineSegment(point, points[(index + 1) % 3]))
+                self.Doc.recompute()
+                kind = (
+                    "PartDesign::SubtractiveHelix" if subtractive else "PartDesign::AdditiveHelix"
+                )
+                helix = body.newObject(kind, "Helix")
+                helix.Profile = sketch
+                helix.ReferenceAxis = (sketch, ["V_Axis"])
+                helix.Mode = "pitch-height-angle"
+                helix.Pitch = 10
+                helix.Height = height
+                helix.Angle = 0
+                self.Doc.recompute()
+                # Pappus: triangle area 10 at centroid radius 5 +- 2/3, once per turn
+                radius = 5 - 2 / 3 if subtractive else 5 + 2 / 3
+                thread = 2 * pi * radius * 10 * height / 10
+                expected = pi * 25 * height + (-thread if subtractive else thread)
+                if helix.isValid():
+                    self.assertTrue(helix.Shape.isValid())
+                    self.assertAlmostEqual(helix.Shape.Volume / expected, 1, places=3)
+                else:
+                    # OCC cannot do this boolean: the user is told and the cylinder is kept
+                    self.assertIn("touch or cut each other", helix.getStatusString())
+                    self.assertAlmostEqual(pad.Shape.Volume, pi * 25 * height, places=3)
+                if not subtractive:
+                    # the reporter's workaround still gives the thread
+                    helix.Angle = 0.01
+                    self.Doc.recompute()
+                    self.assertTrue(helix.isValid())
+                    self.assertTrue(helix.Shape.isValid())
+                    self.assertAlmostEqual(helix.Shape.Volume / expected, 1, places=3)
+
     def tearDown(self):
         FreeCAD.closeDocument("PartDesignTestHelix")
