@@ -2079,8 +2079,6 @@ def t_21140():
 def t_30215():
     # a dock collapsed in an overlay does not paint over the panel above it (GH-30215)
     doc = App.newDocument("T30215")
-    doc.addObject("Part::Box", "Box")
-    doc.recompute()
     mw = Gui.getMainWindow()
     mw.showNormal()
     mw.resize(1100, 750)
@@ -2159,6 +2157,152 @@ def t_30215():
         and res.get("content back")
     )
     log("GH-30215", res, "PASS" if ok else "FAIL")
+
+
+def t_24010():
+    # hovering a view's scroll bar under the bottom overlay's hint strip does not open the panel (GH-24010)
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    mw.resize(1100, 750)
+    pump(500)
+    doc = App.newDocument("T24010")
+    page = doc.addObject("TechDraw::DrawPage", "Page")
+    tpl = doc.addObject("TechDraw::DrawSVGTemplate", "Template")
+    tpl.Template = os.path.join(
+        App.getResourceDir(), "Mod", "TechDraw", "Templates", "Default_Template_A4_Landscape.svg"
+    )
+    page.Template = tpl
+    doc.recompute()
+    page.ViewObject.doubleClicked()
+    pump(1500)
+    rv = mw.findChild(QtWidgets.QDockWidget, "Report view")
+    if not rv.toggleViewAction().isChecked():
+        rv.toggleViewAction().trigger()
+    pump(300)
+
+    def overlay_of(w):
+        while w is not None and not w.inherits("Gui::OverlayTabWidget"):
+            w = w.parentWidget()
+        return w
+
+    toggles = 0
+    for _ in range(2):
+        if overlay_of(rv) is not None:
+            break
+        Gui.runCommand("Std_DockOverlayAll", 0)
+        toggles += 1
+        pump(1000)
+    tw = overlay_of(rv)
+    res = {"overlaid": tw is not None}
+    view = mw.getActiveWindow() if hasattr(mw, "getActiveWindow") else None
+    gv = None
+    for w in mw.findChildren(QtWidgets.QGraphicsView):
+        if w.isVisible() and w.inherits("TechDrawGui::QGVPage"):
+            gv = w
+            break
+    if tw is not None and gv is not None:
+        # the reporter's set-up: the bottom overlay auto-hides and shows on hover
+        QtCore.QTimer.singleShot(400, guarded(lambda: pick_popup("OBTN AutoHide")))
+        next(a for a in tw.actions() if a.data() == "OBTN AutoMode").trigger()
+        pump(800)
+        gv.scale(4, 4)
+        QtGui.QCursor.setPos(mw.geometry().center())
+        pump(2500)
+        sb = gv.horizontalScrollBar()
+        res["scroll bar"] = sb.isVisible()
+        target = sb.mapToGlobal(QtCore.QPoint(sb.width() // 2, sb.height() // 2))
+        shown_before = tw.isVisible()
+        res["panel shown before hover"] = shown_before
+        QtGui.QCursor.setPos(target)
+        for _ in range(8):
+            w = QtWidgets.QApplication.widgetAt(target) or sb
+            ev = QtGui.QMouseEvent(
+                QtCore.QEvent.MouseMove,
+                QtCore.QPointF(w.mapFromGlobal(target)),
+                QtCore.QPointF(target),
+                QtCore.Qt.NoButton,
+                QtCore.Qt.NoButton,
+                QtCore.Qt.NoModifier,
+            )
+            QtWidgets.QApplication.sendEvent(w, ev)
+            pump(250)
+        pump(1500)
+        res["cursor at bar"] = QtGui.QCursor.pos() == target
+        res["opened by hover"] = tw.isVisible() and not shown_before
+    QtGui.QCursor.setPos(mw.geometry().center())
+    if tw is not None:
+        QtCore.QTimer.singleShot(400, guarded(lambda: pick_popup("OBTN NoAutoMode")))
+        next(a for a in tw.actions() if a.data() == "OBTN AutoMode").trigger()
+        pump(800)
+    for _ in range(toggles):
+        Gui.runCommand("Std_DockOverlayAll", 0)
+        pump(500)
+    mw.showMinimized()
+    App.closeDocument(doc.Name)
+    ok = (
+        res["overlaid"]
+        and res.get("scroll bar")
+        and res.get("cursor at bar")
+        and not res.get("opened by hover", True)
+    )
+    log("GH-24010", res, "PASS" if ok else "FAIL")
+
+
+def t_16824():
+    # Touchpad: no rotation step after Option/Alt was released (GH-16824)
+    from pivy import coin  # noqa: F401  (getCameraNode needs pivy loaded)
+
+    doc = App.newDocument("T16824")
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    pump(500)
+    view = Gui.getDocument(doc.Name).activeView()
+    view.setNavigationType("Gui::TouchpadNavigationStyle")
+    view.viewIsometric()
+    view.fitAll()
+    pump(300)
+    mdi = mw.findChild(QtWidgets.QMdiArea)
+    gl = next(
+        w
+        for w in mdi.findChildren(QtWidgets.QWidget)
+        if w.inherits("QOpenGLWidget") and w.isVisible()
+    )
+    C = QtCore
+
+    def move(x, y, mods):
+        p = C.QPointF(x, y)
+        ev = QtGui.QMouseEvent(
+            C.QEvent.MouseMove,
+            p,
+            C.QPointF(gl.mapToGlobal(C.QPoint(x, y))),
+            C.Qt.NoButton,
+            C.Qt.NoButton,
+            mods,
+        )
+        QtWidgets.QApplication.sendEvent(gl, ev)
+        pump(50)
+
+    cam = view.getCameraNode()
+    start = cam.orientation.getValue().getValue()
+    for i in range(6):  # rotate with Alt held
+        move(100 + 10 * i, 100, C.Qt.AltModifier)
+    rot = cam.orientation.getValue().getValue()
+    move(
+        200, 100, C.Qt.NoModifier
+    )  # first move after Alt is released (its key release was not seen)
+    after = cam.orientation.getValue().getValue()
+    rotated_while_held = max(abs(a - b) for a, b in zip(start, rot)) > 1e-4
+    view.setNavigationType("Gui::CADNavigationStyle")
+    mw.showMinimized()
+    App.closeDocument(doc.Name)
+    changed = max(abs(a - b) for a, b in zip(rot, after))
+    log(
+        "GH-16824 rotated while held:",
+        rotated_while_held,
+        "change on the move after release:",
+        changed,
+        "PASS" if changed < 1e-6 and rotated_while_held else "FAIL",
+    )
 
 
 Gui.getMainWindow().showMinimized()

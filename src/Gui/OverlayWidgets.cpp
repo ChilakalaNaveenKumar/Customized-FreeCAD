@@ -182,6 +182,16 @@ OverlayProxyWidget::HitTest OverlayProxyWidget::hitTest(const QPoint& globalPt, 
 
         auto view = getMainWindow()->activeWindow();
         auto overlayOnHoverAllowed = view && view->onHasMsg("AllowsOverlayOnHover");
+        // a scroll bar of the view under the hint strip stays usable (GH-24010)
+        if (overlayOnHoverAllowed) {
+            auto under = view->childAt(view->mapFromGlobal(globalPt));
+            for (; under && under != view; under = under->parentWidget()) {
+                if (qobject_cast<QScrollBar*>(under)) {
+                    overlayOnHoverAllowed = false;
+                    break;
+                }
+            }
+        }
 
         if (owner->getState() != OverlayTabWidget::State::Hidden && hit == HitTest::HitOuter
             && overlayOnHoverAllowed && OverlayParams::getDockOverlayActivateOnHover()) {
