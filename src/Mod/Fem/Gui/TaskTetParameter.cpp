@@ -57,6 +57,12 @@ TaskTetParameter::TaskTetParameter(Fem::FemMeshShapeNetgenObject* pcObject, QWid
     ui->spinBox_SegsPerRadius->setValue(pcObject->NbSegsPerRadius.getValue());
     ui->checkBox_Optimize->setChecked(pcObject->Optimize.getValue());
 
+    // the user defined fields are only used for the user defined fineness
+    bool userDefined = pcObject->Fineness.getValue() == 5;
+    ui->doubleSpinBox_GrowthRate->setEnabled(userDefined);
+    ui->spinBox_SegsPerEdge->setEnabled(userDefined);
+    ui->spinBox_SegsPerRadius->setEnabled(userDefined);
+
     QObject::connect(
         ui->doubleSpinBox_MaxSize,
         qOverload<double>(&QDoubleSpinBox::valueChanged),

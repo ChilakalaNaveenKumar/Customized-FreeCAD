@@ -278,7 +278,7 @@ void TaskFemConstraintGear::changeEvent(QEvent* e)
         ui->retranslateUi(proxy);
         ui->spinDiameter->blockSignals(false);
         ui->spinForce->blockSignals(false);
-        ui->spinForceAngle->blockSignals(true);
+        ui->spinForceAngle->blockSignals(false);
         ui->checkReversed->blockSignals(false);
     }
 }

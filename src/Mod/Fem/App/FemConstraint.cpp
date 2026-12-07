@@ -179,7 +179,10 @@ void Constraint::onChanged(const App::Property* prop)
         bool execute = this->isRecomputing();
         for (std::size_t i = 0; i < Objects.size(); i++) {
             App::DocumentObject* obj = Objects[i];
-            Part::Feature* feat = static_cast<Part::Feature*>(obj);
+            auto* feat = dynamic_cast<Part::Feature*>(obj);
+            if (!feat) {
+                continue;
+            }
             sh = Tools::getFeatureSubShape(feat, SubElements[i].c_str(), !execute);
             if (!sh.IsNull() && sh.ShapeType() == TopAbs_FACE) {
                 // Get face normal in center point
@@ -275,10 +278,14 @@ bool Constraint::getPoints(
     TopoDS_Shape sh;
 
     for (std::size_t i = 0; i < Objects.size(); i++) {
-        Part::Feature* feat = static_cast<Part::Feature*>(Objects[i]);
+        auto* feat = dynamic_cast<Part::Feature*>(Objects[i]);
+        if (!feat) {
+            continue;
+        }
         sh = Tools::getFeatureSubShape(feat, SubElements[i].c_str(), true);
         if (sh.IsNull()) {
-            return false;
+            // a stale reference must not hide the symbols of the other references
+            continue;
         }
 
         // Scale by bounding box of the object
@@ -482,8 +489,14 @@ Base::Vector3d Constraint::getBasePoint(
         return Base::Vector3d(0, 0, 0);
     }
     std::string subName = names.front();
-    Part::Feature* featLoc = static_cast<Part::Feature*>(objLoc);
+    auto* featLoc = dynamic_cast<Part::Feature*>(objLoc);
+    if (!featLoc) {
+        return Base::Vector3d(0, 0, 0);
+    }
     TopoDS_Shape shloc = featLoc->Shape.getShape().getSubShape(subName.c_str());
+    if (shloc.IsNull() || (shloc.ShapeType() != TopAbs_FACE && shloc.ShapeType() != TopAbs_EDGE)) {
+        return Base::Vector3d(0, 0, 0);
+    }
 
     // Get a plane from the Location reference
     gp_Pln plane;

@@ -446,7 +446,7 @@ std::string TaskFemConstraintHeatflux::getAmbientTemp() const
     if (type == "Convection") {
         return ui->qsb_ambienttemp_conv->value().getSafeUserString();
     }
-    else if (type == "Convection") {
+    else if (type == "Radiation") {
         return ui->qsb_ambienttemp_rad->value().getSafeUserString();
     }
     else {

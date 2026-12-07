@@ -348,6 +348,55 @@ class TestFemAppObjects(unittest.TestCase):
         with self.assertRaises(Exception):
             mesh.addVolumeList([1, 2, 3, 4], [4, 4])
 
+    def test_bearing_base_point_follows_location_and_distance(self):
+        doc = FreeCAD.newDocument("BearingBase")
+        cyl = doc.addObject("Part::Cylinder", "Cylinder")
+        cyl.Radius = 5
+        cyl.Height = 10
+        doc.recompute()
+        bearing = doc.addObject("Fem::ConstraintBearing", "Bearing")
+        bearing.References = [(cyl, "Face1")]
+        bearing.Location = (cyl, ["Face3"])
+        self.assertAlmostEqual(bearing.BasePoint.z, 10.0)
+        bearing.Dist = 2
+        self.assertAlmostEqual(bearing.BasePoint.z, 8.0)
+
+    def test_constraint_with_non_part_reference(self):
+        doc = FreeCAD.newDocument("ConstraintRef")
+        group = doc.addObject("App::DocumentObjectGroup", "Group")
+        fixed = doc.addObject("Fem::ConstraintFixed", "Fixed")
+        fixed.References = [(group, "")]
+        doc.recompute()
+
+    def test_med_export_writes_a_file(self):
+        import os
+
+        import Fem
+
+        mesh = Fem.FemMesh()
+        for i, c in enumerate([(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)]):
+            mesh.addNode(*c, i + 1)
+        mesh.addVolume([1, 2, 3, 4])
+        path = os.path.join(FreeCAD.getTempPath(), "robustness_export.med")
+        if os.path.exists(path):
+            os.remove(path)
+        try:
+            mesh.write(path)
+        except OSError:
+            # SMESH without MED support: the failure has to be reported
+            self.assertFalse(os.path.exists(path))
+            return
+        self.assertTrue(os.path.exists(path))
+        os.remove(path)
+
+    def test_cut_function_filter_is_a_cut(self):
+        import ObjectsFem
+
+        doc = FreeCAD.newDocument("CutFunction")
+        pipeline = doc.addObject("Fem::FemPostPipeline", "Pipeline")
+        cut = ObjectsFem.makePostVtkFilterCutFunction(doc, pipeline)
+        self.assertEqual(cut.TypeId, "Fem::FemPostCutFilter")
+
     def test_pulley_belt_angle_out_of_range(self):
         doc = FreeCAD.newDocument("PulleyBelt")
         pulley = doc.addObject("Fem::ConstraintPulley", "Pulley")
@@ -454,3 +503,39 @@ class TestFrdToVtk(unittest.TestCase):
             b = vtk_to_numpy(result.GetPointData().GetArray(name))
             self.assertEqual(a.shape, b.shape)
             self.assertTrue((abs(a - b) <= 1e-12 * (abs(a) + 1e-30)).all(), name)
+
+
+class TestVtkResultRoundTrip(unittest.TestCase):
+    def tearDown(self):
+        for name in list(FreeCAD.listDocuments()):
+            FreeCAD.closeDocument(name)
+
+    def test_units_survive_write_and_read(self):
+        import os
+
+        import Fem
+        import ObjectsFem
+
+        if "BUILD_FEM_VTK" not in FreeCAD.__cmake__:
+            self.skipTest("FEM built without VTK")
+        doc = FreeCAD.newDocument("VtkRoundTrip")
+        mesh = Fem.FemMesh()
+        for i, c in enumerate([(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)]):
+            mesh.addNode(*c, i + 1)
+        mesh.addVolume([1, 2, 3, 4])
+        mesh_obj = ObjectsFem.makeMeshResult(doc, "ResultMesh")
+        mesh_obj.FemMesh = mesh
+        res = ObjectsFem.makeResultMechanical(doc, "Result")
+        res.Mesh = mesh_obj
+        res.NodeNumbers = [1, 2, 3, 4]
+        res.DisplacementVectors = [FreeCAD.Vector(0.5, 0, 0)] * 4
+        res.DisplacementLengths = [0.5] * 4
+        res.vonMises = [200.0] * 4
+        path = os.path.join(FreeCAD.getTempPath(), "robustness_result.vtk")
+        Fem.writeResult(path, res)
+        back = ObjectsFem.makeResultMechanical(doc, "ResultBack")
+        Fem.readResult(path, back.Name)
+        os.remove(path)
+        self.assertAlmostEqual(back.DisplacementVectors[0].x, 0.5)
+        self.assertAlmostEqual(back.DisplacementLengths[0], 0.5)
+        self.assertAlmostEqual(back.vonMises[0], 200.0)

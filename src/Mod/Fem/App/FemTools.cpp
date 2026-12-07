@@ -96,7 +96,7 @@ bool Fem::Tools::isPlanar(const TopoDS_Face& face)
             gp_Pln plane(p1, gp_Dir(vec3));
 
             for (int i = poles.LowerRow(); i <= poles.UpperRow(); i++) {
-                for (int j = poles.LowerCol(); j < poles.UpperCol(); j++) {
+                for (int j = poles.LowerCol(); j <= poles.UpperCol(); j++) {
                     // are control points coplanar?
                     const gp_Pnt& pole = poles(i, j);
                     Standard_Real dist = plane.Distance(pole);
@@ -128,7 +128,7 @@ bool Fem::Tools::isPlanar(const TopoDS_Face& face)
             gp_Pln plane(p1, gp_Dir(vec3));
 
             for (int i = poles.LowerRow(); i <= poles.UpperRow(); i++) {
-                for (int j = poles.LowerCol(); j < poles.UpperCol(); j++) {
+                for (int j = poles.LowerCol(); j <= poles.UpperCol(); j++) {
                     // are control points coplanar?
                     const gp_Pnt& pole = poles(i, j);
                     Standard_Real dist = plane.Distance(pole);

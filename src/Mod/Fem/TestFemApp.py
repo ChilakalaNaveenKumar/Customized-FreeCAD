@@ -54,6 +54,7 @@ from femtest.app.test_robustness import TestMigrationFinder as FemTest26
 from femtest.app.test_robustness import TestFemAppObjects as FemTest27
 from femtest.app.test_robustness import TestChecks as FemTest28
 from femtest.app.test_robustness import TestFrdToVtk as FemTest29
+from femtest.app.test_robustness import TestVtkResultRoundTrip as FemTest30
 
 # dummy usage to get flake8 and lgtm quiet
 False if FemTest01.__name__ else True
@@ -84,3 +85,4 @@ False if FemTest26.__name__ else True
 False if FemTest27.__name__ else True
 False if FemTest28.__name__ else True
 False if FemTest29.__name__ else True
+False if FemTest30.__name__ else True

@@ -30,6 +30,7 @@
 #include <cstdlib>
 #include <limits>
 #include <map>
+#include <set>
 #include <memory>
 
 #include <SMESHDS_Mesh.hxx>
@@ -1080,6 +1081,35 @@ std::map<std::string, std::string> _getFreeCADMechResultScalarProperties()
 }
 
 
+namespace
+{
+// the export writes SI units (m, Pa), the results of FreeCAD are in mm and MPa
+double resultUnitFactor(const std::string& property)
+{
+    static const std::set<std::string> stressLike = {
+        "MaxShear",
+        "NodeStressXX",
+        "NodeStressXY",
+        "NodeStressXZ",
+        "NodeStressYY",
+        "NodeStressYZ",
+        "NodeStressZZ",
+        "PrincipalMax",
+        "PrincipalMed",
+        "PrincipalMin",
+        "vonMises",
+        "NetworkPressure"
+    };
+    if (stressLike.count(property)) {
+        return 1e6;
+    }
+    if (property == "DisplacementLengths" || property == "DisplacementVectors") {
+        return 0.001;
+    }
+    return 1.0;
+}
+}  // namespace
+
 void FemVTKTools::importFreeCADResult(vtkSmartPointer<vtkDataSet> dataset, App::DocumentObject* result)
 {
     Base::Console().log("Start: import vtk result file data into a FreeCAD result object.\n");
@@ -1118,10 +1148,11 @@ void FemVTKTools::importFreeCADResult(vtkSmartPointer<vtkDataSet> dataset, App::
             );
             if (vector_list) {
                 std::vector<Base::Vector3d> vec(nPoints);
+                const double factor = 1.0 / resultUnitFactor(it.first);
                 for (vtkIdType i = 0; i < nPoints; ++i) {
                     double* p = vector_field->GetTuple(i);  // both vtkFloatArray and vtkDoubleArray
                                                             // return double* for GetTuple(i)
-                    vec[i] = (Base::Vector3d(p[0], p[1], p[2]));
+                    vec[i] = (Base::Vector3d(p[0] * factor, p[1] * factor, p[2] * factor));
                 }
                 // PropertyVectorList will not show up in PropertyEditor
                 vector_list->setValues(vec);
@@ -1162,8 +1193,9 @@ void FemVTKTools::importFreeCADResult(vtkSmartPointer<vtkDataSet> dataset, App::
 
             double vmin = 1.0e100, vmax = -1.0e100;
             std::vector<double> values(nPoints, 0.0);
+            const double factor = 1.0 / resultUnitFactor(scalar.first);
             for (vtkIdType i = 0; i < vec->GetNumberOfTuples(); i++) {
-                double v = *(vec->GetTuple(i));
+                double v = *(vec->GetTuple(i)) * factor;
                 values[i] = v;
                 if (v > vmax) {
                     vmax = v;
@@ -1244,12 +1276,7 @@ void FemVTKTools::exportFreeCADResult(const App::DocumentObject* result, vtkSmar
                 }
             }
 
-            if (it.first.compare("DisplacementVectors") == 0) {
-                factor = 0.001;  // to get meter
-            }
-            else {
-                factor = 1.0;
-            }
+            factor = resultUnitFactor(it.first);
 
             SMDS_NodeIteratorPtr aNodeIter = meshDS->nodesIterator();
             for (const auto& jt : vel) {
@@ -1298,25 +1325,7 @@ void FemVTKTools::exportFreeCADResult(const App::DocumentObject* result, vtkSmar
                 }
             }
 
-            if ((scalar.first.compare("MaxShear") == 0) || (scalar.first.compare("NodeStressXX") == 0)
-                || (scalar.first.compare("NodeStressXY") == 0)
-                || (scalar.first.compare("NodeStressXZ") == 0)
-                || (scalar.first.compare("NodeStressYY") == 0)
-                || (scalar.first.compare("NodeStressYZ") == 0)
-                || (scalar.first.compare("NodeStressZZ") == 0)
-                || (scalar.first.compare("PrincipalMax") == 0)
-                || (scalar.first.compare("PrincipalMed") == 0)
-                || (scalar.first.compare("PrincipalMin") == 0)
-                || (scalar.first.compare("vonMises") == 0)
-                || (scalar.first.compare("NetworkPressure") == 0)) {
-                factor = 1e6;  // to get Pascal
-            }
-            else if (scalar.first.compare("DisplacementLengths") == 0) {
-                factor = 0.001;  // to get meter
-            }
-            else {
-                factor = 1.0;
-            }
+            factor = resultUnitFactor(scalar.first);
 
             SMDS_NodeIteratorPtr aNodeIter = meshDS->nodesIterator();
             for (double i : vec) {

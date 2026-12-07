@@ -69,10 +69,6 @@ void ViewProviderFemConstraintBearing::updateData(const App::Property* prop)
     // Gets called whenever a property of the attached object changes
     Fem::ConstraintBearing* pcConstraint = this->getObject<Fem::ConstraintBearing>();
 
-    if (prop == &pcConstraint->References) {
-        Base::Console().error("\n");  // enable a breakpoint here
-    }
-
     if (prop == &pcConstraint->BasePoint) {
         // Remove and recreate the symbol
         Gui::coinRemoveAllChildren(pShapeSep);

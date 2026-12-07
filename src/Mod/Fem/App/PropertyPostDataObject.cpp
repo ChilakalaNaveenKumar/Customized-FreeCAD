@@ -499,50 +499,53 @@ void PropertyPostDataObject::RestoreDocFile(Base::Reader& reader)
         }
         else if (extension == "zip") {
 
-            // first unzip the file into a datafolder
-            zipios::ZipInputStream ZipReader(fi.filePath());
-            fo = Base::FileInfo(App::Application::getTempPath() + "vtk_extract_datadir");
-            fo.createDirectories();
+            // first unzip the file into a datafolder, the reader must be closed before the
+            // zip file can be deleted (Windows keeps it locked otherwise)
+            {
+                zipios::ZipInputStream ZipReader(fi.filePath());
+                fo = Base::FileInfo(App::Application::getTempPath() + "vtk_extract_datadir");
+                fo.createDirectories();
 
-            try {
-                zipios::ConstEntryPointer entry = ZipReader.getNextEntry();
-                while (entry->isValid()) {
-                    // The entry names come straight out of the stored file and are attacker
-                    // controlled, so they must never be joined to the extraction directory
-                    // unchecked.
-                    auto safeName = Base::FileInfo::safeArchiveEntryPath(entry->getName());
-                    if (!safeName) {
-                        Base::Console().error(
-                            "Skipped dataset entry '{}': the name escapes the extraction "
-                            "directory\n",
-                            entry->getName()
-                        );
-                        entry = ZipReader.getNextEntry();
-                        continue;
-                    }
-
-                    Base::FileInfo entry_path(fo.filePath() + "/" + *safeName);
-                    if (entry->isDirectory()) {
-                        // seems not to be called
-                        entry_path.createDirectories();
-                    }
-                    else {
-                        auto entry_dir = Base::FileInfo(entry_path.dirPath());
-                        if (!entry_dir.exists()) {
-                            entry_dir.createDirectories();
+                try {
+                    zipios::ConstEntryPointer entry = ZipReader.getNextEntry();
+                    while (entry->isValid()) {
+                        // The entry names come straight out of the stored file and are attacker
+                        // controlled, so they must never be joined to the extraction directory
+                        // unchecked.
+                        auto safeName = Base::FileInfo::safeArchiveEntryPath(entry->getName());
+                        if (!safeName) {
+                            Base::Console().error(
+                                "Skipped dataset entry '{}': the name escapes the extraction "
+                                "directory\n",
+                                entry->getName()
+                            );
+                            entry = ZipReader.getNextEntry();
+                            continue;
                         }
 
-                        Base::ofstream file(entry_path, std::ios::out | std::ios::binary);
-                        std::streambuf* buf = file.rdbuf();
-                        ZipReader >> buf;
-                        file.flush();
-                        file.close();
+                        Base::FileInfo entry_path(fo.filePath() + "/" + *safeName);
+                        if (entry->isDirectory()) {
+                            // seems not to be called
+                            entry_path.createDirectories();
+                        }
+                        else {
+                            auto entry_dir = Base::FileInfo(entry_path.dirPath());
+                            if (!entry_dir.exists()) {
+                                entry_dir.createDirectories();
+                            }
+
+                            Base::ofstream file(entry_path, std::ios::out | std::ios::binary);
+                            std::streambuf* buf = file.rdbuf();
+                            ZipReader >> buf;
+                            file.flush();
+                            file.close();
+                        }
+                        entry = ZipReader.getNextEntry();
                     }
-                    entry = ZipReader.getNextEntry();
                 }
-            }
-            catch (const std::exception&) {
-                // there is no further entry
+                catch (const std::exception&) {
+                    // there is no further entry
+                }
             }
 
             // create the reader, and change the file for it to read. Also delete zip file, not

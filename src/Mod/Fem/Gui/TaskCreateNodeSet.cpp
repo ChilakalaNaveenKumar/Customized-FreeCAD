@@ -212,25 +212,18 @@ void TaskCreateNodeSet::onSelectionChanged(const Gui::SelectionChanges& msg)
         int elem = atoi(subName.substr(4).c_str());
         int face = atoi(subName.substr(i + 1).c_str());
 
-        tempSet.clear();
-
         Base::Console().message("Picked Element:{} Face:{}\n", elem, face);
 
-
+        // without Add the picked nodes replace the set, with Add they are added to it
         if (!ui->checkBox_Add->isChecked()) {
-            std::set<long> tmp
-                = pcObject->FemMesh.getValue<Fem::FemMeshObject*>()->FemMesh.getValue().getSurfaceNodes(
-                    elem,
-                    face
-                );
-            tempSet.insert(tmp.begin(), tmp.end());
+            tempSet.clear();
         }
-        else {
-            tempSet = pcObject->FemMesh.getValue<Fem::FemMeshObject*>()->FemMesh.getValue().getSurfaceNodes(
+        std::set<long> picked
+            = pcObject->FemMesh.getValue<Fem::FemMeshObject*>()->FemMesh.getValue().getSurfaceNodes(
                 elem,
                 face
             );
-        }
+        tempSet.insert(picked.begin(), picked.end());
 
         selectionMode = none;
         setSelectionGate();

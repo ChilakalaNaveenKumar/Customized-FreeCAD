@@ -1177,8 +1177,13 @@ DEF_STD_CMD_A(CmdFemDefineNodesSet)
 
 static void DefineNodesCallback(void* ud, SoEventCallback* n)
 {
-    Fem::FemAnalysis* Analysis;
+    // When this callback function is invoked we must in either case leave the edit mode
+    Gui::View3DInventorViewer* view = static_cast<Gui::View3DInventorViewer*>(n->getUserData());
+    view->setEditing(false);
+    view->removeEventCallback(SoMouseButtonEvent::getClassTypeId(), DefineNodesCallback, ud);
+    n->setHandled();
 
+    Fem::FemAnalysis* Analysis;
     if (getConstraintPrerequisits(&Analysis)) {
         return;
     }
@@ -1186,15 +1191,11 @@ static void DefineNodesCallback(void* ud, SoEventCallback* n)
     // show the wait cursor because this could take quite some time
     Gui::WaitCursor wc;
 
-    // When this callback function is invoked we must in either case leave the edit mode
-    Gui::View3DInventorViewer* view = static_cast<Gui::View3DInventorViewer*>(n->getUserData());
-    view->setEditing(false);
-    view->removeEventCallback(SoMouseButtonEvent::getClassTypeId(), DefineNodesCallback, ud);
-    n->setHandled();
-
     std::string str = getSelectedNodes(view);
     if (!str.empty()) {
-        int tid = Gui::Command::openActiveDocumentCommand(QT_TRANSLATE_NOOP("Command", "Place robot"));
+        int tid = Gui::Command::openActiveDocumentCommand(
+            QT_TRANSLATE_NOOP("Command", "Define node set")
+        );
         Gui::Command::doCommand(
             Gui::Command::Doc,
             "App.ActiveDocument.addObject('Fem::FemSetNodesObject','NodeSet')"
@@ -1206,7 +1207,7 @@ static void DefineNodesCallback(void* ud, SoEventCallback* n)
         );
         Gui::Command::doCommand(
             Gui::Command::Doc,
-            "App.activeDocument().%s.addObject(App.activeDocument().NodeSet)",
+            "App.activeDocument().%s.addObject(App.ActiveDocument.ActiveObject)",
             Analysis->getNameInDocument()
         );
 
@@ -1337,8 +1338,13 @@ DEF_STD_CMD_A(CmdFemDefineElementsSet);
 
 static void DefineElementsCallback(void* ud, SoEventCallback* n)
 {
-    Fem::FemAnalysis* Analysis;
+    // When this callback function is invoked we must in either case leave the edit mode
+    Gui::View3DInventorViewer* view = static_cast<Gui::View3DInventorViewer*>(n->getUserData());
+    view->setEditing(false);
+    view->removeEventCallback(SoMouseButtonEvent::getClassTypeId(), DefineElementsCallback, ud);
+    n->setHandled();
 
+    Fem::FemAnalysis* Analysis;
     if (getConstraintPrerequisits(&Analysis)) {
         return;
     }
@@ -1346,27 +1352,23 @@ static void DefineElementsCallback(void* ud, SoEventCallback* n)
     // show the wait cursor because this could take quite some time
     Gui::WaitCursor wc;
 
-    // When this callback function is invoked we must in either case leave the edit mode
-    Gui::View3DInventorViewer* view = static_cast<Gui::View3DInventorViewer*>(n->getUserData());
-    view->setEditing(false);
-    view->removeEventCallback(SoMouseButtonEvent::getClassTypeId(), DefineElementsCallback, ud);
-    n->setHandled();
-
     std::string str = getSelectedNodes(view);
     if (!str.empty()) {
-        int tid = Gui::Command::openActiveDocumentCommand(QT_TRANSLATE_NOOP("Command", "Place robot"));
+        int tid = Gui::Command::openActiveDocumentCommand(
+            QT_TRANSLATE_NOOP("Command", "Define element set")
+        );
         Gui::Command::doCommand(
             Gui::Command::Doc,
             "App.ActiveDocument.addObject('Fem::FemSetElementNodesObject','ElementSet')"
         );
         Gui::Command::doCommand(
             Gui::Command::Doc,
-            "App.ActiveDocument.ActiveObject.Nodes = %s",
+            "App.ActiveDocument.ActiveObject.Elements = %s",
             str.c_str()
         );
         Gui::Command::doCommand(
             Gui::Command::Doc,
-            "App.activeDocument().%s.addObject(App.activeDocument().ElementSet)",
+            "App.activeDocument().%s.addObject(App.ActiveDocument.ActiveObject)",
             Analysis->getNameInDocument()
         );
 

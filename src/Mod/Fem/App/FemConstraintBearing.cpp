@@ -86,7 +86,10 @@ void ConstraintBearing::onChanged(const App::Property* prop)
             return;
         }
 
-        Part::Feature* feat = static_cast<Part::Feature*>(ref.front());
+        auto* feat = dynamic_cast<Part::Feature*>(ref.front());
+        if (!feat) {
+            return;
+        }
         TopoDS_Shape sh = Tools::getFeatureSubShape(feat, subRef.front().c_str(), true);
         double radius, height;
         Base::Vector3d base, axis;
@@ -111,8 +114,14 @@ void ConstraintBearing::onChanged(const App::Property* prop)
             return;
         }
         std::string subName = names.front();
-        Part::Feature* feat = static_cast<Part::Feature*>(obj);
-        TopoDS_Shape sh = feat->Shape.getShape().getSubShape(subName.c_str());
+        auto* locFeat = dynamic_cast<Part::Feature*>(obj);
+        if (!locFeat) {
+            return;
+        }
+        TopoDS_Shape sh = locFeat->Shape.getShape().getSubShape(subName.c_str());
+        if (sh.IsNull()) {
+            return;
+        }
 
         if (sh.ShapeType() == TopAbs_FACE) {
             BRepAdaptor_Surface surface(TopoDS::Face(sh));
@@ -133,12 +142,20 @@ void ConstraintBearing::onChanged(const App::Property* prop)
             return;
         }
 
-        feat = static_cast<Part::Feature*>(ref.front());
+        auto* feat = dynamic_cast<Part::Feature*>(ref.front());
+        if (!feat) {
+            return;
+        }
         sh = Tools::getFeatureSubShape(feat, subRef.front().c_str(), true);
         double radius, height;
         Base::Vector3d base, axis;
-        if (!Tools::getCylinderParams(sh, base, axis, height, radius)) {
+        if (sh.IsNull() || !Tools::getCylinderParams(sh, base, axis, height, radius)) {
             return;
+        }
+        // same base point as for a change of the references
+        base = base + axis * height / 2;
+        if (Location.getValue()) {
+            base = getBasePoint(base, axis, Location, Dist.getValue());
         }
         BasePoint.setValue(base);
         BasePoint.touch();

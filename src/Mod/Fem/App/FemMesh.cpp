@@ -2352,6 +2352,10 @@ void FemMesh::write(const char* FileName) const
             false,
             2
         );  // 2 means MED_V2_2 version!
+        // SMESH builds without MED support write nothing and do not report it
+        if (!File.exists()) {
+            throw Base::FileException("Writing the MED file failed", File);
+        }
     }
     else if (File.hasExtension("stl")) {
         Base::Console().log("FEM mesh object will be exported to stl format.\n");

@@ -770,7 +770,7 @@ def makePostVtkFilterClipScalar(doc, base_vtk_result, name="VtkFilterClipScalar"
 def makePostVtkFilterCutFunction(doc, base_vtk_result, name="VtkFilterCutFunction"):
     """makePostVtkFilterCutFunction(document, base_vtk_result, [name]):
     creates a FEM post processing cut function filter object (vtk based)"""
-    obj = doc.addObject("Fem::FemPostClipFilter", name)
+    obj = doc.addObject("Fem::FemPostCutFilter", name)
     base_vtk_result.addObject(obj)
     return obj
 

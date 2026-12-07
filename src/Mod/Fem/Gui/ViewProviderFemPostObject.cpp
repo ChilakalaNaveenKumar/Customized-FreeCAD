@@ -470,6 +470,7 @@ void ViewProviderFemPostObject::updateProperties()
         int array = Field.getValue() - 1;  // 0 is none
         vtkDataArray* data = point->GetArray(array);
         if (!data) {
+            m_blockPropertyChanges = false;
             return;
         }
 
