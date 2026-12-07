@@ -389,6 +389,35 @@ class TestBoolean(unittest.TestCase):
             boolean.addObjects([bodyB])
         self.assertEqual(boolean.Group, [])
 
+    def makeBooleanWithToolBody(self):
+        tool = self.Doc.addObject("PartDesign::Body", "Tool")
+        box = tool.newObject("PartDesign::AdditiveBox", "ToolBox")
+        box.Length = box.Width = box.Height = 10
+        base = self.Doc.addObject("PartDesign::Body", "Base")
+        box = base.newObject("PartDesign::AdditiveBox", "BaseBox")
+        box.Length = box.Width = box.Height = 10
+        boolean = base.newObject("PartDesign::Boolean", "Boolean")
+        self.Doc.recompute()
+        return tool, boolean
+
+    def testLinkAsBooleanToolIsAnError(self):
+        """A link in the tool list gives an error and does not crash (GH-16025)."""
+        tool, boolean = self.makeBooleanWithToolBody()
+        link = self.Doc.addObject("App::Link", "Link")
+        link.LinkedObject = tool
+        boolean.Group = [link]
+        self.Doc.recompute()
+        self.assertIn("Invalid", boolean.State)
+
+    def testToolBodyLeavesItsGroup(self):
+        """A tool body that is in a Std_Group is moved out of it (GH-26083)."""
+        tool, boolean = self.makeBooleanWithToolBody()
+        group = self.Doc.addObject("App::DocumentObjectGroup", "Group")
+        group.addObject(tool)
+        boolean.addObject(tool)
+        self.assertNotIn(tool, group.Group)
+        self.assertIn(tool, boolean.Group)
+
     def tearDown(self):
         if hasattr(App, "KeepTestDoc") and App.KeepTestDoc:
             return

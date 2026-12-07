@@ -34,6 +34,7 @@
 #include <App/Application.h>
 #include <App/Document.h>
 #include <App/DocumentObject.h>
+#include <App/GroupExtension.h>
 #include <App/PropertyGeo.h>
 #include <Base/Tools.h>
 #include <Mod/Part/App/modelRefine.h>
@@ -132,6 +133,14 @@ TopoShape Boolean::getBooleanTopoShape(const App::DocumentObject* object) const
     return getTopoShapeInLocalCoordinates(object);
 }
 
+// an object has one container: take it out of a group it is already in
+static void leaveGroup(App::DocumentObject* object)
+{
+    if (auto* group = App::GroupExtension::getGroupOfObject(object)) {
+        group->getExtensionByType<App::GroupExtension>()->removeObject(object);
+    }
+}
+
 std::vector<App::DocumentObject*> Boolean::addObject(App::DocumentObject* object)
 {
     return addObjects({object});
@@ -162,6 +171,7 @@ std::vector<App::DocumentObject*> Boolean::addObjects(std::vector<App::DocumentO
         }
         checkNoCycle(object);
 
+        leaveGroup(object);
         tools.push_back(object);
         added.push_back(object);
     }
@@ -182,6 +192,7 @@ std::vector<App::DocumentObject*> Boolean::setObjects(std::vector<App::DocumentO
         }
         checkNoCycle(object);
 
+        leaveGroup(object);
         tools.push_back(object);
         added.push_back(object);
     }
@@ -279,6 +290,11 @@ App::DocumentObjectExecReturn* Boolean::execute()
     std::vector<TopoShape> shapes;
     shapes.push_back(baseTopShape);
     for (auto it = tools.begin(); it < tools.end(); ++it) {
+        if (!(*it)->isDerivedFrom<Part::Feature>()) {
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Boolean tools must be bodies or shape binders, not links")
+            );
+        }
         auto shape = getBooleanTopoShape(*it);
         if (shape.isNull()) {
             return new App::DocumentObjectExecReturn(
