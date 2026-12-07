@@ -267,7 +267,19 @@ def create_ifcfile():
 def api_run(*args, **kwargs):
     """Runs an IfcOpenShell API call and flags the ifcfile as modified"""
 
-    result = ifcopenshell.api.run(*args, **kwargs)
+    try:
+        result = ifcopenshell.api.run(*args, **kwargs)
+    except ModuleNotFoundError as e:
+        if e.name != "isodate":
+            raise
+        raise ModuleNotFoundError(
+            translate(
+                "BIM",
+                "The IfcOpenShell function %s needs the Python module 'isodate', which is not installed",
+            )
+            % args[0],
+            name="isodate",
+        ) from e
     # *args are typically command, ifcfile
     if len(args) > 1:
         ifcfile = args[1]

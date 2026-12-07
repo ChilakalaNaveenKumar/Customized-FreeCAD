@@ -1830,7 +1830,7 @@ class _ViewProviderSite:
             if hasattr(vobj, "SolarDiagramColor"):
                 l = vobj.SolarDiagramColor
                 self.color.rgb.setValue([l[0], l[1], l[2]])
-        elif "SolarDiagram" in prop:
+        elif prop in ["SolarDiagram", "SolarDiagramScale"]:
             if hasattr(self, "diagramnode"):
                 self.diagramsep.removeChild(self.diagramnode)
                 del self.diagramnode
@@ -1849,12 +1849,20 @@ class _ViewProviderSite:
                         del self.diagramnode
                 else:
                     self.diagramswitch.whichChild = -1
+            if prop == "SolarDiagramScale":
+                # the sun position and the wind rose follow the diagram scale
+                if all(
+                    hasattr(vobj, p)
+                    for p in ["ShowSunPosition", "SunDateMonth", "SunDateDay", "SunTimeHour"]
+                ):
+                    self.updateSunPosition(vobj)
+                if hasattr(self, "windrosesep"):
+                    self.onChanged(vobj, "WindRose")
         elif prop in [
             "ShowSunPosition",
             "SunDateMonth",
             "SunDateDay",
             "SunTimeHour",
-            "SolarDiagramScale",
             "SolarDiagramPosition",
             "ShowHourLabels",
         ]:
@@ -1866,9 +1874,6 @@ class _ViewProviderSite:
                 for p in ["ShowSunPosition", "SunDateMonth", "SunDateDay", "SunTimeHour"]
             ):
                 self.updateSunPosition(vobj)
-            if prop == "SolarDiagramScale" and hasattr(self, "windrosesep"):
-                # the wind rose is drawn at the same scale
-                self.onChanged(vobj, "WindRose")
         elif prop == "WindRose":
             if hasattr(self, "windrosenode"):
                 del self.windrosenode

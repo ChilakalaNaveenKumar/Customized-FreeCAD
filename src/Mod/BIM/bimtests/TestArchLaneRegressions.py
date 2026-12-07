@@ -197,3 +197,26 @@ class TestArchLaneRegressions(TestArchBase.TestArchBase):
         self.document.recompute()
         self.assertAlmostEqual(line.Placement.Base.z, 0, places=3)
         self.assertAlmostEqual(wall.Shape.BoundBox.ZMin, 3000, places=3)
+
+    def test_native_ifc_missing_isodate_gives_a_clear_message(self):  # OUR-BIM-06
+        from unittest import mock
+        from nativeifc import ifc_tools
+
+        err = ModuleNotFoundError("No module named 'isodate'", name="isodate")
+        with mock.patch.object(ifc_tools.ifcopenshell.api, "run", side_effect=err):
+            with self.assertRaises(ModuleNotFoundError) as ctx:
+                ifc_tools.api_run("classification.add_classification", None)
+        self.assertIn("isodate", str(ctx.exception))
+        self.assertIn("classification.add_classification", str(ctx.exception))
+
+    def test_multicore_importer_sets_the_transparency_of_the_style(self):  # OUR-BIM-05
+        from types import SimpleNamespace
+        from unittest import mock
+        from importers import importIFCmulticore, importIFCHelper
+
+        view = SimpleNamespace(ShapeColor=None, Transparency=0)
+        obj = SimpleNamespace(Name="x", ViewObject=view)
+        with mock.patch.object(importIFCHelper, "getColorFromProduct", return_value=(1, 0, 0, 60)):
+            with mock.patch.object(App, "GuiUp", True):
+                importIFCmulticore.setColor(obj, None)
+        self.assertEqual(view.Transparency, 60)

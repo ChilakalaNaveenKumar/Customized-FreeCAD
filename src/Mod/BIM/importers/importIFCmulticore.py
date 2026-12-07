@@ -239,6 +239,8 @@ def setColor(obj, ifcproduct):
     colors[obj.Name] = color
     if FreeCAD.GuiUp and color:
         obj.ViewObject.ShapeColor = color[:3]
+        if len(color) > 3 and hasattr(obj.ViewObject, "Transparency"):
+            obj.ViewObject.Transparency = int(color[3])
 
 
 def createLayer(obj, ifcproduct):

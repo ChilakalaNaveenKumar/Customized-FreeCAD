@@ -72,6 +72,7 @@ def edit_classification(obj):
                         [element],
                         ref,
                     )
+                break
         else:
             ifc_tools.api_run(
                 "classification.add_reference",

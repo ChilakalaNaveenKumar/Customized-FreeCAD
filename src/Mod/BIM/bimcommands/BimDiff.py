@@ -304,7 +304,7 @@ class BIM_Diff:
                         obj.ViewObject.Transparency = 60
 
                 if matchangedghost:
-                    shapes = [m.Shape for m in matchangedghost if not m.Shape.isNull()]
+                    shapes = [m for m in matchangedghost if not m.isNull()]
                     if shapes:
                         obj = otherdoc.addObject("Part::Feature", "Material_changed")
                         obj.Shape = Part.makeCompound(shapes)
