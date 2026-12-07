@@ -112,5 +112,5 @@ void ImportOCAFGui::applyElementColors(
     if (!vp) {
         return;
     }
-    (void)colors;
+    vp->setElementColors(colors);
 }
