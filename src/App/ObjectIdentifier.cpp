@@ -792,12 +792,11 @@ App::DocumentObject* ObjectIdentifier::getDocumentObject(const App::Document* do
                                                          const String& name,
                                                          std::bitset<32>& flags)
 {
-    DocumentObject* objectById = nullptr;
     DocumentObject* objectByLabel = nullptr;
 
+    // An unquoted identifier resolves by internal Name first; <<label>> forces the label
     if (!name.isRealString()) {
-        // No object found with matching label, try using name directly
-        objectById = doc->getObject(static_cast<const char*>(name));
+        DocumentObject* objectById = doc->getObject(static_cast<const char*>(name));
 
         if (objectById) {
             flags.set(ResolveByIdentifier);
@@ -821,24 +820,10 @@ App::DocumentObject* ObjectIdentifier::getDocumentObject(const App::Document* do
         }
     }
 
-    if (!objectByLabel && !objectById) {  // Not found at all
-        return nullptr;
-    }
-    if (!objectByLabel) {  // Found by name
-        flags.set(ResolveByIdentifier);
-        return objectById;
-    }
-    if (!objectById) {  // Found by label
+    if (objectByLabel) {
         flags.set(ResolveByLabel);
-        return objectByLabel;
     }
-    if (objectByLabel == objectById) {  // Found by both name and label, same object
-        flags.set(ResolveByIdentifier);
-        flags.set(ResolveByLabel);
-        return objectByLabel;
-    }
-    flags.set(ResolveAmbiguous);
-    return nullptr;  // Found by both name and label, two different objects
+    return objectByLabel;
 }
 
 void ObjectIdentifier::resolve(ResolveResults& results) const
