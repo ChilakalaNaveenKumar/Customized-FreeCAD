@@ -576,6 +576,38 @@ class TechDrawGuiFixesTest(unittest.TestCase):
         view2.ViewObject.hide()
         self.assertFalse(view2.ViewObject.Visibility)
 
+    def testSymbolSizeFollowsScale(self):
+        """PIT-P0768, PIT-P0738: a symbol is drawn at its scale and centred on its position"""
+        import os
+
+        import TechDrawGui
+
+        with open(os.path.join(os.path.dirname(__file__), "TestSymbol.svg"), encoding="utf-8") as f:
+            svg = f.read()
+        symbols = []
+        for name, scale in (("Sym1", 1.0), ("Sym2", 2.0)):
+            sym = self.doc.addObject("TechDraw::DrawViewSymbol", name)
+            sym.Symbol = svg
+            sym.ScaleType = "Custom"
+            sym.Scale = scale
+            sym.X, sym.Y = (100.0, 100.0) if scale == 1.0 else (200.0, 100.0)
+            self.page.addView(sym)
+            symbols.append(sym)
+        self.doc.recompute()
+        wait(500)
+        scene = TechDrawGui.getSceneForPage(self.page)
+        rects = []
+        for sym in symbols:
+            item = [i for i in scene.items() if i.data(0) == "QGIV" and i.data(1) == sym.Name][0]
+            svgs = [c for c in scene.items() if c.type() == 65536 + 5 and item.isAncestorOf(c)]
+            self.assertEqual(len(svgs), 1, sym.Name)
+            rect = svgs[0].sceneBoundingRect()
+            rects.append(rect)
+            centre = item.scenePos()
+            self.assertAlmostEqual(rect.center().x(), centre.x(), delta=rect.width() * 0.05)
+            self.assertAlmostEqual(rect.center().y(), centre.y(), delta=rect.height() * 0.05)
+        self.assertAlmostEqual(rects[1].width() / rects[0].width(), 2.0, places=2)
+
 
 if __name__ == "__main__":
     unittest.main()
