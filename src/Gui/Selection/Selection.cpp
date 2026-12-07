@@ -1877,12 +1877,23 @@ void SelectionSingleton::setVisible(VisibleState vis)
         // get parent object
         App::DocumentObject* parent = nullptr;
         std::string elementName;
-        obj = obj->resolve(sel.SubName.c_str(), &parent, &elementName);
+        const char* subElement = nullptr;
+        obj = obj->resolve(sel.SubName.c_str(), &parent, &elementName, &subElement);
         if (!obj || !obj->isAttachedToDocument() || (parent && !parent->isAttachedToDocument())) {
             continue;
         }
+        // an element of a link that does not show its elements is not a separate object
+        // for the user: toggling it must act on the whole link (GH-16166)
+        bool linkHidesElements = false;
+        if (parent && parent->hasExtension(App::LinkBaseExtension::getExtensionClassTypeId(), true)) {
+            auto showElement = freecad_cast<App::PropertyBool*>(
+                parent->getPropertyByName("ShowElement")
+            );
+            linkHidesElements = showElement && !showElement->getValue();
+        }
+
         // try call parent object's setElementVisible
-        if (parent) {
+        if (parent && !linkHidesElements) {
             // prevent setting the same object visibility more than once
             if (!filter.insert(std::make_pair(obj, parent)).second) {
                 continue;
@@ -1927,9 +1938,10 @@ void SelectionSingleton::setVisible(VisibleState vis)
 
         if (vp) {
             if (visible < 0) {
-                // Toggle link instead of the original object
+                // Toggle link instead of the original object, when a sub-element or an element of
+                // a link array is selected; an object inside the linked part toggles itself
                 ViewProvider* toggleVp = vp;
-                if (parent
+                if (parent && ((subElement && *subElement) || linkHidesElements)
                     && parent->hasExtension(App::LinkBaseExtension::getExtensionClassTypeId(), true)) {
                     if (auto* parentVp = Application::Instance->getViewProvider(parent)) {
                         toggleVp = parentVp;

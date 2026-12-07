@@ -1201,6 +1201,59 @@ def t_34722():
     log("GH-34722 focus after tab (on second field, widget):", res, "PASS" if res[0] else "FAIL")
 
 
+def _link_doc():
+    doc = App.newDocument("TLink")
+    part = doc.addObject("App::Part", "Part")
+    lcs = doc.addObject("PartDesign::CoordinateSystem", "LCS")
+    part.addObject(lcs)
+    link = doc.addObject("App::Link", "Part_Linked")
+    link.LinkedObject = part
+    doc.recompute()
+    return doc, part, lcs, link
+
+
+def t_21823():
+    # toggling visibility of an LCS selected inside a linked Part hides that LCS, not the link (GH-21823)
+    doc, part, lcs, link = _link_doc()
+    pump(500)
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc.Name, "Part_Linked", "LCS.")
+    Gui.runCommand("Std_ToggleVisibility")
+    pump(300)
+    res = (link.ViewObject.Visibility, lcs.ViewObject.Visibility)
+    Gui.Selection.clearSelection()
+    App.closeDocument(doc.Name)
+    log(
+        "GH-21823 (link visible, lcs visible) after toggling the LCS:",
+        res,
+        "PASS" if res == (True, False) else "FAIL",
+    )
+
+
+def t_16166():
+    # an element of a link array that does not show its elements toggles the whole link (GH-16166)
+    doc = App.newDocument("T16166")
+    box = doc.addObject("Part::Box", "Box")
+    link = doc.addObject("App::Link", "Array")
+    link.LinkedObject = box
+    link.ShowElement = False
+    link.ElementCount = 3
+    doc.recompute()
+    pump(500)
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc.Name, "Array", "0.")
+    Gui.runCommand("Std_ToggleVisibility")
+    pump(300)
+    res = (link.ViewObject.Visibility, list(link.VisibilityList))
+    Gui.Selection.clearSelection()
+    App.closeDocument(doc.Name)
+    log(
+        "GH-16166 (link visible, VisibilityList) after toggling element 0:",
+        res,
+        "PASS" if res[0] is False and all(res[1]) else "FAIL",
+    )
+
+
 # the property view detaches from the selection while the window is minimised (macOS cannot
 # restore it from a script), so these run first with the window shown
 NEEDS_WINDOW = {
