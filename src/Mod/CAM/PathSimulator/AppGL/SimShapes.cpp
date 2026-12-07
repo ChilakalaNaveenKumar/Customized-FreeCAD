@@ -55,7 +55,7 @@ void Shape::GenerateSinTable(int nSlices)
         sinTable[i] = sinf(slice * i);
         cosTable[i] = cosf(slice * i);
     }
-    lastNumSlices = nvals;
+    lastNumSlices = nSlices;
 }
 
 void Shape::RotateProfile(
