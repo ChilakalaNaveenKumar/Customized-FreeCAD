@@ -1614,6 +1614,55 @@ def t_21077():
     )
 
 
+def t_23537():
+    # A Python command created before its icon folder is registered gets its icon later (GH-23537)
+    class Cmd:
+        def GetResources(self):
+            return {"MenuText": "W4Icon", "Pixmap": "W4LateIcon"}
+
+        def IsActive(self):
+            return True
+
+        def Activated(self):
+            pass
+
+    Gui.addCommand("W4_LateIcon", Cmd())
+
+    class W4Workbench(Gui.Workbench):
+        MenuText = "W4 test"
+
+        def Initialize(self):
+            self.appendToolbar("W4 tools", ["W4_LateIcon"])
+
+        def GetClassName(self):
+            return "Gui::PythonWorkbench"
+
+    Gui.addWorkbench(W4Workbench())
+    Gui.activateWorkbench("W4Workbench")
+    pump(300)
+    action = Gui.Command.get("W4_LateIcon").getAction()[0]
+    fallback = action.icon().pixmap(16, 16).toImage()
+    icondir = os.path.join(tmp, "w4icons")
+    os.makedirs(icondir, exist_ok=True)
+    with open(os.path.join(icondir, "W4LateIcon.svg"), "w") as f:
+        f.write(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16">'
+            '<rect width="16" height="16" fill="#ff0000"/></svg>'
+        )
+    Gui.addIconPath(icondir)
+    Gui.activateWorkbench("PartWorkbench")
+    pump(300)
+    img = action.icon().pixmap(16, 16).toImage()
+    red = QtGui.QColor(img.pixel(8, 8)).name()
+    log(
+        "GH-23537 icon changed after the folder appeared:",
+        img != fallback,
+        "centre:",
+        red,
+        "PASS" if img != fallback and red == "#ff0000" else "FAIL",
+    )
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 for t in [

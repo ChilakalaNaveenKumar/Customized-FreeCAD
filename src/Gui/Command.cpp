@@ -26,7 +26,11 @@
 #include <xercesc/util/XMLException.hpp>
 #include <xercesc/util/XMLString.hpp>
 #include <sstream>
+#include <memory>
+
 #include <QApplication>
+#include <QFileInfo>
+#include <QPointer>
 #include <QByteArray>
 #include <QDir>
 #include <QKeySequence>
@@ -1614,7 +1618,31 @@ Action* PythonCommand::createAction()
     pcAction = new Action(this, qtAction, getMainWindow());
     applyCommandData(this->getName(), pcAction);
     if (strcmp(getResource("Pixmap"), "") != 0) {
-        pcAction->setIcon(Gui::BitmapFactory().iconFromTheme(getResource("Pixmap")));
+        std::string pixmap = getResource("Pixmap");
+        pcAction->setIcon(Gui::BitmapFactory().iconFromTheme(pixmap.c_str()));
+
+        // A command placed in a custom tool bar is created before its workbench registered its
+        // icon folder: try again when a workbench gets activated (GH-23537)
+        QPixmap found;
+        if (!Gui::BitmapFactory().findPixmapInCache(pixmap.c_str(), found)
+            && !QFileInfo::exists(QString::fromStdString(pixmap))) {
+            auto conn = std::make_shared<fastsignals::advanced_connection>();
+            QPointer<Action> action = pcAction;
+            *conn = Application::Instance->signalActivateWorkbench.connect(
+                [conn, action, pixmap](const char*) {
+                    QPixmap px;
+                    if (!action) {
+                        conn->disconnect();
+                        return;
+                    }
+                    action->setIcon(Gui::BitmapFactory().iconFromTheme(pixmap.c_str()));
+                    if (Gui::BitmapFactory().findPixmapInCache(pixmap.c_str(), px)) {
+                        conn->disconnect();
+                    }
+                },
+                fastsignals::advanced_tag()
+            );
+        }
     }
 
     try {
