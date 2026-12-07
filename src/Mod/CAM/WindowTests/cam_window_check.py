@@ -346,6 +346,53 @@ def test_rotary_arc_segment_count_uses_radians():  # PIT-P0882
     App.closeDocument(doc.Name)
 
 
+def test_sim_set_base_shape_accepts_keywords():  # PIT-P1038
+    import Part
+    import CAMSimulator
+
+    doc = App.newDocument("CSimKw")
+    sim = CAMSimulator.PathSim()
+    sim.ResetSimulation(Gui.getDocument(doc.Name))
+    try:
+        sim.SetBaseShape(shape=Part.makeBox(5, 5, 5), resolution=0.5)
+        check(True, "CAMSim SetBaseShape takes shape= and resolution= keywords")
+    except TypeError as e:
+        check(False, "SetBaseShape keyword call raised %r" % (e,))
+    pump()
+    for w in QtGui.QApplication.topLevelWidgets():
+        if "Simulat" in type(w).__name__:
+            w.close()
+    App.closeDocument(doc.Name)
+
+
+def test_camotics_version_probe_has_a_timeout():  # PIT-P0898
+    import subprocess
+    from unittest import mock
+    import Path.GuiInit as GuiInit
+
+    seen = {}
+
+    def run(*args, **kwargs):
+        seen.update(kwargs)
+        raise subprocess.TimeoutExpired(args[0], kwargs.get("timeout"))
+
+    saved = GuiInit.Processed
+    GuiInit.Processed = False
+    # patch.dict would also drop every module Startup imports, so only camotics is added
+    had = "camotics" in sys.modules
+    sys.modules.setdefault("camotics", mock.MagicMock())
+    try:
+        with mock.patch.object(GuiInit.subprocess, "run", side_effect=run):
+            GuiInit.Startup()
+        check(seen.get("timeout"), "the camotics --version probe passes a timeout (%r)" % seen)
+    except subprocess.SubprocessError as e:
+        check(False, "a hanging camotics probe escaped Startup: %r" % (e,))
+    finally:
+        GuiInit.Processed = saved
+        if not had:
+            del sys.modules["camotics"]
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
