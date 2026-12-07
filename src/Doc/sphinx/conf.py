@@ -35,7 +35,7 @@
 # All configuration values have a default; values that are commented out
 # serve to show the default.
 
-import sys, os, commands
+import sys, os, subprocess
 
 # If extensions (or modules to document with autodoc) are in another directory,
 # add these directories to sys.path here. If the directory is relative to the
@@ -49,13 +49,13 @@ if os.path.exists(os.path.abspath(os.path.join(os.environ["HOME"],"FreeCAD/lib")
 
 # otherwise try to locate FreeCAD lib somewhere else:
 
-elif commands.getstatusoutput("locate FreeCAD/lib")[0] == 0:
-    path = commands.getstatusoutput("locate FreeCAD/lib")[1].split()[0]
+elif subprocess.getstatusoutput("locate FreeCAD/lib")[0] == 0:
+    path = subprocess.getstatusoutput("locate FreeCAD/lib")[1].split()[0]
     sys.path.append(path)
 
 # locate TemplatePyMod
-if commands.getstatusoutput("locate TemplatePyMod")[0] == 0:
-    path = commands.getstatusoutput("locate TemplatePyMod")[1].split()[0]
+if subprocess.getstatusoutput("locate TemplatePyMod")[0] == 0:
+    path = subprocess.getstatusoutput("locate TemplatePyMod")[1].split()[0]
     sys.path.append(path)
 
 import FreeCAD, FreeCADGui
