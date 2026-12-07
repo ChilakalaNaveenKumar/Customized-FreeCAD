@@ -24,18 +24,21 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QAbstractSpinBox>
 #include <QModelIndex>
 #include <QPainter>
 #include <QSignalBlocker>
 #include <QTimer>
 #include <QKeyEvent>
 
+#include <Base/Quantity.h>
 #include <Base/Tools.h>
 
 #include "PropertyItemDelegate.h"
 #include "MDIView.h"
 #include "PropertyEditor.h"
 #include "PropertyItem.h"
+#include "QuantitySpinBox.h"
 #include "Tree.h"
 
 
@@ -362,8 +365,21 @@ void PropertyItemDelegate::setModelData(
     if (!index.isValid() || userEditor) {
         return;
     }
+    // A spin box that does not apply while typing still holds the typed text: take it over now.
+    auto spinBox = qobject_cast<QAbstractSpinBox*>(editor);
+    const bool pendingText = spinBox && !spinBox->keyboardTracking();
+    if (pendingText) {
+        // the view ignores a commit from inside a commit, so no signals here
+        const QSignalBlocker blocker(spinBox);
+        if (auto quantityBox = qobject_cast<Gui::QuantitySpinBox*>(spinBox)) {
+            QMetaObject::invokeMethod(quantityBox, "handlePendingEmit");
+        }
+        else {
+            spinBox->interpretText();
+        }
+    }
     auto childItem = static_cast<PropertyItem*>(index.internalPointer());
-    const bool commitOnClose = childItem->commitOnEditorClose();
+    const bool commitOnClose = childItem->commitOnEditorClose() || pendingText;
     if (!changed && !commitOnClose) {
         return;
     }
@@ -374,7 +390,11 @@ void PropertyItemDelegate::setModelData(
     else {
         data = childItem->editorData(editor);
     }
-    if (commitOnClose && !changed && data == index.data(Qt::EditRole)) {
+    const QVariant current = index.data(Qt::EditRole);
+    const bool same = data.canConvert<Base::Quantity>() && current.canConvert<Base::Quantity>()
+        ? data.value<Base::Quantity>() == current.value<Base::Quantity>()
+        : data == current;
+    if (commitOnClose && !changed && same) {
         return;
     }
     model->setData(index, data, Qt::EditRole);

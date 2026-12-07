@@ -71,6 +71,14 @@ using namespace Gui::Dialog;
 
 namespace
 {
+// Numeric editors apply on Enter, focus-out and steps, per keystroke only with CommitWhileTyping
+void applyTypingPolicy(QAbstractSpinBox* spinBox)
+{
+    ParameterGrp::handle hGrp = App::GetApplication().GetParameterGroupByPath(
+        "User parameter:BaseApp/Preferences/PropertyView"
+    );
+    spinBox->setKeyboardTracking(hGrp->GetBool("CommitWhileTyping", false));
+}
 constexpr const int lowPrec = 2;
 constexpr const int highPrec = 16;
 }  // namespace
@@ -1044,6 +1052,7 @@ QWidget* PropertyIntegerItem::createEditor(
 {
     auto sb = new Gui::IntSpinBox(parent);
     sb->setFrame(static_cast<bool>(frameOption));
+    applyTypingPolicy(sb);
     QObject::connect(sb, qOverload<int>(&Gui::IntSpinBox::valueChanged), method);
 
     if (isBound()) {
@@ -1110,6 +1119,7 @@ QWidget* PropertyIntegerConstraintItem::createEditor(
 {
     auto sb = new Gui::IntSpinBox(parent);
     sb->setFrame(static_cast<bool>(frameOption));
+    applyTypingPolicy(sb);
     QObject::connect(sb, qOverload<int>(&Gui::IntSpinBox::valueChanged), method);
 
     if (isBound()) {
@@ -1216,6 +1226,7 @@ QWidget* PropertyFloatItem::createEditor(
 {
     auto sb = new Gui::DoubleSpinBox(parent);
     sb->setFrame(static_cast<bool>(frameOption));
+    applyTypingPolicy(sb);
     sb->setDecimals(highPrec);  // let users type in the full number, not just 2 decimals. Dont
                                 // truncate what they type.
     QObject::connect(sb, qOverload<double>(&Gui::DoubleSpinBox::valueChanged), method);
@@ -1286,6 +1297,7 @@ QWidget* PropertyUnitItem::createEditor(
     auto infield = new Gui::QuantitySpinBox(parent);
     infield->setFrame(static_cast<bool>(frameOption));
     infield->setMinimumHeight(0);
+    applyTypingPolicy(infield);
 
     // if we are bound to an expression we need to bind it to the input field
     if (isBound()) {
@@ -1388,6 +1400,7 @@ QWidget* PropertyFloatConstraintItem::createEditor(
     sb->setDecimals(highPrec);  // let users type in the full number, not just 2 decimals. Dont
                                 // truncate what they type.
     sb->setFrame(static_cast<bool>(frameOption));
+    applyTypingPolicy(sb);
     QObject::connect(sb, qOverload<double>(&Gui::DoubleSpinBox::valueChanged), method);
 
     if (isBound()) {
