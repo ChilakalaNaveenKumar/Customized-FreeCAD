@@ -468,8 +468,8 @@ void ViewProviderFemPostObject::updateProperties()
         colorArrays.emplace_back("Not a vector");
     }
     else {
-        int array = Field.getValue() - 1;  // 0 is none
-        vtkDataArray* data = point->GetArray(array);
+        // look the array up by name, the enum skips arrays that are not colorable
+        vtkDataArray* data = point->GetArray(Field.getValueAsString());
         if (!data) {
             m_blockPropertyChanges = false;
             return;
@@ -708,9 +708,8 @@ void ViewProviderFemPostObject::WriteColorData(bool ResetColorBarRange)
         return;
     };
 
-    int array = Field.getValue() - 1;  // 0 is none
     vtkPolyData* pd = m_currentAlgorithm->GetOutput();
-    vtkDataArray* data = pd->GetPointData()->GetArray(array);
+    vtkDataArray* data = pd->GetPointData()->GetArray(Field.getValueAsString());
     if (!data) {
         return;
     }
