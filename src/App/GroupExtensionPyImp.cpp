@@ -40,6 +40,30 @@ std::string GroupExtensionPy::representation() const
     return {"<group extension object>"};
 }
 
+namespace
+{
+// Why obj cannot go into group, or nullptr; shared by addObject, addObjects and setObjects
+const char* cannotAdd(GroupExtension* group, DocumentObject* obj)
+{
+    if (!obj || !obj->isAttachedToDocument()) {
+        return "Cannot add an invalid object";
+    }
+    if (obj->getDocument() != group->getExtendedObject()->getDocument()) {
+        return "Cannot add an object from another document to this group";
+    }
+    if (obj == group->getExtendedObject()) {
+        return "Cannot add a group object to itself";
+    }
+    if (obj->hasExtension(GroupExtension::getExtensionClassTypeId())) {
+        auto* objGroup = obj->getExtensionByType<GroupExtension>();
+        if (objGroup->hasObject(group->getExtendedObject())) {
+            return "Cannot add a group object to a child group";
+        }
+    }
+    return nullptr;
+}
+}  // namespace
+
 PyObject* GroupExtensionPy::newObject(PyObject* args)
 {
     char *sType, *sName = nullptr;
@@ -63,30 +87,9 @@ PyObject* GroupExtensionPy::addObject(PyObject* args)
     }
 
     DocumentObjectPy* docObj = static_cast<DocumentObjectPy*>(object);
-    if (!docObj->getDocumentObjectPtr()
-        || !docObj->getDocumentObjectPtr()->isAttachedToDocument()) {
-        PyErr_SetString(Base::PyExc_FC_GeneralError, "Cannot add an invalid object");
+    if (const char* error = cannotAdd(getGroupExtensionPtr(), docObj->getDocumentObjectPtr())) {
+        PyErr_SetString(Base::PyExc_FC_GeneralError, error);
         return nullptr;
-    }
-
-    if (docObj->getDocumentObjectPtr()->getDocument()
-        != getGroupExtensionPtr()->getExtendedObject()->getDocument()) {
-        PyErr_SetString(Base::PyExc_FC_GeneralError,
-                        "Cannot add an object from another document to this group");
-        return nullptr;
-    }
-    if (docObj->getDocumentObjectPtr() == this->getGroupExtensionPtr()->getExtendedObject()) {
-        PyErr_SetString(Base::PyExc_FC_GeneralError, "Cannot add a group object to itself");
-        return nullptr;
-    }
-    if (docObj->getDocumentObjectPtr()->hasExtension(GroupExtension::getExtensionClassTypeId())) {
-        App::GroupExtension* docGrp =
-            docObj->getDocumentObjectPtr()->getExtensionByType<GroupExtension>();
-        if (docGrp->hasObject(getGroupExtensionPtr()->getExtendedObject())) {
-            PyErr_SetString(Base::PyExc_FC_GeneralError,
-                            "Cannot add a group object to a child group");
-            return nullptr;
-        }
     }
 
     GroupExtension* grp = getGroupExtensionPtr();
@@ -123,6 +126,10 @@ PyObject* GroupExtensionPy::addObjects(PyObject* args)
             }
 
             values[i] = static_cast<DocumentObjectPy*>(*item)->getDocumentObjectPtr();
+            if (const char* error = cannotAdd(getGroupExtensionPtr(), values[i])) {
+                PyErr_SetString(Base::PyExc_FC_GeneralError, error);
+                return nullptr;
+            }
         }
 
         GroupExtension* grp = getGroupExtensionPtr();
@@ -163,6 +170,10 @@ PyObject* GroupExtensionPy::setObjects(PyObject* args)
             }
 
             values[i] = static_cast<DocumentObjectPy*>(*item)->getDocumentObjectPtr();
+            if (const char* error = cannotAdd(getGroupExtensionPtr(), values[i])) {
+                PyErr_SetString(Base::PyExc_FC_GeneralError, error);
+                return nullptr;
+            }
         }
 
         GroupExtension* grp = getGroupExtensionPtr();
