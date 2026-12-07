@@ -58,7 +58,8 @@ using namespace Gui::Dialog;
  *  true to construct a modal dialog.
  */
 DlgParameterImp::DlgParameterImp(QWidget* parent, Qt::WindowFlags fl)
-    : QDialog(parent, fl | Qt::WindowMinMaxButtonsHint)
+    // without the close hint Windows greys out the title bar X (GH-17351)
+    : QDialog(parent, fl | Qt::WindowMinMaxButtonsHint | Qt::WindowCloseButtonHint)
     , ui(new Ui_DlgParameter)
 {
     ui->setupUi(this);
@@ -84,6 +85,9 @@ DlgParameterImp::DlgParameterImp(QWidget* parent, Qt::WindowFlags fl)
     paramValue->setSortingEnabled(true);
     paramValue->sortByColumn(0, Qt::AscendingOrder);
     paramValue->header()->setProperty("showSortIndicator", QVariant(true));
+
+    // the group tree must not be dragged away completely (GH-17351)
+    ui->splitter3->setChildrenCollapsible(false);
 
     QSizePolicy policy = paramValue->sizePolicy();
     policy.setHorizontalStretch(3);
