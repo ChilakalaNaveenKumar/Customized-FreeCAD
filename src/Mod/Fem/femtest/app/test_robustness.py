@@ -130,6 +130,27 @@ class TestWriters(unittest.TestCase):
             ],
         )
 
+    def test_elmer_flow_gravity_follows_a_self_weight_constraint(self):
+        from femsolver.elmer.equations.flow_writer import Flowwriter
+
+        calls = []
+        gravity = FreeCAD.Units.Quantity("9810 mm/s^2")
+
+        def writer(selfweights):
+            return types.SimpleNamespace(
+                constsdef={"Gravity": gravity},
+                convert=lambda quantity, unit: float(FreeCAD.Units.Quantity(quantity).Value) / 1e3,
+                getMember=lambda _: selfweights,
+                constant=lambda key, value: calls.append(value),
+            )
+
+        selfweight = types.SimpleNamespace(
+            GravityAcceleration=gravity, GravityDirection=FreeCAD.Vector(0, 0, -1)
+        )
+        Flowwriter(writer([selfweight]), None).handleFlowConstants()
+        Flowwriter(writer([]), None).handleFlowConstants()
+        self.assertEqual(calls, [(0.0, 0.0, -1.0, 9.81), (0.0, -1.0, 0.0, 9.81)])
+
     def test_elmer_flux_is_solved_after_the_equation_it_reads(self):
         import ObjectsFem
 

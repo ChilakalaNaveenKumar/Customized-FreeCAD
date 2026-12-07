@@ -64,8 +64,16 @@ class Flowwriter:
         return s
 
     def handleFlowConstants(self):
-        gravity = self.write.convert(self.write.constsdef["Gravity"], "L/T^2")
-        self.write.constant("Gravity", (0.0, -1.0, 0.0, gravity))
+        acceleration = self.write.constsdef["Gravity"]
+        direction = (0.0, -1.0, 0.0)
+        # a self weight constraint of the analysis defines the gravity
+        selfweights = self.write.getMember("Fem::ConstraintSelfWeight")
+        if selfweights:
+            acceleration = selfweights[0].GravityAcceleration
+            vec = selfweights[0].GravityDirection
+            direction = (vec.x, vec.y, vec.z)
+        gravity = self.write.convert(acceleration, "L/T^2")
+        self.write.constant("Gravity", (*direction, gravity))
 
     def _updateFlowSolver(self, equation):
         # updates older Flow equations
