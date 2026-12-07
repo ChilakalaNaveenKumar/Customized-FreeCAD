@@ -2523,8 +2523,9 @@ TreeWidget::TargetItemInfo TreeWidget::getTargetInfo(QEvent* ev)
     int threshold = itemRect.height() * 0.20;  // 20% of the item's height as threshold
 
     targetInfo.inBottomHalf = mouseY > itemMidPoint;
-    targetInfo.inThresholdZone = ((mouseY < itemRect.top() + threshold)
-                                  && !targetInfo.targetItem->isExpanded())
+    // the top edge of an expanded container must also reorder, or nothing can be dropped
+    // above a container that is first in its parent (GH-13365)
+    targetInfo.inThresholdZone = (mouseY < itemRect.top() + threshold)
         || (mouseY > itemRect.top() + itemRect.height() - threshold);
     return targetInfo;
 }
