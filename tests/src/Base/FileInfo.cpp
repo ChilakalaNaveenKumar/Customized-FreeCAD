@@ -478,3 +478,13 @@ TEST(FileInfoSafeArchiveEntryPathTest, HostileNamesCannotEscapeWhenJoined)
     EXPECT_EQ(rejected + contained, hostile.size());
     EXPECT_GT(contained, 0U);
 }
+
+// PIT-P0182: a dot in a directory name is not the start of the file's extension
+TEST(FileInfoExtension, IgnoresDotsInDirectories)  // NOLINT
+{
+    EXPECT_EQ(Base::FileInfo("/tmp/dir.d/file").extension(), "");
+    EXPECT_EQ(Base::FileInfo("/tmp/dir.d/file").completeExtension(), "");
+    EXPECT_EQ(Base::FileInfo("/tmp/dir.d/file.tar.gz").extension(), "gz");
+    EXPECT_EQ(Base::FileInfo("/tmp/dir.d/file.tar.gz").completeExtension(), "tar.gz");
+    EXPECT_FALSE(Base::FileInfo("/tmp/a.py/script").hasExtension("py/script"));
+}

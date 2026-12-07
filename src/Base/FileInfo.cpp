@@ -249,7 +249,8 @@ std::wstring FileInfo::toStdWString() const
 std::string FileInfo::extension() const
 {
     std::string::size_type pos = FileName.find_last_of('.');
-    if (pos == std::string::npos) {
+    std::string::size_type sep = FileName.find_last_of('/');
+    if (pos == std::string::npos || (sep != std::string::npos && pos < sep)) {
         return {};
     }
     return FileName.substr(pos + 1);
@@ -257,7 +258,9 @@ std::string FileInfo::extension() const
 
 std::string FileInfo::completeExtension() const
 {
-    std::string::size_type pos = FileName.find_first_of('.');
+    // only the file name: a dot in a directory name does not start the extension
+    std::string::size_type sep = FileName.find_last_of('/');
+    std::string::size_type pos = FileName.find_first_of('.', sep == std::string::npos ? 0 : sep);
     if (pos == std::string::npos) {
         return {};
     }
