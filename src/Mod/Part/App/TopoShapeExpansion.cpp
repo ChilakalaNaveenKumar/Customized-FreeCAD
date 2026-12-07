@@ -2521,6 +2521,22 @@ TopoShape& TopoShape::makeElementPipeShell(
 #endif
     }
 
+    if (!mkPipeShell.IsDone()) {
+        // otherwise MakeSolid() only reports "BRepOffsetAPI_MakePipeShell::MakeSolid"
+        const char* reason = "the pipe could not be built";
+        switch (mkPipeShell.GetStatus()) {
+            case BRepBuilderAPI_PlaneNotIntersectGuide:
+                reason = "a profile plane does not intersect the path";
+                break;
+            case BRepBuilderAPI_ImpossibleContact:
+                reason = "a profile cannot be kept in contact with the path";
+                break;
+            default:
+                break;
+        }
+        FC_THROWM(Base::CADKernelError, "Sweep failed along this path: " << reason);
+    }
+
     if (make_solid == MakeSolid::makeSolid) {
         mkPipeShell.MakeSolid();
     }
