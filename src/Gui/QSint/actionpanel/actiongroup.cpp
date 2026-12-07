@@ -183,7 +183,7 @@ void ActionGroup::paintEvent(QPaintEvent *event)
         case ActionPanelScheme::SlideFolding:
             p.drawPixmap(myDummy->pos(), m_foldPixmap,
                             QRect(0, m_foldPixmap.height() - myDummy->height(),
-                                m_foldPixmap.width(), myDummy->width()));
+                                m_foldPixmap.width(), myDummy->height()));
             break;
         default:
             p.drawPixmap(myDummy->pos(), m_foldPixmap);
