@@ -850,5 +850,44 @@ class TechDrawGuiFixesTest(unittest.TestCase):
             FreeCAD.Units.setSchema(old)
 
 
+    def brokenWidth(self, direction):
+        """x extent of the visible edges of a broken view of the box seen from direction"""
+        import Part
+
+        import Part
+
+        sketch = self.doc.addObject("Sketcher::SketchObject", "Brk%d" % int(direction.y))
+        sketch.Placement = FreeCAD.Placement(FreeCAD.Vector(0, 5, 0), FreeCAD.Rotation(FreeCAD.Vector(1, 0, 0), 90))
+        for x in (3.0, 6.0):
+            sketch.addGeometry(Part.LineSegment(FreeCAD.Vector(x, -5, 0), FreeCAD.Vector(x, 15, 0)))
+        lines = [sketch]
+        self.doc.recompute()
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(self.box)
+        for line in lines:
+            FreeCADGui.Selection.addSelection(line)
+        self.runCommand("TechDraw_BrokenView")
+        broken = [o for o in self.doc.Objects if o.isDerivedFrom("TechDraw::DrawBrokenView")][-1]
+        broken.Direction = direction
+        self.doc.recompute()
+        for _ in range(50):
+            wait(100)
+            if broken.getVisibleEdges():
+                break
+        box = FreeCAD.BoundBox()
+        for e in broken.getVisibleEdges():
+            box.add(e.BoundBox)
+        return box.XLength, broken
+
+    def testBrokenViewWidthDoesNotDependOnTheViewSide(self):
+        """PIT-P0697: seen from the back (X reversed) the broken view is as wide as seen from the front"""
+        front, brokenFront = self.brokenWidth(FreeCAD.Vector(0, -1, 0))
+        self.assertGreater(front, 0.0)
+        self.assertAlmostEqual(front, 10.0 - 3.0 + brokenFront.Gap.Value, delta=0.01)
+        FreeCADGui.Selection.clearSelection()
+        back, brokenBack = self.brokenWidth(FreeCAD.Vector(0, 1, 0))
+        self.assertAlmostEqual(back, 10.0 - 3.0 + brokenBack.Gap.Value, delta=0.01)
+
+
 if __name__ == "__main__":
     unittest.main()
