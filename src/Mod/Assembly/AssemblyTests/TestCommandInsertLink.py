@@ -126,9 +126,33 @@ class TestCommandInsertLink(AssemblyTestBase):
             task.insertionStack.append(obj_data)
 
         # Should handle the mix gracefully - invalid objects skipped, valid ones processed
-        result = task.accept()
+        with patch("FreeCADGui.doCommandSkip") as recorded:
+            result = task.accept()
         self.assertTrue(result, "accept() should return True even with mixed valid/invalid objects")
+        commands = recorded.call_args[0][0]
+        self.assertIn('"ValidObject"', commands)
+        self.assertNotIn("InvalidObject", commands, "skipped entries are not written to the macro")
+        self.assertNotIn("None", commands)
+        self.assertIn("item.Placement.Base = App.Vector(1.0,1.0,1.0)", commands)
         _msg("  Successfully handled mixed valid/invalid objects")
+
+    @patch("FreeCADGui.PySideUic.loadUi")
+    @patch("CommandInsertLink.TaskAssemblyInsertLink.adjustTreeWidgetSize")
+    def test_label_with_quotes_gives_valid_commands(self, _mock_adjustTreeSize, _mock_loadUi):
+        """A label holding quotes or a backslash is written as a valid Python string."""
+        mock_view = MagicMock()
+        mock_view.getSize = MagicMock(return_value=(800, 600))
+        task = CommandInsertLink.TaskAssemblyInsertLink(self.assembly, mock_view)
+        label = "Bolt 3/8\" x 2' \\ long"
+        linked = type("Linked", (), {"Name": "Bolt"})()
+        added = type("Added", (), {"Name": "Bolt001", "Label": label, "LinkedObject": linked})()
+        task.insertionStack.append({"addedObject": added, "translation": App.Vector()})
+        with patch("FreeCADGui.doCommandSkip") as recorded:
+            task.accept()
+        commands = recorded.call_args[0][0]
+        compile(commands, "macro", "exec")
+        line = [text for text in commands.splitlines() if text.startswith("item.Label = ")][0]
+        self.assertEqual(eval(line[len("item.Label = ") :]), label)
 
     @patch("FreeCADGui.PySideUic.loadUi")
     @patch("CommandInsertLink.TaskAssemblyInsertLink.adjustTreeWidgetSize")

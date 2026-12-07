@@ -155,22 +155,20 @@ class TaskAssemblyInsertLink(QtCore.QObject):
             translation = insertionItem["translation"]
 
             # Check if object.Name & object.LinkedObject.Name exists
-            if (
-                not hasattr(object, "Name")
-                or not hasattr(object, "LinkedObject")
-                or not hasattr(object.LinkedObject, "Name")
+            if not isinstance(getattr(object, "Name", None), str) or not isinstance(
+                getattr(getattr(object, "LinkedObject", None), "Name", None), str
             ):
                 continue
 
             commands = commands + (
                 f'item = assembly.newObject("App::Link", "{object.Name}")\n'
                 f'item.LinkedObject = App.ActiveDocument.getObject("{object.LinkedObject.Name}")\n'
-                f'item.Label = "{object.Label}"\n'
+                f"item.Label = {object.Label!r}\n"
             )
 
             if translation != App.Vector():
                 commands = commands + (
-                    f"item.Placement.base = App.Vector({translation.x},"
+                    f"item.Placement.Base = App.Vector({translation.x},"
                     f"{translation.y},"
                     f"{translation.z})\n"
                 )
