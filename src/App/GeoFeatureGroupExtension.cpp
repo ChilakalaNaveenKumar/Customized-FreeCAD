@@ -160,12 +160,37 @@ GeoFeatureGroupExtension::addObjects(std::vector<App::DocumentObject*> objects)
         }
 
         std::vector<App::DocumentObject*> links;
+        std::vector<App::DocumentObject*> needed;
 
         // Prevent from extracting children of nested groups fixed issue:(#26743, #28830)
         // As groups manage their own local coordinate systems and children,
         // so transfer this and remove from the old group. if not a group then get CSRelevantLinks
         if (!object->hasExtension(GeoFeatureGroupExtension::getExtensionClassTypeId())) {
             links = getCSRelevantLinks(object);
+            // the objects it needs through local links, recursively
+            for (std::vector<DocumentObject*> todo {object}; !todo.empty();) {
+                auto current = todo.back();
+                todo.pop_back();
+                std::vector<DocumentObject*> outList;
+                getCSOutList(current, outList);
+                for (auto out : outList) {
+                    if (out != object && std::ranges::find(needed, out) == needed.end()) {
+                        needed.push_back(out);
+                        todo.push_back(out);
+                    }
+                }
+            }
+        }
+
+        // The old group decides which related objects leave with the object: what stays there
+        // (e.g. the features of a Body) is only taken if the object needs it (GH-30501)
+        auto* oldGroup = App::GeoFeatureGroupExtension::getGroupOfObject(object);
+        if (oldGroup && oldGroup != getExtendedObject()) {
+            oldGroup->getExtensionByType<App::GroupExtension>()->removeObject(object);
+            std::erase_if(links, [&](App::DocumentObject* link) {
+                return App::GeoFeatureGroupExtension::getGroupOfObject(link) == oldGroup
+                    && std::ranges::find(needed, link) == needed.end();
+            });
         }
         links.push_back(object);
 

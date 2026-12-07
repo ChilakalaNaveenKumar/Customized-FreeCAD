@@ -203,6 +203,48 @@ TEST_F(DocumentObjectTest, parentsIncludeRootWhenOnlyLinksHoldIt)
     EXPECT_THAT(paths, ::testing::Contains("GroupLink:Outer.Part.Link."));
 }
 
+// GH-30501: moving a sketch from a Body to a parent part leaves the features that use it in the
+// Body; between plain parts the dependents still move along
+TEST_F(DocumentObjectTest, movingOutOfBodyKeepsBodyFeatures)
+{
+    try {
+        Base::Interpreter().runString(
+            "import FreeCAD, Part, PartDesign, Sketcher\n"
+            "_d = FreeCAD.ActiveDocument\n"
+            "_p1 = _d.addObject('App::Part', 'P1')\n"
+            "_p2 = _d.addObject('App::Part', 'P2')\n"
+            "_p1.addObject(_p2)\n"
+            "_b = _d.addObject('PartDesign::Body', 'Body')\n"
+            "_p2.addObject(_b)\n"
+            "def _rect(sk, a, b):\n"
+            "    v = [FreeCAD.Vector(a, a, 0), FreeCAD.Vector(b, a, 0), FreeCAD.Vector(b, b, 0),"
+            " FreeCAD.Vector(a, b, 0)]\n"
+            "    for i in range(4):\n"
+            "        sk.addGeometry(Part.LineSegment(v[i], v[(i + 1) % 4]))\n"
+            "_ref = _b.newObject('Sketcher::SketchObject', 'Ref')\n"
+            "_rect(_ref, 2, 4)\n"
+            "_s1 = _b.newObject('Sketcher::SketchObject', 'S1')\n"
+            "_rect(_s1, 0, 10)\n"
+            "_pad = _b.newObject('PartDesign::Pad', 'Pad')\n"
+            "_pad.Profile = _s1\n"
+            "_d.recompute()\n"
+            "_s2 = _b.newObject('Sketcher::SketchObject', 'S2')\n"
+            "_s2.addExternal('Ref', 'Edge1')\n"
+            "_pocket = _b.newObject('PartDesign::Pocket', 'Pocket')\n"
+            "_pocket.Profile = _s2\n"
+            "_d.recompute()\n"
+            "_p1.addObject(_ref)\n"
+            "_result = [o.Name for o in _b.Group] == ['S1', 'Pad', 'S2', 'Pocket']"
+            " and _p1.hasObject(_ref, False)\n"
+        );
+    }
+    catch (Base::Exception& e) {
+        FAIL() << e.what();
+    }
+    Base::PyGILStateLocker lock;
+    EXPECT_TRUE(Base::Interpreter().runStringObject("_result").isTrue());
+}
+
 // GH-26351: removing a copied origin that lists the original datums keeps the original ones
 TEST_F(DocumentObjectTest, removingCopiedOriginKeepsSharedDatums)
 {
