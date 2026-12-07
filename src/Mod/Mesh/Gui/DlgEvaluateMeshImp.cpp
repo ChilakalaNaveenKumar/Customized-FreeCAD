@@ -1072,9 +1072,13 @@ void DlgEvaluateMeshImp::onRepairSelfIntersectionButtonClicked()
         Gui::Document* doc = Gui::Application::Instance->getDocument(docName);
         doc->openCommand(QT_TRANSLATE_NOOP("Command", "Fix self-intersections"));
 
-        Mesh::MeshObject* mesh = d->meshFeature->Mesh.startEditing();
-        mesh->removeSelfIntersections(d->self_intersections);
-        d->meshFeature->Mesh.finishEditing();
+        // as Python, like the other repair buttons, so it is recorded in macros
+        Gui::Command::doCommand(
+            Gui::Command::App,
+            "App.getDocument(\"%s\").getObject(\"%s\").fixSelfIntersections()",
+            docName,
+            d->meshFeature->getNameInDocument()
+        );
         doc->commitCommand();
         doc->getDocument()->recompute();
 

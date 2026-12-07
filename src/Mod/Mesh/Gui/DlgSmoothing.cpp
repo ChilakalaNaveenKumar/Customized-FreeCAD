@@ -186,6 +186,26 @@ bool TaskSmoothing::accept()
                 hasSelection = true;
             }
         }
+        if (!widget->smoothSelection()) {
+            // whole meshes are smoothed through Python so the step is recorded in macros
+            const char* methods[] = {"", "Taubin", "Laplace", "MedianFilter"};
+            const int index = static_cast<int>(widget->method());
+            if (index >= 1 && index <= 3) {
+                std::string object = Gui::Command::getObjectCmd(mesh);
+                Gui::Command::doCommand(Gui::Command::Doc, "smoothed = %s.Mesh.copy()", object.c_str());
+                Gui::Command::doCommand(
+                    Gui::Command::Doc,
+                    "smoothed.smooth(Method=\"%s\", Iteration=%d, Lambda=%.17g, Micro=%.17g)",
+                    methods[index],
+                    widget->iterations(),
+                    widget->lambdaStep(),
+                    widget->microStep()
+                );
+                Gui::Command::doCommand(Gui::Command::Doc, "%s.Mesh = smoothed", object.c_str());
+                Gui::Command::doCommand(Gui::Command::Doc, "del smoothed");
+                continue;
+            }
+        }
         Mesh::MeshObject* mm = mesh->Mesh.startEditing();
         switch (widget->method()) {
             case MeshGui::DlgSmoothing::Taubin: {

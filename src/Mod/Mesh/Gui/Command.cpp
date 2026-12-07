@@ -1766,20 +1766,21 @@ void CmdMeshMerge::activated(int)
         return;
     }
 
+    // run as Python so the step is recorded in macros like other commands
     openCommand(QT_TRANSLATE_NOOP("Command", "Mesh merge"));
-    Mesh::Feature* pcFeature = pcDoc->addObject<Mesh::Feature>("Mesh");
-    Mesh::MeshObject* newMesh = pcFeature->Mesh.startEditing();
     std::vector<App::DocumentObject*> objs = Gui::Selection().getObjectsOfType(
         Mesh::Feature::getClassTypeId()
     );
+    doCommand(Doc, "import Mesh");
+    doCommand(Doc, "merged = Mesh.Mesh()");
     for (auto obj : objs) {
-        const MeshObject& mesh = static_cast<Mesh::Feature*>(obj)->Mesh.getValue();
-        MeshCore::MeshKernel kernel = mesh.getKernel();
-        kernel.Transform(mesh.getTransform());
-        newMesh->addMesh(kernel);
+        // the merged mesh has no placement, so each part is moved to where it is shown
+        doCommand(Doc, "part = %s.Mesh.copy()", getObjectCmd(obj).c_str());
+        doCommand(Doc, "part.transform(part.Placement.toMatrix())");
+        doCommand(Doc, "merged.addMesh(part)");
     }
-
-    pcFeature->Mesh.finishEditing();
+    doCommand(Doc, "App.ActiveDocument.addObject(\"Mesh::Feature\", \"Mesh\").Mesh = merged");
+    doCommand(Doc, "del merged, part");
     updateActive();
     commitCommand();
 }
@@ -1817,16 +1818,12 @@ void CmdMeshSplitComponents::activated(int)
         Mesh::Feature::getClassTypeId()
     );
     for (auto obj : objs) {
-        const MeshObject& mesh = static_cast<Mesh::Feature*>(obj)->Mesh.getValue();
-        std::vector<std::vector<Mesh::FacetIndex>> comps = mesh.getComponents();
-
-        for (const auto& comp : comps) {
-            std::unique_ptr<MeshObject> kernel(mesh.meshFromSegment(comp));
-            kernel->setTransform(mesh.getTransform());
-
-            Mesh::Feature* feature = pcDoc->addObject<Mesh::Feature>("Component");
-            feature->Mesh.setValuePtr(kernel.release());
-        }
+        doCommand(
+            Doc,
+            "for component in %s.Mesh.getSeparateComponents():\n"
+            "    App.ActiveDocument.addObject(\"Mesh::Feature\", \"Component\").Mesh = component",
+            getObjectCmd(obj).c_str()
+        );
     }
 
     updateActive();
@@ -1881,14 +1878,20 @@ void CmdMeshScale::activated(int)
     std::vector<App::DocumentObject*> objs = Gui::Selection().getObjectsOfType(
         Mesh::Feature::getClassTypeId()
     );
-    Base::Matrix4D mat;
-    mat.scale(factor, factor, factor);
     for (auto obj : objs) {
-        MeshObject* mesh = static_cast<Mesh::Feature*>(obj)->Mesh.startEditing();
-        MeshCore::MeshKernel& kernel = mesh->getKernel();
-        kernel.Transform(mat);
-        static_cast<Mesh::Feature*>(obj)->Mesh.finishEditing();
+        std::string object = getObjectCmd(obj);
+        doCommand(Doc, "scaled = %s.Mesh.copy()", object.c_str());
+        doCommand(
+            Doc,
+            "scaled.transform(App.Matrix(%.17g, 0, 0, 0, 0, %.17g, 0, 0, 0, 0, %.17g, 0, 0, 0, 0, "
+            "1))",
+            factor,
+            factor,
+            factor
+        );
+        doCommand(Doc, "%s.Mesh = scaled", object.c_str());
     }
+    doCommand(Doc, "del scaled");
 
     updateActive();
     commitCommand();

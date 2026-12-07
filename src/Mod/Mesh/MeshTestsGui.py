@@ -440,3 +440,63 @@ class MeshFixesGuiTests(unittest.TestCase):
         # PIT-P1338: the split angle from the panel was used as radians
         self.assertEqual(self.curveSegments(30.0), 2)
         self.assertEqual(self.curveSegments(60.0), 1)
+
+    def consoleText(self):
+        consoles = [
+            w
+            for w in QtWidgets.QApplication.allWidgets()
+            if w.metaObject().className() == "Gui::PythonConsole"
+        ]
+        return "\n".join(c.toPlainText() for c in consoles)
+
+    def testMeshEditCommandsRunAsPythonAndUndo(self):
+        # PIT-P1345: Scale, Merge and Split edited kernels in C++, unseen by macros and the console
+        doc = self.newDoc("MeshPyCommands")
+        a = self.addBox(doc, "A", 2)
+        b = self.addBox(doc, "B", 2)
+        b.Placement.Base = FreeCAD.Vector(10, 0, 0)
+        doc.recompute()
+
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(a)
+        FreeCADGui.Selection.addSelection(b)
+        FreeCADGui.runCommand("Mesh_Merge")
+        _pump()
+        merged = doc.Objects[-1]
+        self.assertEqual(merged.Mesh.CountFacets, 24)
+        self.assertAlmostEqual(merged.Mesh.BoundBox.XMax, b.Mesh.BoundBox.XMax, 5)
+        self.assertGreater(b.Mesh.BoundBox.XMax, 10.0)
+        self.assertIn("merged.addMesh(part)", self.consoleText())
+
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(merged)
+        count = len(doc.Objects)
+        FreeCADGui.runCommand("Mesh_SplitComponents")
+        _pump()
+        self.assertEqual(len(doc.Objects), count + 2)
+        self.assertIn("getSeparateComponents()", self.consoleText())
+        doc.undo()
+        self.assertEqual(len(doc.Objects), count)
+
+        def answer(widget):
+            if isinstance(widget, QtWidgets.QInputDialog):
+                widget.setDoubleValue(3.0)
+                widget.accept()
+
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(a)
+        stop = _answer_modals(answer)
+        FreeCADGui.runCommand("Mesh_Scale")
+        _pump()
+        stop()
+        self.assertAlmostEqual(a.Mesh.BoundBox.XLength, 6.0, 5)
+        self.assertIn("scaled.transform(", self.consoleText())
+        doc.undo()
+        self.assertAlmostEqual(a.Mesh.BoundBox.XLength, 2.0, 5)
+
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(a)
+        FreeCADGui.runCommand("Mesh_Smoothing")
+        _pump()
+        self.assertTrue(_press_task_button(QtWidgets.QDialogButtonBox.Ok))
+        self.assertIn("smoothed.smooth(Method=", self.consoleText())
