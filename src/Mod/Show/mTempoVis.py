@@ -182,7 +182,7 @@ class TempoVis(object):
         """
         if not self.has(detail):
             return
-        self._restore_detail(detail)
+        self._restoreDetail(detail)
         if ultimate:
             self.forgetDetail(detail)
 

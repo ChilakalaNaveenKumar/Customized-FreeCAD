@@ -35,7 +35,7 @@ class TVStack(object):
     _rewind_tv = None
 
     def __init__(self, document):
-        self.document = None
+        self.document = document
         self.index_LUT = {}
         self.stack = []
         from . import TVObserver  # to start the observer

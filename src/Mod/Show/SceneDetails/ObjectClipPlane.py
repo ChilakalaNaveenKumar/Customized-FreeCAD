@@ -90,16 +90,15 @@ def getClipPlaneNode(viewprovider, make_if_missing=True):
     sa.setType(coin.SoClipPlane.getClassTypeId())
     sa.setName("TVClipPlane")
     sa.traverse(viewprovider.RootNode)
-    if sa.isFound() and sa.getPath().getLength() == 1:
+    if sa.isFound():
         return sa.getPath().getTail()
-    elif not sa.isFound():
-        if not make_if_missing:
-            return None
-        clipplane = coin.SoClipPlane()
-        viewprovider.RootNode.insertChild(clipplane, 0)
-        clipplane.setName("TVClipPlane")
-        clipplane.on.setValue(False)  # make sure the plane is not activated by default
-        return clipplane
+    if not make_if_missing:
+        return None
+    clipplane = coin.SoClipPlane()
+    viewprovider.RootNode.insertChild(clipplane, 0)
+    clipplane.setName("TVClipPlane")
+    clipplane.on.setValue(False)  # make sure the plane is not activated by default
+    return clipplane
 
 
 def placement2plane(placement, offset):
@@ -114,5 +113,5 @@ def clipPlane(obj, enable, placement=None, offset=0, tv=None):
         from Show import TempoVis
 
         tv = TempoVis(obj.Document)
-    tv.modify(ClipPlane(obj, enable, placement, offset))
+    tv.modify(ObjectClipPlane(obj, enable, placement, offset))
     return tv
