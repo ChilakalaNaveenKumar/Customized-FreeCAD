@@ -157,6 +157,9 @@ def edit_type(obj):
         return
 
     typerel = getattr(element, "IsTypedBy", None)
+    if typerel is None:
+        # IFC2X3 has no IsTypedBy inverse
+        typerel = [r for r in getattr(element, "IsDefinedBy", []) if r.is_a("IfcRelDefinesByType")]
     if obj.Type:
         # verify the type is compatible -ex IFcWall in IfcWallType
         if obj.Type.Class != element.is_a().removesuffix("StandardCase") + "Type":

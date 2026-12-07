@@ -629,3 +629,28 @@ class TestArchRegressions(TestArchBase.TestArchBase):
                 self.assertAlmostEqual(shapes[0].Shape.Volume, 200 * 2500 * 5000, delta=1e3)
             finally:
                 App.closeDocument(newdoc.Name)
+
+    def test_native_ifc_edit_type_in_ifc2x3(self):
+        """Assigning a type to an IFC2X3 element does not fail on the missing IsTypedBy inverse."""
+        from nativeifc import ifc_tools, ifc_types
+
+        proj = ifc_tools.create_document(self.document, silent=True)
+        proj.Proxy.silent = True
+        proj.Schema = "IFC2X3"
+        self.document.recompute()
+        site = ifc_tools.aggregate(Arch.makeSite(), proj)
+        building = ifc_tools.aggregate(Arch.makeBuilding(), site)
+        storey = ifc_tools.aggregate(Arch.makeFloor(), building)
+        wall = ifc_tools.aggregate(Arch.makeWall(None, 200, 400, 20), storey)
+        self.document.recompute()
+        params = App.ParamGet("User parameter:BaseApp/Preferences/Mod/NativeIFC")
+        params.SetBool("ConvertTypeAskAgain", False)
+        params.SetBool("ConvertTypeKeepOriginal", True)
+        try:
+            ifc_types.convert_to_type(wall, keep_object=True)
+            self.document.recompute()
+            self.assertTrue(wall.Type)
+            ifc_types.edit_type(wall)
+        finally:
+            params.RemBool("ConvertTypeAskAgain")
+            params.RemBool("ConvertTypeKeepOriginal")
