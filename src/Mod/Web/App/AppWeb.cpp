@@ -23,6 +23,7 @@
  ***************************************************************************/
 
 #include <limits>
+#include <map>
 #include <sstream>
 
 #include <Base/Console.h>
@@ -44,6 +45,11 @@ public:
             "startServer",
             &Module::startServer,
             "startServer(address=127.0.0.1,port=0) -- Start a server."
+        );
+        add_varargs_method(
+            "stopServer",
+            &Module::stopServer,
+            "stopServer(port) -- Stop a server started with startServer."
         );
         add_varargs_method(
             "waitForConnection",
@@ -94,6 +100,7 @@ private:
         if (server->listen(address, port)) {
             QString a = server->serverAddress().toString();
             quint16 p = server->serverPort();
+            servers()[p] = server;
             Py::Tuple t(2);
             t.setItem(0, Py::String(a.toStdString()));
             t.setItem(1, Py::Long(p));
@@ -105,6 +112,28 @@ private:
             out << "Server failed to listen at address " << addr << " and port " << port;
             throw Py::RuntimeError(out.str());
         }
+    }
+
+    static std::map<quint16, AppServer*>& servers()
+    {
+        static std::map<quint16, AppServer*> started;
+        return started;
+    }
+
+    Py::Object stopServer(const Py::Tuple& args)
+    {
+        int port = 0;
+        if (!PyArg_ParseTuple(args.ptr(), "i", &port)) {
+            throw Py::Exception();
+        }
+        auto it = servers().find(static_cast<quint16>(port));
+        if (port < 0 || port > std::numeric_limits<quint16>::max() || it == servers().end()) {
+            throw Py::RuntimeError("no server is listening on this port");
+        }
+        it->second->close();
+        it->second->deleteLater();
+        servers().erase(it);
+        return Py::None();
     }
 
     Py::Object waitForConnection(const Py::Tuple& args)

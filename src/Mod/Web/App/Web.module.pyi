@@ -15,6 +15,9 @@ _ServerFirewall: TypeAlias = Callable[[str], bool]
 def startServer(address: str = "127.0.0.1", port: int = 0, /) -> _ServerAddress:
     """Start one listening server and return its bound address and port."""
 
+def stopServer(port: int, /) -> None:
+    """Stop and remove a server started with startServer; raise if none listens on port."""
+
 def waitForConnection(
     address: str = "127.0.0.1",
     port: int = 0,
