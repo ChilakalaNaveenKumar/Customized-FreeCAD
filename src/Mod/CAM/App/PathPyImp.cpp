@@ -77,7 +77,13 @@ int PathPy::PyInit(PyObject* args, PyObject* /*kwd*/)
     }
     PyErr_Clear();  // set by PyArg_ParseTuple()
     if (PyArg_ParseTuple(args, "|s", &gcode)) {
-        getToolpathPtr()->setFromGCode(gcode);
+        try {
+            getToolpathPtr()->setFromGCode(gcode);
+        }
+        catch (const Base::Exception& e) {
+            PyErr_SetString(PyExc_ValueError, e.what());
+            return -1;
+        }
         return 0;
     }
     PyErr_SetString(PyExc_TypeError, "Argument must be a list of commands or a gcode string");

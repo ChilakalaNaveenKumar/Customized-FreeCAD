@@ -339,3 +339,9 @@ G0 Z0.500000
             self.assertAlmostEqual(path.Length, math.hypot(10, 20), delta=1e-6, msg=name)
             self.assertAlmostEqual(path.BoundBox.ZMin, -20, delta=1e-6, msg=name)
             self.assertAlmostEqual(path.BoundBox.XMax, 10, delta=1e-6, msg=name)
+
+    def test_path_from_bad_gcode_string_raises_value_error(self):
+        """A malformed annotation in a G-code string raises ValueError instead of aborting."""
+        with self.assertRaises(ValueError):
+            Path.Path("G81 X1; RetractMode:'G98'")
+        self.assertEqual(len(Path.Path("G1 X1 Y2").Commands), 1)
