@@ -28,6 +28,7 @@
 
 
 #include "WriterStep.h"
+#include "Tools.h"
 #include <Base/Exception.h>
 #include <App/Application.h>
 #include <Mod/Part/App/encodeFilename.h>
@@ -55,6 +56,7 @@ void WriterStep::write(Handle(TDocStd_Document) hDoc) const  // NOLINT
     writer.SetShapeProcessFlags(aFlags);
 #endif
     Part::Interface::writeStepAssembly(Part::Interface::Assembly::On);
+    Tools::addMissingEdgeCurves(hDoc);
     writer.Transfer(hDoc, STEPControl_AsIs);
 
     APIHeaderSection_MakeHeader makeHeader(writer.ChangeWriter().Model());

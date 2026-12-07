@@ -57,6 +57,41 @@ class StepExportColorTest(unittest.TestCase):
             self.assertLessEqual(value, 1.0)
 
 
+class ExportEdgeWithoutCurveTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.doc = App.newDocument()
+
+    def tearDown(self):
+        App.closeDocument(self.doc.Name)
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def _mirroredCylinder(self, dropCurve3d):
+        import Part
+
+        # Drop the first edge's curve on the cylinder face (and its 3D curve) from the BREP text
+        lines = Part.makeCylinder(5, 10).exportBrepToString().split("\n")
+        edge = lines.index("Ed")
+        drop = {edge + 3} | ({edge + 2} if dropCurve3d else set())
+        shape = Part.Shape()
+        shape.importBrepFromString("\n".join(l for i, l in enumerate(lines) if i not in drop))
+        obj = self.doc.addObject("Part::Feature", "Mirror")
+        obj.Shape = shape.mirror(App.Vector(), App.Vector(1, 0, 0))
+        return obj
+
+    def testExportDoesNotCrash(self):
+        """A mirrored shape with an edge missing its curves segfaulted the writers (#34763)"""
+        import Part
+
+        for ext in ("step", "iges"):
+            fileName = os.path.join(self.dir, "out." + ext)
+            Import.export([self._mirroredCylinder(False)], fileName)
+            self.assertAlmostEqual(Part.read(fileName).Volume, math.pi * 250, 1)
+            # Without any curve left the edge cannot be repaired: an error instead of a crash
+            with self.assertRaisesRegex(Exception, "edge without geometry"):
+                Import.export([self._mirroredCylinder(True)], fileName)
+
+
 class StepZTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()

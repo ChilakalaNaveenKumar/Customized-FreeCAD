@@ -27,6 +27,7 @@
 #include <limits>
 
 #include <Quantity_ColorRGBA.hxx>
+#include <TDocStd_Document.hxx>
 #include <TopoDS_Shape.hxx>
 #include <XCAFDoc_ColorTool.hxx>
 #include <XCAFDoc_ShapeTool.hxx>
@@ -79,6 +80,9 @@ struct Tools
         Handle(XCAFDoc_ColorTool) aColorTool,
         int depth = 0
     );
+    // Give every edge a 3D curve and a curve on each of its faces, which the STEP and IGES
+    // writers dereference without checking. Throws if an edge cannot be repaired.
+    static void addMissingEdgeCurves(Handle(TDocStd_Document) hDoc);
 };
 
 }  // namespace Import

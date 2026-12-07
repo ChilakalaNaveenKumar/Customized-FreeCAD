@@ -25,7 +25,15 @@
 
 #include <algorithm>
 
+#include <BRepLib.hxx>
+#include <BRep_Tool.hxx>
+#include <ShapeFix_Edge.hxx>
+#include <Standard_Failure.hxx>
+#include <TDF_LabelSequence.hxx>
 #include <TDataStd_Name.hxx>
+#include <TopExp_Explorer.hxx>
+#include <TopoDS.hxx>
+#include <XCAFDoc_DocumentTool.hxx>
 #include <TDF_ChildIterator.hxx>
 #include <TDF_Tool.hxx>
 
@@ -35,6 +43,7 @@
 
 #include "Tools.h"
 #include <Base/Console.h>
+#include <Base/Exception.h>
 #include <Mod/Part/App/TopoShape.h>
 
 // See https://dev.opencascade.org/content/occt-3d-viewer-becomes-srgb-aware
@@ -153,5 +162,53 @@ void Tools::dumpLabels(
     TDF_ChildIterator it;
     for (it.Initialize(label); it.More(); it.Next()) {
         dumpLabels(it.Value(), aShapeTool, aColorTool, depth + 1);
+    }
+}
+
+void Tools::addMissingEdgeCurves(Handle(TDocStd_Document) hDoc)
+{
+    Handle(XCAFDoc_ShapeTool) aShapeTool = XCAFDoc_DocumentTool::ShapeTool(hDoc->Main());
+    TDF_LabelSequence labels;
+    aShapeTool->GetShapes(labels);
+    ShapeFix_Edge fixer;
+    for (int i = 1; i <= labels.Length(); ++i) {
+        TopoDS_Shape shape = XCAFDoc_ShapeTool::GetShape(labels.Value(i));
+        for (TopExp_Explorer xpFace(shape, TopAbs_FACE); xpFace.More(); xpFace.Next()) {
+            const TopoDS_Face& face = TopoDS::Face(xpFace.Current());
+            for (TopExp_Explorer xpEdge(face, TopAbs_EDGE); xpEdge.More(); xpEdge.Next()) {
+                const TopoDS_Edge& edge = TopoDS::Edge(xpEdge.Current());
+                Standard_Real first {}, last {};
+                if (BRep_Tool::Degenerated(edge)
+                    || !BRep_Tool::CurveOnSurface(edge, face, first, last).IsNull()) {
+                    continue;
+                }
+                // The edges are shared with the exported objects; adding the missing
+                // curves in place keeps their identity for the document's labels.
+                bool repaired = false;
+                try {
+                    if (BRep_Tool::Curve(edge, first, last).IsNull()) {
+                        BRepLib::BuildCurve3d(edge, BRep_Tool::Tolerance(edge));
+                    }
+                    if (!BRep_Tool::Curve(edge, first, last).IsNull()) {
+                        fixer.FixAddPCurve(
+                            edge,
+                            face,
+                            BRep_Tool::IsClosed(edge, face),
+                            BRep_Tool::Tolerance(edge)
+                        );
+                    }
+                    repaired = !BRep_Tool::CurveOnSurface(edge, face, first, last).IsNull();
+                }
+                catch (const Standard_Failure&) {
+                    repaired = false;
+                }
+                if (!repaired) {
+                    throw Base::CADKernelError(
+                        "Cannot export: a shape has an edge without geometry on one of its "
+                        "faces. Check and repair the shape first."
+                    );
+                }
+            }
+        }
     }
 }

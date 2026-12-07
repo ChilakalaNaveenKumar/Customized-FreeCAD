@@ -30,6 +30,7 @@
 
 
 #include "WriterIges.h"
+#include "Tools.h"
 #include <Base/Exception.h>
 #include <App/Application.h>
 #include <Mod/Part/App/encodeFilename.h>
@@ -53,6 +54,7 @@ void WriterIges::write(Handle(TDocStd_Document) hDoc) const  // NOLINT
     header.SetCompanyName(new TCollection_HAsciiString(Part::Interface::writeIgesHeaderCompany()));
     header.SetSendName(new TCollection_HAsciiString(Part::Interface::writeIgesHeaderProduct()));
     writer.Model()->SetGlobalSection(header);
+    Tools::addMissingEdgeCurves(hDoc);
     writer.Transfer(hDoc);
     Standard_Boolean ret = writer.Write(name8bit.c_str());
     if (!ret) {
