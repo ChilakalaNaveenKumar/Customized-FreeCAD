@@ -5754,7 +5754,42 @@ PropertyXLinkContainer::PropertyXLinkContainer()
     _LinkRestored = false;
 }
 
-PropertyXLinkContainer::~PropertyXLinkContainer() = default;
+// Drops the owner's back-link edges from objects of other open documents. Those objects are
+// found by name (the _XLinks keys), as deps in the owner's document may already be deleted.
+static void removeExternalPropDeps(std::map<std::pair<std::string, DocumentObject*>, bool>& propDeps,
+                                   const std::map<std::string, std::unique_ptr<PropertyXLink>>& xlinks,
+                                   const char* name,
+                                   DocumentObject* owner)
+{
+    std::set<DocumentObject*> external;
+    for (const auto& v : xlinks) {
+        auto pos = v.first.find('#');
+        auto doc = GetApplication().getDocument(v.first.substr(0, pos).c_str());
+        if (pos != std::string::npos && doc && doc != owner->getDocument()) {
+            if (auto obj = doc->getObject(v.first.substr(pos + 1).c_str())) {
+                external.insert(obj);
+            }
+        }
+    }
+    std::erase_if(propDeps, [&](auto const& kv) {
+        DocumentObject* dep = kv.first.second;
+        if (!external.contains(dep)) {
+            return false;
+        }
+        if (!kv.second) {
+            dep->_removeBackLinkProp(name, owner, kv.first.first.c_str());
+        }
+        return true;
+    });
+}
+
+PropertyXLinkContainer::~PropertyXLinkContainer()
+{
+    // Objects of other, still open documents keep back-link edges to the owner: drop them
+    if (auto owner = dynamic_cast<App::DocumentObject*>(getContainer())) {
+        removeExternalPropDeps(_PropDeps, _XLinks, getName(), owner);
+    }
+}
 
 void PropertyXLinkContainer::afterRestore()
 {
@@ -6149,6 +6184,10 @@ void PropertyXLinkContainer::clearDeps()
         }
     }
 
+    if (owner->testStatus(ObjectStatus::Destroy)) {
+        // Same-document deps may already be deleted, so only touch those of other documents
+        removeExternalPropDeps(_PropDeps, _XLinks, getName(), owner);
+    }
     removePropDeps(nullptr, owner->testStatus(ObjectStatus::Destroy) ? nullptr : owner);
     _Deps.clear();
     _XLinks.clear();

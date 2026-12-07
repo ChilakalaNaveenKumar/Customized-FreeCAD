@@ -2,6 +2,8 @@
 
 #include <gtest/gtest.h>
 
+#include <filesystem>
+
 #include "Base/Quantity.h"
 
 #include "App/Application.h"
@@ -93,3 +95,36 @@ TEST_F(PropertyExpressionEngineTest, executeCrossPropertyReference)
 }
 
 // clang-format on
+
+// https://github.com/FreeCAD/FreeCAD/issues/33685
+TEST(PropertyExpressionEngineXDoc, closingDependentDocumentDropsBackLinkEdges)
+{
+    tests::initApplication();
+    auto& app = App::GetApplication();
+    std::string srcName = app.getUniqueDocumentName("xsrc");
+    auto src = app.newDocument(srcName.c_str(), "x");
+    auto vars = src->addObject("App::VarSet", "Vars");
+    vars->addDynamicProperty("App::PropertyLength", "bh");
+    auto file = std::filesystem::temp_directory_path() / (srcName + ".FCStd");
+    src->saveAs(file.string().c_str());
+    std::string depName = app.getUniqueDocumentName("xdep");
+    auto dep = app.newDocument(depName.c_str(), "x");
+    auto depFile = std::filesystem::temp_directory_path() / (depName + ".FCStd");
+    dep->saveAs(depFile.string().c_str());
+    auto use = dep->addObject("App::VarSet", "Use");
+    use->addDynamicProperty("App::PropertyLength", "L");
+    use->setExpression(
+        App::ObjectIdentifier::parse(use, "L"),
+        std::shared_ptr<App::Expression>(App::Expression::parse(use, srcName + "#Vars.bh"))
+    );
+    dep->recompute();
+    ASSERT_FALSE(vars->getInListProp().empty());
+
+    app.closeDocument(depName.c_str());
+    // A stale edge points at the deleted object and crashed the next recompute
+    EXPECT_TRUE(vars->getInListProp().empty());
+    EXPECT_NO_THROW(src->recompute());
+    app.closeDocument(srcName.c_str());
+    std::filesystem::remove(file);
+    std::filesystem::remove(depFile);
+}
