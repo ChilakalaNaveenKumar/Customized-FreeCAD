@@ -346,6 +346,8 @@ void DlgSettingsLightSources::resetSettingsToDefaults()
     hGrp->RemoveASCII("FillLightDirection");
 
     loadSettings();
+    // configureViewer() adds the preview nodes again, so drop the old ones first
+    static_cast<SoSeparator*>(view->getSceneGraph())->removeAllChildren();
     configureViewer();
 }
 
