@@ -615,7 +615,7 @@ class CurtainWall(ArchComponent.Component):
         # construct diagonal mullions
         dmullions = []
         if dedges:
-            n = dedges[0].Vertexes[-1].Point.sub(dedges[0].Point)
+            n = dedges[0].Vertexes[-1].Point.sub(dedges[0].Vertexes[0].Point)
             dprofile = self.getMullionProfile(obj, "Diagonal")
             if dprofile:
                 for dedge in dedges:

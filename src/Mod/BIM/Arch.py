@@ -1159,6 +1159,7 @@ def makeRoof(
     )
 
     # Initialize all relevant properties
+    roof.Face = facenr
     if baseobj:
         roof.Base = baseobj
         if hasattr(roof.Base, "Shape"):

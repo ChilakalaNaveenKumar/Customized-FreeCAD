@@ -111,12 +111,16 @@ class _Fence(ArchComponent.Component):
 
     def dumps(self):
         if hasattr(self, "sectionFaceNumbers"):
-            return self.sectionFaceNumbers
+            return (self.sectionFaceNumbers,)
         return None
 
     def loads(self, state):
-        if state is not None and isinstance(state, tuple):
-            self.sectionFaceNumbers = state[0]
+        if isinstance(state, (list, tuple)) and state:
+            if isinstance(state[0], (list, tuple)):
+                self.sectionFaceNumbers = list(state[0])
+            else:
+                # older files stored the list itself
+                self.sectionFaceNumbers = list(state)
         self.Type = "Fence"
 
     def execute(self, obj):

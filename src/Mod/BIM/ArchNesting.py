@@ -67,7 +67,7 @@ class Nester:
         self.container = container
         self.shapes = shapes
         self.results = []  # storage for the different results
-        self.indexedFaces = None
+        self.indexedfaces = None
         self.running = True
         self.progress = 0
         self.setCounter = None  # optionally define a setCounter(value) function where value is a %

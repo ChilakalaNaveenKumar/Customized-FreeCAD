@@ -268,3 +268,55 @@ class TestArchRegressions(TestArchBase.TestArchBase):
         ifc_tools.create_relationship(None, None, group2, wall, ifcfile)
         groups = [a.RelatingGroup for a in wall.HasAssignments if a.RelatedObjects]
         self.assertEqual(groups, [group2])
+
+    def test_make_roof_uses_the_given_face(self):
+        """The roof is built on the face selected with facenr."""
+        import Part
+
+        triangle = Part.Face(
+            Part.makePolygon(
+                [App.Vector(0, 0, 0), App.Vector(1000, 0, 0), App.Vector(0, 1000, 0)]
+                + [App.Vector(0, 0, 0)]
+            )
+        )
+        square = Part.Face(
+            Part.makePolygon(
+                [
+                    App.Vector(3000 + x, y, 0)
+                    for x, y in ((0, 0), (1000, 0), (1000, 1000), (0, 1000))
+                ]
+                + [App.Vector(3000, 0, 0)]
+            )
+        )
+        base = self.document.addObject("Part::Feature", "Base")
+        base.Shape = Part.makeCompound([triangle, square])
+        roof = Arch.makeRoof(base, facenr=2)
+        self.assertEqual(len(roof.Angles), 4)
+        roof = Arch.makeRoof(base, facenr=1)
+        self.assertEqual(len(roof.Angles), 3)
+
+    def test_fence_section_face_numbers_survive_dumps_loads(self):
+        """The cached section face numbers are restored from the saved state."""
+        import json
+
+        section = Draft.make_rectangle(100, 10)
+        post = Draft.make_rectangle(10, 10)
+        path = Draft.make_line(App.Vector(0, 0, 0), App.Vector(1000, 0, 0))
+        fence = Arch.makeFence(section, post, path)
+        self.document.recompute()
+        proxy = fence.Proxy
+        proxy.sectionFaceNumbers = [3, 4]
+        # the state goes through JSON when the file is saved
+        state = json.loads(json.dumps(proxy.dumps()))
+        del proxy.sectionFaceNumbers
+        proxy.loads(state)
+        self.assertEqual(proxy.sectionFaceNumbers, [3, 4])
+        del proxy.sectionFaceNumbers
+        proxy.loads([5, 6])
+        self.assertEqual(proxy.sectionFaceNumbers, [5, 6])
+
+    def test_nester_reports_missing_index(self):
+        """Asking for placements before running does not raise."""
+        import ArchNesting
+
+        self.assertIsNone(ArchNesting.Nester().getPlacements())
