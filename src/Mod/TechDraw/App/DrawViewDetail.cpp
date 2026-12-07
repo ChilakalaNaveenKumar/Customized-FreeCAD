@@ -76,7 +76,7 @@ using DU = DrawUtil;
 
 PROPERTY_SOURCE(TechDraw::DrawViewDetail, TechDraw::DrawViewPart)
 
-DrawViewDetail::DrawViewDetail() : m_waitingForDetail(false), m_saveDvp(nullptr), m_saveDvs(nullptr)
+DrawViewDetail::DrawViewDetail() : m_waitingForDetail(false)
 {
     static const char* dgroup = "Detail";
 
@@ -227,8 +227,14 @@ void DrawViewDetail::detailExec(TopoDS_Shape& shape, DrawViewPart* dvp, DrawView
         return;
     }
 
+    // read the base view here: it can be deleted while the detail thread runs
+    Base::Vector3d dirDetail = dvp->Direction.getValue();
+    Base::Vector3d dirXDetail = dvp->XDirection.getValue();
+    gp_Ax2 viewAxis = dvp->getProjectionCS(Base::Vector3d(0.0, 0.0, 0.0));
+    bool isSection = dvs != nullptr;
+
     if (!DU::isGuiUp()) {
-        makeDetailShape(shape, dvp, dvs);
+        makeDetailShape(shape, dirDetail, dirXDetail, viewAxis, isSection);
         onMakeDetailFinished();
         waitingForDetail(false);
         return;
@@ -244,8 +250,9 @@ void DrawViewDetail::detailExec(TopoDS_Shape& shape, DrawViewPart* dvp, DrawView
     // We create a lambda closure to hold a copy of shape.
     // This is important because this variable might be local to the calling
     // function and might get destructed before the parallel processing finishes.
-    // TODO: What about dvp and dvs? Do they live past makeDetailShape?
-    auto lambda = [this, shape, dvp, dvs]{this->makeDetailShape(shape, dvp, dvs);};
+    auto lambda = [this, shape, dirDetail, dirXDetail, viewAxis, isSection] {
+        this->makeDetailShape(shape, dirDetail, dirXDetail, viewAxis, isSection);
+    };
     m_detailFuture = QtConcurrent::run(std::move(lambda));
     m_detailWatcher.setFuture(m_detailFuture);
     waitingForDetail(true);
@@ -254,26 +261,26 @@ void DrawViewDetail::detailExec(TopoDS_Shape& shape, DrawViewPart* dvp, DrawView
 //this runs in a separate thread since it can sometimes take a long time
 //make a common of the input shape and a cylinder (or prism depending on
 //the matting style)
-void DrawViewDetail::makeDetailShape(const TopoDS_Shape& shape3d, DrawViewPart* dvp, DrawViewSection* dvs)
+void DrawViewDetail::makeDetailShape(const TopoDS_Shape& shape3d,
+                                     const Base::Vector3d& dirDetail,
+                                     const Base::Vector3d& dirXDetail,
+                                     const gp_Ax2& viewAxis,
+                                     bool isSection)
 {
     showProgressMessage(getNameInDocument(), "is making detail shape");
 
-    Base::Vector3d dirDetail = dvp->Direction.getValue();
-    Base::Vector3d dirXDetail = dvp->XDirection.getValue();
     double radius = getFudgeRadius();
 
     //make a copy of the input shape so we don't inadvertently change it
     BRepBuilderAPI_Copy BuilderCopy(shape3d);
     TopoDS_Shape copyShape = BuilderCopy.Shape();
     m_saveShape = copyShape;
-    m_saveDvp = dvp;
-    m_saveDvs = dvs;
 
     gp_Pnt gpCenter = ShapeUtils::findCentroid(copyShape, dirDetail);
     Base::Vector3d shapeCenter = Base::Vector3d(gpCenter.X(), gpCenter.Y(), gpCenter.Z());
     m_saveCentroid = shapeCenter;//centroid of original shape
 
-    if (!dvs) {
+    if (!isSection) {
         //section cutShape should already be on origin
         copyShape = ShapeUtils::moveShape(copyShape,//centre shape on origin
                                         -shapeCenter);
@@ -282,7 +289,7 @@ void DrawViewDetail::makeDetailShape(const TopoDS_Shape& shape3d, DrawViewPart* 
     shapeCenter = Base::Vector3d(0.0, 0.0, 0.0);
 
 
-    m_viewAxis = dvp->getProjectionCS(shapeCenter);//save the CS for later
+    m_viewAxis = viewAxis;//save the CS for later
     Base::Vector3d anchor = AnchorPoint.getValue();//this is a 2D point in base view local coords
 
     anchor = DrawUtil::toR3(m_viewAxis, anchor);//actual anchor coords in R3
@@ -418,8 +425,7 @@ void DrawViewDetail::makeDetailShape(const TopoDS_Shape& shape3d, DrawViewPart* 
         BRepTools::Write(m_scaledShape, "DVDScaled.brep");//debug
     }
 
-    Base::Vector3d stdOrg(0.0, 0.0, 0.0);
-    m_viewAxis = dvp->getProjectionCS(stdOrg);
+    m_viewAxis = viewAxis;
 
     if (!DrawUtil::fpCompare(Rotation.getValue(), 0.0)) {
         m_scaledShape = ShapeUtils::rotateShape(m_scaledShape, m_viewAxis, Rotation.getValue());
@@ -436,18 +442,17 @@ void DrawViewDetail::postHlrTasks(void)
                                     Radius.getValue()
                                         * getScale());//remove vertices beyond clipradius
 
-    //second pass if required
-    if (ScaleType.isValue("Automatic") && !checkFit()) {
-        double newScale = autoScale();
-        Scale.setValue(newScale);
-        detailExec(m_saveShape, m_saveDvp, m_saveDvs);
-    }
-
+    // the base view can be deleted while the detail was being made
     auto* baseView = freecad_cast<DrawViewPart*>(BaseView.getValue());
-    if (!baseView) {
-        throw Base::RuntimeError("Detail has no base view!");
+    if (baseView) {
+        //second pass if required
+        if (ScaleType.isValue("Automatic") && !checkFit()) {
+            double newScale = autoScale();
+            Scale.setValue(newScale);
+            detailExec(m_saveShape, baseView, freecad_cast<DrawViewSection*>(baseView));
+        }
+        baseView->requestPaint();   // repaint the highlight on the base view.
     }
-    baseView->requestPaint();   // repaint the highlight on the base view.
 
     overrideKeepUpdated(false);
 }

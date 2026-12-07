@@ -72,5 +72,39 @@ class DrawViewDetailTest(unittest.TestCase):
         self.assertEqual(len(edges), 4, "DrawViewDetail has wrong number of edges")
         self.assertTrue("Up-to-date" in detail.State, "DrawViewDetail is not Up-to-date")
 
+    def testDeleteBaseWhileDetailRuns(self):
+        """Removing the base view while the detail is still cut in its thread does not crash"""
+        import Part
+
+        doc = FreeCAD.ActiveDocument
+        boxes = [
+            Part.makeBox(1, 1, 1, FreeCAD.Vector((i % 40) * 1.5, (i // 40) * 1.5, 0))
+            for i in range(1600)
+        ]
+        src = doc.addObject("Part::Feature", "ManyBoxes")
+        src.Shape = Part.makeCompound(boxes)
+        for undo in (False, True):
+            doc.openTransaction("detail")
+            base = doc.addObject("TechDraw::DrawViewPart", "Base")
+            self.page.addView(base)
+            base.Source = [src]
+            doc.recompute()
+            detail = doc.addObject("TechDraw::DrawViewDetail", "Detail")
+            detail.BaseView = base
+            detail.AnchorPoint = FreeCAD.Vector(10, 10, 0)
+            detail.Radius = 40
+            self.page.addView(detail)
+            doc.recompute()
+            self.assertTrue(detail.isDerivedFrom("TechDraw::DrawViewDetail"))
+            if undo:
+                doc.abortTransaction()
+            else:
+                doc.removeObject(base.Name)
+                doc.commitTransaction()
+            loop = QtCore.QEventLoop()
+            QtCore.QTimer.singleShot(4000, loop.quit)
+            loop.exec()
+        self.assertIsNone(doc.getObject("Base"))
+
 if __name__ == "__main__":
     unittest.main()

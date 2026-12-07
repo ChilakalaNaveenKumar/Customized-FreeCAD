@@ -81,8 +81,10 @@ public:
                     DrawViewPart* baseView,
                     DrawViewSection* sectionAlias);
     void makeDetailShape(const TopoDS_Shape& shape,
-                         DrawViewPart* dvp,
-                         DrawViewSection* dvs);
+                         const Base::Vector3d& dirDetail,
+                         const Base::Vector3d& dirXDetail,
+                         const gp_Ax2& viewAxis,
+                         bool isSection);
     void postHlrTasks(void) override;
     void waitingForDetail(bool s) { m_waitingForDetail = s; }
     bool waitingForDetail(void) const { return m_waitingForDetail; }
@@ -117,9 +119,6 @@ protected:
     bool m_waitingForDetail;
     bool m_scaleAdded = false;
     bool m_refAdded = false;
-
-    DrawViewPart* m_saveDvp;
-    DrawViewSection* m_saveDvs;
 
     TopoDS_Shape m_detailShape;
 };
