@@ -308,3 +308,56 @@ class TestPropertyEditorSpinBoxRanges(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestBaseGuiUtilControllers(unittest.TestCase):
+    """The controllers of Path.Base.Gui.Util hand the object to onBeforeChange (PIT-P0902)."""
+
+    def setUp(self):
+        self.doc = FreeCAD.newDocument("BaseGuiUtil")
+        self.obj = self.doc.addObject("App::FeaturePython", "Obj")
+        self.obj.addProperty("App::PropertyBool", "Flag", "Base", "")
+        self.obj.addProperty("App::PropertyInteger", "Steps", "Base", "")
+        self.obj.addProperty("App::PropertyLength", "Reach", "Base", "")
+        self.received = []
+
+    def tearDown(self):
+        FreeCAD.closeDocument(self.doc.Name)
+
+    def test_combo_box_passes_the_object(self):
+        from PySide import QtWidgets
+        from Path.Base.Gui.Util import BooleanComboBox
+
+        combo = QtWidgets.QComboBox()
+        controller = BooleanComboBox(combo, self.obj, "Flag", self.received.append)
+        combo.setCurrentIndex(0)  # the controller reacts to the combo box
+        self.assertEqual(self.received, [self.obj])
+        self.assertTrue(self.obj.Flag)
+
+    def test_integer_spin_box_passes_the_object_and_stores_quantities(self):
+        from PySide import QtWidgets
+        from Path.Base.Gui.Util import IntegerSpinBox
+
+        spin = QtWidgets.QSpinBox()
+        controller = IntegerSpinBox(spin, self.obj, "Steps", self.received.append)
+        spin.setValue(7)
+        self.assertEqual(self.obj.Steps, 7)
+        self.assertEqual(self.received, [self.obj])
+
+        self.received.clear()
+        spin = QtWidgets.QSpinBox()
+        controller = IntegerSpinBox(spin, self.obj, "Reach", self.received.append)
+        spin.setValue(9)
+        self.assertEqual(self.obj.Reach.Value, 9)
+        self.assertEqual(self.received, [self.obj])
+
+    def test_input_field_passes_the_object(self):
+        from Path.Base.Gui.Util import updateInputField
+
+        class Field:
+            def property(self, name):
+                return 12.0
+
+        self.assertTrue(updateInputField(self.obj, "Reach", Field(), self.received.append))
+        self.assertEqual(self.received, [self.obj])
+        self.assertEqual(self.obj.Reach.Value, 12)

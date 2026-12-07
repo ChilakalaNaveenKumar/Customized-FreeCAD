@@ -313,7 +313,7 @@ class PropertyComboBox(QtCore.QObject):
         Path.Log.track(self.prop, self.valid)
         if self.valid and self.prop:
             if self.onBeforeChange:
-                self.onBeforeChange()
+                self.onBeforeChange(self.obj)
 
             current_value = PathUtil.getProperty(self.obj, self.prop)
             new_value = (
@@ -390,7 +390,7 @@ class IntegerSpinBox(QtCore.QObject):
         """update the bound property with the spin box value"""
         if self.valid and self.prop:
             if self.onBeforeChange:
-                self.onBeforeChange()
+                self.onBeforeChange(self.obj)
 
             new_value = self.widget.value()
             current_value = PathUtil.getProperty(self.obj, self.prop)
@@ -398,7 +398,9 @@ class IntegerSpinBox(QtCore.QObject):
             # Handle Quantity properties
             if hasattr(current_value, "Value"):
                 if new_value != current_value.Value:
-                    current_value.Value = new_value
+                    PathUtil.setProperty(
+                        self.obj, self.prop, FreeCAD.Units.Quantity(new_value, current_value.Unit)
+                    )
                     return True
             elif new_value != current_value:
                 setattr(self.obj, self.prop, new_value)

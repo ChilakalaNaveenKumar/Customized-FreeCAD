@@ -22,6 +22,7 @@
 # *                                                                         *
 # ***************************************************************************
 from CAMTests.TestPathToolBitPropertyEditorWidget import (
+    TestBaseGuiUtilControllers,
     TestBoolPropertyEditorWidget,
     TestEnumPropertyEditorWidget,
     TestIntPropertyEditorWidget,
