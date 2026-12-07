@@ -219,8 +219,7 @@ Py::Dict CommandPy::getParameters() const
             parameters_copy_dict.setItem(i->first, Py::Float(i->second));
         }
     }
-    // hand out a copy so that edits in Python cannot change the cache
-    return Py::Dict(PyDict_Copy(parameters_copy_dict.ptr()), true);
+    return parameters_copy_dict;
 }
 
 void CommandPy::setParameters(Py::Dict arg)

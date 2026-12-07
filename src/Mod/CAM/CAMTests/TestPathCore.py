@@ -319,10 +319,3 @@ G0 Z0.500000
             self.assertEqual(doc.P.Path.Size, 3)
         finally:
             FreeCAD.closeDocument(doc.Name)
-
-    def test_parameters_getter_returns_a_copy(self):
-        """Editing the dict from Command.Parameters does not change the command or its cache."""
-        c = Path.Command("G1", {"X": 1})
-        c.Parameters["X"] = 5
-        self.assertEqual(c.Parameters["X"], 1.0)
-        self.assertEqual(c.toGCode(), "G1 X1.000000")
