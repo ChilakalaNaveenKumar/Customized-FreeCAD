@@ -792,3 +792,32 @@ class TestHole(unittest.TestCase):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestHole")
         # print ("omit closing document for debugging")
+
+    def testRefinedHolesKeepElementNamesBounded(self):
+        # GH-34538: hole results use the document hasher, names must not grow quadratically
+        doc = FreeCAD.newDocument("PartDesignHoleNames")
+        try:
+            body = doc.addObject("PartDesign::Body", "Body")
+            box = body.newObject("PartDesign::AdditiveBox", "Box")
+            box.Length, box.Width, box.Height = 200, 20, 10
+            doc.recompute()
+            for i in range(12):
+                sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+                sketch.AttachmentSupport = [(body.Origin.OriginFeatures[3], "")]
+                sketch.MapMode = "FlatFace"
+                sketch.addGeometry(
+                    Part.Circle(FreeCAD.Vector(8 + 15 * i, 10, 0), FreeCAD.Vector(0, 0, 1), 2)
+                )
+                doc.recompute()
+                hole = body.newObject("PartDesign::Hole", "Hole")
+                hole.Profile = sketch
+                hole.Diameter = 4
+                hole.DepthType = "ThroughAll"
+                hole.Reversed = True
+                hole.Refine = True
+                doc.recompute()
+                self.assertTrue(hole.isValid())
+            names = hole.Shape.ElementReverseMap
+            self.assertLess(sum(len(k) + len(v) for k, v in names.items()), 5000)
+        finally:
+            FreeCAD.closeDocument(doc.Name)

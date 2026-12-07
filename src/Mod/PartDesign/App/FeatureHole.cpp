@@ -52,6 +52,7 @@
 #include <TopExp.hxx>
 
 #include <App/Application.h>
+#include <App/Document.h>
 #include <App/DocumentObject.h>
 #include <Base/Converter.h>
 #include <Base/Placement.h>
@@ -2062,7 +2063,7 @@ App::DocumentObjectExecReturn* Hole::execute()
             TopoDS_Shape protoThread = makeThread(xDir, zDir, length);
 
             // Fuse once so cuts and previews reuse a non-overlapping tool.
-            TopoShape threadedHole;
+            TopoShape threadedHole(0, getDocument()->getStringHasher());
             threadedHole.makeElementFuse(
                 {TopoShape(protoHole), TopoShape(protoThread)},
                 nullptr,
@@ -2078,7 +2079,7 @@ App::DocumentObjectExecReturn* Hole::execute()
             );
         }
 
-        TopoShape result(0);
+        TopoShape result(0, getDocument()->getStringHasher());
 
         // set the subtractive shape property for later usage in e.g. pattern
         this->AddSubShape.setValue(compound);
@@ -2263,8 +2264,8 @@ TopoShape Hole::findHoles(
     const TopoDS_Shape& protoHole
 ) const
 {
-    TopoShape result(0);
     _holeLocations.clear();
+    auto hasher = getDocument()->getStringHasher();
 
     auto addHole = [&](Part::TopoShape const& baseshape, gp_Pnt loc) {
         _holeLocations.push_back(loc);
@@ -2278,7 +2279,7 @@ TopoShape Hole::findHoles(
             TopoShape(protoHole).getSubTopoShapes(TopAbs_FACE)
         );
 
-        TopoShape hole(-getID());
+        TopoShape hole(-getID(), hasher);
         hole.makeShapeWithElementMap(protoHole, mapper, {baseshape});
 
         // transform and generate element map.
@@ -2289,7 +2290,7 @@ TopoShape Hole::findHoles(
     for (const auto& [baseshape, loc] : collectHoleLocations(profileshape)) {
         addHole(baseshape, loc);
     }
-    return TopoShape().makeElementCompound(holes);
+    return TopoShape(0, hasher).makeElementCompound(holes);
 }
 
 std::vector<std::pair<TopoShape, gp_Pnt>> Hole::collectHoleLocations(const TopoShape& profileshape) const

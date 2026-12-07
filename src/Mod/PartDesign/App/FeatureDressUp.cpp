@@ -276,7 +276,7 @@ void DressUp::dressSolidsSeparately(
             continue;
         }
         dressed += own.size();
-        TopoShape part(0);
+        TopoShape part(0, result.Hasher);
         dressUp(part, solid, own);
         parts.push_back(part);
     }

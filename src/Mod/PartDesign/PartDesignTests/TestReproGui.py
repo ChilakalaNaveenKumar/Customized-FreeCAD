@@ -516,16 +516,19 @@ class TestPartDesignReproGui(unittest.TestCase):
         sketch.AttachmentSupport = [(body.Origin.OriginFeatures[3], "")]
         sketch.MapMode = "FlatFace"
         sketch.addGeometry(Part.Circle(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(0, 0, 1), 5))
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
         self.doc.recompute()
         for command, kind in (
             ("PartDesign_AdditivePipe", "PartDesign::AdditivePipe"),
             ("PartDesign_AdditiveLoft", "PartDesign::AdditiveLoft"),
+            ("PartDesign_SubtractivePipe", "PartDesign::SubtractivePipe"),
+            ("PartDesign_SubtractiveLoft", "PartDesign::SubtractiveLoft"),
         ):
             FreeCADGui.Selection.clearSelection()
             FreeCADGui.Selection.addSelection(sketch)
             FreeCADGui.runCommand(command)
             self.flush(100)
-            feature = self.doc.getObjectsByLabel(kind.split("::")[1])[0]
+            feature = [o for o in self.doc.Objects if o.TypeId == kind][0]
             self.assertNotIn("Invalid", feature.State, kind)
             if FreeCADGui.Control.activeDialog():
                 FreeCADGui.Control.closeDialog()
