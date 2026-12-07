@@ -941,6 +941,9 @@ void DocumentObserver::attachDocument(Document* doc)
 {
     if (_document != doc) {
         detachDocument();
+        if (!doc) {
+            return;
+        }
         _document = doc;
 
         // NOLINTBEGIN

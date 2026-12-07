@@ -549,3 +549,24 @@ TEST_F(DISABLED_DocumentObserverTest, normalized)
     EXPECT_NE(subObjTConvertIndexNormalized.getSubName().find(boxName), std::string::npos);
     EXPECT_NE(subObjTConvertIndexNormalized.getSubName().find("Edge1"), std::string::npos);
 }
+
+class DocumentObserverAttachTest: public DISABLED_DocumentObserverTest
+{
+};
+
+class ObserverProbe: public DocumentObserver
+{
+public:
+    using DocumentObserver::DocumentObserver;
+    using DocumentObserver::getDocument;
+};
+
+TEST_F(DocumentObserverAttachTest, attachNullDetaches)
+{
+    // PIT-P0085: attaching nullptr while attached must detach, not connect to a null document
+    ObserverProbe observer(_doc);
+    observer.attachDocument(nullptr);
+    EXPECT_EQ(observer.getDocument(), nullptr);
+    observer.attachDocument(_doc);
+    EXPECT_EQ(observer.getDocument(), _doc);
+}
