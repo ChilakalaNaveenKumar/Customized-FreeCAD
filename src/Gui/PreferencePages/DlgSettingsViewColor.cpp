@@ -112,6 +112,13 @@ void DlgSettingsViewColor::changeEvent(QEvent* e)
 {
     if (e->type() == QEvent::LanguageChange) {
         ui->retranslateUi(this);
+        // retranslateUi restores the .ui label texts; re-apply the ones set in code
+        if (ui->radioButtonRadialGradient->isChecked()) {
+            onRadioButtonRadialGradientToggled(true);
+        }
+        else if (ui->radioButtonGradient->isChecked()) {
+            onRadioButtonGradientToggled(true);
+        }
     }
     else {
         QWidget::changeEvent(e);
