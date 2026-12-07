@@ -511,6 +511,31 @@ def test_classification_model_structure_tooltips_name_each_object():  # PIT-P033
     App.closeDocument(doc.Name)
 
 
+def test_views_manager_dock_uses_the_stored_size():  # PIT-P0342
+    from bimcommands import BimViews
+
+    params = BimViews.PARAMS
+    saved = {k: params.GetInt(k, -1) for k in ("BimViewWidth", "BimViewHeight")}
+    params.SetInt("BimViewWidth", 420)
+    params.SetInt("BimViewHeight", 260)
+    params.SetBool("BimViewFloat", True)
+    params.SetBool("ViewManagerFloating", True)
+    doc = App.newDocument("ViewsDock")
+    BimViews.BIM_Views().Activated()
+    dock = Gui.getMainWindow().findChild(QtGui.QDockWidget, "BIM Views Manager")
+    size = (dock.width(), dock.height()) if dock else None
+    check(size == (420, 260), "the floating Views manager opens at 420 x 260 (%r)" % (size,))
+    if dock:
+        dock.close()
+        dock.deleteLater()
+    for k, v in saved.items():
+        if v < 0:
+            params.RemInt(k)
+        else:
+            params.SetInt(k, v)
+    App.closeDocument(doc.Name)
+
+
 Gui.getMainWindow().showMinimized()
 # activating the BIM workbench must come last: a later IFC import stalls the event loop
 _BIM_LAST = ("test_floor_context_menu", "test_wall_context_menu")
