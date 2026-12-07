@@ -1438,6 +1438,39 @@ def t_26352():
     log("GH-26352 origin rows ticked / all rows / after untick:", res, "PASS" if ok else "FAIL")
 
 
+def t_34102():
+    # with resizable columns the last visible tree column stretches to the panel border (GH-34102)
+    p = App.ParamGet("User parameter:BaseApp/Preferences/TreeView")
+    old = (
+        p.GetBool("ResizableColumn", False),
+        p.GetBool("HideColumn", True),
+        p.GetBool("HideInternalNames", True),
+    )
+    p.SetBool("HideColumn", False)
+    p.SetBool("HideInternalNames", False)
+    p.SetBool("ResizableColumn", True)
+    doc = App.newDocument("T34102")
+    doc.addObject("App::FeaturePython", "A_rather_long_internal_object_name")
+    pump(800)
+    tree = tree_widget()
+    from PySide6 import QtWidgets as QW
+
+    hdr = tree.header()
+    modes = [hdr.sectionResizeMode(i).name for i in range(3)]
+    tip = tree_item(tree, "A_rather_long_internal_object_name").data(2, QtCore.Qt.ToolTipRole)
+    p.SetBool("ResizableColumn", old[0])
+    p.SetBool("HideColumn", old[1])
+    p.SetBool("HideInternalNames", old[2])
+    App.closeDocument(doc.Name)
+    log(
+        "GH-34102 section modes:",
+        modes,
+        "internal-name tooltip:",
+        tip,
+        "PASS" if modes[2] == "Stretch" and tip else "FAIL",
+    )
+
+
 # the property view detaches from the selection while the window is minimised (macOS cannot
 # restore it from a script), so these run first with the window shown
 NEEDS_WINDOW = {
@@ -1456,6 +1489,7 @@ NEEDS_WINDOW = {
     "t_34722",
     "t_29496",
     "t_16861",
+    "t_34102",
 }
 names = os.environ.get("TESTS", "").split()
 tests = [n for n in sorted(globals()) if n.startswith("t_") and (not names or n in names)]

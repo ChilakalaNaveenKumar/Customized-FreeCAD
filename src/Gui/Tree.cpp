@@ -704,17 +704,24 @@ TreeWidget::TreeWidget(const char* name, QWidget* parent)
 
     setupResizableColumn(this);
     this->header()->setStretchLastSection(true);
-    QObject::connect(this->header(), &QHeaderView::sectionResized, [](int idx, int, int newSize) {
-        if (idx == 1) {
-            TreeParams::setColumnSize2(newSize);
+    QObject::connect(
+        this->header(),
+        &QHeaderView::sectionResized,
+        [hdr = this->header()](int idx, int, int newSize) {
+            if (hdr->sectionResizeMode(idx) == QHeaderView::Stretch) {
+                return;  // the stretched column is not a size the user chose
+            }
+            if (idx == 1) {
+                TreeParams::setColumnSize2(newSize);
+            }
+            else if (idx == 2) {
+                TreeParams::setColumnSize3(newSize);
+            }
+            else {
+                TreeParams::setColumnSize1(newSize);
+            }
         }
-        else if (idx == 2) {
-            TreeParams::setColumnSize3(newSize);
-        }
-        else {
-            TreeParams::setColumnSize1(newSize);
-        }
-    });
+    );
 
     // Add the first main label
     this->rootItem = invisibleRootItem();
@@ -1371,6 +1378,7 @@ void TreeWidget::contextMenuEvent(QContextMenuEvent* e)
         bool show = action->isChecked();
         hGrp->SetBool("HideColumn", !show);
         setColumnHidden(1, !show);
+        setupResizableColumn(this);
         header()->setVisible(action->isChecked() || internalNameAction->isChecked());
     });
 
@@ -1390,6 +1398,7 @@ void TreeWidget::contextMenuEvent(QContextMenuEvent* e)
             bool show = internalNameAction->isChecked();
             hGrp->SetBool("HideInternalNames", !show);
             setColumnHidden(2, !show);
+            setupResizableColumn(this);
             header()->setVisible(action->isChecked() || internalNameAction->isChecked());
         }
     );
@@ -1738,13 +1747,19 @@ void TreeWidget::setupResizableColumn(TreeWidget* tree)
             inst->header()->setSectionResizeMode(2, mode);
             if (TreeParams::getResizableColumn()) {
                 QSignalBlocker blocker(inst);
-                if (TreeParams::getColumnSize1() > 0) {
+                // the last visible column fills the panel, so it cannot cause a scroll bar
+                int last = 2;
+                while (last > 0 && inst->isColumnHidden(last)) {
+                    --last;
+                }
+                inst->header()->setSectionResizeMode(last, QHeaderView::Stretch);
+                if (TreeParams::getColumnSize1() > 0 && last != 0) {
                     inst->header()->resizeSection(0, TreeParams::getColumnSize1());
                 }
-                if (TreeParams::getColumnSize2() > 0) {
+                if (TreeParams::getColumnSize2() > 0 && last != 1) {
                     inst->header()->resizeSection(1, TreeParams::getColumnSize2());
                 }
-                if (TreeParams::getColumnSize3() > 0) {
+                if (TreeParams::getColumnSize3() > 0 && last != 2) {
                     inst->header()->resizeSection(2, TreeParams::getColumnSize3());
                 }
             }
@@ -6720,6 +6735,9 @@ QVariant DocumentObjectItem::data(int column, int role) const
         if (!tip.isEmpty()) {
             return tip;
         }
+    }
+    if (column == 2 && role == Qt::ToolTipRole) {
+        return text(2);
     }
     return QTreeWidgetItem::data(column, role);
 }
