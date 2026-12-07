@@ -215,42 +215,15 @@ void TaskProjGroup::saveGroupState()
     m_saveScale = view->Scale.getValue();
 
     if (multiView) {
-        m_saveSource = multiView->Source.getValues();
         m_saveProjType = multiView->ProjectionType.getValue();
         m_saveAutoDistribute = multiView->AutoDistribute.getValue();
         m_saveSpacingX = multiView->spacingX.getValue();
         m_saveSpacingY = multiView->spacingY.getValue();
-        DrawProjGroupItem* anchor = multiView->getAnchor();
-        m_saveDirection = anchor->Direction.getValue();
 
         for( const auto it : multiView->Views.getValues() ) {
             auto view( dynamic_cast<DrawProjGroupItem *>(it) );
             if (view) {
                 m_saveViewNames.emplace_back(view->Type.getValueAsString());
-            }
-        }
-    }
-}
-
-//never used?
-void TaskProjGroup::restoreGroupState()
-{
-    if (!view) {
-        return;
-    }
-
-    view->ScaleType.setValue(m_saveScaleType.c_str());
-    view->Scale.setValue(m_saveScale);
-
-    if (multiView) {
-        multiView->ProjectionType.setValue(m_saveProjType);
-        multiView->AutoDistribute.setValue(m_saveAutoDistribute);
-        multiView->spacingX.setValue(m_saveSpacingX);
-        multiView->spacingY.setValue(m_saveSpacingY);
-        multiView->purgeProjections();
-        for(auto & sv : m_saveViewNames) {
-            if (sv != "Front") {
-                multiView->addProjection(sv.c_str());
             }
         }
     }

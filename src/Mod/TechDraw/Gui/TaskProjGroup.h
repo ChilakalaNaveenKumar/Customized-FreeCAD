@@ -82,7 +82,6 @@ protected:
     void setUiPrimary();
     bool useThirdAngle();
     void saveGroupState();
-    void restoreGroupState();
     void updateUi();
     void connectWidgets();
     void initializeUi();
@@ -127,14 +126,12 @@ private:
     QPushButton* m_btnOK{nullptr};
     QPushButton* m_btnCancel{nullptr};
 
-    std::vector<App::DocumentObject*> m_saveSource;
     long           m_saveProjType;
     std::string    m_saveScaleType;
     double         m_saveScale{1};
     bool           m_saveAutoDistribute{false};
     double         m_saveSpacingX{15};
     double         m_saveSpacingY{15};
-    Base::Vector3d m_saveDirection;
     std::vector<std::string> m_saveViewNames;
 };
 
