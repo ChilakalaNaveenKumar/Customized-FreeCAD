@@ -25,6 +25,8 @@
 
 #pragma once
 
+#include <functional>
+
 #include "FeatureAddSub.h"
 
 namespace PartDesign
@@ -69,6 +71,16 @@ public:
     void updatePreviewShape() override;
 
 protected:
+    using SolidDressUp = std::function<
+        void(TopoShape& result, const TopoShape& solid, const std::vector<TopoShape>& edges)>;
+    // Dress each solid of a compound on its own; solids that own no edge stay unchanged.
+    static void dressSolidsSeparately(
+        TopoShape& result,
+        const TopoShape& base,
+        const std::vector<TopoShape>& edges,
+        const SolidDressUp& dressUp
+    );
+
     void onChanged(const App::Property* prop) override;
     void onBaseFeatureRerouted(
         App::DocumentObject* oldBase,

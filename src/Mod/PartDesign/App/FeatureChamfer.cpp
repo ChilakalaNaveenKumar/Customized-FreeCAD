@@ -162,15 +162,29 @@ App::DocumentObjectExecReturn* Chamfer::execute()
     try {
         TopoShape shape(0);
         Part::SignalException sig;
-        shape.makeElementChamfer(
-            TopShape,
-            edges,
-            static_cast<Part::ChamferType>(chamferType),
-            size,
-            size2,
-            nullptr,
-            flipDirection ? Part::Flip::flip : Part::Flip::none
-        );
+        const auto chamfer =
+            [&](TopoShape& result, const TopoShape& solid, const std::vector<TopoShape>& solidEdges) {
+                result.makeElementChamfer(
+                    solid,
+                    solidEdges,
+                    static_cast<Part::ChamferType>(chamferType),
+                    size,
+                    size2,
+                    nullptr,
+                    flipDirection ? Part::Flip::flip : Part::Flip::none
+                );
+            };
+        try {
+            chamfer(shape, TopShape, edges);
+        }
+        catch (...) {
+            // solids that only touch each other cannot be dressed as one compound
+            if (TopShape.countSubShapes(TopAbs_SOLID) < 2) {
+                throw;
+            }
+            shape = TopoShape(0);
+            dressSolidsSeparately(shape, TopShape, edges, chamfer);
+        }
         if (shape.isNull()) {
             return new App::DocumentObjectExecReturn(
                 QT_TRANSLATE_NOOP("Exception", "Failed to create chamfer")

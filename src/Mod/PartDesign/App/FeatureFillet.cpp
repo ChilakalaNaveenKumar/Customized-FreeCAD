@@ -116,7 +116,21 @@ App::DocumentObjectExecReturn* Fillet::execute()
         Base::SignalException se;
 #endif
 
-        shape.makeElementFillet(baseShape, edges, Radius.getValue(), Radius.getValue());
+        const auto fillet =
+            [&](TopoShape& result, const TopoShape& solid, const std::vector<TopoShape>& solidEdges) {
+                result.makeElementFillet(solid, solidEdges, radius, radius);
+            };
+        try {
+            fillet(shape, baseShape, edges);
+        }
+        catch (...) {
+            // solids that only touch each other cannot be dressed as one compound
+            if (baseShape.countSubShapes(TopAbs_SOLID) < 2) {
+                throw;
+            }
+            shape = TopoShape(0);
+            dressSolidsSeparately(shape, baseShape, edges, fillet);
+        }
         if (shape.isNull()) {
             return new App::DocumentObjectExecReturn(
                 QT_TRANSLATE_NOOP("Exception", "Resulting shape is null")

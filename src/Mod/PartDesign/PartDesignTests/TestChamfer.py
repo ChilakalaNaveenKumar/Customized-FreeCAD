@@ -99,6 +99,36 @@ class TestChamfer(unittest.TestCase):
         self.assertAlmostEqual(body.Shape.BoundBox.XMax, 12)
         self.assertGreater(body.Shape.Volume, original_volume)
 
+    def _touching_boxes(self):
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        body.AllowCompound = True
+        boxes = []
+        for i, corner in enumerate((FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(-10, -10, -10))):
+            box = body.newObject("PartDesign::AdditiveBox", "Box%d" % i)
+            box.Length = box.Width = box.Height = 10.0
+            box.Placement.Base = corner
+            boxes.append(box)
+            self.Doc.recompute()
+        shape = boxes[-1].Shape
+        face = [f for f in shape.Faces if abs(f.CenterOfMass.z) < 1e-6 and f.CenterOfMass.x > 0][0]
+        edges = [
+            "Edge%d" % i
+            for i, e in enumerate(shape.Edges, 1)
+            if any(e.isSame(x) for x in face.Edges)
+        ]
+        return body, boxes[-1], edges
+
+    def testDressUpOfSolidsTouchingAtAVertex(self):
+        """Chamfer of a face whose corner touches a second solid works (GH-21937)."""
+        body, last, edges = self._touching_boxes()
+        dress = body.newObject("PartDesign::Chamfer", "Chamfer")
+        dress.Base = (last, edges)
+        dress.Size = 1.0
+        self.Doc.recompute()
+        self.assertNotIn("Invalid", dress.State)
+        self.assertEqual(len(dress.Shape.Solids), 2)
+        self.assertLess(dress.Shape.Volume, 2000.0)
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestChamfer")

@@ -255,6 +255,37 @@ void DressUp::getContinuousEdges(
     }
 }
 
+void DressUp::dressSolidsSeparately(
+    TopoShape& result,
+    const TopoShape& base,
+    const std::vector<TopoShape>& edges,
+    const SolidDressUp& dressUp
+)
+{
+    std::vector<TopoShape> parts;
+    std::size_t dressed = 0;
+    for (const auto& solid : base.getSubTopoShapes(TopAbs_SOLID)) {
+        std::vector<TopoShape> own;
+        for (const auto& edge : edges) {
+            if (solid.findShape(edge.getShape())) {
+                own.push_back(edge);
+            }
+        }
+        if (own.empty()) {
+            parts.push_back(solid);
+            continue;
+        }
+        dressed += own.size();
+        TopoShape part(0);
+        dressUp(part, solid, own);
+        parts.push_back(part);
+    }
+    if (dressed != edges.size()) {
+        FC_THROWM(Base::CADKernelError, "edge does not belong to a solid of the shape");
+    }
+    result.makeElementCompound(parts);
+}
+
 std::vector<TopoShape> DressUp::getContinuousEdges(const TopoShape& shape)
 {
     std::vector<TopoShape> ret;
