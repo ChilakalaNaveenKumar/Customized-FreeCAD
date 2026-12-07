@@ -138,10 +138,12 @@ void ViewProviderSplineExtension::showControlPoints(bool show, const App::Proper
 
     // ask for the property we are interested in
     if (prop && prop->is<Part::PropertyPartShape>()) {
-        const TopoDS_Shape& shape = static_cast<const Part::PropertyPartShape*>(prop)->getValue();
-        if (shape.IsNull()) {
+        const TopoDS_Shape& placed = static_cast<const Part::PropertyPartShape*>(prop)->getValue();
+        if (placed.IsNull()) {
             return;  // empty shape
         }
+        // the scene applies the object placement; sub-shapes keep their own locations
+        const TopoDS_Shape shape = placed.Located(TopLoc_Location());
 
         for (TopExp_Explorer xp(shape, TopAbs_SHELL); xp.More(); xp.Next()) {
             const TopoDS_Shell& shell = TopoDS::Shell(xp.Current());
@@ -173,11 +175,7 @@ void ViewProviderSplineExtension::showControlPointsOfEdge(const TopoDS_Edge& edg
     std::list<gp_Pnt> poles, knots;
     Standard_Integer nCt = 0;
 
-    TopoDS_Edge edge_loc(edge);
-    TopLoc_Location aLoc;
-    edge_loc.Location(aLoc);
-
-    BRepAdaptor_Curve curve(edge_loc);
+    BRepAdaptor_Curve curve(edge);
     switch (curve.GetType()) {
         case GeomAbs_BezierCurve: {
             Handle(Geom_BezierCurve) hBezier = curve.Bezier();
@@ -245,11 +243,7 @@ void ViewProviderSplineExtension::showControlPointsOfFace(const TopoDS_Face& fac
     std::vector<std::vector<gp_Pnt>> poles;
     Standard_Integer nCtU = 0, nCtV = 0;
 
-    TopoDS_Face face_loc(face);
-    TopLoc_Location aLoc;
-    face_loc.Location(aLoc);
-
-    BRepAdaptor_Surface surface(face_loc);
+    BRepAdaptor_Surface surface(face);
     switch (surface.GetType()) {
         case GeomAbs_BezierSurface: {
             Handle(Geom_BezierSurface) hBezier = surface.Bezier();

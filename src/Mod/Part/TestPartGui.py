@@ -293,6 +293,41 @@ class ActivePartGuiTestCases(unittest.TestCase):
         FreeCAD.closeDocument(self.Doc.Name)
 
 
+class ControlPointsGuiTestCases(unittest.TestCase):
+    def setUp(self):
+        self.Doc = FreeCAD.newDocument("ControlPoints")
+
+    def testControlPointsFollowLocationOfSubShape(self):
+        """PIT-P0528: control points of a placed edge inside a compound were drawn unplaced"""
+        from pivy import coin
+
+        curve = Part.BSplineCurve()
+        curve.buildFromPoles(
+            [FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(1, 2, 0), FreeCAD.Vector(3, 0, 0)]
+        )
+        edge = curve.toShape()
+        edge.Placement.Base = FreeCAD.Vector(100, 0, 0)
+        spline = self.Doc.addObject("Part::Spline", "Spline")
+        spline.Shape = Part.Compound([edge])
+        spline.Placement.Base = FreeCAD.Vector(0, 50, 0)
+        self.Doc.recompute()
+        spline.ViewObject.ControlPoints = True
+        search = coin.SoSearchAction()
+        search.setType(coin.SoType.fromName("SoFCControlPoints"))
+        search.setSearchingAll(True)
+        search.apply(spline.ViewObject.RootNode)
+        path = search.getPath()
+        self.assertIsNotNone(path)
+        coordinates = path.getNodeFromTail(1).getChild(0)
+        first = coordinates.point.getValues()[0].getValue()
+        # in the coordinate system of the object: the edge's own location, not the object's
+        self.assertAlmostEqual(first[0], 100.0, places=5)
+        self.assertAlmostEqual(first[1], 0.0, places=5)
+
+    def tearDown(self):
+        FreeCAD.closeDocument(self.Doc.Name)
+
+
 class SplitFeaturesGuiTestCases(unittest.TestCase):
     def setUp(self):
         self.Doc = FreeCAD.newDocument("SplitFeatures")
