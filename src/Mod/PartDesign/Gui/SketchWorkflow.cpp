@@ -45,6 +45,7 @@
 #include <Mod/Part/App/AttachExtension.h>
 #include <Mod/Part/App/Attacher.h>
 #include <Mod/Part/App/Part2DObject.h>
+#include <Mod/Part/App/PartFeature.h>
 #include <Mod/Part/App/TopoShape.h>
 #include <Mod/Part/Gui/TaskAttacher.h>
 #include <Mod/Sketcher/Gui/ViewProviderSketch.h>
@@ -282,9 +283,8 @@ public:
 
     void createSketchOnSupport(const std::string& supportString)
     {
-        // create Sketch on Face or Plane
-        App::Document* appdocument = guidocument->getDocument();
-        std::string FeatName = appdocument->getUniqueObjectName("Sketch");
+        // create Sketch on Face or Plane, named in the body's document (it may be a linked one)
+        std::string FeatName = activeBody->getDocument()->getUniqueObjectName("Sketch");
 
         guidocument->openCommand(QT_TRANSLATE_NOOP("Command", "Sketch on Face"));
         FCMD_OBJ_CMD(activeBody, "newObject('Sketcher::SketchObject','" << FeatName << "')");
@@ -855,6 +855,47 @@ private:
     PartDesign::Body* activeBody;
 };
 
+
+// A planar face of the active body picked through a link in another document: the support
+// is the body's own feature and face, a link from another document cannot be one.
+std::string supportOfFacePickedThroughLink(PartDesign::Body* activeBody)
+{
+    auto sels = Gui::Selection().getSelectionEx(
+        "*",
+        App::DocumentObject::getClassTypeId(),
+        Gui::ResolveMode::NoResolve
+    );
+    if (!activeBody || sels.size() != 1 || sels[0].getSubNames().size() != 1) {
+        return {};
+    }
+    auto* root = sels[0].getObject();
+    if (!root || root->getDocument() == activeBody->getDocument()) {
+        return {};
+    }
+    App::ElementNamePair element;
+    auto* feature = App::GeoFeature::resolveElement(root, sels[0].getSubNames()[0].c_str(), element);
+    if (feature) {
+        feature = feature->getLinkedObject(true);
+    }
+    if (feature == activeBody) {
+        // the body's shape is its tip's shape
+        feature = activeBody->Tip.getValue();
+    }
+    if (!feature || !activeBody->hasObject(feature) || element.oldName.rfind("Face", 0) != 0) {
+        return {};
+    }
+    auto face = Part::Feature::getTopoShape(
+        feature,
+        Part::ShapeOption::NeedSubElement,
+        element.oldName.c_str()
+    );
+    if (face.isNull() || !face.isPlanar(Attacher::AttachEnginePlane::planarPrecision())) {
+        return {};
+    }
+    App::PropertyLinkSubList support;
+    support.setValue(feature, element.oldName.c_str());
+    return support.getPyReprString();
+}
 }  // namespace
 
 SketchWorkflow::SketchWorkflow(Gui::Document* document)
@@ -925,6 +966,13 @@ void SketchWorkflow::tryCreateSketch()
     // to the attachment dialog instead of showing an error.
     // A selected sketch, multiple references, no selection, Shift, or preference on
     // all go through the attachment dialog.
+    if (!useAttachment && !shiftHeld) {
+        auto linkedSupport = supportOfFacePickedThroughLink(activeBody);
+        if (!linkedSupport.empty()) {
+            sketchOnFace.createSketchOnSupport(linkedSupport);
+            return;
+        }
+    }
     if (!useAttachment && !shiftHeld && sketchOnFace.isSingleFaceOrPlane()) {
         try {
             sketchOnFace.createSupport();
