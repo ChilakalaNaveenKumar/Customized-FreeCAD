@@ -640,15 +640,17 @@ PyObject* ViewProviderPy::getDetailPath(PyObject* args) const
         throw Base::TypeError("'path' must be a coin.SoPath");
     }
     SoDetail* det = nullptr;
-    if (!getViewProviderPtr()->getDetailPath(sub, Gui::toFullPath(pPath), append, det)) {
+    const bool doAppend = append == Py_True;
+    if (!getViewProviderPtr()->getDetailPath(sub, Gui::toFullPath(pPath), doAppend, det)) {
         delete det;
         Py_Return;
     }
     if (!det) {
         Py_Return;
     }
+    // the Python wrapper owns the detail created for it
     return Base::Interpreter()
-        .createSWIGPointerObj("pivy.coin", "_p_SoDetail", static_cast<void*>(det), 0);
+        .createSWIGPointerObj("pivy.coin", "_p_SoDetail", static_cast<void*>(det), 1);
 }
 
 PyObject* ViewProviderPy::signalChangeIcon(PyObject* args) const
