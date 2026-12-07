@@ -262,6 +262,31 @@ class TestPathFixRegression(PathTestUtils.PathTestBase):
         finally:
             FreeCAD.closeDocument(doc.Name)
 
+    def test_failed_asset_migration_is_offered_again(self):  # PIT-P0954
+        from Path.Tool.migration import migration
+
+        migrator = migration.CAMAssetMigrator()
+        migrator.pref_group_path = "User parameter:BaseApp/Preferences/Mod/CAM/MigrationTest"
+        group = FreeCAD.ParamGet(migrator.pref_group_path)
+        major = int(FreeCAD.ConfigGet("BuildVersionMajor"))
+        minor = int(FreeCAD.ConfigGet("BuildVersionMinor"))
+        current = FreeCAD.ApplicationDirectories.versionStringForPath(major, minor)
+        try:
+            group.SetString("OfferedToMigrateCAMAssets", "v0-9," + current)
+            self.assertTrue(migrator.has_migration_been_offered())
+            app = mock.MagicMock(wraps=FreeCAD)
+            app.GuiUp = False
+            app.ApplicationDirectories = SimpleNamespace(
+                migrateAllPaths=mock.Mock(side_effect=OSError("disk full")),
+                versionStringForPath=FreeCAD.ApplicationDirectories.versionStringForPath,
+            )
+            with mock.patch.object(migration, "FreeCAD", app):
+                migrator._migrate_assets("/nowhere")
+            self.assertFalse(migrator.has_migration_been_offered())
+            self.assertEqual(group.GetString("OfferedToMigrateCAMAssets", ""), "v0-9")
+        finally:
+            group.RemString("OfferedToMigrateCAMAssets")
+
     def test_from_shapes_rebases_a_reversed_edge_whose_vertex_is_off_its_curve(self):  # GH-33344
         V = FreeCAD.Vector
         a, b, c, d = V(-17, -12, 0), V(17, -12, 0), V(17, 12, 0), V(-17, 12, 0)

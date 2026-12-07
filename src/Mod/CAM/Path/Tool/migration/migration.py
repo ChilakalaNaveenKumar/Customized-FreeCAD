@@ -227,8 +227,20 @@ class CAMAssetMigrator:
             import traceback
 
             Path.Log.debug(f"Migration error traceback: {traceback.format_exc()}")
+            # the copy did not happen: offer it again on the next start
+            self._forget_offer()
             if FreeCAD.GuiUp:
                 QMessageBox.critical(None, "Migration Failed", error_msg)
+
+    def _forget_offer(self):
+        """Remove the current version from the versions the migration was offered for."""
+        pref_group = FreeCAD.ParamGet(self.pref_group_path)
+        major = int(FreeCAD.ConfigGet("BuildVersionMajor"))
+        minor = int(FreeCAD.ConfigGet("BuildVersionMinor"))
+        current = FreeCAD.ApplicationDirectories.versionStringForPath(major, minor)
+        offered = pref_group.GetString("OfferedToMigrateCAMAssets", "")
+        kept = [v for v in offered.split(",") if v and v != current]
+        pref_group.SetString("OfferedToMigrateCAMAssets", ",".join(kept))
 
     def has_migration_been_offered(self):
         """
