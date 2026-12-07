@@ -98,10 +98,11 @@ class PathDressupTagTaskPanel:
         self.cleanup(True)
 
     def accept(self):
+        if self.isDirty:
+            self.getFields()  # inside the transaction, so undo covers the last edits
         FreeCAD.ActiveDocument.commitTransaction()
         self.cleanup(True)
         if self.isDirty:
-            self.getFields()
             FreeCAD.ActiveDocument.recompute()
 
     def cleanup(self, gui):
