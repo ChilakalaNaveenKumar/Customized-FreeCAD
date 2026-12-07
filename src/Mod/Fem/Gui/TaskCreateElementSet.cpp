@@ -22,7 +22,9 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <algorithm>
 #include <fstream>
+#include <memory>
 
 #include <boost/algorithm/string.hpp>
 #include <format>
@@ -38,6 +40,7 @@
 #include <SMESHDS_Mesh.hxx>
 #include <SMESH_MeshEditor.hxx>
 
+#include <App/Application.h>
 #include <Base/Console.h>
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
@@ -70,7 +73,13 @@ std::string TaskCreateElementSet::currentProject = "";
 
 namespace
 {
-std::string inp_file = "abaqusOutputFileEraseElements.inp";
+// the intermediate file is written to the temporary directory, not to the working directory
+std::string inpFileName()
+{
+    std::string path = App::Application::getTempPath() + "abaqusOutputFileEraseElements.inp";
+    std::replace(path.begin(), path.end(), '\\', '/');
+    return path;
+}
 
 std::string createdMesh = "cDUMMY";
 std::string startResultMesh = "StartResultMesh";  // StartResultMesh";
@@ -323,7 +332,7 @@ void generateMesh(std::string meshType)
         "Gui.ActiveDocument.getObject(\'%s\').Visibility = False",
         highLightMesh.c_str()
     );
-    Gui::Command::doCommand(Gui::Command::Doc, "newermesh = Fem.read(\'%s\')", inp_file.c_str());
+    Gui::Command::doCommand(Gui::Command::Doc, "newermesh = Fem.read(\'%s\')", inpFileName().c_str());
     Gui::Command::doCommand(
         Gui::Command::Doc,
         "obj = App.ActiveDocument.addObject('Fem::FemMeshObject', \'%s\')",
@@ -340,7 +349,7 @@ void generateMesh(std::string meshType)
         "Gui.ActiveDocument.getObject(\'%s\').Visibility = True",
         uniqueMesh.c_str()
     );
-    Gui::Command::doCommand(Gui::Command::Doc, "os.remove(\'%s\')", inp_file.c_str());
+    Gui::Command::doCommand(Gui::Command::Doc, "os.remove(\'%s\')", inpFileName().c_str());
 
     if (strcmp(meshType.c_str(), "result") == 0) {
         Gui::Command::doCommand(
@@ -531,6 +540,9 @@ void TaskCreateElementSet::Poly(void)
 void TaskCreateElementSet::CopyResultsMesh(void)
 {
     std::vector<Gui::SelectionSingleton::SelObj> selection = Gui::Selection().getSelection();  // [0];
+    if (selection.empty()) {
+        return;
+    }
     highLightMesh = selection[0].FeatName;
     myCopyResultsMesh(highLightMesh, actualResultMesh);
     Gui::Command::doCommand(Gui::Command::Doc, "Gui.activeDocument().resetEdit()");
@@ -661,6 +673,9 @@ void TaskCreateElementSet::DefineNodes(
               ->GetMeshDS();
 
     std::vector<Gui::SelectionSingleton::SelObj> selection = Gui::Selection().getSelection();  // [0];
+    if (selection.empty()) {
+        return;
+    }
     highLightMesh = selection[0].FeatName;
 
     meshType = "NULL";
@@ -686,7 +701,8 @@ void TaskCreateElementSet::DefineNodes(
     int EID;
     currentProject = newProject;
 
-    SMESHDS_Mesh* newMeshDS = new SMESHDS_Mesh(nElements, true);
+    auto newMeshHolder = std::make_unique<SMESHDS_Mesh>(nElements, true);
+    SMESHDS_Mesh* newMeshDS = newMeshHolder.get();
     //    FemMesh femMesh = FemMesh(); // *getFemMeshPtr();
     Base::Vector3f pt2d;
 
@@ -799,7 +815,7 @@ void TaskCreateElementSet::DefineNodes(
             keepElement,
             erase
         );
-        writeToFile(inp_file, newMeshDS, nodeNumbers, nodeCoords, maxNode, requiredType);
+        writeToFile(inpFileName(), newMeshDS, nodeNumbers, nodeCoords, maxNode, requiredType);
         generateMesh(meshType);
     }
     else {
@@ -811,6 +827,13 @@ void TaskCreateElementSet::DefineNodes(
         );
     }
     newMeshDS->Modified();
+    for (int i = 0; i < maxNode + 2; i++) {
+        delete[] nodeCoords[i];
+    }
+    delete[] nodeCoords;
+    delete[] nodeNumbers;
+    nodeCoords = nullptr;
+    nodeNumbers = nullptr;
     Gui::Command::doCommand(Gui::Command::Doc, "Gui.activeDocument().resetEdit()");
 
 }  // void TaskCreateElementSet::DefineNodes
