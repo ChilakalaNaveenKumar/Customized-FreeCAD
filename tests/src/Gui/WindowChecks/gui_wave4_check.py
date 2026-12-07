@@ -2970,6 +2970,48 @@ def t_25006():
     log("GH-25006", res, "PASS" if ok else "FAIL")
 
 
+def t_29566():
+    # ticking 'Apply incremental changes' keeps an unapplied absolute edit (GH-29566)
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    doc = App.newDocument("T29566")
+    box = doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    pump(300)
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(box)
+    Gui.runCommand("Std_Placement", 0)
+    pump(800)
+    dlg = next(
+        (
+            w
+            for w in mw.findChildren(QtWidgets.QWidget)
+            if w.inherits("Gui::Dialog::Placement") and w.isVisible()
+        ),
+        None,
+    )
+    res = {"dialog": dlg is not None}
+    if dlg is not None:
+        undo_before = doc.UndoCount
+        dlg.findChild(QtWidgets.QAbstractSpinBox, "xPos").setProperty("rawValue", 10.0)
+        pump(300)
+        res["previewed x"] = round(box.Placement.Base.x, 6)
+        dlg.findChild(QtWidgets.QCheckBox, "applyIncrementalPlacement").setChecked(True)
+        pump(300)
+        res["x after tick"] = round(box.Placement.Base.x, 6)
+        res["field after tick"] = dlg.findChild(QtWidgets.QAbstractSpinBox, "xPos").property(
+            "rawValue"
+        )
+        res["undo steps"] = doc.UndoCount - undo_before
+        if Gui.Control.activeDialog():
+            Gui.Control.closeDialog()
+    pump(300)
+    mw.showMinimized()
+    App.closeDocument(doc.Name)
+    ok = res.get("dialog") and res.get("x after tick") == 10 and res.get("field after tick") == 0
+    log("GH-29566", res, "PASS" if ok else "FAIL")
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 

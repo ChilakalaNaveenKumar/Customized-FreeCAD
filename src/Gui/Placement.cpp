@@ -671,6 +671,9 @@ void Placement::onPlacementChanged(int)
     bool incr = ui->applyIncrementalPlacement->isChecked();
     Base::Placement plm = this->getPlacement();
     handler.applyPlacement(plm, incr);
+    if (!incr) {
+        pendingAbsoluteEdit = true;
+    }
 
     QVariant data = QVariant::fromValue<Base::Placement>(plm);
     Q_EMIT placementChanged(data, incr, false);
@@ -874,6 +877,13 @@ void Placement::onApplyAxialClicked()
 void Placement::onApplyIncrementalPlacementToggled(bool on)
 {
     if (on) {
+        // commit a pending absolute edit first, otherwise the preview snaps back (GH-29566)
+        if (pendingAbsoluteEdit && !getInvalidInput()) {
+            QSignalBlocker block(ui->applyIncrementalPlacement);
+            ui->applyIncrementalPlacement->setChecked(false);
+            onApply();
+            ui->applyIncrementalPlacement->setChecked(true);
+        }
         handler.setRefPlacement(getPlacementData());
         onResetButtonClicked();
         if (ui->centerOfMass->isChecked()) {
@@ -978,6 +988,7 @@ bool Placement::onApply()
     ParameterGrp::handle hGrp = WindowParameter::getDefaultParameter()->GetGroup("Placement");
     hGrp->SetInt("RotationMethod", ui->rotationInput->currentIndex());
 
+    pendingAbsoluteEdit = false;
     return true;
 }
 

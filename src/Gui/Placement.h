@@ -189,6 +189,8 @@ private:
     Ui_Placement* ui;
     QSignalMapper* signalMapper;
     PlacementHandler handler;
+    /// absolute fields changed since the dialog opened or the last Apply (GH-29566)
+    bool pendingAbsoluteEdit {false};
 };
 
 class GuiExport DockablePlacement: public Placement
