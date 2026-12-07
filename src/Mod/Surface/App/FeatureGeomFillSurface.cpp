@@ -219,7 +219,14 @@ bool GeomFillSurface::getWire(TopoDS_Wire& aWire)
     for (const auto& set : boundary) {
         if (set.first->isDerivedFrom<Part::Feature>()) {
             for (const auto& jt : set.second) {
-                const Part::TopoShape& ts = static_cast<Part::Feature*>(set.first)->Shape.getShape();
+                auto* feature = static_cast<Part::Feature*>(set.first);
+                Part::TopoShape ts = feature->Shape.getShape();
+                // the shape only has the feature's own placement, add the one of its group (body)
+                Base::Placement extra = App::GeoFeature::getGlobalPlacement(feature)
+                    * feature->Placement.getValue().inverse();
+                if (!extra.isIdentity()) {
+                    ts.transformShape(extra.toMatrix(), true);
+                }
                 validator.checkAndAdd(ts, jt.c_str(), &aWD);
             }
         }
