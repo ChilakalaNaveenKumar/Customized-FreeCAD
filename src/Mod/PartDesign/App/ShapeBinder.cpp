@@ -722,6 +722,7 @@ void SubShapeBinder::update(SubShapeBinder::UpdateOption options)
     bool init = (!forced && (options & UpdateForced)) ? true : false;
 
     std::string errMsg;
+    bool emptySupport = false;
     auto parent = Context.getValue();
     std::string parentSub = Context.getSubName(false);
     if (!Relative.getValue()) {
@@ -929,6 +930,9 @@ void SubShapeBinder::update(SubShapeBinder::UpdateOption options)
                     shapeOwners.emplace_back(sidx, subidx);
                     shapeMats.push_back(&res.first->second);
                 }
+                else {
+                    emptySupport = true;
+                }
             }
             catch (Base::Exception& e) {
                 e.reportException();
@@ -1020,7 +1024,10 @@ void SubShapeBinder::update(SubShapeBinder::UpdateOption options)
         }
 
         if (shapes.empty()) {
-            // Shape.resetElementMapVersion();
+            // a support that exists but is empty now (all features suppressed) empties the binder
+            if (emptySupport && errMsg.empty() && !Shape.getValue().IsNull()) {
+                Shape.setValue(Part::TopoShape());
+            }
             return;
         }
         result.makeElementCompound(shapes);

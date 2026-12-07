@@ -370,3 +370,63 @@ class TestSubShapeBinder(unittest.TestCase):
         self.assertAlmostEqual(binder.Shape.Area, 100)
         volume = 100 * math.pi * 2 * 20
         self.assertAlmostEqual(revolution.Shape.Volume, volume)
+
+
+class TestSubShapeBinderEmptySupport(unittest.TestCase):
+    def setUp(self):
+        self.doc = FreeCAD.newDocument("PartDesignTestBinderEmptySupport")
+        self.doc.saveAs(os.path.join(tempfile.mkdtemp(), "BinderEmptySupport.FCStd"))
+
+    def tearDown(self):
+        FreeCAD.closeDocument(self.doc.Name)
+
+    def makeTemplate(self):
+        template = self.doc.addObject("PartDesign::Body", "TemplateBody")
+        for i in range(2):
+            flag = f"Flag{i}"
+            template.addProperty("App::PropertyBool", flag, "Flags")
+            setattr(template, flag, True)
+            template.setPropertyStatus(flag, "CopyOnChange")
+            box = template.newObject("PartDesign::AdditiveBox", f"Box{i}")
+            box.Length = box.Width = box.Height = 10
+            box.Placement.Base = FreeCAD.Vector(5 * i, 0, 0)
+            box.setExpression("Suppressed", f"hiddenref(TemplateBody.{flag}) == 0")
+        self.doc.recompute()
+        return template
+
+    def testBinderFollowsSupportThatBecomesEmpty(self):
+        # GH-23624: the binder kept the last shape when every feature was switched off
+        template = self.makeTemplate()
+        body = self.doc.addObject("PartDesign::Body", "Other")
+        binder = body.newObject("PartDesign::SubShapeBinder", "Binder")
+        binder.Support = [(template, "")]
+        self.doc.recompute()
+        self.assertAlmostEqual(binder.Shape.Volume, 1500)
+        template.Flag0 = template.Flag1 = False
+        self.doc.recompute()
+        self.assertTrue(binder.isValid())
+        self.assertTrue(binder.Shape.isNull())
+        template.Flag1 = True
+        self.doc.recompute()
+        self.assertAlmostEqual(binder.Shape.Volume, 1000)
+
+    def testCopyOnChangeBinderWithAllFeaturesOff(self):
+        # GH-23624
+        template = self.makeTemplate()
+        body = self.doc.addObject("PartDesign::Body", "Other")
+        binder = body.newObject("PartDesign::SubShapeBinder", "Binder")
+        binder.BindCopyOnChange = "Enabled"
+        binder.Support = [(template, "")]
+        self.doc.recompute()
+        self.assertAlmostEqual(binder.Shape.Volume, 1500)
+        binder.Flag0 = False
+        self.doc.recompute()
+        self.assertAlmostEqual(binder.Shape.Volume, 1000)
+        binder.Flag1 = False
+        self.doc.recompute()
+        self.assertTrue(binder.isValid(), binder.getStatusString())
+        self.assertTrue(binder.Shape.isNull())
+        binder.Flag0 = True
+        self.doc.recompute()
+        self.assertAlmostEqual(binder.Shape.Volume, 1000)
+        self.assertAlmostEqual(template.Shape.Volume, 1500)
