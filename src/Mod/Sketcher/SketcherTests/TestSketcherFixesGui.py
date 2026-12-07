@@ -471,3 +471,43 @@ class TestSketcherFixesGui(SketcherGuiTestCase):
         for value in (line.StartPoint.x, line.StartPoint.y, line.EndPoint.x, line.EndPoint.y):
             self.assertTrue(math.isfinite(value), line)
         self.assertGreater(abs(free % 45.0), 1.0)
+
+    # PIT-P0671
+    def test_cursor_text_keeps_the_sign_of_negative_angles(self):
+        from pivy import coin
+
+        self.sketch.addGeometry(
+            Part.LineSegment(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(10, 0, 0)), False
+        )
+        self.doc.recompute()
+        FreeCADGui.ActiveDocument.setEdit(self.sketch.Name)
+        self.flush_gui(150)
+        view = FreeCADGui.ActiveDocument.ActiveView
+        view.viewTop()
+        view.fitAll()
+        self.flush_gui(100)
+        viewport = view.graphicsView().viewport()
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(self.doc.Name, self.sketch.Name, "Edge1")
+        FreeCADGui.runCommand("Sketcher_Copy")
+        self.flush_gui(150)
+        # the copy tool measures from the line start; screen y grows downwards, so a point
+        # below it has a negative angle
+        start = self.screen_point(view, viewport, 0, 0)
+        self.move(viewport, QtCore.QPoint(start.x() + 80, start.y() + 60))
+        self.move(viewport, QtCore.QPoint(start.x() + 81, start.y() + 61))
+        self.flush_gui(100)
+        root = view.getViewer().getSoRenderManager().getSceneGraph()
+        search = coin.SoSearchAction()
+        search.setType(coin.SoText2.getClassTypeId())
+        search.setInterest(coin.SoSearchAction.ALL)
+        search.setSearchingAll(True)
+        search.apply(root)
+        texts = []
+        for i in range(search.getPaths().getLength()):
+            node = search.getPaths()[i].getTail()
+            texts.extend(node.string[j].getString() for j in range(node.string.getNum()))
+        texts = [t for t in texts if "°" in t]
+        self.key_click(viewport, QtCore.Qt.Key_Escape)
+        self.assertTrue(texts, "No angle shown at the cursor")
+        self.assertTrue(any("-" in t.split(",")[-1] for t in texts), texts)
