@@ -3,15 +3,28 @@
 
 import os
 import tempfile
+import time
 import traceback
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from PySide import QtGui
+from PySide import QtCore, QtGui
 
 LOG = os.environ.get("BIM_WINDOW_LOG", os.path.join(tempfile.gettempdir(), "bim_window_check.log"))
 out = open(LOG, "w", buffering=1)
 bad = []
+
+
+def _watchdog():
+    w = QtGui.QApplication.activeModalWidget()
+    if w is not None:
+        w.close()
+    out.write("WATCHDOG timeout\n")
+    out.close()
+    os._exit(1)
+
+
+QtCore.QTimer.singleShot(120000, _watchdog)
 
 
 def check(cond, msg):
@@ -50,6 +63,33 @@ def test_floor_context_menu_converts_to_building_part():  # PIT-P0363
         "the conversion queues Arch.convertFloors for the floor",
     )
     App.closeDocument(doc.Name)
+
+
+def test_a_site_restore_timers_survive_a_closed_document():  # OUR-LOG-03
+    import sys
+    import Arch
+    from PySide import QtCore
+
+    doc = App.newDocument("BSiteT")
+    Arch.makeSite()
+    doc.recompute()
+    path = os.path.join(tempfile.mkdtemp(), "site.FCStd")
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    errors = []
+    real = sys.excepthook
+    sys.excepthook = lambda t, v, tb: errors.append(t.__name__)
+    try:
+        App.closeDocument(App.openDocument(path, True).Name)
+        end = time.time() + 1.0
+        while time.time() < end:
+            QtGui.QApplication.processEvents()
+    finally:
+        sys.excepthook = real
+    check(
+        "ReferenceError" not in errors,
+        "closing a document right after opening a Site raises no ReferenceError (%r)" % errors,
+    )
 
 
 Gui.getMainWindow().showMinimized()

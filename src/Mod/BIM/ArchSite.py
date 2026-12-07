@@ -840,9 +840,13 @@ class _Site(ArchIFC.IfcProduct):
             # one event loop cycle *before* we apply the constraints in a subsequent cycle.
             from PySide import QtCore
 
-            QtCore.QTimer.singleShot(
-                0, lambda: obj.ViewObject.Proxy.restoreConstraints(obj.ViewObject)
-            )
+            def _restore():
+                try:
+                    obj.ViewObject.Proxy.restoreConstraints(obj.ViewObject)
+                except ReferenceError:
+                    pass  # the document was closed before the timer ran
+
+            QtCore.QTimer.singleShot(0, _restore)
 
     def execute(self, obj):
         """Method run when the object is recomputed.
@@ -2070,9 +2074,12 @@ class _ViewProviderSite:
         # Try common ways to obtain the ViewObject
         vobj = getattr(self, "__vobject__", None)
         if vobj is None:
-            appobj = getattr(self, "Object", None)
-            if appobj is not None:
-                vobj = getattr(appobj, "ViewObject", None)
+            try:
+                appobj = getattr(self, "Object", None)
+                if appobj is not None:
+                    vobj = getattr(appobj, "ViewObject", None)
+            except ReferenceError:
+                return  # the object is gone (document closed): stop polling
 
         if vobj is None:
             # ViewObject binding not ready yet: schedule a retry
