@@ -482,6 +482,35 @@ def test_bim_command_accelerators_and_empty_trash_guard():  # PIT-P0341 PIT-P033
     check(active is False, "Empty Trash is inactive without a document (%r)" % active)
 
 
+def test_classification_model_structure_tooltips_name_each_object():  # PIT-P0335
+    import Arch
+    from bimcommands import BimClassification
+
+    doc = App.newDocument("ClassTree")
+    mat = Arch.makeMaterial("Brick")
+    walls = [Arch.makeWall(length=1000, width=200, height=3000) for _ in range(2)]
+    for w in walls:
+        w.Material = mat
+    doc.recompute()
+    Gui.Selection.clearSelection()
+    dlg = BimClassification.BIM_Classification()
+    dlg.Activated()
+    dlg.form.groupMode.setCurrentIndex(3)  # model structure
+    dlg.updateObjects()
+    tips = {}
+    tree = dlg.form.treeObjects
+    stack = [tree.topLevelItem(i) for i in range(tree.topLevelItemCount())]
+    while stack:
+        it = stack.pop()
+        tips[it.text(0)] = it.toolTip(0)
+        stack.extend(it.child(i) for i in range(it.childCount()))
+    wanted = {w.Label: w.Name for w in walls}
+    got = {k: tips.get(k) for k in wanted}
+    check(got == wanted, "each object row's tooltip is its own name (%r)" % got)
+    dlg.form.hide()
+    App.closeDocument(doc.Name)
+
+
 Gui.getMainWindow().showMinimized()
 # activating the BIM workbench must come last: a later IFC import stalls the event loop
 _BIM_LAST = ("test_floor_context_menu", "test_wall_context_menu")
