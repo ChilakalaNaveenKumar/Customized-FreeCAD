@@ -375,20 +375,20 @@ private:
 
         TopExp_Explorer expl(offsetShape, TopAbs_EDGE);
         int geoIdToAdd = firstCurveCreated;
-        for (; expl.More(); expl.Next(), geoIdToAdd++) {
+        for (; expl.More(); expl.Next()) {
             const TopoDS_Edge& edge = TopoDS::Edge(expl.Current());
             BRepAdaptor_Curve curve(edge);
             if (curve.GetType() == GeomAbs_Line) {
                 geometriesToAdd.push_back(curveToLine(curve));
-                listOfOffsetGeoIds.push_back(geoIdToAdd);
+                listOfOffsetGeoIds.push_back(geoIdToAdd++);
             }
             else if (curve.GetType() == GeomAbs_Circle) {
                 geometriesToAdd.push_back(curveToCircleOrArc(curve, edge));
-                listOfOffsetGeoIds.push_back(geoIdToAdd);
+                listOfOffsetGeoIds.push_back(geoIdToAdd++);
             }
             else if (curve.GetType() == GeomAbs_Ellipse) {
                 geometriesToAdd.push_back(curveToEllipseOrArc(curve, edge));
-                listOfOffsetGeoIds.push_back(geoIdToAdd);
+                listOfOffsetGeoIds.push_back(geoIdToAdd++);
             }
             // TODO Bspline support
         }
@@ -402,6 +402,9 @@ private:
             getOffsetGeos(geometriesToAdd, listOfOffsetGeoIds);
 
             drawEdit(geometriesToAdd);
+            for (auto* geo : geometriesToAdd) {
+                delete geo;
+            }
         }
         catch (const Base::Exception& e) {
             e.reportException();

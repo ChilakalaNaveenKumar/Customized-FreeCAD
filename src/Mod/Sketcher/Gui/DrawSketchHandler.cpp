@@ -1595,8 +1595,8 @@ void DrawSketchHandler::addGeneratedAutoConstraints(
 
 void DrawSketchHandler::createAutoConstraints(
     const std::vector<AutoConstraint>& autoConstrs,
-    int geoId1,
-    Sketcher::PointPos posId1,
+    int geoIdArg,
+    Sketcher::PointPos posIdArg,
     bool createowncommand /*= true*/
 )
 {
@@ -1615,6 +1615,9 @@ void DrawSketchHandler::createAutoConstraints(
 
     // Iterate through constraints
     for (auto& cstr : autoConstrs) {
+        // local copies: the swaps below must not leak into the next suggestion
+        int geoId1 = geoIdArg;
+        Sketcher::PointPos posId1 = posIdArg;
         int geoId2 = cstr.GeoId;
 
         switch (cstr.Type) {
@@ -1778,13 +1781,13 @@ void DrawSketchHandler::createAutoConstraints(
             default:
                 break;
         }
-
-        if (createowncommand) {
-            commitCommand();
-        }
-        // Gui::Command::updateActive(); // There is already an recompute in each command
-        // creation, this is redundant.
     }
+
+    if (createowncommand) {
+        commitCommand();
+    }
+    // Gui::Command::updateActive(); // There is already an recompute in each command
+    // creation, this is redundant.
 }
 
 int DrawSketchHandler::seekAndRenderAutoConstraint(
