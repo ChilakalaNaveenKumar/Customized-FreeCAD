@@ -479,6 +479,35 @@ def test_toolbit_browser_error_is_translated_from_a_fixed_string():  # PIT-P0940
     )
 
 
+def test_dropping_tools_onto_the_shown_library_keeps_them():  # PIT-P0935
+    from unittest import mock
+    from Path.Tool.library.ui import editor
+
+    library = mock.MagicMock()
+    library.get_id.return_value = "lib1"
+    toolbit = mock.MagicMock()
+    event = mock.MagicMock()
+    payload = b"toolbits: ['toolbitasset://5mm_Endmill']"
+    event.mimeData.return_value.data.return_value.data.return_value = payload
+    item = mock.MagicMock()
+    item.data.return_value = "lib1"
+    me = mock.MagicMock()
+    me.listModel.itemFromIndex.return_value = item
+    me.browser.get_current_library.return_value = library
+
+    def get(uri, depth=0):
+        return library if str(uri).startswith("toolbitlibrary://") else toolbit
+
+    with mock.patch.object(editor.cam_assets, "get", side_effect=get):
+        with mock.patch.object(editor.cam_assets, "add"):
+            editor.LibraryEditor._handle_drop(me, event)
+    check(
+        not library.remove_bit.called,
+        "dropping onto the library being shown does not remove its tools (remove_bit %r)"
+        % library.remove_bit.call_args_list,
+    )
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
