@@ -13,6 +13,8 @@ from PySide import QtCore, QtGui
 LOG = os.environ.get("BIM_WINDOW_LOG", os.path.join(tempfile.gettempdir(), "bim_window_check.log"))
 out = open(LOG, "w", buffering=1)
 bad = []
+# the first-run Welcome dialog would block the run
+App.ParamGet("User parameter:BaseApp/Preferences/Mod/BIM").SetBool("FirstTime", False)
 
 
 def _watchdog():
@@ -175,6 +177,52 @@ def test_diff_reports_a_shape_that_only_changed_in_z():  # PIT-P0336
     check(
         main.getObject("Modified") is not None,
         "Diff marks an object whose ZMin moved as modified (%r)" % [o.Name for o in main.Objects],
+    )
+    App.closeDocument(main.Name)
+    App.closeDocument(other.Name)
+
+
+def _answer_yes_to_message_boxes():
+    """Clicks Yes on every question box while a command runs; returns the timer and the texts."""
+    seen = []
+
+    def click():
+        box = QtGui.QApplication.activeModalWidget()
+        if isinstance(box, QtGui.QMessageBox):
+            seen.append(box.text())
+            box.button(QtGui.QMessageBox.Yes).click()
+
+    timer = QtCore.QTimer()
+    timer.timeout.connect(click)
+    timer.start(100)
+    return timer, seen
+
+
+def test_diff_dialogs_mark_and_update_a_changed_material():  # OUR-BIM-04
+    import Part
+    from bimcommands import BimDiff
+
+    for name in list(App.listDocuments()):
+        App.closeDocument(name)
+    other = App.newDocument("DiffMatNew")
+    _structure(other, Part.makeBox(10, 10, 10)).Material.Label = "Steel"
+    main = App.newDocument("DiffMatMain")
+    mainobj = _structure(main, Part.makeBox(10, 10, 10))
+    App.setActiveDocument(main.Name)
+    timer, seen = _answer_yes_to_message_boxes()
+    try:
+        BimDiff.BIM_Diff().Activated()
+    finally:
+        timer.stop()
+    ghost = other.getObject("Material_changed")
+    check(
+        ghost is not None and abs(ghost.Shape.Volume - 1000) < 1e-6,
+        "Diff shows the object whose material changed as a ghost (%r, %d dialogs)"
+        % ([o.Name for o in other.Objects], len(seen)),
+    )
+    check(
+        mainobj.Material.Label == "Steel",
+        "answering Yes renames the main material (%r)" % mainobj.Material.Label,
     )
     App.closeDocument(main.Name)
     App.closeDocument(other.Name)
@@ -521,6 +569,12 @@ def test_views_manager_dock_uses_the_stored_size():  # PIT-P0342
     params.SetBool("BimViewFloat", True)
     params.SetBool("ViewManagerFloating", True)
     doc = App.newDocument("ViewsDock")
+    # a dock restored by an earlier BIM workbench activation would only be toggled off
+    old = BimViews.findWidget()
+    if old:
+        old.setObjectName("")
+        old.close()
+        old.deleteLater()
     BimViews.BIM_Views().Activated()
     dock = Gui.getMainWindow().findChild(QtGui.QDockWidget, "BIM Views Manager")
     size = (dock.width(), dock.height()) if dock else None
