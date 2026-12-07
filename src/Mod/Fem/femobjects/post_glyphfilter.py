@@ -274,6 +274,14 @@ class PostGlyphFilter(base_fempythonobject.BaseFemPythonObject):
                 glyph = self._algorithms[filter][2]
                 self.__setupGlyphFilter(obj, glyph)
 
+        if prop == "VectorScaleMode":
+            for filter in self._algorithms:
+                glyph = self._algorithms[filter][2]
+                if obj.VectorScaleMode == "Scale by magnitude":
+                    glyph.SetScaleModeToScaleByVector()
+                elif obj.VectorScaleMode == "Scale by components":
+                    glyph.SetScaleModeToScaleByVectorComponents()
+
         if prop == "ScaleFactor":
             for filter in self._algorithms:
                 glyph = self._algorithms[filter][2]
