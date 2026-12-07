@@ -15,6 +15,7 @@
 #include <CXX/Exception.hxx>
 
 #include "Base/Exception.h"
+#include "Base/Interpreter.h"
 #include "Base/PyException.h"
 #include "Base/SmartPtrPy.h"
 #include "Base/Stream.h"
@@ -193,4 +194,13 @@ TEST_F(PyExceptionTest, pyStreambufTextRequestFitsBuffer)  // NOLINT
     EXPECT_LE(PyLong_AsLong(most) * 4, 256 + 8);  // worst-case UTF-8 size fits the buffer
     Py_DECREF(most);
     Py_DECREF(globals);
+}
+
+// PIT-P0188: an error without traceback or Python frame replaces the previous error's data
+TEST_F(PyExceptionTest, errorWithoutFrameIsNotStale)  // NOLINT
+{
+    PyErr_SetString(PyExc_KeyError, "fresh");
+    Base::PyException error;
+    EXPECT_EQ(error.getPyExceptionType(), PyExc_KeyError);
+    EXPECT_NE(error.getErrorType().find("KeyError"), std::string::npos);
 }
