@@ -1,5 +1,5 @@
 3DViewBackgroundRefColor: "@BackgroundColor"
-ButtonBackgroundHooverColor: "@ButtonTopBackgroundColor"
+ButtonBackgroundHooverColor: "@GeneralBackgroundHoverColor"
 ButtonBorderColor: "@GeneralBorderColor"
 ButtonBorderHooverColor: "@GeneralBorderColor"
 ButtonBottomBackgroundColor: "@PrimaryColorDarken1"

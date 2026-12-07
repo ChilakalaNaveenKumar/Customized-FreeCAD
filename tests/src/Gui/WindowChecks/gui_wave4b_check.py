@@ -1254,6 +1254,42 @@ def t_16166():
     )
 
 
+def t_qss_wave5():
+    # resolved FreeCAD.qss: button hover (GH-20838), combo popup hover (GH-23202), luminance strip (GH-32695)
+    import re
+
+    p = App.ParamGet("User parameter:BaseApp/Preferences/MainWindow")
+    old = (p.GetString("Theme"), p.GetString("StyleSheet"))
+    out = {}
+    for theme in ("FreeCAD Dark", "FreeCAD Light"):
+        p.SetString("Theme", theme)
+        p.SetString("StyleSheet", "FreeCAD.qss")
+        pump(1500)
+        ss = QtWidgets.QApplication.instance().styleSheet()
+
+        def rule(sel):
+            m = re.search(r"(?m)^" + re.escape(sel) + r"\s*\{([^}]*)\}", ss)
+            return re.sub(r"\s+", " ", m.group(1)).strip() if m else None
+
+        out[theme] = (
+            rule("QPushButton:hover"),
+            rule("QComboBox QAbstractItemView:selected"),
+            rule("QColorDialog QColorLuminancePicker"),
+            rule("QColorDialog"),
+        )
+    p.SetString("Theme", old[0])
+    p.SetString("StyleSheet", old[1])
+    dk, lt = out["FreeCAD Dark"], out["FreeCAD Light"]
+    ok = (
+        dk[0] != "background-color: #646464;"
+        and dk[1] != dk[0]
+        and dk[2] is not None
+        and lt[2] is not None
+        and dk[2].startswith(dk[3].split(";")[0])
+    )
+    log("GH-20838/23202/32695 resolved rules:", out, "PASS" if ok else "FAIL")
+
+
 # the property view detaches from the selection while the window is minimised (macOS cannot
 # restore it from a script), so these run first with the window shown
 NEEDS_WINDOW = {

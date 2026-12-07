@@ -156,6 +156,11 @@ QColorDialog QLabel {
   border-style: none;
 }
 
+QColorDialog QColorLuminancePicker {
+  background-color: @DialogBackgroundColor;
+  border: none;
+}
+
 /* Causes issue with colorselector.
   QWidget::item:hover:!selected {
   background-color: @AccentColor;
@@ -1240,7 +1245,7 @@ QPushButton:checked:selected {
 }
 
 QPushButton:hover {
-  background-color: @GeneralBackgroundHoverColor;
+  background-color: @ButtonBackgroundHooverColor;
 }
 
 QAbstractButton[flat="true"]:hover {
@@ -1442,7 +1447,7 @@ QComboBox:editable {
 
 
 QComboBox QAbstractItemView:selected {
-  background-color: @GeneralBackgroundHoverColor;
+  background-color: @AccentHoverColor;
 }
 
 QComboBox QAbstractItemView:alternate {
