@@ -203,7 +203,7 @@ class Transaction(object):
     def __exit__(self, exc_type, exc_value, exc_traceback):
         if exc_value is None:
             self.document.commitTransaction()
-        elif DEBUG_GEOMETRY:
+        elif get_param_arch("sh3dDebugGeometry"):
             _err(f"Transaction failed but DEBUG_GEOMETRY is set. Committing transaction anyway.")
             self.document.commitTransaction()
         else:
@@ -779,7 +779,7 @@ class SH3DImporter:
         if len(environments) > 0:
             environment = environments[0]
             ground_color = environment.get("groundColor", self.preferences["DEFAULT_GROUND_COLOR"])
-            sky_color = environment.get("ceilingColor", self.preferences["DEFAULT_SKY_COLOR"])
+            sky_color = environment.get("skyColor", self.preferences["DEFAULT_SKY_COLOR"])
             lightColor = environment.get("lightColor", self.preferences["DEFAULT_SKY_COLOR"])
             ceillingLightColor = environment.get(
                 "ceillingLightColor", self.preferences["DEFAULT_SKY_COLOR"]
@@ -2471,7 +2471,7 @@ class BaseFurnitureHandler(BaseHandler):
             "App::PropertyBool",
             "modelMirrored",
             "Whether the object is mirrored",
-            bool(elm.get("modelMirrored", False)),
+            elm.get("modelMirrored", "false") == "true",
         )
         self.setp(
             obj,
@@ -2793,7 +2793,7 @@ class DoorOrWindowHandler(BaseFurnitureHandler):
         # the inversions only edit WindowParts, so run them without a view provider when headless
         vp = window.ViewObject.Proxy if window.ViewObject else _headless_window_vp(window)
         vp.invertOpening()
-        mirrored = bool(elm.get("modelMirrored", False))
+        mirrored = elm.get("modelMirrored", "false") == "true"
         if mirrored:
             vp.invertHinge()
 
@@ -3267,6 +3267,7 @@ class CameraHandler(BaseHandler):
             return
 
         camera_id = f"{elm.get('id', attribute)}-{i}"
+        camera = None
         if self.importer.preferences["MERGE"]:
             camera = self.get_fc_object(camera_id, attribute)
 
@@ -3429,7 +3430,7 @@ def set_color_and_transparency(obj, color):
 
 def color_fc2sh(hexcode):
     # 0xRRGGBBAA => AARRGGBB
-    hex_str = hex(int(hexcode))[2:]
+    hex_str = format(int(hexcode), "08x")
     return "".join([hex_str[6:], hex_str[0:6]])
 
 

@@ -1150,7 +1150,7 @@ def export(exportList, filename, colors=None, preferences=None):
         # Classifications
 
         classification = getattr(obj, "StandardCode", "")
-        if classification:
+        if classification and " " in classification:
             name, code = classification.split(" ", 1)
             if name in classifications:
                 system = classifications[name]
@@ -1586,6 +1586,7 @@ def export(exportList, filename, colors=None, preferences=None):
     sortedgroups = []
     swallowed = []
     while groups:
+        ngroups = len(groups)
         for g in groups.keys():
             okay = True
             for c in groups[g]:
@@ -1599,6 +1600,10 @@ def export(exportList, filename, colors=None, preferences=None):
         for g in sortedgroups:
             if g[0] in groups:
                 del groups[g[0]]
+        if len(groups) == ngroups:
+            # nesting that cannot be resolved: keep the rest as it is
+            sortedgroups.extend([g, groups[g]] for g in groups)
+            break
     # print("sorted groups:",sortedgroups)
     containers = {}
     for g in sortedgroups:
@@ -1802,7 +1807,7 @@ def getPropertyData(key, value, preferences):
     else:
         if preferences["DEBUG"]:
             print("      unable to export property:", pname, value)
-        return pset, pname, ptype, None
+        return pset, pname, None, None
 
     # if preferences['DEBUG']: print("      property ",pname," : ",pvalue.encode("utf8"), " (", str(ptype), ") in ",pset)
     if pvalue == "":
@@ -1875,7 +1880,7 @@ def getIfcTypeFromObj(obj):
     if "::" in ifctype:
         # it makes no sense to return IfcPart::Cylinder for a Part::Cylinder
         # this is not a ifctype at all
-        ifctype = "IfcBuildingElementPRoxy"
+        ifctype = "IfcBuildingElementProxy"
 
     # print("Return value of getIfcTypeFromObj: {}".format(ifctype))
     return ifctype

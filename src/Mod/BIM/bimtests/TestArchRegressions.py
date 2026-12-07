@@ -180,3 +180,37 @@ class TestArchRegressions(TestArchBase.TestArchBase):
         result = ifc_psets.get_psets(wall)
         self.assertEqual(sorted(result["Pset_Test"]), ["Kind", "Name"])
         self.assertIn("A", result["Pset_Test"]["Kind"])
+
+    def test_export_helpers(self):
+        """The IFC export helpers handle a property without a type and plain Part objects."""
+        from importers import exportIFC
+
+        result = exportIFC.getPropertyData("Key;;Pset", "no-separator", {"DEBUG": False})
+        self.assertEqual(result, ("Pset", "Key", None, None))
+        cylinder = self.document.addObject("Part::Cylinder", "Cylinder")
+        self.assertEqual(exportIFC.getIfcTypeFromObj(cylinder), "IfcBuildingElementProxy")
+
+    def test_multicore_importer_stores_properties(self):
+        """The properties of an IFC product are stored on the object."""
+        import ifcopenshell
+        from importers import importIFCmulticore
+
+        f = ifcopenshell.file(schema="IFC4")
+        wall = f.createIfcWall(ifcopenshell.guid.new(), None, "Wall")
+        pset = f.createIfcPropertySet(
+            ifcopenshell.guid.new(),
+            None,
+            "Pset_Test",
+            None,
+            [f.createIfcPropertySingleValue("Name", None, f.create_entity("IfcLabel", "x"), None)],
+        )
+        f.createIfcRelDefinesByProperties(ifcopenshell.guid.new(), None, None, None, [wall], pset)
+        obj = Arch.makeWall()
+        importIFCmulticore.setProperties(obj, wall)
+        self.assertEqual(obj.IfcProperties["Name;;Pset_Test"], "IfcLabel;;x")
+
+    def test_sweethome3d_helpers(self):
+        """Colours keep their leading zeros."""
+        from importers import importSH3DHelper
+
+        self.assertEqual(importSH3DHelper.color_fc2sh(0x00FF0080), "8000ff00")

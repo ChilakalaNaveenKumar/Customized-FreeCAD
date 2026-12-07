@@ -65,11 +65,13 @@ def insert(filename, docname=None, preferences=None):
     global objects
     global adds
     global subs
+    global colors
     layers = {}
     materials = {}
     objects = {}
     adds = {}
     subs = {}
+    colors = {}
 
     # statistics
     starttime = time.time()  # in seconds
@@ -216,10 +218,13 @@ def setProperties(obj, ifcproduct):
             pset = prel.RelatingPropertyDefinition
             if pset.is_a("IfcPropertySet"):
                 for prop in pset.HasProperties:
-                    if hasattr(prop, "NominalValue"):
+                    if getattr(prop, "NominalValue", None):
                         propname = prop.Name + ";;" + pset.Name
-                        v = [p.strip("'") for p in str(prop.NominalValue).strip(")").split(")")]
-                        propvalue = ";;".join(v)
+                        propvalue = (
+                            prop.NominalValue.is_a() + ";;" + str(prop.NominalValue.wrappedValue)
+                        )
+                        props[propname] = propvalue
+    obj.IfcProperties = props
 
 
 def setColor(obj, ifcproduct):
@@ -292,7 +297,7 @@ def setRelationships(obj, ifcobj):
 
     if hasattr(ifcobj, "HasOpenings") and ifcobj.HasOpenings:
         for rel in ifcobj.HasOpenings:
-            subs.setdefault(ifcobj.id(), []).append(rel.RelatedOpeningElement)
+            subs.setdefault(ifcobj.id(), []).append(rel.RelatedOpeningElement.id())
 
     # TODO: assemblies & booleans
 
@@ -307,7 +312,7 @@ def processRelationships():
                     if val in objects:
                         if hasattr(objects[key], dom[1]):
                             g = getattr(objects[key], dom[1])
-                            g.append(val)
+                            g.append(objects[val])
                             setattr(objects[key], dom[1], g)
 
 

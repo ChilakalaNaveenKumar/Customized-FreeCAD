@@ -115,8 +115,8 @@ class Arch_Window:
                                 host = obj.AttachmentSupport
                             obj.AttachmentSupport = None  # remove
                     elif Draft.isClone(obj, "Window"):
-                        if obj.Objects[0].Inlist:
-                            host = obj.Objects[0].Inlist[0]
+                        if obj.Objects[0].InList:
+                            host = obj.Objects[0].InList[0]
 
                     self.doc.openTransaction(translate("Arch", "Create Window"))
                     FreeCADGui.addModule("Arch")
@@ -341,6 +341,7 @@ class Arch_Window:
                         + "' "
                         + wp
                         + ", placement=pl"
+                        + ")"
                     )
                     FreeCADGui.doCommand("win.AttachToAxisOrSketch = 'None'")
                 FreeCADGui.doCommand("FreeCADGui.Selection.addSelection(win)")
