@@ -246,3 +246,14 @@ TEST(TestColor, fromHexString)
     EXPECT_FLOAT_EQ(color.a, 255.0F / 255.0F);
 }
 // NOLINTEND
+
+// PIT-P0173: non-hex digits are rejected and leave the colour unchanged
+TEST(TestColor, fromHexStringRejectsNonHexDigits)
+{
+    Base::Color color(0.25F, 0.5F, 0.75F);
+    EXPECT_FALSE(color.fromHexString(std::string("#zzzzzz")));
+    EXPECT_FALSE(color.fromHexString(std::string("#12345g")));
+    EXPECT_FLOAT_EQ(color.r, 0.25F);
+    EXPECT_FLOAT_EQ(color.g, 0.5F);
+    EXPECT_FLOAT_EQ(color.b, 0.75F);
+}

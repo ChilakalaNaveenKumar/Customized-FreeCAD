@@ -22,6 +22,8 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <algorithm>
+#include <cctype>
 #include <iomanip>
 #include <sstream>
 
@@ -141,6 +143,12 @@ std::string Color::asHexString() const
 bool Color::fromHexString(const std::string& hex)
 {
     if (hex.size() < 7 || hex[0] != '#') {
+        return false;
+    }
+    // reject non-hex digits instead of keeping whatever the stream parsed (or nothing)
+    if (!std::all_of(hex.begin() + 1, hex.end(), [](char ch) {
+            return std::isxdigit(static_cast<unsigned char>(ch)) != 0;
+        })) {
         return false;
     }
 
