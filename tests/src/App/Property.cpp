@@ -1249,6 +1249,96 @@ TEST(ElementReference, followsOffsetPostfixOfHashedNames)
     EXPECT_TRUE(Base::Interpreter().runStringObject("_result").isTrue());
 }
 
+// GH-27709: the same when the feature hands its source shape on unchanged at offset 0, so that
+// name only carries the feature's own tag postfix (';:H<tag>,E') and the offset name does not
+TEST(ElementReference, followsOffsetPostfixOfPassedThroughShape)
+{
+    tests::initApplication();
+    Base::Interpreter().runString(
+        "import FreeCAD, Part, Sketcher\n"
+        "_d = FreeCAD.newDocument('PassedThroughOffset')\n"
+        "_sk = _d.addObject('Sketcher::SketchObject', 'Sketch')\n"
+        "_p = [(0, 0), (20, 0), (20, 10), (0, 10)]\n"
+        "for i in range(4):\n"
+        "    _sk.addGeometry(Part.LineSegment(FreeCAD.Vector(*_p[i], 0), "
+        "FreeCAD.Vector(*_p[(i + 1) % 4], 0)))\n"
+        "for i in range(4):\n"
+        "    _sk.addConstraint(Sketcher.Constraint('Coincident', i, 2, (i + 1) % 4, 1))\n"
+        "_d.recompute()\n"
+        "class _Fake:\n"
+        "    def __init__(self, o):\n"
+        "        o.Proxy = self\n"
+        "        o.addProperty('App::PropertyLink', 'Src')\n"
+        "        o.addProperty('App::PropertyFloat', 'Offset')\n"
+        "    def execute(self, o):\n"
+        "        s = o.Src.Shape\n"
+        "        o.Shape = s if o.Offset == 0 else s.makeOffset2D(o.Offset, join=0)\n"
+        "_bi = _d.addObject('Part::FeaturePython', 'Binder')\n"
+        "_Fake(_bi)\n"
+        "_bi.Src = _sk\n"
+        "_d.recompute()\n"
+        "_s1 = _d.addObject('Sketcher::SketchObject', 'Sketch001')\n"
+        "_e = [i + 1 for i, ed in enumerate(_bi.Shape.Edges) if ed.BoundBox.YLength < 1e-9 "
+        "and ed.BoundBox.YMax < 0.5][0]\n"
+        "_s1.addExternal(_bi.Name, 'Edge%d' % _e)\n"
+        "_d.recompute()\n"
+        "_ys = []\n"
+        "for _off in (1.0, 2.0, 0.0, 1.0):\n"
+        "    _bi.Offset = _off\n"
+        "    _d.recompute()\n"
+        "    _ys.append(round(_s1.ExternalGeo[2].StartPoint.y, 6) if _s1.ExternalGeometry "
+        "else None)\n"
+        "_result = _ys == [-1.0, -2.0, 0.0, -1.0]\n"
+        "FreeCAD.closeDocument(_d.Name)\n"
+    );
+    Base::PyGILStateLocker lock;
+    EXPECT_TRUE(Base::Interpreter().runStringObject("_result").isTrue());
+}
+
+// GH-23452: the top edges of a pad (';:U;XTR') are not the profile edges with a postfix: when a
+// taper renames them, a sketch's references must not be rewritten to the bottom edges
+TEST(ElementReference, upperEdgeIsNotARenamedProfileEdge)
+{
+    tests::initApplication();
+    Base::Interpreter().runString(
+        "import FreeCAD, Part, PartDesign, Sketcher\n"
+        "_d = FreeCAD.newDocument('TaperTopEdges')\n"
+        "_b = _d.addObject('PartDesign::Body', 'Body')\n"
+        "_s = _b.newObject('Sketcher::SketchObject', 'Sk')\n"
+        "_p = [(0, 0), (40, 0), (40, 20), (0, 20)]\n"
+        "for i in range(4):\n"
+        "    _s.addGeometry(Part.LineSegment(FreeCAD.Vector(*_p[i], 0), "
+        "FreeCAD.Vector(*_p[(i + 1) % 4], 0)))\n"
+        "_d.recompute()\n"
+        "_pad = _b.newObject('PartDesign::Pad', 'Pad')\n"
+        "_pad.Profile = _s\n"
+        "_pad.Length = 10\n"
+        "_d.recompute()\n"
+        "_top = [i + 1 for i, f in enumerate(_pad.Shape.Faces) "
+        "if abs(f.CenterOfMass.z - 10) < 1e-6][0]\n"
+        "_s2 = _b.newObject('Sketcher::SketchObject', 'Sk2')\n"
+        "_s2.AttachmentSupport = [(_pad, 'Face%d' % _top)]\n"
+        "_s2.MapMode = 'FlatFace'\n"
+        "_d.recompute()\n"
+        "for i, e in enumerate(_pad.Shape.Edges):\n"
+        "    if abs(e.CenterOfMass.z - 10) < 1e-6:\n"
+        "        _s2.addExternal(_pad.Name, 'Edge%d' % (i + 1))\n"
+        "_d.recompute()\n"
+        "_ref0 = _s2.ExternalGeometry\n"
+        "_pad.TaperAngle = 10\n"
+        "_d.recompute()\n"
+        "_low = {'Edge%d' % (i + 1) for i, e in enumerate(_pad.Shape.Edges) "
+        "if abs(e.CenterOfMass.z) < 1e-6}\n"
+        "_r10 = not any(n in _low for o, subs in _s2.ExternalGeometry for n in subs)\n"
+        "_pad.TaperAngle = 0\n"
+        "_d.recompute()\n"
+        "_result = _r10 and len(_ref0) > 0 and _s2.ExternalGeometry == _ref0\n"
+        "FreeCAD.closeDocument(_d.Name)\n"
+    );
+    Base::PyGILStateLocker lock;
+    EXPECT_TRUE(Base::Interpreter().runStringObject("_result").isTrue());
+}
+
 // GH-23339, GH-27709: a sketch's external edge from a binder follows the binder's Offset turning
 // on and off, although the edge names gain or lose the offset postfix
 TEST(ElementReference, followsBinderOffsetPostfix)

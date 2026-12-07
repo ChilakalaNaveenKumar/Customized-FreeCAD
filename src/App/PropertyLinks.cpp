@@ -477,6 +477,32 @@ static std::string dehashedElementName(const App::StringHasherRef& hasher, std::
     return name;
 }
 
+// Drop the trailing tag postfixes (';:H<tag>[:<len>],<type>') features append to names they hand on
+static std::string withoutTagPostfix(std::string name)
+{
+    for (auto pos = name.rfind(Data::POSTFIX_TAG);
+         pos != std::string::npos && pos > 0 && name.find(';', pos + 1) == std::string::npos;
+         pos = name.rfind(Data::POSTFIX_TAG)) {
+        name.resize(pos);
+    }
+    return name;
+}
+
+// True if one name is the other plus a postfix; upper/lower (';:U', ';:L') name another element
+static bool isSameElementWithPostfix(const std::string& a, const std::string& b, bool oneStep)
+{
+    const std::string& longer = a.size() > b.size() ? a : b;
+    const std::string& shorter = a.size() > b.size() ? b : a;
+    if (longer.size() == shorter.size() || !longer.starts_with(shorter)) {
+        return false;
+    }
+    std::string_view tail(longer.c_str() + shorter.size());
+    return tail.starts_with(Data::ELEMENT_MAP_PREFIX) && tail.substr(1).starts_with(':')
+        && tail.find(Data::POSTFIX_UPPER) == std::string_view::npos
+        && tail.find(Data::POSTFIX_LOWER) == std::string_view::npos
+        && !(oneStep && tail.find(Data::POSTFIX_TAG) != std::string_view::npos);
+}
+
 // A referenced name that only gained or lost a postfix (e.g. ';:G;OFF;...' when a binder's
 // offset turns on or off) still identifies the element if exactly one name matches (GH-23339)
 static std::vector<std::string> rescueRenamedElement(const GeoFeature& geo, const char* element)
@@ -493,16 +519,15 @@ static std::vector<std::string> rescueRenamedElement(const GeoFeature& geo, cons
         type = Data::IndexedName(mapped.c_str() + dot + 1).getType();
         mapped.resize(dot);
     }
-    const std::string postfix = std::string(Data::ELEMENT_MAP_PREFIX) + ":";
     mapped = dehashedElementName(data->Hasher, mapped);
+    const std::string untagged = withoutTagPostfix(mapped);
     std::vector<std::string> names;
     for (const auto& item : data->getElementMap()) {
         std::string current = dehashedElementName(data->Hasher, item.name.toString());
-        bool gained = current.size() > mapped.size() && current.starts_with(mapped)
-            && current.compare(mapped.size(), postfix.size(), postfix) == 0;
-        bool lost = mapped.size() > current.size() && mapped.starts_with(current)
-            && mapped.compare(current.size(), postfix.size(), postfix) == 0;
-        if ((gained || lost) && (type.empty() || type == item.index.getType())) {
+        // also without the tags: a shape passed on unchanged is only re-tagged (GH-27709)
+        bool renamed = isSameElementWithPostfix(mapped, current, false)
+            || isSameElementWithPostfix(untagged, withoutTagPostfix(current), true);
+        if (renamed && (type.empty() || type == item.index.getType())) {
             names.push_back(item.index.toString());
         }
     }
