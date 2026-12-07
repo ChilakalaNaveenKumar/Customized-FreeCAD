@@ -603,7 +603,23 @@ G0 X10.000 Y20.000 Z30.000
 
         # Test coolant enabled without a CoolantMode property
 
-        self.profile_op.removeProperty("CoolantMode")
+        op = self.profile_op
+        mode = str(op.CoolantMode)
+
+        def restoreCoolantMode():
+            # the operation is shared by the other tests of this class
+            if not hasattr(op, "CoolantMode"):
+                op.addProperty(
+                    "App::PropertyEnumeration",
+                    "CoolantMode",
+                    "Path",
+                    "Coolant mode for this operation",
+                )
+                op.CoolantMode = ["None", "Flood", "Mist"]
+            op.CoolantMode = mode
+
+        self.addCleanup(restoreCoolantMode)
+        op.removeProperty("CoolantMode")
 
         expected = """(Begin preamble)
 G90
