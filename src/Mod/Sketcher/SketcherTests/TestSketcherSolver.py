@@ -1245,6 +1245,52 @@ class TestSketcherSolver(unittest.TestCase):
             for old, new in zip(before, after):
                 self.assertLess((old - new).Length, 1e-6, "run %d: the polygon changed" % run)
 
+    # GH-23452
+    def testExternalGeometryWhoseNameDisappearsIsMissingAndRecovers(self):
+        from Sketcher import ExternalGeometryFacade
+
+        if "BUILD_PART_DESIGN" not in FreeCAD.__cmake__:
+            self.skipTest("needs PartDesign")
+        V = FreeCAD.Vector
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+
+        def profile(name, width):
+            sketch = body.newObject("Sketcher::SketchObject", name)
+            points = [V(0, 0, 0), V(width, 0, 0), V(width, 20, 0), V(0, 20, 0)]
+            for i in range(4):
+                sketch.addGeometry(Part.LineSegment(points[i], points[(i + 1) % 4]))
+            return sketch
+
+        first, second = profile("First", 40), profile("Second", 60)
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = first
+        pad.Length = 10
+        self.Doc.recompute()
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        self.Doc.recompute()
+        # the top edge at x = 0 exists for both profiles, the one at x = 40 only for the first
+        for centre in (V(0, 10, 10), V(40, 10, 10)):
+            for i, edge in enumerate(pad.Shape.Edges, 1):
+                if edge.CenterOfMass.distanceToPoint(centre) < 1e-6:
+                    sketch.addExternal(pad.Name, "Edge%d" % i)
+        self.Doc.recompute()
+
+        def state():
+            geometry = sketch.ExternalGeo[3]
+            facade = ExternalGeometryFacade(geometry)
+            return facade.Ref, facade.testFlag("Missing"), geometry.StartPoint.x
+
+        reference, missing, x = state()
+        self.assertFalse(missing)
+        self.assertAlmostEqual(x, 40)
+        # the pad is now made from another sketch: the referenced name does not exist any more
+        pad.Profile = second
+        self.Doc.recompute()
+        self.assertEqual(state(), (reference, True, x), "not reported missing with its last shape")
+        pad.Profile = first
+        self.Doc.recompute()
+        self.assertEqual(state(), (reference, False, x), "the returned name was not picked up")
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("SketchSolverTest")
