@@ -740,7 +740,7 @@ void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::resetFrameCounter()
 SbVec2f SIM::Coin3D::Quarter::SoQTQuarterAdaptor::addFrametime(double starttime)
 {
     constexpr const double FPS_FACTOR = 0.7;
-    constexpr const double FIVE_SECS = 5000.0;
+    constexpr const double FIVE_SECS = 5.0;  // SbTime values are in seconds
     constexpr const float ONE_SEC = 1000.0F;
 
     this->framecount++;
