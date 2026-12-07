@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
 #include <gtest/gtest.h>
+
+#include <FCGlobal.h>
+#include <App/Application.h>
+#include <App/SafeMode.h>
 #include <Base/CrashReporter/Writer.h>
 #define FC_OS_MACOSX 1
 #include "App/ProgramOptionsUtilities.h"
@@ -63,3 +67,15 @@ TEST_F(ApplicationTest, fCustomSyntaxEmptyIn)
     Spr exp {"", ""};
     EXPECT_EQ(res, exp);
 };
+
+// PIT-P0126: after Destruct() safe mode is off (the deleted directory pointer was kept)
+TEST(SafeMode, DestructTurnsSafeModeOff)
+{
+    auto& config = App::Application::Config();
+    const auto saved = config;
+    SafeMode::StartSafeMode();
+    EXPECT_TRUE(SafeMode::SafeModeEnabled());
+    SafeMode::Destruct();
+    EXPECT_FALSE(SafeMode::SafeModeEnabled());
+    config = saved;
+}

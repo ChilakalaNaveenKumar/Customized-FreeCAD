@@ -45,7 +45,8 @@ static bool _createTemporaryBaseDir()
 
 static void _replaceDirs()
 {
-    auto& config = App::GetApplication().Config();
+    // static: the Application singleton may not exist yet in safe mode start-up
+    auto& config = App::Application::Config();
 
     auto const temp_base = tempDir->path().toStdString();
     auto const dirs = {
@@ -80,4 +81,5 @@ bool SafeMode::SafeModeEnabled()
 void SafeMode::Destruct()
 {
     delete tempDir;
+    tempDir = nullptr;
 }
