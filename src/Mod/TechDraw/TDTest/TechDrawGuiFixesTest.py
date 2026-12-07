@@ -459,6 +459,28 @@ class TechDrawGuiFixesTest(unittest.TestCase):
         self.assertEqual(self.clickTemplateField(fields[0], QtCore.Qt.MiddleButton), [])
         self.assertTrue(self.clickTemplateField(fields[0], QtCore.Qt.LeftButton))
 
+    def testTemplateWithoutFileYetIsQuiet(self):
+        """OUR-LOG-09: a page shown before its template has a file reports no 'xml loading error'; fields come later"""
+        import TechDrawGui
+
+        report = FreeCADGui.getMainWindow().findChild(QtWidgets.QTextEdit, "Report view")
+        before = report.toPlainText().count("xml loading error") if report else 0
+        page = self.doc.addObject("TechDraw::DrawPage", "Bare")
+        tpl = self.doc.addObject("TechDraw::DrawSVGTemplate", "BareTemplate")
+        page.Template = tpl
+        self.doc.recompute()
+        page.ViewObject.show()
+        wait(500)
+        self.assertIsNotNone(report)
+        self.assertEqual(report.toPlainText().count("xml loading error"), before)
+        tpl.Template = self.page.Template.Template
+        self.doc.recompute()
+        wait(500)
+        scene = TechDrawGui.getSceneForPage(page)
+        self.assertTrue([i for i in scene.items() if i.toolTip() == "Updates the text"])
+        self.doc.removeObject(page.Name)
+        wait(300)
+
     def testDroppedImageIsWellFormedDataUri(self):
         """PIT-P0762: an image dropped into the rich text editor is stored as a PNG data URI"""
         anno = self.doc.addObject("TechDraw::DrawRichAnno", "RichAnno")

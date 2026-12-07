@@ -356,6 +356,10 @@ void QGISVGTemplate::createClickHandles()
     }
 
     QByteArray svgCode = svgTemplate->processTemplate().toUtf8();
+    if (svgCode.isEmpty()) {
+        // no template file yet (or it failed to load and said so): nothing to click on
+        return;
+    }
     applyWorkaround(svgCode);
     QDomDocument templateDocument;
     if (!templateDocument.setContent(svgCode)) {
