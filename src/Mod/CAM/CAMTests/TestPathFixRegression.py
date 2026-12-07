@@ -99,3 +99,36 @@ class TestPathFixRegression(PathTestUtils.PathTestBase):
             self.assertNotIn("J", Dragknife.currLocation)
         finally:
             FreeCAD.closeDocument(doc.Name)
+
+    def test_deburr_countersink_offset_does_not_build_up_over_bases(self):  # PIT-P0988
+        from Path.Op import Deburr
+
+        sink = Part.makeCone(3, 5, 5, FreeCAD.Vector(10, 10, 5))
+        shape = Part.makeBox(20, 20, 10).cut(sink)
+        cone = [i for i, f in enumerate(shape.Faces, 1) if isinstance(f.Surface, Part.Cone)][0]
+        bases = [SimpleNamespace(Label="B%d" % i, Shape=shape) for i in range(2)]
+        op = SimpleNamespace(
+            printInfo=False,
+            tool=None,
+            baseShapes=lambda obj: [(b, ["Face%d" % cone]) for b in bases],
+            buildpathocc=lambda *args: None,
+        )
+        obj = SimpleNamespace(
+            Label="Deburr",
+            Base=True,
+            Width=FreeCAD.Units.Quantity("1 mm"),
+            ExtraDepth=FreeCAD.Units.Quantity("0.5 mm"),
+            Direction="CW",
+            StepDown=FreeCAD.Units.Quantity("0 mm"),
+            EntryPoint=0,
+        )
+        offsets = []
+        with mock.patch.object(Deburr, "toolDepthAndOffset", return_value=(1.0, 2.0, 0.5, True)):
+            with mock.patch.object(
+                Deburr.PathOpUtil,
+                "offsetWireCompat",
+                side_effect=lambda w, s, off, side, tol: offsets.append(off) or [],
+            ):
+                Deburr.ObjectDeburr.opExecute(op, obj)
+        self.assertEqual(len(offsets), 2)
+        self.assertAlmostEqual(offsets[0], offsets[1])
