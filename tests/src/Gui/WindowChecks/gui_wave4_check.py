@@ -2076,6 +2076,91 @@ def t_21140():
     log("GH-21140", res, "PASS" if ok else "FAIL")
 
 
+def t_30215():
+    # a dock collapsed in an overlay does not paint over the panel above it (GH-30215)
+    doc = App.newDocument("T30215")
+    doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    mw.resize(1100, 750)
+    pump(800)
+    Gui.runCommand("Std_ToggleClipPlane", 0)
+    pump(800)
+    clip = mw.findChild(QtWidgets.QDockWidget, "Clipping")
+    model = mw.findChild(QtWidgets.QDockWidget, "Model")
+    for d in (model, clip):
+        d.setFloating(False)
+        d.show()
+        mw.addDockWidget(QtCore.Qt.LeftDockWidgetArea, d, QtCore.Qt.Vertical)
+    pump(500)
+
+    def overlay_of(w):
+        while w is not None and not w.inherits("Gui::OverlayTabWidget"):
+            w = w.parentWidget()
+        return w
+
+    toggles = 0
+    for _ in range(2):
+        if overlay_of(clip) is not None:
+            break
+        Gui.runCommand("Std_DockOverlayAll", 0)
+        toggles += 1
+        pump(1000)
+    res = {"overlaid": overlay_of(clip) is not None}
+    if res["overlaid"]:
+        sp = clip.parentWidget()
+        idx = sp.indexOf(clip)
+        handle = sp.handle(idx)
+        C = QtCore
+
+        def drag(h, dy):
+            # press on the handle and move it by dy pixels, staying inside the overlay
+            origin = h.mapToGlobal(C.QPoint(h.width() // 2, h.height() // 2))
+            for k in range(0, 12):
+                kind = C.QEvent.MouseButtonPress if k == 0 else C.QEvent.MouseMove
+                if k == 11:
+                    kind = C.QEvent.MouseButtonRelease
+                gp = origin + C.QPoint(0, dy * min(k, 10) // 10)
+                ev = QtGui.QMouseEvent(
+                    kind,
+                    C.QPointF(h.mapFromGlobal(gp)),
+                    C.QPointF(gp),
+                    C.Qt.LeftButton,
+                    C.Qt.NoButton if k == 11 else C.Qt.LeftButton,
+                    C.Qt.NoModifier,
+                )
+                QtWidgets.QApplication.sendEvent(h, ev)
+                pump(50)
+
+        drag(handle, sp.height() - handle.y() - handle.height())  # contract the panel
+        QtGui.QCursor.setPos(mw.geometry().center())
+        pump(2000)
+        content = clip.widget()
+        res["clip size"] = sp.sizes()[idx]
+        res["content shows"] = content.isVisible() and not content.visibleRegion().isEmpty()
+        handle = sp.handle(idx)
+        drag(handle, -sp.height() // 2)  # expanding it again brings the content back
+        pump(1500)
+        res["clip size expanded"] = sp.sizes()[idx]
+        res["content back"] = content.isVisible()
+    for _ in range(toggles):
+        Gui.runCommand("Std_DockOverlayAll", 0)
+        pump(500)
+    res["content after overlay off"] = clip.widget().isVisible()
+    clip.close()
+    mw.showMinimized()
+    App.closeDocument(doc.Name)
+    ok = (
+        res["overlaid"]
+        and res.get("clip size") == 0
+        and not res.get("content shows")
+        and res.get("clip size expanded", 0) > 0
+        and res.get("content back")
+    )
+    log("GH-30215", res, "PASS" if ok else "FAIL")
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 for t in [

@@ -939,6 +939,25 @@ void OverlayTabWidget::restore(ParameterGrp::handle handle)
 
 void OverlayTabWidget::saveTabs()
 {
+    // a collapsed dock keeps its minimum size and paints over its neighbour (GH-30215):
+    // while collapsed it may shrink to one pixel, so the splitter can hide it
+    if (splitter->isVisible()) {
+        const auto sizes = splitter->sizes();
+        const bool vertical = splitter->orientation() == Qt::Vertical;
+        for (int i = 0, c = splitter->count(); i < c; ++i) {
+            auto dock = dockWidget(i);
+            if (!dock) {
+                continue;
+            }
+            const bool collapsed = sizes[i] == 0;
+            if (collapsed != dock->property("OverlayCollapsed").toBool()) {
+                dock->setProperty("OverlayCollapsed", collapsed);
+                const int min = collapsed ? 1 : 0;
+                vertical ? dock->setMinimumHeight(min) : dock->setMinimumWidth(min);
+            }
+        }
+    }
+
     if (!hGrp) {
         return;
     }
@@ -1886,6 +1905,10 @@ void OverlayTabWidget::removeWidget(QDockWidget* dock, QDockWidget* lastDock)
 
     OverlayManager::setFocusView();
     dock->show();
+    if (dock->property("OverlayCollapsed").toBool()) {
+        dock->setProperty("OverlayCollapsed", false);
+        dock->setMinimumSize(0, 0);
+    }
     if (!lastDock) {
         // stack it again with a panel it was tabbed with before the overlay (GH-16276)
         auto it = _tabbedWith.find(dock->objectName());
