@@ -169,3 +169,34 @@ class ImportGuiErrorPathsTest(unittest.TestCase):
                 ImportGui.export([box], os.path.join(self.tmp, "box.unknown"))
         ImportGui.export([box], os.path.join(self.tmp, "box.step"))
         self.assertTrue(os.path.exists(os.path.join(self.tmp, "box.step")))
+
+
+class ImportGuiStdoutTest(unittest.TestCase):
+    def testStepImportDoesNotDumpLabelsToStdout(self):
+        # PIT-P1246: every label used to be dumped to std::cout
+        import tempfile
+
+        source = App.newDocument("StepStdoutSource")
+        part = source.addObject("App::Part", "Part")
+        part.newObject("Part::Box", "Box1")
+        part.newObject("Part::Cylinder", "Cylinder1")
+        source.recompute()
+        path = os.path.join(tempfile.mkdtemp(), "labels.step")
+        ImportGui.export([part], path)
+        App.closeDocument(source.Name)
+        doc = App.newDocument("StepStdout")
+        self.addCleanup(App.closeDocument, doc.Name)
+        with tempfile.TemporaryFile() as captured:
+            saved = os.dup(1)
+            os.dup2(captured.fileno(), 1)
+            try:
+                ImportGui.insert(path, doc.Name)
+                os.fsync(1)
+            finally:
+                os.dup2(saved, 1)
+                os.close(saved)
+            captured.seek(0)
+            output = captured.read().decode("utf-8", "replace")
+        self.assertGreater(len(doc.Objects), 1)
+        self.assertNotIn("0:1:1", output)
+        self.assertLess(len(output), 2000)
