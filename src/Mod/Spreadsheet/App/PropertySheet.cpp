@@ -1374,6 +1374,15 @@ void PropertySheet::insertRows(int row, int count)
     /* Sort them */
     std::sort(keys.begin(), keys.end(), std::bind(&PropertySheet::rowSortFunc, this, sp::_1, sp::_2));  // NOLINT
 
+    // A used cell must not be pushed below the last row.
+    for (const auto& key : keys) {
+        if (key.row() >= row && key.row() + count >= CellAddress::MAX_ROWS) {
+            throw Base::ValueError(
+                "Cannot insert rows: cell " + key.toString() + " would move below the last row"
+            );
+        }
+    }
+
     MoveCellsExpressionVisitor<PropertySheet>
         visitor(*this, CellAddress(row, CellAddress::MAX_COLUMNS), count, 0);
 
@@ -1522,6 +1531,15 @@ void PropertySheet::insertColumns(int col, int count)
 
     /* Sort them */
     std::sort(keys.begin(), keys.end());
+
+    // A used cell must not be pushed past the last column (ZZ).
+    for (const auto& key : keys) {
+        if (key.col() >= col && key.col() + count >= CellAddress::MAX_COLUMNS) {
+            throw Base::ValueError(
+                "Cannot insert columns: cell " + key.toString() + " would move past the last column (ZZ)"
+            );
+        }
+    }
 
     MoveCellsExpressionVisitor<PropertySheet>
         visitor(*this, CellAddress(CellAddress::MAX_ROWS, col), 0, count);

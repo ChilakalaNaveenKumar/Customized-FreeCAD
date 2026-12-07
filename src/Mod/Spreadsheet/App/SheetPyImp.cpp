@@ -288,6 +288,18 @@ PyObject* SheetPy::splitCell(PyObject* args)
     Py_Return;
 }
 
+// App::decodeColumn accepts three letters; the sheet ends at column ZZ.
+static int decodeSheetColumn(const char* column)
+{
+    int col = decodeColumn(column);
+    if (col < 0 || col >= CellAddress::MAX_COLUMNS) {
+        throw Base::ValueError(
+            std::string("Column '") + column + "' is beyond the last column of a spreadsheet (ZZ)"
+        );
+    }
+    return col;
+}
+
 PyObject* SheetPy::insertColumns(PyObject* args)
 {
     const char* column;
@@ -297,7 +309,7 @@ PyObject* SheetPy::insertColumns(PyObject* args)
         return nullptr;
     }
 
-    getSheetPtr()->insertColumns(decodeColumn(column), count);
+    getSheetPtr()->insertColumns(decodeSheetColumn(column), count);
     Py_Return;
 }
 
@@ -310,7 +322,7 @@ PyObject* SheetPy::removeColumns(PyObject* args)
         return nullptr;
     }
 
-    getSheetPtr()->removeColumns(decodeColumn(column), count);
+    getSheetPtr()->removeColumns(decodeSheetColumn(column), count);
     Py_Return;
 }
 

@@ -2442,3 +2442,25 @@ class SpreadsheetRangeLiterals(unittest.TestCase):
         sheet.insertColumns("A", 1)
         self.doc.recompute()
         self.assertEqual([sheet.get(f"{c}2") for c in "BCD"], [10, 20, 30])
+
+    def testColumnsBeyondLastColumnAreRejected(self):  # PIT-P0127
+        sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")
+        sheet.set("A1", "1")
+        sheet.set("ZZ1", "2")
+        sheet.set("A16384", "3")
+        with self.assertRaises(ValueError):
+            sheet.set("AAA1", "5")
+        for call in (sheet.insertColumns, sheet.removeColumns):
+            with self.assertRaises(ValueError):
+                call("AAA", 1)
+        # a cell in the last column or row cannot be pushed off the grid
+        with self.assertRaises(ValueError):
+            sheet.insertColumns("B", 1)
+        with self.assertRaises(ValueError):
+            sheet.insertRows("2", 1)
+        self.assertEqual(sorted(sheet.getUsedCells()), ["A1", "A16384", "ZZ1"])
+        sheet.clear("ZZ1")
+        sheet.clear("A16384")
+        sheet.set("ZY1", "2")
+        sheet.insertColumns("B", 1)
+        self.assertEqual(sorted(sheet.getUsedCells()), ["A1", "ZZ1"])
