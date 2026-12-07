@@ -297,6 +297,9 @@ class ObjectOp(PathOp.ObjectOp):
             )
             Path.Log.debug(f"sections = {sections}")
 
+            if pocketOp and obj.Proxy.__module__ == "Path.Op.Pocket":
+                sections = self._sectionsWithoutUndercuts(sections)
+
             # Rest machining
             if getattr(obj, "UseRestMachining", False):
                 restSections = []
@@ -561,6 +564,39 @@ class ObjectOp(PathOp.ObjectOp):
     def areaOpShapes(self, obj):
         """areaOpShapes(obj) ... return all shapes to be processed by Path.Area for this op.
         Must be overwritten by subclasses."""
+
+    def _sectionsWithoutUndercuts(self, sections):
+        """Limit the sections of a 3D pocket to what a tool coming from above can reach.
+
+        A section that is wider than the ones above it lies under an overhang: the tool
+        would cut the overhang away to get there."""
+
+        result = []
+        reachable = None
+        tolerance = 1e-4
+        try:
+            for section in sorted(sections, key=lambda s: -s.toTopoShape().BoundBox.ZMin):
+                raw = section.toTopoShape()
+                if not raw.Wires:
+                    result.append(section)
+                    continue
+                face = Part.makeFace(raw.Wires, "Part::FaceMakerBullseye")
+                if reachable is not None:
+                    above = reachable.copy()
+                    above.translate(FreeCAD.Vector(0, 0, raw.BoundBox.ZMin - above.BoundBox.ZMin))
+                    if face.cut(above).Area > tolerance:
+                        face = face.common(above)
+                        if face.Area < tolerance:
+                            break  # nothing can be reached from here down
+                        section = Path.Area()
+                        section.setPlane(face)
+                        section.add(face)
+                        section.setParams(**sections[0].getParams())
+                reachable = face
+                result.append(section)
+        except Part.OCCError:
+            return sections
+        return result
 
     def areaOpUseProjection(self, obj):
         """areaOpUseProcjection(obj) ... return True if the operation can use procjection, defaults to False.

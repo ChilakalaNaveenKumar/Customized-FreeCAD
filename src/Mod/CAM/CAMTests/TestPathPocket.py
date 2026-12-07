@@ -806,6 +806,45 @@ class TestPathPocket(PathTestBase):
                 f"Rest machining never cut within {margin}mm of corner ({cx}, {cy})",
             )
 
+    def test_pocket_3d_stays_out_of_an_undercut(self):
+        """A hole that widens downwards is only cleared as wide as its opening (GH-33726)"""
+
+        V = FreeCAD.Vector
+        shape = Part.makeBox(60, 60, 20).cut(Part.makeBox(40, 40, 10, V(10, 10, 10)))
+        shape = shape.fuse(Part.makeBox(20, 20, 10, V(20, 20, 10)))
+        # hole in the island: radius 3 at the top (z 20), radius 6 at its floor (z 12)
+        shape = shape.cut(Part.makeCone(6, 3, 8, V(30, 30, 12))).removeSplitter()
+        part = self.doc.addObject("Part::Feature", "UndercutPart")
+        part.Shape = shape
+        self.doc.recompute()
+        job = PathJob.Create("Job", [part])
+        floor = [
+            "Face%d" % (i + 1)
+            for i, face in enumerate(part.Shape.Faces)
+            if abs(face.BoundBox.ZMin - 12) < 1e-6 and abs(face.BoundBox.ZMax - 12) < 1e-6
+        ]
+        self.assertEqual(len(floor), 1)
+        op = PathPocket.Create("Pocket", parentJob=job)
+        op.Base = [(part, floor)]
+        op.ToolController.Tool.Diameter = 2
+        self.doc.recompute()
+
+        x = y = z = None
+        reach = {}
+        for command in op.Path.Commands:
+            x = command.Parameters.get("X", x)
+            y = command.Parameters.get("Y", y)
+            z = command.Parameters.get("Z", z)
+            if command.Name in ("G1", "G2", "G3") and None not in (x, y, z) and z < 20:
+                level = round(z, 3)
+                reach[level] = max(reach.get(level, 0), math.hypot(x - 30, y - 30) + 1)
+        self.assertIn(12.0, reach)
+        # at the first level the hole is 3.375 wide; nothing below may be cut wider than that
+        first = reach[max(reach)]
+        self.assertLess(first, 3.375 + 0.05)
+        for level, radius in reach.items():
+            self.assertLess(radius, first + 0.05, "z %s" % level)
+
     def test_regression_arka(self):
         """Regression test from #32769 arka_.FCStd"""
 
