@@ -662,8 +662,9 @@ Quantity Quantity::parse(const QString& str)
     }
 
     double v = QLocale::system().toDouble(txt, &ok);
-    // if (!ok && !txt.isEmpty())
-    //     throw Base::Exception();
+    if (!ok && !txt.isEmpty()) {
+        throw Base::Exception();
+    }
     return Quantity(v, Unit(unit));
 }
 
