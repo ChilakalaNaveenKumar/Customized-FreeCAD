@@ -302,7 +302,7 @@ def findShape(shape, subname=None, subtype=None):
     elif subname.startswith("Edge"):
         tp = "Edges"
     elif subname.startswith("Vertex"):
-        tp = "Vertex"
+        tp = "Vertexes"
     else:
         return ret
     for obj in getattr(shape, subtype):
