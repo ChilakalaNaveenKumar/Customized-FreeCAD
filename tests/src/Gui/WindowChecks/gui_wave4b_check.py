@@ -2323,6 +2323,59 @@ def t_18837():
     App.closeDocument(doc.Name)
 
 
+def t_27715():
+    # a VRML export keeps the transparency given to single faces (GH-27715)
+    import re
+
+    doc = App.newDocument("G27715")
+    box = doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    pump(300)
+    mats = []
+    for i in range(6):
+        m = App.Material()
+        m.DiffuseColor = (0.2 + 0.1 * i, 0.3, 0.8)
+        m.Transparency = 0.6 if i == 2 else 0.0
+        mats.append(m)
+    tmp = tempfile.mkdtemp()
+
+    def face_shapes(ext):
+        # (transparency, triangles) of every face shape in the exported file
+        name = os.path.join(tmp, "box." + ext)
+        Gui.export([box], name)
+        text = open(name).read()
+        os.remove(name)
+        if ext == "x3d":
+            return text.count("<IndexedFaceSet")
+        shapes = []
+        for block in text.split("Shape {")[1:]:
+            if "IndexedFaceSet" not in block:
+                continue
+            t = re.search(r"transparency\s+([0-9.eE+-]+)", block)
+            idx = re.search(r"coordIndex\s*\[([^\]]*)\]", block)
+            triangles = idx.group(1).replace(",", " ").split().count("-1") if idx else 0
+            shapes.append((round(float(t.group(1)), 3) if t else 0.0, triangles))
+        return sorted(shapes)
+
+    plain = face_shapes("wrl")
+    box.ViewObject.ShapeAppearance = tuple(mats)
+    pump(300)
+    shapes = face_shapes("wrl")
+    x3d = face_shapes("x3d")
+    os.rmdir(tmp)
+    App.closeDocument(doc.Name)
+    ok = plain == [(0.0, 12)] and shapes == [(0.0, 10), (0.6, 2)] and x3d == 2
+    log(
+        "GH-27715 face shapes in the VRML file (transparency, triangles): one material",
+        plain,
+        "one face at 0.6",
+        shapes,
+        "face sets in the X3D file",
+        x3d,
+        "PASS" if ok else "FAIL",
+    )
+
+
 NEEDS_WINDOW = {
     "t_18837",
     "t_11665",

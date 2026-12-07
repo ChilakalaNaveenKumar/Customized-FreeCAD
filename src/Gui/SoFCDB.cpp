@@ -24,12 +24,18 @@
 #include <Inventor/SbSphere.h>
 #include <Inventor/SbString.h>
 #include <Inventor/SoInteraction.h>
+#include <Inventor/actions/SoCallbackAction.h>
 #include <Inventor/actions/SoGetBoundingBoxAction.h>
 #include <Inventor/actions/SoToVRML2Action.h>
 #include <Inventor/actions/SoWriteAction.h>
 #include <Inventor/fields/SoMFNode.h>
 #include <Inventor/fields/SoSFNode.h>
+#include <Inventor/elements/SoLazyElement.h>
 #include <Inventor/nodes/SoGroup.h>
+#include <Inventor/nodes/SoIndexedFaceSet.h>
+#include <Inventor/nodes/SoMaterial.h>
+#include <Inventor/nodes/SoMaterialBinding.h>
+#include <Inventor/nodes/SoSeparator.h>
 #include <Inventor/VRMLnodes/SoVRMLGroup.h>
 #include <Inventor/VRMLnodes/SoVRMLIndexedFaceSet.h>
 #include <Inventor/VRMLnodes/SoVRMLNormal.h>
@@ -355,6 +361,143 @@ SoNode* Gui::SoFCDB::replaceSwitches(SoNode* node)
     return replaceSwitchesInSceneGraph(node);
 }
 
+namespace
+{
+struct FaceTransparency
+{
+    SoPath* path;
+    std::vector<SbColor> diffuse;
+    std::vector<float> transparency;
+    SbColor ambient;
+    SbColor specular;
+    SbColor emissive;
+    float shininess;
+};
+
+SoCallbackAction::Response collectFaceTransparency(void* data, SoCallbackAction* action, const SoNode* node)
+{
+    auto faceSet = static_cast<const SoIndexedFaceSet*>(node);
+    SoState* state = action->getState();
+    const SoLazyElement* lazy = SoLazyElement::getInstance(state);
+    const int numTransparencies = lazy->getNumTransparencies();
+    const int numFaces = static_cast<int>(std::count(
+        faceSet->coordIndex.getValues(0),
+        faceSet->coordIndex.getValues(0) + faceSet->coordIndex.getNum(),
+        -1
+    ));
+    if (action->getMaterialBinding() == SoMaterialBinding::OVERALL || numTransparencies < 2
+        || numFaces == 0 || faceSet->materialIndex.getNum() != numFaces) {
+        return SoCallbackAction::CONTINUE;
+    }
+
+    const int32_t* index = faceSet->materialIndex.getValues(0);
+    const float first
+        = SoLazyElement::getTransparency(state, std::clamp(index[0], 0, numTransparencies - 1));
+    const bool varies = std::any_of(index, index + numFaces, [&](int32_t i) {
+        return SoLazyElement::getTransparency(state, std::clamp(i, 0, numTransparencies - 1))
+            != first;
+    });
+    if (!varies) {
+        return SoCallbackAction::CONTINUE;
+    }
+
+    FaceTransparency info;
+    info.path = action->getCurPath()->copy();
+    info.path->ref();
+    for (int i = 0; i < lazy->getNumDiffuse(); ++i) {
+        info.diffuse.push_back(SoLazyElement::getDiffuse(state, i));
+    }
+    for (int i = 0; i < numTransparencies; ++i) {
+        info.transparency.push_back(SoLazyElement::getTransparency(state, i));
+    }
+    info.ambient = SoLazyElement::getAmbient(state);
+    info.specular = SoLazyElement::getSpecular(state);
+    info.emissive = SoLazyElement::getEmissive(state);
+    info.shininess = SoLazyElement::getShininess(state);
+    static_cast<std::vector<FaceTransparency>*>(data)->push_back(info);
+    return SoCallbackAction::CONTINUE;
+}
+
+// VRML has one transparency per shape: give the faces of each transparency a face set of their own
+void splitFaceSetsByTransparency(SoNode* root)
+{
+    std::vector<FaceTransparency> found;
+    SoCallbackAction collect;
+    collect.addPreCallback(SoIndexedFaceSet::getClassTypeId(), collectFaceTransparency, &found);
+    collect.apply(root);
+
+    for (const auto& info : found) {
+        auto faceSet = static_cast<SoIndexedFaceSet*>(info.path->getTail());
+        SoNode* parentNode = info.path->getLength() > 1 ? info.path->getNodeFromTail(1) : nullptr;
+        if (!parentNode || !parentNode->isOfType(SoGroup::getClassTypeId())) {
+            info.path->unref();
+            continue;
+        }
+        auto parent = static_cast<SoGroup*>(parentNode);
+        const int numTransparencies = static_cast<int>(info.transparency.size());
+        auto transparencyOf = [&](int32_t materialIndex) {
+            return info.transparency[std::clamp(materialIndex, 0, numTransparencies - 1)];
+        };
+        const int32_t* coords = faceSet->coordIndex.getValues(0);
+        const int numCoords = faceSet->coordIndex.getNum();
+        const bool hasNormals = faceSet->normalIndex.getNum() == numCoords;
+        const bool hasTexture = faceSet->textureCoordIndex.getNum() == numCoords;
+
+        std::vector<float> values;
+        for (int i = 0; i < faceSet->materialIndex.getNum(); ++i) {
+            const float value = transparencyOf(faceSet->materialIndex[i]);
+            if (std::find(values.begin(), values.end(), value) == values.end()) {
+                values.push_back(value);
+            }
+        }
+
+        auto split = new SoSeparator;
+        for (float value : values) {
+            auto material = new SoMaterial;
+            material->diffuseColor
+                .setValues(0, static_cast<int>(info.diffuse.size()), info.diffuse.data());
+            material->transparency = value;
+            material->ambientColor = info.ambient;
+            material->specularColor = info.specular;
+            material->emissiveColor = info.emissive;
+            material->shininess = info.shininess;
+            auto binding = new SoMaterialBinding;
+            binding->value = SoMaterialBinding::PER_FACE_INDEXED;
+            auto part = new SoIndexedFaceSet;
+            int face = 0;
+            int out = 0;
+            int outFace = 0;
+            for (int start = 0; start < numCoords; ++face) {
+                int end = start;
+                while (end < numCoords && coords[end] != -1) {
+                    ++end;
+                }
+                end = std::min(end + 1, numCoords);
+                if (face < faceSet->materialIndex.getNum()
+                    && transparencyOf(faceSet->materialIndex[face]) == value) {
+                    for (int i = start; i < end; ++i, ++out) {
+                        part->coordIndex.set1Value(out, coords[i]);
+                        if (hasNormals) {
+                            part->normalIndex.set1Value(out, faceSet->normalIndex[i]);
+                        }
+                        if (hasTexture) {
+                            part->textureCoordIndex.set1Value(out, faceSet->textureCoordIndex[i]);
+                        }
+                    }
+                    part->materialIndex.set1Value(outFace++, faceSet->materialIndex[face]);
+                }
+                start = end;
+            }
+            split->addChild(material);
+            split->addChild(binding);
+            split->addChild(part);
+        }
+        parent->replaceChild(faceSet, split);
+        info.path->unref();
+    }
+}
+}  // namespace
+
 void Gui::SoFCDB::writeToVRML(SoNode* node, std::string& buffer)
 {
     SoNode* noSwitches = replaceSwitchesInSceneGraph(node);
@@ -362,6 +505,7 @@ void Gui::SoFCDB::writeToVRML(SoNode* node, std::string& buffer)
     SoVRMLAction vrml2;
     vrml2.setOverrideMode(true);
     vrml2.apply(noSwitches);
+    splitFaceSetsByTransparency(noSwitches);
     SoToVRML2Action tovrml2;
     tovrml2.apply(noSwitches);
     SoVRMLGroup* vrmlRoot = tovrml2.getVRML2SceneGraph();
@@ -448,6 +592,7 @@ bool Gui::SoFCDB::writeToX3D(SoNode* node, bool exportViewpoints, std::string& b
     SoVRMLAction vrml2;
     vrml2.setOverrideMode(true);
     vrml2.apply(noSwitches);
+    splitFaceSetsByTransparency(noSwitches);
     SoToVRML2Action tovrml2;
     tovrml2.apply(noSwitches);
     SoVRMLGroup* vrmlRoot = tovrml2.getVRML2SceneGraph();
