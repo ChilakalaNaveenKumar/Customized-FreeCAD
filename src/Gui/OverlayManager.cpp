@@ -976,6 +976,10 @@ public:
                 checked = sizes[index] == 0 ? 1 : 0;
             }
         }
+        // a closed overlay only reveals for a moment; opening a panel must show it (GH-15399)
+        if (checked && tabWidget->getState() == OverlayTabWidget::State::Hidden) {
+            tabWidget->setState(OverlayTabWidget::State::Showing, /*userTriggered=*/true);
+        }
         if (sizes[index] == 0) {
             if (!checked) {
                 return;

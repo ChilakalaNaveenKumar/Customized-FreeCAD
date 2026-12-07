@@ -1926,6 +1926,57 @@ def pick_popup(data):
     )
 
 
+def t_15399():
+    # an overlay panel that was closed comes back from View > Panels (GH-15399)
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    pump(500)
+    dock = mw.findChild(QtWidgets.QDockWidget, "Report view")
+    if not dock.toggleViewAction().isChecked():
+        dock.toggleViewAction().trigger()
+    pump(300)
+
+    def overlay_of(w):
+        while w is not None and not w.inherits("Gui::OverlayTabWidget"):
+            w = w.parentWidget()
+        return w
+
+    toggles = 0
+    for _ in range(2):
+        if overlay_of(dock) is not None:
+            break
+        Gui.runCommand("Std_DockOverlayAll", 0)
+        toggles += 1
+        pump(800)
+    tw = overlay_of(dock)
+    res = {"overlaid": tw is not None}
+    if tw is not None:
+        area = tw.objectName().replace("Overlay", "")
+        if not tw.isVisible():
+            Gui.runCommand("Std_DockOverlayToggle" + area, 0)
+            pump(1000)
+        Gui.runCommand("Std_DockOverlayToggle" + area, 0)  # close the overlay panel
+        pump(1000)
+        res["closed"] = not tw.isVisible()
+        act = dock.toggleViewAction()
+        if act.isChecked():
+            act.trigger()  # View > Panels > Report view (twice if the menu shows it checked)
+            pump(600)
+        if not act.isChecked():
+            act.trigger()
+        pump(3000)  # longer than the reveal delay
+        res["back"] = tw.isVisible() and dock.isVisible()
+        if not tw.isVisible():
+            Gui.runCommand("Std_DockOverlayToggle" + area, 0)
+            pump(800)
+    if toggles == 1:
+        Gui.runCommand("Std_DockOverlayAll", 0)
+        pump(500)
+    mw.showMinimized()
+    ok = res["overlaid"] and res.get("closed") and res.get("back")
+    log("GH-15399", res, "PASS" if ok else "FAIL")
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 for t in [
