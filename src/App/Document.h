@@ -1038,24 +1038,35 @@ public:
     /**
      * @brief Register that a property of an object has changed in a transaction.
      *
-     * @param[in] obj The object whose property has changed.
+     * @param[in] obj The object or document whose property has changed.
      * @param[in] prop The property that has changed.
      * @param[in] add If true, the property was added, if false it was removed.
      *
      * @warning This function is only for internal use.
      */
-    void addOrRemovePropertyOfObject(TransactionalObject* obj, const Property* prop, bool add);
+    void addOrRemovePropertyOfObject(PropertyContainer* obj, const Property* prop, bool add);
 
     /**
      * @brief Register that a property of an object has been renamed in a transaction.
      *
-     * @param[in] obj The object whose property has changed.
+     * @param[in] obj The object or document whose property has changed.
      * @param[in] prop The property that has changed.
-     * @param[in] newName The new name of the property.
+     * @param[in] oldName The previous name of the property.
      *
      * @warning This function is only for internal use.
      */
-    void renamePropertyOfObject(TransactionalObject* obj, const Property* prop, const char* newName);
+    void renamePropertyOfObject(PropertyContainer* obj, const Property* prop, const char* oldName);
+
+    /// Dynamic properties of the document are recorded in the open transaction (GH-32354)
+    App::Property* addDynamicProperty(std::string_view type,
+                                      const char* name = nullptr,
+                                      const char* group = nullptr,
+                                      const char* doc = nullptr,
+                                      short attr = 0,
+                                      bool ro = false,
+                                      bool hidden = false) override;
+    bool removeDynamicProperty(const char* name) override;
+    bool renameDynamicProperty(Property* prop, const char* name) override;
 
     /**
      * @brief Register in a transaction that a property move has been arranged.
@@ -1470,7 +1481,7 @@ protected:
     void _abortTransaction();
 
 private:
-    void changePropertyOfObject(TransactionalObject* obj, const Property* prop,
+    void changePropertyOfObject(PropertyContainer* obj, const Property* prop,
                                 const std::function<void()>& changeFunc);
     [[nodiscard]] Base::ScopeGuard setDefiningTransaction();
 

@@ -319,3 +319,98 @@ TEST_F(DocumentTest, mergedLabelReferencesFollowRelabel)
     EXPECT_EQ(expr->toString(), "<<Cube001>>.Width");
     std::remove(path.c_str());
 }
+
+// GH-32354: dynamic properties of the document take part in undo/redo
+TEST_F(DocumentTest, documentPropertyAdditionCanBeUndoneAndRedone)
+{
+    doc()->openTransaction("Add document property");
+    doc()->addDynamicProperty("App::PropertyInteger", "DynamicInteger");
+    doc()->commitTransaction();
+
+    ASSERT_NE(doc()->getDynamicPropertyByName("DynamicInteger"), nullptr);
+    EXPECT_TRUE(doc()->undo());
+    EXPECT_EQ(doc()->getDynamicPropertyByName("DynamicInteger"), nullptr);
+    EXPECT_TRUE(doc()->redo());
+    EXPECT_NE(doc()->getDynamicPropertyByName("DynamicInteger"), nullptr);
+}
+
+TEST_F(DocumentTest, documentPropertyRemovalAndValueCanBeUndone)
+{
+    auto* prop = freecad_cast<App::PropertyInteger*>(
+        doc()->addDynamicProperty("App::PropertyInteger", "DynamicInteger")
+    );
+    ASSERT_NE(prop, nullptr);
+    prop->setValue(1);
+    doc()->clearUndos();
+
+    doc()->openTransaction("Change document property");
+    prop->setValue(2);
+    doc()->commitTransaction();
+    EXPECT_TRUE(doc()->undo());
+    EXPECT_EQ(prop->getValue(), 1);
+    EXPECT_TRUE(doc()->redo());
+    EXPECT_EQ(prop->getValue(), 2);
+
+    doc()->openTransaction("Remove document property");
+    doc()->removeDynamicProperty("DynamicInteger");
+    doc()->commitTransaction();
+    ASSERT_EQ(doc()->getDynamicPropertyByName("DynamicInteger"), nullptr);
+    EXPECT_TRUE(doc()->undo());
+    auto* restored = freecad_cast<App::PropertyInteger*>(
+        doc()->getDynamicPropertyByName("DynamicInteger")
+    );
+    ASSERT_NE(restored, nullptr);
+    EXPECT_EQ(restored->getValue(), 2);
+    EXPECT_TRUE(doc()->redo());
+    EXPECT_EQ(doc()->getDynamicPropertyByName("DynamicInteger"), nullptr);
+}
+
+TEST_F(DocumentTest, documentPropertyRenameCanBeUndoneAndRedone)
+{
+    auto* prop = doc()->addDynamicProperty("App::PropertyInteger", "OriginalName");
+    doc()->clearUndos();
+
+    doc()->openTransaction("Rename document property");
+    ASSERT_TRUE(doc()->renameDynamicProperty(prop, "NewName"));
+    doc()->commitTransaction();
+
+    EXPECT_TRUE(doc()->undo());
+    EXPECT_EQ(doc()->getDynamicPropertyByName("NewName"), nullptr);
+    EXPECT_EQ(doc()->getDynamicPropertyByName("OriginalName"), prop);
+    EXPECT_TRUE(doc()->redo());
+    EXPECT_EQ(doc()->getDynamicPropertyByName("NewName"), prop);
+}
+
+TEST_F(DocumentTest, documentAndObjectPropertyAdditionsShareTransaction)
+{
+    auto* obj = doc()->addObject("App::FeaturePython", "Feature");
+    doc()->clearUndos();
+
+    doc()->openTransaction("Add properties");
+    doc()->addDynamicProperty("App::PropertyBool", "DummyBool", "Base");
+    obj->addDynamicProperty("App::PropertyBool", "DummyBool", "Base");
+    doc()->commitTransaction();
+
+    EXPECT_TRUE(doc()->undo());
+    EXPECT_EQ(doc()->getDynamicPropertyByName("DummyBool"), nullptr);
+    EXPECT_EQ(obj->getDynamicPropertyByName("DummyBool"), nullptr);
+    EXPECT_TRUE(doc()->redo());
+    EXPECT_NE(doc()->getDynamicPropertyByName("DummyBool"), nullptr);
+    EXPECT_NE(obj->getDynamicPropertyByName("DummyBool"), nullptr);
+    // a locked document property cannot be removed and leaves no undo step
+    doc()->clearUndos();
+    doc()->getDynamicPropertyByName("DummyBool")->setStatus(App::Property::LockDynamic, true);
+    doc()->openTransaction("Remove locked");
+    EXPECT_THROW(doc()->removeDynamicProperty("DummyBool"), Base::RuntimeError);
+    doc()->commitTransaction();
+    EXPECT_EQ(doc()->getAvailableUndos(), 0);
+}
+
+// adding an object and aborting the transaction must not touch the destroyed object
+TEST_F(DocumentTest, abortedObjectAdditionLeavesNoObject)
+{
+    doc()->openTransaction("Add");
+    doc()->addObject("App::DocumentObjectGroup", "Aborted");
+    doc()->abortTransaction();
+    EXPECT_EQ(doc()->getObject("Aborted"), nullptr);
+}

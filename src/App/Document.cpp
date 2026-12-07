@@ -310,11 +310,12 @@ Base::ScopeGuard Document::setDefiningTransaction()
     });
 }
 
-void Document::changePropertyOfObject(TransactionalObject* obj,
+void Document::changePropertyOfObject(PropertyContainer* obj,
                                       const Property* prop,
                                       const std::function<void()>& changeFunc)
 {
-    if (!prop || !obj || !obj->isAttachedToDocument()) {
+    auto txObj = freecad_cast<TransactionalObject*>(obj);
+    if (!prop || !obj || (obj != this && (!txObj || !txObj->isAttachedToDocument()))) {
         return;
     }
     if (!isPerformingTransaction() && !d->activeUndoTransaction) {
@@ -331,7 +332,7 @@ void Document::changePropertyOfObject(TransactionalObject* obj,
     }
 }
 
-void Document::renamePropertyOfObject(TransactionalObject* obj,
+void Document::renamePropertyOfObject(PropertyContainer* obj,
                                       const Property* prop, const char* oldName)
 {
     changePropertyOfObject(obj, prop, [this, obj, prop, oldName]() {
@@ -349,12 +350,47 @@ void Document::arrangeMovePropertyOfObject(TransactionalObject* obj,
     });
 }
 
-void Document::addOrRemovePropertyOfObject(TransactionalObject* obj,
+void Document::addOrRemovePropertyOfObject(PropertyContainer* obj,
                                            const Property* prop, const bool add)
 {
     changePropertyOfObject(obj, prop, [this, obj, prop, add]() {
         d->activeUndoTransaction->addOrRemoveProperty(obj, prop, add);
     });
+}
+
+App::Property* Document::addDynamicProperty(std::string_view type,
+                                            const char* name,
+                                            const char* group,
+                                            const char* doc,
+                                            short attr,
+                                            bool ro,
+                                            bool hidden)
+{
+    auto prop = PropertyContainer::addDynamicProperty(type, name, group, doc, attr, ro, hidden);
+    if (prop) {
+        addOrRemovePropertyOfObject(this, prop, true);
+    }
+    return prop;
+}
+
+bool Document::removeDynamicProperty(const char* name)
+{
+    auto prop = getDynamicPropertyByName(name);
+    if (prop && prop->testStatus(Property::PropDynamic)
+        && !prop->testStatus(Property::LockDynamic)) {
+        addOrRemovePropertyOfObject(this, prop, false);
+    }
+    return PropertyContainer::removeDynamicProperty(name);
+}
+
+bool Document::renameDynamicProperty(Property* prop, const char* name)
+{
+    const std::string oldName = prop && prop->getName() ? prop->getName() : "";
+    const bool renamed = PropertyContainer::renameDynamicProperty(prop, name);
+    if (renamed) {
+        renamePropertyOfObject(this, prop, oldName.c_str());
+    }
+    return renamed;
 }
 
 bool Document::isPerformingTransaction() const
@@ -881,6 +917,12 @@ unsigned int Document::getMaxUndoStackSize() const
 
 void Document::onBeforeChange(const Property* prop)
 {
+    // only user-added properties: the static ones are document metadata kept by save
+    if (prop->testStatus(Property::PropDynamic)) {
+        changePropertyOfObject(this, prop, [this, prop]() {
+            d->activeUndoTransaction->addObjectChange(this, prop);
+        });
+    }
     if (prop == &Label) {
         oldLabel = Label.getValue();
     }
