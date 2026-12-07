@@ -674,6 +674,18 @@ class ObjectJob:
         Path.Log.track(obj.Label, arg2)
         doc = obj.Document
 
+        # a job pasted without its dependencies shares these with the original: only unlink them
+        for prop in ("Operations", "Stock", "Model", "Tools", "SetupSheet", "Workplanes"):
+            res = getattr(obj, prop, None)
+            if res and any(
+                o != obj
+                and isinstance(getattr(o, "Proxy", None), ObjectJob)
+                and getattr(o, prop, None) == res
+                for o in res.InList
+            ):
+                Path.Log.info("%s: keeping %s shared with another job" % (obj.Label, res.Label))
+                setattr(obj, prop, None)
+
         if getattr(obj, "Operations", None):
             # the first to tear down are the ops, they depend on other resources
             Path.Log.debug("taking down ops: %s" % [o.Name for o in self.allOperations()])
