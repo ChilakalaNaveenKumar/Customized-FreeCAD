@@ -139,6 +139,8 @@ ViewProviderAssembly::~ViewProviderAssembly()
     m_preTransactionConn.disconnect();
     m_startSaveConn.disconnect();
     m_deletedObjectConn.disconnect();
+    connectSolverUpdate.disconnect();
+    connectActivatedVP.disconnect();
     QObject::disconnect(workbenchConnection);
 
     updateTaskPanel(false);
@@ -348,6 +350,8 @@ void ViewProviderAssembly::unsetEdit(int mode)
 
         unsetDragger();
         detachSelection();
+        connectSolverUpdate.disconnect();
+        connectActivatedVP.disconnect();
 
         // Check if the view is still active before trying to deactivate the assembly.
         auto activeView = getDocument()->getActiveView();
@@ -367,9 +371,6 @@ void ViewProviderAssembly::unsetEdit(int mode)
         }
 
         updateTaskPanel(false);
-
-        connectSolverUpdate.disconnect();
-        connectActivatedVP.disconnect();
 
         return;
     }
@@ -411,7 +412,9 @@ void ViewProviderAssembly::setDragger()
 
 void ViewProviderAssembly::unsetDragger()
 {
-    pcRoot->removeChild(asmDraggerSwitch);
+    if (asmDraggerSwitch) {
+        pcRoot->removeChild(asmDraggerSwitch);
+    }
     if (asmDragger) {
         asmDragger->unref();
         asmDragger = nullptr;
@@ -1428,11 +1431,14 @@ bool ViewProviderAssembly::canDelete(App::DocumentObject* objBeingDeleted) const
 
 void ViewProviderAssembly::setDraggerVisibility(bool val)
 {
+    if (!asmDraggerSwitch) {
+        return;
+    }
     asmDraggerSwitch->whichChild = val ? SO_SWITCH_ALL : SO_SWITCH_NONE;
 }
 bool ViewProviderAssembly::getDraggerVisibility()
 {
-    if (!isInEditMode()) {
+    if (!isInEditMode() || !asmDraggerSwitch) {
         return false;
     }
 
@@ -1441,12 +1447,18 @@ bool ViewProviderAssembly::getDraggerVisibility()
 
 void ViewProviderAssembly::setDraggerPlacement(Base::Placement plc)
 {
+    if (!asmDragger) {
+        return;
+    }
     asmDragger->rotation.setValue(Base::convertTo<SbRotation>(plc.getRotation()));
     asmDragger->translation.setValue(Base::convertTo<SbVec3f>(plc.getPosition()));
 }
 
 Base::Placement ViewProviderAssembly::getDraggerPlacement()
 {
+    if (!asmDragger) {
+        return {};
+    }
     return {
         Base::convertTo<Base::Vector3d>(asmDragger->translation.getValue()),
         Base::convertTo<Base::Rotation>(asmDragger->rotation.getValue())
@@ -1666,25 +1678,25 @@ void ViewProviderAssembly::highlightJointElements(App::DocumentObject* joint)
         processedElements.insert(el);  // Mark as processed.
 
         auto* path = static_cast<SoFullPath*>(new SoPath(20));
+        path->ref();
         SoDetail* detail = nullptr;
 
         if (this->getDetailPath(el.c_str(), path, true, detail)) {
             const char* elementNameCStr = Data::findElementName(el.c_str());
-            if (!elementNameCStr || !elementNameCStr[0]) {
-                continue;
+            if (elementNameCStr && elementNameCStr[0]) {
+                std::string elementName(elementNameCStr);
+
+                Gui::SoSelectionElementAction action(Gui::SoSelectionElementAction::Color, true);
+
+                std::map<std::string, Base::Color> colorMap;
+                colorMap[elementName] = highlightColor;
+                action.swapColors(colorMap);
+
+                action.apply(path);
             }
-            std::string elementName(elementNameCStr);
-
-            Gui::SoSelectionElementAction action(Gui::SoSelectionElementAction::Color, true);
-
-            std::map<std::string, Base::Color> colorMap;
-            colorMap[elementName] = highlightColor;
-            action.swapColors(colorMap);
-
-            path->ref();
-            action.apply(path);
         }
         delete detail;
+        path->unref();
     }
 }
 
