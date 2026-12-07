@@ -298,11 +298,7 @@ M99
         self.assertEqual(gcode.splitlines()[6], "M6 T2")
         self.assertEqual(gcode.splitlines()[7], "M3 S3000")
 
-        # suppress TLO
-        #
-        # The original centroid postprocessor does not have an
-        # --no-tlo option.  We end up with the original gcode.
-        #
+        # --no-tlo suppresses the G43 after the tool change
         args = "--no-header --no-tlo --no-show-editor"
         gcode = postprocessor.export(postables, "-", args)
         self.assertEqual(gcode.splitlines()[6], "M3 S3000")
