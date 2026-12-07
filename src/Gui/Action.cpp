@@ -1152,7 +1152,7 @@ void RecentMacrosAction::setFiles(const QStringList& files)
 
     int numRecentFiles = std::min<int>(recentFiles.count(), files.count());
     QStringList existingCommands;
-    auto accel_col = QString::fromStdString(shortcut_modifiers);
+    QStringList accel_col;
     for (int index = 0; index < numRecentFiles; index++) {
         QFileInfo fi(files[index]);
         QString numberLabel = numberToLabel(index + 1);
