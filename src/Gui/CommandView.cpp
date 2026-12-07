@@ -3921,15 +3921,31 @@ StdCmdToggleBottomPanels::StdCmdToggleBottomPanels()
 namespace
 {
 // Follow the real panel state: panels can also be closed or opened elsewhere (GH-29740)
+// panels count as shown when not closed, even when tabbed behind another one (GH-32660)
+bool isShownBottomPanel(QMainWindow* mainWindow, QDockWidget* panel)
+{
+    return mainWindow->dockWidgetArea(panel) == Qt::BottomDockWidgetArea && !panel->isHidden();
+}
+
+// the bottom overlay, when it holds panels (GH-32660)
+QTabWidget* bottomOverlay(QMainWindow* mainWindow)
+{
+    auto overlay = mainWindow->findChild<QTabWidget*>(QStringLiteral("OverlayBottom"));
+    return overlay && overlay->count() > 0 ? overlay : nullptr;
+}
+
+bool togglingBottomPanels = false;
+
 void syncBottomPanelsToggle(Action* action)
 {
     auto* mainWindow = getMainWindow();
     if (!mainWindow) {
         return;
     }
-    bool visible = false;
+    auto overlay = bottomOverlay(mainWindow);
+    bool visible = overlay && overlay->isVisible();
     for (auto* panel : mainWindow->findChildren<QDockWidget*>()) {
-        if (mainWindow->dockWidgetArea(panel) == Qt::BottomDockWidgetArea && panel->isVisible()) {
+        if (isShownBottomPanel(mainWindow, panel)) {
             visible = true;
             break;
         }
@@ -3953,17 +3969,20 @@ void StdCmdToggleBottomPanels::activated(int iMsg)
     auto* mainWindow = getMainWindow();
     auto hGrp = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/Gui");
     QList<QDockWidget*> panelsToHide;
+    Base::StateLocker toggling(togglingBottomPanels);
 
-    // Collect all currently visible bottom panels
+    // Collect all currently shown bottom panels
     for (auto* panel : mainWindow->findChildren<QDockWidget*>()) {
-        if (mainWindow->dockWidgetArea(panel) == Qt::BottomDockWidgetArea && panel->isVisible()) {
+        if (isShownBottomPanel(mainWindow, panel)) {
             panelsToHide.append(panel);
         }
     }
+    auto overlay = bottomOverlay(mainWindow);
+    const bool overlayShown = overlay && overlay->isVisible();
 
     bool panelsNowVisible = false;
 
-    if (panelsToHide.isEmpty()) {
+    if (panelsToHide.isEmpty() && !overlayShown) {
         // No visible bottom panels: restore the previously hidden ones. The default covers a fresh
         // install with no saved state.
         const auto savedNames = QString::fromStdString(
@@ -3980,6 +3999,10 @@ void StdCmdToggleBottomPanels::activated(int iMsg)
                 panel->show();
             }
         }
+        if (overlay) {
+            OverlayManager::instance()->setOverlayMode(OverlayManager::OverlayMode::ToggleBottom);
+        }
+        hGrp->SetASCII("HiddenBottomWidgets", "");
 
         panelsNowVisible = true;
     }
@@ -3994,6 +4017,9 @@ void StdCmdToggleBottomPanels::activated(int iMsg)
         }
 
         hGrp->SetASCII("HiddenBottomWidgets", panelNamesToSave.join(QStringLiteral(";;")).toStdString());
+        if (overlayShown) {
+            OverlayManager::instance()->setOverlayMode(OverlayManager::OverlayMode::ToggleBottom);
+        }
     }
 
     // Sync the checked state of the menu action
@@ -4020,7 +4046,25 @@ Action* StdCmdToggleBottomPanels::createAction()
     _pcAction->setCheckable(true);
     QPointer<Action> action = _pcAction;
     for (auto* panel : getMainWindow()->findChildren<QDockWidget*>()) {
-        QObject::connect(panel, &QDockWidget::visibilityChanged, _pcAction, [action]() {
+        QPointer<QDockWidget> dock = panel;
+        QObject::connect(panel, &QDockWidget::visibilityChanged, _pcAction, [action, dock]() {
+            // a bottom panel closed on its own is restored by the toggle too (GH-32660)
+            auto* mainWindow = getMainWindow();
+            if (dock && !togglingBottomPanels && dock->isHidden()
+                && mainWindow->dockWidgetArea(dock) == Qt::BottomDockWidgetArea) {
+                auto hGrp = App::GetApplication().GetParameterGroupByPath(
+                    "User parameter:BaseApp/Preferences/Gui"
+                );
+                auto names = QString::fromStdString(hGrp->GetASCII("HiddenBottomWidgets", ""))
+                                 .split(QStringLiteral(";;"), Qt::SkipEmptyParts);
+                if (!names.contains(dock->objectName())) {
+                    names.append(dock->objectName());
+                    hGrp->SetASCII(
+                        "HiddenBottomWidgets",
+                        names.join(QStringLiteral(";;")).toStdString()
+                    );
+                }
+            }
             QTimer::singleShot(0, action, [action]() { syncBottomPanelsToggle(action); });
         });
     }

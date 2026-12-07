@@ -3012,6 +3012,63 @@ def t_29566():
     log("GH-29566", res, "PASS" if ok else "FAIL")
 
 
+def t_32660():
+    # the bottom-panels toggle restores panels closed one by one and works in overlay mode (GH-32660)
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    pump(500)
+    btn = mw.findChild(QtWidgets.QToolButton, "toggleBottomPanelsButton")
+    rv = mw.findChild(QtWidgets.QDockWidget, "Report view")
+    pc = mw.findChild(QtWidgets.QDockWidget, "Python console")
+    tws = [w for w in mw.findChildren(QtWidgets.QTabWidget) if w.inherits("Gui::OverlayTabWidget")]
+    if any(t.count() for t in tws):
+        Gui.runCommand("Std_DockOverlayAll", 0)
+        pump(800)
+    for d in (rv, pc):
+        d.setFloating(False)
+        mw.addDockWidget(QtCore.Qt.BottomDockWidgetArea, d)
+        d.show()
+    pump(500)
+    res = {}
+    # the list an earlier toggle left behind names only one panel
+    App.ParamGet("User parameter:BaseApp/Preferences/Gui").SetString(
+        "HiddenBottomWidgets", "Report view"
+    )
+    rv.toggleViewAction().trigger()  # closed one by one with their own close actions
+    pump(300)
+    pc.toggleViewAction().trigger()
+    pump(500)
+    res["closed"] = (rv.isHidden(), pc.isHidden())
+    Gui.runCommand("Std_ToggleBottomPanels", 0)
+    pump(500)
+    res["both back"] = (not rv.isHidden(), not pc.isHidden())
+    # overlay mode
+    Gui.runCommand("Std_DockOverlayAll", 0)
+    pump(1000)
+    ov = mw.findChild(QtWidgets.QTabWidget, "OverlayBottom")
+    res["overlay docks"] = ov.count()
+    if ov.count():
+        if not ov.isVisible():
+            Gui.runCommand("Std_DockOverlayToggleBottom", 0)
+            pump(800)
+        Gui.runCommand("Std_ToggleBottomPanels", 0)
+        pump(800)
+        res["overlay hidden"] = (not ov.isVisible(), btn.isChecked() if btn else None)
+        Gui.runCommand("Std_ToggleBottomPanels", 0)
+        pump(800)
+        res["overlay shown"] = (ov.isVisible(), btn.isChecked() if btn else None)
+    Gui.runCommand("Std_DockOverlayAll", 0)
+    pump(500)
+    mw.showMinimized()
+    ok = (
+        all(res["closed"])
+        and all(res["both back"])
+        and res.get("overlay hidden") == (True, False)
+        and res.get("overlay shown") == (True, True)
+    )
+    log("GH-32660", res, "PASS" if ok else "FAIL")
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 
