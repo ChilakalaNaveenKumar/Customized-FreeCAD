@@ -28,18 +28,27 @@
 #        save the result.
 
 
-import TechDraw
+import FreeCAD
+import TechDraw  # noqa: F401
 
 RezFactor = 10.0
+ConvertedKey = "TechDraw_LeaderLinesConverted"
 
-for obj in FreeCAD.ActiveDocument.Objects:
-    print("obj: {}".format(obj.Name))
-    if obj.isDerivedFrom("TechDraw::DrawLeaderLine"):
-        pointsAll = obj.WayPoints
-        newPoints = list()
-        for point in pointsAll:
-            point = point / RezFactor
-            newPoints.append(point)
-        obj.WayPoints = newPoints
-
-print("conversion complete")
+doc = FreeCAD.ActiveDocument
+meta = dict(doc.Meta)
+if meta.get(ConvertedKey) == "1":
+    # the points are divided by RezFactor, so a second run would corrupt them
+    print("leader lines in this document were already converted")
+else:
+    for obj in doc.Objects:
+        print("obj: {}".format(obj.Name))
+        if obj.isDerivedFrom("TechDraw::DrawLeaderLine"):
+            pointsAll = obj.WayPoints
+            newPoints = list()
+            for point in pointsAll:
+                point = point / RezFactor
+                newPoints.append(point)
+            obj.WayPoints = newPoints
+    meta[ConvertedKey] = "1"
+    doc.Meta = meta
+    print("conversion complete")
