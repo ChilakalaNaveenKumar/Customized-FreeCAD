@@ -116,10 +116,10 @@ selGood = True
 selection = FreeCADGui.Selection.getSelection()
 
 if len(selection) != 1:
-    FreeCAD.Console.PrintError(translate("CAM_Copy", "Select one toolpath object")+"\n")
+    FreeCAD.Console.PrintError(translate("CAM_Copy", "Select one toolpath object")+"\\n")
     selGood = False
 elif not selection[0].isDerivedFrom("Path::Feature"):
-    FreeCAD.Console.PrintError(translate("CAM_Copy", "The selected object is not a toolpath")+"\n")
+    FreeCAD.Console.PrintError(translate("CAM_Copy", "The selected object is not a toolpath")+"\\n")
     selGood = False
 
 if selGood:
