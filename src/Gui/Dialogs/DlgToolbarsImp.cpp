@@ -344,7 +344,8 @@ void DlgCustomToolbars::onMoveActionLeftButtonClicked()
         QByteArray data = item->data(0, Qt::UserRole).toByteArray();
         if (data == "Separator") {
             int countSep = 1;
-            for (int i = 0; i < index - 1; i++) {
+            // takeChild() left the items before this one at 0..index-1
+            for (int i = 0; i < index; i++) {
                 QByteArray d = parent->child(i)->data(0, Qt::UserRole).toByteArray();
                 if (d == "Separator") {
                     countSep++;
