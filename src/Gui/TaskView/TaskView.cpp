@@ -494,8 +494,19 @@ void TaskView::slotInEdit(const Gui::ViewProviderDocumentObject& vp)
 
 void TaskView::slotResetEdit(const Gui::ViewProviderDocumentObject& vp)
 {
-    App::Document* doc = vp.getDocument()->getDocument();
+    const App::Document* doc = vp.getDocument()->getDocument();
     auto foundTaskInfo = std::ranges::find(taskInfos, doc, &TaskInfo::Document);
+    if (foundTaskInfo == taskInfos.end() || !foundTaskInfo->ActiveDialog) {
+        // Editing through a link opens the dialog under the link's document (GH-31587)
+        auto editedHere = [&vp](const TaskInfo& info) {
+            auto guiDoc = Application::Instance->getDocument(info.Document);
+            return info.ActiveDialog && guiDoc && guiDoc->getEditViewProvider() == &vp;
+        };
+        if (auto it = std::ranges::find_if(taskInfos, editedHere); it != taskInfos.end()) {
+            foundTaskInfo = it;
+            doc = it->Document;
+        }
+    }
     bool hasDialog = foundTaskInfo != taskInfos.end() && foundTaskInfo->ActiveDialog;
 
     if (hasDialog && foundTaskInfo->ActiveDialog->isAutoCloseOnResetEdit()) {
