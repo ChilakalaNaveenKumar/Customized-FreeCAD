@@ -506,3 +506,36 @@ TEST_F(DocumentTest, fineGrainedGraphShowsCoordinateSystems)
     EXPECT_GT(dot.find("subgraph cluster_B {"), csPos);
     EXPECT_GT(dot.find("subgraph cluster_A {"), csPos);
 }
+
+// GH-9288: a Placement expression that reads the object's own Shape uses the new Shape
+TEST_F(DocumentTest, expressionReadingOwnShapeSeesNewShape)
+{
+    try {
+        Base::Interpreter().runString(
+            "import FreeCAD, Part\n"
+            "class _Box9288:\n"
+            "    def execute(self, obj):\n"
+            "        pl = obj.Placement\n"
+            "        obj.Shape = Part.makeBox(obj.L, 5, 5)\n"
+            "        obj.Placement = pl\n"
+            "_d = FreeCAD.ActiveDocument\n"
+            "_o = _d.addObject('Part::FeaturePython', 'S')\n"
+            "_o.addProperty('App::PropertyLength', 'L')\n"
+            "_o.L = 10\n"
+            "_o.Proxy = _Box9288()\n"
+            "_d.recompute()\n"
+            "_o.setExpression('.Placement.Base.x', '-.Shape.BoundBox.XLength')\n"
+            "_d.recompute()\n"
+            "_o.L = 20\n"
+            "_d.recompute()\n"
+            "_result = abs(_o.Placement.Base.x + 20) < 1e-9 and abs(_o.Shape.BoundBox.XMin + 20) < "
+            "1e-9"
+            " and 'Touched' not in _o.State\n"
+        );
+    }
+    catch (Base::Exception& e) {
+        FAIL() << e.what();
+    }
+    Base::PyGILStateLocker lock;
+    EXPECT_TRUE(Base::Interpreter().runStringObject("_result").isTrue());
+}

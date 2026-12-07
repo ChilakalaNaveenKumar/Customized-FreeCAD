@@ -3367,6 +3367,16 @@ const char* Document::getErrorDescription(const DocumentObject* Obj) const
     return d->findRecomputeLog(Obj);
 }
 
+static bool readsOwnProperties(DocumentObject* obj)
+{
+    for (const auto& [path, expr] : obj->ExpressionEngine.getExpressions()) {
+        if (expr && expr->getDepObjects().contains(obj)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // call the recompute of the Feature and handle the exceptions and errors.
 int Document::_recomputeFeature(DocumentObject* Feat) // NOLINT
 {
@@ -3380,6 +3390,22 @@ int Document::_recomputeFeature(DocumentObject* Feat) // NOLINT
             if (returnCode == DocumentObject::StdReturn) {
                 returnCode =
                     Feat->ExpressionEngine.execute(PropertyExpressionEngine::ExecuteOutput);
+            }
+            // Expressions reading the object's own results (e.g. Placement from .Shape) see the
+            // new values once more; a change re-executes the object one time (GH-9288)
+            bool touched = false;
+            if (returnCode == DocumentObject::StdReturn && readsOwnProperties(Feat)) {
+                returnCode = Feat->ExpressionEngine.execute(
+                    PropertyExpressionEngine::ExecuteNonOutput,
+                    &touched
+                );
+            }
+            if (returnCode == DocumentObject::StdReturn && touched) {
+                returnCode = Feat->recompute();
+                if (returnCode == DocumentObject::StdReturn) {
+                    returnCode =
+                        Feat->ExpressionEngine.execute(PropertyExpressionEngine::ExecuteOutput);
+                }
             }
         }
     }
