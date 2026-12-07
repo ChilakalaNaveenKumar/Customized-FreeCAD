@@ -658,6 +658,11 @@ class ProcessSelectedFaces:
         add = faceCnt - self.obj.AvoidLastX_Faces
         for bst in range(0, faceCnt):
             m, base, sub = TUPS[bst]
+            if m is None:
+                Path.Log.warning(
+                    "{}.{} is not part of the Job model and is ignored.".format(base.Label, sub)
+                )
+                continue
             shape = getattr(base.Shape, sub)
             if isinstance(shape, Part.Face):
                 faceIdx = int(sub[4:]) - 1
