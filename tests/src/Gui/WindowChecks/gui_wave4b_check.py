@@ -7,8 +7,15 @@ OUT = os.environ.get("RESULT", os.path.join(tempfile.gettempdir(), "gui_wave4b_r
 out = open(OUT, "w")
 
 
+_held = None  # lines of the running window test, written once the attempt counts
+
+
 def log(*a):
-    out.write(" ".join(str(x) for x in a) + "\n")
+    line = " ".join(str(x) for x in a) + "\n"
+    if _held is not None:
+        _held.append(line)
+        return
+    out.write(line)
     out.flush()
 
 
@@ -1493,13 +1500,55 @@ NEEDS_WINDOW = {
 }
 names = os.environ.get("TESTS", "").split()
 tests = [n for n in sorted(globals()) if n.startswith("t_") and (not names or n in names)]
+_app = QtWidgets.QApplication.instance()
+_lost = []
+_app.applicationStateChanged.connect(
+    lambda st: _lost.append(st) if st != QtCore.Qt.ApplicationActive else None
+)
+
+
+def _activate():
+    # focus checks need this process to be the active application (other windows take it away)
+    mw = Gui.getMainWindow()
+    for _ in range(10):
+        if _app.applicationState() == QtCore.Qt.ApplicationActive and not mw.isMinimized():
+            break
+        mw.showNormal()
+        mw.raise_()
+        mw.activateWindow()
+        pump(500)
+    del _lost[:]
+
+
 for n in sorted(tests, key=lambda n: n not in NEEDS_WINDOW):
     t = globals()[n]
-    if n not in NEEDS_WINDOW and not Gui.getMainWindow().isMinimized():
-        Gui.getMainWindow().showMinimized()
-    try:
-        t()
-    except Exception:
-        log(t.__name__, "ERROR", traceback.format_exc().replace("\n", " | "))
+    if n not in NEEDS_WINDOW:
+        if not Gui.getMainWindow().isMinimized():
+            Gui.getMainWindow().showMinimized()
+        try:
+            t()
+        except Exception:
+            log(t.__name__, "ERROR", traceback.format_exc().replace("\n", " | "))
+        continue
+    # a run during which another application took the keyboard focus does not count: repeat it
+    for attempt in range(4):
+        _activate()
+        _held = []
+        try:
+            t()
+        except Exception:
+            log(t.__name__, "ERROR", traceback.format_exc().replace("\n", " | "))
+        lines, _held = _held, None
+        if not _lost or attempt == 3:
+            if _lost:
+                log(n, "application lost the focus in all 4 attempts")
+            out.write("".join(lines))
+            out.flush()
+            break
+        log(n, "repeated: application lost the focus during the check")
+        for d in list(App.listDocuments()):
+            App.closeDocument(d)
+        Gui.Control.closeDialog()
+        pump(300)
 out.close()
 os._exit(0)

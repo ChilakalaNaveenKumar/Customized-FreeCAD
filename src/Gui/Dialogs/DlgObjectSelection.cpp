@@ -28,6 +28,7 @@
 
 #include <App/Document.h>
 #include <App/DocumentObject.h>
+#include <App/Datums.h>
 
 #include "Dialogs/DlgObjectSelection.h"
 #include "ui_DlgObjectSelection.h"
@@ -371,6 +372,20 @@ void DlgObjectSelection::setItemState(App::DocumentObject* obj, Qt::CheckState s
     }
 
     std::vector<App::DocumentObject*> objs = {obj};
+
+    // an Origin is not valid without its axes and planes, so they always follow its state
+    if (auto lcs = freecad_cast<App::LocalCoordinateSystem*>(obj)) {
+        for (auto o : lcs->OriginFeatures.getValues()) {
+            auto itItem = itemMap.find(o);
+            if (itItem == itemMap.end() || itItem->second.empty()) {
+                continue;
+            }
+            for (auto i : itItem->second) {
+                setCheckState(i, state, true);
+            }
+            objs.push_back(o);
+        }
+    }
 
     if (ui->checkBoxAutoDeps->isChecked() && state == Qt::Checked) {
         // If an object is newly checked, check all its dependencies
