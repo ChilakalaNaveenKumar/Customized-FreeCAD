@@ -2448,6 +2448,10 @@ protected:
 
     bool isActive() override
     {
+        // the actions only exist once createAction() has run
+        if (!pcActionCopyAll || !pcActionCopySel || !pcActionCopyActive || !pcActionPaste) {
+            return true;
+        }
         if (!App::GetApplication().getActiveDocument()) {
             pcActionCopyAll->setEnabled(false);
             pcActionCopySel->setEnabled(false);

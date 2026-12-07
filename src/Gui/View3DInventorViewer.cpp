@@ -4233,6 +4233,18 @@ void View3DInventorViewer::setCameraType(SoType type)
 
 bool View3DInventorViewer::setCamera(const char* pCamera)
 {
+    // a camera node is flat; deep nesting would overflow Coin's recursive parser
+    const int maxCameraNesting = 16;
+    int depth = 0;
+    for (const char* c = pCamera; *c != '\0'; ++c) {
+        if (*c == '{' && ++depth > maxCameraNesting) {
+            throw Base::RuntimeError("Camera settings are nested too deeply");
+        }
+        if (*c == '}') {
+            --depth;
+        }
+    }
+
     SoInput in;
     in.setBuffer(pCamera, std::strlen(pCamera));
 

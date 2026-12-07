@@ -1136,9 +1136,10 @@ void GestureNavigationStyle::EventQueue::discardAll()
 void GestureNavigationStyle::EventQueue::forwardAll()
 {
     while (!this->empty()) {
+        // pop first: handling the event can re-enter and empty the queue
         auto v = this->front();
-        this->ns.processSoEvent_bypass(&v);
         this->pop();
+        this->ns.processSoEvent_bypass(&v);
     }
 }
 

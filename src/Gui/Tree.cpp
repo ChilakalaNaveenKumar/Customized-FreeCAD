@@ -1222,11 +1222,17 @@ void TreeWidget::contextMenuEvent(QContextMenuEvent* e)
             contextMenu.addAction(this->reloadDocAction);
         }
         else {
-            for (auto d : doc->getDependentDocuments()) {
-                if (d->testStatus(App::Document::PartialDoc)) {
-                    contextMenu.addAction(this->reloadDocAction);
-                    break;
+            try {
+                for (auto d : doc->getDependentDocuments()) {
+                    if (d->testStatus(App::Document::PartialDoc)) {
+                        contextMenu.addAction(this->reloadDocAction);
+                        break;
+                    }
                 }
+            }
+            catch (Base::Exception& e) {
+                // thrown for cyclic dependencies between documents
+                e.reportException();
             }
             contextMenu.addAction(this->selectDependentsAction);
             if (doc == App::GetApplication().getActiveDocument() && this->skipRecomputeCommand) {

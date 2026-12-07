@@ -529,7 +529,9 @@ void SoFCUnifiedSelection::doAction(SoAction* action)
             }
 
             App::Document* doc = App::GetApplication().getDocument(preselectAction->SelChange.pDocName);
-            App::DocumentObject* obj = doc->getObject(preselectAction->SelChange.pObjectName);
+            App::DocumentObject* obj = doc
+                ? doc->getObject(preselectAction->SelChange.pObjectName)
+                : nullptr;
             ViewProvider* vp = Application::Instance->getViewProvider(obj);
 
             // use getDetailPath() like selection does, instead of just getDetail()
@@ -554,7 +556,7 @@ void SoFCUnifiedSelection::doAction(SoAction* action)
                     }
                 }
             }
-            else {
+            else if (vp) {
                 detail = vp->getDetail(subName);
                 pathToHighlight = Gui::toFullPath(new SoPath(2));
                 pathToHighlight->ref();
@@ -592,7 +594,9 @@ void SoFCUnifiedSelection::doAction(SoAction* action)
                 || selectionAction->SelChange.Type == SelectionChanges::RmvSelection)) {
             // selection changes inside the 3d view are handled in handleEvent()
             App::Document* doc = App::GetApplication().getDocument(selectionAction->SelChange.pDocName);
-            App::DocumentObject* obj = doc->getObject(selectionAction->SelChange.pObjectName);
+            App::DocumentObject* obj = doc
+                ? doc->getObject(selectionAction->SelChange.pObjectName)
+                : nullptr;
             ViewProvider* vp = Application::Instance->getViewProvider(obj);
 
             // check if the subobject and all its parent containers are selectable
@@ -698,7 +702,9 @@ void SoFCUnifiedSelection::doAction(SoAction* action)
         else if (selectionAction->SelChange.Type == SelectionChanges::SetPreselectSignal) {
             // selection changes inside the 3d view are handled in handleEvent()
             App::Document* doc = App::GetApplication().getDocument(selectionAction->SelChange.pDocName);
-            App::DocumentObject* obj = doc->getObject(selectionAction->SelChange.pObjectName);
+            App::DocumentObject* obj = doc
+                ? doc->getObject(selectionAction->SelChange.pObjectName)
+                : nullptr;
             ViewProvider* vp = Application::Instance->getViewProvider(obj);
             if (vp && vp->isDerivedFrom(ViewProviderDocumentObject::getClassTypeId())
                 && (useNewSelection.getValue() || vp->useNewSelectionModel()) && vp->isSelectable()) {

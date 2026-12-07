@@ -124,7 +124,7 @@ Model::Model(QObject* parentIn, const Gui::Document& documentIn)
 #ifndef Q_OS_MAC
     renameAction->setShortcut(Qt::Key_F2);
 #endif
-    connect(renameAction, &QAction::triggered, this, &Model::renameAcceptedSlot);
+    connect(renameAction, &QAction::triggered, this, &Model::onRenameSlot);
 
     editingFinishedAction = new QAction(this);
     editingFinishedAction->setText(tr("Finish Editing"));

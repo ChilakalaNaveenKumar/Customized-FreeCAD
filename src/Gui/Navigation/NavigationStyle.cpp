@@ -50,6 +50,7 @@
 #include <limits>
 
 #include <Base/Interpreter.h>
+#include <Base/Sequencer.h>
 #include <App/Application.h>
 #include <App/DocumentObject.h>
 
@@ -2710,6 +2711,11 @@ SbBool NavigationStyle::isPopupMenuEnabled() const
 
 void NavigationStyle::openPopupMenu(const SbVec2s& position)
 {
+    // clicks delivered by a running progress loop (recompute on load) must not open a menu
+    if (Base::Sequencer().isRunning()) {
+        return;
+    }
+
     // store the right-click position for potential use by Clarify Selection
     rightClickPosition = position;
 

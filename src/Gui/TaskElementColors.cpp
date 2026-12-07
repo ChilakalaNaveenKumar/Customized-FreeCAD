@@ -295,7 +295,7 @@ public:
                     if (editDoc == msg.pDocName && editObj == msg.pObjectName
                         && boost::starts_with(msg.pSubName, editSub)) {
                         const auto items = ui->elementList->findItems(
-                            QString::fromUtf8(msg.pSubName - editSub.size()),
+                            QString::fromUtf8(msg.pSubName + editSub.size()),
                             Qt::MatchExactly
                         );
                         for (auto item : items) {

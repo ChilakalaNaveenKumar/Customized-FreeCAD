@@ -116,8 +116,8 @@ bool SelectionGatePython::allow(App::Document* doc, App::DocumentObject* obj, co
     try {
         if (this->gate.hasAttr(std::string("allow"))) {
             Py::Callable method(this->gate.getAttr(std::string("allow")));
-            Py::Object pyDoc = Py::asObject(doc->getPyObject());
-            Py::Object pyObj = Py::asObject(obj->getPyObject());
+            Py::Object pyDoc = doc ? Py::asObject(doc->getPyObject()) : Py::None();
+            Py::Object pyObj = obj ? Py::asObject(obj->getPyObject()) : Py::None();
             Py::Object pySub = Py::None();
             if (sub) {
                 pySub = Py::String(sub);

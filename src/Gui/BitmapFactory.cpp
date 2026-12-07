@@ -861,7 +861,7 @@ QIcon BitmapFactoryInst::mergePixmap(
     overlayedIcon.addPixmap(
         Gui::BitmapFactory().merge(base.pixmap(w, w, QIcon::Normal, QIcon::On), px, position),
         QIcon::Normal,
-        QIcon::Off
+        QIcon::On
     );
 
     return overlayedIcon;

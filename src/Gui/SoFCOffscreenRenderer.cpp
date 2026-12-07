@@ -699,6 +699,9 @@ SbBool SoQtOffscreenRenderer::renderFromBase(SoBase* base)
     this->renderaction->setCacheContext(oldcontext);  // restore old
 
     glImage = framebuffer->toImage();
+    // the FBO belongs to this local context, so it must not outlive it
+    delete framebuffer;
+    framebuffer = nullptr;
     context.doneCurrent();
 
     return true;

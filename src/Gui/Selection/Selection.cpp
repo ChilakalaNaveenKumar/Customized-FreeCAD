@@ -986,13 +986,19 @@ int SelectionSingleton::setPreselect(
 
             if (getMainWindow()) {
                 getMainWindow()->showMessage(msg);
-                Gui::MDIView* mdi = Gui::Application::Instance->activeDocument()->getActiveView();
-                mdi->setOverrideCursor(QCursor(Qt::ForbiddenCursor));
+                auto guiDoc = Gui::Application::Instance->activeDocument();
+                Gui::MDIView* mdi = guiDoc ? guiDoc->getActiveView() : nullptr;
+                if (mdi) {
+                    mdi->setOverrideCursor(QCursor(Qt::ForbiddenCursor));
+                }
             }
             return 0;
         }
-        Gui::MDIView* mdi = Gui::Application::Instance->activeDocument()->getActiveView();
-        mdi->restoreOverrideCursor();
+        auto guiDoc = Gui::Application::Instance->activeDocument();
+        Gui::MDIView* mdi = guiDoc ? guiDoc->getActiveView() : nullptr;
+        if (mdi) {
+            mdi->restoreOverrideCursor();
+        }
     }
 
     DocName = pDocName;
@@ -1163,8 +1169,11 @@ void SelectionSingleton::rmvPreselect(bool signal)
     hz = 0;
 
     if (ActiveGate && getMainWindow()) {
-        Gui::MDIView* mdi = Gui::Application::Instance->activeDocument()->getActiveView();
-        mdi->restoreOverrideCursor();
+        auto guiDoc = Gui::Application::Instance->activeDocument();
+        Gui::MDIView* mdi = guiDoc ? guiDoc->getActiveView() : nullptr;
+        if (mdi) {
+            mdi->restoreOverrideCursor();
+        }
     }
 
     FC_TRACE("rmv preselect");
@@ -1338,8 +1347,11 @@ bool SelectionSingleton::addSelection(
                 msg = QCoreApplication::translate("SelectionFilter", "Selection not allowed by filter");
             }
             getMainWindow()->showMessage(msg);
-            Gui::MDIView* mdi = Gui::Application::Instance->activeDocument()->getActiveView();
-            mdi->setOverrideCursor(Qt::ForbiddenCursor);
+            auto guiDoc = Gui::Application::Instance->activeDocument();
+            Gui::MDIView* mdi = guiDoc ? guiDoc->getActiveView() : nullptr;
+            if (mdi) {
+                mdi->setOverrideCursor(Qt::ForbiddenCursor);
+            }
         }
         QApplication::beep();
         return false;

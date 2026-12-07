@@ -146,7 +146,7 @@ Gui::ActiveObjectList::ObjectInfo Gui::ActiveObjectList::getObjectInfo(
                 // hierarchies.
                 unsigned long cnt = v.first->getSubObjectList(v.second.c_str()).size();
                 if (v.first->getLinkedObject(false) != v.first) {
-                    cnt &= 0x8000000;
+                    cnt |= 0x8000000;
                 }
                 if (cnt < count) {
                     count = cnt;
