@@ -392,3 +392,51 @@ class MeshFixesGuiTests(unittest.TestCase):
             _pump(200)
             self.assertNotIn("Finish Editing", _tree_menu_entries(mesh), command)
             self.assertTrue(FreeCADGui.Command.get(command).isActive(), command)
+
+    def curveSegments(self, splitAngle):
+        from PySide6 import QtTest
+
+        doc = self.newDoc("CurveOnMesh")
+        plane = doc.addObject("Mesh::Feature", "Plane")
+        facets = []
+        for i in range(20):
+            for j in range(20):
+                a, b = (i * 5, j * 5, 0), ((i + 1) * 5, j * 5, 0)
+                c, d = ((i + 1) * 5, (j + 1) * 5, 0), (i * 5, (j + 1) * 5, 0)
+                facets += [[a, b, c], [a, c, d]]
+        plane.Mesh = Mesh.Mesh(facets)
+        doc.recompute()
+        view = FreeCADGui.ActiveDocument.ActiveView
+        view.viewTop()
+        view.fitAll()
+        _pump(200)
+        FreeCADGui.runCommand("MeshPart_CurveOnMesh")
+        _pump(200)
+        window = FreeCADGui.getMainWindow()
+        window.findChild(QtWidgets.QWidget, "groupBox_2").setChecked(False)
+        window.findChild(QtWidgets.QWidget, "splitAngle").setProperty("rawValue", splitAngle)
+        window.findChild(QtWidgets.QPushButton, "startButton").click()
+        _pump(100)
+        viewer, widget = _view_widget()
+        cx, cy = widget.width() // 2, widget.height() // 2
+        # two strokes meeting at 45 degrees
+        for x, y in ((cx - 150, cy), (cx, cy), (cx + 106, cy - 106)):
+            QtTest.QTest.mouseClick(
+                widget, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, QtCore.QPoint(x, y)
+            )
+            _pump(100)
+        _choose_popup_entry("Create")
+        QtTest.QTest.mousePress(
+            widget, QtCore.Qt.RightButton, QtCore.Qt.NoModifier, QtCore.QPoint(cx, cy)
+        )
+        QtTest.QTest.mouseRelease(
+            widget, QtCore.Qt.RightButton, QtCore.Qt.NoModifier, QtCore.QPoint(cx, cy)
+        )
+        _pump(500)
+        _press_task_button(QtWidgets.QDialogButtonBox.Close)
+        return len([o for o in doc.Objects if o.isDerivedFrom("Part::Feature")])
+
+    def testCurveOnMeshSplitAngleIsInDegrees(self):
+        # PIT-P1338: the split angle from the panel was used as radians
+        self.assertEqual(self.curveSegments(30.0), 2)
+        self.assertEqual(self.curveSegments(60.0), 1)
