@@ -200,6 +200,30 @@ def test_dimension_uses_feet_and_inches_in_a_building_us_document():  # PIT-P039
     App.closeDocument(doc.Name)
 
 
+def test_facebinder_panel_does_not_add_a_face_twice():  # PIT-P0351
+    import Draft
+    import DraftGui
+
+    doc = App.newDocument("FbTwice")
+    box = doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc.Name, box.Name, "Face1")
+    binder = Draft.make_facebinder(Gui.Selection.getSelectionEx("", 0))
+    doc.recompute()
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc.Name, box.Name, "Face1")
+    panel = DraftGui.FacebinderTaskPanel()
+    panel.obj = binder
+    panel.addElement()
+    subs = [
+        s for _, names in binder.Faces for s in (names if isinstance(names, tuple) else [names])
+    ]
+    check(subs == ["Face1"], "adding an already bound face keeps one entry (%r)" % subs)
+    Gui.Selection.clearSelection()
+    App.closeDocument(doc.Name)
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
