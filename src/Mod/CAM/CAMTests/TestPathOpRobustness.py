@@ -467,3 +467,40 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
                 box = path.BoundBox
                 self.assertAlmostEqual(box.XLength, 2 * radius, delta=0.01, msg=f"{name} {i} {j}")
                 self.assertAlmostEqual(box.YLength, 2 * radius, delta=0.01, msg=f"{name} {i} {j}")
+
+    def test120_deburr_follows_a_spline_edge_whose_offset_arcs_do_not_quite_meet(self):
+        import Path.Op.Deburr as PathDeburr
+
+        pts = [
+            FreeCAD.Vector(x, 6 * math.sin(x / 9.0) + 0.013 * x * x % 3, 0) for x in range(0, 52, 3)
+        ]
+        spline = Part.BSplineCurve()
+        spline.interpolate(pts)
+        edge = spline.toShape()
+        end = edge.valueAt(edge.LastParameter)
+        start = edge.valueAt(edge.FirstParameter)
+        corner1, corner2 = FreeCAD.Vector(51, -20, 0), FreeCAD.Vector(0, -20, 0)
+        wire = Part.Wire(
+            [
+                edge,
+                Part.makeLine(end, corner1),
+                Part.makeLine(corner1, corner2),
+                Part.makeLine(corner2, start),
+            ]
+        )
+        solid = self.doc.addObject("Part::Feature", "SplineSolid")
+        solid.Shape = Part.Face(wire).extrude(FreeCAD.Vector(0, 0, 10))
+        self.doc.recompute()
+        job = PathJob.Create("SplineJob", [solid], None)
+        op = PathDeburr.Create("Deburr", parentJob=job)
+        index = [
+            i + 1
+            for i, e in enumerate(solid.Shape.Edges)
+            if isinstance(e.Curve, Part.BSplineCurve) and abs(e.BoundBox.ZMax - 10) < 1e-6
+        ][0]
+        op.Base = [(solid, ["Edge%d" % index])]
+        op.ToolController.Tool.Diameter = 6
+        self.doc.recompute()
+
+        arcs = [c for c in op.Path.Commands if c.Name in ("G2", "G3")]
+        self.assertGreater(len(arcs), 4)

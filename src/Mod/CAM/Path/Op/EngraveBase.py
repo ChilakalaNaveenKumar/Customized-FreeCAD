@@ -203,9 +203,11 @@ class ObjectOp(PathOp.ObjectOp):
                     if len(edges) == 1:
                         # wire with one edge
                         flip = reverseDir
-                    elif Path.Geom.pointsCoincide(lastPoint, edge.valueAt(edge.FirstParameter)):
+                    elif Path.Geom.pointsCoincide(
+                        lastPoint, edge.valueAt(edge.FirstParameter), tol
+                    ):
                         flip = False
-                    elif Path.Geom.pointsCoincide(lastPoint, edge.valueAt(edge.LastParameter)):
+                    elif Path.Geom.pointsCoincide(lastPoint, edge.valueAt(edge.LastParameter), tol):
                         flip = True
                     else:
                         Path.Log.warning("Error while checks points coincide")
