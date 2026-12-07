@@ -87,6 +87,7 @@ static bool getProperty(PropTmpMap& props,
             str << "expect property '" << keyStr << "(" << valStr << ") to be derived from '"
                 << info.type.getName() << "', instead of '" << prop->getTypeId().getName() << "'";
             PyErr_SetString(PyExc_TypeError, str.str().c_str());
+            return false;
         }
     }
     props[keyStr] = std::make_pair(info.index, prop);
@@ -182,6 +183,7 @@ PyObject* LinkBaseExtensionPy::getLinkPropertyInfo(PyObject* args)
         return Py::new_reference_to(ret);
     }
 
+    PyErr_Clear();  // set by the failed parse above
     short index = 0;
     if (PyArg_ParseTuple(args, "h", &index)) {
         if (index < 0 || index >= (int)infos.size()) {
@@ -194,6 +196,7 @@ PyObject* LinkBaseExtensionPy::getLinkPropertyInfo(PyObject* args)
         return Py::new_reference_to(ret);
     }
 
+    PyErr_Clear();
     char* name;
     if (PyArg_ParseTuple(args, "s", &name)) {
         for (const auto& info : infos) {
@@ -206,6 +209,7 @@ PyObject* LinkBaseExtensionPy::getLinkPropertyInfo(PyObject* args)
         return nullptr;
     }
 
+    PyErr_Clear();
     PyErr_SetString(PyExc_ValueError, "invalid arguments");
     return nullptr;
 }
