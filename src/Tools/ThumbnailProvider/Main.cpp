@@ -142,7 +142,11 @@ STDAPI DllRegisterServer()
 
 STDAPI DllUnregisterServer()
 {
-    REGKEY_DELETEKEY keys[] = {{HKEY_CLASSES_ROOT, L"CLSID\\" szCLSID_SampleThumbnailProvider}};
+    REGKEY_DELETEKEY keys[] = {
+        {HKEY_CLASSES_ROOT, L"CLSID\\" szCLSID_SampleThumbnailProvider},
+        {HKEY_CLASSES_ROOT, L".FCStd\\shellex\\{E357FCCD-A995-4576-B01F-234630154E96}"},
+        {HKEY_CLASSES_ROOT, L".FCBak\\shellex\\{E357FCCD-A995-4576-B01F-234630154E96}"}
+    };
     return DeleteRegistryKeys(keys, ARRAYSIZE(keys));
 }
 
