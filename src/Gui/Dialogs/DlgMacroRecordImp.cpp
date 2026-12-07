@@ -118,7 +118,7 @@ void DlgMacroRecordImp::onButtonStartClicked()
     }
 
     // search in the macro path first for an already existing macro
-    QString fn = this->macroPath + ui->lineEditPath->text();
+    QString fn = dir.filePath(ui->lineEditPath->text());
     if (!fn.endsWith(QLatin1String(".FCMacro"))) {
         fn += QLatin1String(".FCMacro");
     }
