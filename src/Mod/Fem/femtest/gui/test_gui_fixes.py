@@ -511,3 +511,37 @@ class TestFemGuiFixes(unittest.TestCase):
         widget = _SummaryWidget(None, extractor, None)
         self.assertIn("Extractor", widget.warning.text())
         self.assertIn("not available", widget.warning.text())
+
+    def test_contact_remove_keeps_the_other_side(self):
+        """PIT-P1075: removing the slave face keeps the master face"""
+        from PySide import QtWidgets
+
+        box = self.doc.addObject("Part::Box", "Box")
+        contact = ObjectsFem.makeConstraintContact(self.doc)
+        contact.References = [(box, "Face1"), (box, "Face2")]
+        self.doc.recompute()
+        FreeCADGui.getDocument(self.doc).setEdit(contact.Name)
+        wait(300)
+        mw = FreeCADGui.getMainWindow()
+        slave = mw.findChild(QtWidgets.QListWidget, "lw_referencesSlave")
+        master = mw.findChild(QtWidgets.QListWidget, "lw_referencesMaster")
+        self.assertEqual((slave.count(), master.count()), (1, 1))
+        slave_text = slave.item(0).text()
+        slave_face = "Face1" if "Face1" in slave_text else "Face2"
+        master_face = "Face2" if slave_face == "Face1" else "Face1"
+        # the master face selected with Remove of the slave list stays
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(self.doc.Name, box.Name, master_face)
+        mw.findChild(QtWidgets.QToolButton, "btnRemoveSlave").click()
+        wait(200)
+        self.assertEqual((slave.count(), master.count()), (1, 1))
+        subs = lambda: [sub for obj, names in contact.References for sub in names]
+        self.assertEqual(sorted(subs()), ["Face1", "Face2"])
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(self.doc.Name, box.Name, slave_face)
+        mw.findChild(QtWidgets.QToolButton, "btnRemoveSlave").click()
+        wait(200)
+        self.assertEqual((slave.count(), master.count()), (0, 1))
+        self.assertEqual(subs(), [master_face])
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Control.closeDialog()
