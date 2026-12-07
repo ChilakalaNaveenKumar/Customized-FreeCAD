@@ -1309,6 +1309,12 @@ void CmdPartMakeSolid::activated(int iMsg)
                 Base::Console().error("Cannot convert {} because {}.\n", it->Label.getValue(), e.what());
             }
         }
+        else {
+            Base::Console().warning(
+                "{} is ignored because it has no shape (convert meshes to a shape first).\n",
+                it->Label.getValue()
+            );
+        }
     }
 
     commitCommand();
