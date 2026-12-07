@@ -1000,5 +1000,62 @@ class TechDrawGuiFixesTest(unittest.TestCase):
             self.assertEqual(view.LockPosition, not before, view.Name)
 
 
+    def testPdfExportOfAnUnopenedPageAndDeleteWithDimension(self):
+        """OUR-BIM-10: a page that was never opened exports to PDF; deleting a page with a dimension works"""
+        import os
+        import tempfile
+
+        import TechDrawGui
+
+        page2 = self.doc.addObject("TechDraw::DrawPage", "Unopened")
+        template2 = self.doc.addObject("TechDraw::DrawSVGTemplate", "UnopenedTemplate")
+        template2.Template = self.doc.Template.Template
+        page2.Template = template2
+        view2 = self.doc.addObject("TechDraw::DrawViewPart", "UnopenedView")
+        page2.addView(view2)
+        view2.Source = [self.box]
+        self.doc.recompute()
+        dim = self.doc.addObject("TechDraw::DrawViewDimension", "UnopenedDim")
+        dim.Type = "Distance"
+        dim.References2D = [(view2, "Edge0")]
+        page2.addView(dim)
+        self.doc.recompute()
+        target = os.path.join(tempfile.mkdtemp(), "unopened.pdf")
+        TechDrawGui.exportPageAsPdf(page2, target)
+        self.assertTrue(os.path.isfile(target))
+        self.assertGreater(os.path.getsize(target), 0)
+        svg = os.path.join(os.path.dirname(target), "unopened.svg")
+        page3 = self.doc.addObject("TechDraw::DrawPage", "UnopenedToo")
+        template3 = self.doc.addObject("TechDraw::DrawSVGTemplate", "UnopenedTemplate3")
+        template3.Template = self.doc.Template.Template
+        page3.Template = template3
+        self.doc.recompute()
+        TechDrawGui.exportPageAsSvg(page3, svg)
+        self.assertTrue(os.path.isfile(svg))
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(page2)
+        self.runCommand("Std_Delete", QtWidgets.QMessageBox.Yes)
+        self.assertIsNone(self.doc.getObject("Unopened"))
+
+
+    def testDeletingAViewRemovesItsHatchAndDimension(self):
+        """OUR-BIM-10: removing a view takes its hatch and its dimensions with it (the removal commands used {} for %s)"""
+        import os
+
+        hatch = self.doc.addObject("TechDraw::DrawHatch", "ViewHatch")
+        hatch.Source = (self.view, ["Face0"])
+        hatch.HatchPattern = os.path.join(FreeCAD.getResourceDir(), "Mod", "TechDraw", "Patterns", "cross.svg")
+        dim = self.doc.addObject("TechDraw::DrawViewDimension", "ViewDim")
+        dim.Type = "Distance"
+        dim.References2D = [(self.view, "Edge0")]
+        self.page.addView(dim)
+        self.doc.recompute()
+        self.waitForViews()
+        self.doc.removeObject(self.view.Name)
+        wait(200)
+        self.assertIsNone(self.doc.getObject("ViewHatch"))
+        self.assertIsNone(self.doc.getObject("ViewDim"))
+
+
 if __name__ == "__main__":
     unittest.main()

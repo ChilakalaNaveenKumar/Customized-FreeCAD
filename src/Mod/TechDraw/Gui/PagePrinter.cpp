@@ -448,12 +448,18 @@ void PagePrinter::preRenderSetUp(TechDrawGui::ViewProviderPage* vpp,
     if (!vpp) {
         return;
     }
+    if (!vpp->getQGSPage() || !vpp->getQTemplate()) {
+        // a page that was never opened has no template item yet
+        vpp->showMDIViewPage();
+    }
     ourScene = vpp->getQGSPage();
     // setExportingPdf does not hurt anything here and protects against Windows
     // Pdf writer not asking for file name until after rendering.
     ourScene->setExportingPdf(true);
     ourTemplate = static_cast<QGISVGTemplate*>(vpp->getQTemplate());
-    ourTemplate->updateView(true);
+    if (ourTemplate) {
+        ourTemplate->updateView(true);
+    }
 }
 
 void PagePrinter::postRenderCleanUp(QGSPage* ourScene,
@@ -465,7 +471,9 @@ void PagePrinter::postRenderCleanUp(QGSPage* ourScene,
     }
     ourScene->setExportingPdf(false);
     dPage->redrawCommand();
-    ourTemplate->updateView(true);
+    if (ourTemplate) {
+        ourTemplate->updateView(true);
+    }
 }
 
 
@@ -482,6 +490,9 @@ void PagePrinter::saveSVG(ViewProviderPage* vpPage, const std::string& file)
 
     auto restoreScreenMode = PagePrinter::suspendScreenMode();
 
+    if (!vpPage->getQGSPage() || !vpPage->getQTemplate()) {
+        vpPage->showMDIViewPage();
+    }
     auto ourScene = vpPage->getQGSPage();
     ourScene->setExportingSvg(true);
     auto ourDoc = vpPage->getDocument();
