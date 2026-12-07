@@ -412,6 +412,19 @@ class RegressionTests(unittest.TestCase):
         self.Doc.recompute()
         self.assertEqual(offset.Shape.ElementReverseMap, names)
 
+    def test_sub_element_lookup_of_a_large_compound_is_fast(self):
+        """GH-32969: each lookup resized a never-filled cache as large as the shape"""
+        import time
+
+        boxes = [Part.makeBox(1, 1, 1, Vector(2 * i, 0, 0)) for i in range(4000)]
+        compound = Part.makeCompound(boxes)
+        start = time.time()
+        for i in range(1, 24001, 3):
+            self.assertFalse(compound.getElement("Face%d" % i).isNull())
+        elapsed = time.time() - start
+        # 4.5 s before, 0.16 s after on the same machine
+        self.assertLess(elapsed, 2.0, "8000 face lookups took %.2f s" % elapsed)
+
     def tearDown(self):
         """Clean up our test, optionally preserving the test document"""
         # This flag allows doing something like this:
