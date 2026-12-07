@@ -143,6 +143,35 @@ def test_unsupported_selection_cleared_deferred():  # GH-19709
     App.closeDocument(doc.Name)
 
 
+def test_delta_label_background_uses_blue():  # PIT-P1276
+    from pivy import coin  # noqa: F401
+
+    doc, box = new_box_doc("MColour")
+    m = start_measure(doc)
+    m.ViewObject.TextBackgroundColor = (0.2, 0.4, 0.9)
+
+    def walk(node, found):
+        if node.getTypeId().getName().getString() == "DimensionLinear":
+            found.append(node)
+        for i in range(node.getNumChildren() if hasattr(node, "getNumChildren") else 0):
+            walk(node.getChild(i), found)
+        return found
+
+    nodes = walk(m.ViewObject.RootNode, [])
+    check(
+        len(nodes) == 3,
+        "the distance measurement has three delta dimension nodes (got %d)" % len(nodes),
+    )
+    for n in nodes:
+        r, g, b = n.getField("backgroundColor").getValue().getValue()
+        check(
+            abs(b - 0.9) < 1e-3 and abs(g - 0.4) < 1e-3,
+            "delta label background keeps the blue channel (got %.2f %.2f %.2f)" % (r, g, b),
+        )
+    Gui.Control.closeDialog()
+    App.closeDocument(doc.Name)
+
+
 def test_return_escape_forwarded_to_foreign_editor():  # GH-16482
     doc, box = new_box_doc("MKeys")
     Gui.Selection.clearSelection()
