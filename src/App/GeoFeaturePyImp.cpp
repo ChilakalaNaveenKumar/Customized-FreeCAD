@@ -38,7 +38,9 @@ std::string GeoFeaturePy::representation() const
 
 PyObject* GeoFeaturePy::getPaths(PyObject* /*args*/)
 {
-    PyErr_SetString(PyExc_NotImplementedError, "Not yet implemented");
+    PyErr_SetString(PyExc_NotImplementedError,
+                    "getPaths is not implemented; use DocumentObject.Parents for the paths to the "
+                    "document root");
     return nullptr;
 }
 

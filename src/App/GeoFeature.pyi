@@ -22,8 +22,8 @@ class GeoFeature(DocumentObject):
 
     def getPaths(self) -> Any:
         """
-        Returns all possible paths to the root of the document.
-        Note: Not implemented.
+        Not implemented: raises NotImplementedError.
+        Use DocumentObject.Parents for the paths to the document root.
         """
 
     @deprecated(

@@ -174,7 +174,10 @@ def listDocuments(sort: bool = False, /) -> dict[str, Document]:
     """Return the loaded documents keyed by name, optionally sorted by dependency order."""
 
 def addDocumentObserver(observer: object, /) -> None:
-    """Register one document observer object."""
+    """Register one document observer object.
+
+    Its slot methods are looked up once, at registration; to add or patch a slot
+    later, remove the observer and add it again."""
 
 def removeDocumentObserver(observer: object, /) -> None:
     """Unregister one document observer object."""

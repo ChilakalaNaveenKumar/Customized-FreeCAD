@@ -65,6 +65,8 @@ class GroupExtension(DocumentObjectExtension):
         Checks if the group has a given object
         @param obj        the object to check for.
         @param recursive  if true check also if the obj is child of some sub group (default is false).
+                          Only GroupExtension children are followed: elements of an App::LinkGroup
+                          are not members (use LinkBaseExtension or InList for those).
         """
 
     def allowObject(self, obj: Any, /) -> bool:

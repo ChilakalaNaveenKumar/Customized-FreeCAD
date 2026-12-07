@@ -37,6 +37,7 @@ namespace sp = std::placeholders;
 
 std::vector<DocumentObserverPython*> DocumentObserverPython::_instances;
 
+// Slots are bound once here (FC_PY_ELEMENT); patching a slot later needs remove + add again
 void DocumentObserverPython::addObserver(const Py::Object& obj)
 {
     // the same observer object is registered once, so its slots are not called twice
