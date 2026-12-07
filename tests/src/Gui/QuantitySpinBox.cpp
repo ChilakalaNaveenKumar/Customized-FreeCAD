@@ -16,6 +16,7 @@
 #include <App/ObjectIdentifier.h>
 #include <App/Property.h>
 
+#include "Gui/NumericLocale.h"
 #include "Gui/QuantitySpinBox.h"
 #include "Gui/PrefWidgets.h"
 #include <src/LocaleTestHelpers.h>
@@ -449,6 +450,65 @@ private Q_SLOTS:
         QTest::keyClick(&bound, Qt::Key_Return);
         QCOMPARE(bound.rawValue(), 1234.5);
         QVERIFY(bound.hasValidInput());
+    }
+
+    // GH-31170: a system locale whose separators differ from the locale's own (en_ZA set up
+    // with a decimal point, en_US with a decimal comma) still selects the whole number
+    void test_SelectNumberUsesTheSeparatorsOfTheSystemLocale()  // NOLINT
+    {
+        auto southAfrica = Gui::numericLocaleContextFor(QLocale(QStringLiteral("en_ZA")));
+        southAfrica.decimalSeparator = ".";
+        southAfrica.groupingSeparator = ",";
+        QCOMPARE(Gui::numericInputSelectionLengthUtf16(QStringLiteral("27.54 mm"), southAfrica), 5);
+        QCOMPARE(Gui::numericInputSelectionLengthUtf16(QStringLiteral("1,227.54 mm"), southAfrica), 8);
+
+        auto comma = Gui::numericLocaleContextFor(QLocale(QStringLiteral("en_US")));
+        comma.decimalSeparator = ",";
+        comma.groupingSeparator = ".";
+        QCOMPARE(Gui::numericInputSelectionLengthUtf16(QStringLiteral("27,54 mm"), comma), 5);
+
+        const auto plain = Gui::numericLocaleContextFor(QLocale(QStringLiteral("en_ZA")));
+        const QString text = QLocale(QStringLiteral("en_ZA")).toString(27.54, 'f', 2);
+        QCOMPARE(
+            Gui::numericInputSelectionLengthUtf16(text + QStringLiteral(" mm"), plain),
+            text.size()
+        );
+    }
+
+    void test_SelectNumberInSouthAfricanEnglish_data()  // NOLINT
+    {
+        QTest::addColumn<bool>("useQtSeparators");
+        QTest::newRow("icu separators") << false;
+        QTest::newRow("qt separators") << true;
+    }
+
+    void test_SelectNumberInSouthAfricanEnglish()  // NOLINT
+    {
+        QFETCH(bool, useQtSeparators);
+        tests::ScopedLocaleEnvironment localeState {
+            {.qtLocale = "en_ZA",
+             .formattingLocale = "en_ZA",
+             .icuLocale = "en_ZA",
+             .useQtSeparators = useQtSeparators}
+        };
+
+        Base::Quantity quantity(1227.54, "mm");
+        Base::QuantityFormat format(Base::QuantityFormat::Fixed, 2);
+        quantity.setFormat(format);
+
+        Gui::QuantitySpinBox spinBox;
+        spinBox.setLocale(QLocale(QStringLiteral("en_ZA")));
+        spinBox.setValue(quantity);
+        spinBox.show();
+        auto* edit = spinBox.findChild<QLineEdit*>();
+        QVERIFY(edit != nullptr);
+        const QString formatted = spinBox.text();
+        qInfo() << "en_ZA text" << formatted << "decimal"
+                << QLocale(QStringLiteral("en_ZA")).decimalPoint();
+        spinBox.selectNumber();
+        const int unitStart = formatted.indexOf(QStringLiteral(" mm"));
+        QVERIFY(unitStart > 0);
+        QCOMPARE(edit->selectedText(), formatted.left(unitStart));
     }
 
     void test_LocaleChangeReformatsAndParsesWithTheNewWidgetLocale()  // NOLINT
