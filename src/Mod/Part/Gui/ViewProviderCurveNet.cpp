@@ -23,6 +23,8 @@
  ***************************************************************************/
 
 
+#include <vector>
+
 #include <BRep_Tool.hxx>
 #include <Geom_Curve.hxx>
 #include <TopExp_Explorer.hxx>
@@ -266,9 +268,11 @@ Standard_Boolean ViewProviderCurveNet::computeEdges(SoSeparator* root, const Top
         const TopoDS_Edge& aEdge = TopoDS::Edge(ex.Current());
 
         Standard_Real fBegin, fEnd;
-        SbVec3f* vertices = new SbVec3f[ulNbOfPoints];
-
         Handle(Geom_Curve) hCurve = BRep_Tool::Curve(aEdge, fBegin, fEnd);
+        if (hCurve.IsNull()) {
+            continue;
+        }
+        std::vector<SbVec3f> vertices(ulNbOfPoints);
         float fLen = float(fEnd - fBegin);
 
         for (unsigned long i = 0; i < ulNbOfPoints; i++) {
@@ -278,7 +282,7 @@ Standard_Boolean ViewProviderCurveNet::computeEdges(SoSeparator* root, const Top
 
         // define vertices
         SoCoordinate3* coords = new SoCoordinate3;
-        coords->point.setValues(0, ulNbOfPoints, vertices);
+        coords->point.setValues(0, ulNbOfPoints, vertices.data());
         EdgeRoot->addChild(coords);
 
         // define the indexed face set

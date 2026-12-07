@@ -48,7 +48,7 @@ namespace PartGui
 
 class PartGuiExport ViewProviderCurveNet: public ViewProviderPart
 {
-    PROPERTY_HEADER_WITH_OVERRIDE(PartGui::ViewProviderPart);
+    PROPERTY_HEADER_WITH_OVERRIDE(PartGui::ViewProviderCurveNet);
 
 public:
     /// constructor

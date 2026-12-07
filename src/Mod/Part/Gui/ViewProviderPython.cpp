@@ -36,7 +36,12 @@ PROPERTY_SOURCE(PartGui::ViewProviderCustom, PartGui::ViewProviderPart)
 
 ViewProviderCustom::ViewProviderCustom() = default;
 
-ViewProviderCustom::~ViewProviderCustom() = default;
+ViewProviderCustom::~ViewProviderCustom()
+{
+    for (auto& it : propView) {
+        delete it.second;
+    }
+}
 
 void ViewProviderCustom::onChanged(const App::Property* prop)
 {
@@ -56,6 +61,7 @@ void ViewProviderCustom::onChanged(const App::Property* prop)
 
 void ViewProviderCustom::updateData(const App::Property* prop)
 {
+    PartGui::ViewProviderPart::updateData(prop);
     if (prop->isDerivedFrom<App::PropertyComplexGeoData>()) {
         std::map<const App::Property*, Gui::ViewProvider*>::iterator it = propView.find(prop);
         if (it == propView.end()) {
