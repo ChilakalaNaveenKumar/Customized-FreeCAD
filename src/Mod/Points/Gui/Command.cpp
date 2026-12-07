@@ -465,8 +465,9 @@ void CmdPointsStructure::activated(int iMsg)
             long width_l = long(countX.size());
             long height_l = long(countY.size());
 
-            double dx = width / (width_l - 1);
-            double dy = height / (height_l - 1);
+            // a single distinct value has no spacing, every point then sits in column/row 0
+            double dx = width_l > 1 ? width / double(width_l - 1) : 1.0;
+            double dy = height_l > 1 ? height / double(height_l - 1) : 1.0;
 
             // Pre-fill the vector with <nan, nan, nan> points and afterwards replace them
             // with valid point coordinates
