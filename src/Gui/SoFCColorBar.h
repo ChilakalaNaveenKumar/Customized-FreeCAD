@@ -86,6 +86,7 @@ protected:
 
 private:
     friend class ColorScaleOptionsEvent;
+    friend struct SoFCColorBarTestAccess;
 
     void prepareViewport(const SbVec2s& size, bool force = false);
     void updatePresentation();
@@ -102,6 +103,7 @@ private:
     std::unique_ptr<ColorScaleCoinPresentation> presentation;
     SbVec2s windowSize;
     float boxWidth {-1.0F};
+    SbVec2s boxWidthSize {0, 0};  // viewport the cached boxWidth belongs to
 };
 
 }  // namespace Gui
