@@ -42,19 +42,32 @@ using namespace Part;
   \endcode
  */
 
+namespace
+{
+// Number of indicators created by this thread: OCCT also calls Show() from its worker threads
+thread_local int indicatorsOfThisThread = 0;
+}  // namespace
+
 ProgressIndicator::ProgressIndicator()
 {
+    ++indicatorsOfThisThread;
     progress = std::make_unique<Base::SequencerLauncher>("Processing...", 100);
 }
 
 ProgressIndicator::~ProgressIndicator()
 {
+    --indicatorsOfThisThread;
     progress->stop();
 }
 
 void ProgressIndicator::Show(const Message_ProgressScope& theScope, const Standard_Boolean isForce)
 {
     (void)isForce;
+    // The sequencer drives the GUI (and its event loop): only the thread that started the
+    // operation may update it, never a worker thread of a parallel OCCT algorithm.
+    if (indicatorsOfThisThread == 0) {
+        return;
+    }
     const char* name = theScope.Name();
     progress->setText(name ? name : "Processing...");
     std::size_t current = static_cast<std::size_t>(100. * theScope.Value() / theScope.MaxValue());
