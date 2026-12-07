@@ -65,13 +65,14 @@ unsigned int DrawParametricTemplate::getMemSize() const
     return 0;
 }
 
+// a parametric template has no stored size; 0 means "no size", like a missing template
 double DrawParametricTemplate::getWidth() const {
-    throw Base::NotImplementedError("Need to Implement");
+    return 0.0;
 }
 
 
 double DrawParametricTemplate::getHeight() const {
-    throw Base::NotImplementedError("Need to Implement");
+    return 0.0;
 }
 
 
@@ -103,7 +104,8 @@ App::DocumentObjectExecReturn *DrawParametricTemplate::execute()
         Base::Interpreter().runFile(temp.c_str(), true);
     }
     catch(const Base::Exception& e) {
-        PyErr_SetString(PyExc_ImportError, e.what());
+        // report the failure through the recompute instead of leaving a pending Python error
+        return new App::DocumentObjectExecReturn(e.what());
     }
     return App::DocumentObject::StdReturn;
 }

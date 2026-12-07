@@ -282,6 +282,14 @@ class TechDrawFixesTest(unittest.TestCase):
         touched = [o.Name for o in self.doc.Objects if "Touched" in o.State]
         self.assertEqual(touched, [])
 
+    def testParametricTemplatePageAcceptsViews(self):
+        """a page with a parametric template (no stored size) takes views without throwing"""
+        page = self.doc.addObject("TechDraw::DrawPage", "ParamPage")
+        page.Template = self.doc.addObject("TechDraw::DrawParametricTemplate", "ParamTemplate")
+        view = self.doc.addObject("TechDraw::DrawViewPart", "ParamView")
+        page.addView(view)
+        self.assertEqual(len(page.Views), 1)
+
     def testSpreadsheetViewEscapesText(self):
         """PIT-P0720: markup characters in the label and cells are escaped in the SVG"""
         sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")
