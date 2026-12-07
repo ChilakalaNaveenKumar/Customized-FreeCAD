@@ -989,3 +989,66 @@ class TestSketcherFixesGui(SketcherGuiTestCase):
         with tempfile.TemporaryDirectory() as folder:
             self.view.saveImage(os.path.join(folder, "view.png"), 200, 150)
         self.assertIsNotNone(FreeCADGui.ActiveDocument.getInEdit())
+
+    # GH-27123
+    def test_entering_edit_on_a_perspective_view_focuses_the_sketch_plane(self):
+        from pivy import coin
+
+        self.doc.recompute()
+        view = FreeCADGui.ActiveDocument.ActiveView
+        view.setCameraType("Perspective")
+        view.viewIsometric()
+        self.flush_gui(100)
+        camera = view.getCameraNode()
+        # a focal distance left over from earlier navigation
+        camera.focalDistance.setValue(5.0)
+        FreeCADGui.ActiveDocument.setEdit(self.sketch.Name)
+        self.flush_gui(200)
+        direction = camera.orientation.getValue().multVec(coin.SbVec3f(0, 0, -1))
+        offset = coin.SbVec3f(0, 0, 0) - camera.position.getValue()
+        self.assertAlmostEqual(camera.focalDistance.getValue(), direction.dot(offset), delta=1e-3)
+
+    # GH-29122
+    def test_second_button_press_cancels_a_started_box_selection(self):
+        V = FreeCAD.Vector
+        self.sketch.addGeometry(Part.LineSegment(V(-10, 3, 0), V(10, 3, 0)), False)
+        self.edit_in_top_view()
+        start = self.world_pos(V(-30, 25, 0))
+        end = self.world_pos(V(30, -25, 0))
+        buttons = QtCore.Qt.LeftButton | QtCore.Qt.RightButton
+        self.move(self.viewport, start)
+        self.send_mouse(
+            self.viewport,
+            QtCore.QEvent.MouseButtonPress,
+            start,
+            QtCore.Qt.LeftButton,
+            QtCore.Qt.LeftButton,
+        )
+        self.send_mouse(
+            self.viewport, QtCore.QEvent.MouseButtonPress, start, QtCore.Qt.RightButton, buttons
+        )
+        for i in range(1, 7):
+            pos = QtCore.QPoint(
+                start.x() + (end.x() - start.x()) * i // 6,
+                start.y() + (end.y() - start.y()) * i // 6,
+            )
+            self.send_mouse(
+                self.viewport, QtCore.QEvent.MouseMove, pos, QtCore.Qt.NoButton, buttons
+            )
+            self.pump(40)
+        self.send_mouse(
+            self.viewport,
+            QtCore.QEvent.MouseButtonRelease,
+            end,
+            QtCore.Qt.RightButton,
+            QtCore.Qt.LeftButton,
+        )
+        self.send_mouse(
+            self.viewport,
+            QtCore.QEvent.MouseButtonRelease,
+            end,
+            QtCore.Qt.LeftButton,
+            QtCore.Qt.NoButton,
+        )
+        self.flush_gui(100)
+        self.assertEqual(FreeCADGui.Selection.getSelectionEx(), [], "the drag selected the line")
