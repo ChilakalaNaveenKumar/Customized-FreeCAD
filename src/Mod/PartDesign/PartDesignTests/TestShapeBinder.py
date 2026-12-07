@@ -80,6 +80,37 @@ class TestSubShapeBinder(unittest.TestCase):
     def setUp(self):
         self.Doc = FreeCAD.newDocument("PartDesignTestSubShapeBinder")
 
+    def testBinderOfNestedWiresKeepsTheHole(self):
+        # GH-34522: the hole of a sketch used to be filled by a second face
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.AttachmentSupport = [(body.Origin.OriginFeatures[3], "")]
+        sketch.MapMode = "FlatFace"
+        for w in (20, 10):
+            p = [(-w, -w), (w, -w), (w, w), (-w, w)]
+            for i in range(4):
+                sketch.addGeometry(
+                    Part.LineSegment(FreeCAD.Vector(*p[i], 0), FreeCAD.Vector(*p[(i + 1) % 4], 0))
+                )
+        binder = self.Doc.addObject("PartDesign::SubShapeBinder", "Binder")
+        binder.Support = [(sketch, ("",))]
+        binder.MakeFace = True
+        self.Doc.recompute()
+        self.assertEqual([round(f.Area) for f in binder.Shape.Faces], [1200])
+
+    def testBinderOfOverlappingWiresKeepsAllRegions(self):
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.AttachmentSupport = [(body.Origin.OriginFeatures[3], "")]
+        sketch.MapMode = "FlatFace"
+        sketch.addGeometry(Part.Circle(FreeCAD.Vector(-5, 0, 0), FreeCAD.Vector(0, 0, 1), 8))
+        sketch.addGeometry(Part.Circle(FreeCAD.Vector(5, 0, 0), FreeCAD.Vector(0, 0, 1), 8))
+        binder = self.Doc.addObject("PartDesign::SubShapeBinder", "Binder")
+        binder.Support = [(sketch, ("",))]
+        binder.MakeFace = True
+        self.Doc.recompute()
+        self.assertEqual(len(binder.Shape.Faces), 3)
+
     def tearDown(self):
         FreeCAD.closeDocument("PartDesignTestSubShapeBinder")
 

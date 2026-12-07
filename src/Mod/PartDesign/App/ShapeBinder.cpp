@@ -30,6 +30,12 @@
 #include <BRepBuilderAPI_MakeEdge.hxx>
 #include <BRepBuilderAPI_MakeFace.hxx>
 #include <BRepBuilderAPI_MakeVertex.hxx>
+#include <BRepTools.hxx>
+#include <TopExp_Explorer.hxx>
+#include <TopTools_MapOfShape.hxx>
+#include <TopoDS.hxx>
+#include <TopoDS_Face.hxx>
+#include <TopoDS_Wire.hxx>
 
 
 #include <unordered_map>
@@ -57,6 +63,72 @@ namespace PartDesign
 {
 extern bool getPDRefineModelParameter();
 }
+
+namespace
+{
+bool sameEdges(const TopoDS_Shape& first, const TopoDS_Shape& second)
+{
+    TopTools_MapOfShape edges;
+    int count = 0;
+    for (TopExp_Explorer exp(first, TopAbs_EDGE); exp.More(); exp.Next()) {
+        edges.Add(exp.Current());
+    }
+    for (TopExp_Explorer exp(second, TopAbs_EDGE); exp.More(); exp.Next()) {
+        if (!edges.Contains(exp.Current())) {
+            return false;
+        }
+        ++count;
+    }
+    return count == edges.Extent();
+}
+
+// A face arrangement also returns the regions that fill the holes of other faces. Keep only the
+// faces of even nesting depth, as a Pad of the same wires would.
+Part::TopoShape removeFacesFillingHoles(const Part::TopoShape& shape)
+{
+    const auto faces = shape.getSubTopoShapes(TopAbs_FACE);
+    if (faces.size() < 2) {
+        return shape;
+    }
+
+    // parent[i] is the face whose hole is filled by face i
+    std::vector<int> parent(faces.size(), -1);
+    for (size_t i = 0; i < faces.size(); ++i) {
+        const TopoDS_Wire outer = BRepTools::OuterWire(TopoDS::Face(faces[i].getShape()));
+        for (size_t j = 0; j < faces.size() && parent[i] < 0; ++j) {
+            if (i == j) {
+                continue;
+            }
+            const TopoDS_Face other = TopoDS::Face(faces[j].getShape());
+            const TopoDS_Wire otherOuter = BRepTools::OuterWire(other);
+            for (TopExp_Explorer exp(other, TopAbs_WIRE); exp.More(); exp.Next()) {
+                if (!exp.Current().IsSame(otherOuter) && sameEdges(exp.Current(), outer)) {
+                    parent[i] = static_cast<int>(j);
+                    break;
+                }
+            }
+        }
+    }
+
+    std::vector<Part::TopoShape> kept;
+    for (size_t i = 0; i < faces.size(); ++i) {
+        int depth = 0;
+        for (int p = parent[i]; p >= 0 && depth <= static_cast<int>(faces.size()); p = parent[p]) {
+            ++depth;
+        }
+        if (depth % 2 == 0) {
+            kept.push_back(faces[i]);
+        }
+    }
+    if (kept.size() == faces.size() || kept.empty()) {
+        return shape;
+    }
+
+    Part::TopoShape result(shape.Tag, shape.Hasher);
+    result.makeElementCompound(kept);
+    return result;
+}
+}  // namespace
 
 // ============================================================================
 
@@ -935,6 +1007,9 @@ void SubShapeBinder::update(SubShapeBinder::UpdateOption options)
                     const char* faceMaker = _Version.getValue() >= 3 ? "Part::FaceMakerBuildFace"
                                                                      : nullptr;
                     result = result.makeElementFace(nullptr, faceMaker);
+                    if (faceMaker) {
+                        result = removeFacesFillingHoles(result);
+                    }
                 }
                 catch (...) {
                 }
