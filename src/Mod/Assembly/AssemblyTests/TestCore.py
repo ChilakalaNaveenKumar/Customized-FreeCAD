@@ -321,6 +321,33 @@ class TestCore(AssemblyTestBase):
         self.assertTrue(grounded.Placement.isSame(before, 1e-6))
         self.assertTrue(other.Placement.isSame(grounded.Placement, 1e-6))
 
+    def test_solve_far_from_the_origin_is_not_rejected(self):  # GH-29588 tolerance
+        """Parts 10 m and 1 km from the origin: a valid solve passes the grounded-part check"""
+        for far in (1.0e4, 1.0e6):
+            base = App.Vector(far, -far, far)
+            plate = self.assembly.newObject("Part::Box", "Plate")
+            plate.Length, plate.Width, plate.Height = 60, 40, 2
+            plate.Placement = App.Placement(base, App.Rotation(33, 21, 57))
+            servo = self.assembly.newObject("Part::Box", "Servo")
+            servo.Length, servo.Width, servo.Height = 32, 12, 3
+            servo.Placement = App.Placement(
+                base + App.Vector(300, 50, 30), App.Rotation(30, 40, 50)
+            )
+            self.doc.recompute()
+            ground = self.jointgroup.newObject("App::FeaturePython", "GroundedJoint")
+            JointObject.GroundedJoint(ground, plate)
+            before = App.Placement(plate.Placement)
+            joint = self.jointgroup.newObject("App::FeaturePython", "Fixed")
+            JointObject.Joint(joint, 0)
+            joint.Proxy.setJointConnectors(
+                joint, [[servo, ["Face6", "Vertex2"]], [plate, ["Face6", "Vertex2"]]]
+            )
+            self.assertEqual(self.assembly.solve(), 0, far)
+            self.assertTrue(plate.Placement.isSame(before, 1e-9), far)
+            want = plate.Shape.Vertex2.Point
+            got = servo.Shape.Vertex2.Point
+            self.assertLess(got.distanceToPoint(want), 1e-6 * far, far)
+
     def test_conflicting_fixed_joints_do_not_move_the_grounded_part(self):  # GH-29588
         plate = self.assembly.newObject("Part::Box", "Plate")
         plate.Length, plate.Width, plate.Height = 60, 40, 2
