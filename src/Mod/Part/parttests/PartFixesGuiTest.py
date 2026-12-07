@@ -115,7 +115,7 @@ class PartFixesGuiTest(unittest.TestCase):
         for sub in subs:
             FreeCADGui.Selection.addSelection(self.doc.Name, obj.Name, sub)
 
-    # PIT-P0534
+    # PIT-P0533
     def test_ruled_surface_refuses_faces(self):
         box = self.doc.addObject("Part::Box", "Box")
         self.doc.recompute()
@@ -124,7 +124,7 @@ class PartFixesGuiTest(unittest.TestCase):
         self.assertEqual(len(dialogs), 1, "Expected the wrong selection warning")
         self.assertFalse([o for o in self.doc.Objects if o.TypeId == "Part::RuledSurface"])
 
-    # PIT-P0533
+    # PIT-P0534
     def test_thickness_checks_every_selected_sub_element(self):
         box = self.doc.addObject("Part::Box", "Box")
         self.doc.recompute()
@@ -293,3 +293,127 @@ class PartFixesGuiTest(unittest.TestCase):
             if node.diffuseColor.getNum():
                 colours.append(tuple(round(v, 3) for v in node.diffuseColor[0].getValue()))
         return colours
+
+    # PIT-P0535
+    def test_fillet_dialog_keeps_radius_precision_and_opens_no_stray_transaction(self):
+        box = self.doc.addObject("Part::Box", "Box")
+        self.doc.recompute()
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(box)
+        FreeCADGui.runCommand("Part_Fillet")
+        self.flush(200)
+        mw = FreeCADGui.getMainWindow()
+        mw.findChild(QtGui.QPushButton, "selectNoneButton").click()
+        self.flush(50)
+        task = FreeCADGui.Control.activeTaskDialog()
+        self.assertIsNotNone(task)
+        dialogs = self.run_watching_modals(task.accept)
+        self.assertEqual(len(dialogs), 1, "Expected the no-edges message")
+        self.assertFalse(self.doc.HasPendingTransaction, "Refused fillet left a transaction open")
+        mw.findChild(QtGui.QPushButton, "selectAllButton").click()
+        mw.findChild(QtGui.QWidget, "filletStartRadius").setProperty("rawValue", 1.23456789)
+        self.flush(50)
+        FreeCADGui.Control.activeTaskDialog().accept()
+        self.flush(150)
+        fillets = [o for o in self.doc.Objects if o.TypeId == "Part::Fillet"]
+        self.assertEqual(len(fillets), 1)
+        self.assertAlmostEqual(fillets[0].Edges[0][1], 1.23456789, places=8)
+
+    # PIT-P0538, PIT-P0546
+    def test_box_selection_keeps_a_foreign_selection_gate(self):
+        box = self.doc.addObject("Part::Box", "Box")
+        self.doc.recompute()
+        view = FreeCADGui.ActiveDocument.ActiveView
+        view.viewTop()
+        view.fitAll()
+        self.flush(100)
+        FreeCADGui.Selection.addSelectionGate("SELECT Part::Feature SUBELEMENT Face")
+        self.addCleanup(FreeCADGui.Selection.removeSelectionGate)
+        FreeCADGui.runCommand("Part_BoxSelection")
+        self.flush(100)
+        viewport = view.graphicsView().viewport()
+
+        def send(kind, pos, button, buttons):
+            event = QtGui.QMouseEvent(
+                kind, pos, viewport.mapToGlobal(pos), button, buttons, QtCore.Qt.NoModifier
+            )
+            QtGui.QApplication.sendEvent(viewport, event)
+            self.flush(30)
+
+        left = QtCore.Qt.LeftButton
+        start, end = QtCore.QPoint(5, 5), QtCore.QPoint(viewport.width() - 5, viewport.height() - 5)
+        send(QtCore.QEvent.MouseButtonPress, start, left, left)
+        send(QtCore.QEvent.MouseMove, end, QtCore.Qt.NoButton, left)
+        send(QtCore.QEvent.MouseButtonRelease, end, left, QtCore.Qt.NoButton)
+        self.flush(100)
+        picked = FreeCADGui.Selection.getSelectionEx()
+        self.assertTrue(picked and picked[0].SubElementNames, "The box selection picked nothing")
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(self.doc.Name, box.Name, "Edge1")
+        self.assertEqual(FreeCADGui.Selection.getSelectionEx(), [], "The gate was removed")
+        FreeCADGui.Selection.addSelection(self.doc.Name, box.Name, "Face1")
+        self.assertEqual(len(FreeCADGui.Selection.getSelectionEx()), 1)
+
+    # PIT-P0539
+    def test_cross_section_keeps_full_precision(self):
+        box = self.doc.addObject("Part::Box", "Box")
+        self.doc.recompute()
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(box)
+        FreeCADGui.runCommand("Part_CrossSections")
+        self.flush(150)
+        mw = FreeCADGui.getMainWindow()
+        mw.findChild(QtGui.QRadioButton, "xyPlane").setChecked(True)
+        mw.findChild(QtGui.QWidget, "position").setProperty("rawValue", 1.23456789)
+        self.flush(50)
+        FreeCADGui.Control.activeTaskDialog().accept()
+        self.flush(150)
+        sections = [o for o in self.doc.Objects if o is not box and o.Shape.Edges]
+        self.assertTrue(sections, "No cross-section made")
+        self.assertAlmostEqual(sections[-1].Shape.BoundBox.ZMin, 1.23456789, places=8)
+
+    # PIT-P0536
+    def test_primitive_edit_keeps_full_precision_placement(self):
+        plane = self.doc.addObject("Part::Plane", "Plane")
+        plane.Placement = FreeCAD.Placement(
+            FreeCAD.Vector(1.23456789, 2.3456789, 3.456789),
+            FreeCAD.Rotation(FreeCAD.Vector(0, 0, 1), 12.3456789),
+        )
+        self.doc.recompute()
+        FreeCADGui.ActiveDocument.setEdit(plane.Name)
+        self.flush(200)
+        task = FreeCADGui.Control.activeTaskDialog()
+        self.assertIsNotNone(task, "Primitive edit panel did not open")
+        task.accept()
+        self.flush(150)
+        base = plane.Placement.Base
+        self.assertAlmostEqual(base.x, 1.23456789, places=8)
+        self.assertAlmostEqual(base.y, 2.3456789, places=8)
+        self.assertAlmostEqual(base.z, 3.456789, places=8)
+        self.assertAlmostEqual(
+            plane.Placement.Rotation.Angle * 180 / 3.141592653589793, 12.3456789, places=6
+        )
+
+    # PIT-P0551
+    def test_sweep_path_checks_every_sub_element(self):
+        circle = self.doc.addObject("Part::Circle", "Circle")
+        box = self.doc.addObject("Part::Box", "Box")
+        box.Placement.Base = FreeCAD.Vector(20, 0, 0)
+        self.doc.recompute()
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.runCommand("Part_Sweep")
+        self.flush(150)
+        mw = FreeCADGui.getMainWindow()
+        available = mw.findChild(QtGui.QTreeWidget, "availableTreeWidget")
+        selected = mw.findChild(QtGui.QTreeWidget, "selectedTreeWidget")
+        for i in range(available.topLevelItemCount()):
+            if available.topLevelItem(i).data(0, QtCore.Qt.UserRole) == circle.Name:
+                selected.addTopLevelItem(available.takeTopLevelItem(i))
+                break
+        self.assertEqual(selected.topLevelItemCount(), 1)
+        FreeCADGui.Selection.addSelection(self.doc.Name, box.Name, "Edge1")
+        FreeCADGui.Selection.addSelection(self.doc.Name, box.Name, "Face1")
+        task = FreeCADGui.Control.activeTaskDialog()
+        dialogs = self.run_watching_modals(task.accept)
+        self.assertEqual(len(dialogs), 1, "Expected the invalid selection message")
+        self.assertFalse([o for o in self.doc.Objects if o.TypeId == "Part::Sweep"])
