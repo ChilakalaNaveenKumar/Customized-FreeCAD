@@ -592,3 +592,25 @@ class TestFemGuiFixes(unittest.TestCase):
         self.doc.recompute()
         wait(200)
         self.assertTrue(disp.isValid() or "Invalid" not in disp.State)
+
+    def test_netgen_user_fields_follow_fineness(self):
+        """PIT-P1088: the Netgen panel enables growth rate and segment fields only for UserDefined"""
+        from PySide import QtWidgets
+
+        box = self.doc.addObject("Part::Box", "Box")
+        mesh = self.doc.addObject("Fem::FemMeshShapeNetgenObject", "NetgenMesh")
+        mesh.Shape = box
+        gui_doc = FreeCADGui.getDocument(self.doc)
+        mw = FreeCADGui.getMainWindow()
+        for fineness, enabled in (("Moderate", False), ("UserDefined", True)):
+            mesh.Fineness = fineness
+            gui_doc.setEdit(mesh.Name)
+            wait(300)
+            growth = mw.findChild(QtWidgets.QDoubleSpinBox, "doubleSpinBox_GrowthRate")
+            segs = mw.findChild(QtWidgets.QSpinBox, "spinBox_SegsPerEdge")
+            self.assertIsNotNone(growth)
+            self.assertEqual(growth.isEnabled(), enabled, fineness)
+            self.assertEqual(segs.isEnabled(), enabled, fineness)
+            FreeCADGui.Control.closeDialog()
+            gui_doc.resetEdit()
+            wait(200)
