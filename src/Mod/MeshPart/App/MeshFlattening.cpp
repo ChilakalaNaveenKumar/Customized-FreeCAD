@@ -224,7 +224,6 @@ ColMat<double, 3> FaceUnwrapper::interpolateFlatFace(const TopoDS_Face& face)
 
     Eigen::LeastSquaresConjugateGradient<spMat> solver;
     solver.compute(A);
-    ColMat<double, 2> ze_poles;
     ColMat<double, 3> flat_poles;
     ze_poles.resize(weights.rows(), 2);
     flat_poles.resize(weights.rows(), 3);
