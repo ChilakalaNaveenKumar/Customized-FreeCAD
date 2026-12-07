@@ -355,3 +355,62 @@ class TestFemGuiFixes(unittest.TestCase):
         spin.setValue(33.0)
         self.assertAlmostEqual(getattr(gear.ForceAngle, "Value", gear.ForceAngle), 33.0)
         FreeCADGui.getDocument(self.doc).resetEdit()
+
+    def test_flow_velocity_formula_toggle(self):
+        """PIT-P1175: the z formula toggle of the flow velocity panels uses the right widget"""
+        from femtaskpanels import task_constraint_flowvelocity, task_constraint_initialflowvelocity
+
+        for make, module in (
+            (ObjectsFem.makeConstraintFlowVelocity, task_constraint_flowvelocity),
+            (ObjectsFem.makeConstraintInitialFlowVelocity, task_constraint_initialflowvelocity),
+        ):
+            obj = make(self.doc)
+            self.doc.recompute()
+            panel = module._TaskPanel(obj)
+            w = panel._paramWidget
+            w.velocityZBox.setChecked(False)
+            panel._formulaZEnable(True)
+            self.assertTrue(w.formulaZ.isEnabled())
+            self.assertFalse(w.velocityZ.isEnabled())
+            w.velocityZBox.setChecked(True)
+            enabled = w.formulaZ.isEnabled()
+            panel._formulaZEnable(not enabled)
+            self.assertEqual(w.formulaZ.isEnabled(), enabled)
+            panel.reject()
+
+    def test_rotation1d_panel_saves_references(self):
+        """PIT-P1177: OK in the Rotation1D panel stores the selected references"""
+        from femtaskpanels.task_element_rotation1D import _TaskPanel
+
+        box = self.doc.addObject("Part::Box", "Box")
+        rot = ObjectsFem.makeElementRotation1D(self.doc)
+        self.doc.recompute()
+        panel = _TaskPanel(rot)
+        panel.selectionWidget.references = [(box, "Edge1")]
+        panel.accept()
+        self.assertEqual([(o.Name, tuple(s)) for o, s in rot.References], [("Box", ("Edge1",))])
+
+    def test_edit_mode_shows_hidden_meshes_again(self):
+        """PIT-P1211: meshes hidden while a FEM panel is open are visible again afterwards"""
+        import Fem
+
+        mesh_obj = self.doc.addObject("Fem::FemMeshObject", "Mesh")
+        mesh = Fem.FemMesh()
+        for i, p in enumerate([(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)], 1):
+            mesh.addNode(*p, i)
+        mesh.addVolume([1, 2, 3, 4], 1)
+        mesh_obj.FemMesh = mesh
+        hidden = self.doc.addObject("Fem::FemMeshObject", "HiddenMesh")
+        hidden.FemMesh = mesh
+        geo = ObjectsFem.makeElementGeometry1D(self.doc)
+        self.doc.recompute()
+        mesh_obj.ViewObject.show()
+        hidden.ViewObject.hide()
+        gui_doc = FreeCADGui.getDocument(self.doc)
+        gui_doc.setEdit(geo.Name)
+        wait(200)
+        self.assertFalse(mesh_obj.ViewObject.Visibility)
+        gui_doc.resetEdit()
+        wait(200)
+        self.assertTrue(mesh_obj.ViewObject.Visibility)
+        self.assertFalse(hidden.ViewObject.Visibility)
