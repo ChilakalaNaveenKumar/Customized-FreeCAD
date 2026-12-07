@@ -255,6 +255,12 @@ struct GeometryScreenPreselector
              ++layerIndex) {
             for (int subLayerIndex = 0; subLayerIndex < geometryLayerParameters.getSubLayerCount();
                  ++subLayerIndex) {
+                if (!isSwitchEnabled(
+                        editModeScenegraphNodes.CurvesGroup,
+                        layerIndex * geometryLayerParameters.getSubLayerCount() + subLayerIndex
+                    )) {
+                    continue;  // curves of hidden layers are not pickable
+                }
                 if (static_cast<int>(editModeScenegraphNodes.CurvesCoordinate.size()) <= layerIndex
                     || static_cast<int>(editModeScenegraphNodes.CurvesCoordinate[layerIndex].size())
                         <= subLayerIndex
@@ -349,6 +355,11 @@ struct GeometryScreenPreselector
     }
 
 private:
+    static bool isSwitchEnabled(const SmSwitchboard* group, int index)
+    {
+        return !group || index >= group->enable.getNum() || group->enable[index];
+    }
+
     bool detectPointDiskPreselection(
         int pointIndex,
         int layerIndex,
@@ -358,6 +369,10 @@ private:
         SketcherGui::EditModeCoinManager::PreselectionResult& result
     )
     {
+        if (!isSwitchEnabled(editModeScenegraphNodes.PointsGroup, layerIndex)) {
+            return false;  // points of hidden layers are not pickable
+        }
+
         if (!coinMapping.isValidPointId(pointIndex, layerIndex)
             || static_cast<int>(editModeScenegraphNodes.PointsCoordinate.size()) <= layerIndex) {
             return false;
