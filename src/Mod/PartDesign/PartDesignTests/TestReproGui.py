@@ -54,3 +54,48 @@ class TestPartDesignReproGui(unittest.TestCase):
         box.stepUp()
         self.flush(100)
         self.assertAlmostEqual(feature.Placement.Base.x, 1.0)
+
+    def count_textures(self, body):
+        from pivy import coin
+
+        search = coin.SoSearchAction()
+        search.setType(coin.SoTexture2.getClassTypeId())
+        search.setInterest(coin.SoSearchAction.ALL)
+        search.apply(body.ViewObject.RootNode)
+        return search.getPaths().getLength()
+
+    # GH-34858
+    def test_cosmetic_threads_shown_after_reopening(self):
+        import os
+        import tempfile
+
+        body = self.doc.addObject("PartDesign::Body", "Body")
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
+        box.Length, box.Width, box.Height = 60, 20, 20
+        self.doc.recompute()
+        for i, cut in enumerate(("None", "Counterbore", "Countersink")):
+            sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+            sketch.AttachmentSupport = [(box, "Face6")]
+            sketch.MapMode = "FlatFace"
+            sketch.addGeometry(
+                Part.Circle(FreeCAD.Vector(10 + 20 * i, 10, 0), FreeCAD.Vector(0, 0, 1), 4)
+            )
+            hole = body.newObject("PartDesign::Hole", "Hole")
+            hole.Profile = sketch
+            hole.Threaded = True
+            hole.ThreadType = "ISOMetricProfile"
+            hole.ThreadSize = "M10x1.5"
+            hole.ModelThread = False
+            hole.CosmeticThread = True
+            hole.HoleCutType = cut
+            hole.DepthType = "ThroughAll"
+            self.doc.recompute()
+        self.flush(100)
+        self.assertEqual(self.count_textures(body), 3)
+
+        path = os.path.join(tempfile.mkdtemp(), "cosmetic_holes.FCStd")
+        self.doc.saveAs(path)
+        FreeCAD.closeDocument(self.doc.Name)
+        self.doc = FreeCAD.openDocument(path)
+        self.flush(200)
+        self.assertEqual(self.count_textures(self.doc.getObject("Body")), 3)

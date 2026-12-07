@@ -143,6 +143,7 @@ public:
         const TopoDS_Shape& protohole
     ) const;
     std::vector<gp_Pnt> getHoleLocations() const;
+    std::vector<std::pair<TopoShape, gp_Pnt>> collectHoleLocations(const TopoShape& profileshape) const;
 
 protected:
     void onChanged(const App::Property* prop) override;

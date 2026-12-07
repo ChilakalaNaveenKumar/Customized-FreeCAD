@@ -2286,6 +2286,18 @@ TopoShape Hole::findHoles(
         holes.push_back(hole);
     };
 
+    for (const auto& [baseshape, loc] : collectHoleLocations(profileshape)) {
+        addHole(baseshape, loc);
+    }
+    return TopoShape().makeElementCompound(holes);
+}
+
+std::vector<std::pair<TopoShape, gp_Pnt>> Hole::collectHoleLocations(const TopoShape& profileshape) const
+{
+    std::vector<std::pair<TopoShape, gp_Pnt>> locations;
+    auto addHole = [&](const TopoShape& baseshape, gp_Pnt loc) {
+        locations.emplace_back(baseshape, loc);
+    };
     int baseProfileType = BaseProfileType.getValue();
 
     // Iterate over edges and filter out non-circle/non-arc types
@@ -2324,11 +2336,28 @@ TopoShape Hole::findHoles(
             addHole(profileVertex, BRep_Tool::Pnt(vertex));
         }
     }
-    return TopoShape().makeElementCompound(holes);
+    return locations;
 }
 
 std::vector<gp_Pnt> Hole::getHoleLocations() const
 {
+    if (_holeLocations.empty() && Profile.getValue()) {
+        // not executed since the file was opened: locate the holes from the profile
+        try {
+            TopoShape profileshape = getProfileShape(
+                Part::ShapeOption::NeedSubElement | Part::ShapeOption::ResolveLink
+                | Part::ShapeOption::Transform | Part::ShapeOption::DontSimplifyCompound
+            );
+            profileshape.move(getLocation().Inverted());
+            for (const auto& location : collectHoleLocations(profileshape)) {
+                _holeLocations.push_back(location.second);
+            }
+        }
+        catch (const Base::Exception&) {
+        }
+        catch (const Standard_Failure&) {
+        }
+    }
     return _holeLocations;
 }
 
