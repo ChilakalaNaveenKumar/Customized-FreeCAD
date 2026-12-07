@@ -3069,6 +3069,15 @@ def t_32660():
     log("GH-32660", res, "PASS" if ok else "FAIL")
 
 
+def t_20533():
+    # the link's own Selectable property has a doc string (GH-20533)
+    doc = App.newDocument("T20533")
+    link = doc.addObject("App::Link", "Link")
+    text = link.ViewObject.getDocumentationOfProperty("Selectable")
+    App.closeDocument(doc.Name)
+    log("GH-20533 Selectable doc:", repr(text[:60]), "PASS" if "linked object" in text else "FAIL")
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 

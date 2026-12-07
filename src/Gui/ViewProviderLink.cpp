@@ -1934,7 +1934,14 @@ ViewProviderLink::ViewProviderLink()
 {
     sPixmap = _LinkIcon;
 
-    ADD_PROPERTY_TYPE(Selectable, (true), " Link", App::Prop_None, 0);
+    ADD_PROPERTY_TYPE(
+        Selectable,
+        (true),
+        " Link",
+        App::Prop_None,
+        "Whether this link can be picked in the 3D view. Independent of the Selectable setting\n"
+        "of the linked object."
+    );
 
     ADD_PROPERTY_TYPE(
         OverrideMaterial,
