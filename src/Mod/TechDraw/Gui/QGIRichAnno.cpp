@@ -170,6 +170,10 @@ void QGIRichAnno::setTextItem()
 
     // convert the text size
     if (!m_isEditing) {
+        // text without its own font family is drawn in the label font (GH-28129)
+        QFont textFont = m_text->font();
+        textFont.setFamily(PreferencesGui::labelFontQFont().family());
+        m_text->setFont(textFont);
         m_text->setHtml(QString::fromUtf8(annoFeat->AnnoText.getValue()));
     }
 
@@ -566,6 +570,7 @@ void QGIRichAnno::setEditMode(bool enable)
             QFont font = PreferencesGui::labelFontQFont();
 
             QTextCharFormat defaultFormat;
+            defaultFormat.setFontFamilies({font.family()});
             defaultFormat.setFontPointSize(font.pointSizeF());
             cursor.setCharFormat(defaultFormat);
         }
