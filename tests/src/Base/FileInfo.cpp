@@ -73,6 +73,14 @@ TEST_F(FileInfoTest, TestDirectoryContent)
     EXPECT_TRUE(content[1].exists());
 }
 
+TEST_F(FileInfoTest, TestOverlongNameDoesNotThrow)
+{
+    // longer than PATH_MAX: the operating system refuses to look it up
+    Base::FileInfo file(std::string(5000, 'a'));
+    EXPECT_NO_THROW(EXPECT_FALSE(file.exists()));
+    EXPECT_NO_THROW(EXPECT_FALSE(file.isSymlink()));
+}
+
 TEST_F(FileInfoTest, TestCheckPermission)
 {
     EXPECT_TRUE(file.isReadable());

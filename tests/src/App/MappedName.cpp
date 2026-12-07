@@ -48,6 +48,19 @@ TEST(MappedName, namedConstructionWithMaxSize)
     EXPECT_EQ(mappedName.postfixBytes(), QByteArray());
 }
 
+TEST(MappedName, namedConstructionDiscardPrefixWithSize)
+{
+    // Arrange
+    std::string name = std::string(Data::ELEMENT_MAP_PREFIX) + "TEST";
+
+    // Act
+    Data::MappedName mappedName(name.c_str(), static_cast<int>(name.size()));
+
+    // Assert: the size counts the prefix, which is not part of the data
+    EXPECT_EQ(mappedName.size(), 4);
+    EXPECT_EQ(mappedName.dataBytes(), QByteArray("TEST"));
+}
+
 TEST(MappedName, namedConstructionDiscardPrefix)
 {
     // Arrange
