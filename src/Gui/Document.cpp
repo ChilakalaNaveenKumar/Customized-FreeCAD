@@ -62,6 +62,7 @@
 #include "MainWindow.h"
 #include "MDIView.h"
 #include "NotificationArea.h"
+#include "SaveConflict.h"
 #include "Selection.h"
 #include "Thumbnail.h"
 #include "Tree.h"
@@ -1538,6 +1539,58 @@ bool Document::askIfSavingFailed(const QString& error)
     return false;
 }
 
+// GH-8924: another program changed the file since it was opened or saved; ask whether to
+// overwrite it, save under another name or cancel. True if the document was saved
+static bool saveChangedOnDisk(Gui::Document* gdoc)
+{
+    App::Document* doc = gdoc->getDocument();
+    QString path = QString::fromUtf8(doc->FileName.getValue());
+    QMessageBox box(getMainWindow());
+    box.setIcon(QMessageBox::Warning);
+    box.setWindowTitle(QObject::tr("File changed on disk"));
+    box.setText(
+        QObject::tr(
+            "The file \"%1\" was changed by another program since it was opened or last saved.\n\n"
+            "Overwrite it with this document, save this document under another name, or cancel?"
+        )
+            .arg(path)
+    );
+    QPushButton* overwrite = box.addButton(QObject::tr("Overwrite"), QMessageBox::DestructiveRole);
+    QPushButton* saveAs = box.addButton(QObject::tr("Save As…"), QMessageBox::AcceptRole);
+    box.addButton(QMessageBox::Cancel);
+    box.setDefaultButton(QMessageBox::Cancel);
+    box.exec();
+
+    if (box.clickedButton() == saveAs) {
+        return gdoc->saveAs();
+    }
+    if (box.clickedButton() != overwrite) {
+        getMainWindow()->showMessage(QObject::tr("Saving aborted"), 2000);
+        return false;
+    }
+    try {
+        Gui::WaitCursor wc;
+        std::string escaped = Base::Tools::escapedUnicodeFromUtf8(path.toUtf8());
+        escaped = Base::Tools::escapeEncodeFilename(escaped);
+        Command::doCommand(
+            Command::Doc,
+            "App.getDocument(\"%s\").saveAs(u\"%s\")",
+            doc->getName(),
+            escaped.c_str()
+        );
+        gdoc->setModified(false);
+        return true;
+    }
+    catch (const Base::Exception& e) {
+        QMessageBox::critical(
+            getMainWindow(),
+            QObject::tr("Saving document failed"),
+            QString::fromUtf8(e.what())
+        );
+        return false;
+    }
+}
+
 static bool isOlderVersion(const App::Document* doc)
 {
     const char* docVersion = doc->getProgramVersion();
@@ -1726,8 +1779,18 @@ bool Document::save()
                     );
                 }
 
-                Command::doCommand(Command::Doc, "App.getDocument(\"%s\").save()", doc->getName());
                 auto gdoc = Application::Instance->getDocument(doc);
+                try {
+                    Command::doCommand(Command::Doc, "App.getDocument(\"%s\").save()", doc->getName());
+                }
+                catch (const Base::Exception& e) {
+                    if (!gdoc || !isChangedOnDiskError(e, doc->FileName.getValue())) {
+                        throw;
+                    }
+                    if (!saveChangedOnDisk(gdoc)) {
+                        return false;
+                    }
+                }
                 if (gdoc) {
                     gdoc->setModified(false);
                 }
@@ -1880,6 +1943,12 @@ void Document::saveAll()
             gdoc->setModified(false);
         }
         catch (const Base::Exception& e) {
+            if (isChangedOnDiskError(e, doc->FileName.getValue())) {
+                if (saveChangedOnDisk(gdoc)) {
+                    continue;
+                }
+                break;
+            }
             QMessageBox::critical(
                 getMainWindow(),
                 QObject::tr("Failed to save document")

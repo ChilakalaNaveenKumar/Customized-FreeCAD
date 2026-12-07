@@ -10,6 +10,7 @@ add_executable(Gui_tests_run
         Camera.cpp
         ColorScaleOverlayTest.cpp
         FileDialog.cpp
+        SaveConflictTest.cpp
         StyleParameters/DiagnosticsCapture.h
         StyleParameters/ValueMatchers.h
         StyleParameters/ValueMatchers.cpp
