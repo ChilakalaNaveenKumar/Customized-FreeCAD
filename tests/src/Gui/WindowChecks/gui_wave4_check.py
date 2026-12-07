@@ -1343,34 +1343,26 @@ def t_20865():
 
 
 def t_23666():
-    # Switching Dark -> Classic resets the property view colours set by the dark sheet (GH-23666)
-    res = {}
+    # Leaving a style sheet resets the property view colours it set (GH-23666)
+    grp = App.ParamGet("User parameter:BaseApp/Preferences/MainWindow")
+    old = grp.GetString("StyleSheet")
     editor = next(
         w
         for w in Gui.getMainWindow().findChildren(QtWidgets.QTreeView)
         if w.metaObject().className() == "Gui::PropertyEditor::PropertyEditor"
     )
-
-    def drive():
-        w = QtWidgets.QApplication.activeModalWidget()
-        if w is None:
-            QtCore.QTimer.singleShot(300, guarded(drive))
-            return
-        combo = w.findChild(QtWidgets.QComboBox, "themesCombobox")
-        apply = w.findChild(QtWidgets.QDialogButtonBox, "buttonBox").button(
-            QtWidgets.QDialogButtonBox.Apply
-        )
-        for theme in ("FreeCAD Dark", "FreeCAD Classic"):
-            combo.setCurrentIndex(combo.findText(theme))
-            apply.click()
-            pump(1000)
-            res[theme] = editor.property("groupBackground").color().name()
-        w.reject()
-
-    QtCore.QTimer.singleShot(800, guarded(drive))
-    Gui.showPreferences("General", 0)
-    ok = len(res) == 2 and res["FreeCAD Dark"] != res["FreeCAD Classic"]
-    log("GH-23666 group background after Dark / Classic:", res, "PASS" if ok else "FAIL")
+    res = {}
+    grp.SetString("StyleSheet", "FreeCAD.qss")
+    pump(1500)
+    res["with sheet"] = editor.property("groupBackground").color().name()
+    grp.SetString("StyleSheet", "")
+    pump(1500)
+    res["no sheet"] = editor.property("groupBackground").color().name()
+    res["palette dark"] = editor.palette().dark().color().name()
+    grp.SetString("StyleSheet", old)
+    pump(1500)
+    ok = res["no sheet"] == res["palette dark"] and res["no sheet"] != res["with sheet"]
+    log("GH-23666 group background:", res, "PASS" if ok else "FAIL")
 
 
 def t_30113():

@@ -102,6 +102,8 @@ public:
     void setGroupTextColor(const QColor& c);
     QBrush itemBackground() const;
     void setItemBackground(const QBrush& c);
+    /// Back to the colours used without a style sheet, before a new sheet is applied
+    void resetStyleColors();
 
     bool isBinding() const
     {

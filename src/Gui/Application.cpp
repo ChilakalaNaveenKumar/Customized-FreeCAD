@@ -80,6 +80,7 @@
 #include "PreferencePages/DlgSettingsCacheDirectory.h"
 #include "DockWindowManager.h"
 #include "DocumentPy.h"
+#include "propertyeditor/PropertyEditor.h"
 #include "DocumentRecovery.h"
 #include "EditableDatumLabelPy.h"
 #include "EditorView.h"
@@ -2824,6 +2825,10 @@ void Application::setStyleSheet(const QString& qssFile, bool tiledBackground)
         QPalette newPal(qApp->palette());
         newPal.setColor(QPalette::Link, mw->property("fc_originalLinkCoor").value<QColor>());
         qApp->setPalette(newPal);
+    }
+
+    for (auto* editor : mw->findChildren<PropertyEditor::PropertyEditor*>()) {
+        editor->resetStyleColors();
     }
 
     mw->setProperty("fc_currentStyleSheet", qssFile);

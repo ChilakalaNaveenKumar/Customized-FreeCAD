@@ -162,6 +162,16 @@ bool PropertyEditor::isAutomaticDocumentUpdate(bool) const
     return autoupdate;
 }
 
+void PropertyEditor::resetStyleColors()
+{
+    // qproperty values of the previous style sheet stay set otherwise (GH-23666)
+    QStyleOptionViewItem opt;
+    initViewItemOption(&opt);
+    this->background = opt.palette.dark();
+    this->groupColor = opt.palette.color(QPalette::BrightText);
+    this->_itemBackground = QBrush(QColor(0, 0, 0, 0));
+}
+
 QBrush PropertyEditor::groupBackground() const
 {
     return this->background;
