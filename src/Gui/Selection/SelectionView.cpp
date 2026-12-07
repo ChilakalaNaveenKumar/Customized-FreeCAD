@@ -322,6 +322,11 @@ void SelectionView::search(const QString& text)
             countLabel->setText(QString::number(selectionView->count()));
         }
     }
+    else {
+        // cleared search: show the current selection again
+        searchList.clear();
+        onSelectionChanged(SelectionChanges(SelectionChanges::SetSelection));
+    }
 }
 
 void SelectionView::validateSearch()
