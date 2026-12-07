@@ -66,7 +66,8 @@ class TestOnViewParameterGui(SketcherGuiTestCase):
         self.key_click(viewport, QtCore.Qt.Key_Escape)
 
     def active_spinbox(self):
-        widget = QtGui.QApplication.focusWidget()
+        # an inactive (e.g. minimised) main window still tracks its own focus widget
+        widget = QtGui.QApplication.focusWidget() or FreeCADGui.getMainWindow().focusWidget()
         if isinstance(widget, QtGui.QAbstractSpinBox):
             return widget
         if isinstance(widget, QtGui.QLineEdit):
@@ -638,7 +639,7 @@ class TestOnViewParameterGui(SketcherGuiTestCase):
 
         second_spinbox = self.ovp_spinboxes()[1]
         self.assertTrue(
-            self.wait_until(lambda: second_spinbox.hasFocus(), timeout_ms=1000),
+            self.wait_until(lambda: self.active_spinbox() is second_spinbox, timeout_ms=1000),
             "Expected Tab to move focus to the second rectangle OVP",
         )
         self.key_text(second_spinbox, "20")

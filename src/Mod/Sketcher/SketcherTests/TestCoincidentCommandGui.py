@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
 import math
+import sys
 
 import FreeCAD
 import Part
@@ -60,6 +61,13 @@ class TestCoincidentCommandGui(SketcherGuiTestCase):
 
         FreeCADGui.runCommand("Sketcher_ConstrainCoincidentUnified", 0)
         self.flush_gui()
+
+    def assert_warnings(self, warnings, expected):
+        # Qt on macOS drops QMessageBox window titles, so only the text can be compared there
+        if sys.platform == "darwin":
+            warnings = [("", text) for _, text in warnings]
+            expected = [("", text) for _, text in expected]
+        self.assertEqual(warnings, expected)
 
     def apply_coincident_command_capturing_warning(self, sketch, *sub_element_names):
         notification_preferences = FreeCAD.ParamGet(
@@ -137,7 +145,8 @@ class TestCoincidentCommandGui(SketcherGuiTestCase):
         )
 
         self.assertEqual(len(warnings), 1)
-        self.assertEqual(warnings[0][0], "Coincident constraint not added")
+        if sys.platform != "darwin":
+            self.assertEqual(warnings[0][0], "Coincident constraint not added")
         warning_text = warnings[0][1].lower()
         self.assertTrue(
             "conflict" in warning_text or "over-constrain" in warning_text,
@@ -157,7 +166,7 @@ class TestCoincidentCommandGui(SketcherGuiTestCase):
             self.sketch, "Vertex2", "Vertex3"
         )
 
-        self.assertEqual(
+        self.assert_warnings(
             warnings,
             [
                 (
@@ -210,7 +219,7 @@ class TestCoincidentCommandGui(SketcherGuiTestCase):
 
         warnings = self.apply_coincident_command_capturing_warning(sketch, "Vertex1", "Vertex2")
 
-        self.assertEqual(
+        self.assert_warnings(
             warnings,
             [
                 (
