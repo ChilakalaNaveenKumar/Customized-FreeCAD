@@ -1426,6 +1426,7 @@ void Feature::registerElementCache(const std::string& prefix, PropertyPartShape*
             _elementCachePrefixMap.erase(it);
             break;
         }
+        ++it;
     }
 }
 
@@ -1456,7 +1457,7 @@ void Feature::onBeforeChange(const App::Property* prop)
                 }
                 else {
                     remove = true;
-                    for (const auto& v : _elementCache) {
+                    for (const auto& v : _elementCachePrefixMap) {
                         if (boost::starts_with(it->first, v.first)) {
                             remove = false;
                             break;
