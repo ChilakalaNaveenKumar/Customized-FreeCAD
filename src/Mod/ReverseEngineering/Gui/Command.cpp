@@ -488,7 +488,8 @@ CmdSegmentationFromComponents::CmdSegmentationFromComponents()
 void CmdSegmentationFromComponents::activated(int)
 {
     std::vector<Mesh::Feature*> sel = getSelection().getObjectsOfType<Mesh::Feature>();
-    App::Document* doc = App::GetApplication().getActiveDocument();
+    App::Document* doc = sel.empty() ? App::GetApplication().getActiveDocument()
+                                     : sel.front()->getDocument();
     doc->openTransaction("Segmentation");
 
     for (auto it : sel) {
@@ -538,7 +539,8 @@ CmdMeshBoundary::CmdMeshBoundary()
 void CmdMeshBoundary::activated(int)
 {
     std::vector<Mesh::Feature*> objs = Gui::Selection().getObjectsOfType<Mesh::Feature>();
-    App::Document* document = App::GetApplication().getActiveDocument();
+    App::Document* document = objs.empty() ? App::GetApplication().getActiveDocument()
+                                           : objs.front()->getDocument();
     document->openTransaction("Wire from mesh");
     for (auto it : objs) {
         const Mesh::MeshObject& mesh = it->Mesh.getValue();

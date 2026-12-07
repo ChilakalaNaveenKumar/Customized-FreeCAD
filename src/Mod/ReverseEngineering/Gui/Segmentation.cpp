@@ -135,7 +135,8 @@ void Segmentation::accept()
     }
     finder.FindSegments(segmSurf);
 
-    App::Document* document = App::GetApplication().getActiveDocument();
+    // The segments go next to the mesh, which need not be in the active document
+    App::Document* document = myMesh->getDocument();
     document->openTransaction("Segmentation");
 
     std::string internalname = "Segments_";
