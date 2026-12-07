@@ -24,7 +24,11 @@
 
 
 #include <algorithm>
+#include <iomanip>
+#include <map>
 #include <random>
+#include <set>
+#include <sstream>
 
 // GCC reports boost::detail::write_graphviz_subgraph's edge iterators as
 // possibly uninitialized; they are assigned by tie(...) = edges(g).
@@ -145,9 +149,51 @@ static void exportSubGraph(DocumentObject* obj, std::ostream& out)
     const char* name = obj->getNameInDocument();
     out << "  subgraph cluster_" << name << " {\n";
     out << "    label = \"" << name << " (" << obj->Label.getValue() << ")\";\n";
-    out << "    style=dashed;\n\n";
+    out << "    style=\"rounded,filled\";\n";
+    out << "    bgcolor=\"#e0e0e0\";\n\n";
 
     exportSubGraphNodes(obj, out);
+    out << "  }\n\n";
+}
+
+// Coordinate system cluster with the objects it holds, coloured like the non fine-grained graph
+// (GH-31727)
+static void exportCSSubGraph(
+    DocumentObject* cs,
+    const std::map<DocumentObject*, std::vector<DocumentObject*>>& children,
+    const std::set<DocumentObject*>& depending,
+    std::mt19937& seed,
+    std::ostream& out
+)
+{
+    std::uniform_int_distribution<int> distribution(0, 255);
+    const char* name = cs->getNameInDocument();
+    out << "  subgraph cluster_cs_" << name << " {\n";
+    out << "    label = \"" << name << " (" << cs->Label.getValue() << ")\";\n";
+    out << "    style=\"rounded,filled\";\n";
+    if (cs->isDerivedFrom<Origin>()) {
+        out << "    bgcolor=\"none\";\n\n";
+    }
+    else {
+        std::stringstream color;
+        color << "#" << std::hex << std::setfill('0') << std::setw(2) << distribution(seed)
+              << std::setw(2) << distribution(seed) << std::setw(2) << distribution(seed) << "80";
+        out << "    bgcolor=\"" << color.str() << "\";\n\n";
+    }
+    if (depending.contains(cs)) {
+        exportSubGraph(cs, out);
+    }
+    auto it = children.find(cs);
+    if (it != children.end()) {
+        for (auto* child : it->second) {
+            if (children.contains(child)) {
+                exportCSSubGraph(child, children, depending, seed, out);
+            }
+            else {
+                exportSubGraph(child, out);
+            }
+        }
+    }
     out << "  }\n\n";
 }
 
@@ -190,11 +236,48 @@ void Document::exportGraphvizProp(std::ostream& out) const
     out << "  rankdir=TB;\n";
     out << "  node [shape=ellipse, color=black];\n\n";
 
-    for (auto* obj : getDependingObjects()) {
-        exportSubGraph(obj, out);
+    std::vector<DocumentObject*> objects = getDependingObjects();
+    ParameterGrp::handle depGrp = App::GetApplication().GetParameterGroupByPath(
+        "User parameter:BaseApp/Preferences/DependencyGraph"
+    );
+    if (!depGrp->GetBool("GeoFeatureSubgraphs", true)) {
+        for (auto* obj : objects) {
+            exportSubGraph(obj, out);
+        }
+    }
+    else {
+        // the coordinate systems holding each object, children in document order
+        std::set<DocumentObject*> depending(objects.begin(), objects.end());
+        std::map<DocumentObject*, std::vector<DocumentObject*>> children;
+        std::vector<DocumentObject*> roots;
+        std::set<DocumentObject*> seen;
+        std::vector<DocumentObject*> todo(objects.begin(), objects.end());
+        for (std::size_t i = 0; i < todo.size(); ++i) {
+            auto* obj = todo[i];
+            if (!seen.insert(obj).second) {
+                continue;
+            }
+            auto* group = GeoFeatureGroupExtension::getGroupOfObject(obj);
+            if (group && group->getDocument() == this) {
+                children[group].push_back(obj);
+                todo.push_back(group);
+            }
+            else {
+                roots.push_back(obj);
+            }
+        }
+        std::mt19937 seed;
+        for (auto* obj : roots) {
+            if (children.contains(obj)) {
+                exportCSSubGraph(obj, children, depending, seed, out);
+            }
+            else {
+                exportSubGraph(obj, out);
+            }
+        }
     }
 
-    for (auto* obj : getDependingObjects()) {
+    for (auto* obj : objects) {
         exportEdges(obj, out);
     }
 

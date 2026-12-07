@@ -15,6 +15,7 @@
 #include "App/Expression.h"
 #include "App/GroupExtension.h"
 #include "App/Link.h"
+#include "App/PropertyLinks.h"
 #include "App/ObjectIdentifier.h"
 #include "App/StringHasher.h"
 #include "Base/Exception.h"
@@ -479,4 +480,29 @@ TEST_F(DocumentTest, documentMapPropertiesAreHidden)
 {
     EXPECT_TRUE(doc()->getPropertyType(&doc()->Meta) & App::Prop_Hidden);
     EXPECT_TRUE(doc()->getPropertyType(&doc()->Material) & App::Prop_Hidden);
+}
+
+// GH-31727: the fine-grained dependency graph shows the coordinate systems as coloured clusters
+TEST_F(DocumentTest, fineGrainedGraphShowsCoordinateSystems)
+{
+    auto hGrp = App::GetApplication().GetParameterGroupByPath(
+        "User parameter:BaseApp/Preferences/General"
+    );
+    bool fineGrained = hGrp->GetBool("FineGrainedRecompute", true);
+    hGrp->SetBool("FineGrainedRecompute", true);
+    auto* part = doc()->addObject("App::Part", "Part");
+    auto* a = doc()->addObject("App::FeaturePython", "A");
+    auto* b = doc()->addObject("App::FeaturePython", "B");
+    part->getExtensionByType<App::GroupExtension>()->addObjects({a, b});
+    static_cast<App::PropertyLink*>(b->addDynamicProperty("App::PropertyLink", "L"))->setValue(a);
+
+    std::stringstream out;
+    doc()->exportGraphviz(out);
+    hGrp->SetBool("FineGrainedRecompute", fineGrained);
+    std::string dot = out.str();
+    auto csPos = dot.find("subgraph cluster_cs_Part {");
+    ASSERT_NE(csPos, std::string::npos) << dot;
+    EXPECT_NE(dot.find("bgcolor=", csPos), std::string::npos);
+    EXPECT_GT(dot.find("subgraph cluster_B {"), csPos);
+    EXPECT_GT(dot.find("subgraph cluster_A {"), csPos);
 }
