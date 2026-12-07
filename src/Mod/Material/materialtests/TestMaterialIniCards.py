@@ -93,3 +93,36 @@ class MaterialIniCardTestCases(unittest.TestCase):
         # recreate it so tearDown can clean up
         with open(os.path.join(self.dir, "Compact.FCMat"), "w") as f:
             f.write(_CARD)
+
+    def testOpeningACardExplainsTheEmptyDocument(self):
+        """PIT-P1278: File > Open/Import of a card says why the document stays empty"""
+        import importFCMat
+
+        path = os.path.join(self.dir, "Compact.FCMat")
+        messages = []
+        original = FreeCAD.Console.PrintWarning
+        FreeCAD.Console.PrintWarning = messages.append
+        try:
+            doc = importFCMat.open(path)
+            importFCMat.insert(path, doc.Name)
+        finally:
+            FreeCAD.Console.PrintWarning = original
+            FreeCAD.closeDocument(doc.Name)
+        hits = [m for m in messages if "Material editor" in m and path in m]
+        self.assertEqual(len(hits), 2)
+
+    def testCardOutsideEveryLibraryIsRead(self):
+        """An old-format card outside the libraries loads (it crashed on the missing library)"""
+        other = tempfile.mkdtemp()
+        path = os.path.join(other, "Loose.FCMat")
+        with open(path, "w") as f:
+            f.write(_CARD)
+        try:
+            first = self.MaterialManager.getMaterialByPath(path)
+            second = self.MaterialManager.getMaterialByPath(path)
+        finally:
+            os.remove(path)
+            os.rmdir(other)
+        self.assertEqual(first.Name, "Loose")
+        self.assertEqual(first.getPhysicalValue("Density").UserString, "1190 kg/m^3")
+        self.assertEqual(first.UUID, second.UUID)
