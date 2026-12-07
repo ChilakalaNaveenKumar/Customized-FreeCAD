@@ -1115,3 +1115,46 @@ class TestSketcherFixesGui(SketcherGuiTestCase):
         self.flush_gui(50)
         created = [o for o in self.doc.Objects if o.Name not in before]
         self.assertEqual(created[0].AttachmentSupport, [(box, ("Face6",))])
+
+    # GH-25608
+    def test_cancelling_the_datum_dialog_keeps_an_expression_cleared_in_the_formula_editor(self):
+        self.sketch.addGeometry(Part.Circle(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(0, 0, 1), 5))
+        radius = self.sketch.addConstraint(Sketcher.Constraint("Radius", 0, 5.0))
+        self.sketch.setExpression("Constraints[%d]" % radius, "2 mm + 3 mm")
+        self.doc.recompute()
+        self.assertEqual(len(self.sketch.ExpressionEngine), 1)
+        FreeCADGui.ActiveDocument.setEdit(self.sketch.Name)
+        self.flush_gui(150)
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(self.sketch, "Constraint%d" % (radius + 1))
+        seen = {}
+
+        def clear_then_cancel(dialog):
+            spin = dialog.findChild(QtGui.QAbstractSpinBox, "labelEdit")
+            icon = spin.findChild(QtGui.QLabel)
+            self.click(icon, QtCore.QPoint(2, 2))
+            self.flush_gui(100)
+            editors = [
+                w
+                for w in QtGui.QApplication.topLevelWidgets()
+                if w.isVisible() and w.metaObject().className() == "Gui::Dialog::DlgExpressionInput"
+            ]
+            seen["editor"] = len(editors)
+            box = editors[0].findChild(QtGui.QDialogButtonBox)
+            box.button(QtGui.QDialogButtonBox.Reset).click()
+            self.flush_gui(100)
+            seen["during"] = len(self.sketch.ExpressionEngine)
+            dialog.reject()
+
+        self.run_with_modal(
+            lambda: FreeCADGui.runCommand("Sketcher_ChangeDimensionConstraint"), clear_then_cancel
+        )
+        self.assertEqual(seen["editor"], 1, "the formula editor did not open")
+        self.assertEqual(seen["during"], 0, "Clear did not drop the expression")
+        self.assertEqual(
+            [e[1] for e in self.sketch.ExpressionEngine],
+            ["2 mm + 3 mm"],
+            "Cancel did not bring the expression back",
+        )
+        self.assertAlmostEqual(self.sketch.Constraints[radius].Value, 5.0)
+        FreeCADGui.ActiveDocument.resetEdit()
