@@ -469,9 +469,8 @@ PyObject* BuildPlateSurfacePy::curves2d(PyObject* args) const
             for (auto i = hCurves->Lower(); i <= hCurves->Upper(); ++i) {
                 Handle(Geom2d_Curve) hCurve = hCurves->Value(i);
                 std::unique_ptr<Geom2dCurve> ptr(makeFromCurve2d(hCurve));
-                if (ptr) {
-                    list.append(Py::asObject(ptr->getPyObject()));
-                }
+                // keep the position of curves that cannot be mapped so indices match constraints
+                list.append(ptr ? Py::asObject(ptr->getPyObject()) : Py::None());
             }
         }
         return Py::new_reference_to(list);
