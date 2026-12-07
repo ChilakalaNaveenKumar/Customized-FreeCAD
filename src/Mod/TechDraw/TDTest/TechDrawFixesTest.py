@@ -267,6 +267,21 @@ class TechDrawFixesTest(unittest.TestCase):
         self.assertIn("0.05", text)
         self.assertNotIn("50", text)
 
+    def testMoveViewRecomputesItsOwnDocument(self):
+        """moving a view to another page recomputes the view's document, not the active one"""
+        _loadTools()
+        movers = sys.modules["TechDrawTools.TDToolsMovers"]
+        page2 = self.doc.addObject("TechDraw::DrawPage", "Page2")
+        page2.Template = self.page.Template
+        self.doc.recompute()
+        FreeCAD.newDocument("TDOther")
+        FreeCAD.setActiveDocument("TDOther")
+        movers.moveView(self.view, self.page, page2)
+        self.assertIn(self.view, page2.Views)
+        self.assertNotIn(self.view, self.page.Views)
+        touched = [o.Name for o in self.doc.Objects if "Touched" in o.State]
+        self.assertEqual(touched, [])
+
     def testSpreadsheetViewEscapesText(self):
         """PIT-P0720: markup characters in the label and cells are escaped in the SVG"""
         sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")
@@ -294,6 +309,7 @@ def _loadTools():
     # the package re-exports classes under the module names, so go through sys.modules
     importlib.import_module("TechDrawTools.CommandAxoLengthDimension")
     importlib.import_module("TechDrawTools.TaskHoleShaftFit")
+    importlib.import_module("TechDrawTools.TDToolsMovers")
     return (
         sys.modules["TechDrawTools.CommandAxoLengthDimension"],
         sys.modules["TechDrawTools.TaskHoleShaftFit"],
