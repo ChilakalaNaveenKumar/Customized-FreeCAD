@@ -416,5 +416,27 @@ class DraftSvgRegressions(test_base.DraftTestCaseDoc):
         self.assertEqual(path(line1, line2).count("M "), 1)
         self.assertEqual(path(line1, line2), "")
 
+    def test_svg_without_units_uses_the_stored_dpi(self):
+        """An SVG without units takes its resolution from the svgDpi preference."""
+        import importSVG
+
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">'
+            '<path d="M 0 0 L 90 0"/></svg>'
+        )
+        params = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Draft")
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "units.svg")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(svg)
+            try:
+                params.SetFloat("svgDpi", 90.0)
+                importSVG.insert(path, self.doc.Name)
+            finally:
+                params.RemFloat("svgDpi")
+        edges = [o for o in self.doc.Objects if hasattr(o, "Shape") and not o.Shape.isNull()]
+        self.assertTrue(edges)
+        self.assertAlmostEqual(edges[0].Shape.BoundBox.XLength, 25.4, 3)
+
 
 ## @}

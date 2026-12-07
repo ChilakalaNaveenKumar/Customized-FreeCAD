@@ -34,6 +34,11 @@
 ## \addtogroup drafttests
 # @{
 
+import os
+import tempfile
+
+import FreeCAD as App
+import FreeCADGui as Gui
 from drafttests import auxiliary as aux
 from drafttests import test_base
 
@@ -64,6 +69,49 @@ class DraftGuiImport(test_base.DraftTestCaseNoDoc):
         module = "draftguitools.gui_trackers"
         imported = aux.import_test(module)
         self.assertTrue(imported, "Problem importing '{}'".format(module))
+
+
+class DraftGuiRegressions(test_base.DraftTestCaseNoDoc):
+    """GUI behaviour of the import and the Draft tray."""
+
+    def test_svg_text_is_shown_in_world_size(self):
+        """Imported SVG texts use the World display mode, their size is in document units."""
+        import importSVG
+
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm">'
+            '<text x="10" y="20" font-size="5">Hello</text></svg>'
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "text.svg")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(svg)
+            doc = importSVG.open(path)
+        try:
+            texts = [o for o in doc.Objects if o.TypeId == "App::Annotation"]
+            self.assertTrue(texts)
+            self.assertEqual(texts[0].ViewObject.DisplayMode, "World")
+        finally:
+            App.closeDocument(doc.Name)
+
+    def test_autogroup_follows_the_active_document(self):
+        """The tray shows the autogroup of the active document, not of the previous one."""
+        doc_a = App.newDocument("AutogroupA")
+        doc_b = App.newDocument("AutogroupB")
+        try:
+            layer = doc_a.addObject("App::DocumentObjectGroup", "Group")
+            App.setActiveDocument(doc_a.Name)
+            Gui.draftToolBar.setAutoGroup(layer.Name)
+            self.assertEqual(Gui.draftToolBar.autogroup, layer.Name)
+            App.setActiveDocument(doc_b.Name)
+            Gui.draftToolBar.slotActivateDocument(doc_b)
+            self.assertIsNone(Gui.draftToolBar.autogroup)
+            App.setActiveDocument(doc_a.Name)
+            Gui.draftToolBar.slotActivateDocument(doc_a)
+            self.assertEqual(Gui.draftToolBar.autogroup, layer.Name)
+        finally:
+            App.closeDocument(doc_a.Name)
+            App.closeDocument(doc_b.Name)
 
 
 ## @}

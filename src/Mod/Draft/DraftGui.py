@@ -243,6 +243,7 @@ class DraftToolBar:
         self.offset = 0
         self.uiloader = FreeCADGui.UiLoader()
         self.autogroup = None
+        self._autogroups = {}  # document name -> autogroup object name
         self.isCenterPlane = False
         self.input_fields = {
             "xValue": {"value": "x", "unit": "Length"},
@@ -273,15 +274,19 @@ class DraftToolBar:
 
     def slotDeletedDocument(self, doc):
         """Document observer callback."""
+        self._autogroups.pop(doc.Name, None)
         if self.tray is None or not self.tray.isEnabled() or FreeCAD.ActiveDocument is not None:
             return
         self.tray.setEnabled(False)
+        self.setAutoGroup(None)
 
     def slotActivateDocument(self, doc):
         """Document observer callback."""
-        if self.tray is None or self.tray.isEnabled():
+        if self.tray is None:
             return
-        self.tray.setEnabled(True)
+        if not self.tray.isEnabled():
+            self.tray.setEnabled(True)
+        self.setAutoGroup(self._autogroups.get(doc.Name))
 
     # ---------------------------------------------------------------------------
     # General UI setup
@@ -1911,6 +1916,14 @@ class DraftToolBar:
         FreeCADGui.runCommand("Draft_AutoGroup")
 
     def setAutoGroup(self, value=None):
+        self._setAutoGroup(value)
+        if FreeCAD.ActiveDocument is not None:
+            if self.autogroup is None:
+                self._autogroups.pop(FreeCAD.ActiveDocument.Name, None)
+            else:
+                self._autogroups[FreeCAD.ActiveDocument.Name] = self.autogroup
+
+    def _setAutoGroup(self, value):
         if value is None:
             self.autogroup = None
             self.autoGroupButton.setText(translate("draft", "None"))

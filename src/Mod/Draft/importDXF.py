@@ -2952,6 +2952,10 @@ def open(filename):
     It manages the import workflow, including pre-processing, calling the
     correct backend (legacy or modern C++), and post-processing.
 
+    A script running in a GUI session avoids the dialog by setting the
+    preference `Mod/Draft/dxfShowDialog` to False; `dxfAllowDownload`
+    (default False) controls the download of missing legacy importer files.
+
     Parameters
     ----------
     filename : str

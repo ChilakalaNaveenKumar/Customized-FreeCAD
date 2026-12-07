@@ -233,10 +233,10 @@ class ViewProviderLabel(ViewProviderDraftAnnotation):
                 elif obj.StraightDistance < 0.0 and vobj.TextAlignment != "Bottom":
                     vobj.TextAlignment = "Bottom"
             elif obj.StraightDistance > 0.0 and obj.StraightDirection == "Horizontal":
-                if vobj.Justification == "Left":
+                if getattr(vobj, "Justification", "") == "Left":
                     vobj.Justification = "Right"
             elif obj.StraightDistance < 0.0 and obj.StraightDirection == "Horizontal":
-                if vobj.Justification == "Right":
+                if getattr(vobj, "Justification", "") == "Right":
                     vobj.Justification = "Left"
 
             self.onChanged(vobj, "DisplayMode")  # trigger update_label and update_frame.

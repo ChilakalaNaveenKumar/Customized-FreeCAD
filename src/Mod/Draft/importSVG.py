@@ -644,7 +644,9 @@ class svgHandler(xml.sax.ContentHandler):
                         "Do you wish to use 96 dpi? Choosing 'No' "
                         "will use the older standard 90 dpi."
                     )
-                    if FreeCAD.GuiUp:
+                    # svgDpiAsk False stops the question, svgDpi (default 96) is used instead
+                    _pgrp = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Draft")
+                    if FreeCAD.GuiUp and _pgrp.GetBool("svgDpiAsk", True):
                         msgBox = QtWidgets.QMessageBox()
                         msgBox.setText(translate("ImportSVG", _inf))
                         msgBox.setInformativeText(translate("ImportSVG", _qst))
@@ -662,7 +664,7 @@ class svgHandler(xml.sax.ContentHandler):
                             _msg(translate("ImportSVG", _qst))
                             _msg("*** User specified {} " "dpi ***".format(self.svgdpi))
                     else:
-                        self.svgdpi = 96.0
+                        self.svgdpi = _pgrp.GetFloat("svgDpi", 96.0)
                         _msg(_inf)
                         _msg("*** Assuming {} dpi ***".format(self.svgdpi))
             if self.svgdpi == 1.0:
@@ -1047,6 +1049,7 @@ class svgHandler(xml.sax.ContentHandler):
             # print("applying vector: ", vec)
             obj.Position = vec
             if FreeCAD.GuiUp:
+                obj.ViewObject.DisplayMode = "World"  # the font size is in document units
                 obj.ViewObject.FontSize = int(self.text)
                 if self.fill:
                     obj.ViewObject.TextColor = self.fill
@@ -1244,6 +1247,10 @@ def getContents(filename, tag, stringmode=False):
 
 def open(filename):
     """Open filename and parse using the svgHandler().
+
+    A script running in a GUI session avoids the resolution question for files
+    without units by setting the preference `Mod/Draft/svgDpiAsk` to False; the
+    resolution is then taken from `Mod/Draft/svgDpi` (default 96).
 
     Parameters
     ----------
