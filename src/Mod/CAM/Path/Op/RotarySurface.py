@@ -430,9 +430,10 @@ class ObjectRotarySurface(PathOp.ObjectOp):
             raise ValueError(
                 "Rotary Surface requires a Cylinder stock (got {}).".format(stock_type)
             )
-        # Cylinder primitive built around +Z by default; rotated by Placement.
+        # The cylinder is built around its Axis property (Z by default), then placed.
+        local_axis = {"X": (1, 0, 0), "Y": (0, 1, 0)}.get(getattr(stock, "Axis", "Z"), (0, 0, 1))
         rot = stock.Placement.Rotation
-        cyl_axis = rot.multVec(FreeCAD.Vector(0, 0, 1))
+        cyl_axis = rot.multVec(FreeCAD.Vector(*local_axis))
         cyl_axis.normalize()
 
         target = FreeCAD.Vector(1, 0, 0) if axis_label == "X" else FreeCAD.Vector(0, 1, 0)

@@ -491,3 +491,39 @@ class TestPathRotarySurface(PathTestBase):
         # produce F values spanning at least a 1.2x ratio between
         # smallest-radius and largest-radius cuts.
         self.assertGreater(max(feeds) / max(min(feeds), 1e-6), 1.2)
+
+
+class TestRotarySurfaceStockValidation(PathTestBase):
+    """The stock check reads the cylinder's Axis property, which needs no OpenCamLib."""
+
+    def setUp(self):
+        self.doc = FreeCAD.newDocument("TestRotaryStock")
+        box = self.doc.addObject("Part::Box", "Box")
+        self.doc.recompute()
+        self.job = PathJob.Create("Job", [box], None)
+
+    def tearDown(self):
+        FreeCAD.closeDocument(self.doc.Name)
+
+    def _validate(self, axis_label):
+        from Path.Op.RotarySurface import ObjectRotarySurface
+
+        ObjectRotarySurface._validate_stock(None, self.job.Stock, axis_label)
+
+    def test_cylinder_built_along_x_passes_the_x_check(self):
+        self.job.Stock = PathStock.CreateCylinder(self.job, radius=10, height=40, axis="X")
+        self.doc.recompute()
+        self._validate("X")
+        with self.assertRaises(ValueError):
+            self._validate("Y")
+
+    def test_cylinder_built_along_y_passes_the_y_check(self):
+        self.job.Stock = PathStock.CreateCylinder(self.job, radius=10, height=40, axis="Y")
+        self.doc.recompute()
+        self._validate("Y")
+
+    def test_cylinder_along_z_is_rejected_for_x(self):
+        self.job.Stock = PathStock.CreateCylinder(self.job, radius=10, height=40, axis="Z")
+        self.doc.recompute()
+        with self.assertRaises(ValueError):
+            self._validate("X")
