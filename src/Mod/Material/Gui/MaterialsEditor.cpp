@@ -893,7 +893,7 @@ void MaterialsEditor::fillMaterialTree()
 
     auto libraries = getMaterialManager().getLibraries();
     for (const auto& library : *libraries) {
-        auto materialTree = getMaterialManager().getMaterialTree(*library);
+        auto materialTree = getMaterialManager().getMaterialTree(*library, _filter, _filterOptions);
 
         bool showLibraries = _filterOptions.includeEmptyLibraries();
         if (!_filterOptions.includeEmptyLibraries() && materialTree->size() > 0) {
