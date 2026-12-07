@@ -676,8 +676,11 @@ void DlgExpressionInput::acceptWithVarSet()
         Gui::cmdAppObjectArgs(obj, "%s = %s", prop->getName(), text);
     }
     else {
-        // the value is an expression: make an expression binding in the VarSet
+        // the value is an expression: make an expression binding in the VarSet, and
+        // give the property its value now, not only at the next recompute (GH-27997)
+        const auto value = expression->getValueAsAny();
         createBindingVarSet(prop, obj);
+        prop->setPathValue(ObjectIdentifier(*prop), value);
     }
 
     // Create a new expression that refers to the property in the VarSet
