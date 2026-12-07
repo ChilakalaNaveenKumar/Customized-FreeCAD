@@ -82,6 +82,23 @@ namespace Gui
 {
 
 // Pimpl class
+namespace
+{
+// a change of the document that the undo stack does not record (GH-6220)
+bool isUntrackedChange(const App::Document* doc, const App::Property* prop)
+{
+    if (!doc || doc->isPerformingTransaction() || doc->testStatus(App::Document::Recomputing)
+        || doc->testStatus(App::Document::Restoring)) {
+        return false;
+    }
+    if (prop
+        && (prop->testStatus(App::Property::Output) || prop->testStatus(App::Property::Transient))) {
+        return false;
+    }
+    return !doc->hasPendingTransaction();
+}
+}  // namespace
+
 struct DocumentP
 {
     Thumbnail thumb;
@@ -89,6 +106,10 @@ struct DocumentP
     int _iDocId;
     bool _isClosing;
     bool _isModified;
+    // save point for undo/redo back to the saved state (GH-6220): top undo transaction at the
+    // last save, and whether a change since then left no undo entry
+    int _savePointTransaction {0};
+    bool _untrackedSinceSave {false};
     bool _isTransacting;
     bool _isActive;
     bool _restoredGuiDocument;
@@ -128,6 +149,7 @@ struct DocumentP
     Connection connectRenObject;
     AdvancedConnection connectActObject;
     Connection connectSaveDocument;
+    Connection connectFinishSave;
     Connection connectRestDocument;
     Connection connectStartLoadDocument;
     Connection connectFinishLoadDocument;
@@ -501,6 +523,13 @@ Document::Document(App::Document* pcDocument, Application* app)
     d->connectSaveDocument = pcDocument->signalSaveDocument.connect(
         std::bind(&Gui::Document::Save, this, sp::_1)
     );
+    // a real save (not a recovery snapshot) is the new undo/redo save point (GH-6220)
+    d->connectFinishSave = pcDocument->signalFinishSave.connect(
+        [this](const App::Document&, const std::string&) {
+            d->_savePointTransaction = d->_pcDocument->getTransactionID(true);
+            d->_untrackedSinceSave = false;
+        }
+    );
     d->connectRestDocument = pcDocument->signalRestoreDocument.connect(
         std::bind(&Gui::Document::Restore, this, sp::_1)
     );
@@ -584,6 +613,7 @@ Document::~Document()
     d->connectRenObject.disconnect();
     d->connectActObject.disconnect();
     d->connectSaveDocument.disconnect();
+    d->connectFinishSave.disconnect();
     d->connectRestDocument.disconnect();
     d->connectStartLoadDocument.disconnect();
     d->connectFinishLoadDocument.disconnect();
@@ -1028,6 +1058,9 @@ void Document::slotNewObject(const App::DocumentObject& Obj)
             }
         }
 
+        if (isUntrackedChange(d->_pcDocument, nullptr)) {
+            d->_untrackedSinceSave = true;
+        }
         setModified(true);
         d->_ViewProviderMap[&Obj] = pcProvider;
         d->_CoinMap[pcProvider->getRoot()] = pcProvider;
@@ -1084,6 +1117,9 @@ void Document::slotNewObject(const App::DocumentObject& Obj)
 
 void Document::slotDeletedObject(const App::DocumentObject& Obj)
 {
+    if (isUntrackedChange(d->_pcDocument, nullptr)) {
+        d->_untrackedSinceSave = true;
+    }
     setModified(true);
 
     // cycling to all views of the document
@@ -1175,6 +1211,9 @@ void Document::slotChangedObject(const App::DocumentObject& Obj, const App::Prop
     }
 
     // a property of an object has changed
+    if (!Prop.testStatus(App::Property::NoModify) && isUntrackedChange(d->_pcDocument, &Prop)) {
+        d->_untrackedSinceSave = true;
+    }
     if (!Prop.testStatus(App::Property::NoModify) && !isModified()) {
         FC_LOG(Prop.getFullName() << " modified");
         setModified(true);
@@ -1237,6 +1276,11 @@ void Document::slotUndoDocument(const App::Document& doc)
         return;
     }
 
+    // back at the save point with every change since then on the undo stack (GH-6220)
+    if (isModified() && !d->_untrackedSinceSave
+        && d->_pcDocument->getTransactionID(true) == d->_savePointTransaction) {
+        setModified(false);
+    }
     signalUndoDocument(*this);
     getMainWindow()->updateActions();
 }
@@ -1247,6 +1291,11 @@ void Document::slotRedoDocument(const App::Document& doc)
         return;
     }
 
+    // back at the save point with every change since then on the undo stack (GH-6220)
+    if (isModified() && !d->_untrackedSinceSave
+        && d->_pcDocument->getTransactionID(true) == d->_savePointTransaction) {
+        setModified(false);
+    }
     signalRedoDocument(*this);
     getMainWindow()->updateActions();
 }
@@ -1327,6 +1376,10 @@ void Document::addViewProvider(Gui::ViewProviderDocumentObject* vp)
 
 void Document::setModified(bool b)
 {
+    if (!b) {
+        d->_savePointTransaction = d->_pcDocument ? d->_pcDocument->getTransactionID(true) : 0;
+        d->_untrackedSinceSave = false;
+    }
     if (d->_isModified == b) {
         return;
     }
