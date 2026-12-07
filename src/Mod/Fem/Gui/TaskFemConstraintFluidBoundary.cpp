@@ -382,6 +382,7 @@ TaskFemConstraintFluidBoundary::TaskFemConstraintFluidBoundary(
     }
     ui->lineDirection->setText(dir.isEmpty() ? tr("") : dir);
     ui->checkReverse->setVisible(true);  // it is still useful to swap direction of an edge
+    ui->checkReverse->setChecked(pcConstraint->Reversed.getValue());
 
     ui->listReferences->blockSignals(false);
     ui->spinBoundaryValue->blockSignals(false);

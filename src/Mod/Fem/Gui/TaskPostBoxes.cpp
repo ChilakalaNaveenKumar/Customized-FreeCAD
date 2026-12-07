@@ -1974,12 +1974,13 @@ TaskPostScalarClip::TaskPostScalarClip(ViewProviderFemPostScalarClip* view, QWid
     // sync the slider
     // slider min = 0%, slider max = 100%
     //
-    //                 scalar_factor
-    // slider_value = --------------- x 100
-    //                      max
+    //                 scalar_factor - min
+    // slider_value = --------------------- x 100
+    //                      max - min
     //
+    double min = scalar_prop.getConstraints()->LowerBound;
     double max = scalar_prop.getConstraints()->UpperBound;
-    int slider_value = (scalar_factor / max) * 100.;
+    int slider_value = max > min ? (scalar_factor - min) / (max - min) * 100. : 0;
     ui->Slider->blockSignals(true);
     ui->Slider->setValue(slider_value);
     ui->Slider->blockSignals(false);
@@ -2020,8 +2021,8 @@ void TaskPostScalarClip::onScalarCurrentIndexChanged(int idx)
     double min = scalar_prop.getConstraints()->LowerBound;
     double max = scalar_prop.getConstraints()->UpperBound;
 
-    ui->Maximum->setText(QString::number(min));
-    ui->Minimum->setText(QString::number(max));
+    ui->Minimum->setText(QString::number(min));
+    ui->Maximum->setText(QString::number(max));
 
     // set scalar_factor, don't forget to sync the slider
     ui->Value->blockSignals(true);
@@ -2030,7 +2031,7 @@ void TaskPostScalarClip::onScalarCurrentIndexChanged(int idx)
 
     // sync the slider
     ui->Slider->blockSignals(true);
-    int slider_value = (scalar_factor / max) * 100.;
+    int slider_value = max > min ? (scalar_factor - min) / (max - min) * 100. : 0;
     ui->Slider->setValue(slider_value);
     ui->Slider->blockSignals(false);
 }
