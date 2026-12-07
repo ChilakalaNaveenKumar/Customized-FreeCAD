@@ -8,6 +8,7 @@ import importlib
 import math
 import os
 import tempfile
+from unittest import mock
 import Part
 import Path
 from Path.Tool.toolbit import ToolBitEndmill
@@ -176,7 +177,8 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
                 for name in ("rml_legacy_post", "nccad_legacy_post"):
                     with self.subTest(post=name):
                         module = importlib.import_module(f"Path.Post.scripts.{name}")
-                        result = module.export([obj], "-", "")
+                        with mock.patch.object(FreeCAD, "GuiUp", False):  # no editor dialog
+                            result = module.export([obj], "-", "")
                         self.assertIsInstance(result, str)
                         self.assertIn("1", result)
                         self.assertNotEqual(result, "-")

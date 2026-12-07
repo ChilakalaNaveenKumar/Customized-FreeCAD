@@ -351,6 +351,9 @@ void ViewProviderAssembly::unsetEdit(int mode)
 
         unsetDragger();
         detachSelection();
+        // the selection observer is gone: restore what isolation and explosion changed
+        clearIsolate();
+        clearTemporaryExplosion();
         connectSolverUpdate.disconnect();
         connectActivatedVP.disconnect();
         QObject::disconnect(workbenchConnection);

@@ -519,6 +519,25 @@ def test_solver_messages_only_for_the_active_assembly():  # GH-34492
     App.closeDocument(doc.Name)
 
 
+def test_leaving_edit_restores_what_isolation_changed():  # GH-33478
+    doc = App.newDocument("AIsolateLeave")
+    asm = doc.addObject("Assembly::AssemblyObject", "Assembly")
+    b1 = asm.newObject("Part::Box", "Box1")
+    b2 = asm.newObject("Part::Box", "Box2")
+    doc.recompute()
+    App.setActiveDocument(doc.Name)
+    Gui.ActiveDocument = Gui.getDocument(doc.Name)
+    settle(300)
+    Gui.ActiveDocument.setEdit(asm)
+    pump()
+    asm.ViewObject.isolateComponents([b1], 0)
+    check(not b2.ViewObject.Selectable, "isolating Box1 makes Box2 unselectable")
+    Gui.ActiveDocument.resetEdit()
+    pump()
+    check(b2.ViewObject.Selectable, "Box2 is selectable again after the assembly left edit mode")
+    App.closeDocument(doc.Name)
+
+
 _modal_timer.start(200)
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
