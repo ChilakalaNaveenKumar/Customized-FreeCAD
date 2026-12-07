@@ -123,7 +123,7 @@ private:
             // original span(s) that was/were merged, updating newSpan to be the new merged
             // span.
             if (above != spans.end() && below != spans.end()
-                && above->first - below->first + 1 == below->second) {
+                && above->first - below->first - 1 == below->second) {
                 // below and above have a gap of exactly one between them, and this must be value
                 // so we coalesce the two spans (and the gap) into one.
                 newSpan = SpanType(below->first, below->second + above->second + 1);
