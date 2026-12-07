@@ -129,6 +129,41 @@ class TestChamfer(unittest.TestCase):
         self.assertEqual(len(dress.Shape.Solids), 2)
         self.assertLess(dress.Shape.Volume, 2000.0)
 
+    def _roundedBlock(self):
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
+        box.Length = box.Width = 40
+        box.Height = 12
+        self.Doc.recompute()
+        vertical = [
+            "Edge%d" % i
+            for i, e in enumerate(box.Shape.Edges, 1)
+            if abs(e.Vertexes[0].Z - e.Vertexes[1].Z) > 1e-6
+        ]
+        fillet = body.newObject("PartDesign::Fillet", "Fillet")
+        fillet.Base = (box, vertical)
+        fillet.Radius = 5
+        self.Doc.recompute()
+        top = [
+            "Edge%d" % i
+            for i, e in enumerate(fillet.Shape.Edges, 1)
+            if abs(e.Vertexes[0].Z - 12) < 1e-6 and abs(e.Vertexes[-1].Z - 12) < 1e-6
+        ]
+        return body, fillet, top
+
+    def testChamferLargerThanTheCornerFilletIsAnError(self):
+        """A chamfer that turns the valid rounded block invalid fails (GH-30230)."""
+        body, fillet, top = self._roundedBlock()
+        chamfer = body.newObject("PartDesign::Chamfer", "Chamfer")
+        chamfer.Base = (fillet, top)
+        chamfer.Size = 4
+        self.Doc.recompute()
+        self.assertTrue(chamfer.Shape.isValid())
+        chamfer.Size = 6
+        self.Doc.recompute()
+        self.assertIn("Invalid", chamfer.State)
+        self.assertIn("invalid shape", chamfer.getStatusString())
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestChamfer")

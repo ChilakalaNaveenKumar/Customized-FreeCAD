@@ -206,6 +206,14 @@ App::DocumentObjectExecReturn* Chamfer::execute()
         // store shape before refinement
         this->rawShape = shape;
         shape = refineShapeIfActive(shape);
+        // a valid solid must not become an invalid one (e.g. size above a neighbouring blend)
+        if (TopShape.isValid() && !shape.isValid()) {
+            return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP(
+                "Exception",
+                "Chamfer produced an invalid shape, the size is probably too large for the "
+                "neighbouring faces"
+            ));
+        }
         if (!isSingleSolidRuleSatisfied(shape.getShape())) {
             return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP(
                 "Exception",
