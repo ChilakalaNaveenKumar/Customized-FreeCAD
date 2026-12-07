@@ -287,3 +287,45 @@ class PartShellAddTests(unittest.TestCase):
         shell.add(Part.makePlane(1, 1, Base.Vector(1, 0, 0)))
         self.assertTrue(shell.isValid())
         self.assertEqual(len(shell.Edges), 7)
+
+
+class PartFilletAPITests(unittest.TestCase):
+    def test_fillet_api(self):
+        v = Base.Vector
+        edge1 = Part.makeLine(v(0, 0, 0), v(0, 10, 0))
+        edge2 = Part.makeLine(v(0, 10, 0), v(10, 10, 0))
+        wire = Part.Wire([edge1, edge2])
+        pln = Part.Plane()
+
+        with self.assertRaises(TypeError):
+            Part.ChFi2d.FilletAPI(pln)
+
+        api = Part.ChFi2d.FilletAPI(edge1, edge2, pln)
+        self.assertTrue(api.perform(1.0))
+        result = api.result(v(0, 10, 0))
+        curve = result[0].Curve
+        self.assertEqual(type(curve), Part.Circle)
+        self.assertEqual(curve.Radius, 1.0)
+
+        api = Part.ChFi2d.FilletAPI(wire, pln)
+        self.assertTrue(api.perform(1.0))
+
+
+class PartRefineFeatureTests(unittest.TestCase):
+    def test_refine_feature_keeps_element_names(self):
+        doc = FreeCAD.newDocument("PartRefineFeature")
+        try:
+            box1 = doc.addObject("Part::Box", "Box1")
+            box2 = doc.addObject("Part::Box", "Box2")
+            box2.Placement.Base = Base.Vector(10, 0, 0)
+            fuse = doc.addObject("Part::Fuse", "Fuse")
+            fuse.Base = box1
+            fuse.Tool = box2
+            fuse.Refine = False
+            refine = doc.addObject("Part::Refine", "Refine")
+            refine.Source = fuse
+            doc.recompute()
+            self.assertEqual(len(refine.Shape.Faces), 6)
+            self.assertGreater(refine.Shape.ElementMapSize, 0)
+        finally:
+            FreeCAD.closeDocument(doc.Name)

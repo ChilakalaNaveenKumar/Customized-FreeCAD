@@ -467,8 +467,9 @@ App::DocumentObjectExecReturn* Refine::execute()
     }
 
     try {
-        TopoShape myShape = source->Shape.getShape();
-        this->Shape.setValue(myShape.removeSplitter());
+        TopoShape res(0);
+        res.makeElementRefine(source->Shape.getShape());
+        this->Shape.setValue(res);
         return App::DocumentObject::StdReturn;
     }
     catch (Standard_Failure& e) {
