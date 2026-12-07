@@ -2862,7 +2862,15 @@ TopoShape& TopoShape::makeElementOffset2D(
                     haveWires = true;
                     break;
                 case TopAbs_FACE: {
-                    std::ranges::copy(s.getSubTopoShapes(TopAbs_WIRE), std::back_inserter(sourceWires));
+                    // the offset needs the outer wire first
+                    auto faceWires = s.getSubTopoShapes(TopAbs_WIRE);
+                    const TopoDS_Wire outer = BRepTools::OuterWire(TopoDS::Face(sh));
+                    std::stable_partition(
+                        faceWires.begin(),
+                        faceWires.end(),
+                        [&outer](const TopoShape& w) { return w.getShape().IsSame(outer); }
+                    );
+                    std::ranges::copy(faceWires, std::back_inserter(sourceWires));
 
                     haveFaces = true;
                 } break;

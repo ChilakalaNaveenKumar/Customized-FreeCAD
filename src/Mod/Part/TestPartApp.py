@@ -50,6 +50,7 @@ from parttests.BindingFixTests import (
     PartEmptyShapeRestoreTests,
     PartMeasureSplineCircleTests,
     PartSurfaceToAnalyticTests,
+    PartOffset2DOuterWireTests,
     PartAttachAcrossContainersTests,
 )
 from parttests.AttachFrameTests import PartAttachContainerFrameTests, PartAttachWarningNameTests

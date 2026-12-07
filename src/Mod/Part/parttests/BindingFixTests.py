@@ -477,3 +477,30 @@ class PartSurfaceToAnalyticTests(unittest.TestCase):
         spline = Part.BSplineSurface()
         spline.buildFromPolesMultsKnots(poles, [4, 4], [4, 4], [0, 1], [0, 1], False, False, 3, 3)
         self.assertIsNone(spline.toAnalytic(1e-6))
+
+
+class PartOffset2DOuterWireTests(unittest.TestCase):
+    # GH-27113
+    def test_offset_of_a_face_whose_explorer_gives_the_inner_wire_first(self):
+        doc = FreeCAD.newDocument("Offset2DOuterWire")
+        self.addCleanup(FreeCAD.closeDocument, doc.Name)
+        box = doc.addObject("Part::Box", "Box")
+        box.Length = box.Width = 30
+        box.Height = 20
+        thickness = doc.addObject("Part::Thickness", "Thickness")
+        thickness.Faces = (box, ["Face6"])
+        thickness.Value = 1.5
+        thickness.Join = 2
+        doc.recompute()
+        top = [f for f in thickness.Shape.Faces if abs(f.CenterOfMass.z - 20) < 1e-6][0]
+        self.assertLess(Part.Face(top.Wires[0]).Area, Part.Face(top.Wires[1]).Area)
+        feature = doc.addObject("Part::Feature", "Top")
+        feature.Shape = top
+        offset = doc.addObject("Part::Offset2D", "Offset")
+        offset.Source = feature
+        offset.Value = 0.5
+        offset.Join = 2
+        offset.Fill = False
+        doc.recompute()
+        self.assertNotIn("Invalid", offset.State)
+        self.assertAlmostEqual(offset.Shape.Area, 34 * 34 - 29 * 29, places=3)
