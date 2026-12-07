@@ -99,12 +99,20 @@ def Startup():
                 ["camotics", "--version"],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
+                timeout=10,
             ).stderr.strip()
 
             v = parse(r.decode("utf-8"))
             if v >= Version("1.2.2"):
                 from Path.Main.Gui import Camotics
-        except (FileNotFoundError, ModuleNotFoundError, InvalidVersion):
+        except (
+            FileNotFoundError,
+            ModuleNotFoundError,
+            InvalidVersion,
+            subprocess.SubprocessError,
+            OSError,
+            UnicodeDecodeError,
+        ):
             pass
 
         Processed = True

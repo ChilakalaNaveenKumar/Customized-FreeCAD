@@ -28,7 +28,7 @@
 using namespace Base;
 using namespace Path;
 
-TYPESYSTEM_SOURCE(Path::VoronoiCell, Base::Persistence)
+TYPESYSTEM_SOURCE(Path::VoronoiCell, Base::BaseClass)
 
 VoronoiCell::VoronoiCell(Voronoi::diagram_type* d, long index)
     : dia(d)

@@ -67,7 +67,7 @@ class CAMoticsUI:
             lambda: self.simulation.execute(self.form.timeSlider.value())
         )
         self.form.progressBar.reset()
-        self.form.timeSlider.setEnabled = False
+        self.form.timeSlider.setEnabled(False)
         self.form.btnLaunchCamotics.clicked.connect(self.launchCamotics)
         self.form.btnMakeFile.clicked.connect(self.makeCamoticsFile)
         self.simulation.progressUpdate.connect(self.calculating)
@@ -116,7 +116,7 @@ class CAMoticsUI:
         self.form.timeSlider.setMaximum(duration)
 
     def calculating(self, progress=0.0):
-        self.form.timeSlider.setEnabled = progress == 1.0
+        self.form.timeSlider.setEnabled(progress == 1.0)
         self.form.progressBar.setValue(int(progress * 100))
 
     def updateStatus(self, status):

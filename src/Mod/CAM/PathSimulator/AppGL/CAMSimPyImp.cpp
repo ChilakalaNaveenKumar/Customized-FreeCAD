@@ -146,9 +146,6 @@ PyObject* CAMSimPy::SetBaseShape(PyObject* args, PyObject* kwds)
         )) {
         return nullptr;
     }
-    if (!PyArg_ParseTuple(args, "O!f", &(Part::TopoShapePy::Type), &pObjBaseShape, &resolution)) {
-        return nullptr;
-    }
     CAMSim* sim = getCAMSimPtr();
     const Part::TopoShape& baseShape
         = static_cast<Part::TopoShapePy*>(pObjBaseShape)->getTopoShapePtr()->getShape();

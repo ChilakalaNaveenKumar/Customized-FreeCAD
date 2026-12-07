@@ -28,7 +28,7 @@
 using namespace Base;
 using namespace Path;
 
-TYPESYSTEM_SOURCE(Path::VoronoiEdge, Base::Persistence)
+TYPESYSTEM_SOURCE(Path::VoronoiEdge, Base::BaseClass)
 
 VoronoiEdge::VoronoiEdge(Voronoi::diagram_type* d, long index)
     : dia(d)
