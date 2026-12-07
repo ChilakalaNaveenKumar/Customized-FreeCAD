@@ -241,7 +241,7 @@ class WizardShaftGuiCallback:
         if WizardShaftDlg is not None and WizardShaftDlg.table is not None:
             WizardShaftDlg.table.finishEditConstraint()
 
-    def isActive(self):
+    def IsActive(self):
         global WizardShaftDlg
         return WizardShaftDlg is not None
 
