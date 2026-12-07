@@ -103,6 +103,8 @@ PyObject* PersistencePy::dumpContent(PyObject* args, PyObject* kwds) const
     PyObject_GetBuffer(ba, &buf, PyBUF_WRITABLE);
     try {
         if (!stream.read((char*)buf.buf, offset)) {
+            PyBuffer_Release(&buf);
+            Py_DECREF(ba);
             PyErr_SetString(PyExc_IOError, "Error copying data into byte array");
             return nullptr;
         }
@@ -110,6 +112,7 @@ PyObject* PersistencePy::dumpContent(PyObject* args, PyObject* kwds) const
     }
     catch (...) {
         PyBuffer_Release(&buf);
+        Py_DECREF(ba);
         PyErr_SetString(PyExc_IOError, "Error copying data into byte array");
         return nullptr;
     }
@@ -136,6 +139,7 @@ PyObject* PersistencePy::restoreContent(PyObject* args)
     }
 
     if (!PyBuffer_IsContiguous(&buf, 'C')) {
+        PyBuffer_Release(&buf);
         PyErr_SetString(PyExc_TypeError, "Buffer must be contiguous");
         return nullptr;
     }
@@ -147,10 +151,12 @@ PyObject* PersistencePy::restoreContent(PyObject* args)
         getPersistencePtr()->restoreFromStream(stream);
     }
     catch (...) {
+        PyBuffer_Release(&buf);
         PyErr_SetString(PyExc_IOError, "Unable to restore content");
         return nullptr;
     }
 
+    PyBuffer_Release(&buf);
     Py_Return;
 }
 

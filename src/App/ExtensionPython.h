@@ -101,7 +101,7 @@ using ExtensionPython = ExtensionPythonT<App::Extension>;
 
 #define EXTENSION_PROXY_ONEARG(function, arg)                                                      \
     EXTENSION_PROXY_FIRST(function)                                                                \
-    Py::Tuple args;                                                                                \
+    Py::Tuple args(1);                                                                             \
     args.setItem(0, arg);                                                                          \
     EXTENSION_PROXY_SECOND(function)                                                               \
     Py::Tuple args(2);                                                                             \

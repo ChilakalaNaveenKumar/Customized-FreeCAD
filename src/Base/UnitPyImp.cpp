@@ -76,7 +76,7 @@ int UnitPy::PyInit(PyObject* args, PyObject* /*kwd*/)
             *self = Quantity::parse(str).getUnit();
             return 0;
         }
-        catch (const ParserError& e) {
+        catch (const Base::Exception& e) {
             PyErr_SetString(PyExc_ValueError, e.what());
             return -1;
         }

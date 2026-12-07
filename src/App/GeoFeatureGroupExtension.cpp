@@ -127,7 +127,7 @@ Base::Placement GeoFeatureGroupExtension::recursiveGroupPlacement(
     GeoFeatureGroupExtension* group,
     std::unordered_set<GeoFeatureGroupExtension*>& history)
 {
-    history.insert(this);
+    history.insert(group);
 
     auto inList = group->getExtendedObject()->getInList();
     for (auto* link : inList) {

@@ -286,6 +286,10 @@ fs::file_status statusNoThrow(const fs::path& path) noexcept
 {
     std::error_code ec;
     fs::file_status status = fs::status(path, ec);
+    // An over-long name cannot be a file (GH-31987: `-c "<long code>"` must not count as one)
+    if (ec == std::errc::filename_too_long) {
+        return fs::file_status(fs::file_type::not_found);
+    }
     if (status.type() == fs::file_type::none) {
         return fs::file_status(fs::file_type::unknown);
     }
