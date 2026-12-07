@@ -442,9 +442,8 @@ void TaskComplexSection::enableAll(bool enable)
     ui->leSymbol->setEnabled(enable);
     ui->sbScale->setEnabled(enable);
     ui->cmbScaleType->setEnabled(enable);
-    QString qScaleType = ui->cmbScaleType->currentText();
-    // Allow or prevent scale changing initially
-    if (qScaleType == QStringLiteral("Custom")) {
+    // Allow or prevent scale changing initially.  index 2 is Custom (the text is translated)
+    if (ui->cmbScaleType->currentIndex() == 2) {
         ui->sbScale->setEnabled(true);
     }
     else {
