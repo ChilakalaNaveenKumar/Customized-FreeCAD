@@ -518,9 +518,9 @@ class Writer:
         return s
 
     def _updateLinearSolver(self, equation):
-        if self._hasExpression(equation) != equation.LinearTolerance:
+        if self._hasExpression(equation, "LinearTolerance") is None:
             equation.setExpression("LinearTolerance", str(equation.LinearTolerance))
-        if self._hasExpression(equation) != equation.SteadyStateTolerance:
+        if self._hasExpression(equation, "SteadyStateTolerance") is None:
             equation.setExpression("SteadyStateTolerance", str(equation.SteadyStateTolerance))
         if equation.BiCGstablDegree == 0:
             equation.BiCGstablDegree = 2
@@ -573,9 +573,9 @@ class Writer:
         return s
 
     def _updateNonlinearSolver(self, equation):
-        if self._hasExpression(equation) != equation.NonlinearTolerance:
+        if self._hasExpression(equation, "NonlinearTolerance") is None:
             equation.setExpression("NonlinearTolerance", str(equation.NonlinearTolerance))
-        if self._hasExpression(equation) != equation.NonlinearNewtonAfterTolerance:
+        if self._hasExpression(equation, "NonlinearNewtonAfterTolerance") is None:
             equation.setExpression(
                 "NonlinearNewtonAfterTolerance", str(equation.NonlinearNewtonAfterTolerance)
             )
@@ -634,9 +634,9 @@ class Writer:
         density = self.convert(m["Density"], "M/L^3")
         return density
 
-    def _hasExpression(self, equation):
-        for obj, exp in equation.ExpressionEngine:
-            if obj == equation:
+    def _hasExpression(self, equation, prop):
+        for path, exp in equation.ExpressionEngine:
+            if path == prop:
                 return exp
         return None
 

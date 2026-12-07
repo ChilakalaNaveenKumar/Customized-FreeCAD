@@ -27,6 +27,8 @@ __title__ = "Mystran add femelement geometry"
 __author__ = "Bernd Hahnebach"
 __url__ = "https://www.freecad.org"
 
+import FreeCAD
+
 ## \addtogroup FEM
 #  @{
 
@@ -48,7 +50,10 @@ def add_femelement_geometry(f, model, mystran_writer):
             )
             pynas_code += "# pbarl.validate()\n\n\n"
         else:
-            return
+            FreeCAD.Console.PrintError(
+                "Mystran: only rectangular beam sections are supported, the beam section is skipped.\n"
+            )
+            return model
     elif mystran_writer.member.geos_shellthickness:
         # only use the first shellthickness object
         shellth_obj = mystran_writer.member.geos_shellthickness[0]["Object"]

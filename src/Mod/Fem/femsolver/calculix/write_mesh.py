@@ -49,9 +49,9 @@ def write_mesh(ccxwriter):
             edge_variant = "beam reduced"
         else:
             edge_variant = "beam"
-        # Check to see if fluid sections are in analysis and use D network element type
-        if ccxwriter.member.geos_fluidsection:
-            edge_variant = "network"
+    # Check to see if fluid sections are in analysis and use D network element type
+    if ccxwriter.member.geos_fluidsection:
+        edge_variant = "network"
 
     face_variant = "shell"
 

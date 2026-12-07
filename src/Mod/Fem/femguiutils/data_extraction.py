@@ -130,6 +130,7 @@ class DataExtraction(_BasePostTaskPanel):
         algo = obj.getOutputAlgorithm()
         if not algo:
             self.data_model.setTable(vtkTable())
+            return
 
         if vtkVersionCheck(
             vtkVersion.GetVTKMajorVersion(), vtkVersion.GetVTKMinorVersion()

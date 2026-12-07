@@ -23,6 +23,8 @@ __title__ = "FEM App security unit tests"
 
 __title__ = "FEM robustness regression tests"
 
+import io
+import types
 import unittest
 
 import FreeCAD
@@ -70,3 +72,68 @@ class TestExamplesUnknownSolver(unittest.TestCase):
         source = inspect.getsource(manager.setup_all) + inspect.getsource(manager.run_all)
         for name in set(re.findall(r'run_example\("([^"]+)"', source)):
             importlib.import_module("femexamples." + name)
+
+
+class TestWriters(unittest.TestCase):
+    def tearDown(self):
+        for name in list(FreeCAD.listDocuments()):
+            FreeCAD.closeDocument(name)
+
+    def test_ccx_fluid_network_with_excluded_bending_stiffness(self):
+        from femsolver.calculix import write_mesh
+
+        class Mesh:
+            def writeABAQUS(self, *args, **kwargs):
+                self.kwargs = kwargs
+
+        mesh = Mesh()
+        writer = types.SimpleNamespace(
+            solver_obj=types.SimpleNamespace(
+                ReducedIntegration=False, ExcludeBendingStiffness=True, ModelSpace="3D"
+            ),
+            member=types.SimpleNamespace(geos_fluidsection=[object()]),
+            split_inpfile=False,
+            femmesh=mesh,
+            file_name=FreeCAD.getTempPath() + "ccx_write_mesh_network.inp",
+        )
+        write_mesh.write_mesh(writer).close()
+        self.assertEqual(mesh.kwargs["edgeVariant"], "network")
+
+    def test_elmer_keeps_tolerance_expressions(self):
+        import ObjectsFem
+        from femsolver.elmer.writer import Writer
+
+        doc = FreeCAD.newDocument("ElmerExpr")
+        solver = ObjectsFem.makeSolverElmer(doc, "SolverElmer")
+        eq = ObjectsFem.makeEquationElasticity(doc, solver)
+        eq.setExpression("LinearTolerance", "2 * 5e-6")
+        doc.recompute()
+        writer = Writer.__new__(Writer)
+        writer._updateLinearSolver(eq)
+        exprs = dict(eq.ExpressionEngine)
+        self.assertIn("2 * 5e-6", exprs["LinearTolerance"].replace("e-06", "e-6"))
+        self.assertIn("SteadyStateTolerance", exprs)
+
+    def test_sifio_string_list(self):
+        from femsolver.elmer import sifio
+
+        section = sifio.createSection(sifio.SOLVER)
+        section["Names"] = ["a", "b"]
+        self.assertEqual(dict(section), {"Names": ["a", "b"]})
+        stream = io.StringIO()
+        sifio.writeSections([section], stream)
+        self.assertIn("Names(2)", stream.getvalue())
+
+    def test_mystran_unsupported_beam_section(self):
+        from femsolver.mystran import add_femelement_geometry
+
+        writer = types.SimpleNamespace(
+            member=types.SimpleNamespace(
+                geos_beamsection=[{"Object": types.SimpleNamespace(SectionType="Circular")}],
+                geos_shellthickness=[],
+            )
+        )
+        model = object()
+        f = io.StringIO()
+        result = add_femelement_geometry.add_femelement_geometry(f, model, writer)
+        self.assertIs(result, model)

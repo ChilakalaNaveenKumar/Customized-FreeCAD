@@ -258,7 +258,7 @@ class Section:
         del self._attrs[key]
 
     def __iter__(self):
-        return self._attrs.items()
+        return iter(self._attrs.items())
 
     def keys(self):
         return self._attrs.keys()
@@ -384,7 +384,7 @@ class _Writer:
         self._stream.write(_WHITESPACE)
         # check if we have a variable string
         if attrType is _TYPE_STRING:
-            if data.startswith("Variable"):
+            if all(val.startswith("Variable") for val in data):
                 attrType = _TYPE_VARIABLE
         if attrType is not _TYPE_VARIABLE:
             self._stream.write(attrType)
