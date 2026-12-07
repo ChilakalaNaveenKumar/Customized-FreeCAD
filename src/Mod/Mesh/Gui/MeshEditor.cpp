@@ -571,6 +571,9 @@ void MeshFillHole::closeBridge()
         }
         else {
             doc->abortTransaction();
+            // let the user pick a new pair of vertices
+            myVertex->point.setNum(0);
+            myNumPoints = 0;
         }
     }
 }
