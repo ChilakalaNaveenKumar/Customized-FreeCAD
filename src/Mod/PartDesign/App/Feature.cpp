@@ -34,6 +34,8 @@
 #include <TopExp_Explorer.hxx>
 #include <TopoDS.hxx>
 #include <TopoDS_Builder.hxx>
+#include <TopoDS_Iterator.hxx>
+#include <TopoDS_Solid.hxx>
 
 #include <set>
 #include <vector>
@@ -209,10 +211,27 @@ TopoShape Feature::getSolid(const TopoShape& shape) const
     if (count) {
         auto res = shape.getSubTopoShape(TopAbs_SOLID, 1);
         res.fixSolidOrientation();
+        orientSolidForward(res);
         return res;
     }
 
     return shape;
+}
+
+void Feature::orientSolidForward(TopoShape& solid)
+{
+    if (solid.isNull() || solid.shapeType() != TopAbs_SOLID
+        || solid.getShape().Orientation() != TopAbs_REVERSED) {
+        return;
+    }
+    BRep_Builder builder;
+    TopoDS_Solid forward;
+    builder.MakeSolid(forward);
+    for (TopoDS_Iterator it(solid.getShape(), true, false); it.More(); it.Next()) {
+        builder.Add(forward, it.Value());
+    }
+    forward.Location(solid.getShape().Location());
+    solid.setShape(forward, false);
 }
 
 void Feature::onBaseFeatureRerouted(

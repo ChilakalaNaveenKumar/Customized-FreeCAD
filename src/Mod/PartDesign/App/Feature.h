@@ -143,6 +143,9 @@ protected:
      * Get a solid of the given shape. If no solid is found an exception is raised.
      */
     TopoShape getSolid(const TopoShape&) const;
+
+    /// Carry a reversed flag of a solid on its shells: fillets and chamfers ignore the flag
+    static void orientSolidForward(TopoShape& solid);
     static int countSolids(const TopoDS_Shape&, TopAbs_ShapeEnum type = TopAbs_SOLID);
     static bool relinkToMatchingSubelements(
         App::PropertyLinkSub& link,

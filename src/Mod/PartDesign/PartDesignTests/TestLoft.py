@@ -717,6 +717,40 @@ class TestLoft(unittest.TestCase):
         self.assertFalse(loft.isValid())
         self.assertIn("'SketchA' and 'SketchA'", loft.getStatusString())
 
+    def testFirstFeatureLoftCanBeFilletedAndChamfered(self):
+        """A loft whose shell came out inside-out is a normal solid for fillets (GH-21369)"""
+        for direction in (1, -1):
+            body = self.Doc.addObject("PartDesign::Body", "Body")
+            origin = {f.Role: f for f in body.Origin.OriginFeatures}
+            sketches = []
+            for height, radius in ((0, 20), (15 * direction, 10)):
+                sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+                sketch.AttachmentSupport = (origin["XY_Plane"], [""])
+                sketch.MapMode = "FlatFace"
+                sketch.AttachmentOffset = FreeCAD.Placement(
+                    FreeCAD.Vector(0, 0, height), FreeCAD.Rotation()
+                )
+                sketch.addGeometry(
+                    Part.Circle(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(0, 0, 1), radius)
+                )
+                sketches.append(sketch)
+            loft = body.newObject("PartDesign::AdditiveLoft", "Loft")
+            loft.Profile = sketches[0]
+            loft.Sections = [sketches[1]]
+            self.Doc.recompute()
+            self.assertEqual(loft.Shape.Solids[0].Orientation, "Forward")
+            volume = loft.Shape.Volume
+            for kind, size in (("PartDesign::Fillet", "Radius"), ("PartDesign::Chamfer", "Size")):
+                body.Tip = loft
+                dressUp = body.newObject(kind, "DressUp")
+                dressUp.Base = (loft, ["Edge1"])
+                setattr(dressUp, size, 1)
+                self.Doc.recompute()
+                self.assertTrue(dressUp.isValid(), dressUp.getStatusString())
+                self.assertTrue(dressUp.Shape.isValid())
+                self.assertLess(dressUp.Shape.Volume, volume)
+                self.assertGreater(dressUp.Shape.Volume, 0.98 * volume)
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestLoft")

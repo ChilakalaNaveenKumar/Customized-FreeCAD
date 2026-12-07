@@ -544,13 +544,9 @@ App::DocumentObjectExecReturn* Pipe::execute()
 
         auto shapes = result.getSubTopoShapes(TopAbs_SHELL);
         for (auto& s : shapes) {
-            // build the solid
+            // build the solid (makeElementSolid already orients it outwards)
             s = s.makeElementSolid();
-            BRepClass3d_SolidClassifier SC(s.getShape());
-            SC.PerformInfinitePoint(Precision::Confusion());
-            if (SC.State() == TopAbs_IN) {
-                s.setShape(s.getShape().Reversed(), false);
-            }
+            orientSolidForward(s);
         }
 
         shapes = cutNestedSolids(shapes);
