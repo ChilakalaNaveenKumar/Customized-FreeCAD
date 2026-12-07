@@ -79,3 +79,82 @@ class TestArchRegressions(TestArchBase.TestArchBase):
             self.assertFalse(thread.is_alive(), "export did not finish")
             self.assertTrue(result.get("ok"))
             self.assertTrue(os.path.isfile(path))
+
+    def test_ifc_helper_2d_curves(self):
+        """2D points, composite curves and several curve sets are all read."""
+        import ifcopenshell
+        from importers import importIFCHelper
+
+        f = ifcopenshell.file(schema="IFC4")
+        self.assertEqual(
+            tuple(importIFCHelper.getVector(f.createIfcCartesianPoint((1.0, 2.0)))), (1, 2, 0)
+        )
+        self.assertEqual(
+            tuple(importIFCHelper.getVector(f.createIfcDirection((0.0, 1.0)))), (0, 1, 0)
+        )
+
+        def point(x, y):
+            return f.createIfcCartesianPoint((x, y))
+
+        line = f.createIfcPolyline([point(0.0, 0.0), point(1.0, 0.0)])
+        circle = f.createIfcCircle(
+            f.createIfcAxis2Placement2D(point(0.0, 0.0), f.createIfcDirection((1.0, 0.0))), 5.0
+        )
+        arc = f.createIfcTrimmedCurve(
+            circle,
+            [f.create_entity("IfcParameterValue", 0.0)],
+            [f.create_entity("IfcParameterValue", 90.0)],
+            True,
+            "PARAMETER",
+        )
+        composite = f.createIfcCompositeCurve(
+            [
+                f.createIfcCompositeCurveSegment("CONTINUOUS", True, line),
+                f.createIfcCompositeCurveSegment("CONTINUOUS", True, arc),
+            ],
+            False,
+        )
+        other = f.createIfcPolyline([point(0.0, 5.0), point(1.0, 5.0)])
+        items = [
+            f.createIfcGeometricCurveSet([composite]),
+            f.createIfcGeometricCurveSet([other]),
+        ]
+        rep = f.createIfcShapeRepresentation(None, "Annotation", "Curve2D", items)
+        self.assertEqual(len(importIFCHelper.get2DShape(rep)), 3)
+
+    def test_truss_with_normal_parallel_to_the_base(self):
+        """A normal along the base edge leaves the truss empty instead of failing."""
+        line = Draft.make_line(App.Vector(0, 0, 0), App.Vector(4000, 0, 0))
+        truss = Arch.makeTruss(line)
+        truss.Normal = App.Vector(1, 0, 0)
+        self.document.recompute()
+        self.assertTrue(truss.isValid())
+        truss.SlantType = "Double"
+        self.document.recompute()
+        self.assertTrue(truss.isValid())
+
+    def test_axis_letter_numbering_after_z(self):
+        """The 27th axis is AA, not BA."""
+        import types
+        import ArchAxis
+
+        vobj = types.SimpleNamespace(Object=types.SimpleNamespace(), NumberingStyle="A,B,C")
+        self.assertEqual(ArchAxis._get_axis_number(vobj, 25), "Z")
+        self.assertEqual(ArchAxis._get_axis_number(vobj, 26), "AA")
+        self.assertEqual(ArchAxis._get_axis_number(vobj, 27), "AB")
+        vobj.NumberingStyle = "a,b,c"
+        self.assertEqual(ArchAxis._get_axis_number(vobj, 52), "ba")
+
+    def test_grid_auto_sizes_have_no_empty_last_row(self):
+        """An automatic size that divides the grid exactly adds no zero-size row."""
+        grid = Arch.makeGrid()
+        grid.Width = 3000
+        grid.Height = 2000
+        grid.AutoWidth = 1000
+        grid.AutoHeight = 1000
+        rows, columns, _spans = grid.Proxy.getSizes(grid)
+        self.assertEqual(rows, [1000, 1000])
+        self.assertEqual(columns, [1000, 1000, 1000])
+        grid.AutoWidth = 1250
+        _rows, columns, _spans = grid.Proxy.getSizes(grid)
+        self.assertEqual(columns, [1250, 1250, 500])

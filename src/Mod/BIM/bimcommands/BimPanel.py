@@ -302,7 +302,7 @@ class Arch_PanelCut:
         return {
             "Pixmap": "Arch_Panel_Cut",
             "MenuText": QT_TRANSLATE_NOOP("Arch_Panel_Cut", "Panel Cut"),
-            "Accel": "P, C",
+            "Accel": "P, U",
             "ToolTip": QT_TRANSLATE_NOOP("Arch_Panel_Cut", "Creates 2D views of selected panels"),
         }
 

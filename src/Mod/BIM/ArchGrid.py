@@ -196,7 +196,9 @@ class ArchGrid:
             rows = int(math.floor(obj.Height.Value / obj.AutoHeight.Value))
             for i in range(rows):
                 rowsizes.append(obj.AutoHeight.Value)
-            rowsizes.append(obj.Height.Value - rows * obj.AutoHeight.Value)
+            rest = obj.Height.Value - rows * obj.AutoHeight.Value
+            if rest > 1e-6:
+                rowsizes.append(rest)
         else:
             reserved_rowsize = sum(v for v in obj.RowSize)
             if reserved_rowsize > obj.Height.Value:
@@ -229,7 +231,9 @@ class ArchGrid:
             cols = int(math.floor(obj.Width.Value / obj.AutoWidth.Value))
             for i in range(cols):
                 columnsizes.append(obj.AutoWidth.Value)
-            columnsizes.append(obj.Width.Value - cols * obj.AutoWidth.Value)
+            rest = obj.Width.Value - cols * obj.AutoWidth.Value
+            if rest > 1e-6:
+                columnsizes.append(rest)
         else:
             reserved_columnsize = sum(v for v in obj.ColumnSize)
             if reserved_columnsize > obj.Width.Value:

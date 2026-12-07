@@ -721,7 +721,7 @@ class _Stairs(ArchComponent.Component):
             info = baseProxy.getStairsBaseShapeEdgesInfo(obj.Base, propSetUuid=propSetUuid)
             if info:
                 flightAxis = info.get("flightAxis")
-                strucInfo = info.get("strucInfo, None")
+                strucInfo = info.get("strucInfo", None)
                 # floorHeight = info.get('floorHeight') TODO To support floorHeight
             # Still fallback to check if Base has Solids e.g. is another Stairs,
             # do not clear shape.

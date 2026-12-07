@@ -34,18 +34,26 @@ class TestArchStairs(TestArchBase.TestArchBase):
         self.assertIsNotNone(stairs, "makeStairs failed to create a stairs object.")
         self.assertEqual(stairs.Label, "TestStairs", "Stairs label is incorrect.")
 
-    def test_makeRailing(self):
-        """Test the makeRailing function."""
-        operation = "Testing makeRailing..."
+    def test_makeRailing_default_label(self):
+        """Test the default label of the railings made for stairs."""
+        operation = "Testing makeRailing default label..."
         self.printTestMessage(operation)
 
         stairs = Arch.makeStairs(length=5000, width=1000, height=3000, steps=10, name="TestStairs")
         self.assertIsNotNone(stairs, "makeStairs failed to create a stairs object.")
+        self.document.recompute()
 
-        # Pass stairs as a list to makeRailing
-        obj = Arch.makeRailing([stairs])
-        self.assertIsNotNone(obj, "makeRailing failed to create an object")
-        self.assertEqual(obj.Label, "Railing", "Incorrect default label for Railing")
+        pre_creation_names = {obj.Name for obj in self.document.Objects}
+        Arch.makeRailing([stairs])
+        self.document.recompute()
+        railings = [
+            obj
+            for obj in self.document.Objects
+            if obj.Name not in pre_creation_names
+            and obj.Label.startswith("Railing")
+            and not obj.Label.startswith("RailingWire")
+        ]
+        self.assertEqual(len(railings), 2)
 
     def test_makeRailing(self):
         """Test the makeRailing function."""

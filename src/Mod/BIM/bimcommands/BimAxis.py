@@ -105,7 +105,7 @@ class Arch_Grid:
         return {
             "Pixmap": "Arch_Grid",
             "MenuText": QT_TRANSLATE_NOOP("Arch_Grid", "Grid"),
-            "Accel": "A, X",
+            "Accel": "G, I",
             "ToolTip": QT_TRANSLATE_NOOP("Arch_Grid", "Creates a customizable grid object"),
         }
 

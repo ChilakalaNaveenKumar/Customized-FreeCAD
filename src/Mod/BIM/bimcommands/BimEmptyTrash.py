@@ -39,6 +39,9 @@ class BIM_EmptyTrash:
             ),
         }
 
+    def IsActive(self):
+        return bool(FreeCAD.ActiveDocument)
+
     def Activated(self):
         trash = FreeCAD.ActiveDocument.getObject("Trash")
         if trash and trash.isDerivedFrom("App::DocumentObjectGroup"):

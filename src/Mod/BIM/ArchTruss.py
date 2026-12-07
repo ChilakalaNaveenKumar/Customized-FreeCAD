@@ -254,11 +254,18 @@ class Truss(ArchComponent.Component):
         v1 = obj.Base.Shape.Vertexes[-1].Point
 
         if obj.SlantType == "Simple":
-            topstrut, bottomstrut, rods, angle = self.makeTruss(obj, v0, v1)
+            result = self.makeTruss(obj, v0, v1)
+            if result is None:
+                return
+            topstrut, bottomstrut, rods, angle = result
         else:
             v3 = v0.add((v1.sub(v0)).multiply(0.5))
-            topstrut1, bottomstrut1, rods1, angle = self.makeTruss(obj, v0, v3)
-            topstrut2, bottomstrut2, rods2, angle = self.makeTruss(obj, v1, v3)
+            result1 = self.makeTruss(obj, v0, v3)
+            result2 = self.makeTruss(obj, v1, v3)
+            if result1 is None or result2 is None:
+                return
+            topstrut1, bottomstrut1, rods1, angle = result1
+            topstrut2, bottomstrut2, rods2, angle = result2
             topstrut = topstrut1.fuse(topstrut2)
             topstrut = topstrut.removeSplitter()
             bottomstrut = bottomstrut1.fuse(bottomstrut2)

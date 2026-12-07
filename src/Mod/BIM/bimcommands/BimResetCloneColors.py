@@ -37,7 +37,7 @@ class BIM_ResetCloneColors:
                 "BIM_ResetCloneColors",
                 "Resets the colors of this object from its cloned original",
             ),
-            "Accel": "D,O",
+            "Accel": "R,C",
         }
 
     def Activated(self):

@@ -348,7 +348,7 @@ class BIM_Classification:
             if (not self.form.onlyVisible.isChecked()) or obj.ViewObject.isVisible():
                 it = QtGui.QTreeWidgetItem([self.labellist[obj.Name], code])
                 it.setIcon(0, self.getIcon(obj))
-                it.setToolTip(0, name)
+                it.setToolTip(0, obj.Name)
                 ok = False
                 for par in obj.InListRecursive:
                     if par.Name in done:

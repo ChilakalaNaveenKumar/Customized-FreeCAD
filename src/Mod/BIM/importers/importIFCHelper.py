@@ -780,12 +780,12 @@ def getVector(entity, scaling=1000):
         if len(entity.DirectionRatios) == 3:
             v = FreeCAD.Vector(tuple(entity.DirectionRatios))
         else:
-            v = FreeCAD.Vector(tuple(entity.DirectionRatios + [0]))
+            v = FreeCAD.Vector(tuple(entity.DirectionRatios) + (0,))
     elif entity.is_a("IfcCartesianPoint"):
         if len(entity.Coordinates) == 3:
             v = FreeCAD.Vector(tuple(entity.Coordinates))
         else:
-            v = FreeCAD.Vector(tuple(entity.Coordinates + [0]))
+            v = FreeCAD.Vector(tuple(entity.Coordinates) + (0,))
     # if v:
     #     v.multiply(scaling)
     return v
@@ -873,17 +873,7 @@ def get2DShape(representation, scaling=1000, notext=False):
                     result.append(e)
             elif el.is_a("IfcCompositeCurve"):
                 for base in el.Segments:
-                    if base.ParentCurve.is_a("IfcPolyline"):
-                        bc = getPolyline(base.ParentCurve)
-                        result.append(bc)
-                    elif base.ParentCurve.is_a("IfcCircle"):
-                        bc = getCircle(base.ParentCurve)
-                        e = Part.ArcOfCircle(bc.Curve, math.radians(t1), math.radians(t2)).toShape()
-                        d = base.Position.RefDirection.DirectionRatios
-                        v = FreeCAD.Vector(d[0], d[1], d[2] if len(d) > 2 else 0)
-                        a = -DraftVecUtils.angle(v)
-                        e.rotate(bc.Curve.Center, FreeCAD.Vector(0, 0, 1), math.degrees(a))
-                        result.append(e)
+                    result.extend(getCurveSet(base.ParentCurve))
             elif el.is_a("IfcIndexedPolyCurve"):
                 coords = el.Points.CoordList
 
@@ -919,7 +909,7 @@ def get2DShape(representation, scaling=1000, notext=False):
     if representation.is_a("IfcShapeRepresentation"):
         for item in representation.Items:
             if item.is_a() in ["IfcGeometricCurveSet", "IfcGeometricSet"]:
-                result = getCurveSet(item)
+                result.extend(getCurveSet(item))
             elif item.is_a("IfcMappedItem"):
                 preresult = get2DShape(item.MappingSource.MappedRepresentation, scaling)
                 pla = getPlacement(item.MappingSource.MappingOrigin, scaling)

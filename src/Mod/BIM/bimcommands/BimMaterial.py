@@ -563,7 +563,7 @@ class Arch_MultiMaterial:
         return {
             "Pixmap": "Arch_Material_Multi",
             "MenuText": QT_TRANSLATE_NOOP("Arch_MultiMaterial", "Multi-Material"),
-            "Accel": "M, T",
+            "Accel": "M, U",
             "ToolTip": QT_TRANSLATE_NOOP("Arch_MultiMaterial", "Creates or edits multi-materials"),
         }
 

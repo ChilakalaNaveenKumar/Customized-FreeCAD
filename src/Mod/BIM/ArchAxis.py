@@ -93,7 +93,7 @@ def _get_axis_number(vobj, num):
             result = ""
             base = num // 26
             if base:
-                result += chars[base].upper()
+                result += chars[base - 1].upper()
             remainder = num % 26
             result += chars[remainder].upper()
             return result
@@ -101,7 +101,7 @@ def _get_axis_number(vobj, num):
             result = ""
             base = num // 26
             if base:
-                result += chars[base]
+                result += chars[base - 1]
             remainder = num % 26
             result += chars[remainder]
             return result
