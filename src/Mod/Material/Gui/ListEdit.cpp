@@ -84,6 +84,9 @@ ListEdit::ListEdit(const QString& propertyName,
 
 void ListEdit::setDelegates(QListView* list)
 {
+    if (!_property) {
+        return;
+    }
     list->setItemDelegate(new ListDelegate(_property->getType(), _property->getUnits(), this));
 }
 
@@ -170,7 +173,9 @@ void ListEdit::deleteSelected()
 
 void ListEdit::accept()
 {
-    _property->setList(_value);
+    if (_property) {
+        _property->setList(_value);
+    }
     QDialog::accept();
 }
 

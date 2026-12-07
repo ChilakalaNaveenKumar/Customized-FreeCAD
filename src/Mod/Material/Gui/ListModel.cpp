@@ -39,6 +39,7 @@ using namespace MatGui;
 /* TRANSLATOR MatGui::ArrayModel */
 
 ListModel::ListModel()
+    : _valuePtr(nullptr)
 {}
 
 ListModel::ListModel(std::shared_ptr<Materials::MaterialProperty> property,
