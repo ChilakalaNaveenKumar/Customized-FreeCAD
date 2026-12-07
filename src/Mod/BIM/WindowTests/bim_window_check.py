@@ -228,6 +228,46 @@ def test_diff_dialogs_mark_and_update_a_changed_material():  # OUR-BIM-04
     App.closeDocument(other.Name)
 
 
+def test_reference_shows_its_shape_again_after_lightweight_mode():  # GH-26091
+    import Arch
+    from pivy import coin
+
+    def faces(reference):
+        action = coin.SoSearchAction()
+        action.setType(coin.SoIndexedFaceSet.getClassTypeId())
+        action.setInterest(coin.SoSearchAction.ALL)
+        action.setSearchingAll(True)
+        action.apply(reference.ViewObject.SwitchNode.getChild(0))
+        paths = action.getPaths()
+        return sum(paths[i].getTail().coordIndex.getNum() for i in range(paths.getLength()))
+
+    source = App.newDocument("ReferenceSource")
+    part = Arch.makeBuildingPart()
+    part.addObject(source.addObject("Part::Box", "Box"))
+    part.ViewObject.SaveInventor = True
+    source.recompute()
+    path = os.path.join(tempfile.mkdtemp(), "source.FCStd")
+    source.saveAs(path)
+    name = part.Name
+    App.closeDocument(source.Name)
+    doc = App.newDocument("ReferenceMain")
+    reference = Arch.makeReference(path, name)
+    doc.recompute()
+    normal = faces(reference)
+    reference.ReferenceMode = "Lightweight"
+    doc.recompute()
+    light = reference.Shape.isNull()
+    reference.ReferenceMode = "Normal"
+    doc.recompute()
+    check(
+        normal > 0 and light and faces(reference) == normal and len(reference.Shape.Faces) == 6,
+        "a reference set back to Normal shows its faces again (%d before, %d after, %d shape faces)"
+        % (normal, faces(reference), len(reference.Shape.Faces)),
+    )
+    os.remove(path)
+    App.closeDocument(doc.Name)
+
+
 def test_ifc_colour_dict_transparency_is_a_percentage():  # PIT-P0325
     from importers import importIFCHelper
 

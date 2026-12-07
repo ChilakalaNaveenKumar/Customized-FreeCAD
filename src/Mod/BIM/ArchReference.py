@@ -180,6 +180,8 @@ class ArchReference:
                                 f.close()
                                 shapedata = shapedata.decode("utf8")
                                 shape = self.cleanShape(shapedata, obj)
+                                if part[4]:
+                                    shape.Placement = part[4].multiply(shape.Placement)
                                 self.shapes.append(shape)
                             if self.shapes:
                                 obj.Shape = Part.makeCompound(self.shapes)
@@ -383,8 +385,12 @@ class ArchReference:
 
         parts = {}
         materials = {}
+        types = {}
+        containers = {}  # name: [placement, children] of the Std Parts and BuildingParts
         zdoc = zipfile.ZipFile(filename)
         with zdoc.open("Document.xml") as docf:
+            group = None
+            placement = None
             name = None
             label = None
             part = None
@@ -393,10 +399,27 @@ class ArchReference:
             writemode = False
             for line in docf:
                 line = line.decode("utf8")
-                if "<Object name=" in line:
+                if "<Object type=" in line:
+                    n = re.findall(r"type=\"(.*?)\" name=\"(.*?)\"", line)
+                    if n:
+                        types[n[0][1]] = n[0][0]
+                elif "<Object name=" in line:
                     n = re.findall(r"name=\"(.*?)\"", line)
                     if n:
                         name = n[0]
+                elif '<Property name="Group" type="App::PropertyLinkList"' in line:
+                    group = []
+                elif group is not None and "<Link value=" in line and not writemode:
+                    group.extend(re.findall(r"value=\"(.*?)\"", line))
+                elif '<Property name="Placement" type="App::PropertyPlacement"' in line:
+                    placement = False
+                elif placement is False and "<PropertyPlacement " in line:
+                    v = dict(re.findall(r"(P[xyz]|Q[0-3])=\"(.*?)\"", line))
+                    if len(v) == 7:
+                        placement = FreeCAD.Placement(
+                            FreeCAD.Vector(float(v["Px"]), float(v["Py"]), float(v["Pz"])),
+                            FreeCAD.Rotation(*[float(v["Q" + str(i)]) for i in range(4)]),
+                        )
                 elif 'class="BuildingPart"' in line:
                     is_buildingpart = True
                 elif '<Property name="Label"' in line:
@@ -424,14 +447,33 @@ class ArchReference:
                     writemode = False
                 elif "</Object>" in line:
                     if name and label and part:
-                        parts[name] = [label, part, materials, is_buildingpart]
+                        parts[name] = [label, part, materials, is_buildingpart, None]
+                    if name and group and placement:
+                        if is_buildingpart or types.get(name) == "App::Part":
+                            containers[name] = [placement, group]
+                    group = None
+                    placement = None
                     name = None
                     label = None
                     part = None
                     materials = {}
                     is_buildingpart = False
                     writemode = False
+        # the shape files hold local coordinates: remember where the containers put them
+        for container, (placement, children) in containers.items():
+            for child in children:
+                self._placeInContainer(child, placement, containers, parts)
         return parts
+
+    def _placeInContainer(self, name, placement, containers, parts, depth=0):
+        """Add the placement of a container to an object of the file and to all it contains."""
+
+        if name in parts and not parts[name][3]:
+            own = parts[name][4]
+            parts[name][4] = placement.multiply(own) if own else placement
+        if name in containers and depth < 100:
+            for child in containers[name][1]:
+                self._placeInContainer(child, placement, containers, parts, depth + 1)
 
     def getIfcFile(self, filename):
         """Gets an IfcOpenShell object"""
@@ -793,10 +835,13 @@ class ViewProviderArchReference:
             )
             return
 
-        # keep a copy of the original nodes
-        self.orig_flatlines = switch.getChild(0).copy()
-        self.orig_shaded = switch.getChild(1).copy()
-        self.orig_wireframe = switch.getChild(2).copy()
+        # keep the original nodes themselves: the view provider goes on updating them
+        if not getattr(self, "orig_flatlines", None):
+            self.orig_flatlines = switch.getChild(0)
+            self.orig_shaded = switch.getChild(1)
+            self.orig_wireframe = switch.getChild(2)
+            for node in (self.orig_flatlines, self.orig_shaded, self.orig_wireframe):
+                node.ref()  # alive while out of the scene graph
 
         # replace root node of object
         switch.replaceChild(0, flatlines)
@@ -829,6 +874,8 @@ class ViewProviderArchReference:
         switch.replaceChild(0, self.orig_flatlines)
         switch.replaceChild(1, self.orig_shaded)
         switch.replaceChild(2, self.orig_wireframe)
+        for node in (self.orig_flatlines, self.orig_shaded, self.orig_wireframe):
+            node.unref()
 
         # discard old content
         self.orig_flatlines = None

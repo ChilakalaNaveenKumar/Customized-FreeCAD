@@ -21,6 +21,8 @@
 
 """Utilities to help people verify and update their version of ifcopenshell"""
 
+import sys
+
 from packaging.version import Version
 
 import FreeCAD
@@ -101,6 +103,8 @@ class IFC_UpdateIOS:
                 if result:
                     FreeCAD.Console.PrintLog(f"{result.stdout}\n")
                     text = translate("BIM", "IfcOpenShell update successfully installed.")
+                    if "ifcopenshell" in sys.modules:
+                        text += " " + translate("BIM", "Restart FreeCAD to use it.")
                     buttons = QtGui.QMessageBox.Ok
                     reply = QtGui.QMessageBox.information(None, title, text, buttons)
 

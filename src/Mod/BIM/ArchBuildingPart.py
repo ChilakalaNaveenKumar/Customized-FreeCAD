@@ -383,7 +383,23 @@ class BuildingPart(ArchIFC.IfcProduct):
                     deltar = None
                 children = self.getMovableChildren(obj)
                 children = utils._modifiers_filter_objects(children, False)
+                delta = FreeCAD.Placement()
+                if deltar:
+                    delta.rotate(
+                        self.oldPlacement.Base, deltar.Axis, math.degrees(deltar.Angle), comp=True
+                    )
+                if deltap:
+                    delta.move(deltap)
                 for child in children:
+                    if not hasattr(child, "Placement"):
+                        # Draft dimensions hold points instead of a placement
+                        child.Proxy.transform(child, delta)
+                        continue
+                    if Draft.get_type(child) == "Label":
+                        # the leader of a label ends at a point of its own
+                        child.TargetPoint = delta.multVec(child.TargetPoint)
+                        if child.StraightDirection == "Custom":
+                            child.Points = [delta.multVec(point) for point in child.Points]
                     if deltar:
                         child.Placement.rotate(
                             self.oldPlacement.Base,
@@ -428,6 +444,8 @@ class BuildingPart(ArchIFC.IfcProduct):
                 result.extend(self.getMovableChildren(child))
             if not hasattr(child, "MoveWithHost") or child.MoveWithHost:
                 if hasattr(child, "Placement"):
+                    result.append(child)
+                elif hasattr(getattr(child, "Proxy", None), "transform"):
                     result.append(child)
         return result
 

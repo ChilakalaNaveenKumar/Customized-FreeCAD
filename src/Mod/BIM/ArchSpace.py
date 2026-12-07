@@ -396,6 +396,9 @@ class _Space(ArchComponent.Component):
                     if "Face" in el:
                         if o.Object.Name != obj.Name:
                             objs.append((o.Object, el))
+                if not o.SubElementNames and o.Object.Name != obj.Name:
+                    # a whole object is not a boundary: it is placed in the space
+                    self.addObject(obj, o.Object)
         obj.Boundaries = objs
 
     def removeSubobjects(self, obj, subobjects):
@@ -412,6 +415,9 @@ class _Space(ArchComponent.Component):
                 if name == b[0].Name:
                     bounds.remove(b)
                     break
+            group = [child for child in obj.Group if child.Name != name]
+            if len(group) != len(obj.Group):
+                obj.Group = group
         obj.Boundaries = bounds
 
     def addObject(self, obj, child):

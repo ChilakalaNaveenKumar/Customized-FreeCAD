@@ -274,6 +274,127 @@ class TestArchLaneRegressions(TestArchBase.TestArchBase):
         self.document.recompute()
         self.assertAlmostEqual(full - array.Shape.Volume, 1000 * 1000 * 200, delta=1)
 
+    def test_polar_array_of_a_hosted_window_cuts_its_host(self):  # GH-20979
+        centre = App.Vector(1000, 3000, 0)
+        circle = Draft.make_circle(3000, App.Placement(centre, App.Rotation()))
+        wall = Arch.makeWall(circle, width=200, height=3000)
+        self.document.recompute()
+        full = wall.Shape.Volume
+        placement = App.Placement(App.Vector(500, 0, 1500), App.Vector(1, 0, 0), -90)
+        window = Arch.makeWindowPreset(
+            "Fixed", 1000.0, 1000.0, 50.0, 50.0, 50.0, 100.0, 50.0, 0.0, 50.0, placement=placement
+        )
+        window.Hosts = [wall]
+        self.document.recompute()
+        hole = full - wall.Shape.Volume
+        self.assertGreater(hole, 1000 * 1000 * 150)
+        for use_link in (True, False):
+            array = Draft.make_polar_array(window, 4, 360, centre, use_link=use_link)
+            self.document.recompute()
+            self.assertNotIn("Invalid", array.State)
+            self.assertAlmostEqual(full - wall.Shape.Volume, 4 * hole, delta=hole / 100)
+            array.NumberPolar = 6
+            self.document.recompute()
+            self.assertAlmostEqual(full - wall.Shape.Volume, 6 * hole, delta=hole / 100)
+            self.document.removeObject(array.Name)
+            self.document.recompute()
+            self.assertAlmostEqual(full - wall.Shape.Volume, hole, delta=hole / 100)
+
+    def test_arch_add_and_remove_place_a_whole_object_in_a_space(self):  # GH-31886
+        from types import SimpleNamespace
+
+        box = self.document.addObject("Part::Box", "Box")
+        circle = Draft.make_circle(100)
+        self.document.recompute()
+        space = Arch.makeSpace(box)
+        self.document.recompute()
+        boundaries = len(space.Boundaries)
+        # what Arch_Add passes: the selected circle, then the space itself, no sub-elements
+        selection = [
+            SimpleNamespace(Object=circle, SubElementNames=()),
+            SimpleNamespace(Object=space, SubElementNames=()),
+        ]
+        Arch.addSpaceBoundaries(space, selection)
+        self.assertEqual([o.Name for o in space.Group], [circle.Name])
+        self.assertEqual(len(space.Boundaries), boundaries)
+        Arch.removeSpaceBoundaries(space, [circle, space])
+        self.assertEqual(space.Group, [])
+
+    def test_reference_keeps_the_placement_of_std_part_containers(self):  # GH-23323
+        import os
+        import tempfile
+
+        source = App.newDocument("ReferenceSource")
+        for name, offset in (("One", 0), ("Two", 30)):
+            part = source.addObject("App::Part", "Part" + name)
+            part.addObject(source.addObject("Part::Box", "Cube" + name))
+            part.Placement.Base = App.Vector(offset, 0, 0)
+        outer = source.addObject("App::Part", "Outer")
+        outer.addObject(source.getObject("PartTwo"))
+        outer.Placement.Base = App.Vector(0, 50, 0)
+        source.recompute()
+        path = os.path.join(tempfile.mkdtemp(), "source.FCStd")
+        source.saveAs(path)
+        App.closeDocument(source.Name)
+        App.setActiveDocument(self.document.Name)
+        reference = Arch.makeReference(path)
+        self.document.recompute()
+        os.remove(path)
+        box = reference.Shape.BoundBox
+        self.assertEqual(len(reference.Shape.Solids), 2)
+        self.assertAlmostEqual(box.XMax, 40, places=6)
+        self.assertAlmostEqual(box.YMax, 60, places=6)
+        self.assertAlmostEqual(box.YMin, 0, places=6)
+
+    def test_moving_a_drawing_moves_its_dimensions_and_label_leaders(self):  # GH-29734
+        drawing = Arch.make2DDrawing()
+        dimension = Draft.make_linear_dimension(
+            App.Vector(0, 0, 0), App.Vector(1000, 0, 0), App.Vector(500, 200, 0)
+        )
+        label = Draft.make_label(
+            App.Vector(100, 100, 0), App.Vector(400, 400, 0), custom_text="note"
+        )
+        line = Draft.make_line(App.Vector(0, 0, 0), App.Vector(1000, 0, 0))
+        for child in (dimension, label, line):
+            drawing.addObject(child)
+        self.document.recompute()
+        Draft.move(drawing, App.Vector(2000, 300, 0))
+        self.document.recompute()
+        self.assertEqual(line.Placement.Base, App.Vector(2000, 300, 0))
+        self.assertEqual(dimension.Start, App.Vector(2000, 300, 0))
+        self.assertEqual(dimension.End, App.Vector(3000, 300, 0))
+        self.assertEqual(dimension.Dimline, App.Vector(2500, 500, 0))
+        self.assertEqual(label.Placement.Base, App.Vector(2400, 700, 0))
+        self.assertEqual(label.TargetPoint, App.Vector(2100, 400, 0))
+        self.assertEqual(label.Points[-1], App.Vector(2100, 400, 0))
+
+    def test_updated_ifcopenshell_is_found_before_the_shipped_one(self):  # GH-20682
+        import os
+        import sys
+        import tempfile
+        from unittest import mock
+        import addonmanager_utilities
+        import nativeifc
+
+        folder = tempfile.mkdtemp()
+        os.makedirs(os.path.join(folder, "ifcopenshell"))
+        with open(os.path.join(folder, "ifcopenshell", "__init__.py"), "w") as init:
+            init.write("version = '99.0.1'\n")
+        os.makedirs(os.path.join(folder, "ifcopenshell-99.0.1.dist-info"))
+        self.assertIn(nativeifc.UpdatedIfcOpenShellFinder, sys.meta_path)
+        with mock.patch.object(
+            addonmanager_utilities, "get_pip_target_directory", return_value=folder
+        ):
+            spec = nativeifc.UpdatedIfcOpenShellFinder.find_spec("ifcopenshell")
+            other = nativeifc.UpdatedIfcOpenShellFinder.find_spec("ifcopenshell.api")
+        self.assertEqual(os.path.dirname(os.path.dirname(spec.origin)), folder)
+        self.assertIsNone(other)
+        # a FreeCAD that ships the same or a newer version keeps its own
+        self.assertIsNotNone(nativeifc.find_updated_ifcopenshell(folder, "0.8.0"))
+        self.assertIsNone(nativeifc.find_updated_ifcopenshell(folder, "99.0.1"))
+        self.assertIsNone(nativeifc.find_updated_ifcopenshell(folder, "100.0"))
+        self.assertIsNone(nativeifc.find_updated_ifcopenshell(tempfile.mkdtemp()))
+
     def test_ifc_round_trip_keeps_a_full_draft_circle(self):  # GH-24308
         import os
         import tempfile

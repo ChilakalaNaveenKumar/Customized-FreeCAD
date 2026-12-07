@@ -37,4 +37,7 @@ FreeCAD.addImportType("3D Studio mesh (*.3ds *3DS)", "importers.import3DS")
 FreeCAD.addImportType("SweetHome3D (*.sh3d)", "importers.importSH3D")
 FreeCAD.addImportType("Shapefile (*.shp *.SHP)", "importers.importSHP")
 
+# registers the finder of an IfcOpenShell updated by the user, before anything imports it
+import nativeifc
+
 FreeCAD.__unit_test__ += ["TestArch"]

@@ -1029,6 +1029,7 @@ class Component(ArchIFC.IfcProduct):
 
             if base:
                 subvolume = None
+                copies = []
 
                 if (Draft.getType(o.getLinkedObject()) == "Window") or (
                     Draft.isClone(o, "Window", True)
@@ -1037,6 +1038,7 @@ class Component(ArchIFC.IfcProduct):
                     subvolume = o.getLinkedObject().Proxy.getSubVolume(
                         o, host=obj
                     )  # pass host obj (mostly Wall)
+                    copies = self.getArraySubVolumes(o, obj)
                 elif (Draft.getType(o) == "Roof") or (Draft.isClone(o, "Roof")):
                     # roofs define their own special subtraction volume
                     subvolume = o.Proxy.getSubVolume(o).copy()
@@ -1049,14 +1051,17 @@ class Component(ArchIFC.IfcProduct):
                         subvolume.Placement = o.Placement.multiply(subvolume.Placement)
 
                 if subvolume:
-                    if base.Solids and subvolume.Solids:
-                        if placement:
-                            # see https://forum.freecad.org/viewtopic.php?p=579754#p579754
-                            subvolume.Placement = placement.multiply(subvolume.Placement)
-                        if len(base.Solids) > 1:
-                            base = Part.makeCompound([sol.cut(subvolume) for sol in base.Solids])
-                        else:
-                            base = base.cut(subvolume)
+                    for subvolume in [subvolume] + copies:
+                        if base.Solids and subvolume.Solids:
+                            if placement:
+                                # see https://forum.freecad.org/viewtopic.php?p=579754#p579754
+                                subvolume.Placement = placement.multiply(subvolume.Placement)
+                            if len(base.Solids) > 1:
+                                base = Part.makeCompound(
+                                    [sol.cut(subvolume) for sol in base.Solids]
+                                )
+                            else:
+                                base = base.cut(subvolume)
                 elif hasattr(o, "Shape"):
                     # no subvolume, we subtract the whole shape
                     if o.Shape:
@@ -1077,6 +1082,23 @@ class Component(ArchIFC.IfcProduct):
                                 except Part.OCCError:
                                     print("Arch: unable to cut object ", o.Name, " from ", obj.Name)
         return base
+
+    def getArraySubVolumes(self, window, host):
+        """Return the hole volumes of the copies that Draft arrays make of a hosted window."""
+
+        volumes = []
+        for array in window.InList:
+            proxy = getattr(array, "Proxy", None)
+            if getattr(array, "Base", None) != window or not hasattr(proxy, "placements"):
+                continue
+            for copy in proxy.placements(array):
+                copy = array.Placement.multiply(copy)
+                if copy.isSame(window.Placement, 1e-7):
+                    continue  # the window itself
+                volume = window.getLinkedObject().Proxy.getSubVolume(window, plac=copy, host=host)
+                if volume:
+                    volumes.append(volume)
+        return volumes
 
     def spread(self, obj, shape, placement=None):
         """Copy the object to its Axis's points.

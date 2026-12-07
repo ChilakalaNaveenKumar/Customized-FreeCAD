@@ -336,6 +336,40 @@ class Array(DraftLink):
         super(Array, self).onChanged(obj, prop)
         # print(prop, ": ", getattr(obj, prop))
         self.show_and_hide(obj, prop)
+        if prop in self.HOST_PROPERTIES and "Restore" not in obj.State:
+            self.touch_hosts(obj)
+
+    # properties that move, add or remove the copies of the base object
+    HOST_PROPERTIES = (
+        "Base",
+        "ArrayType",
+        "Axis",
+        "AxisReference",
+        "Center",
+        "Angle",
+        "IntervalAxis",
+        "IntervalX",
+        "IntervalY",
+        "IntervalZ",
+        "NumberX",
+        "NumberY",
+        "NumberZ",
+        "NumberPolar",
+        "NumberCircles",
+        "RadialDistance",
+        "TangentialDistance",
+        "Symmetry",
+        "Placement",
+    )
+
+    def touch_hosts(self, obj):
+        """Mark the hosts of the base (the wall of an arrayed window) to recompute their openings."""
+        for host in getattr(getattr(obj, "Base", None), "Hosts", None) or []:
+            host.touch()
+
+    def unsetupObject(self, obj):
+        """Execute when the object is removed: the hosts of the base lose the copies' openings."""
+        self.touch_hosts(obj)
 
     def show_and_hide(self, obj, prop):
         """Show and hide the properties depending on the touched property."""
@@ -413,7 +447,12 @@ class Array(DraftLink):
             self.props_changed_clear()
             return
 
-        pl = obj.Placement
+        self.buildShape(obj, obj.Placement, self.placements(obj))
+        self.props_changed_clear()
+        return not self.use_link
+
+    def placements(self, obj):
+        """Return the placements of the copies, computed from the properties of the array."""
         axis = obj.Axis
         center = obj.Center
 
@@ -456,9 +495,7 @@ class Array(DraftLink):
                 obj.Symmetry,
             )
 
-        self.buildShape(obj, pl, pls)
-        self.props_changed_clear()
-        return not self.use_link
+        return pls
 
 
 # Alias for compatibility with v0.18 and earlier
