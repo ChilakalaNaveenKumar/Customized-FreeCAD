@@ -509,7 +509,7 @@ class ToolBitShapeSvgIcon(ToolBitShapeIcon):
 
         result = {}
         for element_id, _ in ToolBitShapeSvgIcon._label_elements(tree):
-            result[re.sub(r"_(\w)", _upper, element_id.capitalize())] = element_id
+            result[re.sub(r"_(\w)", _upper, element_id[:1].upper() + element_id[1:])] = element_id
         return result
 
     @staticmethod
@@ -527,7 +527,7 @@ class ToolBitShapeSvgIcon(ToolBitShapeIcon):
 
         result = {}
         for element_id, elem in ToolBitShapeSvgIcon._label_elements(tree):
-            prop_name = re.sub(r"_(\w)", _upper, element_id.capitalize())
+            prop_name = re.sub(r"_(\w)", _upper, element_id[:1].upper() + element_id[1:])
 
             if elem.tag.rsplit("}", 1)[-1] == "g":
                 result[prop_name] = elem.attrib["aria-label"]

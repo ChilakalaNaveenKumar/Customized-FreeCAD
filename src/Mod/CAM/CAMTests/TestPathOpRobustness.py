@@ -285,3 +285,14 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
         bit.obj.Chipload = FreeCAD.Units.Quantity("0.2 mm")
         bit._init_cutting_properties(bit.obj)
         self.assertEqual(bit.obj.Chipload.Value, 0.2)
+
+    def test104_svg_label_ids_keep_their_camel_case(self):
+        from Path.Tool.shape.models.icon import ToolBitShapeSvgIcon
+
+        svg = (
+            b'<svg xmlns="http://www.w3.org/2000/svg">'
+            b'<text id="CuttingEdgeLength">C</text>'
+            b'<text id="shank_diameter">S</text></svg>'
+        )
+        abbreviations = ToolBitShapeSvgIcon.get_abbreviations_from_svg(svg)
+        self.assertEqual(abbreviations, {"CuttingEdgeLength": "C", "ShankDiameter": "S"})
