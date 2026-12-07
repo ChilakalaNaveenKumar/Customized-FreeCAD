@@ -10,6 +10,11 @@ case "$C" in
     phase a
     perl -pi -e 's|(<FCText Name="Geometry">)[^<]*|${1}100 80 900 600|' "$H/user.cfg"
     phase b ;;
+  toolbars)
+    phase a; phase b; phase c ;;
+  locked) phase a; phase b ;;
+  rtl) phase a --reverse; phase b --reverse ;;
+  layout) phase a; phase b ;;
   *) echo "unknown check $C"; exit 2 ;;
 esac
 find "$H" -depth -delete

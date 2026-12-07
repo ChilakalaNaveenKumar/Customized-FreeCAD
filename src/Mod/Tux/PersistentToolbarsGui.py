@@ -143,6 +143,8 @@ def onSave():
     left = []
     right = []
     bottom = []
+    # right-to-left layout: a row starts with its rightmost toolbar (GH-7882)
+    rtl = -1 if mw.layoutDirection() == QtCore.Qt.RightToLeft else 1
 
     for i in tb:
         if i.objectName() and i.isVisible() and not i.isFloating():
@@ -155,13 +157,13 @@ def onSave():
             n = i.objectName()
 
             if area == QtCore.Qt.ToolBarArea.TopToolBarArea:
-                top.append([x, y, b, n])
+                top.append([rtl * x, y, b, n])
             elif area == QtCore.Qt.ToolBarArea.LeftToolBarArea:
                 left.append([x, y, b, n])
             elif area == QtCore.Qt.ToolBarArea.RightToolBarArea:
                 right.append([-x, y, b, n])
             elif area == QtCore.Qt.ToolBarArea.BottomToolBarArea:
-                bottom.append([x, -y, b, n])
+                bottom.append([rtl * x, -y, b, n])
             else:
                 pass
         else:
@@ -171,6 +173,12 @@ def onSave():
     left = sorted(left, key=operator.itemgetter(0, 1))
     right = sorted(right, key=operator.itemgetter(0, 1))
     bottom = sorted(bottom, key=operator.itemgetter(1, 0))
+
+    # A row or column starts where the position across the side changes. The main window's
+    # break flag misses rows that begin with a hidden toolbar of another workbench (GH-10177).
+    for bars, across in ((top, 1), (left, 0), (right, 0), (bottom, 1)):
+        for k, bar in enumerate(bars):
+            bar[2] = k > 0 and bar[across] != bars[k - 1][across]
 
     topSave = []
     leftSave = []
