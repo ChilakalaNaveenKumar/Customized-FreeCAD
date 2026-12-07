@@ -1138,39 +1138,44 @@ class TaskAssemblyCreateSimulation(QtCore.QObject):
             original_frame = self.form.frameSlider.value()
 
             try:
-                # Generate and save all frames as temporary images
-                frame_files = []
-                for i in range(num_frames):
-                    progress.setValue(i)
-                    if progress.wasCanceled():
-                        App.Console.PrintMessage("Animation save cancelled.\n")
-                        return
-
-                    self.assembly.updateForFrame(i)
-                    Gui.updateGui()  # Ensure the 3D view is redrawn
-
-                    frame_filename = temp_path / f"frame_{i:05d}.png"
-                    view.saveImage(str(frame_filename), width, height, "Current")
-                    frame_files.append(str(frame_filename))
-
-                # Assemble the final animation file
-                progress.setLabelText(translate("Assembly", "Assembling animation…"))
-                progress.setMaximum(0)  # Indeterminate progress
-
-                success = False
                 file_extension = Path(file_path).suffix.lower()
                 if not file_extension:
                     file_extension = [
                         filter for filter in formats.values() if filter in selected_filter
                     ][0]
                     file_path += file_extension
+                streaming = file_extension in [".mp4", ".avi", ".webm"]
+                cancelled = []
 
-                if file_extension == ".gif":
-                    success = self.create_gif(file_path, frame_files, fps)
-                elif file_extension in [".mp4", ".avi", ".webm"]:
-                    success = self.create_video(file_path, frame_files, fps, (width, height))
+                def frames():
+                    for i in range(num_frames):
+                        progress.setValue(i)
+                        if progress.wasCanceled():
+                            cancelled.append(True)
+                            return
+                        self.assembly.updateForFrame(i)
+                        Gui.updateGui()  # Ensure the 3D view is redrawn
+                        # videos are encoded frame by frame, so one image file is reused (GH-34185)
+                        name = "frame.png" if streaming else f"frame_{i:05d}.png"
+                        frame_filename = str(temp_path / name)
+                        view.saveImage(frame_filename, width, height, "Current")
+                        yield frame_filename
 
-                if success:
+                success = False
+                if streaming:
+                    success = self.create_video(file_path, frames(), fps, (width, height))
+                else:
+                    frame_files = list(frames())
+                    if not cancelled:
+                        progress.setLabelText(translate("Assembly", "Assembling animation…"))
+                        progress.setMaximum(0)  # Indeterminate progress
+                        success = self.create_gif(file_path, frame_files, fps)
+
+                if cancelled:
+                    App.Console.PrintMessage("Animation save cancelled.\n")
+                    if streaming and Path(file_path).exists():
+                        Path(file_path).unlink()
+                elif success:
                     App.Console.PrintMessage(f"Animation successfully saved to {file_path}\n")
 
             except Exception as e:
