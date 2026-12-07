@@ -998,11 +998,10 @@ Builder3D::~Builder3D() = default;
 
 void Builder3D::clear()
 {
-    // under gcc stringstream::str() returns a copy not a reference
-#if defined(_MSC_VER)
-    result.str().clear();
-#endif
+    // str("") drops the text (clear() alone only resets the error flags); keep the header
+    result.str(std::string());
     result.clear();
+    builder.addHeader();
 }
 
 /**
