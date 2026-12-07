@@ -65,6 +65,8 @@ protected:
         const TopoShape& oldShape,
         const RefineErrorPolicy onError = RefineErrorPolicy::Warn
     ) const;
+    /// Error of a failed boolean, with a hint to try automatic fuzzy tolerance when it is unset
+    App::DocumentObjectExecReturn* booleanError(const char* message) const;
 };
 
 using FeatureRefinePython = App::FeaturePythonT<FeatureRefine>;

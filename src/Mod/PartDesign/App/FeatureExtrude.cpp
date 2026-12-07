@@ -825,17 +825,13 @@ App::DocumentObjectExecReturn* FeatureExtrude::buildExtrusion(ExtrudeOptions opt
                 );
             }
             catch (Standard_Failure&) {
-                return new App::DocumentObjectExecReturn(
-                    QT_TRANSLATE_NOOP("Exception", "Fusion with base feature failed")
-                );
+                return booleanError(QT_TRANSLATE_NOOP("Exception", "Fusion with base feature failed"));
             }
             // we have to get the solids (fuse sometimes creates compounds)
             auto solRes = this->getSolid(result);
             // lets check if the result is a solid
             if (solRes.isNull()) {
-                return new App::DocumentObjectExecReturn(
-                    QT_TRANSLATE_NOOP("Exception", "Resulting shape is not a solid")
-                );
+                return booleanError(QT_TRANSLATE_NOOP("Exception", "Resulting shape is not a solid"));
             }
 
             // store shape before refinement
@@ -843,7 +839,7 @@ App::DocumentObjectExecReturn* FeatureExtrude::buildExtrusion(ExtrudeOptions opt
             solRes = refineShapeIfActive(result);
 
             if (!isSingleSolidRuleSatisfied(solRes.getShape())) {
-                return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP(
+                return booleanError(QT_TRANSLATE_NOOP(
                     "Exception",
                     "Result has multiple solids: enable 'Allow Compound' in the active body."
                 ));

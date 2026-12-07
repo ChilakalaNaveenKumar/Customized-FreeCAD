@@ -404,22 +404,18 @@ App::DocumentObjectExecReturn* Loft::execute()
             );
         }
         catch (Standard_Failure&) {
-            return new App::DocumentObjectExecReturn(
-                QT_TRANSLATE_NOOP("Exception", "Failed to perform boolean operation")
-            );
+            return booleanError(QT_TRANSLATE_NOOP("Exception", "Failed to perform boolean operation"));
         }
         TopoShape solid = getSolid(boolOp);
         // lets check if the result is a solid
         if (solid.isNull()) {
-            return new App::DocumentObjectExecReturn(
-                QT_TRANSLATE_NOOP("Exception", "Resulting shape is not a solid")
-            );
+            return booleanError(QT_TRANSLATE_NOOP("Exception", "Resulting shape is not a solid"));
         }
         // store shape before refinement
         this->rawShape = boolOp;
         boolOp = refineShapeIfActive(boolOp);
         if (!isSingleSolidRuleSatisfied(boolOp.getShape())) {
-            return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP(
+            return booleanError(QT_TRANSLATE_NOOP(
                 "Exception",
                 "Result has multiple solids: enable 'Allow Compound' in the active body."
             ));

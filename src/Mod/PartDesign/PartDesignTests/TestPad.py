@@ -426,6 +426,28 @@ class TestPad(unittest.TestCase):
         self.Doc.recompute()
         self.assertAlmostEqual(sketch2.Placement.Base.z, 20.0)
 
+    def testFailedFuseSuggestsAutomaticFuzzy(self):
+        # GH-33814: a failing fuse names the automatic fuzzy tolerance while none is set
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        body.AllowCompound = False
+        body.newObject("PartDesign::AdditiveBox", "Box")
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.Placement.Base = FreeCAD.Vector(50, 0, 0)
+        p = [(0, 0), (5, 0), (5, 5), (0, 5)]
+        for i in range(4):
+            sketch.addGeometry(
+                Part.LineSegment(FreeCAD.Vector(*p[i], 0), FreeCAD.Vector(*p[(i + 1) % 4], 0))
+            )
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = sketch
+        pad.Length = 5
+        self.Doc.recompute()
+        self.assertIn("Invalid", pad.State)
+        self.assertIn("Fuzzy Tolerance = -1", pad.getStatusString())
+        pad.FuzzyTolerance = -1
+        self.Doc.recompute()
+        self.assertNotIn("Fuzzy Tolerance", pad.getStatusString())
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestPad")

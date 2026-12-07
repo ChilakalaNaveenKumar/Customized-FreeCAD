@@ -140,3 +140,13 @@ PyObject* PartDesign::FeatureRefinePython::getPyObject()
 // explicit template instantiation
 template class PartDesignExport FeaturePythonT<PartDesign::FeatureRefine>;
 }  // namespace App
+
+App::DocumentObjectExecReturn* FeatureRefine::booleanError(const char* message) const
+{
+    std::string text(message);
+    if (FuzzyTolerance.getValue() == 0.0) {
+        // no automatic retry: a fuzzy default would change working models
+        text += "\nTry Fuzzy Tolerance = -1 (automatic).";
+    }
+    return new App::DocumentObjectExecReturn(text);
+}

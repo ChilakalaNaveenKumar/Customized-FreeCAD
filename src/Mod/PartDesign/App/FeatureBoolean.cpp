@@ -334,16 +334,14 @@ App::DocumentObjectExecReturn* Boolean::execute()
         }
         catch (Standard_Failure& e) {
             FC_ERR("Boolean operation failed: " << e.GetMessageString());
-            return new App::DocumentObjectExecReturn(
-                QT_TRANSLATE_NOOP("Exception", "Boolean operation failed")
-            );
+            return booleanError(QT_TRANSLATE_NOOP("Exception", "Boolean operation failed"));
         }
     }
 
     result = refineShapeIfActive(result);
 
     if (!isSingleSolidRuleSatisfied(result.getShape())) {
-        return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP(
+        return booleanError(QT_TRANSLATE_NOOP(
             "Exception",
             "Result has multiple solids: enable 'Allow Compound' in the active body."
         ));

@@ -607,7 +607,7 @@ App::DocumentObjectExecReturn* Pipe::execute()
         boolOp.makeElementBoolean(getBooleanMaker(), {base, result}, nullptr, FuzzyTolerance.getValue());
 
         if (!isSingleSolidRuleSatisfied(boolOp.getShape())) {
-            return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP(
+            return booleanError(QT_TRANSLATE_NOOP(
                 "Exception",
                 "Result has multiple solids: enable 'Allow Compound' in the active body."
             ));
@@ -616,9 +616,7 @@ App::DocumentObjectExecReturn* Pipe::execute()
         TopoShape solid = getSolid(boolOp);
         // lets check if the result is a solid
         if (solid.isNull()) {
-            return new App::DocumentObjectExecReturn(
-                QT_TRANSLATE_NOOP("Exception", "Resulting shape is not a solid")
-            );
+            return booleanError(QT_TRANSLATE_NOOP("Exception", "Resulting shape is not a solid"));
         }
 
         // store shape before refinement

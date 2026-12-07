@@ -120,17 +120,13 @@ App::DocumentObjectExecReturn* FeaturePrimitive::execute(const TopoDS_Shape& pri
             );
         }
         catch (Standard_Failure&) {
-            return new App::DocumentObjectExecReturn(
-                QT_TRANSLATE_NOOP("Exception", "Failed to perform boolean operation")
-            );
+            return booleanError(QT_TRANSLATE_NOOP("Exception", "Failed to perform boolean operation"));
         }
 
         TopoShape solidBoolOp = getSolid(boolOp);
         // lets check if the result is a solid
         if (solidBoolOp.isNull()) {
-            return new App::DocumentObjectExecReturn(
-                QT_TRANSLATE_NOOP("Exception", "Resulting shape is not a solid")
-            );
+            return booleanError(QT_TRANSLATE_NOOP("Exception", "Resulting shape is not a solid"));
         }
         // store shape before refinement
         this->rawShape = boolOp;
