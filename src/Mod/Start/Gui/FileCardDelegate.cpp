@@ -100,20 +100,35 @@ void FileCardDelegate::paint(
     auto image = index.data(static_cast<int>(DisplayedFilesModelRoles::image)).toByteArray();
     auto path = index.data(static_cast<int>(DisplayedFilesModelRoles::path)).toString();
 
-    QPixmap pixmap;
+    // decode and scale the thumbnail bytes once, not on every repaint
+    QString imageKey;
     if (!image.isEmpty()) {
-        pixmap.loadFromData(image);
+        imageKey = QStringLiteral("data:%1:%2:%3").arg(path).arg(qHash(image)).arg(thumbnailSize);
     }
-    // Check for null in case no data is available yet or the above loadFromData() failed
-    if (pixmap.isNull()) {
-        pixmap = generateThumbnail(path);
+    QPixmap scaledPixmap;
+    if (QPixmap* cached = imageKey.isEmpty() ? nullptr : _thumbnailCache.object(imageKey)) {
+        scaledPixmap = *cached;
     }
+    else {
+        QPixmap pixmap;
+        if (!image.isEmpty()) {
+            pixmap.loadFromData(image);
+        }
+        // Check for null in case no data is available yet or the above loadFromData() failed
+        const bool decoded = !pixmap.isNull();
+        if (!decoded) {
+            pixmap = generateThumbnail(path);
+        }
 
-    QPixmap scaledPixmap = pixmap.scaled(
-        QSize(thumbnailSize, thumbnailSize),
-        Qt::KeepAspectRatio,
-        Qt::SmoothTransformation
-    );
+        scaledPixmap = pixmap.scaled(
+            QSize(thumbnailSize, thumbnailSize),
+            Qt::KeepAspectRatio,
+            Qt::SmoothTransformation
+        );
+        if (decoded) {
+            _thumbnailCache.insert(imageKey, new QPixmap(scaledPixmap));
+        }
+    }
 
     // Step 4: Positioning
     QRect thumbnailRect(option.rect.x() + margin, option.rect.y() + margin, thumbnailSize, thumbnailSize);
