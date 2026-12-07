@@ -225,11 +225,15 @@ bool Sheet::importFromFile(const std::string& filename, char delimiter, char quo
     Base::ifstream file(fi, std::ios::in);
     int row = 0;
 
+    if (!file.is_open()) {
+        return false;
+    }
+
     PropertySheet::AtomicPropertyChange signaller(cells);
 
     clearAll();
 
-    if (file.is_open()) {
+    {
         std::string line;
 
         while (std::getline(file, line)) {
@@ -268,9 +272,6 @@ bool Sheet::importFromFile(const std::string& filename, char delimiter, char quo
         signaller.tryInvoke();
         return true;
     }
-    else {
-        return false;
-    }
 }
 
 /**
@@ -287,13 +288,10 @@ static void writeEscaped(std::string const& s, char quoteChar, char escapeChar, 
 {
     out << quoteChar;
     for (unsigned char c : s) {
-        if (c != quoteChar) {
-            out << c;
+        if (c == quoteChar || (escapeChar && c == escapeChar)) {
+            out << (escapeChar ? escapeChar : quoteChar);
         }
-        else {
-            out << escapeChar;
-            out << c;
-        }
+        out << c;
     }
     out << quoteChar;
 }
@@ -325,6 +323,13 @@ bool Sheet::exportToFile(const std::string& filename, char delimiter, char quote
     auto usedCells = cells.getNonEmptyCells();
     auto i = usedCells.begin();
 
+    // columns are exported relative to the left-most used column
+    int firstCol = -1;
+    for (const auto& address : usedCells) {
+        firstCol = firstCol == -1 ? address.col() : std::min(firstCol, address.col());
+    }
+    prevCol = firstCol;
+
     while (i != usedCells.end()) {
         Property* prop = getProperty(*i);
 
@@ -332,7 +337,7 @@ bool Sheet::exportToFile(const std::string& filename, char delimiter, char quote
             for (int j = prevRow; j < i->row(); ++j) {
                 file << std::endl;
             }
-            prevCol = usedCells.begin()->col();
+            prevCol = firstCol;
         }
         if (prevCol != -1 && i->col() != prevCol) {
             for (int j = prevCol; j < i->col(); ++j) {
@@ -360,7 +365,9 @@ bool Sheet::exportToFile(const std::string& filename, char delimiter, char quote
 
         std::string str = field.str();
 
-        if (quoteChar && str.find_first_of(std::string(quoteChar, delimiter)) != std::string::npos) {
+        if (quoteChar
+            && str.find_first_of(std::string {quoteChar, delimiter, '\n', '\r'})
+                != std::string::npos) {
             writeEscaped(str, quoteChar, escapeChar, file);
         }
         else {

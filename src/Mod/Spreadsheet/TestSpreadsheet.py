@@ -2168,3 +2168,61 @@ class SpreadsheetCases(unittest.TestCase):
 
         # Restore the original fine-grained recompute preference
         ParamGroup.SetBool("FineGrainedRecompute", fineGrainedPref)
+
+    def testGetRangeLeadingAutoExtent(self):
+        """A range that starts with '-' or '|' extends back over the filled cells"""
+        sheet = self.doc.addObject("Spreadsheet::Sheet", "Spreadsheet")
+        for address in ("C5", "C6", "C7", "D5", "E5"):
+            sheet.set(address, "1")
+        self.doc.recompute()
+        self.assertEqual(sheet.cells["C5:|"], sheet.cells["|:C7"])
+        self.assertEqual(sheet.cells["C5:-"], sheet.cells["-:E5"])
+        self.assertEqual(len(sheet.cells["|:C7"]), 3)
+
+    def testSetStyleAddKeepsCellsIndependent(self):
+        """Adding a style to a range does not copy one cell's styles to the next"""
+        sheet = self.doc.addObject("Spreadsheet::Sheet", "Spreadsheet")
+        sheet.set("A1", "1")
+        sheet.set("B1", "2")
+        sheet.setStyle("A1", {"italic"})
+        sheet.setStyle("A1:B1", "bold", "add")
+        self.assertEqual(sheet.getStyle("A1"), {"italic", "bold"})
+        self.assertEqual(sheet.getStyle("B1"), {"bold"})
+
+    def testExportQuotesFieldsWithQuoteChar(self):
+        """CSV export quotes fields containing the quote char, delimiter or a newline"""
+        sheet = self.doc.addObject("Spreadsheet::Sheet", "Spreadsheet")
+        sheet.set("A1", 'a"b')
+        sheet.set("B1", "x,y")
+        sheet.set("C1", "plain")
+        self.doc.recompute()
+        path = os.path.join(self.TempPath, "spreadsheet_quote_test.csv")
+        self.assertTrue(sheet.exportFile(path, ",", '"', "\\"))
+        with open(path, newline="") as f:
+            text = f.read()
+        os.remove(path)
+        self.assertEqual(text.strip(), '"a\\"b","x,y",plain')
+
+    def testExportKeepsColumnsRelativeToFirstUsedColumn(self):
+        """Every exported row starts at the same column"""
+        sheet = self.doc.addObject("Spreadsheet::Sheet", "Spreadsheet")
+        sheet.set("D1", "x")
+        sheet.set("B2", "y")
+        sheet.set("C3", "z")
+        self.doc.recompute()
+        path = os.path.join(self.TempPath, "spreadsheet_column_test.csv")
+        self.assertTrue(sheet.exportFile(path, ",", '"', "\\"))
+        with open(path, newline="") as f:
+            text = f.read()
+        os.remove(path)
+        self.assertEqual(text.strip().splitlines(), [",,x", "y", ",z"])
+
+    def testImportMissingFileKeepsSheet(self):
+        """A failed CSV import leaves the existing sheet content alone"""
+        sheet = self.doc.addObject("Spreadsheet::Sheet", "Spreadsheet")
+        sheet.set("A1", "keep")
+        self.doc.recompute()
+        before = sheet.getContents("A1")
+        missing = os.path.join(self.TempPath, "spreadsheet_does_not_exist.csv")
+        self.assertFalse(sheet.importFile(missing, ",", '"', "\\"))
+        self.assertEqual(sheet.getContents("A1"), before)
