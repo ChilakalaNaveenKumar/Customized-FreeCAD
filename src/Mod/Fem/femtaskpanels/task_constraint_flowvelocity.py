@@ -142,7 +142,7 @@ class _TaskPanel(base_femtaskpanel._BaseTaskPanel):
             self._paramWidget.velocityY.setDisabled(toggled)
 
     def _formulaZEnable(self, toggled):
-        if self._paramWidget.velocitZXBox.isChecked():
+        if self._paramWidget.velocityZBox.isChecked():
             return
         else:
             self._paramWidget.formulaZ.setEnabled(toggled)

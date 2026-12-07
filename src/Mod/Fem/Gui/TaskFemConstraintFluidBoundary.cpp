@@ -467,7 +467,7 @@ void TaskFemConstraintFluidBoundary::updateSubtypeUI()
             ui->buttonDirection->setEnabled(true);
             ui->lineDirection->setEnabled(true);
         }
-        else if (subtype == "massFlowrate") {
+        else if (subtype == "massFlowRate") {
             ui->labelBoundaryValue->setText(QStringLiteral("flowrate [kg/s]"));
             ui->buttonDirection->setEnabled(false);
             ui->lineDirection->setEnabled(false);

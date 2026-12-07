@@ -150,7 +150,7 @@ class GmshTools(ObjectTools):
         elif algoRecombo == "Blossom full-quad":
             self.RecombinationAlgorithm = "3"
         else:
-            self.algoRecombo = "0"
+            self.RecombinationAlgorithm = "0"
 
         # HighOrderOptimize
         optimizers = self.obj.HighOrderOptimize
