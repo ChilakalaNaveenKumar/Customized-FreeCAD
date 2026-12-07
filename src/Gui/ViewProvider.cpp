@@ -421,6 +421,12 @@ Base::Matrix4D ViewProvider::convert(const SbMatrix& smat)
 
 void ViewProvider::addDisplayMaskMode(SoNode* node, const char* type)
 {
+    // adding a mode again (a re-attached Python proxy) replaces its node
+    auto it = _sDisplayMaskModes.find(type);
+    if (it != _sDisplayMaskModes.end() && it->second < pcModeSwitch->getNumChildren()) {
+        pcModeSwitch->replaceChild(it->second, node);
+        return;
+    }
     _sDisplayMaskModes[type] = pcModeSwitch->getNumChildren();
     pcModeSwitch->addChild(node);
 }

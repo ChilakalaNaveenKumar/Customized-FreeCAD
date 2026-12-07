@@ -611,11 +611,18 @@ protected:
             if (ViewProviderT::pcObject && !Proxy.getValue().is(Py::_None())) {
                 if (!_attached) {
                     _attached = true;
+                    attachedProxy = Proxy.getValue().ptr();
                     imp->attach(ViewProviderT::pcObject);
                     ViewProviderT::attach(ViewProviderT::pcObject);
                     // needed to load the right display mode after they're known now
                     ViewProviderT::DisplayMode.touch();
                     ViewProviderT::setOverrideMode(viewerMode);
+                }
+                else if (Proxy.getValue().ptr() != attachedProxy) {
+                    // a new proxy object (e.g. restoreContent) must be attached too (OUR-LOG-02)
+                    attachedProxy = Proxy.getValue().ptr();
+                    imp->attach(ViewProviderT::pcObject);
+                    ViewProviderT::DisplayMode.touch();
                 }
                 if (!this->testStatus(Gui::isRestoring) && !canAddToSceneGraph()) {
                     this->getDocument()->toggleInSceneGraph(this);
@@ -764,6 +771,7 @@ private:
     mutable std::string defaultMode;
     std::string viewerMode;
     bool _attached {false};
+    PyObject* attachedProxy {nullptr};  // identity only, not owned
 };
 
 // Special Feature-Python classes
