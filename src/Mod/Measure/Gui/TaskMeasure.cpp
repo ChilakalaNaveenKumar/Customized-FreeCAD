@@ -23,7 +23,10 @@
  **************************************************************************/
 
 
+#include <QAbstractSpinBox>
 #include <QApplication>
+#include <QPlainTextEdit>
+#include <QTextEdit>
 #include <QKeyEvent>
 
 
@@ -298,6 +301,7 @@ void TaskMeasure::createObject(const App::MeasureType* measureType)
         if (!_mMeasureObject) {
             return;
         }
+        _mMeasureObjectT = _mMeasureObject;
 
         // Create an instance of the pyMeasureClass, the classe's initializer sets the object as
         // proxy
@@ -315,6 +319,7 @@ void TaskMeasure::createObject(const App::MeasureType* measureType)
         _mMeasureObject = dynamic_cast<Measure::MeasureBase*>(
             doc->addObject(measureType->measureObject.c_str(), measureType->label.c_str())
         );
+        _mMeasureObjectT = _mMeasureObject;
     }
 }
 
@@ -328,8 +333,16 @@ void TaskMeasure::update()
     }
 }
 
+void TaskMeasure::validateMeasureObject()
+{
+    if (_mMeasureObject && _mMeasureObjectT.getObject() != _mMeasureObject) {
+        _mMeasureObject = nullptr;
+    }
+}
+
 void TaskMeasure::tryUpdate()
 {
+    validateMeasureObject();
     App::Document* doc = App::GetApplication().getActiveDocument();
     if (!doc) {
         return;
@@ -542,6 +555,7 @@ bool TaskMeasure::apply()
 
 bool TaskMeasure::apply(bool reset)
 {
+    validateMeasureObject();
     ensureGroup(_mMeasureObject);
     _mMeasureObject = nullptr;
     if (reset) {
@@ -598,6 +612,7 @@ void TaskMeasure::deactivate()
 
 void TaskMeasure::removeObject()
 {
+    validateMeasureObject();
     if (_mMeasureObject == nullptr) {
         return;
     }
@@ -661,8 +676,33 @@ void TaskMeasure::setupShortcuts(QWidget* parent)
     connect(shortcutQuit, &QShortcut::activated, this, &TaskMeasure::quitMeasurement);
 }
 
+namespace
+{
+// Return and Escape are application shortcuts; hand them back to a text editor outside the task.
+bool forwardKeyToForeignEditor(int key, const QWidget* ownContent)
+{
+    QWidget* focus = QApplication::focusWidget();
+    if (!focus || (ownContent && ownContent->isAncestorOf(focus))) {
+        return false;
+    }
+    const bool isEditor = qobject_cast<QLineEdit*>(focus) || qobject_cast<QAbstractSpinBox*>(focus)
+        || qobject_cast<QTextEdit*>(focus) || qobject_cast<QPlainTextEdit*>(focus);
+    if (!isEditor) {
+        return false;
+    }
+    QKeyEvent press(QEvent::KeyPress, key, Qt::NoModifier);
+    QKeyEvent release(QEvent::KeyRelease, key, Qt::NoModifier);
+    QApplication::sendEvent(focus, &press);
+    QApplication::sendEvent(focus, &release);
+    return true;
+}
+}  // namespace
+
 void TaskMeasure::saveMeasurement()
 {
+    if (forwardKeyToForeignEditor(Qt::Key_Return, formLayout ? formLayout->parentWidget() : nullptr)) {
+        return;
+    }
     // Save object. Indirectly dependent on whether the apply button is enabled
     // enabled if valid measurement object.
     if (buttonBox) {
@@ -672,6 +712,9 @@ void TaskMeasure::saveMeasurement()
 
 void TaskMeasure::quitMeasurement()
 {
+    if (forwardKeyToForeignEditor(Qt::Key_Escape, formLayout ? formLayout->parentWidget() : nullptr)) {
+        return;
+    }
     if (this->hasSelection()) {
         this->reset();
     }

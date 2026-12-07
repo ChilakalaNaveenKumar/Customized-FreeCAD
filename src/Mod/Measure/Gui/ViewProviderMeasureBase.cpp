@@ -405,6 +405,8 @@ void ViewProviderMeasureBase::setLabelValue(const std::string& value)
         pLabel->string.set1Value(i, it.toUtf8().constData());
         i++;
     }
+    // drop lines left over from a longer previous value
+    pLabel->string.setNum(i);
 }
 
 void ViewProviderMeasureBase::setLabelTranslation(const SbVec3f& position)

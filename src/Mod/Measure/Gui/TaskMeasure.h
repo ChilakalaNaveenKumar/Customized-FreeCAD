@@ -36,6 +36,7 @@
 
 #include <App/Application.h>
 #include <App/Document.h>
+#include <App/DocumentObserver.h>
 #include <App/MeasureManager.h>
 #include <Gui/Document.h>
 #include <Gui/DocumentObserver.h>
@@ -92,6 +93,8 @@ private:
     void quitMeasurement();
 
     Measure::MeasureBase* _mMeasureObject = nullptr;
+    // Resolves by name, so it detects an object removed behind our back (undo, document close).
+    App::DocumentObjectT _mMeasureObjectT;
 
     QFormLayout* formLayout {nullptr};
     QLineEdit* valueResult {nullptr};
@@ -106,6 +109,7 @@ private:
     fastsignals::connection m_deletedConnection;
 
     void removeObject();
+    void validateMeasureObject();
     void onModeChanged(int index);
     void onUnitChanged(int index);
     void autoSaveChanged(bool checked);
