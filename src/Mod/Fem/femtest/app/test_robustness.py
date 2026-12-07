@@ -584,3 +584,25 @@ class TestMeshTools(unittest.TestCase):
         data = read_fenics_mesh_xml(path)
         os.remove(path)
         self.assertEqual(len(data["Hexa8Elem"]), 1)
+
+    def test_working_directory_without_preference(self):
+        import os
+
+        import ObjectsFem
+        from femsolver.calculix.calculixtools import CalculiXTools
+
+        general = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Fem/General")
+        keys = ("UseTempDirectory", "UseBesideDirectory", "UseCustomDirectory")
+        saved = {key: general.GetBool(key, False) for key in keys}
+        try:
+            for key in keys:
+                general.SetBool(key, False)
+            doc = FreeCAD.newDocument("WorkingDir")
+            solver = ObjectsFem.makeSolverCalculiX(doc, "SolverCalculiX")
+            solver.WorkingDirectory = ""
+            CalculiXTools(solver)
+            self.assertTrue(os.path.isdir(solver.WorkingDirectory))
+        finally:
+            for key in keys:
+                general.SetBool(key, saved[key])
+            FreeCAD.closeDocument(doc.Name)

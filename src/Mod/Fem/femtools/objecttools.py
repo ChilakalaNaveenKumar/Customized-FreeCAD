@@ -72,6 +72,9 @@ class ObjectTools(ABC):
                     base_dir = FreeCAD.ConfigGet("UserHomePath")
                 self.obj.WorkingDirectory = os.path.join(base_dir, sub_dir)
                 os.makedirs(self.obj.WorkingDirectory, exist_ok=True)
+            else:
+                # no preference selected
+                self.obj.WorkingDirectory = tempfile.mkdtemp(prefix="fem_")
 
     @abstractmethod
     def prepare(self):
