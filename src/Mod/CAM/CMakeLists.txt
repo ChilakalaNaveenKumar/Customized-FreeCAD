@@ -639,6 +639,7 @@ SET(Tests_SRCS
     CAMTests/TestPathMillFacing.py
     CAMTests/TestPathOpDeburr.py
     CAMTests/TestPathOpDeprecation.py
+    CAMTests/TestPathOpRobustness.py
     CAMTests/TestPathOpUtil.py
     CAMTests/TestPostCore.py
     CAMTests/TestPostProcessor.py

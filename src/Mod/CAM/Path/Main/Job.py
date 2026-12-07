@@ -1044,7 +1044,15 @@ class ObjectJob:
     def getCycleTime(self):
         seconds = 0
         errorStr = ""
-        for op in self.obj.Operations.Group:
+
+        def operations(group):
+            for op in group:
+                if hasattr(op, "Path"):
+                    yield op
+                elif hasattr(op, "Group"):
+                    yield from operations(op.Group)
+
+        for op in operations(self.obj.Operations.Group):
             result = getCycleTimeEstimate(op, formatted=False)
             if isinstance(result, (int, float)):
                 seconds += result

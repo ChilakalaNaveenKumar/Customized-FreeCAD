@@ -103,6 +103,11 @@ class ObjectProbing(PathOp.ObjectOp):
             )
 
     def nextpoint(self, startpoint=0.0, endpoint=0.0, count=3):
+        if count < 1:
+            return
+        if count == 1:
+            yield (startpoint + endpoint) / 2
+            return
         curstep = 0
         dist = (endpoint - startpoint) / (count - 1)
         while curstep <= count - 1:
