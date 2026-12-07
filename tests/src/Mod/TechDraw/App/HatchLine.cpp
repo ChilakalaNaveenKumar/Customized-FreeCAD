@@ -23,3 +23,11 @@ TEST_F(TestHatchLine, halfTurnLineIsHorizontal)
     EXPECT_DOUBLE_EQ(line.getIntervalX(), 0.0);
     EXPECT_DOUBLE_EQ(line.getIntervalY(), 5.0);
 }
+
+// a number too large for a double in a pattern file is a bad cell, not an exception
+TEST_F(TestHatchLine, outOfRangeNumberIsToleratedInPatternLine)
+{
+    std::string spec {"45, 0, 0, 1e999, 5"};
+
+    EXPECT_NO_THROW(TechDraw::PATLineSpec line(spec));
+}
