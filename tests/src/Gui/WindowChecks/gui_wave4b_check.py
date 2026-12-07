@@ -2282,7 +2282,49 @@ def t_11665():
     )
 
 
+def t_18837():
+    # the corner points of a large sketch can be picked in the 3D view from every side of the
+    # point, not only where no line is hit first (GH-18837)
+    import Part
+
+    V = App.Vector
+    doc = App.newDocument("G18837")
+    sk = doc.addObject("Sketcher::SketchObject", "Sketch")
+    pts = [V(0, 0, 0), V(1600, 0, 0), V(1100, 700, 0), V(400, 900, 0)]
+    for a, b in zip(pts, pts[1:] + pts[:1]):
+        sk.addGeometry(Part.LineSegment(a, b))
+    sk.addGeometry(Part.LineSegment(pts[0], pts[2]))
+    doc.recompute()
+    view, gl, hover = _hover_view()
+    view.setCameraType("Orthographic")
+    view.viewTop()
+    view.fitAll()
+    pump(1000)
+    H = gl.height()
+    r = view.getSize()[0] / gl.width()
+    counts = []
+    for p in pts:
+        name = next(
+            "Vertex%d" % (i + 1)
+            for i, v in enumerate(sk.Shape.Vertexes)
+            if v.Point.distanceToPoint(p) < 1e-6
+        )
+        px, py = view.getPointOnViewport(p)
+        cx, cy = px / r, H - py / r
+        counts.append(
+            sum(
+                hover(cx + dx / r, cy + dy / r) == name
+                for dx in range(-3, 4)
+                for dy in range(-3, 4)
+            )
+        )
+    ok = min(counts) >= 40
+    log("GH-18837 pixels of 49 that pick each sketch corner:", counts, "PASS" if ok else "FAIL")
+    App.closeDocument(doc.Name)
+
+
 NEEDS_WINDOW = {
+    "t_18837",
     "t_11665",
     "t_31047",
     "t_31047old",
@@ -2311,7 +2353,7 @@ NEEDS_WINDOW = {
     "t_34102",
 }
 # these need the window on screen but not the keyboard focus (mouse moves and renderings only)
-SHOWN_ONLY = {"t_26078", "t_21711", "t_11665"}
+SHOWN_ONLY = {"t_26078", "t_21711", "t_11665", "t_18837"}
 names = os.environ.get("TESTS", "").split()
 tests = [n for n in sorted(globals()) if n.startswith("t_") and (not names or n in names)]
 _app = QtWidgets.QApplication.instance()
