@@ -70,6 +70,7 @@ class _TaskPanel(base_femtaskpanel._BaseTaskPanel):
 
     def accept(self):
         self.obj.Rotation = self.rotation
+        self.obj.References = self.selectionWidget.references
         self.selectionWidget.finish_selection()
         return super().accept()
 
