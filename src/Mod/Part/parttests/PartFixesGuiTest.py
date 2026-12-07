@@ -618,3 +618,21 @@ class PartFixesGuiTest(unittest.TestCase):
         FreeCADGui.runCommand("Std_ViewFitAll")  # any command refreshes the command states
         self.flush(400)
         self.assertTrue(shows("C, S"), "the edge filter icon stays on although its gate is gone")
+
+    # GH-10468
+    def test_mirror_of_an_object_in_a_group_is_added_to_that_group(self):
+        group = self.doc.addObject("App::DocumentObjectGroup", "Group")
+        box = self.doc.addObject("Part::Box", "Box")
+        group.addObject(box)
+        self.doc.recompute()
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.runCommand("Part_Mirror")
+        self.flush(150)
+        tree = FreeCADGui.getMainWindow().findChild(QtGui.QTreeWidget, "shapes")
+        self.assertIsNotNone(tree)
+        items = [tree.topLevelItem(i) for i in range(tree.topLevelItemCount())]
+        [i for i in items if i.data(0, QtCore.Qt.UserRole) == box.Name][0].setSelected(True)
+        FreeCADGui.Control.activeTaskDialog().accept()
+        self.flush(150)
+        mirror = [o for o in self.doc.Objects if o.TypeId == "Part::Mirroring"][0]
+        self.assertIn(mirror, group.Group)

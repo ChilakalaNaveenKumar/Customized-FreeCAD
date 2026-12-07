@@ -46,6 +46,8 @@
 #include <App/Application.h>
 #include <App/Document.h>
 #include <App/DocumentObject.h>
+#include <App/GeoFeatureGroupExtension.h>
+#include <App/GroupExtension.h>
 #include <App/Link.h>
 #include <App/Part.h>
 #include <Gui/Application.h>
@@ -389,6 +391,11 @@ bool Mirroring::accept()
         Gui::copyVisualT(dst, "ShapeAppearance", src);
         Gui::copyVisualT(dst, "LineColor", src);
         Gui::copyVisualT(dst, "PointColor", src);
+        // the mirror stays next to its source when that is in a plain group
+        if (auto* group = App::GroupExtension::getGroupOfObject(src); group
+            && !group->hasExtension(App::GeoFeatureGroupExtension::getExtensionClassTypeId())) {
+            group->getExtensionByType<App::GroupExtension>()->addObject(dst);
+        }
     }
 
     activeDoc->commitTransaction();
