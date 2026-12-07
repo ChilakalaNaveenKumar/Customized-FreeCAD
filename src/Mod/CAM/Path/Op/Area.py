@@ -298,7 +298,13 @@ class ObjectOp(PathOp.ObjectOp):
             Path.Log.debug(f"sections = {sections}")
 
             if pocketOp and obj.Proxy.__module__ == "Path.Op.Pocket":
-                sections = self._sectionsWithoutUndercuts(sections)
+                # the tool enters through the top of the model (the removal shape goes on above it)
+                top = min([shape.BoundBox.ZMax] + [m.Shape.BoundBox.ZMax for m in self.model])
+                top -= areaParams["SectionTolerance"]
+                opening = area.makeSections(
+                    mode=0, project=self.areaOpUseProjection(obj), heights=[top]
+                )
+                sections = self._sectionsWithoutUndercuts(sections, opening)
 
             # Rest machining
             if getattr(obj, "UseRestMachining", False):
@@ -565,7 +571,7 @@ class ObjectOp(PathOp.ObjectOp):
         """areaOpShapes(obj) ... return all shapes to be processed by Path.Area for this op.
         Must be overwritten by subclasses."""
 
-    def _sectionsWithoutUndercuts(self, sections):
+    def _sectionsWithoutUndercuts(self, sections, opening=()):
         """Limit the sections of a 3D pocket to what a tool coming from above can reach.
 
         A section that is wider than the ones above it lies under an overhang: the tool
@@ -575,6 +581,10 @@ class ObjectOp(PathOp.ObjectOp):
         reachable = None
         tolerance = 1e-4
         try:
+            for section in opening:
+                raw = section.toTopoShape()
+                if raw.Wires:
+                    reachable = Part.makeFace(raw.Wires, "Part::FaceMakerBullseye")
             for section in sorted(sections, key=lambda s: -s.toTopoShape().BoundBox.ZMin):
                 raw = section.toTopoShape()
                 if not raw.Wires:

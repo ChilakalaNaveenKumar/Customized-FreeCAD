@@ -839,9 +839,9 @@ class TestPathPocket(PathTestBase):
                 level = round(z, 3)
                 reach[level] = max(reach.get(level, 0), math.hypot(x - 30, y - 30) + 1)
         self.assertIn(12.0, reach)
-        # at the first level the hole is 3.375 wide; nothing below may be cut wider than that
+        # the opening is 3 wide at the top: no level, the first included, may be cut wider
         first = reach[max(reach)]
-        self.assertLess(first, 3.375 + 0.05)
+        self.assertLess(first, 3 + 0.05)
         for level, radius in reach.items():
             self.assertLess(radius, first + 0.05, "z %s" % level)
 
