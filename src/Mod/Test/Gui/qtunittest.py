@@ -45,6 +45,22 @@ import string
 ##############################################################################
 
 
+def _loadFailure(testName, exc):
+    "A test case that fails with the exception that stopped the test from being loaded"
+
+    class LoadFailure(unittest.TestCase):
+        def runTest(self):
+            raise exc
+
+        def id(self):
+            return "Unable to load test '%s'" % testName
+
+        def __str__(self):
+            return self.id()
+
+    return LoadFailure()
+
+
 class BaseGUITestRunner:
     """Subclass this class to create a GUI TestRunner that uses a specific
     windowing toolkit. The class takes care of running tests in the correct
@@ -79,15 +95,10 @@ class BaseGUITestRunner:
         self.__rollbackImporter = RollbackImporter()
         try:
             test = unittest.defaultTestLoader.loadTestsFromName(testName)
-        except Exception:
-            exc_type, exc_value, exc_tb = sys.exc_info()
-            # apply(traceback.print_exception,sys.exc_info())
+        except Exception as exc:
             traceback.print_exception(*sys.exc_info())
-            self.errorDialog(
-                "Unable to run test '%s'" % testName,
-                "Error loading specified test: %s, %s" % (exc_type, exc_value),
-            )
-            return
+            # Report it as a failing test: a dialog alone would leave a run with no failures
+            test = _loadFailure(testName, exc)
         self.currentResult = GUITestResult(self)
         self.totalTests = test.countTestCases()
         self.running = 1
