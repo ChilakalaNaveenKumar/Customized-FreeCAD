@@ -385,3 +385,42 @@ class TestArchRegressions(TestArchBase.TestArchBase):
         smoothing = numpy.array([1], numpy.uint32)
         normals = util.calculate_normals_by_cross_product(points, faces, smoothing)
         self.assertEqual(len(normals), 2)
+
+    def test_ifc_export_uses_the_chosen_schema(self):
+        """The IFC version saved in the preferences is used for the export."""
+        from importers import exportIFC
+
+        params = App.ParamGet("User parameter:BaseApp/Preferences/Mod/BIM")
+        old = params.GetString("DefaultIfcExportVersion", "")
+        try:
+            params.SetString("DefaultIfcExportVersion", "IFC2X3")
+            self.assertEqual(exportIFC.getPreferences()["SCHEMA"], "IFC2X3")
+        finally:
+            if old:
+                params.SetString("DefaultIfcExportVersion", old)
+            else:
+                params.RemString("DefaultIfcExportVersion")
+
+    def test_structural_export_connects_the_first_member(self):
+        """Two members meeting in a node are both connected to it."""
+        import ifcopenshell
+        from importers import exportIFC
+
+        beam1 = Arch.makeStructure(length=300, width=300, height=1000)
+        beam1.Nodes = [App.Vector(0, 0, 0), App.Vector(1000, 0, 0)]
+        beam2 = Arch.makeStructure(length=300, width=300, height=1000)
+        beam2.Nodes = [App.Vector(1000, 0, 0), App.Vector(1000, 1000, 0)]
+        self.document.recompute()
+        preferences = exportIFC.getPreferences()
+        preferences["EXPORT_MODEL"] = "struct"
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "struct.ifc")
+            exportIFC.export([beam1, beam2], path, preferences=preferences)
+            ifcfile = ifcopenshell.open(path)
+        node_relations = [
+            rel
+            for rel in ifcfile.by_type("IfcRelConnectsStructuralMember")
+            if rel.RelatedStructuralConnection.is_a("IfcStructuralPointConnection")
+        ]
+        members = {rel.RelatingStructuralMember.id() for rel in node_relations}
+        self.assertEqual(len(members), 2)

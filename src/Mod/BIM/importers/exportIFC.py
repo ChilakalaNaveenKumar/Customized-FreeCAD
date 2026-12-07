@@ -235,11 +235,10 @@ def getPreferences():
         print("Could not retrieve IfcOpenShell version. Version is set to {}".format(ifcos_version))
 
     # set schema
-    if hasattr(ifcopenshell, "schema_identifier"):
-        schema = ifcopenshell.schema_identifier
-    else:
-        # v0.6 onwards allows one to set our own schema
-        schema = PARAMS.GetString("DefaultIfcExportVersion", "IFC4")
+    # the user's choice wins over the default schema of IfcOpenShell
+    schema = PARAMS.GetString("DefaultIfcExportVersion", "")
+    if not schema:
+        schema = getattr(ifcopenshell, "schema_identifier", "IFC4")
     preferences["SCHEMA"] = schema
 
     return preferences

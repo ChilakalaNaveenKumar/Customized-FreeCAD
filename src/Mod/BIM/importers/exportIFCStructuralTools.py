@@ -31,14 +31,19 @@ ALLOW_LINEAR_OBJECTS = True  # allow non-solid objects (wires, etc) to become an
 
 structural_nodes = {}  # this keeps track of nodes during this session
 structural_curves = {}  # this keeps track of structural curves during this session
+first_members = (
+    {}
+)  # the first member that used a node or curve, connected when a second one shows up
 scaling = 1.0  # this keeps track of scaling during this session
 
 
 def setup(ifcfile, ifcbin, scale):
     """Creates all the needed setup for structural model."""
 
-    global structural_nodes, scaling
+    global structural_nodes, structural_curves, first_members, scaling
     structural_nodes = {}
+    structural_curves = {}
+    first_members = {}
     scaling = scale
     import ifcopenshell
 
@@ -348,6 +353,7 @@ def createStructuralMember(ifcfile, ifcbin, obj):
                 # there is another member with same point, create a new node connection
                 structPntConn = createStructuralNode(ifcfile, ifcbin, vert)
                 structural_nodes[vertCoord] = structPntConn
+                connectFirstMember(ifcfile, ownerHistory, uid, ("node", vertCoord), structPntConn)
             ifcfile.createIfcRelConnectsStructuralMember(
                 uid(),
                 ownerHistory,
@@ -363,6 +369,7 @@ def createStructuralMember(ifcfile, ifcbin, obj):
         else:
             # just add the point, no other member using it yet
             structural_nodes[vertCoord] = None
+            first_members[("node", vertCoord)] = structuralMember
 
     # check for existing connection curves
     for edge in edges:
@@ -400,13 +407,25 @@ def createStructuralMember(ifcfile, ifcbin, obj):
                 # there is another member with same edge, create a new curve connection
                 strucCrvConn = createStructuralCurve(ifcfile, ifcbin, edge)
                 structural_curves[verts] = strucCrvConn
+                connectFirstMember(ifcfile, None, uid, ("curve", verts), strucCrvConn)
             ifcfile.createIfcRelConnectsStructuralMember(
                 uid(), None, None, None, structuralMember, strucCrvConn, None, None, None, None
             )
         else:
             # just add the curve, no other member using it yet
             structural_curves[verts] = None
+            first_members[("curve", verts)] = structuralMember
     return structuralMember
+
+
+def connectFirstMember(ifcfile, ownerHistory, uid, key, connection):
+    """Connects the member that first used a node or curve to the connection just created"""
+
+    member = first_members.pop(key, None)
+    if member:
+        ifcfile.createIfcRelConnectsStructuralMember(
+            uid(), ownerHistory, None, None, member, connection, None, None, None, None
+        )
 
 
 def createStructuralGroup(ifcfile):
