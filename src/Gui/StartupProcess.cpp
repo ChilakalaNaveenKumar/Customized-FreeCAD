@@ -617,6 +617,12 @@ void StartupPostProcess::checkParameters()
 
 void StartupPostProcess::checkVersionMigration() const
 {
+    // automated and hidden starts set this so that start-up never waits on the dialog
+    if (App::GetApplication()
+            .GetParameterGroupByPath("User parameter:BaseApp/Preferences/General")
+            ->GetBool("SkipVersionMigration", false)) {
+        return;
+    }
     auto migrator = new Dialog::DlgVersionMigrator(mainWindow);
     migrator->exec();
     migrator->deleteLater();
