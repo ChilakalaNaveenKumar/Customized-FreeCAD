@@ -52,7 +52,6 @@ protected:
 
 private:
 #define FC_PY_SEL_OBSERVER \
-    FC_PY_ELEMENT(onSelectionChanged) \
     FC_PY_ELEMENT(addSelection) \
     FC_PY_ELEMENT(removeSelection) \
     FC_PY_ELEMENT(setSelection) \
