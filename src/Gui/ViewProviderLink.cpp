@@ -3469,6 +3469,9 @@ void ViewProviderLink::setEditViewer(Gui::View3DInventorViewer* viewer, int ModN
 
 void ViewProviderLink::unsetEditViewer(Gui::View3DInventorViewer* viewer)
 {
+    if (dragCtx && dragCtx->cmdPending) {
+        getDocument()->abortCommand();
+    }
     dragCtx.reset();
 
     inherited::unsetEditViewer(viewer);
@@ -3508,6 +3511,9 @@ void ViewProviderLink::dragStartCallback(void* data, SoDragger*)
     auto me = static_cast<ViewProviderLink*>(data);
 
     me->dragCtx->initialPlacement = me->getDraggerPlacement();
+    // one undo step per drag, committed or aborted in dragFinishCallback
+    me->getDocument()->openCommand(QT_TRANSLATE_NOOP("Command", "Link drag"));
+    me->dragCtx->cmdPending = true;
     me->callDraggerProxy("onDragStart");
 }
 
@@ -3523,6 +3529,7 @@ void ViewProviderLink::dragFinishCallback(void* data, SoDragger*)
         else {
             me->getDocument()->commitCommand();
         }
+        me->dragCtx->cmdPending = false;
     }
 }
 
