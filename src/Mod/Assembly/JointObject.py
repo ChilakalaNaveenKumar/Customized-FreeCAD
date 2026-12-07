@@ -2488,5 +2488,8 @@ class TaskAssemblyCreateJoint(QtCore.QObject):
         self.presel_ref = [comp, [new_sub]]
 
     def clearSelection(self, doc_name):
+        # Only a new joint is reset; an edited joint keeps its references (GH-32967)
+        if not self.creating:
+            return
         self.refs.clear()
         self.updateJoint()
