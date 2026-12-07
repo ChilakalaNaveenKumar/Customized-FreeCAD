@@ -22,6 +22,10 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <numeric>
 #include <boost/algorithm/string.hpp>
 #include <boost/lexical_cast.hpp>
 #include <boost/tokenizer.hpp>
@@ -35,6 +39,8 @@
 #include <Base/FileInfo.h>
 #include <Base/Stream.h>
 #include <Base/Tools.h>
+#include <Base/Vector3D.h>
+#include <Base/Tools2D.h>
 
 #include "ReaderOBJ.h"
 
@@ -235,15 +241,125 @@ private:
         }
 
         StartNewSegment();
-        if (num == 4) {  // NOLINT
-            AddFace(corners[0], corners[1], corners[2]);
-            AddFace(corners[2], corners[3], corners[0]);
-            return;
+        if (num > 3 && !IsConvex(corners)) {
+            // a fan would leave concave polygons partly outside and with flipped facets
+            if (AddEarClipped(corners)) {
+                return;
+            }
         }
-        // triangle, or a fan for polygons with more than four corners
         for (std::size_t i = 1; i + 1 < num; i++) {
             AddFace(corners[0], corners[i], corners[i + 1]);
         }
+    }
+
+    bool HasPoints(const std::vector<int>& corners) const
+    {
+        return std::ranges::all_of(corners, [this](int index) {
+            return index >= 0 && static_cast<std::size_t>(index) < meshPoints.size();
+        });
+    }
+
+    // Newell normal of the polygon
+    Base::Vector3f Normal(const std::vector<int>& corners) const
+    {
+        Base::Vector3f normal;
+        for (std::size_t i = 0; i < corners.size(); i++) {
+            const Base::Vector3f& p = meshPoints[corners[i]];
+            const Base::Vector3f& q = meshPoints[corners[(i + 1) % corners.size()]];
+            normal.x += (p.y - q.y) * (p.z + q.z);
+            normal.y += (p.z - q.z) * (p.x + q.x);
+            normal.z += (p.x - q.x) * (p.y + q.y);
+        }
+        return normal;
+    }
+
+    bool IsConvex(const std::vector<int>& corners) const
+    {
+        if (!HasPoints(corners)) {
+            return true;  // keep the fan; invalid indices are dropped later
+        }
+        const Base::Vector3f normal = Normal(corners);
+        const std::size_t num = corners.size();
+        for (std::size_t i = 0; i < num; i++) {
+            const Base::Vector3f& p = meshPoints[corners[i]];
+            const Base::Vector3f& q = meshPoints[corners[(i + 1) % num]];
+            const Base::Vector3f& r = meshPoints[corners[(i + 2) % num]];
+            if (((q - p) % (r - q)) * normal < 0.0F) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // Ear clipping in the plane of the polygon; an ear may touch, but not contain, other corners
+    // only when no clean ear is left
+    bool AddEarClipped(const std::vector<int>& corners)
+    {
+        const Base::Vector3f normal = Normal(corners);
+        // drop the dominant axis of the normal and keep the winding counter-clockwise
+        const float ax = std::fabs(normal.x);
+        const float ay = std::fabs(normal.y);
+        const float az = std::fabs(normal.z);
+        const int drop = (ax >= ay && ax >= az) ? 0 : (ay >= az ? 1 : 2);
+        const float sign = (drop == 0 ? normal.x : (drop == 1 ? normal.y : normal.z)) < 0 ? -1 : 1;
+        std::vector<Base::Vector2d> pts;
+        for (int index : corners) {
+            const Base::Vector3f& p = meshPoints[index];
+            const float u = drop == 0 ? p.y : (drop == 1 ? p.z : p.x);
+            const float v = drop == 0 ? p.z : (drop == 1 ? p.x : p.y);
+            pts.emplace_back(u, sign * v);
+        }
+        auto cross = [&](std::size_t a, std::size_t b, std::size_t c) {
+            return (pts[b].x - pts[a].x) * (pts[c].y - pts[a].y)
+                - (pts[b].y - pts[a].y) * (pts[c].x - pts[a].x);
+        };
+        std::vector<std::size_t> ring(corners.size());
+        std::iota(ring.begin(), ring.end(), 0);
+        std::vector<std::array<std::size_t, 3>> faces;
+        while (ring.size() > 3) {
+            bool clipped = false;
+            for (bool allowTouch : {false, true}) {
+                for (std::size_t i = 0; i < ring.size() && !clipped; i++) {
+                    std::size_t a = ring[(i + ring.size() - 1) % ring.size()];
+                    std::size_t b = ring[i];
+                    std::size_t c = ring[(i + 1) % ring.size()];
+                    if (cross(a, b, c) <= 0.0) {
+                        continue;  // reflex or degenerate corner
+                    }
+                    bool ear = true;
+                    for (std::size_t p : ring) {
+                        if (p == a || p == b || p == c) {
+                            continue;
+                        }
+                        double d1 = cross(a, b, p);
+                        double d2 = cross(b, c, p);
+                        double d3 = cross(c, a, p);
+                        bool inside = allowTouch ? (d1 > 0 && d2 > 0 && d3 > 0)
+                                                 : (d1 >= 0 && d2 >= 0 && d3 >= 0);
+                        if (inside) {
+                            ear = false;
+                            break;
+                        }
+                    }
+                    if (ear) {
+                        faces.push_back({a, b, c});
+                        ring.erase(ring.begin() + static_cast<std::ptrdiff_t>(i));
+                        clipped = true;
+                    }
+                }
+                if (clipped) {
+                    break;
+                }
+            }
+            if (!clipped) {
+                return false;  // self-intersecting polygon
+            }
+        }
+        faces.push_back({ring[0], ring[1], ring[2]});
+        for (const auto& face : faces) {
+            AddFace(corners[face[0]], corners[face[1]], corners[face[2]]);
+        }
+        return true;
     }
 
     void StartNewSegment()

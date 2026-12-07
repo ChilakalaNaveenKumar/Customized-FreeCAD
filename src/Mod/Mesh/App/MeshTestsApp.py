@@ -930,6 +930,21 @@ class MeshRobustnessCases(unittest.TestCase):
         labels = self._insertObj("early.obj", verts + "f 1 2 3\ng second\nf 2 3 4\n")
         self.assertEqual(labels[1], "second")
 
+    def testObjConcavePolygonIsTriangulatedInside(self):
+        # OUR-BIM-06: an L-shaped face fanned from a reflex corner left facets outside, flipped
+        verts = "v 2 1 0\nv 1 1 0\nv 1 2 0\nv 0 2 0\nv 0 0 0\nv 2 0 0\n"
+        mesh = Mesh.Mesh(self._write("concave.obj", verts + "f 1 2 3 4 5 6\n"))
+        self.assertEqual(mesh.CountFacets, 4)
+        self.assertAlmostEqual(mesh.Area, 3.0, 5)
+        for facet in mesh.Facets:
+            self.assertGreater(facet.Normal.z, 0.99)
+
+    def testObjConvexPolygonKeepsItsFan(self):
+        verts = "v 0 0 0\nv 2 0 0\nv 3 1 0\nv 2 2 0\nv 0 2 0\n"
+        mesh = Mesh.Mesh(self._write("convex.obj", verts + "f 1 2 3 4 5\n"))
+        self.assertEqual(mesh.CountFacets, 3)
+        self.assertAlmostEqual(mesh.Area, 5.0, 5)
+
     def testThreeMfKeepsCoordinatePrecision(self):
         mesh = Mesh.Mesh([(0.0, 0.0, 0.0), (12345.678, 0.0, 0.0), (0.0, 54321.123, 0.0)])
         path = join(self.tmp, "precision.3mf")
