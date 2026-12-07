@@ -21,6 +21,7 @@
  *                                                                          *
  ***************************************************************************/
 
+#include <QApplication>
 #include <QBuffer>
 #include <QPainter>
 
@@ -151,7 +152,11 @@ QPixmap Gui::InputHintWidget::generateKeyIcon(const InputHint::UserInput key, co
     constexpr int radius = 2;
     const int iconSymbolHeight = height - 2 * margin;
 
-    const QFont font(QStringLiteral("sans"), 10, QFont::Bold);
+    // the application font: a "sans" family is missing on macOS and makes Qt scan all
+    // font aliases at the first key icon (GH-30294)
+    QFont font = QApplication::font();
+    font.setPointSize(10);
+    font.setBold(true);
     const QFontMetrics fm(font);
     const QString text = inputRepresentation(key);
     const QRect textBoundingRect = fm.tightBoundingRect(text);

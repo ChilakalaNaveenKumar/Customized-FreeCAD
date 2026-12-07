@@ -2759,6 +2759,35 @@ def t_26295():
     log("GH-26295", res, "PASS" if ok else "FAIL")
 
 
+def t_30294():
+    # entering sketch edit (input hint key icons) asks for no missing font family (GH-30294)
+    seen = []
+
+    def handler(mode, context, message):
+        if "missing font family" in message:
+            seen.append(message.split("missing font family")[1][:20])
+
+    previous = QtCore.qInstallMessageHandler(handler)
+    try:
+        mw = Gui.getMainWindow()
+        mw.showNormal()
+        pump(500)
+        doc = App.newDocument("T30294")
+        sk = doc.addObject("Sketcher::SketchObject", "Sketch")
+        doc.recompute()
+        Gui.ActiveDocument.setEdit(sk.Name)
+        pump(1500)
+        Gui.runCommand("Sketcher_CreateLine", 0)
+        pump(1500)
+        Gui.ActiveDocument.resetEdit()
+        pump(300)
+        App.closeDocument(doc.Name)
+        mw.showMinimized()
+    finally:
+        QtCore.qInstallMessageHandler(previous)
+    log("GH-30294 missing font families asked for:", seen, "PASS" if not seen else "FAIL")
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 for t in [
