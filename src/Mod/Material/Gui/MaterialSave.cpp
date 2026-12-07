@@ -536,11 +536,8 @@ QString MaterialSave::pathFromIndex(const QModelIndex& index) const
 
 void MaterialSave::onContextMenu(const QPoint& pos)
 {
-    QMenu contextMenu(tr("Context Menu"), this);
-
-    contextMenu.addAction(&_deleteAction);
-
-    contextMenu.exec(ui->treeMaterials->mapToGlobal(pos));
+    // deleteSelected does nothing yet, so offering Delete would only mislead
+    Q_UNUSED(pos)
 }
 
 void MaterialSave::onDelete(bool checked)

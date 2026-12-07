@@ -28,6 +28,7 @@
 #include <algorithm>
 #include <fastsignals/signal.h>
 
+#include <App/PropertyStandard.h>
 #include <Base/Console.h>
 #include <Gui/Application.h>
 #include <Gui/Command.h>
@@ -246,6 +247,14 @@ void DlgMaterialImp::onMaterialSelected(const std::shared_ptr<Materials::Materia
     for (auto it : objects) {
         if (auto prop = dynamic_cast<Materials::PropertyMaterial*>(it->getPropertyByName("ShapeMaterial"))) {
             prop->setValue(*material);
+        }
+        else if (auto vp = Gui::Application::Instance->getViewProvider(it)) {
+            // objects without a ShapeMaterial (meshes) still take the appearance
+            if (auto app = dynamic_cast<App::PropertyMaterialList*>(
+                    vp->getPropertyByName("ShapeAppearance")
+                )) {
+                app->setValue(material->getMaterialAppearance());
+            }
         }
     }
 }
