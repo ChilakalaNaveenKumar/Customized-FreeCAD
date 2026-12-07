@@ -302,6 +302,44 @@ def t_15873():
     )
 
 
+def t_31952():
+    # the Customize dialog's Help button opens its documentation page, not What's This (GH-31952)
+    import Help
+
+    calls = []
+    orig = Help.show
+    Help.show = lambda *a, **k: calls.append(a)
+    try:
+        Gui.runCommand("Std_DlgCustomize")
+        pump(800)
+        dlg = [
+            w
+            for w in QtWidgets.QApplication.topLevelWidgets()
+            if w.metaObject().className() == "Gui::Dialog::DlgCustomizeImp" and w.isVisible()
+        ]
+        btn = [
+            b
+            for b in dlg[0].findChildren(QtWidgets.QPushButton)
+            if b.text().replace("&", "") == "Help"
+        ]
+        btn[0].click()
+        pump(300)
+        whats = QtWidgets.QWhatsThis.inWhatsThisMode()
+        if whats:
+            QtWidgets.QWhatsThis.leaveWhatsThisMode()
+        dlg[0].close()
+        pump(300)
+    finally:
+        Help.show = orig
+    log(
+        "GH-31952 help calls:",
+        calls,
+        "whats-this mode:",
+        whats,
+        "PASS" if calls and not whats else "FAIL",
+    )
+
+
 def property_editors():
     return [
         w

@@ -95,7 +95,10 @@ DlgCustomizeImp::DlgCustomizeImp(QWidget* parent, Qt::WindowFlags fl)
 
     // connections
     //
-    connect(buttonHelp, &QPushButton::clicked, getMainWindow(), &MainWindow::whatsThis);
+    // the widgets' whatsThis texts are prose, not help page names (GH-31952, PR 31953)
+    connect(buttonHelp, &QPushButton::clicked, this, []() {
+        getMainWindow()->showDocumentation(QStringLiteral("Interface_Customization"));
+    });
     connect(buttonClose, &QPushButton::clicked, this, &QDialog::close);
 }
 
