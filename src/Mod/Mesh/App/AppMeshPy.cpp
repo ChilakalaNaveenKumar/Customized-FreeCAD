@@ -156,7 +156,14 @@ private:
         PyMem_Free(Name);
 
         std::unique_ptr<MeshObject> mesh(new MeshObject);
-        mesh->load(EncodedName.c_str());
+        try {
+            if (!mesh->load(EncodedName.c_str())) {
+                throw Py::RuntimeError("Failed to load mesh from file");
+            }
+        }
+        catch (const Base::Exception& e) {
+            throw Py::RuntimeError(e.what());
+        }
         return Py::asObject(new MeshPy(mesh.release()));
     }
     Py::Object open(const Py::Tuple& args)
@@ -173,7 +180,13 @@ private:
         App::Document* pcDoc = App::GetApplication().newDocument();
 
         Mesh::Importer import(pcDoc);
-        import.load(EncodedName);
+        try {
+            import.load(EncodedName);
+        }
+        catch (const Base::Exception& e) {
+            App::GetApplication().closeDocument(pcDoc->getName());
+            throw Py::RuntimeError(e.what());
+        }
 
         return Py::None();
     }
@@ -201,7 +214,12 @@ private:
         }
 
         Mesh::Importer import(pcDoc);
-        import.load(EncodedName);
+        try {
+            import.load(EncodedName);
+        }
+        catch (const Base::Exception& e) {
+            throw Py::RuntimeError(e.what());
+        }
 
         return Py::None();
     }
@@ -298,7 +316,17 @@ private:
             exporter->addObject(it, fTolerance);
         }
 
-        exporter.reset();  // deletes Exporter, mesh file is written by destructor
+        // report a failed write instead of only logging it from the destructor
+        if (auto merge = dynamic_cast<MergeExporter*>(exporter.get())) {
+            try {
+                merge->write();
+            }
+            catch (const Base::Exception& e) {
+                throw Py::RuntimeError(e.what());
+            }
+        }
+
+        exporter.reset();  // deletes Exporter, other exporters write in the destructor
 
         return Py::None();
     }

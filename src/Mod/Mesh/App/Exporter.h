@@ -88,8 +88,7 @@ public:
 
     bool addMesh(const char* name, const MeshObject& mesh) override;
 
-private:
-    /// Write the meshes of the added objects to the output file
+    /// Write the meshes of the added objects to the output file, throws on failure
     void write();
 
 protected:
@@ -97,6 +96,9 @@ protected:
     MeshObject mergingMesh;
     std::string fName;
     // NOLINTEND
+
+private:
+    bool written = false;
 };
 
 // ------------------------------------------------------------------------------------------------

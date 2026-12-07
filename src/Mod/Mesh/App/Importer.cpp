@@ -24,6 +24,7 @@
 
 
 #include <App/Document.h>
+#include <Base/Exception.h>
 
 #include "Importer.h"
 #include "MeshFeature.h"
@@ -75,7 +76,7 @@ void Importer::load(const std::string& fileName)
         }
     }
     else {
-        Base::Console().error("Failed to load {}\n", fileName);
+        throw Base::FileException("Failed to load mesh from file", fileName);
     }
 }
 

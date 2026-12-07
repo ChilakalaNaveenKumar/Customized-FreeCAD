@@ -103,7 +103,10 @@ int MeshPy::PyInit(PyObject* args, PyObject*)
             }
         }
         else if (PyUnicode_Check(pcObj)) {
-            getMeshObjectPtr()->load(PyUnicode_AsUTF8(pcObj));
+            if (!getMeshObjectPtr()->load(PyUnicode_AsUTF8(pcObj))) {
+                PyErr_SetString(PyExc_IOError, "Failed to load mesh from file");
+                return -1;
+            }
         }
         else {
             PyErr_Format(PyExc_TypeError, "Cannot create a mesh out of a '%s'", pcObj->ob_type->tp_name);
@@ -151,8 +154,12 @@ PyObject* MeshPy::read(PyObject* args, PyObject* kwds)
     char* Name {};
     static const std::array<const char*, 2> keywords_path {"Filename", nullptr};
     if (Base::Wrapped_ParseTupleAndKeywords(args, kwds, "et", keywords_path, "utf-8", &Name)) {
-        getMeshObjectPtr()->load(Name);
+        const std::string fileName(Name);
         PyMem_Free(Name);
+        if (!getMeshObjectPtr()->load(fileName.c_str())) {
+            PyErr_SetString(PyExc_IOError, "Failed to load mesh from file");
+            return nullptr;
+        }
         Py_Return;
     }
 
@@ -192,7 +199,10 @@ PyObject* MeshPy::read(PyObject* args, PyObject* kwds)
         Base::PyStreambuf buf(input);
         std::istream str(nullptr);
         str.rdbuf(&buf);
-        getMeshObjectPtr()->load(str, format);
+        if (!getMeshObjectPtr()->load(str, format)) {
+            PyErr_SetString(PyExc_IOError, "Failed to load mesh from stream");
+            return nullptr;
+        }
 
         Py_Return;
     }
@@ -246,6 +256,9 @@ PyObject* MeshPy::write(PyObject* args, PyObject* kwds) const
             &ObjName,
             &List
         )) {
+        // take a copy so the buffer is not leaked when saving throws
+        const std::string fileName(Name);
+        PyMem_Free(Name);
         if (Ext) {
             std::string fmt(Ext);
             boost::to_upper(fmt);
@@ -274,13 +287,12 @@ PyObject* MeshPy::write(PyObject* args, PyObject* kwds) const
             else {
                 mat.binding = MeshCore::MeshIO::OVERALL;
             }
-            getMeshObjectPtr()->save(Name, format, &mat, ObjName);
+            getMeshObjectPtr()->save(fileName.c_str(), format, &mat, ObjName);
         }
         else {
-            getMeshObjectPtr()->save(Name, format, nullptr, ObjName);
+            getMeshObjectPtr()->save(fileName.c_str(), format, nullptr, ObjName);
         }
 
-        PyMem_Free(Name);
         Py_Return;
     }
 
@@ -745,9 +757,21 @@ PyObject* MeshPy::addFacets(PyObject* args)
                     if (PyFloat_Check(seq[0].ptr())) {
                         // every three triples build a triangle
                         facet._aclPoints[0] = Base::getVectorFromTuple<float>((*it).ptr());
-                        ++it;
+                        if (++it == list_f.end()) {
+                            PyErr_SetString(
+                                PyExc_ValueError,
+                                "the number of triples must be a multiple of 3"
+                            );
+                            return nullptr;
+                        }
                         facet._aclPoints[1] = Base::getVectorFromTuple<float>((*it).ptr());
-                        ++it;
+                        if (++it == list_f.end()) {
+                            PyErr_SetString(
+                                PyExc_ValueError,
+                                "the number of triples must be a multiple of 3"
+                            );
+                            return nullptr;
+                        }
                         facet._aclPoints[2] = Base::getVectorFromTuple<float>((*it).ptr());
                     }
                     else if (seq[0].isSequence()) {
@@ -811,6 +835,12 @@ PyObject* MeshPy::addFacets(PyObject* args)
             face._aulPoints[0] = static_cast<long>(Py::Long(f.getItem(0)));
             face._aulPoints[1] = static_cast<long>(Py::Long(f.getItem(1)));
             face._aulPoints[2] = static_cast<long>(Py::Long(f.getItem(2)));
+            for (PointIndex index : face._aulPoints) {
+                if (index >= vertices.size()) {
+                    PyErr_SetString(PyExc_IndexError, "point index out of range");
+                    return nullptr;
+                }
+            }
             faces.push_back(face);
         }
 
@@ -837,8 +867,13 @@ PyObject* MeshPy::removeFacets(PyObject* args)
 
     std::vector<FacetIndex> indices;
     Py::Sequence ary(list);
+    const long count = static_cast<long>(getMeshObjectPtr()->countFacets());
     for (Py::Sequence::iterator it = ary.begin(); it != ary.end(); ++it) {
         Py::Long f(*it);
+        if (static_cast<long>(f) < 0 || static_cast<long>(f) >= count) {
+            PyErr_SetString(PyExc_IndexError, "facet index out of range");
+            return nullptr;
+        }
         indices.push_back((long)f);
     }
 
@@ -1083,8 +1118,13 @@ PyObject* MeshPy::meshFromSegment(PyObject* args) const
 
     std::vector<FacetIndex> segment;
     Py::Sequence ary(list);
+    const long count = static_cast<long>(getMeshObjectPtr()->countFacets());
     for (Py::Sequence::iterator it = ary.begin(); it != ary.end(); ++it) {
         Py::Long f(*it);
+        if (static_cast<long>(f) < 0 || static_cast<long>(f) >= count) {
+            PyErr_SetString(PyExc_IndexError, "facet index out of range");
+            return nullptr;
+        }
         segment.push_back((long)f);
     }
 

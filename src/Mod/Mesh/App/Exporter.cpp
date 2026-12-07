@@ -156,7 +156,14 @@ MergeExporter::MergeExporter(std::string fileName, MeshIO::Format)
 
 MergeExporter::~MergeExporter()
 {
-    write();
+    if (!written) {
+        try {
+            write();
+        }
+        catch (const Base::Exception& e) {
+            std::cerr << "Saving mesh failed: " << e.what() << std::endl;
+        }
+    }
 }
 
 void MergeExporter::write()
@@ -168,12 +175,8 @@ void MergeExporter::write()
         }
     }
 
-    try {
-        mergingMesh.save(fName.c_str());
-    }
-    catch (const Base::Exception& e) {
-        std::cerr << "Saving mesh failed: " << e.what() << std::endl;
-    }
+    written = true;
+    mergingMesh.save(fName.c_str());
 }
 
 bool MergeExporter::addMesh(const char* name, const MeshObject& mesh)

@@ -48,7 +48,9 @@ short Mesh::Import::mustExecute() const
 App::DocumentObjectExecReturn* Mesh::Import::execute()
 {
     std::unique_ptr<MeshObject> apcKernel(new MeshObject());
-    apcKernel->load(FileName.getValue());
+    if (!apcKernel->load(FileName.getValue())) {
+        return new App::DocumentObjectExecReturn("Failed to load mesh from file");
+    }
     Mesh.setValuePtr(apcKernel.release());
 
     return App::DocumentObject::StdReturn;
