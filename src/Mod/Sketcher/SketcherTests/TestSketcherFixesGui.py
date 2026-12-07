@@ -511,3 +511,35 @@ class TestSketcherFixesGui(SketcherGuiTestCase):
         self.key_click(viewport, QtCore.Qt.Key_Escape)
         self.assertTrue(texts, "No angle shown at the cursor")
         self.assertTrue(any("-" in t.split(",")[-1] for t in texts), texts)
+
+    # GH-34751
+    def test_hidden_layer_geometry_is_not_preselected(self):
+        for y in (0, 5):
+            self.sketch.addGeometry(
+                Part.LineSegment(FreeCAD.Vector(0, y, 0), FreeCAD.Vector(10, y, 0)), False
+            )
+        self.doc.recompute()
+        FreeCADGui.ActiveDocument.setEdit(self.sketch.Name)
+        self.flush_gui(150)
+        # the visibility box at the left of the Edge1 row moves it to the hidden layer
+        widget = FreeCADGui.getMainWindow().findChild(QtGui.QListWidget, "listWidgetElements")
+        rect = widget.visualItemRect(widget.item(0))
+        box = QtCore.QPoint(rect.left() + rect.height() // 2, rect.center().y())
+        self.click(widget.viewport(), box)
+        self.flush_gui(150)
+        self.assertIn("Geometry Layer Change", self.doc.UndoNames)
+        view = FreeCADGui.ActiveDocument.ActiveView
+        view.viewTop()
+        view.fitAll()
+        self.flush_gui(150)
+        viewport = view.graphicsView().viewport()
+
+        def preselected_at(x, y):
+            FreeCADGui.Selection.clearPreselection()
+            point = self.screen_point(view, viewport, x, y)
+            self.move(viewport, QtCore.QPoint(point.x() + 1, point.y()))
+            self.move(viewport, point)
+            return FreeCADGui.Selection.getPreselection().SubElementNames
+
+        self.assertEqual(preselected_at(5, 5), ("Edge2",))
+        self.assertNotIn("Edge1", preselected_at(5, 0))
