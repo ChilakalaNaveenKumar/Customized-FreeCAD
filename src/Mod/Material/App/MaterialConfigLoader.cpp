@@ -1057,9 +1057,10 @@ MaterialConfigLoader::getMaterialFromPath(const std::shared_ptr<MaterialLibraryL
                                        library->getName() + QStringLiteral("/") + relative)
                        .toString(QUuid::WithoutBraces);
 
-    QString description = value(fcmat, "Description", "");
-    QString sourceReference = value(fcmat, "ReferenceSource", "");
-    QString sourceURL = value(fcmat, "SourceURL", "");
+    // readFile keys every entry by its section, as in "General/Description"
+    QString description = value(fcmat, "General/Description", "");
+    QString sourceReference = value(fcmat, "General/ReferenceSource", "");
+    QString sourceURL = value(fcmat, "General/SourceURL", "");
 
     auto baseLibrary = std::static_pointer_cast<Materials::MaterialLibrary>(library);
     std::shared_ptr<Material> finalModel =
@@ -1071,7 +1072,7 @@ MaterialConfigLoader::getMaterialFromPath(const std::shared_ptr<MaterialLibraryL
     finalModel->setReference(sourceReference);
     finalModel->setURL(sourceURL);
 
-    QString father = value(fcmat, "Father", "");
+    QString father = value(fcmat, "General/Father", "");
     if (!father.isEmpty()) {
         finalModel->addPhysical(ModelUUIDs::ModelUUID_Legacy_Father);
 
@@ -1079,10 +1080,10 @@ MaterialConfigLoader::getMaterialFromPath(const std::shared_ptr<MaterialLibraryL
         setPhysicalValue(finalModel, "Father", father);
     }
 
-    QString kindOfMaterial = value(fcmat, "KindOfMaterial", "");
-    QString materialNumber = value(fcmat, "MaterialNumber", "");
-    QString norm = value(fcmat, "Norm", "");
-    QString standardCode = value(fcmat, "StandardCode", "");
+    QString kindOfMaterial = value(fcmat, "General/KindOfMaterial", "");
+    QString materialNumber = value(fcmat, "General/MaterialNumber", "");
+    QString norm = value(fcmat, "General/Norm", "");
+    QString standardCode = value(fcmat, "General/StandardCode", "");
     if (kindOfMaterial.length() + materialNumber.length() + norm.length() + standardCode.length()
         > 0) {
         finalModel->addPhysical(ModelUUIDs::ModelUUID_Legacy_MaterialStandard);

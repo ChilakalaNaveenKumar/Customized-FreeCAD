@@ -14,6 +14,8 @@ import Materials
 _CARD = """[General]
 Name=Compact
 Description=no spaces around the equals sign
+ReferenceSource=Some handbook
+SourceURL=https://example.org/compact
 
 [Mechanical]
 Density=1190.0 kg/m^3
@@ -66,6 +68,13 @@ class MaterialIniCardTestCases(unittest.TestCase):
         uuid, material = self.findCompact()
         self.assertTrue(material.hasPhysicalProperty("Density"))
         self.assertEqual(material.getPhysicalValue("Density").UserString, "1190 kg/m^3")
+
+    def testGeneralSectionKeysAreRead(self):
+        """Description, source and URL come from the [General] section"""
+        uuid, material = self.findCompact()
+        self.assertEqual(material.Description, "no spaces around the equals sign")
+        self.assertEqual(material.Reference, "Some handbook")
+        self.assertEqual(material.URL, "https://example.org/compact")
 
     def testUUIDIsStableAcrossReloads(self):
         """An old-format card keeps its UUID when the libraries are loaded again"""
