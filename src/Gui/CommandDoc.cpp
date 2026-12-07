@@ -40,6 +40,7 @@
 #include <App/DocumentObject.h>
 #include <App/Expression.h>
 #include <App/GeoFeature.h>
+#include <App/GeoFeatureGroupExtension.h>
 #include <App/GroupExtension.h>
 #include <App/Link.h>
 #include <Base/Exception.h>
@@ -2087,12 +2088,30 @@ StdCmdAlignment::StdCmdAlignment()
     sPixmap = "Std_Alignment";
 }
 
+// 3D picks select a Body's features; align the Body itself (GH-32600)
+static std::vector<App::DocumentObject*> getAlignmentObjects()
+{
+    static const Base::Type bodyType = Base::Type::fromName("PartDesign::Body");
+    std::vector<App::DocumentObject*> objs;
+    for (auto obj : Gui::Selection().getObjectsOfType(App::GeoFeature::getClassTypeId())) {
+        auto group = App::GeoFeatureGroupExtension::getGroupOfObject(obj);
+        if (!bodyType.isBad() && group && group->isDerivedFrom(bodyType)) {
+            obj = group;
+        }
+        if (std::ranges::find(objs, obj) == objs.end()) {
+            objs.push_back(obj);
+        }
+    }
+    return objs;
+}
+
 void StdCmdAlignment::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
-    std::vector<App::DocumentObject*> sel = Gui::Selection().getObjectsOfType(
-        App::GeoFeature::getClassTypeId()
-    );
+    std::vector<App::DocumentObject*> sel = getAlignmentObjects();
+    if (sel.size() != 2) {
+        return;
+    }
     ManualAlignment* align = ManualAlignment::instance();
     QObject::connect(align, &ManualAlignment::emitCanceled, align, &QObject::deleteLater);
     QObject::connect(align, &ManualAlignment::emitFinished, align, &QObject::deleteLater);
@@ -2140,7 +2159,7 @@ bool StdCmdAlignment::isActive()
     if (ManualAlignment::hasInstance()) {
         return false;
     }
-    return Gui::Selection().countObjectsOfType<App::GeoFeature>() == 2;
+    return getAlignmentObjects().size() == 2;
 }
 
 //===========================================================================
