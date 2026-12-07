@@ -56,6 +56,7 @@
 #include "GuiApplication.h"
 #include "Application.h"
 #include "MainWindow.h"
+#include "ModuleIO.h"
 #include "SpaceballEvent.h"
 
 
@@ -249,6 +250,13 @@ bool GUIApplication::event(QEvent* ev)
         if (fi.suffix().toLower() == QLatin1String("fcstd")) {
             QByteArray fn = file.toUtf8();
             Application::Instance->open(fn, "FreeCAD");
+            return true;
+        }
+        // other supported types (Finder Open With) open as with File > Open (GH-34675)
+        auto& app = App::GetApplication();
+        if (!app.getImportModules(fi.completeSuffix().toStdString()).empty()
+            || !app.getImportModules(fi.suffix().toStdString()).empty()) {
+            ModuleIO::openFile(file);
             return true;
         }
     }
