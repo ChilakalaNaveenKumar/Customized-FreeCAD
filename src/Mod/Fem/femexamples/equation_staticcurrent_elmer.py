@@ -82,7 +82,8 @@ def setup(doc=None, solvertype="elmer"):
     Wire = doc.addObject("Part::Cylinder", "Wire")
     Wire.Radius = "2 mm"
     Wire.Height = "60 mm"
-    Wire.ViewObject.Visibility = True
+    if FreeCAD.GuiUp:
+        Wire.ViewObject.Visibility = True
 
     if FreeCAD.GuiUp:
         Wire.ViewObject.Document.activeView().viewAxonometric()
@@ -155,7 +156,8 @@ def setup(doc=None, solvertype="elmer"):
     femmesh_obj.Shape = Wire
     femmesh_obj.ElementOrder = "2nd"
     femmesh_obj.CharacteristicLengthMax = "0.7 mm"
-    femmesh_obj.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        femmesh_obj.ViewObject.Visibility = False
 
     # generate the mesh
     generate_mesh.mesh_from_mesher(femmesh_obj, "gmsh")

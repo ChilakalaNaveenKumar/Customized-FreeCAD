@@ -139,7 +139,8 @@ def setup(doc=None, solvertype="calculix"):
     femmesh_obj.Shape = cylinder
     femmesh_obj.ElementOrder = "2nd"
     femmesh_obj.CharacteristicLengthMax = "1.5 mm"
-    femmesh_obj.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        femmesh_obj.ViewObject.Visibility = False
 
     # generate the mesh
     generate_mesh.mesh_from_mesher(femmesh_obj, "gmsh")

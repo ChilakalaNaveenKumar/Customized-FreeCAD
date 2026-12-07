@@ -80,7 +80,8 @@ def setup(doc=None, solvertype="elmer"):
     p4 = Vector(0.0, -100.0, 0.0)
     Horseshoe_lower = doc.addObject("Part::Feature", "Lower_End")
     Horseshoe_lower.Shape = Part.makeFace(Part.makePolygon([p1, p2, p3, p4, p1]))
-    Horseshoe_lower.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        Horseshoe_lower.ViewObject.Visibility = False
 
     # wire defining the upper horse shoe end
     p1 = Vector(0.0, 100.0, 0.0)
@@ -89,7 +90,8 @@ def setup(doc=None, solvertype="elmer"):
     p4 = Vector(0.0, 200.0, 0.0)
     Horseshoe_upper = doc.addObject("Part::Feature", "Upper_End")
     Horseshoe_upper.Shape = Part.makeFace(Part.makePolygon([p1, p2, p3, p4, p1]))
-    Horseshoe_upper.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        Horseshoe_upper.ViewObject.Visibility = False
 
     # the U-part of the horse shoe
     # credits: https://forum.freecad.org/viewtopic.php?p=663051#p663051
@@ -145,7 +147,8 @@ def setup(doc=None, solvertype="elmer"):
     sedges = Part.__sortEdges__(edges)
     Horseshoe_U = doc.addObject("Part::Feature", "Horseshoe_U")
     Horseshoe_U.Shape = Part.Face(Part.Wire(sedges))
-    Horseshoe_U.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        Horseshoe_U.ViewObject.Visibility = False
 
     # a circle defining later the air volume
     Air_Circle = doc.addObject("Part::Feature", "Air_Circle")
@@ -155,30 +158,35 @@ def setup(doc=None, solvertype="elmer"):
     Horseshoe_lowerLink = doc.addObject("App::Link", "Link_Lower_End")
     Horseshoe_lowerLink.LinkTransform = True
     Horseshoe_lowerLink.LinkedObject = Horseshoe_lower
-    Horseshoe_lowerLink.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        Horseshoe_lowerLink.ViewObject.Visibility = False
 
     # a link of the Horseshoe_upper
     Horseshoe_upperLink = doc.addObject("App::Link", "Link_Upper_End")
     Horseshoe_upperLink.LinkTransform = True
     Horseshoe_upperLink.LinkedObject = Horseshoe_upper
-    Horseshoe_upperLink.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        Horseshoe_upperLink.ViewObject.Visibility = False
 
     # a link of the Horseshoe_U
     Horseshoe_ULink = doc.addObject("App::Link", "Link_Horseshoe_U")
     Horseshoe_ULink.LinkTransform = True
     Horseshoe_ULink.LinkedObject = Horseshoe_U
-    Horseshoe_ULink.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        Horseshoe_ULink.ViewObject.Visibility = False
 
     # fusion of all links
     Fusion = doc.addObject("Part::MultiFuse", "Fusion")
     Fusion.Shapes = [Horseshoe_lowerLink, Horseshoe_upperLink, Horseshoe_ULink]
-    Fusion.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        Fusion.ViewObject.Visibility = False
 
     # cut all objects from Air wire to get volume of fluid
     Cut = doc.addObject("Part::Cut", "Cut_Air")
     Cut.Base = Air_Circle
     Cut.Tool = Fusion
-    Cut.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        Cut.ViewObject.Visibility = False
     Cut.recompute(True)
 
     # shell object to combine cut with rod
@@ -275,7 +283,8 @@ def setup(doc=None, solvertype="elmer"):
     femmesh_obj = analysis.addObject(ObjectsFem.makeMeshGmsh(doc, get_meshname()))[0]
     femmesh_obj.Shape = Shell
     femmesh_obj.CharacteristicLengthMax = "100.0 mm"
-    femmesh_obj.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        femmesh_obj.ViewObject.Visibility = False
 
     # mesh_region
     mesh_region = ObjectsFem.makeMeshRegion(doc, femmesh_obj, name="MeshRegion")
@@ -285,7 +294,8 @@ def setup(doc=None, solvertype="elmer"):
         (Shell, "Face2"),
         (Shell, "Face3"),
     ]
-    mesh_region.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        mesh_region.ViewObject.Visibility = False
 
     # generate the mesh
     generate_mesh.mesh_from_mesher(femmesh_obj, "gmsh")

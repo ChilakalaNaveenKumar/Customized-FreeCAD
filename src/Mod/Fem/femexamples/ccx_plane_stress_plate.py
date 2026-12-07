@@ -44,10 +44,9 @@ def get_information():
         "equations": ["mechanical"],
     }
 
+
 def get_explanation(header=""):
-    return (
-        header
-        + """
+    return header + """
 
 To run the example from Python console use:
 from femexamples.ccx_plane_stress_plate import setup
@@ -55,9 +54,8 @@ setup()
 
 Analytical solution - max von Mises stress 2.31 MPa
 """
-    )
 
-    
+
 def setup(doc=None, solvertype="calculix"):
 
     # init FreeCAD document
@@ -124,11 +122,11 @@ def setup(doc=None, solvertype="calculix"):
     con_disp2.yFree = False
     con_disp2.yDisplacement = "0.0 mm"
     analysis.addObject(con_disp2)
-    
+
     # constraint force
     con_force = ObjectsFem.makeConstraintForce(doc, "Force")
     con_force.References = [(face_obj, "Edge2")]
-    con_force.DirectionVector = (1, 0, 0) 
+    con_force.DirectionVector = (1, 0, 0)
     con_force.Force = "500.00 N"
     con_force.Reversed = True
     analysis.addObject(con_force)
@@ -138,16 +136,18 @@ def setup(doc=None, solvertype="calculix"):
     femmesh_obj.Shape = face_obj
     femmesh_obj.ElementOrder = "2nd"
     femmesh_obj.CharacteristicLengthMax = "2 mm"
-    femmesh_obj.ViewObject.Visibility = False
+    if App.GuiUp:
+        femmesh_obj.ViewObject.Visibility = False
 
     # mesh_region
     mesh_region = ObjectsFem.makeMeshRegion(doc, femmesh_obj, name="MeshRegion")
     mesh_region.CharacteristicLength = "0.5 mm"
     mesh_region.References = [(face_obj, ("Edge5"))]
-    mesh_region.ViewObject.Visibility = False
+    if App.GuiUp:
+        mesh_region.ViewObject.Visibility = False
 
     # generate the mesh
     generate_mesh.mesh_from_mesher(femmesh_obj, "gmsh")
-        
+
     doc.recompute()
     return doc

@@ -52,9 +52,7 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return (
-        header
-        + """
+    return header + """
 
 To run the example from Python console use:
 from femexamples.equation_electrostatics_capacitance_two_balls_ccx import setup
@@ -75,7 +73,6 @@ To obtain capacitance in postprocessing:
 - divide the total applied charge (1e-9 C) by this potential difference
 
 """
-    )
 
 
 def setup(doc=None, solvertype="calculix"):
@@ -176,13 +173,15 @@ def setup(doc=None, solvertype="calculix"):
     femmesh_obj.Shape = geom_obj
     femmesh_obj.SecondOrderLinear = False
     femmesh_obj.CharacteristicLengthMax = "50 mm"
-    femmesh_obj.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        femmesh_obj.ViewObject.Visibility = False
 
     # mesh_region
     mesh_region = ObjectsFem.makeMeshRegion(doc, femmesh_obj, name="MeshRegion")
     mesh_region.CharacteristicLength = "20 mm"
     mesh_region.References = [(geom_obj, "Face2"), (geom_obj, "Face3")]
-    mesh_region.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        mesh_region.ViewObject.Visibility = False
 
     # generate the mesh
     success = generate_mesh.mesh_from_mesher(femmesh_obj, "gmsh")
@@ -194,8 +193,11 @@ def setup(doc=None, solvertype="calculix"):
         )
 
         fem_mesh = generate_mesh.mesh_from_existing(create_nodes, create_elements)
+        # the stored mesh is for the spheres of the Elmer example, which are 5 times larger
+        scale = FreeCAD.Matrix()
+        scale.scale(0.2, 0.2, 0.2)
+        fem_mesh.transformGeometry(scale)
         femmesh_obj.FemMesh = fem_mesh
 
     doc.recompute()
     return doc
-

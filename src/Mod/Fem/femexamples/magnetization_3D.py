@@ -81,34 +81,40 @@ def setup(doc=None, solvertype="elmer"):
     magnet1.Radius = "4 mm"
     magnet1.Height = "16 mm"
     magnet1.Placement.Base = FreeCAD.Vector(0, 0, 5)
-    magnet1.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        magnet1.ViewObject.Visibility = False
 
     magnet2 = doc.addObject("Part::Mirroring", "Magnet2")
     magnet2.Source = magnet1
     magnet2.Normal = FreeCAD.Vector(0, 0, 1)
     magnet2.Base = FreeCAD.Vector(0, 0, 0)
-    magnet2.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        magnet2.ViewObject.Visibility = False
 
     pair = doc.addObject("Part::Fuse", "Pair")
     pair.Base = magnet1
     pair.Tool = magnet2
-    pair.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        pair.ViewObject.Visibility = False
 
     # air around magnets
     sphere = doc.addObject("Part::Sphere", "Sphere")
     sphere.Radius = "50 mm"
-    sphere.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        sphere.ViewObject.Visibility = False
 
     cut = doc.addObject("Part::Cut", "Space")
     cut.Base = sphere
     cut.Tool = pair
-    cut.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        cut.ViewObject.Visibility = False
 
     # boolean fragments object
     boolean_frag = makeBooleanFragments(name="BooleanFragments")
     boolean_frag.Objects = [cut, pair]
     boolean_frag.Mode = "CompSolid"
-    boolean_frag.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        boolean_frag.ViewObject.Visibility = False
     # compound filter object
     shape = makeCompoundFilter("CompoundFilter")
     shape.Base = boolean_frag
@@ -187,13 +193,15 @@ def setup(doc=None, solvertype="elmer"):
     femmesh_obj.Shape = shape
     femmesh_obj.ElementOrder = "1st"
     femmesh_obj.CharacteristicLengthMax = "5 mm"
-    femmesh_obj.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        femmesh_obj.ViewObject.Visibility = False
 
     # mesh_region
     mesh_region = ObjectsFem.makeMeshRegion(doc, femmesh_obj, name="MeshRegion")
     mesh_region.CharacteristicLength = "0.75 mm"
     mesh_region.References = [(shape, ("Solid2", "Solid3"))]
-    mesh_region.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        mesh_region.ViewObject.Visibility = False
 
     # generate the mesh
     generate_mesh.mesh_from_mesher(femmesh_obj, "gmsh")

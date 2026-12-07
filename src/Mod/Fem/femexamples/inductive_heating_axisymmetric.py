@@ -196,12 +196,14 @@ def setup(doc=None, solvertype="elmer"):
     femmesh_obj.Shape = shell
     femmesh_obj.ElementOrder = "1st"
     femmesh_obj.CharacteristicLengthMax = "30 mm"
-    femmesh_obj.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        femmesh_obj.ViewObject.Visibility = False
     # mesh_region
     mesh_region = ObjectsFem.makeMeshRegion(doc, femmesh_obj, name="MeshRegion")
     mesh_region.CharacteristicLength = "4 mm"
     mesh_region.References = [(shell, ("Edge4", "Face2", "Face3"))]
-    mesh_region.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        mesh_region.ViewObject.Visibility = False
 
     # generate the mesh
     generate_mesh.mesh_from_mesher(femmesh_obj, "gmsh")

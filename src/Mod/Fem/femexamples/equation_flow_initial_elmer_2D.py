@@ -212,7 +212,8 @@ def setup(doc=None, solvertype="elmer"):
     femmesh_obj.Shape = shell
     femmesh_obj.ElementOrder = "1st"
     femmesh_obj.CharacteristicLengthMax = "4 mm"
-    femmesh_obj.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        femmesh_obj.ViewObject.Visibility = False
 
     # mesh_region
     mesh_region = ObjectsFem.makeMeshRegion(doc, femmesh_obj, name="MeshRegion")
@@ -220,7 +221,8 @@ def setup(doc=None, solvertype="elmer"):
     mesh_region.References = [
         (shell, ("Edge1", "Vertex2", "Vertex6", "Vertex7")),
     ]
-    mesh_region.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        mesh_region.ViewObject.Visibility = False
 
     # set view
     doc.recompute()

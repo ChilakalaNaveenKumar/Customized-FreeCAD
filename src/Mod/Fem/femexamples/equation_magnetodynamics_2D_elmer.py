@@ -200,7 +200,8 @@ def setup(doc=None, solvertype="elmer"):
     femmesh_obj = analysis.addObject(ObjectsFem.makeMeshGmsh(doc, get_meshname()))[0]
     femmesh_obj.Shape = shell
     femmesh_obj.CharacteristicLengthMax = "3 mm"
-    femmesh_obj.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        femmesh_obj.ViewObject.Visibility = False
 
     # mesh_region
     mesh_region = ObjectsFem.makeMeshRegion(doc, femmesh_obj, name="MeshRegion")
@@ -208,7 +209,8 @@ def setup(doc=None, solvertype="elmer"):
     mesh_region.References = [
         (shell, ("Face2", "Face3", "Face4", "Face6")),
     ]
-    mesh_region.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        mesh_region.ViewObject.Visibility = False
 
     # set view
     doc.recompute()

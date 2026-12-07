@@ -135,7 +135,8 @@ def setup(doc=None, solvertype="ccxtools"):
     femmesh_obj.Shape = extrude
     femmesh_obj.ElementOrder = "2nd"
     femmesh_obj.CharacteristicLengthMax = "15 mm"
-    femmesh_obj.ViewObject.Visibility = False
+    if App.GuiUp:
+        femmesh_obj.ViewObject.Visibility = False
 
     # generate the mesh
     generate_mesh.mesh_from_mesher(femmesh_obj, "gmsh")

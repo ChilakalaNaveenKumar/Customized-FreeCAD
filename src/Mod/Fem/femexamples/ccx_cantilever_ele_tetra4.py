@@ -46,9 +46,7 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return (
-        header
-        + """
+    return header + """
 
 To run the example from Python console use:
 from femexamples.ccx_cantilever_ele_tetra4 import setup
@@ -59,7 +57,6 @@ Cantilever modeled with tetra4 volume elements
 ...
 
 """
-    )
 
 
 def setup(doc=None, solvertype="ccxtools"):
@@ -72,13 +69,13 @@ def setup(doc=None, solvertype="ccxtools"):
     # just keep the following line and change text string in get_explanation method
     manager.add_explanation_obj(doc, get_explanation(manager.get_header(get_information())))
 
+    # setup cantilever faceload and exchange the mesh
+    doc = setup_with_faceload(doc, solvertype)
+
     # delete explanation object wrongly added with setup faceload
     if hasattr(doc, "Explanation_Report001"):
         doc.removeObject("Explanation_Report001")
     doc.recompute()
-
-    # setup cantilever faceload and exchange the mesh
-    doc = setup_with_faceload(doc, solvertype)
     femmesh_obj = doc.getObject(get_meshname())
     geom_obj = doc.getObject("Box")
 

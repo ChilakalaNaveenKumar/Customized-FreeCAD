@@ -63,6 +63,31 @@ class TestExamplesUnknownSolver(unittest.TestCase):
         fcc_print(failed)
         self.assertEqual(failed, [])
 
+    def test_examples_set_up_without_gui(self):
+        import importlib
+        import pkgutil
+
+        import femexamples
+
+        failed = []
+        for info in pkgutil.iter_modules(femexamples.__path__):
+            if info.name in ("manager", "examplesgui", "meshes"):
+                continue
+            module = importlib.import_module("femexamples." + info.name)
+            if not hasattr(module, "setup"):
+                continue
+            doc = FreeCAD.newDocument(self.doc_name)
+            try:
+                try:
+                    module.setup(doc=doc, test_mode=True)
+                except TypeError:
+                    module.setup(doc=doc)
+            except Exception as e:
+                failed.append("{}: {}".format(info.name, e))
+            FreeCAD.closeDocument(doc.Name)
+        fcc_print(failed)
+        self.assertEqual(failed, [])
+
     def test_example_manager_names_exist(self):
         import importlib
         import re

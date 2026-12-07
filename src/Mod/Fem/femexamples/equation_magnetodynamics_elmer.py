@@ -77,7 +77,8 @@ def setup(doc=None, solvertype="elmer"):
     Wire = doc.addObject("Part::Cylinder", "Wire")
     Wire.Radius = "1 mm"
     Wire.Height = "10 mm"
-    Wire.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        Wire.ViewObject.Visibility = False
 
     # air around wire
     Air = Shapes.addTube(doc, "Tube")
@@ -85,7 +86,8 @@ def setup(doc=None, solvertype="elmer"):
     Air.OuterRadius = "5 mm"
     Air.InnerRadius = "1 mm"
     Air.Height = "10 mm"
-    Air.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        Air.ViewObject.Visibility = False
 
     # BooleanFregments object to combine cut with rod
     BooleanFragments = SplitFeatures.makeBooleanFragments(name="BooleanFragments")
@@ -204,13 +206,15 @@ def setup(doc=None, solvertype="elmer"):
     femmesh_obj.Shape = BooleanFragments
     femmesh_obj.ElementOrder = "1st"
     femmesh_obj.CharacteristicLengthMax = "0.5 mm"
-    femmesh_obj.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        femmesh_obj.ViewObject.Visibility = False
 
     # mesh_region
     mesh_region = ObjectsFem.makeMeshRegion(doc, femmesh_obj, name="MeshRegion")
     mesh_region.CharacteristicLength = "0.15 mm"
     mesh_region.References = [(BooleanFragments, "Solid1")]
-    mesh_region.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        mesh_region.ViewObject.Visibility = False
 
     # generate the mesh
     generate_mesh.mesh_from_mesher(femmesh_obj, "gmsh")

@@ -46,9 +46,7 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return (
-        header
-        + """
+    return header + """
 
 To run the example from Python console use:
 from femexamples.ccx_disc_cyclic_symm_centrif import setup
@@ -57,7 +55,6 @@ setup()
 Analytical solution - max von Mises stress 109.78 MPa = 1.0987e8 Pa
 
 """
-    )
 
 
 def setup(doc=None, solvertype="ccxtools"):
@@ -76,7 +73,6 @@ def setup(doc=None, solvertype="ccxtools"):
     cylinder1.Radius = "400 mm"
     cylinder1.Height = "50 mm"
     cylinder1.Angle = "45 deg"
-    
 
     cylinder2 = doc.addObject("Part::Cylinder", "Cylinder2")
     cylinder2.Placement = FreeCAD.Placement(Vector(0, 0, 0), Rotation(Vector(0, 0, 1), 0))
@@ -147,14 +143,14 @@ def setup(doc=None, solvertype="ccxtools"):
     con_tie.Sectors = 8
     con_tie.ConnectedSectors = 1
     analysis.addObject(con_tie)
-    
+
     # constraint centrif
     con_centrif = ObjectsFem.makeConstraintCentrif(doc, "CentrifugalForce")
     con_centrif.References = [(geom_obj, "Solid1")]
     con_centrif.RotationFrequency = "50 Hz"
     con_centrif.RotationAxis = [(axis, "Edge1")]
     analysis.addObject(con_centrif)
-    
+
     # constraint displacement
     con_disp = ObjectsFem.makeConstraintDisplacement(doc, "Displacement")
     con_disp.References = [(geom_obj, ("Vertex8"))]
@@ -167,11 +163,11 @@ def setup(doc=None, solvertype="ccxtools"):
     femmesh_obj.Shape = geom_obj
     femmesh_obj.ElementOrder = "2nd"
     femmesh_obj.CharacteristicLengthMax = "10 mm"
-    femmesh_obj.ViewObject.Visibility = False
+    if FreeCAD.GuiUp:
+        femmesh_obj.ViewObject.Visibility = False
 
     # generate the mesh
     generate_mesh.mesh_from_mesher(femmesh_obj, "gmsh")
 
     doc.recompute()
     return doc
-
