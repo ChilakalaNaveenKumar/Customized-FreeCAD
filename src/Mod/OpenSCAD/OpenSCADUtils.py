@@ -202,7 +202,8 @@ def call_openscad_with_pipes(input_filename, output_filename, output_extension, 
         openscad_data = datafile.read()
         # On the command line this looks like:
         #   $ cat myfile.scad | openscad --export-format csg -o - -
-        p = subprocess.Popen([getopenscadexe(), "--export-format", "csg", "-o", "-", "-"],
+        export_format = {"stl": "asciistl"}.get(output_extension, output_extension)
+        p = subprocess.Popen([getopenscadexe(), "--export-format", export_format, "-o", "-", "-"],
                              stdin=subprocess.PIPE,
                              stdout=subprocess.PIPE,
                              stderr=subprocess.PIPE)

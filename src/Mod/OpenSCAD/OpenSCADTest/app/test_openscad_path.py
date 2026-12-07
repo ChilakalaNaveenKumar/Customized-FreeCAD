@@ -23,8 +23,34 @@ import os
 import stat
 import tempfile
 import unittest
+from unittest.mock import MagicMock, patch
 
 from OpenSCADPath import resolve_openscad_exe
+
+
+class TestPipeTransfer(unittest.TestCase):
+
+    def _export_format_used(self, extension):
+        import OpenSCADUtils
+
+        with tempfile.TemporaryDirectory() as tmp:
+            scad = os.path.join(tmp, "a.scad")
+            with open(scad, "w") as f:
+                f.write("cube(1);")
+            process = MagicMock()
+            process.communicate.return_value = (b"data", b"")
+            process.returncode = 0
+            with patch("OpenSCADUtils.subprocess.Popen", return_value=process) as popen, patch(
+                "OpenSCADUtils.getopenscadexe", return_value="openscad"
+            ):
+                OpenSCADUtils.call_openscad_with_pipes(scad, os.path.join(tmp, "o"), extension, True)
+            args = popen.call_args[0][0]
+            return args[args.index("--export-format") + 1]
+
+    def test_requested_format_is_exported(self):
+        self.assertEqual(self._export_format_used("csg"), "csg")
+        self.assertEqual(self._export_format_used("dxf"), "dxf")
+        self.assertEqual(self._export_format_used("stl"), "asciistl")
 
 
 class TestOpenSCADPath(unittest.TestCase):

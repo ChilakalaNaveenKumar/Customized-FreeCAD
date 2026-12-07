@@ -569,8 +569,7 @@ def p_color_action(p):
 
 # Error rule for syntax errors
 def p_error(p):
-    if printverbose: print("Syntax error in input!")
-    if printverbose: print(p)
+    FreeCAD.Console.PrintWarning(f"OpenSCAD CSG import: syntax error, statement skipped: {p}\n")
 
 def fuse(lst,name):
     global doc
