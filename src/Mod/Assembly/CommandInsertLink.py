@@ -340,7 +340,7 @@ class TaskAssemblyInsertLink(QtCore.QObject):
         selected_files, _ = QtGui.QFileDialog.getOpenFileNames(
             None,
             "Select FreeCAD documents to import parts from",
-            "",
+            UtilsAssembly.getDefaultDialogDir(),
             "Supported Formats (*.FCStd *.fcstd);;All files (*)",
         )
 

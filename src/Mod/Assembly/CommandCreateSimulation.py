@@ -1076,7 +1076,7 @@ class TaskAssemblyCreateSimulation(QtCore.QObject):
         file_path, selected_filter = QFileDialog.getSaveFileName(
             self.form,
             translate("Assembly", "Save Animation"),
-            "",
+            UtilsAssembly.getDefaultDialogDir(),
             ";;".join(f"{k} (*{v})" for k, v in formats.items()),
         )
 

@@ -331,6 +331,15 @@ class TestCore(AssemblyTestBase):
             finally:
                 App.closeDocument(parts.Name)
 
+    def test_default_dialog_dir_follows_the_last_used_path(self):
+        general = App.ParamGet("User parameter:BaseApp/Preferences/General")
+        previous = general.GetString("FileOpenSavePath", "")
+        try:
+            general.SetString("FileOpenSavePath", "/tmp/last_used")
+            self.assertEqual(UtilsAssembly.getDefaultDialogDir(), "/tmp/last_used")
+        finally:
+            general.SetString("FileOpenSavePath", previous)
+
     def test_create_assembly(self):
         """Create an assembly."""
         operation = "Create Assembly Object"

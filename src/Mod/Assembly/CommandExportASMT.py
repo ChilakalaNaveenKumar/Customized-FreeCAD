@@ -21,6 +21,7 @@
 #                                                                           *
 # **************************************************************************/
 
+import os
 import FreeCAD as App
 import UtilsAssembly
 
@@ -68,7 +69,7 @@ class CommandExportASMT:
         filePath, _ = QFileDialog.getSaveFileName(
             None,
             "Save ASMT File",
-            defaultFileName,
+            os.path.join(UtilsAssembly.getDefaultDialogDir(), defaultFileName),
             "ASMT Files (*.asmt);;All Files (*)",
         )
 

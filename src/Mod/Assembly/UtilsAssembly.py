@@ -383,6 +383,13 @@ def getJcsGlobalPlc(jcsPlc, ref):
     return obj_global_plc * jcsPlc
 
 
+def getDefaultDialogDir():
+    # Same start folder as FreeCAD's own file dialogs: the last used open/save path.
+    return App.ParamGet("User parameter:BaseApp/Preferences/General").GetString(
+        "FileOpenSavePath", ""
+    )
+
+
 def getGlobalPlacement(ref, targetObj=None):
     if not isRefValid(ref, 1):
         return App.Placement()
