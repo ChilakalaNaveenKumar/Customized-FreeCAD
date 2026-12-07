@@ -120,3 +120,29 @@ class TestArchLaneRegressions(TestArchBase.TestArchBase):
                 ifc_geometry.add_geom_properties(beam_obj)  # a reload must not add them twice
         self.assertEqual(len(obj.PolylinePoints), 4)
         self.assertEqual(beam_obj.ProfileName, "IPE100")
+
+    def _script_class(self, script, name):
+        """A class from a BIM dev script, without running the script (it downloads and writes)"""
+        import ast
+        import os
+        import xml.sax
+
+        path = os.path.join(App.getHomePath(), "Mod", "BIM", "utils", script)
+        with open(path, encoding="utf-8") as f:
+            tree = ast.parse(f.read())
+        node = [n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == name][0]
+        namespace = {"xml": xml}
+        exec(compile(ast.Module([node], []), path, "exec"), namespace)
+        return namespace[name]
+
+    def test_pset_script_keeps_names_ending_in_xml_letters(self):  # PIT-P0319
+        handler = self._script_class("buildPsets.py", "PropertyDefHandler")
+        self.assertEqual(handler("Pset_SpaceThermalControl.xml").line, "Pset_SpaceThermalControl;")
+
+    def test_ifc_elements_script_reads_abstract_false(self):  # PIT-P0320
+        handler = self._script_class("getIfcElements.py", "IfcElementHandler")()
+        for name, abstract in (("IfcWall", "false"), ("IfcElement", "true")):
+            attrs = {"name": name, "substitutionGroup": "ifc:IfcProduct", "abstract": abstract}
+            handler.startElement("xs:element", attrs)
+        self.assertFalse(handler.elements["IfcWall"]["is_abstract"])
+        self.assertTrue(handler.elements["IfcElement"]["is_abstract"])
