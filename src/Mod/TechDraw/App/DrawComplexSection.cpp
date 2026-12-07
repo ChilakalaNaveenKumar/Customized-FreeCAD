@@ -1410,7 +1410,14 @@ DrawComplexSection::getSegmentViewDirections(const TopoDS_Wire& profileWire,
     }
 
 
-    TopoDS_Shape profileSolidTool = cuttingToolFromProfile(profileWire, m_shapeSize);
+    // the base view can draw the section line before the section is cut and sized
+    double toolSize = m_shapeSize;
+    if (toolSize <= 0.0) {
+        Bnd_Box profileBox;
+        BRepBndLib::AddOptimal(profileWire, profileBox);
+        toolSize = profileBox.IsVoid() ? 1.0 : std::max(1.0, std::sqrt(profileBox.SquareExtent()));
+    }
+    TopoDS_Shape profileSolidTool = cuttingToolFromProfile(profileWire, toolSize);
     // this should be the flattened profile?  should not matter with disttoshape version of isonface.
     std::vector<TopoDS_Edge> relocatedEdgesAll = getUniqueEdges(profileWire);
 
