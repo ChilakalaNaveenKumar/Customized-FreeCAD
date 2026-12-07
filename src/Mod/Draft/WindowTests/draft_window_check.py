@@ -139,6 +139,30 @@ def test_hyperlink_command_without_links_does_nothing():  # PIT-P0382
         check(False, "the Open Links command raised %r" % (e,))
 
 
+def test_linear_dimension_marks_live_in_the_line_switch():  # PIT-P0387
+    import Draft
+
+    Gui.activateWorkbench("DraftWorkbench")
+    doc = App.newDocument("DDim")
+    dim = Draft.make_linear_dimension(
+        App.Vector(0, 0, 0), App.Vector(1000, 0, 0), App.Vector(500, 300, 0)
+    )
+    doc.recompute()
+    vp = dim.ViewObject.Proxy
+    switches = (vp.lineswitch_wld, vp.lineswitch_scr)
+    try:
+        vp.remove_dim_arrows()
+        gone = all(s.findChild(vp.marks) < 0 for s in switches)
+        vp.draw_dim_arrows(dim.ViewObject)
+        back = all(s.findChild(vp.marks) >= 0 for s in switches)
+        vp.remove_dim_overshoot()
+        vp.remove_ext_overshoot()
+        check(gone and back, "the arrow marks are removed from and put back into the line switches")
+    except Exception as e:
+        check(False, "removing and drawing the dimension marks raised %r" % (e,))
+    App.closeDocument(doc.Name)
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
