@@ -384,7 +384,7 @@
             <item row="1" column="1">
              <widget class="Gui::QuantitySpinBox" name="pitchAngle">
               <property name="toolTip">
-               <string>Pitch (around Y-axis)</string>
+               <string>Pitch (around Y-axis), from -90° to 90°. Other orientations are reached by adding ±180° to yaw and roll.</string>
               </property>
              </widget>
             </item>
