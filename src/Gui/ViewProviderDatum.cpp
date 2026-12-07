@@ -32,6 +32,7 @@
 #include <App/Document.h>
 #include <App/Datums.h>
 #include <App/Origin.h>
+#include <App/PropertyStandard.h>
 
 #include "ViewProviderDatum.h"
 #include "Inventor/SoAxisCrossKit.h"
@@ -171,6 +172,32 @@ void ViewProviderDatum::setDisplayMode(const char* ModeName)
         setDisplayMaskMode("Base");
     }
     ViewProviderGeometryObject::setDisplayMode(ModeName);
+}
+
+bool ViewProviderDatum::canTransform() const
+{
+    auto feat = freecad_cast<App::DatumElement*>(getObject());
+    if (!feat || feat->getLCS() || feat->Placement.isReadOnly()) {
+        return false;
+    }
+    // an active attachment drives the placement (GH-32385)
+    auto mapMode = freecad_cast<App::PropertyEnumeration*>(feat->getPropertyByName("MapMode"));
+    return !mapMode || mapMode->isValue("Deactivated");
+}
+
+bool ViewProviderDatum::setEdit(int ModNum)
+{
+    if (ModNum == ViewProvider::Transform && canTransform()) {
+        return ViewProviderGeometryObject::setEdit(ModNum);
+    }
+    return false;
+}
+
+void ViewProviderDatum::unsetEdit(int ModNum)
+{
+    if (ModNum == ViewProvider::Transform) {
+        ViewProviderGeometryObject::unsetEdit(ModNum);
+    }
 }
 
 bool ViewProviderDatum::onDelete(const std::vector<std::string>&)
