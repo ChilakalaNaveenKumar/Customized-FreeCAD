@@ -2525,11 +2525,12 @@ TopoDS_Shape TopoShape::makeSpiralHelix(
     TopoDS_Wire wire = mkWire.Wire();
     BRepLib::BuildCurves3d(
         wire,
-        Precision::Confusion() * 1e-6 * (radiusbottom + radiustop),
+        Precision::Confusion() * 1e-4 * (radiusbottom + radiustop),
         GeomAbs_Shape::GeomAbs_C1,
         14,
         10000
-    );  // precision must be reduced for very large parts to avoid #17113
+    );  // precision must be reduced for very large parts to avoid #17113; a factor of 1e-6
+    // made OCCT take minutes for helices longer than about 250 mm (#18367)
     return TopoDS_Shape(std::move(wire));
 }
 

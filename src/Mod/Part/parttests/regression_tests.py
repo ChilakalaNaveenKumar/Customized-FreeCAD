@@ -323,6 +323,39 @@ class RegressionTests(unittest.TestCase):
             if os.path.exists(path):
                 os.remove(path)
 
+    def test_long_thread_helix_is_built_quickly(self):
+        """GH-18367: a 382 mm M10x1.5 thread helix took 25 s (0.5 s for 248 mm)"""
+        import time
+
+        doc = self.Doc
+        body = doc.addObject("PartDesign::Body", "Body")
+        sketch = doc.addObject("Sketcher::SketchObject", "Sketch")
+        body.addObject(sketch)
+        sketch.AttachmentSupport = [(body.Origin.OriginFeatures[4], "")]
+        sketch.MapMode = "FlatFace"
+        pts = [Vector(5, 0.1, 0), Vector(4.08, 0.75, 0), Vector(5, 1.4, 0)]
+        for i in range(3):
+            sketch.addGeometry(Part.LineSegment(pts[i], pts[(i + 1) % 3]))
+        doc.recompute()
+        helix = doc.addObject("PartDesign::AdditiveHelix", "Helix")
+        body.addObject(helix)
+        helix.Profile = sketch
+        helix.ReferenceAxis = (sketch, ["V_Axis"])
+        helix.Mode = 0
+        helix.Pitch = 1.5
+        helix.Height = 30
+        doc.recompute()
+        per_mm = helix.Shape.Volume / 30
+
+        helix.Height = 382
+        start = time.time()
+        doc.recompute()
+        elapsed = time.time() - start
+        self.assertTrue(helix.isValid(), helix.getStatusString())
+        self.assertTrue(helix.Shape.isValid())
+        self.assertAlmostEqual(helix.Shape.Volume / 382, per_mm, delta=per_mm * 1e-3)
+        self.assertLess(elapsed, 10.0, "long helix took %.1f s" % elapsed)
+
     def tearDown(self):
         """Clean up our test, optionally preserving the test document"""
         # This flag allows doing something like this:
