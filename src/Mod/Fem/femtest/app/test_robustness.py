@@ -539,3 +539,48 @@ class TestVtkResultRoundTrip(unittest.TestCase):
         self.assertAlmostEqual(back.DisplacementVectors[0].x, 0.5)
         self.assertAlmostEqual(back.DisplacementLengths[0], 0.5)
         self.assertAlmostEqual(back.vonMises[0], 200.0)
+
+
+class TestMeshTools(unittest.TestCase):
+    def test_three_non_colinear_nodes(self):
+        from femmesh.meshtools import get_three_non_colinear_nodes
+
+        nodes = [(1, 0, 0, 0), (2, 10, 0, 0), (3, 5, 6, 0), (4, 5, 1, 0)]
+        # the third node is the one farthest from the two outer nodes
+        self.assertEqual(get_three_non_colinear_nodes(nodes), [1, 2, 3])
+
+    def test_compact_mesh_has_no_element_id_gaps(self):
+        import Fem
+        from femmesh.meshtools import compact_mesh
+
+        mesh = Fem.FemMesh()
+        for i, c in enumerate([(0, 0, 0), (1, 0, 0), (0, 1, 0), (1, 1, 0)]):
+            mesh.addNode(*c, i + 1)
+        mesh.addFace([1, 2, 3], 10)
+        mesh.addFace([2, 4, 3], 20)
+        new_mesh, _, elem_map = compact_mesh(mesh)
+        self.assertEqual(sorted(elem_map.values()), [1, 2])
+        self.assertEqual(sorted(new_mesh.Faces), [1, 2])
+
+    def test_fenics_xml_keeps_hexahedra(self):
+        import os
+
+        from feminout.readFenicsXML import read_fenics_mesh_xml
+
+        corners = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 0, 1), (1, 0, 1), (1, 1, 1)]
+        corners.append((0, 1, 1))
+        vertices = "".join(
+            f'<vertex index="{i}" x="{x}" y="{y}" z="{z}"/>' for i, (x, y, z) in enumerate(corners)
+        )
+        cell = " ".join(f'v{i}="{i}"' for i in range(8))
+        xml = (
+            '<?xml version="1.0"?><dolfin><mesh celltype="hexahedron" dim="3">'
+            f'<vertices size="8">{vertices}</vertices>'
+            f'<cells size="1"><hexahedron index="0" {cell}/></cells></mesh></dolfin>'
+        )
+        path = os.path.join(FreeCAD.getTempPath(), "robustness_hexa.xml")
+        with open(path, "w") as f:
+            f.write(xml)
+        data = read_fenics_mesh_xml(path)
+        os.remove(path)
+        self.assertEqual(len(data["Hexa8Elem"]), 1)

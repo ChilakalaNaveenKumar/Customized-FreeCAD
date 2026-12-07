@@ -267,7 +267,7 @@ def read_fenics_mesh_xml(xmlfilename):
         "Quad8Elem": {},
         "Tetra4Elem": element_dict["tetra4"],
         "Tetra10Elem": {},
-        "Hexa8Elem": {},
+        "Hexa8Elem": element_dict["hexa8"],
         "Hexa20Elem": {},
         "Penta6Elem": {},
         "Penta15Elem": {},
