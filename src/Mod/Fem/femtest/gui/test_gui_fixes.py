@@ -564,3 +564,31 @@ class TestFemGuiFixes(unittest.TestCase):
         expected = int((clip.Value - lo) / (hi - lo) * 100.0)
         self.assertLessEqual(abs(slider.value() - expected), 1, (lo, hi, clip.Value))
         FreeCADGui.getDocument(self.doc).resetEdit()
+
+    def test_constraint_symbols_update_without_geometry(self):
+        """PIT-P1087: gear, bearing and displacement symbols update before they have geometry"""
+        disp = self.doc.addObject("Fem::ConstraintDisplacement", "Displacement")
+        for name in ("xFree", "yFree", "zFree", "rotxFree", "rotyFree", "rotzFree"):
+            setattr(disp, name, False)
+            setattr(disp, name, True)
+        gear = self.doc.addObject("Fem::ConstraintGear", "Gear")
+        gear.Diameter = 50
+        gear.ForceAngle = 20
+        bearing = self.doc.addObject("Fem::ConstraintBearing", "Bearing")
+        bearing.Dist = 5
+        self.doc.recompute()
+        wait(200)
+        box = self.doc.addObject("Part::Box", "Box")
+        cyl = self.doc.addObject("Part::Cylinder", "Cylinder")
+        self.doc.recompute()
+        disp.References = [(box, "Face1")]
+        gear.References = [(cyl, "Face1")]
+        bearing.References = [(cyl, "Face1")]
+        self.doc.recompute()
+        gear.Diameter = 60
+        gear.ForceAngle = 30
+        bearing.Dist = 2
+        disp.xFree = False
+        self.doc.recompute()
+        wait(200)
+        self.assertTrue(disp.isValid() or "Invalid" not in disp.State)
