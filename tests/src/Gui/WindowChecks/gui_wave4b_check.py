@@ -1142,6 +1142,65 @@ def t_15973():
     )
 
 
+def t_34722():
+    # a task panel keeps the keyboard focus when its handler reopens a hidden document (GH-34722)
+    import pathlib
+
+    ff = os.path.join(tempfile.mkdtemp(), "tmp_del_onopen.FCStd")
+    main = App.newDocument("T34722")
+    state = {"doc": App.newDocument("testme", hidden=True, temp=True)}
+    state["doc"].saveAs(ff)
+    App.setActiveDocument(main.Name)
+
+    def foo():
+        active = App.ActiveDocument.Name
+        App.closeDocument(state["doc"].Name)
+        state["doc"] = App.openDocument(ff, hidden=True, temporary=True)
+        App.setActiveDocument(active)
+
+    class TwoFieldPanel:
+        def __init__(self):
+            self.form = QtWidgets.QWidget()
+            layout = QtWidgets.QFormLayout(self.form)
+            self.first = QtWidgets.QLineEdit()
+            self.second = QtWidgets.QLineEdit()
+            self.first.editingFinished.connect(foo)
+            self.second.editingFinished.connect(foo)
+            layout.addRow("First:", self.first)
+            layout.addRow("Second:", self.second)
+
+        def accept(self):
+            Gui.Control.closeDialog()
+            return True
+
+        def reject(self):
+            Gui.Control.closeDialog()
+            return True
+
+    panel = TwoFieldPanel()
+    Gui.Control.showDialog(panel)
+    pump(800)
+    panel.first.setFocus()
+    pump(300)
+    QtWidgets.QApplication.sendEvent(
+        panel.first,
+        QtGui.QKeyEvent(QtCore.QEvent.KeyPress, QtCore.Qt.Key_A, QtCore.Qt.NoModifier, "a"),
+    )
+    QtWidgets.QApplication.sendEvent(
+        panel.first,
+        QtGui.QKeyEvent(QtCore.QEvent.KeyPress, QtCore.Qt.Key_Tab, QtCore.Qt.NoModifier),
+    )
+    pump(800)
+    fw = QtWidgets.QApplication.focusWidget()
+    res = (fw is panel.second, type(fw).__name__)
+    Gui.Control.closeDialog()
+    pump(300)
+    if state["doc"].Name in App.listDocuments():
+        App.closeDocument(state["doc"].Name)
+    App.closeDocument(main.Name)
+    log("GH-34722 focus after tab (on second field, widget):", res, "PASS" if res[0] else "FAIL")
+
+
 # the property view detaches from the selection while the window is minimised (macOS cannot
 # restore it from a script), so these run first with the window shown
 NEEDS_WINDOW = {
@@ -1156,6 +1215,8 @@ NEEDS_WINDOW = {
     "t_23824",
     "t_16824",
     "t_34623",
+    "t_15973",
+    "t_34722",
 }
 names = os.environ.get("TESTS", "").split()
 tests = [n for n in sorted(globals()) if n.startswith("t_") and (not names or n in names)]

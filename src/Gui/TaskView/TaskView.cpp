@@ -451,6 +451,11 @@ QSize TaskView::minimumSizeHint() const
 
 void TaskView::slotActiveDocument(const App::Document& doc)
 {
+    // a hidden document has no view: showing its panel would hide the open dialog (GH-34722)
+    if (doc.testStatus(App::Document::NoView)) {
+        return;
+    }
+
     auto taskInfo = std::ranges::find(taskInfos, &doc, &TaskInfo::Document);
     bool hasDialog = taskInfo != taskInfos.end() && taskInfo->ActiveDialog;
     if (taskInfo == taskInfos.end()) {
