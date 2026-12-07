@@ -603,9 +603,16 @@ void DlgSettingsGeneral::saveDockWindowVisibility()
             break;
     }
 
-    hGrp->GetGroup("ComboView")->SetBool("Enabled", comboView);
-    hGrp->GetGroup("TreeView")->SetBool("Enabled", treeView);
-    hGrp->GetGroup("PropertyView")->SetBool("Enabled", propertyView);
+    // write only a changed mode: every write makes the handler below show the panels again
+    auto setEnabled = [&hGrp](const char* group, bool enabled, bool defaultValue) {
+        auto hDock = hGrp->GetGroup(group);
+        if (hDock->GetBool("Enabled", defaultValue) != enabled) {
+            hDock->SetBool("Enabled", enabled);
+        }
+    };
+    setEnabled("ComboView", comboView, true);
+    setEnabled("TreeView", treeView, false);
+    setEnabled("PropertyView", propertyView, false);
 }
 
 void DlgSettingsGeneral::loadDockWindowVisibility()
