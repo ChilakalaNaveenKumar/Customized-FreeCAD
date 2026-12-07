@@ -11,7 +11,7 @@ import zipfile
 
 def rewrite(source: str, target: str):
     source_zip = zipfile.ZipFile(source, "r")
-    target_zip = zipfile.ZipFile(target, "w")
+    target_zip = zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED)
 
     for name in source_zip.namelist():
         target_zip.writestr(name, source_zip.open(name).read())

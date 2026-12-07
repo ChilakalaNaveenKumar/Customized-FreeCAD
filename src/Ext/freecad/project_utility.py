@@ -39,18 +39,18 @@ def extractDocument(filename, outpath):
     zfile = zipfile.ZipFile(filename)
     files = zfile.namelist()
 
+    root = os.path.realpath(outpath)
     for i in files:
-        data = zfile.read(i)
-        dirs = i.split("/")
-        if len(dirs) > 1:
-            dirs.pop()
-            curpath = outpath
-            for j in dirs:
-                curpath = curpath + "/" + j
-                os.mkdir(curpath)
-        output = open(outpath + "/"+i, 'wb')
-        output.write(data)
-        output.close()
+        # entries may share folders; names leading outside outpath are refused
+        target = os.path.realpath(os.path.join(root, i))
+        if os.path.commonpath([root, target]) != root:
+            raise ValueError("Archive entry outside the output folder: " + i)
+        if i.endswith("/"):
+            os.makedirs(target, exist_ok=True)
+            continue
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with open(target, "wb") as output:
+            output.write(zfile.read(i))
 
 def createDocument(filename, outpath):
     """ Create project archive """
