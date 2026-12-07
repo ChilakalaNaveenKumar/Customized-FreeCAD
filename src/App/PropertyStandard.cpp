@@ -509,10 +509,18 @@ void PropertyEnumeration::setPyObject(PyObject* value)
                 values[i] = Py::Object(seq[i].ptr()).as_string();
             }
 
+            // a renamed list of the same size keeps the chosen index (GH-15948)
+            const int oldIndex = _enum.isValid() ? _enum.getInt() : -1;
+            const std::size_t oldCount = _enum.isValid() ? _enum.getEnumVector().size() : 0;
+            const std::string oldValue = _enum.isValid() && _enum.getCStr() ? _enum.getCStr() : "";
             aboutToSetValue();
             _enum.setEnums(values);
             if (idx >= 0) {
                 _enum.setValue(idx, true);
+            }
+            else if (oldIndex >= 0 && oldCount == values.size()
+                     && std::ranges::find(values, oldValue) == values.end()) {
+                _enum.setValue(oldIndex, true);
             }
             hasSetValue();
             return;

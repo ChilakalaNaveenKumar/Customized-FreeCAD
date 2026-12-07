@@ -456,3 +456,20 @@ TEST_F(DocumentTest, movingLinkLeavesTargetInPlace)
     std::remove((base + "_src.FCStd").c_str());
     std::remove((base + "_dst.FCStd").c_str());
 }
+
+// GH-15948: assigning a renamed enumeration list of the same size keeps the chosen index
+TEST_F(DocumentTest, renamedEnumerationListKeepsIndex)
+{
+    EXPECT_NO_THROW(
+        Base::Interpreter().runString(
+            "import FreeCAD as App\n"
+            "o = App.ActiveDocument.addObject('App::FeaturePython', 'EnumHolder')\n"
+            "o.addProperty('App::PropertyEnumeration', 'E')\n"
+            "o.E = ['a1', 'b1', 'c1']; o.E = 'b1'\n"
+            "o.E = ['a2', 'b2', 'c2']\n"
+            "assert o.E == 'b2', o.E\n"
+            "o.E = ['x', 'b2']\n"
+            "assert o.E == 'b2', o.E\n"
+        )
+    );
+}
