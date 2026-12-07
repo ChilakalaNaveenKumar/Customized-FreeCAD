@@ -133,6 +133,90 @@ class TestPathFixRegression(PathTestUtils.PathTestBase):
         self.assertEqual(len(offsets), 2)
         self.assertAlmostEqual(offsets[0], offsets[1])
 
+    def test_deburr_hole_wall_with_a_rounding_taper_is_not_an_inner_angled_face(self):  # GH-29824
+        from Path.Op import Deburr
+
+        def run(bottom_radius):
+            hole = Part.makeCone(bottom_radius, 2.5, 5, FreeCAD.Vector(10, 10, 5))
+            shape = Part.makeBox(20, 20, 10).cut(hole)
+            wall = [i for i, f in enumerate(shape.Faces, 1) if isinstance(f.Surface, Part.Cone)][0]
+            base = SimpleNamespace(Label="B", Shape=shape)
+            op = SimpleNamespace(
+                printInfo=False,
+                tool=None,
+                baseShapes=lambda obj: [(base, ["Face%d" % wall])],
+                buildpathocc=lambda *args: None,
+            )
+            obj = SimpleNamespace(
+                Label="Deburr",
+                Base=True,
+                Width=FreeCAD.Units.Quantity("1 mm"),
+                ExtraDepth=FreeCAD.Units.Quantity("0.5 mm"),
+                Direction="CW",
+                StepDown=FreeCAD.Units.Quantity("0 mm"),
+                EntryPoint=0,
+            )
+            offsets = []
+            with mock.patch.object(
+                Deburr, "toolDepthAndOffset", return_value=(1.0, 2.0, 0.5, True)
+            ):
+                with mock.patch.object(
+                    Deburr.PathOpUtil,
+                    "offsetWireCompat",
+                    side_effect=lambda w, s, off, side, tol: offsets.append(off) or [],
+                ):
+                    Deburr.ObjectDeburr.opExecute(op, obj)
+            return offsets, obj.Side
+
+        # 2.4999 against 2.5: the wall is vertical, the offset keeps its sign and side
+        self.assertEqual(run(2.4999), ([2.0], "Outside"))
+        # a real countersink still gets the inner face adjustment
+        self.assertEqual(run(1.5), ([1.0], "Inside"))
+
+    def test_tags_where_two_arcs_of_a_round_profile_meet(self):  # GH-12459
+        import Path.Dressup.Tags as PathDressupTags
+        import Path.Main.Job as PathJob
+        import Path.Op.Custom as PathCustom
+
+        doc = FreeCAD.newDocument("TagsOnArcs")
+        try:
+            box = doc.addObject("Part::Box", "Box")
+            doc.recompute()
+            job = PathJob.Create("Job", [box], None)
+            op = PathCustom.Create("Op", parentJob=job)
+            op.ToolController.Tool.Diameter = 5.0
+            gcode = ["G0 X300 Y0 Z10"]
+            for z in (-2, -4, -6):
+                gcode += [
+                    "G1 Z%d F100" % z,
+                    "G2 X200 Y-100 I-100 J0",
+                    "G2 X100 Y0 I0 J100",
+                    "G2 X200 Y100 I100 J0",
+                    "G2 X300 Y0 I0 J-100",
+                ]
+            op.Gcode = gcode
+            doc.recompute()
+            dressup = PathDressupTags.Create(op)
+            dressup.Angle, dressup.Width, dressup.Height, dressup.Radius = 45, 6, 3, 0
+            # one tag on every joint of the four arcs, the last one on the start point of the path
+            V = FreeCAD.Vector
+            dressup.Positions = [V(200, -100, 0), V(100, 0, 0), V(200, 100, 0), V(300, 0, 0)]
+            dressup.Disabled = []
+            doc.recompute()
+            self.assertEqual(list(dressup.Disabled), [])
+            self.assertEqual([m for m in dressup.Proxy.mappers if m.haveProblem], [])
+            # the two passes below the tag top climb over each of the four tags
+            self.assertGreaterEqual(len(dressup.Proxy.mappers), 8)
+            pos = V()
+            for cmd in dressup.Path.Commands:
+                end = cmd.Parameters
+                pos = V(end.get("X", pos.x), end.get("Y", pos.y), end.get("Z", pos.z))
+                for tag in dressup.Positions:
+                    if (V(pos.x, pos.y, 0) - tag).Length < 1.0:
+                        self.assertGreater(pos.z, -3.01)
+        finally:
+            FreeCAD.closeDocument(doc.Name)
+
     def test_from_shapes_rebases_a_reversed_edge_whose_vertex_is_off_its_curve(self):  # GH-33344
         V = FreeCAD.Vector
         a, b, c, d = V(-17, -12, 0), V(17, -12, 0), V(17, 12, 0), V(-17, 12, 0)

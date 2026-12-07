@@ -389,14 +389,17 @@ class MapWireToTag:
             logger.debug("fill entryEdges…")
             self.realEntry = min(self.edgePoints, key=lambda p: (p - self.entry).Length)
             self.entryEdges = [e for e in edges if Path.Geom.edgeConnectsTo(e, self.realEntry)]
-            edges.append(Part.Edge(Part.LineSegment(self.entry, self.realEntry)))
+            # the entry itself is an end point of a removed edge: nothing to fill in
+            if not Path.Geom.pointsCoincide(self.entry, self.realEntry):
+                edges.append(Part.Edge(Part.LineSegment(self.entry, self.realEntry)))
         else:
             self.realEntry = None
         if not self.exitEdges:
             logger.debug("fill exitEdges…")
             self.realExit = min(self.edgePoints, key=lambda p: (p - self.exit).Length)
             self.exitEdges = [e for e in edges if Path.Geom.edgeConnectsTo(e, self.realExit)]
-            edges.append(Part.Edge(Part.LineSegment(self.realExit, self.exit)))
+            if not Path.Geom.pointsCoincide(self.realExit, self.exit):
+                edges.append(Part.Edge(Part.LineSegment(self.realExit, self.exit)))
         else:
             self.realExit = None
         self.edgesCleanup.append(copy.copy(edges))
@@ -510,7 +513,8 @@ class MapWireToTag:
 
     def shell(self):
         if len(self.edges) > 1:
-            wire = Part.Wire(self.initialEdge)
+            # a tag entered exactly at the start of an edge has no split initial edge
+            wire = Part.Wire(getattr(self, "initialEdge", self.edges[0]))
         else:
             edge = self.edges[0]
             if Path.Geom.pointsCoincide(
@@ -1081,12 +1085,16 @@ class ObjectTagDressup:
                     tags, key=lambda t: (t.originAt(t.z) - edge.valueAt(edge.FirstParameter)).Length
                 )
                 lastEdge += 1
+                doneTags = []
 
             if mapper:
                 mapper.add(edge)
                 if mapper.mappingComplete():
                     commands.extend(mapper.commands)
                     edge = mapper.tail
+                    # the rest of the edge can still run into any other tag
+                    doneTags.append(mapper.tag)
+                    t = 0
                     mapper = None
                 else:
                     edge = None
@@ -1095,7 +1103,7 @@ class ObjectTagDressup:
                 tIndex = t % len(tags)
                 t += 1
                 i = None
-                if not pathData.linking.isRapid(edge):
+                if not pathData.linking.isRapid(edge) and tagsSorted[tIndex] not in doneTags:
                     i = tagsSorted[tIndex].intersects(edge, edge.FirstParameter)
                 if i and self.isValidTagStartIntersection(edge, i):
                     mapper = MapWireToTag(
