@@ -374,6 +374,21 @@ class TestBoolean(unittest.TestCase):
         # rgb = App.Gui.ActiveDocument.Body002.RootNode.getChild(2).getChild(1).getChild(1).getChild(0).diffuseColor.getValues()[0].getValue()
         # # Assert the rgb color value.
 
+    def testBooleanToolDependingOnItsOwnBodyIsRejected(self):
+        # GH-11003: a binder on a path through body A inside body B made A fused with B cyclic
+        bodyA = self.Doc.addObject("PartDesign::Body", "BodyA")
+        bodyA.newObject("PartDesign::AdditiveBox", "BoxA")
+        bodyB = self.Doc.addObject("PartDesign::Body", "BodyB")
+        bodyB.newObject("PartDesign::AdditiveBox", "BoxB")
+        self.Doc.recompute()
+        binder = bodyB.newObject("PartDesign::SubShapeBinder", "Binder")
+        binder.Support = [(bodyA, ["BoxA.Edge6"])]
+        self.Doc.recompute()
+        boolean = bodyA.newObject("PartDesign::Boolean", "Boolean")
+        with self.assertRaises(ValueError):
+            boolean.addObjects([bodyB])
+        self.assertEqual(boolean.Group, [])
+
     def tearDown(self):
         if hasattr(App, "KeepTestDoc") and App.KeepTestDoc:
             return

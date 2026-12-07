@@ -137,6 +137,20 @@ std::vector<App::DocumentObject*> Boolean::addObject(App::DocumentObject* object
     return addObjects({object});
 }
 
+void Boolean::checkNoCycle(App::DocumentObject* tool) const
+{
+    // A tool that depends on the body of this Boolean would make the dependency graph cyclic
+    const auto* body = getFeatureBody();
+    const auto dependencies = tool->getOutListRecursive();
+    if (tool == this || tool == body || std::ranges::find(dependencies, this) != dependencies.end()
+        || (body && std::ranges::find(dependencies, body) != dependencies.end())) {
+        throw Base::ValueError(
+            std::string("Cyclic dependency: ") + tool->getFullName() + " depends on the body of "
+            + getFullName()
+        );
+    }
+}
+
 std::vector<App::DocumentObject*> Boolean::addObjects(std::vector<App::DocumentObject*> objects)
 {
     auto tools = Group.getValues();
@@ -146,6 +160,7 @@ std::vector<App::DocumentObject*> Boolean::addObjects(std::vector<App::DocumentO
         if (!object || std::ranges::find(tools, object) != tools.end()) {
             continue;
         }
+        checkNoCycle(object);
 
         tools.push_back(object);
         added.push_back(object);
@@ -165,6 +180,7 @@ std::vector<App::DocumentObject*> Boolean::setObjects(std::vector<App::DocumentO
         if (!object || std::ranges::find(tools, object) != tools.end()) {
             continue;
         }
+        checkNoCycle(object);
 
         tools.push_back(object);
         added.push_back(object);
