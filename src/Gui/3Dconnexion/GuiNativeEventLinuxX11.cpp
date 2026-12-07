@@ -131,14 +131,6 @@ bool Gui::GuiNativeEvent::xcbEventFilter(void* xcb_void, long* result)
         }
 
         case SPNAV_EVENT_BUTTON: {
-            auto buttonEvent(new Spaceball::ButtonEvent());
-            buttonEvent->setButtonNumber(navEvent.button.bnum);
-            if (navEvent.button.press) {
-                buttonEvent->setButtonStatus(Spaceball::BUTTON_PRESSED);
-            }
-            else {
-                buttonEvent->setButtonStatus(Spaceball::BUTTON_RELEASED);
-            }
             inst->postButtonEvent(navEvent.button.bnum, navEvent.button.press);
             return true;
         }
