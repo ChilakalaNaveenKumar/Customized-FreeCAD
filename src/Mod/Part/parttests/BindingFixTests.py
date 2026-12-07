@@ -360,3 +360,18 @@ class PartShowAndFacetsTests(unittest.TestCase):
     def test_get_facets_rejects_non_shapes(self):
         with self.assertRaises(TypeError):
             Part.getFacets(42)
+
+
+class PartPlateSurfaceCurvesTests(unittest.TestCase):
+    def test_plate_surface_uses_curve_constraints(self):
+        v = Base.Vector
+        l1 = Part.LineSegment(v(0, 0, 0), v(10, 0, 0))
+        l2 = Part.LineSegment(v(0, 10, 5), v(10, 10, 5))
+        cc1 = Part.GeomPlate.CurveConstraint(l1)
+        cc2 = Part.GeomPlate.CurveConstraint(l2)
+        plate = Part.PlateSurface(Curves=[cc1, cc2])
+        mid = plate.value(0.5, 0.5)
+        self.assertGreater(mid.z, 0.5)
+        self.assertLess(mid.z, 4.5)
+        with self.assertRaises(TypeError):
+            Part.PlateSurface(Curves=[42])

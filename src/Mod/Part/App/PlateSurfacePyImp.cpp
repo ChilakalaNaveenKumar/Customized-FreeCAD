@@ -23,6 +23,7 @@
  ***************************************************************************/
 
 #include <GeomPlate_BuildPlateSurface.hxx>
+#include <GeomPlate_CurveConstraint.hxx>
 #include <GeomPlate_MakeApprox.hxx>
 #include <GeomPlate_PointConstraint.hxx>
 #include <GeomPlate_Surface.hxx>
@@ -34,6 +35,7 @@
 #include <Base/Vector3D.h>
 
 #include "PlateSurfacePy.h"
+#include "GeomPlate/CurveConstraintPy.h"
 #include "PlateSurfacePy.cpp"
 #include "BSplineSurfacePy.h"
 #include "OCCError.h"
@@ -157,7 +159,14 @@ int PlateSurfacePy::PyInit(PyObject* args, PyObject* kwds)
         if (curves) {
             Py::Sequence list(curves);
             for (Py::Sequence::iterator it = list.begin(); it != list.end(); ++it) {
-                // TODO
+                PyObject* item = (*it).ptr();
+                if (!PyObject_TypeCheck(item, &CurveConstraintPy::Type)) {
+                    PyErr_SetString(PyExc_TypeError, "Curves must be CurveConstraint objects");
+                    return -1;
+                }
+                GeomPlate_CurveConstraint* cc
+                    = static_cast<CurveConstraintPy*>(item)->getGeomPlate_CurveConstraintPtr();
+                buildPlate.Add(new GeomPlate_CurveConstraint(*cc));
             }
         }
 
