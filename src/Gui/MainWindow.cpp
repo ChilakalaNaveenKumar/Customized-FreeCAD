@@ -1758,8 +1758,17 @@ MDIView* MainWindow::activeWindow() const
 
 void MainWindow::closeEvent(QCloseEvent* e)
 {
+    // Closing the documents activates the remaining tabs, whose own workbench (remember
+    // workbench by tab) would otherwise replace the one in use when quitting
+    auto hGeneral = App::GetApplication().GetParameterGroupByPath(
+        "User parameter:BaseApp/Preferences/General"
+    );
+    const std::string lastModule = hGeneral->GetASCII("LastModule");
     Application::Instance->tryClose(e);
     if (e->isAccepted()) {
+        if (!lastModule.empty()) {
+            hGeneral->SetASCII("LastModule", lastModule.c_str());
+        }
         // Send close event to all non-modal dialogs
         QList<QDialog*> dialogs = this->findChildren<QDialog*>();
         // It is possible that closing a dialog internally closes further dialogs. Thus,
