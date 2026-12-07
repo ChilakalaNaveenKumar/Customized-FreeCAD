@@ -43,7 +43,8 @@ class Voronoi(BaseClass):
         """constructs the voronoi diagram from the input collections"""
 
     def colorExterior(self, color: int, callback: Any = ..., /) -> None:
-        """assign given color to all exterior edges and vertices"""
+        """assign given color to all exterior edges and vertices; the optional second argument is a
+        callable(vertex) -> bool or a Part.Face, and also colors edges whose vertices lie outside it"""
 
     def colorTwins(self, color: int, /) -> None:
         """assign given color to all twins of edges (which one is considered a twin is arbitrary)"""

@@ -104,6 +104,10 @@ class Bench(PathTestWithAssets):
             clock = time.time()
             diagram.colorExterior(3, is_exterior)
             seconds["colorExterior(is_exterior)"] = time.time() - clock
+            clock = time.time()
+            diagram.resetColor(3)
+            diagram.colorExterior(3, face)
+            seconds["colorExterior(face)"] = time.time() - clock
             print(
                 "edges %5d  " % count + "  ".join("%s %.2f s" % item for item in seconds.items()),
                 flush=True,

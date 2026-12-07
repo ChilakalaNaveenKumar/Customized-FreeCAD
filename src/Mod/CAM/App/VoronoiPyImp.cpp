@@ -22,6 +22,13 @@
  ***************************************************************************/
 
 
+#include <BRepTopAdaptor_FClass2d.hxx>
+#include <Geom_Surface.hxx>
+#include <Precision.hxx>
+#include <ShapeAnalysis_Surface.hxx>
+#include <Standard_Failure.hxx>
+#include <TopoDS.hxx>
+
 #include "Base/GeometryPyCXX.h"
 #include "Base/Vector3D.h"
 #include "Base/VectorPy.h"
@@ -31,6 +38,9 @@
 #include "VoronoiCellPy.h"
 #include "VoronoiEdgePy.h"
 #include "VoronoiVertexPy.h"
+#include <Mod/Part/App/GeometrySurfacePy.h>
+#include <Mod/Part/App/OCCError.h>
+#include <Mod/Part/App/TopoShapeFacePy.h>
 
 
 using namespace Path;
@@ -178,12 +188,52 @@ using coordinate_map_t = std::map<int32_t, std::set<int32_t>>;
 
 #define VORONOI_USE_EXTERIOR_CACHE 1
 
+// Same test as face.isPartOfDomain(*face.Surface.parameter(vertex.toPoint(face.BoundBox.ZMin))),
+// but the face classifier is built once instead of once per vertex.
+class FaceExterior
+{
+public:
+    FaceExterior(PyObject* facePy, double scale)
+        : scale(scale)
+        , classifier(
+              TopoDS::Face(static_cast<Part::TopoShapeFacePy*>(facePy)->getTopoShapePtr()->getShape()),
+              Precision::Confusion()
+          )
+    {
+        Py::Object face(facePy);
+        Py::Object surfacePy = face.getAttr("Surface");
+        if (!PyObject_TypeCheck(surfacePy.ptr(), &Part::GeometrySurfacePy::Type)) {
+            throw Py::TypeError("colorExterior: the face has no surface");
+        }
+        surface = Handle(Geom_Surface)::DownCast(
+            static_cast<Part::GeometrySurfacePy*>(surfacePy.ptr())->getGeometryPtr()->handle()
+        );
+        z = Py::Float(face.getAttr("BoundBox").getAttr("ZMin"));
+    }
+
+    bool operator()(const Voronoi::diagram_type::vertex_type* v) const
+    {
+        ShapeAnalysis_Surface project(surface);
+        gp_Pnt2d uv
+            = project.ValueOfUV(gp_Pnt(v->x() / scale, v->y() / scale, z), Precision::Confusion());
+        TopAbs_State state = classifier.Perform(uv);
+        return state != TopAbs_ON && state != TopAbs_IN;
+    }
+
+private:
+    double scale;
+    double z {0.0};
+    Handle(Geom_Surface) surface;
+    BRepTopAdaptor_FClass2d classifier;
+};
+
 static bool callbackWithVertex(
     Voronoi::diagram_type* dia,
     PyObject* callback,
     const Voronoi::diagram_type::vertex_type* v,
     bool& bail,
-    exterior_map_t& cache
+    exterior_map_t& cache,
+    const FaceExterior* face
 )
 {
     bool rc = false;
@@ -192,6 +242,11 @@ static bool callbackWithVertex(
         auto it = cache.find(uintptr_t(v));
         if (it == cache.end()) {
 #endif
+            if (face) {
+                rc = (*face)(v);
+                cache.insert(exterior_map_t::value_type(uintptr_t(v), rc));
+                return rc;
+            }
             PyObject* vx = new VoronoiVertexPy(new VoronoiVertex(dia, v));
             PyObject* arglist = Py_BuildValue("(O)", vx);
             PyObject* result = PyObject_CallObject(callback, arglist);
@@ -231,33 +286,48 @@ PyObject* VoronoiPy::colorExterior(PyObject* args)
     Voronoi* vo = getVoronoiPtr();
     vo->colorExterior(color);
     if (callback) {
-        exterior_map_t cache;
-        coordinate_map_t pts;
-        for (auto e = vo->vd->edges().begin(); e != vo->vd->edges().end(); ++e) {
-            if (e->is_finite() && e->color() == 0) {
-                const Voronoi::diagram_type::vertex_type* v0 = e->vertex0();
-                const Voronoi::diagram_type::vertex_type* v1 = e->vertex1();
-                bool bail = false;
-                if (callbackWithVertex(vo->vd, callback, v0, bail, cache)
-                    && callbackWithVertex(vo->vd, callback, v1, bail, cache)) {
-                    vo->colorExterior(&(*e), color);
-                }
-                else if (!bail && callbackWithVertex(vo->vd, callback, v1, bail, cache)) {
-                    if (pts.empty()) {
-                        for (auto s = vo->vd->segments.begin(); s != vo->vd->segments.end(); ++s) {
-                            pts[low(*s).x()].insert(low(*s).y());
-                            pts[high(*s).x()].insert(high(*s).y());
-                        }
-                    }
-                    auto ys = pts.find(int32_t(v0->x()));
-                    if (ys != pts.end() && ys->second.find(v0->y()) != ys->second.end()) {
+        std::unique_ptr<FaceExterior> face;
+        try {
+            if (PyObject_TypeCheck(callback, &Part::TopoShapeFacePy::Type)) {
+                face = std::make_unique<FaceExterior>(callback, vo->vd->getScale());
+            }
+            else if (!PyCallable_Check(callback)) {
+                throw Py::TypeError("colorExterior: the second argument must be a face or a callable");
+            }
+            exterior_map_t cache;
+            coordinate_map_t pts;
+            for (auto e = vo->vd->edges().begin(); e != vo->vd->edges().end(); ++e) {
+                if (e->is_finite() && e->color() == 0) {
+                    const Voronoi::diagram_type::vertex_type* v0 = e->vertex0();
+                    const Voronoi::diagram_type::vertex_type* v1 = e->vertex1();
+                    bool bail = false;
+                    if (callbackWithVertex(vo->vd, callback, v0, bail, cache, face.get())
+                        && callbackWithVertex(vo->vd, callback, v1, bail, cache, face.get())) {
                         vo->colorExterior(&(*e), color);
                     }
-                }
-                if (bail) {
-                    return nullptr;
+                    else if (
+                        !bail && callbackWithVertex(vo->vd, callback, v1, bail, cache, face.get())
+                    ) {
+                        if (pts.empty()) {
+                            for (auto s = vo->vd->segments.begin(); s != vo->vd->segments.end(); ++s) {
+                                pts[low(*s).x()].insert(low(*s).y());
+                                pts[high(*s).x()].insert(high(*s).y());
+                            }
+                        }
+                        auto ys = pts.find(int32_t(v0->x()));
+                        if (ys != pts.end() && ys->second.find(v0->y()) != ys->second.end()) {
+                            vo->colorExterior(&(*e), color);
+                        }
+                    }
+                    if (bail) {
+                        return nullptr;
+                    }
                 }
             }
+        }
+        catch (Standard_Failure& e) {
+            PyErr_SetString(Part::PartExceptionOCCError, e.GetMessageString());
+            return nullptr;
         }
     }
 

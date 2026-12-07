@@ -488,12 +488,6 @@ class ObjectVcarve(PathEngraveBase.ObjectOp):
         self.voronoiDebugMedialCache = dict()
         self.voronoiDebugEdgeCache = dict()
 
-        def is_exterior(vertex, face):
-            vector = FreeCAD.Vector(vertex.toPoint(face.BoundBox.ZMin))
-            u, v = face.Surface.parameter(vector)
-            # isPartOfDomain is faster than face.IsInside(...)
-            return not face.isPartOfDomain(u, v)
-
         def insert_many_wires(vd, wires):
             for wire in wires:
                 Path.Log.debug("discretize value: {}".format(obj.Discretize))
@@ -541,7 +535,8 @@ class ObjectVcarve(PathEngraveBase.ObjectOp):
             vd.colorColinear(COLINEAR, obj.Colinear)
 
             vd.colorExterior(EXTERIOR1)
-            vd.colorExterior(EXTERIOR2, lambda v: is_exterior(v, f))
+            # the diagram tests its vertices against the face itself (one classifier for all)
+            vd.colorExterior(EXTERIOR2, f)
 
             # if colorTwin is done before colorExterior we seem to have
             # much more weird exterior edges needed to be filtered out,

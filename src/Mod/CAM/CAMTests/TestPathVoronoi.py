@@ -227,3 +227,40 @@ class TestPathVoronoi(PathTestUtils.PathTestBase):
             d.addPoint()
         with self.assertRaises(TypeError):
             d.addSegment(FreeCAD.Vector(0, 0))
+
+    def test73(self):
+        """colorExterior with a face colors the same edges as the per-vertex callback (GH-34707)"""
+
+        def polygon(points):
+            points = [FreeCAD.Vector(x, y, 5) for x, y in points]
+            return Part.makePolygon(points + [points[0]])
+
+        outer = [(0, 0), (30, 0), (30, 12), (18, 12), (18, 30), (0, 30)]
+        hole = [(4, 4), (10, 4), (10, 10), (4, 10)]
+        face = Part.Face(polygon(outer)).cut(Part.Face(polygon(hole))).Faces[0]
+
+        def diagram():
+            d = Path.Voronoi.Diagram()
+            for wire in face.Wires:
+                points = [FreeCAD.Vector(v.X, v.Y) for v in wire.OrderedVertexes]
+                for a, b in zip(points, points[1:] + points[:1]):
+                    d.addSegment(a, b)
+            d.construct()
+            d.colorExterior(2)
+            return d
+
+        def is_exterior(vertex):
+            u, v = face.Surface.parameter(FreeCAD.Vector(vertex.toPoint(face.BoundBox.ZMin)))
+            return not face.isPartOfDomain(u, v)
+
+        byCallback = diagram()
+        byCallback.colorExterior(3, is_exterior)
+        byFace = diagram()
+        byFace.colorExterior(3, face)
+        colors = [e.Color for e in byCallback.Edges]
+        self.assertIn(3, colors)
+        self.assertIn(0, colors)
+        self.assertEqual(colors, [e.Color for e in byFace.Edges])
+        self.assertEqual([v.Color for v in byCallback.Vertices], [v.Color for v in byFace.Vertices])
+        with self.assertRaises(TypeError):
+            diagram().colorExterior(3, 42)
