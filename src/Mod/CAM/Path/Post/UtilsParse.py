@@ -590,7 +590,7 @@ def output_G73_G83_drill_moves(
     next_stop_z: float
 
     last_stop_z = retract_z
-    drill_step = Units.Quantity(params["Q"], Units.Length)
+    drill_step = abs(Units.Quantity(params["Q"], Units.Length))
     # NIST 3.5.16.4 G83 Cycle:  "current hole bottom, backed off a bit."
     a_bit = drill_step * 0.05
     if drill_step != 0:

@@ -308,7 +308,8 @@ class DrillCycleExpander:
         """Expand G73 (chip breaking) or G83 (peck drilling)."""
         expanded = []
 
-        peck_depth = params.get("Q", abs(drill_z - retract_z))
+        # A zero or negative Q would never advance, so drill the full depth in one peck.
+        peck_depth = abs(params.get("Q", 0)) or abs(drill_z - retract_z)
         current_depth = retract_z
         clearance_amount = peck_depth * 0.05  # Small clearance above previous cut
 

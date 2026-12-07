@@ -1296,6 +1296,69 @@ G90
             "--comments --translate_drill",
         )
 
+    def test10832(self):
+        """Test translate_drill with G83 and a negative Q terminates like the positive one."""
+        path = [
+            Path.Command("G0 X1 Y2"),
+            Path.Command("G0 Z8"),
+            Path.Command("G90"),
+            Path.Command("G99"),
+            Path.Command("G83 X1 Y2 Z0 F123 Q-1.5 R5"),
+            Path.Command("G80"),
+            Path.Command("G90"),
+        ]
+        self.multi_compare(
+            path,
+            """G90
+G21
+G54
+G0 X1.000 Y2.000
+G0 Z8.000
+G90
+G0 X1.000 Y2.000 Z5.000
+G1 X1.000 Y2.000 Z3.500 F7380.000
+G0 X1.000 Y2.000 Z5.000
+G0 X1.000 Y2.000 Z3.575
+G1 X1.000 Y2.000 Z2.000 F7380.000
+G0 X1.000 Y2.000 Z5.000
+G0 X1.000 Y2.000 Z2.075
+G1 X1.000 Y2.000 Z0.500 F7380.000
+G0 X1.000 Y2.000 Z5.000
+G0 X1.000 Y2.000 Z0.575
+G1 X1.000 Y2.000 Z0.000 F7380.000
+G0 X1.000 Y2.000 Z5.000
+G90
+""",
+            "--translate_drill",
+        )
+
+    def test10833(self):
+        """Test translate_drill with G83 and Q0 drills the full depth in one peck."""
+        path = [
+            Path.Command("G0 X1 Y2"),
+            Path.Command("G0 Z8"),
+            Path.Command("G90"),
+            Path.Command("G99"),
+            Path.Command("G83 X1 Y2 Z0 F123 Q0 R5"),
+            Path.Command("G80"),
+            Path.Command("G90"),
+        ]
+        self.multi_compare(
+            path,
+            """G90
+G21
+G54
+G0 X1.000 Y2.000
+G0 Z8.000
+G90
+G0 X1.000 Y2.000 Z5.000
+G1 X1.000 Y2.000 Z0.000 F7380.000
+G0 X1.000 Y2.000 Z5.000
+G90
+""",
+            "--translate_drill",
+        )
+
     def test10831(self):
         """Test translate_drill with G83 and G91."""
         #
