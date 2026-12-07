@@ -1067,12 +1067,11 @@ void RecentFilesAction::restore()
         recentFileActions.append(action);
     }
     std::vector<std::string> MRU = hGrp->GetASCIIs("MRU");
+    // no existence check here: it blocks start-up on unreachable network shares, and
+    // activateFile() already drops entries that cannot be opened
     QStringList files;
     for (const auto& it : MRU) {
-        auto filePath = QString::fromUtf8(it.c_str());
-        if (QFileInfo::exists(filePath)) {
-            files.append(filePath);
-        }
+        files.append(QString::fromUtf8(it.c_str()));
     }
     setFiles(files);
 }
