@@ -1415,6 +1415,19 @@ DocumentObject::getParents(int depth) const
         return ret;
     }
 
+    auto hasContainer = [](const DocumentObject* obj) {
+        std::string sub = std::string(obj->getNameInDocument()) + ".";
+        for (auto parent : obj->getInList()) {
+            if (parent && parent->isAttachedToDocument() && parent->getLinkedObject(false) == parent
+                && (parent->hasChildElement()
+                    || parent->hasExtension(GeoFeatureGroupExtension::getExtensionClassTypeId()))
+                && parent->getSubObject(sub.c_str())) {
+                return true;
+            }
+        }
+        return false;
+    };
+
     std::string name(getNameInDocument());
     name += ".";
     for (auto parent : getInList()) {
@@ -1427,6 +1440,11 @@ DocumentObject::getParents(int depth) const
             continue;
         }
 
+        // A link to this object is an instance, not a container; callers add links via getLinksTo
+        if (parent->getLinkedObject(false) == this) {
+            continue;
+        }
+
         if (!parent->getSubObject(name.c_str())) {
             continue;
         }
@@ -1436,7 +1454,8 @@ DocumentObject::getParents(int depth) const
 
         for (auto parent : links) {
             auto parents = parent->getParents(depth + 1);
-            if (parents.empty()) {
+            // Shown at the root too when no real container holds it (only links or plain groups)
+            if (parents.empty() || !hasContainer(parent)) {
                 parents.emplace_back(parent, std::string());
             }
 

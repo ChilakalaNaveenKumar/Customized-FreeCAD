@@ -10,6 +10,8 @@
 #include <App/DocumentObject.h>
 #include <App/GeoFeatureGroupExtension.h>
 #include <App/GroupExtension.h>
+#include <set>
+#include <App/PropertyLinks.h>
 #include <Base/Interpreter.h>
 
 using namespace App;
@@ -173,6 +175,30 @@ TEST_F(DocumentObjectTest, firstParentIsTheDirectGroup)
     partGroup->addObject(group);
     EXPECT_EQ(obj->getFirstParent(), group);
     EXPECT_EQ(group->getFirstParent(), part);
+}
+
+// GH-33551: an object whose only holders are links or a plain group is also shown at the root
+TEST_F(DocumentObjectTest, parentsIncludeRootWhenOnlyLinksHoldIt)
+{
+    auto box = _doc->addObject("App::FeaturePython", "Box");
+    auto part = _doc->addObject("App::Part", "Part");
+    auto link = _doc->addObject("App::Link", "Link");
+    static_cast<App::PropertyLink*>(link->getPropertyByName("LinkedObject"))->setValue(box);
+    part->getExtensionByType<GroupExtension>()->addObject(link);
+    auto outer = _doc->addObject("App::Part", "Outer");
+    outer->getExtensionByType<GroupExtension>()->addObject(part);
+    auto group = _doc->addObject("App::DocumentObjectGroup", "Group");
+    group->getExtensionByType<GroupExtension>()->addObject(outer);
+    auto groupLink = _doc->addObject("App::Link", "GroupLink");
+    static_cast<App::PropertyLink*>(groupLink->getPropertyByName("LinkedObject"))->setValue(group);
+    _doc->recompute();
+
+    std::set<std::string> paths;
+    for (auto& [root, sub] : link->getParents()) {
+        paths.insert(std::string(root->getNameInDocument()) + ":" + sub);
+    }
+    EXPECT_THAT(paths, ::testing::Contains("Outer:Part.Link."));
+    EXPECT_THAT(paths, ::testing::Contains("GroupLink:Outer.Part.Link."));
 }
 
 // NOLINTEND(readability-magic-numbers, cppcoreguidelines-avoid-magic-numbers)
