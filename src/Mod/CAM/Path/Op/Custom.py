@@ -126,6 +126,7 @@ class ObjectCustom(PathOp.ObjectOp):
 
         if prop == "Active" and obj.ViewObject:
             obj.ViewObject.signalChangeIcon()
+        self.activeChanged(obj, prop)
 
     def opOnDocumentRestored(self, obj):
         if not hasattr(obj, "Source"):

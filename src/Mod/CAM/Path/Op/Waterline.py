@@ -576,6 +576,7 @@ class ObjectWaterline(PathOp.ObjectOp):
 
         if prop == "Active" and obj.ViewObject:
             obj.ViewObject.signalChangeIcon()
+        self.activeChanged(obj, prop)
 
     def opDeprecationNotice(self, obj):
         return PathOp.deprecationNotice(

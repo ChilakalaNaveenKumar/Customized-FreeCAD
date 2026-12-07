@@ -311,6 +311,8 @@ class ViewProvider:
 
     def onDelete(self, vobj, arg2=None):
         PathUtil.clearExpressionEngine(vobj.Object)
+        if hasattr(vobj.Object.Proxy, "touchRestMachiningOps"):
+            vobj.Object.Proxy.touchRestMachiningOps(vobj.Object)  # they lose its cleared area
         return True
 
     def setupContextMenu(self, vobj, menu):

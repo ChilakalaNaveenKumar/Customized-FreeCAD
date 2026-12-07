@@ -1642,6 +1642,7 @@ class ObjectFlute(PathOp.ObjectOp):
     def onChanged(self, obj, prop):
         if prop == "Active" and obj.ViewObject:
             obj.ViewObject.signalChangeIcon()
+        self.activeChanged(obj, prop)
         if prop == "RampLengthType":
             self.applyRampLengthTypeEditorMode(obj)
         if prop == "FlutingType":

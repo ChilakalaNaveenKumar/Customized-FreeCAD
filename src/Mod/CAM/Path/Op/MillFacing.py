@@ -115,6 +115,7 @@ class ObjectMillFacing(PathOp.ObjectOp):
 
         if prop == "Active" and obj.ViewObject:
             obj.ViewObject.signalChangeIcon()
+        self.activeChanged(obj, prop)
 
     def opUpdateEditorModes(self, obj):
         mode = 2 if "Spiral" in obj.ClearingPattern else 0

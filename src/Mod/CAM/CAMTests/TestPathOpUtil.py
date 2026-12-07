@@ -1074,6 +1074,23 @@ class TestGetClearedAreasWorkplane(PathTestUtils.PathTestBase):
         areas = PathOpUtil.getClearedAreas(current, self._bbox())
         self.assertEqual(len(areas), 1, "A previous op without Workplane should default to Z-up")
 
+    def test_rest_machining_op_is_touched_when_an_earlier_op_changes(self):
+        first = PathCustom.Create("First", parentJob=self.job)
+        rest = PathCustom.Create("Rest", parentJob=self.job)
+        rest.addProperty("App::PropertyBool", "UseRestMachining", "Pocket", "")
+        rest.UseRestMachining = True
+        self.doc.recompute()
+        self.assertNotIn("Touched", rest.State)
+
+        first.Active = False
+        self.assertIn("Touched", rest.State)
+        self.doc.recompute()
+
+        self.doc.recompute()
+        self.assertNotIn("Touched", rest.State)
+        first.Proxy.touchRestMachiningOps(first)  # what deleting it in the GUI does
+        self.assertIn("Touched", rest.State)
+
 
 class TestWorkplaneRotationCommands(PathTestUtils.PathTestBase):
     """Verify ops always record their rotary pose on a rotary-capable machine.

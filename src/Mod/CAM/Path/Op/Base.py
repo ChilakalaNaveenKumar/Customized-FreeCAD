@@ -851,6 +851,34 @@ class ObjectOp:
         if prop == "Active" and obj.ViewObject:
             obj.ViewObject.signalChangeIcon()
 
+        self.activeChanged(obj, prop)
+
+    def activeChanged(self, obj, prop):
+        """activeChanged(obj, prop) ... operations after obj with rest machining depend on it being active."""
+        if prop == "Active" and not obj.Document.Restoring and "Restore" not in obj.State:
+            self.touchRestMachiningOps(obj)
+
+    def touchRestMachiningOps(self, obj):
+        """touchRestMachiningOps(obj) ... mark the operations that follow obj and use rest machining
+        for recompute: their toolpath depends on what the earlier operations have cleared."""
+        job = PathUtils.findParentJob(obj)
+        if not job or not getattr(job, "Operations", None):
+            return
+
+        def operations(group):
+            for op in group:
+                yield op
+                if not hasattr(op, "Path") and hasattr(op, "Group"):
+                    yield from operations(op.Group)
+
+        found = False
+        for op in operations(job.Operations.Group):
+            base = PathUtil.baseOp(op) if hasattr(op, "Path") else op
+            if not found:
+                found = obj in (op, base)
+            elif getattr(base, "UseRestMachining", False):
+                base.touch()
+
     def applyExpression(self, obj, prop, expr):
         """applyExpression(obj, prop, expr) ... set expression expr on obj.prop if expr is set"""
         if expr:
