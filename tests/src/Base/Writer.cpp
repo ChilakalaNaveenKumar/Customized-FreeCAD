@@ -2,6 +2,8 @@
 
 #include <gtest/gtest.h>
 
+#include <cerrno>
+
 #include "Base/Exception.h"
 #include "Base/Writer.h"
 
@@ -128,4 +130,20 @@ TEST_F(WriterTest, charStreamBase64Encoded)
     // Assert
     // Conversion done using https://www.base64encode.org for testing purposes
     EXPECT_EQ(std::string("RnJlZUNBRCByb2NrcyEg8J+qqPCfqqjwn6qo\n"), _writer.getString());
+}
+
+TEST_F(WriterTest, insertTextEscapesMarkerAfterExtraBracket)
+{
+    // PIT-P0138: "]]]>" still ends with the close marker and must be split too
+    _writer.insertText("a]]]>b");
+    EXPECT_EQ("<![CDATA[a]]]]]><![CDATA[>b]]>", _writer.getString());
+}
+
+TEST_F(WriterTest, staleErrnoIsNotReported)
+{
+    // GH-34860: an errno left over from an earlier, unrelated call is not a write error
+    errno = EACCES;
+    Base::StringWriter writer;
+    writer.insertText("data");
+    EXPECT_FALSE(writer.hasErrors());
 }

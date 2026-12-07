@@ -23,6 +23,7 @@
  ***************************************************************************/
 
 
+#include <cerrno>
 #include <memory>
 #include <set>
 #include <vector>
@@ -72,7 +73,10 @@ struct cdata_filter
                     static const char escape[] = "]]><![CDATA[";
                     boost::iostreams::write(dev, escape, sizeof(escape) - 1);
                 }
-                state = 0;
+                // more ']' keep the last two as a possible start of the close marker
+                if (ch != ']') {
+                    state = 0;
+                }
                 break;
         }
         return boost::iostreams::put(dev, ch);
@@ -88,6 +92,8 @@ struct cdata_filter
 Writer::Writer()
 {
     indBuf[0] = '\0';
+    // checkErrNo() must only see errors of this write, not a stale errno
+    errno = 0;
 }
 
 Writer::~Writer() = default;
@@ -273,6 +279,7 @@ void Writer::checkErrNo()
         case ENODEV:  // No such device
         case EACCES:  // Access denied
             addError(strerror(errno));
+            errno = 0;
     }
 }
 
