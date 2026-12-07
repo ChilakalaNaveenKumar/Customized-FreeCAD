@@ -294,7 +294,10 @@ void AccelLineEdit::keyPressEvent(QKeyEvent* e)
                 else {
                     clear();
                 }
+                return;
             }
+            // with a modifier the key is recorded like any other
+            break;
         case Qt::Key_Control:
         case Qt::Key_Shift:
         case Qt::Key_Alt:
@@ -992,7 +995,7 @@ void QuantitySpinBox::setValue(const Base::Quantity& value)
 
     d->unit = value.getUnit();
 
-    updateText(value);
+    updateText(d->quantity);
 }
 
 void QuantitySpinBox::setValue(double value)
@@ -1525,7 +1528,7 @@ UnsignedValidator::~UnsignedValidator()
 
 QValidator::State UnsignedValidator::validate(QString& input, int&) const
 {
-    QString stripped;  // = input.stripWhiteSpace();
+    QString stripped = input.trimmed();
     if (stripped.isEmpty()) {
         return Intermediate;
     }
