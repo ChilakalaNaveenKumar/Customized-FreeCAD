@@ -1209,11 +1209,6 @@ bool Gui::GuiNativeEvent::TranslateSpaceMouseOldGeneric(UINT nInputCode, PRAWINP
     bool processed = false;
     bool bIsForeground = (nInputCode == RIM_INPUT);
 
-    // Initialize with some random bit of data before we look up the real value later on
-    if (fDevice2Data.empty()) {
-        return false;
-    }
-    TInputData& deviceData = fDevice2Data.begin()->second;
 
     PHIDP_PREPARSED_DATA pPreparsedData;
     HIDP_CAPS Caps;
@@ -1299,7 +1294,8 @@ bool Gui::GuiNativeEvent::TranslateSpaceMouseOldGeneric(UINT nInputCode, PRAWINP
     // Get the state of discrete-valued-controls
     //
 
-    deviceData = fDevice2Data[pRawInput->header.hDevice];
+    // bind to this device's entry (creating it), instead of copying over the first device
+    TInputData& deviceData = fDevice2Data[pRawInput->header.hDevice];
     deviceData.fTimeToLive = kTimeToLive;
     if (bIsForeground) {
         for (i = 0; i < Caps.NumberInputValueCaps; i++) {
