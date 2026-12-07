@@ -304,12 +304,19 @@ void TaskMeasure::createObject(const App::MeasureType* measureType)
         // of 'Measure::MeasurePython'
         auto featurePython = doc->addObject("Measure::MeasurePython", measureType->label.c_str());
         _mMeasureObject = dynamic_cast<Measure::MeasureBase*>(featurePython);
+        if (!_mMeasureObject) {
+            return;
+        }
 
         // Create an instance of the pyMeasureClass, the classe's initializer sets the object as
         // proxy
         Py::Tuple args(1);
         args.setItem(0, Py::asObject(_mMeasureObject->getPyObject()));
         PyObject* result = PyObject_CallObject(pyMeasureClass, args.ptr());
+        if (!result) {
+            Base::PyException e;
+            e.reportException();
+        }
         Py_XDECREF(result);
     }
     else {
@@ -333,11 +340,17 @@ void TaskMeasure::update()
 void TaskMeasure::tryUpdate()
 {
     App::Document* doc = App::GetApplication().getActiveDocument();
+    if (!doc) {
+        return;
+    }
 
     // Reset selection if the selected object is not valid
     for (auto sel : Gui::Selection().getSelection()) {
         App::DocumentObject* ob = sel.pObject;
-        App::DocumentObject* sub = ob->getSubObject(sel.SubName);
+        App::DocumentObject* sub = ob ? ob->getSubObject(sel.SubName) : nullptr;
+        if (!sub) {
+            continue;
+        }
 
         // Resolve App::Link
         if (auto link = freecad_cast<App::Link*>(sub)) {
@@ -414,8 +427,8 @@ void TaskMeasure::tryUpdate()
         syncDisplayUnit();
         refreshResult();
         updateAnnotation();
+        _mMeasureObject->purgeTouched();
     }
-    _mMeasureObject->purgeTouched();
 }
 
 void TaskMeasure::updateUnitDropdown(const App::MeasureType* measureType)

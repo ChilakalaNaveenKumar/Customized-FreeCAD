@@ -256,6 +256,7 @@ ViewProviderMeasureBase::~ViewProviderMeasureBase()
     pLabelTranslation->unref();
     pTextSeparator->unref();
     pLineSeparator->unref();
+    pLineSeparatorSecondary->unref();
     pRootSeparator->unref();
 }
 
