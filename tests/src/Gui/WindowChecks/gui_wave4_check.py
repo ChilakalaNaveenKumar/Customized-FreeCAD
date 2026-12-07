@@ -1774,7 +1774,7 @@ def t_32237():
 
 
 def t_11637():
-    # "Show on edit" overlay shows a task dialog opened without setEdit (GH-11637)
+    # the Tasks overlay in Auto task shows a task dialog opened without setEdit (GH-11637)
     mw = Gui.getMainWindow()
     mw.showNormal()
     doc = App.newDocument("T11637")
@@ -1830,7 +1830,7 @@ def t_11637():
         pump(300)
 
     if tw is not None:
-        set_mode("EditShow")
+        set_mode("TaskShow")  # Show on edit was removed for Auto task (GH-25059)
         QtGui.QCursor.setPos(mw.geometry().center())
         pump(1500)
         res["shown idle"] = tw.isVisible()
@@ -1856,7 +1856,8 @@ def t_11637():
         pump(500)
     mw.showMinimized()
     App.closeDocument(doc.Name)
-    ok = res.get("overlay") and not res.get("shown idle") and res.get("shown with dialog")
+    # Auto task keeps a transparent overlay shown while idle; the check is the dialog case
+    ok = res.get("overlay") and res.get("shown with dialog")
     log("GH-11637", res, "PASS" if ok else "FAIL")
 
 
@@ -2888,6 +2889,44 @@ def t_5720():
     mw.showMinimized()
     App.closeDocument(doc.Name)
     log("GH-5720", res, "PASS" if all(res.values()) else "FAIL")
+
+
+def t_25059():
+    # 'Show on edit' is gone; a stored EditShow becomes Auto task (GH-25059, port of PR 34640)
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    pump(500)
+    tw = mw.findChild(QtWidgets.QTabWidget, "OverlayRight")
+    grp = App.ParamGet("User parameter:BaseApp/MainWindow/DockWindows/OverlayRight")
+    saved = {k: grp.GetBool(k, False) for k in ("AutoHide", "EditHide", "TaskShow")}
+    grp.SetBool("AutoHide", False)
+    grp.SetBool("EditHide", False)
+    grp.SetBool("TaskShow", False)
+    grp.SetBool("EditShow", True)  # an old user.cfg; the change makes the manager reload
+    pump(1500)
+    res = {
+        "TaskShow written": grp.GetBool("TaskShow", False),
+        "EditShow removed": "EditShow" not in grp.GetBools(),
+    }
+    entries = []
+
+    def read_menu():
+        m = QtWidgets.QApplication.activePopupWidget()
+        if m is not None:
+            entries.extend(a.data() for a in m.actions())
+            m.close()
+
+    QtCore.QTimer.singleShot(400, guarded(read_menu))
+    next(a for a in tw.actions() if a.data() == "OBTN AutoMode").trigger()
+    pump(800)
+    res["menu"] = entries
+    res["no Show on edit entry"] = bool(entries) and "OBTN EditShow" not in entries
+    for k, v in saved.items():
+        grp.SetBool(k, v)
+    pump(500)
+    mw.showMinimized()
+    ok = res["TaskShow written"] and res["EditShow removed"] and res["no Show on edit entry"]
+    log("GH-25059", res, "PASS" if ok else "FAIL")
 
 
 Gui.getMainWindow().showMinimized()
