@@ -1065,7 +1065,9 @@ class TestPathAdaptive(PathTestBase):
         # different stepdowns
         btall = Part.makeBox(17, 27, 11, FreeCAD.Vector(-1, -1, 0))
         bshort = Part.makeBox(42, 27, 6, FreeCAD.Vector(-1, -1, 0))
-        adaptive.Document.Job.Stock.Shape = btall.fuse(bshort)
+        stock = adaptive.Document.Job.Stock
+        self.addCleanup(setattr, stock, "Shape", stock.Shape.copy())  # the doc is shared
+        stock.Shape = btall.fuse(bshort)
 
         _addViewProvider(adaptive)
         # NOTE: Do NOT recompute entire doc, which will undo our stock change!
