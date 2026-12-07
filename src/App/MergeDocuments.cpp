@@ -22,6 +22,7 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <memory>
 #include <stack>
 
 #include <QCoreApplication>
@@ -43,9 +44,7 @@ namespace App
 class XMLMergeReader: public Base::XMLReader
 {
 public:
-    XMLMergeReader(std::map<std::string, std::string>& name,
-                   const char* FileName,
-                   std::istream& str)
+    XMLMergeReader(std::map<std::string, std::string>& name, const char* FileName, std::istream& str)
         : Base::XMLReader(FileName, str)
         , nameMap(name)
     {}
@@ -77,9 +76,11 @@ MergeDocuments::MergeDocuments(App::Document* doc)
 {
     // NOLINTBEGIN
     connectExport = doc->signalExportObjects.connect(
-        std::bind(&MergeDocuments::exportObject, this, sp::_1, sp::_2));
+        std::bind(&MergeDocuments::exportObject, this, sp::_1, sp::_2)
+    );
     connectImport = doc->signalImportObjects.connect(
-        std::bind(&MergeDocuments::importObject, this, sp::_1, sp::_2));
+        std::bind(&MergeDocuments::importObject, this, sp::_1, sp::_2)
+    );
     // NOLINTEND
 
     QCoreApplication* app = QCoreApplication::instance();
@@ -102,15 +103,16 @@ unsigned int MergeDocuments::getMemSize() const
 std::vector<App::DocumentObject*> MergeDocuments::importObjects(std::istream& input)
 {
     this->nameMap.clear();
-    this->stream = new zipios::ZipInputStream(input);
+    auto zip = std::make_unique<zipios::ZipInputStream>(input);
+    this->stream = zip.get();
+    // reset the member on every exit, including an exception from importObjects()
+    std::unique_ptr<zipios::ZipInputStream*, void (*)(zipios::ZipInputStream**)> reset(
+        &this->stream,
+        [](zipios::ZipInputStream** member) { *member = nullptr; }
+    );
     XMLMergeReader reader(this->nameMap, "<memory>", *stream);
     reader.setVerbose(isVerbose());
-    std::vector<App::DocumentObject*> objs = appdoc->importObjects(reader);
-
-    delete this->stream;
-    this->stream = nullptr;
-
-    return objs;
+    return appdoc->importObjects(reader);
 }
 
 void MergeDocuments::importObject(const std::vector<App::DocumentObject*>& o, Base::XMLReader& r)
