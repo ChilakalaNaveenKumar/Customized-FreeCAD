@@ -22,9 +22,9 @@
  *                                                                         *
  ***************************************************************************/
 
-# include <QPainter>
-# include <QRectF>
-# include <QStyleOptionGraphicsItem>
+#include <QPainter>
+#include <QRectF>
+#include <QStyleOptionGraphicsItem>
 
 
 #include "QGCustomSvg.h"
@@ -58,17 +58,18 @@ void QGCustomSvg::centerAt(double cX, double cY)
     QRectF box = boundingRect();
     double width = box.width();
     double height = box.height();
-    double newX = (cX - width/2.) * scale();
-    double newY = (cY - height/2.) * scale();
+    // the item scales about its own origin, so scale the size, not the position
+    double newX = cX - width * scale() / 2.;
+    double newY = cY - height * scale() / 2.;
     setPos(newX, newY);
 }
 
-bool QGCustomSvg::load(QByteArray *svgBytes)
+bool QGCustomSvg::load(QByteArray* svgBytes)
 {
     bool success = m_svgRender->load(*svgBytes);
     prepareGeometryChange();
     setSharedRenderer(m_svgRender);
-    return(success);
+    return (success);
 }
 
 bool QGCustomSvg::load(QString filename)
@@ -76,15 +77,16 @@ bool QGCustomSvg::load(QString filename)
     bool success = m_svgRender->load(filename);
     prepareGeometryChange();
     setSharedRenderer(m_svgRender);
-    return(success);
+    return (success);
 }
 
-void QGCustomSvg::paint ( QPainter * painter, const QStyleOptionGraphicsItem * option, QWidget * widget) {
+void QGCustomSvg::paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget)
+{
     QStyleOptionGraphicsItem myOption(*option);
     myOption.state &= ~QStyle::State_Selected;
 
-//    painter->setPen(Qt::yellow);
-//    painter->drawRect(boundingRect());          //good for debugging
+    //    painter->setPen(Qt::yellow);
+    //    painter->drawRect(boundingRect());          //good for debugging
 
-    QGraphicsSvgItem::paint (painter, &myOption, widget);
+    QGraphicsSvgItem::paint(painter, &myOption, widget);
 }
