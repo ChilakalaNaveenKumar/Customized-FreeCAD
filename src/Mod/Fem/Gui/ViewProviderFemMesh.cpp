@@ -39,6 +39,7 @@
 #include <Inventor/nodes/SoSeparator.h>
 #include <Inventor/nodes/SoShapeHints.h>
 
+#include <algorithm>
 #include <sstream>
 
 #include <SMESHDS_Mesh.hxx>
@@ -1767,9 +1768,10 @@ void ViewProviderFEMMeshBuilder::createMesh(
             iY = y;
             iZ = z;
 
-            if (iX >= NbrX || iY >= NbrY || iZ >= NbrZ) {
-                Base::Console().log("      Outof range!\n");
-            }
+            // points on the upper boundary of the box belong to the last cell
+            iX = std::min(iX, NbrX - 1);
+            iY = std::min(iY, NbrY - 1);
+            iZ = std::min(iZ, NbrZ - 1);
 
             Grid[iX + iY * NbrX + iZ * NbrX * NbrY].push_back(&facesHelper[l]);
         }

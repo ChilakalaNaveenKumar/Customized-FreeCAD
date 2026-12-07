@@ -49,6 +49,7 @@
 #include <Gui/View3DInventorViewer.h>
 #include <Mod/Fem/App/FemPostFilter.h>
 #include <Mod/Fem/App/FemPostBranchFilter.h>
+#include <Mod/Fem/App/FemPostGroupExtension.h>
 #include <Mod/Fem/App/FemPostPipeline.h>
 
 #include "ui_TaskPostCalculator.h"
@@ -72,6 +73,23 @@
 
 using namespace FemGui;
 using namespace Gui;
+
+namespace
+{
+// the pipeline the filter belongs to, the first one of the document if there is no owner
+Fem::FemPostPipeline* pipelineOfFilter(App::DocumentObject* filter, App::Document* doc)
+{
+    for (App::DocumentObject* current = filter; current;
+         current = Fem::FemPostGroupExtension::getGroupOfObject(current)) {
+        if (auto* pipeline = freecad_cast<Fem::FemPostPipeline*>(current)) {
+            return pipeline;
+        }
+    }
+    auto pipelines = doc->getObjectsOfType<Fem::FemPostPipeline>();
+    return pipelines.empty() ? nullptr : pipelines.front();
+}
+}  // namespace
+
 
 // ***************************************************************************
 // point marker
@@ -1546,10 +1564,7 @@ void TaskPostClip::applyPythonCode()
 
 void TaskPostClip::collectImplicitFunctions()
 {
-    std::vector<Fem::FemPostPipeline*> pipelines;
-    pipelines = getDocument()->getObjectsOfType<Fem::FemPostPipeline>();
-    if (!pipelines.empty()) {
-        Fem::FemPostPipeline* pipeline = pipelines.front();
+    if (Fem::FemPostPipeline* pipeline = pipelineOfFilter(getObject(), getDocument())) {
         Fem::FemPostFunctionProvider* provider = pipeline->getFunctionProvider();
         if (provider) {
 
@@ -1594,10 +1609,7 @@ void TaskPostClip::onCreateButtonTriggered(QAction*)
 void TaskPostClip::onFunctionBoxCurrentIndexChanged(int idx)
 {
     // set the correct property
-    std::vector<Fem::FemPostPipeline*> pipelines;
-    pipelines = getDocument()->getObjectsOfType<Fem::FemPostPipeline>();
-    if (!pipelines.empty()) {
-        Fem::FemPostPipeline* pipeline = pipelines.front();
+    if (Fem::FemPostPipeline* pipeline = pipelineOfFilter(getObject(), getDocument())) {
         Fem::FemPostFunctionProvider* provider = pipeline->getFunctionProvider();
         if (provider) {
 
@@ -1855,10 +1867,7 @@ void TaskPostCut::applyPythonCode()
 
 void TaskPostCut::collectImplicitFunctions()
 {
-    std::vector<Fem::FemPostPipeline*> pipelines;
-    pipelines = getDocument()->getObjectsOfType<Fem::FemPostPipeline>();
-    if (!pipelines.empty()) {
-        Fem::FemPostPipeline* pipeline = pipelines.front();
+    if (Fem::FemPostPipeline* pipeline = pipelineOfFilter(getObject(), getDocument())) {
         Fem::FemPostFunctionProvider* provider = pipeline->getFunctionProvider();
         if (provider) {
 
@@ -1903,10 +1912,7 @@ void TaskPostCut::onCreateButtonTriggered(QAction*)
 void TaskPostCut::onFunctionBoxCurrentIndexChanged(int idx)
 {
     // set the correct property
-    std::vector<Fem::FemPostPipeline*> pipelines;
-    pipelines = getDocument()->getObjectsOfType<Fem::FemPostPipeline>();
-    if (!pipelines.empty()) {
-        Fem::FemPostPipeline* pipeline = pipelines.front();
+    if (Fem::FemPostPipeline* pipeline = pipelineOfFilter(getObject(), getDocument())) {
         Fem::FemPostFunctionProvider* provider = pipeline->getFunctionProvider();
         if (provider) {
 

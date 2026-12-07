@@ -141,7 +141,7 @@ private:
         QString fileName = QString::fromUtf8(EncodedName.c_str());
         QFileInfo fi;
         fi.setFile(fileName);
-        QString ext = fi.completeSuffix().toLower();
+        QString ext = fi.suffix().toLower();
         QList<Gui::EditorView*> views = Gui::getMainWindow()->findChildren<Gui::EditorView*>();
         for (auto view : views) {
             if (view->fileName() == fileName) {

@@ -190,7 +190,7 @@ void updateFixed(const SoNode* node, const int idx, const double height, const d
     updatePlacement(
         sep,
         idx + CONE_CHILDREN,
-        SbVec3f(0, -(height - width / 4) / 2 - width / 8 - (gap ? 1.0 : 0.0) * width / 8, 0),
+        SbVec3f(0, -(height - width / 4) / 2 - width / 8 - (gap ? 1.0 : 0.1) * width / 8, 0),
         SbRotation()
     );
     updateCube(sep, idx + CONE_CHILDREN + PLACEMENT_CHILDREN, width, width, width / 4);

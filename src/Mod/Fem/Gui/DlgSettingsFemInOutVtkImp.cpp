@@ -56,7 +56,7 @@ void DlgSettingsFemInOutVtkImp::loadSettings()
     ui->comboBoxVtkImportObject->onRestore();
 
     populateExportLevel();
-    ui->cb_export_level->onSave();
+    ui->cb_export_level->onRestore();
 }
 
 /**
