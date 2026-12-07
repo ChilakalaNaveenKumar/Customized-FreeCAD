@@ -110,7 +110,7 @@ void ViewProviderFemConstraintGear::updateData(const App::Property* prop)
         }
     }
     else if (prop == &pcConstraint->Diameter) {
-        if (pShapeSep->getNumChildren() > 0) {
+        if (pShapeSep->getNumChildren() > 5) {
             // Change the symbol
             Base::Vector3d axis = pcConstraint->Axis.getValue();
             Base::Vector3d direction = pcConstraint->DirectionVector.getValue();
@@ -127,7 +127,10 @@ void ViewProviderFemConstraintGear::updateData(const App::Property* prop)
             SbVec3f ax(axis.x, axis.y, axis.z);
             SbVec3f dir(direction.x, direction.y, direction.z);
 
-            const SoSeparator* sep = static_cast<SoSeparator*>(pShapeSep->getChild(2));
+            const SoSeparator* sep = dynamic_cast<SoSeparator*>(pShapeSep->getChild(2));
+            if (!sep) {
+                return;
+            }
             GuiTools::updateCylinder(sep, 0, pcConstraint->Height.getValue() * 0.8, dia / 2);
             GuiTools::updatePlacement(
                 pShapeSep,
@@ -135,8 +138,10 @@ void ViewProviderFemConstraintGear::updateData(const App::Property* prop)
                 SbVec3f(dia / 2 * sin(angle), 0, dia / 2 * cos(angle)),
                 SbRotation(ax, dir)
             );
-            sep = static_cast<SoSeparator*>(pShapeSep->getChild(5));
-            GuiTools::updateArrow(sep, 0, dia / 2, dia / 8);
+            sep = dynamic_cast<SoSeparator*>(pShapeSep->getChild(5));
+            if (sep) {
+                GuiTools::updateArrow(sep, 0, dia / 2, dia / 8);
+            }
         }
     }
     else if ((prop == &pcConstraint->DirectionVector) || (prop == &pcConstraint->ForceAngle)) {

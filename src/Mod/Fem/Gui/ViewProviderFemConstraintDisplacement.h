@@ -44,6 +44,9 @@ public:
 
 protected:
     bool setEdit(int ModNum) override;
+
+private:
+    void setSymbolVisible(int index, bool visible);
 };
 
 }  // namespace FemGui

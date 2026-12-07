@@ -67,33 +67,39 @@ bool ViewProviderFemConstraintDisplacement::setEdit(int ModNum)
     }
 }
 
+void ViewProviderFemConstraintDisplacement::setSymbolVisible(int index, bool visible)
+{
+    // the symbol is not there before the view provider is attached
+    SoSeparator* symbol = getSymbolSeparator();
+    if (!symbol || index >= symbol->getNumChildren()) {
+        return;
+    }
+    if (auto sw = dynamic_cast<SoSwitch*>(symbol->getChild(index))) {
+        sw->whichChild.setValue(visible ? 0 : -1);
+    }
+}
+
 void ViewProviderFemConstraintDisplacement::updateData(const App::Property* prop)
 {
     Fem::ConstraintDisplacement* pcConstraint = this->getObject<Fem::ConstraintDisplacement>();
 
     if (prop == &pcConstraint->xFree) {
-        auto sw = static_cast<SoSwitch*>(getSymbolSeparator()->getChild(0));
-        sw->whichChild.setValue((pcConstraint->xFree.getValue() ? -1 : 0));
+        setSymbolVisible(0, !pcConstraint->xFree.getValue());
     }
     else if (prop == &pcConstraint->yFree) {
-        auto sw = static_cast<SoSwitch*>(getSymbolSeparator()->getChild(1));
-        sw->whichChild.setValue((pcConstraint->yFree.getValue() ? -1 : 0));
+        setSymbolVisible(1, !pcConstraint->yFree.getValue());
     }
     else if (prop == &pcConstraint->zFree) {
-        auto sw = static_cast<SoSwitch*>(getSymbolSeparator()->getChild(2));
-        sw->whichChild.setValue((pcConstraint->zFree.getValue() ? -1 : 0));
+        setSymbolVisible(2, !pcConstraint->zFree.getValue());
     }
     else if (prop == &pcConstraint->rotxFree) {
-        auto sw = static_cast<SoSwitch*>(getSymbolSeparator()->getChild(3));
-        sw->whichChild.setValue((pcConstraint->rotxFree.getValue() ? -1 : 0));
+        setSymbolVisible(3, !pcConstraint->rotxFree.getValue());
     }
     else if (prop == &pcConstraint->rotyFree) {
-        auto sw = static_cast<SoSwitch*>(getSymbolSeparator()->getChild(4));
-        sw->whichChild.setValue((pcConstraint->rotyFree.getValue() ? -1 : 0));
+        setSymbolVisible(4, !pcConstraint->rotyFree.getValue());
     }
     else if (prop == &pcConstraint->rotzFree) {
-        auto sw = static_cast<SoSwitch*>(getSymbolSeparator()->getChild(5));
-        sw->whichChild.setValue((pcConstraint->rotzFree.getValue() ? -1 : 0));
+        setSymbolVisible(5, !pcConstraint->rotzFree.getValue());
     }
     else {
         ViewProviderFemConstraint::updateData(prop);

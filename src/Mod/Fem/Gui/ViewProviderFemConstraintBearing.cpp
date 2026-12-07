@@ -89,7 +89,7 @@ void ViewProviderFemConstraintBearing::updateData(const App::Property* prop)
         );
     }
     else if (prop == &pcConstraint->AxialFree) {
-        if (pShapeSep->getNumChildren() > 0) {
+        if (pShapeSep->getNumChildren() > 2) {
             // Change the symbol
             Base::Vector3d normal = pcConstraint->NormalDirection.getValue();
             Base::Vector3d base = pcConstraint->BasePoint.getValue();
@@ -101,7 +101,10 @@ void ViewProviderFemConstraintBearing::updateData(const App::Property* prop)
             SbRotation rot(SbVec3f(0, -1, 0), dir);
 
             GuiTools::updatePlacement(pShapeSep, 0, b, rot);
-            const SoSeparator* sep = static_cast<SoSeparator*>(pShapeSep->getChild(2));
+            const SoSeparator* sep = dynamic_cast<SoSeparator*>(pShapeSep->getChild(2));
+            if (!sep) {
+                return;
+            }
             GuiTools::updateFixed(
                 sep,
                 0,
