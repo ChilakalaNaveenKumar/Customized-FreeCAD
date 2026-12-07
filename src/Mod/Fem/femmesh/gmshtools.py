@@ -162,7 +162,7 @@ class GmshTools(ObjectTools):
             self.HighOrderOptimize = "2"
         elif optimizers == "Elastic":
             self.HighOrderOptimize = "3"
-        elif optimizers == "Fast Curving":
+        elif optimizers == "Fast curving":
             self.HighOrderOptimize = "4"
         else:
             self.HighOrderOptimize = "0"

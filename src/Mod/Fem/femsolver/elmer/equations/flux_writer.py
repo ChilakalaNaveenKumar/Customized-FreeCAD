@@ -156,7 +156,7 @@ class Fluxwriter:
                 locked=True,
             )
             equation.FluxCoefficient = flux.COEFFICIENTS
-            if tempFluxCoefficient:
+            if tempFluxCoefficient in flux.COEFFICIENTS:
                 equation.FluxCoefficient = tempFluxCoefficient
             else:
                 equation.FluxCoefficient = "None"
@@ -175,7 +175,10 @@ class Fluxwriter:
                     locked=True,
                 )
                 equation.FluxVariable = flux.VARIABLES
-                equation.FluxVariable = tempFluxVariable
+                if tempFluxVariable in flux.VARIABLES:
+                    equation.FluxVariable = tempFluxVariable
+                else:
+                    equation.FluxVariable = "Temperature"
 
 
 ##  @}

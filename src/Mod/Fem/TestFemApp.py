@@ -46,6 +46,9 @@ from femtest.app.test_robustness import TestExamplesUnknownSolver as FemTest18
 from femtest.app.test_robustness import TestWriters as FemTest19
 from femtest.app.test_robustness import TestResultTools as FemTest20
 from femtest.app.test_robustness import TestMigration as FemTest21
+from femtest.app.test_robustness import TestGmshSettings as FemTest22
+from femtest.app.test_robustness import TestObjects as FemTest23
+from femtest.app.test_robustness import TestMeshDicts as FemTest24
 
 # dummy usage to get flake8 and lgtm quiet
 False if FemTest01.__name__ else True
@@ -68,3 +71,6 @@ False if FemTest18.__name__ else True
 False if FemTest19.__name__ else True
 False if FemTest20.__name__ else True
 False if FemTest21.__name__ else True
+False if FemTest22.__name__ else True
+False if FemTest23.__name__ else True
+False if FemTest24.__name__ else True

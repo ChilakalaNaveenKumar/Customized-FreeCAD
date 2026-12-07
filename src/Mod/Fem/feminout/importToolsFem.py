@@ -160,23 +160,23 @@ def make_femmesh(mesh_data):
             for i in nds:
                 n = nds[i]
                 mesh.addNode(n[0], n[1], n[2], i)
-            elms_hexa8 = m["Hexa8Elem"]
+            elms_hexa8 = m.get("Hexa8Elem", {})
             for i in elms_hexa8:
                 e = elms_hexa8[i]
                 mesh.addVolume([e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7]], i)
-            elms_penta6 = m["Penta6Elem"]
+            elms_penta6 = m.get("Penta6Elem", {})
             for i in elms_penta6:
                 e = elms_penta6[i]
                 mesh.addVolume([e[0], e[1], e[2], e[3], e[4], e[5]], i)
-            elms_tetra4 = m["Tetra4Elem"]
+            elms_tetra4 = m.get("Tetra4Elem", {})
             for i in elms_tetra4:
                 e = elms_tetra4[i]
                 mesh.addVolume([e[0], e[1], e[2], e[3]], i)
-            elms_tetra10 = m["Tetra10Elem"]
+            elms_tetra10 = m.get("Tetra10Elem", {})
             for i in elms_tetra10:
                 e = elms_tetra10[i]
                 mesh.addVolume([e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9]], i)
-            elms_penta15 = m["Penta15Elem"]
+            elms_penta15 = m.get("Penta15Elem", {})
             for i in elms_penta15:
                 e = elms_penta15[i]
                 mesh.addVolume(
@@ -199,7 +199,7 @@ def make_femmesh(mesh_data):
                     ],
                     i,
                 )
-            elms_hexa20 = m["Hexa20Elem"]
+            elms_hexa20 = m.get("Hexa20Elem", {})
             for i in elms_hexa20:
                 e = elms_hexa20[i]
                 mesh.addVolume(
@@ -227,27 +227,27 @@ def make_femmesh(mesh_data):
                     ],
                     i,
                 )
-            elms_tria3 = m["Tria3Elem"]
+            elms_tria3 = m.get("Tria3Elem", {})
             for i in elms_tria3:
                 e = elms_tria3[i]
                 mesh.addFace([e[0], e[1], e[2]], i)
-            elms_tria6 = m["Tria6Elem"]
+            elms_tria6 = m.get("Tria6Elem", {})
             for i in elms_tria6:
                 e = elms_tria6[i]
                 mesh.addFace([e[0], e[1], e[2], e[3], e[4], e[5]], i)
-            elms_quad4 = m["Quad4Elem"]
+            elms_quad4 = m.get("Quad4Elem", {})
             for i in elms_quad4:
                 e = elms_quad4[i]
                 mesh.addFace([e[0], e[1], e[2], e[3]], i)
-            elms_quad8 = m["Quad8Elem"]
+            elms_quad8 = m.get("Quad8Elem", {})
             for i in elms_quad8:
                 e = elms_quad8[i]
                 mesh.addFace([e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7]], i)
-            elms_seg2 = m["Seg2Elem"]
+            elms_seg2 = m.get("Seg2Elem", {})
             for i in elms_seg2:
                 e = elms_seg2[i]
                 mesh.addEdge([e[0], e[1]], i)
-            elms_seg3 = m["Seg3Elem"]
+            elms_seg3 = m.get("Seg3Elem", {})
             for i in elms_seg3:
                 e = elms_seg3[i]
                 mesh.addEdge([e[0], e[1], e[2]], i)
@@ -316,18 +316,33 @@ def make_dict_from_femmesh(femmesh):
 
     for e in femmesh.Edges:
         t = femmesh.getElementNodes(e)
+        if len(t) not in len_to_edge:
+            FreeCAD.Console.PrintWarning(
+                f"Element {e} with {len(t)} nodes is not supported and skipped.\n"
+            )
+            continue
         len_to_edge[len(t)].append((e, t))
 
     # analyze faces
 
     for f in femmesh.Faces:
         t = femmesh.getElementNodes(f)
+        if len(t) not in len_to_face:
+            FreeCAD.Console.PrintWarning(
+                f"Element {f} with {len(t)} nodes is not supported and skipped.\n"
+            )
+            continue
         len_to_face[len(t)].append((f, t))
 
     # analyze volumes
 
     for v in femmesh.Volumes:
         t = femmesh.getElementNodes(v)
+        if len(t) not in len_to_volume:
+            FreeCAD.Console.PrintWarning(
+                f"Element {v} with {len(t)} nodes is not supported and skipped.\n"
+            )
+            continue
         len_to_volume[len(t)].append((v, t))
 
     mesh_data = {

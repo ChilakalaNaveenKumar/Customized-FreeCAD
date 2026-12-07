@@ -34,6 +34,8 @@ __url__ = "https://www.freecad.org"
 from vtkmodules.vtkCommonDataModel import vtkTable
 from vtkmodules.vtkCommonCore import vtkDoubleArray
 
+import FreeCAD
+
 from . import base_fempythonobject
 from . import base_fempostextractors
 

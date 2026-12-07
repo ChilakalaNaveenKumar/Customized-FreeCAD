@@ -35,6 +35,8 @@ from vtkmodules.vtkCommonCore import vtkIntArray
 from vtkmodules.vtkCommonCore import vtkDoubleArray
 from vtkmodules.vtkCommonDataModel import vtkTable
 
+import FreeCAD
+
 from PySide.QtCore import QT_TRANSLATE_NOOP
 
 from . import base_fempythonobject
@@ -111,10 +113,10 @@ class Extractor(base_fempythonobject.BaseFemPythonObject):
                 obj.Source = None
 
     def get_vtk_table(self, obj):
-        if not obj.DataTable:
-            obj.DataTable = vtkTable()
+        if not obj.Table:
+            obj.Table = vtkTable()
 
-        return obj.DataTable
+        return obj.Table
 
     def component_options(self, num):
 

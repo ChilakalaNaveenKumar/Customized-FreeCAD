@@ -188,3 +188,72 @@ class TestMigration(unittest.TestCase):
         self.assertNotIn("TimeEnd", solver.PropertiesList)
         self.assertTrue(solver.ReducedIntegration)
         self.assertEqual(float(solver.TimePeriod), 5.0)
+
+    def test_elmer_flux_old_string_properties(self):
+        import ObjectsFem
+        from femsolver.elmer.equations.flux_writer import Fluxwriter
+
+        doc = FreeCAD.newDocument("OldFlux")
+        solver = ObjectsFem.makeSolverElmer(doc, "SolverElmer")
+        eq = ObjectsFem.makeEquationFlux(doc, solver)
+        for name in ("FluxCoefficient", "FluxVariable"):
+            eq.setPropertyStatus(name, "-LockDynamic")
+            eq.removeProperty(name)
+            eq.addProperty("App::PropertyString", name, "Flux")
+            setattr(eq, name, "not an entry")
+        Fluxwriter(None, solver)._updateFluxSolver(eq)
+        self.assertEqual(eq.FluxCoefficient, "None")
+        self.assertEqual(eq.FluxVariable, "Temperature")
+
+
+class TestGmshSettings(unittest.TestCase):
+    def tearDown(self):
+        for name in list(FreeCAD.listDocuments()):
+            FreeCAD.closeDocument(name)
+
+    def test_fast_curving_is_applied(self):
+        import ObjectsFem
+        from femmesh.gmshtools import GmshTools
+
+        doc = FreeCAD.newDocument("GmshCurving")
+        box = doc.addObject("Part::Box", "Box")
+        doc.recompute()
+        mesh = ObjectsFem.makeMeshGmsh(doc, "Mesh")
+        mesh.Shape = box
+        mesh.HighOrderOptimize = "Fast curving"
+        self.assertEqual(GmshTools(mesh).HighOrderOptimize, "4")
+
+
+class TestObjects(unittest.TestCase):
+    def tearDown(self):
+        for name in list(FreeCAD.listDocuments()):
+            FreeCAD.closeDocument(name)
+
+    def test_post_bases_import_freecad(self):
+        from femobjects import base_fempostextractors, base_fempostvisualizations
+
+        self.assertIs(base_fempostextractors.FreeCAD, FreeCAD)
+        self.assertIs(base_fempostvisualizations.FreeCAD, FreeCAD)
+
+
+class TestMeshDicts(unittest.TestCase):
+    def test_make_femmesh_partial_dict(self):
+        from feminout import importToolsFem
+
+        data = {
+            "Nodes": {1: (0, 0, 0), 2: (1, 0, 0), 3: (0, 1, 0), 4: (0, 0, 1)},
+            "Tetra4Elem": {1: (1, 2, 3, 4)},
+        }
+        mesh = importToolsFem.make_femmesh(data)
+        self.assertEqual(mesh.VolumeCount, 1)
+
+    def test_dict_from_mesh_with_pyramid(self):
+        import Fem
+        from feminout import importToolsFem
+
+        mesh = Fem.FemMesh()
+        for i, c in enumerate([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0.5, 0.5, 1)]):
+            mesh.addNode(*c, i + 1)
+        mesh.addVolume([1, 2, 3, 4, 5])
+        data = importToolsFem.make_dict_from_femmesh(mesh)
+        self.assertEqual(data["Tetra4Elem"], {})
