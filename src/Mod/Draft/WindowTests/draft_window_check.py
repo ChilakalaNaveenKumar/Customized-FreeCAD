@@ -394,6 +394,31 @@ def test_trim_two_wires_and_wire_to_bspline_are_undoable():  # PIT-P0397
     App.closeDocument(doc.Name)
 
 
+def test_edit_adds_a_point_on_the_fillet_edge_of_a_wire():  # PIT-P0381
+    import Draft
+    from draftguitools import gui_edit_draft_objects
+
+    V = App.Vector
+    doc = App.newDocument("EditFillet")
+    wire = Draft.make_wire([V(0, 0, 0), V(100, 0, 0), V(100, 100, 0)])
+    wire.FilletRadius = 10
+    doc.recompute()
+
+    class Edit:
+        def get_specific_object_info(self, obj, pos):
+            return {"Component": "Edge2"}, V(98, 2, 0)  # Edge2 is the fillet arc
+
+        def localize_vector(self, obj, v):
+            return v
+
+    gui_edit_draft_objects.DraftWireGuiTools().add_point(Edit(), wire, V(98, 2, 0))
+    check(
+        len(wire.Points) == 4,
+        "a point added on the fillet is inserted (%d points)" % len(wire.Points),
+    )
+    App.closeDocument(doc.Name)
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
