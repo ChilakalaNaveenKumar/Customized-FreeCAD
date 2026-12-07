@@ -138,7 +138,7 @@ class RegressionTests(unittest.TestCase):
         self.addCleanup(FreeCAD.closeDocument, doc.Name)
 
         def check_plane(name, expected_pos, expected_normal, expected_xaxis):
-            obj = FreeCAD.ActiveDocument.getObject(name)
+            obj = doc.getObject(name)
             if not obj:
                 self.fail(f"{name}: object not found")
 
