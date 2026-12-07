@@ -2,7 +2,7 @@
 
 import os
 import sys
-from subprocess import check_call, check_output
+from subprocess import CalledProcessError, check_call, check_output
 import re
 import logging
 
@@ -28,7 +28,10 @@ systemPaths = [
 warnPaths = ["/Library/Frameworks/"]
 
 # dynamically get homebrew prefix ie. `brew --prefix`
-brew_prefix = check_output(["brew", "--prefix"], text=True).strip()
+try:
+    brew_prefix = check_output(["brew", "--prefix"], text=True).strip()
+except (OSError, CalledProcessError):
+    brew_prefix = None  # no Homebrew on this machine
 
 
 class LibraryNotFound(Exception):
@@ -329,8 +332,8 @@ def build_deps_graph(graph, bundle_path, dirs_filter=None, search_paths=[]):
         s_paths.insert(0, root)
 
         # Automatically add Homebrew Cellar lib directories to search paths
-        homebrew_cellar = os.path.join(brew_prefix, "Cellar")
-        if os.path.exists(homebrew_cellar):
+        homebrew_cellar = os.path.join(brew_prefix, "Cellar") if brew_prefix else ""
+        if homebrew_cellar and os.path.exists(homebrew_cellar):
             for cellar_dir in os.listdir(homebrew_cellar):
                 cellar_path = os.path.join(homebrew_cellar, cellar_dir)
                 if os.path.isdir(cellar_path):
@@ -504,7 +507,9 @@ def main():
     initial_search_paths = [bundle_path + "/lib"] + sys.argv[2:]
 
     # add additional search paths if required
-    additional_search_paths = [os.path.join(brew_prefix, "lib", "gcc", "current")]
+    additional_search_paths = (
+        [os.path.join(brew_prefix, "lib", "gcc", "current")] if brew_prefix else []
+    )
 
     # combine the initial + additional search paths
     search_paths = initial_search_paths + [
