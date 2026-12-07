@@ -3409,7 +3409,8 @@ void TreeWidget::onOpenFileLocation()
     if (!fileInfo.isDir()) {
         param += QStringLiteral("/select,");
     }
-    param += QDir::toNativeSeparators(filePath);
+    // /select needs the file itself, otherwise Explorer selects its folder in the parent folder
+    param += QDir::toNativeSeparators(fileInfo.isDir() ? filePath : fileInfo.canonicalFilePath());
     success = QProcess::startDetached(QStringLiteral("explorer.exe"), param);
 #else
     success = QProcess::startDetached(QStringLiteral("xdg-open"), {filePath});
