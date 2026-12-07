@@ -1862,9 +1862,14 @@ class _ViewProviderSite:
                 for p in ["ShowSunPosition", "SunDateMonth", "SunDateDay", "SunTimeHour"]
             ):
                 self.updateSunPosition(vobj)
+            if prop == "SolarDiagramScale" and hasattr(self, "windrosesep"):
+                # the wind rose is drawn at the same scale
+                self.onChanged(vobj, "WindRose")
         elif prop == "WindRose":
             if hasattr(self, "windrosenode"):
                 del self.windrosenode
+            if hasattr(self, "windrosesep"):
+                self.windrosesep.removeAllChildren()
             if hasattr(vobj, "WindRose"):
                 if vobj.WindRose:
                     if hasattr(vobj.Object, "EPWFile") and vobj.Object.EPWFile:
