@@ -8,6 +8,7 @@ set(Measure_Scripts
     Init.py
     MassProperties.py
     MassPropertiesGui.py
+    TestMeasureApp.py
     UtilsMeasure.py
 )
 

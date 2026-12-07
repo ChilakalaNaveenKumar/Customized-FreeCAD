@@ -740,7 +740,7 @@ double Measurement::angle(const Base::Vector3d& /*param*/) const
         if (numRefs == 3) {
             TopoDS_Shape shape0 = getShape(objects.at(0), subElements.at(0).c_str(), TopAbs_VERTEX);
             TopoDS_Shape shape1 = getShape(objects.at(1), subElements.at(1).c_str(), TopAbs_VERTEX);
-            TopoDS_Shape shape2 = getShape(objects.at(1), subElements.at(2).c_str(), TopAbs_VERTEX);
+            TopoDS_Shape shape2 = getShape(objects.at(2), subElements.at(2).c_str(), TopAbs_VERTEX);
             if (shape0.ShapeType() != TopAbs_VERTEX || shape1.ShapeType() != TopAbs_VERTEX
                 || shape2.ShapeType() != TopAbs_VERTEX) {
                 throw Base::RuntimeError("Measurement references for 3 point angle are not Vertex");
@@ -792,9 +792,8 @@ double Measurement::angle(const Base::Vector3d& /*param*/) const
                 axis2 = surface2.Cylinder().Axis();
             }
             double aRad = axis1.Angle(axis2);
-            return Base::toDegrees<double>(
-                std::min(aRad, std::fmod(aRad + std::numbers::pi, 2.0 * std::numbers::pi))
-            );
+            // Axis direction is arbitrary: report the smaller of the angle and its supplement.
+            return Base::toDegrees<double>(std::min(aRad, std::numbers::pi - aRad));
         }
     }
     throw Base::RuntimeError("Unexpected error for angle measurement");
