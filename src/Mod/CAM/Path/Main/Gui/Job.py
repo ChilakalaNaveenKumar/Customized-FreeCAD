@@ -510,30 +510,13 @@ class StockFromBaseBoundBoxEdit(StockEdit):
         if fields is None:
             fields = ["xneg", "xpos", "yneg", "ypos", "zneg", "zpos"]
         try:
-            if "xneg" in fields:
-                stock.ExtXneg = FreeCAD.Units.Quantity(
-                    self.form.stockExtXneg.property("rawValue"), FreeCAD.Units.Length
-                )
-            if "xpos" in fields:
-                stock.ExtXpos = FreeCAD.Units.Quantity(
-                    self.form.stockExtXpos.property("rawValue"), FreeCAD.Units.Length
-                )
-            if "yneg" in fields:
-                stock.ExtYneg = FreeCAD.Units.Quantity(
-                    self.form.stockExtYneg.property("rawValue"), FreeCAD.Units.Length
-                )
-            if "ypos" in fields:
-                stock.ExtYpos = FreeCAD.Units.Quantity(
-                    self.form.stockExtYpos.property("rawValue"), FreeCAD.Units.Length
-                )
-            if "zneg" in fields:
-                stock.ExtZneg = FreeCAD.Units.Quantity(
-                    self.form.stockExtZneg.property("rawValue"), FreeCAD.Units.Length
-                )
-            if "zpos" in fields:
-                stock.ExtZpos = FreeCAD.Units.Quantity(
-                    self.form.stockExtZpos.property("rawValue"), FreeCAD.Units.Length
-                )
+            for field in fields:
+                prop = "Ext" + field[0].upper() + field[1:]
+                widget = getattr(self.form, "stock" + prop)
+                value = FreeCAD.Units.Quantity(widget.property("rawValue"), FreeCAD.Units.Length)
+                # an unchanged value would still touch the stock and every op using it
+                if getattr(stock, prop) != value:
+                    setattr(stock, prop, value)
         except Exception as e:
             Path.Log.debug(e)
 
@@ -864,8 +847,9 @@ class TaskPanel:
         for post in postProcessors:
             self.form.postProcessor.addItem(post)
         # update the enumeration values, just to make sure all selections are valid
-        self.obj.PostProcessor = postProcessors
-        self.obj.PostProcessor = currentPostProcessor
+        if self.obj.getEnumerationsOfProperty("PostProcessor") != postProcessors:
+            self.obj.PostProcessor = postProcessors
+            self.obj.PostProcessor = currentPostProcessor
 
         self.postProcessorDefaultTooltip = self.form.postProcessor.toolTip()
         self.postProcessorArgsDefaultTooltip = self.form.postProcessorArguments.toolTip()
