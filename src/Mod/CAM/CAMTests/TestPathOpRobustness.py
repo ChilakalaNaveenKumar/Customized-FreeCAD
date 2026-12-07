@@ -376,3 +376,13 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
         closed_wire = Part.makePolygon([v(0, 0, 0), v(10, 0, 0), v(10, 5, 0), v(0, 0, 0)])
         self.assertFalse(svg_post.Svg.wire_to_svg_path(None, open_wire, 5, 10, 0, 0).endswith("Z"))
         self.assertTrue(svg_post.Svg.wire_to_svg_path(None, closed_wire, 5, 10, 0, 0).endswith("Z"))
+
+    def test113_icon_view_provider_without_edit_callback(self):
+        from Path.Base.Gui.IconViewProvider import ViewProvider
+
+        class FakeViewObject:
+            Object = None
+            Proxy = None
+
+        provider = ViewProvider(FakeViewObject(), "Job")
+        provider._onEditCallback(True)  # must do nothing instead of importing None

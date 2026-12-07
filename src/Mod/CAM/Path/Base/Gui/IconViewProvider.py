@@ -76,7 +76,7 @@ class ViewProvider(object):
         self.editCallback = callback.__name__
 
     def _onEditCallback(self, edit):
-        if hasattr(self, "editModule"):
+        if getattr(self, "editModule", None):
             mod = importlib.import_module(self.editModule)
             callback = getattr(mod, self.editCallback)
             callback(self.obj, self.vobj, edit)
