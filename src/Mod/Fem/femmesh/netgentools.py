@@ -317,7 +317,7 @@ run_netgen(**{kwds})
             "filldist": self.obj.FillDistance.Value,
             "safety": self.obj.Safety,
             "relinnersafety": self.obj.RelinnerSafety,
-            "uselocalh": self.obj.UseLocalH,
+            "uselocalh": self.obj.UseLocalH and self.obj.LocalH,
             "grading": self.obj.GrowthRate,
             "delaunay": self.obj.Delaunay,
             "delaunay2d": self.obj.Delaunay2d,
