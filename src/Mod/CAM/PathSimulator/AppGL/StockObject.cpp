@@ -45,6 +45,7 @@ void StockObject::GenerateBoxStock(float x, float y, float z, float l, float w, 
     vec3_set(size, l, w, h);
 
     shape.ExtrudeProfileLinear(mProfile, NUM_PROFILE_POINTS, x, x + l, 0, 0, true, true);
+    isValid = true;
 }
 
 }  // namespace CAMSimulator

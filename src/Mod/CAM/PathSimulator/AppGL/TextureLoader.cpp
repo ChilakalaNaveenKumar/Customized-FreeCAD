@@ -63,8 +63,13 @@ TextureLoader::TextureLoader(std::string imgFolder, std::vector<std::string> fil
         return;
     }
     memset(mRawData, 0x00, buffsize);
-    for (std::size_t i = 0; i < fileNames.size(); i++) {
+    for (std::size_t i = 0; i < fileNames.size() && i < NUM_TEX_ITEMS; i++) {
         QImage pixmap((imgFolder + fileNames[i]).c_str());
+        if (pixmap.isNull()) {
+            continue;
+        }
+        // the scan lines are read as 32 bit pixels
+        pixmap = pixmap.convertToFormat(QImage::Format_ARGB32);
         AddImage(&(texItems[i]), pixmap, mRawData, textureSize);
     }
 }
@@ -74,6 +79,9 @@ bool TextureLoader::AddImage(TextureItem* texItem, QImage& pixmap, unsigned int*
 {
     int width = pixmap.width();
     int height = pixmap.height();
+    if (texItem->tx + width > stride || texItem->ty + height > stride) {
+        return false;  // the image does not fit its slot in the texture
+    }
     buffPos += stride * texItem->ty + texItem->tx;
     for (int i = 0; i < height; i++) {
         unsigned int* line = reinterpret_cast<unsigned int*>(pixmap.scanLine(i));
