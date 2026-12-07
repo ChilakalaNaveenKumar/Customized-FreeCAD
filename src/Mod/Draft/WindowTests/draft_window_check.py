@@ -7,12 +7,25 @@ import traceback
 
 import FreeCAD as App
 import FreeCADGui as Gui
+from PySide import QtCore, QtGui
 
 LOG = os.environ.get(
     "DRAFT_WINDOW_LOG", os.path.join(tempfile.gettempdir(), "draft_window_check.log")
 )
 out = open(LOG, "w", buffering=1)
 bad = []
+
+
+def _watchdog():
+    w = QtGui.QApplication.activeModalWidget()
+    if w is not None:
+        w.close()
+    out.write("WATCHDOG timeout\n")
+    out.close()
+    os._exit(1)
+
+
+QtCore.QTimer.singleShot(120000, _watchdog)
 
 
 def check(cond, msg):
@@ -66,6 +79,64 @@ def test_text_command_quotes_every_line():  # PIT-P0384
         "a text with quotes is created intact (got %r)" % ([list(t.Text) for t in texts],),
     )
     App.closeDocument(doc.Name)
+
+
+def test_curve_trackers_fall_back_to_parsing_the_points():  # PIT-P0394
+    from pivy import coin
+    from draftguitools import gui_trackers
+
+    Gui.activateWorkbench("DraftWorkbench")
+    App.newDocument("DTrk")
+
+    class NoBuffer:
+        def setBuffer(self, buf):
+            raise RuntimeError("pivy SoInput.setBuffer() bug")
+
+    real = coin.SoInput
+    coin.SoInput = NoBuffer
+    try:
+        arc = gui_trackers.arcTracker()
+        check(arc.circle is not None, "arcTracker builds its circle from the parsed points")
+        pts = [App.Vector(0, 0, 0), App.Vector(10, 5, 0), App.Vector(20, 0, 0)]
+        spline = gui_trackers.bsplineTracker(points=pts)
+        check(spline.bspline is not None, "bsplineTracker builds its curve from the parsed points")
+    except IndexError as e:
+        check(False, "a curve tracker raised %r when parsing the Inventor text" % (e,))
+    finally:
+        coin.SoInput = real
+
+
+def test_snapper_running_flag_is_reset_after_an_error():  # PIT-P0383
+    from draftguitools import gui_snapper
+
+    snapper = gui_snapper.Snapper()
+    real = gui_snapper.params.get_param
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    gui_snapper.params.get_param = boom
+    try:
+        snapper.snap((0, 0))
+    except RuntimeError:
+        pass
+    finally:
+        gui_snapper.params.get_param = real
+    check(not snapper.running, "Snapper.snap lets later calls run after an error inside it")
+
+
+def test_hyperlink_command_without_links_does_nothing():  # PIT-P0382
+    from types import SimpleNamespace
+    from draftguitools import gui_hyperlink
+
+    opened = []
+    fake = SimpleNamespace(hyperlinks_list=[], open_hyperlink=opened.append)
+    fake.find_hyperlinks = lambda: None
+    try:
+        gui_hyperlink.Draft_Hyperlink.Activated(fake)
+        check(opened == [], "the Open Links command with no links in the selection opens nothing")
+    except NameError as e:
+        check(False, "the Open Links command raised %r" % (e,))
 
 
 Gui.getMainWindow().showMinimized()
