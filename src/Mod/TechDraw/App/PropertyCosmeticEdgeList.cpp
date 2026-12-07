@@ -193,7 +193,12 @@ void PropertyCosmeticEdgeList::Restore(Base::XMLReader &reader)
 App::Property *PropertyCosmeticEdgeList::Copy() const
 {
     PropertyCosmeticEdgeList *p = new PropertyCosmeticEdgeList();
-    p->setValues(_lValueList);
+    std::vector<CosmeticEdge*> copies;
+    copies.reserve(_lValueList.size());
+    for (auto* item : _lValueList) {
+        copies.push_back(item->clone());
+    }
+    p->setValues(copies);
     return p;
 }
 

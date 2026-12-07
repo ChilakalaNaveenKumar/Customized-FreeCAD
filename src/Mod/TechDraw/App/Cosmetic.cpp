@@ -302,7 +302,6 @@ void CosmeticEdge::Restore(Base::XMLReader &reader)
 
 CosmeticEdge* CosmeticEdge::clone() const
 {
-    Base::Console().message("CE::clone()\n");
     CosmeticEdge* cpy = new CosmeticEdge();
     cpy->m_geometry = m_geometry->copy();
     cpy->m_format = m_format;

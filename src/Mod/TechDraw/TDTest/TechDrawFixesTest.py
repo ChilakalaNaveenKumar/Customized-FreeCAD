@@ -305,6 +305,34 @@ class TechDrawFixesTest(unittest.TestCase):
         ElementTree.fromstring(view.Symbol)  # raises if the markup is broken
         self.assertIn("a&lt;b &amp;", view.Symbol)
 
+    def testUndoRestoresCenterLineEdit(self):
+        """PIT-P0728: undo gives back the centre line offsets from before the edit"""
+        self.doc.UndoMode = 1
+        self.view.makeCenterLine(["Edge0", "Edge2"], 0)
+        self.doc.recompute()
+        self.doc.openTransaction("edit centre line")
+        self.view.CenterLines = self.view.CenterLines
+        self.view.CenterLines[0].HorizShift = 7.0
+        self.doc.commitTransaction()
+        self.assertAlmostEqual(self.view.CenterLines[0].HorizShift, 7.0)
+        self.doc.undo()
+        self.assertAlmostEqual(self.view.CenterLines[0].HorizShift, 0.0)
+
+    def testUndoRestoresCosmeticEdgeEdit(self):
+        """PIT-P0728: undo gives back the cosmetic edge format from before the edit"""
+        self.doc.UndoMode = 1
+        self.view.makeCosmeticLine(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(5, 5, 0))
+        self.doc.recompute()
+        weight = self.view.CosmeticEdges[0].Format["weight"]
+        self.doc.openTransaction("edit cosmetic edge")
+        self.view.CosmeticEdges = self.view.CosmeticEdges
+        fmt = dict(self.view.CosmeticEdges[0].Format)
+        fmt["weight"] = weight + 1.0
+        self.view.CosmeticEdges[0].Format = fmt
+        self.doc.commitTransaction()
+        self.doc.undo()
+        self.assertAlmostEqual(self.view.CosmeticEdges[0].Format["weight"], weight)
+
 
 def _loadTools():
     """Import the TechDrawTools modules; Gui.addCommand does not exist without a window"""

@@ -189,7 +189,12 @@ void PropertyCenterLineList::Restore(Base::XMLReader &reader)
 App::Property *PropertyCenterLineList::Copy() const
 {
     PropertyCenterLineList *p = new PropertyCenterLineList();
-    p->setValues(_lValueList);
+    std::vector<CenterLine*> copies;
+    copies.reserve(_lValueList.size());
+    for (auto* item : _lValueList) {
+        copies.push_back(item->clone());
+    }
+    p->setValues(copies);
     return p;
 }
 
