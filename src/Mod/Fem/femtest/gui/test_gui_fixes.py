@@ -1,0 +1,357 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+__title__ = "FEM window tests for task panels and view providers"
+__url__ = "https://www.freecad.org"
+
+import unittest
+
+import FreeCAD
+import FreeCADGui
+import ObjectsFem
+from PySide import QtCore
+
+
+def wait(ms):
+    loop = QtCore.QEventLoop()
+    QtCore.QTimer.singleShot(ms, loop.quit)
+    loop.exec()
+
+
+class _Stub:
+    def __init__(self, **kw):
+        self.__dict__.update(kw)
+
+
+class TestFemGuiFixes(unittest.TestCase):
+    def setUp(self):
+        self.doc = FreeCAD.newDocument("FemGuiFixes")
+
+    def tearDown(self):
+        FreeCADGui.Control.closeDialog()
+        FreeCAD.closeDocument(self.doc.Name)
+
+    def make_result_pipeline(self):
+        from os.path import join
+
+        from femtest.app import support_utils as testtools
+        from feminout import importCcxFrdResults
+
+        frd = join(testtools.get_fem_test_home_dir(), "calculix", "box_static.frd")
+        importCcxFrdResults.importFrd(frd)
+        result = [o for o in self.doc.Objects if o.isDerivedFrom("Fem::FemResultObject")][0]
+        pipeline = ObjectsFem.makePostVtkResult(self.doc, [result])
+        self.doc.recompute()
+        return result, pipeline
+
+    def click_task_ok(self):
+        from PySide import QtWidgets
+
+        mw = FreeCADGui.getMainWindow()
+        for box in mw.findChildren(QtWidgets.QDialogButtonBox):
+            parent = box.parentWidget()
+            if (
+                parent is None
+                or parent.metaObject().className() != "Gui::TaskView::TaskEditControl"
+            ):
+                continue
+            ok = box.button(QtWidgets.QDialogButtonBox.Ok)
+            if ok:
+                ok.click()
+                wait(200)
+                return True
+        return False
+
+    def test_calculator_edits_kept_on_ok(self):
+        """PIT-P1079: calculator function typed in the panel is kept when OK is pressed"""
+        from PySide import QtWidgets
+
+        result, pipeline = self.make_result_pipeline()
+        calc = self.doc.addObject("Fem::FemPostCalculatorFilter", "Calculator")
+        pipeline.addObject(calc)
+        self.doc.recompute()
+        FreeCADGui.getDocument(self.doc).setEdit(calc.Name)
+        wait(300)
+        mw = FreeCADGui.getMainWindow()
+        func = mw.findChild(QtWidgets.QLineEdit, "let_function")
+        name = mw.findChild(QtWidgets.QLineEdit, "let_field_name")
+        self.assertIsNotNone(func)
+        func.setText("2*Temperature")
+        name.setText("Doubled")
+        self.assertTrue(self.click_task_ok())
+        self.assertEqual(calc.Function, "2*Temperature")
+        self.assertEqual(calc.FieldName, "Doubled")
+
+    def test_data_extraction_without_output(self):
+        """PIT-P1122: the data extraction panel takes a post object without output algorithm"""
+        from femguiutils.data_extraction import DataExtraction
+
+        stub = _Stub(data_model=_Stub(setTable=lambda t: None))
+        obj = _Stub(getOutputAlgorithm=lambda: None)
+        DataExtraction.onPostDataChanged(stub, obj)
+
+    def test_material_expansion_coefficient_kept(self):
+        """GH-34386: a typed thermal expansion coefficient is kept, not the reference temperature"""
+        from femtaskpanels.task_material_common import _TaskPanel
+
+        mat = ObjectsFem.makeMaterialSolid(self.doc, "Material")
+        self.doc.recompute()
+        panel = _TaskPanel(mat)
+        w = panel.parameterWidget
+        w.chbu_allow_edit.setChecked(True)
+        panel.toggleInputFieldsReadOnly()
+        w.qsb_expansion_coefficient.setProperty("rawValue", 0.0000123)
+        w.qsb_expansion_coefficient.editingFinished.emit()
+        w.qsb_expansion_reference_temperature.setProperty("rawValue", 301.0)
+        w.qsb_expansion_reference_temperature.editingFinished.emit()
+        tec = FreeCAD.Units.Quantity(panel.material["ThermalExpansionCoefficient"])
+        tert = FreeCAD.Units.Quantity(panel.material["ThermalExpansionReferenceTemperature"])
+        self.assertAlmostEqual(tec.Value, 0.0000123, places=10)
+        self.assertAlmostEqual(tert.Value, 301.0, places=6)
+        panel.reject()
+
+    def test_gmsh_mesh_double_click_activates_its_analysis(self):
+        """PIT-P1210: double clicking a Gmsh mesh finds its standard (C++) analysis"""
+        import FemGui
+
+        box = self.doc.addObject("Part::Box", "Box")
+        analysis = ObjectsFem.makeAnalysis(self.doc, "Analysis")
+        other = ObjectsFem.makeAnalysis(self.doc, "Other")
+        mesh = ObjectsFem.makeMeshGmsh(self.doc, "Mesh")
+        mesh.Shape = box
+        analysis.addObject(mesh)
+        self.doc.recompute()
+        FemGui.setActiveAnalysis(other)
+        mesh.ViewObject.Proxy.doubleClicked(mesh.ViewObject)
+        wait(200)
+        self.assertEqual(FemGui.getActiveAnalysis(), analysis)
+        self.assertTrue(FreeCADGui.getDocument(self.doc).getInEdit())
+        FreeCADGui.getDocument(self.doc).resetEdit()
+
+    def test_displacement_scale_factor_uses_absolute_maximum(self):
+        """PIT-P1187: a result that only moves in -x still gets a scale factor from its size"""
+        from femtaskpanels.task_result_mechanical import get_displacement_scale_factor
+
+        nodes = {1: FreeCAD.Vector(0, 0, 0), 2: FreeCAD.Vector(100, 10, 10)}
+        res = _Stub(
+            Mesh=_Stub(FemMesh=_Stub(Nodes=nodes)),
+            DisplacementVectors=[FreeCAD.Vector(-1, 0, 0), FreeCAD.Vector(-2, 0, 0)],
+        )
+        pos = _Stub(
+            Mesh=_Stub(FemMesh=_Stub(Nodes=nodes)),
+            DisplacementVectors=[FreeCAD.Vector(1, 0, 0), FreeCAD.Vector(2, 0, 0)],
+        )
+        self.assertAlmostEqual(
+            get_displacement_scale_factor(res), get_displacement_scale_factor(pos)
+        )
+
+    def test_linearized_stress_plot_names_the_field(self):
+        """GH-20522: the linearization plot warns that it works on one scalar and names it"""
+        result, pipeline = self.make_result_pipeline()
+        line = self.doc.addObject("Fem::FemPostDataAlongLineFilter", "DataAlongLine")
+        pipeline.addObject(line)
+        bb = result.Mesh.FemMesh.BoundBox
+        line.Point1 = FreeCAD.Vector(bb.XMin, bb.Center.y, bb.Center.z)
+        line.Point2 = FreeCAD.Vector(bb.XMax, bb.Center.y, bb.Center.z)
+        line.PlotData = "von Mises Stress"
+        self.doc.recompute()
+        # the plot only reads these two lists; fill them so the test does not depend on probing
+        line.XAxisData = [float(i) for i in range(11)]
+        line.YAxisData = [100.0 + 10.0 * i for i in range(11)]
+
+        from PySide import QtWidgets
+
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(line)
+        FreeCADGui.runCommand("FEM_PostFilterLinearizedStresses")
+        wait(500)
+        report = FreeCADGui.getMainWindow().findChild(QtWidgets.QTextEdit, "Report view")
+        log = report.toPlainText() if report else ""
+        from matplotlib import pyplot as plt
+
+        self.assertIn("von Mises Stress", plt.gca().get_title())
+        self.assertIn("'von Mises Stress' is linearized as a scalar", log)
+        plt.close("all")
+
+    def test_command_manager_unknown_is_active(self):
+        """PIT-P1112: a command with an unknown is_active keyword is inactive, not an error"""
+        from femcommands.manager import CommandManager
+
+        cmd = CommandManager()
+        cmd.is_active = "with_something_new"
+        self.assertFalse(cmd.IsActive())
+
+    def test_show_result_none_and_components(self):
+        """PIT-P1053: show_result takes "None" and the U1/U2/U3 components"""
+        from femresult import resulttools
+
+        result, pipeline = self.make_result_pipeline()
+        for kind in ("U1", "U2", "U3", "Uabs", "Sabs", "None"):
+            resulttools.show_result(result, kind)
+
+    def test_table_copy_of_one_cell(self):
+        """PIT-P1123: copying a single selected table cell puts its value on the clipboard"""
+        from vtkmodules.vtkCommonCore import vtkDoubleArray
+        from vtkmodules.vtkCommonDataModel import vtkTable
+
+        from femguiutils import vtk_table_view
+
+        array = vtkDoubleArray()
+        array.SetName("Values")
+        for v in (1.5, 2.5):
+            array.InsertNextValue(v)
+        table = vtkTable()
+        table.AddColumn(array)
+        model = vtk_table_view.VtkTableModel()
+        model.setTable(table)
+        view = vtk_table_view.VtkTableView(model)
+        view.table_view.selectionModel().select(
+            model.index(1, 0), QtCore.QItemSelectionModel.Select
+        )
+        view.copyToClipboard()
+        from PySide import QtGui
+
+        text = QtGui.QGuiApplication.clipboard().text()
+        self.assertEqual(text.strip(), str(model.data(model.index(1, 0), QtCore.Qt.DisplayRole)))
+
+    def test_solver_panel_disconnects_old_machine(self):
+        """PIT-P1130: switching machines removes every proxy from the old one; status() reads"""
+        import femsolver.run
+        from femsolver.solver_taskpanel import ControlTaskPanel
+
+        def machine():
+            return _Stub(
+                signalStatus=set(),
+                signalStatusCleared=set(),
+                signalStarted=set(),
+                signalStopped=set(),
+                signalState=set(),
+                directory="",
+                status="line one",
+                time=0.0,
+                state=femsolver.run.PREPARE,
+                running=False,
+                failed=False,
+                solver=None,
+            )
+
+        first, second = machine(), machine()
+        panel = ControlTaskPanel(first)
+        self.assertEqual(panel.form.status(), "line one")
+        panel.machine = second
+        for name in ("signalStatus", "signalStatusCleared", "signalStarted", "signalStopped"):
+            self.assertEqual(len(getattr(first, name)), 0, name)
+            self.assertEqual(len(getattr(second, name)), 1, name)
+
+    def test_clip_panel_lists_functions_of_its_own_pipeline(self):
+        """PIT-P1084: the clip panel offers the functions of the pipeline the clip is in"""
+        from PySide import QtWidgets
+
+        result, first = self.make_result_pipeline()
+        second = ObjectsFem.makePostVtkResult(self.doc, [result], "Second")
+        for pipeline, kind in ((first, "Plane"), (second, "Sphere")):
+            provider = self.doc.addObject("Fem::FemPostFunctionProvider", "Functions")
+            pipeline.addObject(provider)
+            func = self.doc.addObject("Fem::FemPost%sFunction" % kind, kind + "Func")
+            provider.addObject(func)
+        clip = self.doc.addObject("Fem::FemPostClipFilter", "Clip")
+        second.addObject(clip)
+        self.doc.recompute()
+        FreeCADGui.getDocument(self.doc).setEdit(clip.Name)
+        wait(300)
+        box = FreeCADGui.getMainWindow().findChild(QtWidgets.QComboBox, "FunctionBox")
+        self.assertIsNotNone(box)
+        self.assertEqual([box.itemText(i) for i in range(box.count())], ["SphereFunc"])
+        FreeCADGui.getDocument(self.doc).resetEdit()
+
+    def test_pump_table_ignores_bad_cells(self):
+        """PIT-P1179: a non number or a row past the stored list does not break the pump table"""
+        from PySide import QtWidgets
+
+        from femtaskpanels.task_element_fluid1D import _TaskPanel
+
+        element = ObjectsFem.makeElementFluid1D(self.doc, "Fluid1D")
+        self.doc.recompute()
+        panel = _TaskPanel(element)
+        table = panel.parameterWidget.tw_pump_characteristics
+        stored = list(panel.PumpFlowRate)
+        self.assertTrue(stored)
+        table.item(0, 0).setText("abc")
+        self.assertEqual(table.item(0, 0).text(), str(stored[0]))
+        self.assertEqual(list(panel.PumpFlowRate), stored)
+        row = len(stored)
+        if table.rowCount() > row:
+            table.setItem(row, 1, QtWidgets.QTableWidgetItem("7.5"))
+        table.item(0, 1).setText("3.25")
+        self.assertEqual(panel.PumpHeadLoss[0], 3.25)
+        panel.reject()
+
+    def test_material_panel_stays_open_on_mixed_references(self):
+        """PIT-P1178: OK with a face and an edge keeps the panel open and the old material"""
+        from femtaskpanels.task_material_common import _TaskPanel
+
+        box = self.doc.addObject("Part::Box", "Box")
+        mat = ObjectsFem.makeMaterialSolid(self.doc, "Material")
+        self.doc.recompute()
+        panel = _TaskPanel(mat)
+        panel.selectionWidget.references = [(box, "Face1"), (box, "Edge1")]
+        timer = QtCore.QTimer()
+        closed = []
+
+        def close_box():
+            from PySide import QtWidgets
+
+            w = QtWidgets.QApplication.activeModalWidget()
+            if isinstance(w, QtWidgets.QMessageBox):
+                closed.append(w.text())
+                w.accept()
+
+        timer.timeout.connect(close_box)
+        timer.start(100)
+        try:
+            result = panel.accept()
+        finally:
+            timer.stop()
+        self.assertIs(result, False)
+        self.assertEqual(list(mat.References), [])
+        self.assertTrue(closed)
+        panel.reject()
+
+    def test_user_formula_without_displacements(self):
+        """PIT-P1186: a user formula on stresses works for a result without displacements"""
+        from femtaskpanels.task_result_mechanical import _TaskPanel
+
+        result, pipeline = self.make_result_pipeline()
+        result.DisplacementVectors = []
+        result.DisplacementLengths = []
+        panel = _TaskPanel(result)
+        panel.result_widget.user_def_eq.setPlainText("2*vM")
+        self.assertEqual(FreeCAD.FEM_dialog["results_type"], "user")
+        panel.calculate()
+        self.assertEqual(len(result.UserDefined), len(result.vonMises))
+        self.assertAlmostEqual(result.UserDefined[0], 2 * result.vonMises[0], places=6)
+        panel.reject()
+
+    def find_task_widget(self, class_name):
+        from PySide import QtWidgets
+
+        for w in FreeCADGui.getMainWindow().findChildren(QtWidgets.QWidget):
+            if w.metaObject().className() == class_name:
+                return w
+        return None
+
+    def test_gear_force_angle_after_language_change(self):
+        """PIT-P1081: after a language change the force angle field still edits the constraint"""
+        from PySide import QtWidgets
+
+        gear = self.doc.addObject("Fem::ConstraintGear", "Gear")
+        self.doc.recompute()
+        FreeCADGui.getDocument(self.doc).setEdit(gear.Name)
+        wait(300)
+        panel = self.find_task_widget("FemGui::TaskFemConstraintGear")
+        self.assertIsNotNone(panel)
+        QtWidgets.QApplication.sendEvent(panel, QtCore.QEvent(QtCore.QEvent.LanguageChange))
+        spin = FreeCADGui.getMainWindow().findChild(QtWidgets.QDoubleSpinBox, "spinForceAngle")
+        self.assertIsNotNone(spin)
+        spin.setValue(33.0)
+        self.assertAlmostEqual(getattr(gear.ForceAngle, "Value", gear.ForceAngle), 33.0)
+        FreeCADGui.getDocument(self.doc).resetEdit()
