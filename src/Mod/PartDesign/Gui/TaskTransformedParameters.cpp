@@ -741,6 +741,10 @@ bool TaskDlgTransformedParameters::accept()
 {
     parameter->exitSelectionMode();
     parameter->apply();
+    // with "Recompute on change" off the feature still has the old result
+    if (parameter->isUpdateBlocked()) {
+        getObject()->recomputeFeature();
+    }
 
     return TaskDlgFeatureParameters::accept();
 }

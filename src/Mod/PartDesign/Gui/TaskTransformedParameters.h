@@ -79,6 +79,12 @@ public:
     explicit TaskTransformedParameters(TaskMultiTransformParameters* parentTask);
     ~TaskTransformedParameters() override;
 
+    /// "Recompute on change" is off
+    bool isUpdateBlocked() const
+    {
+        return blockUpdate;
+    }
+
     /// Apply changes for python console
     virtual void apply() = 0;
 

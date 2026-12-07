@@ -366,3 +366,39 @@ class TestPartDesignReproGui(unittest.TestCase):
         for feature in features:
             self.assertEqual(feature.ViewObject.LineWidth, 5, feature.Name)
             self.assertEqual(feature.ViewObject.PointSize, 7, feature.Name)
+
+    # GH-26419
+    def test_pattern_ok_applies_changes_made_with_recompute_on_change_off(self):
+        from PySide import QtWidgets
+
+        body = self.doc.addObject("PartDesign::Body", "Body")
+        FreeCADGui.activeView().setActiveObject("pdbody", body)
+        disc = body.newObject("PartDesign::AdditiveCylinder", "Disc")
+        disc.Radius, disc.Height = 30, 5
+        hole = body.newObject("PartDesign::SubtractiveCylinder", "Hole")
+        hole.Radius, hole.Height = 2, 5
+        hole.Placement.Base = FreeCAD.Vector(20, 0, 0)
+        pattern = body.newObject("PartDesign::PolarPattern", "Pattern")
+        pattern.Originals = [hole]
+        pattern.Axis = (body.Origin.OriginFeatures[2], [""])
+        pattern.Occurrences = 2
+        self.doc.recompute()
+        two_holes = pattern.Shape.Volume
+        FreeCADGui.ActiveDocument.setEdit(pattern.Name)
+        self.flush(200)
+        window = FreeCADGui.getMainWindow()
+        [
+            b
+            for b in window.findChildren(QtWidgets.QCheckBox, "checkBoxUpdateView")
+            if b.isVisible()
+        ][0].setChecked(False)
+        spin = [
+            s for s in window.findChildren(QtWidgets.QSpinBox, "spinOccurrences") if s.isVisible()
+        ][0]
+        spin.stepUp()
+        spin.stepUp()
+        self.flush(200)
+        FreeCADGui.Control.activeTaskDialog().accept()
+        self.flush(200)
+        self.assertEqual(pattern.Occurrences, 4)
+        self.assertAlmostEqual(two_holes - pattern.Shape.Volume, 2 * 5 * 3.14159265 * 4, delta=0.01)
