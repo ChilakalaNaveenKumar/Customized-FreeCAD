@@ -1176,7 +1176,9 @@ std::string Document::getTransientDirectoryName(const std::string& uuid,
     out << Application::getUserCachePath() << Application::getExecutableName() << "_Doc_"
         << uuid << "_" << hash.result().toHex().left(6).constData() << "_"
         << Application::uniqueInstanceId();
-    return out.str();
+    // one separator style and no doubled separators, e.g. for external tools on Windows (GH-18027)
+    auto path = Base::FileInfo::stringToPath(out.str()).lexically_normal();
+    return Base::FileInfo::pathToString(path.make_preferred());
 }
 
 //--------------------------------------------------------------------------

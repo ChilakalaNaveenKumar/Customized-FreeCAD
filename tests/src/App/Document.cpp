@@ -414,3 +414,15 @@ TEST_F(DocumentTest, abortedObjectAdditionLeavesNoObject)
     doc()->abortTransaction();
     EXPECT_EQ(doc()->getObject("Aborted"), nullptr);
 }
+
+// GH-18027: the transient directory uses one separator style and no doubled separators
+TEST_F(DocumentTest, transientDirIsNormalized)
+{
+    const std::string dir = doc()->TransientDir.getStrValue();
+    ASSERT_FALSE(dir.empty());
+    EXPECT_EQ(dir.find("//"), std::string::npos);
+    EXPECT_EQ(dir.find("\\\\"), std::string::npos);
+#ifdef FC_OS_WIN32
+    EXPECT_EQ(dir.find('/'), std::string::npos);
+#endif
+}
