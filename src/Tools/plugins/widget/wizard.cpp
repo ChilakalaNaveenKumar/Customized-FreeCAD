@@ -23,7 +23,12 @@
  ***************************************************************************/
 
 
-#include <QtGui>
+#include <QFrame>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QPushButton>
+#include <QStackedWidget>
+#include <QVBoxLayout>
 
 #include "wizard.h"
 
@@ -119,6 +124,7 @@ void Wizard::insertPage(int index, QWidget* page)
     int current = currentIndex();
     _backButton->setEnabled(current > 0);
     _nextButton->setEnabled(current < count() - 1);
+    _finishButton->setEnabled(current == count() - 1);
 }
 
 void Wizard::backButtonClicked()
@@ -154,6 +160,7 @@ void Wizard::setCurrentIndex(int index)
         textLabel->setText(stackWidget->currentWidget()->windowTitle());
         _backButton->setEnabled(index > 0);
         _nextButton->setEnabled(index < count() - 1);
+        _finishButton->setEnabled(index == count() - 1);
         Q_EMIT currentIndexChanged(index);
     }
 }
@@ -165,12 +172,17 @@ QWidget* Wizard::widget(int index)
 
 QString Wizard::pageTitle() const
 {
-    return stackWidget->currentWidget()->windowTitle();
+    QWidget* page = stackWidget->currentWidget();
+    return page ? page->windowTitle() : QString();
 }
 
 void Wizard::setPageTitle(QString const& newTitle)
 {
-    stackWidget->currentWidget()->setWindowTitle(newTitle);
+    QWidget* page = stackWidget->currentWidget();
+    if (!page) {
+        return;
+    }
+    page->setWindowTitle(newTitle);
     textLabel->setText(newTitle);
     Q_EMIT pageTitleChanged(newTitle);
 }
