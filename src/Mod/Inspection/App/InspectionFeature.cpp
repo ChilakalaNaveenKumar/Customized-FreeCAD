@@ -24,6 +24,8 @@
 
 #include <boost/core/ignore_unused.hpp>
 #include <numeric>
+#include <algorithm>
+#include <cstdlib>
 #include <limits>
 
 #include <BRepBuilderAPI_MakeVertex.hxx>
@@ -439,8 +441,9 @@ float InspectNominalFastMesh::getDistance(const Base::Vector3f& point) const
 
 // ----------------------------------------------------------------
 
-InspectNominalPoints::InspectNominalPoints(const Points::PointKernel& Kernel, float /*offset*/)
+InspectNominalPoints::InspectNominalPoints(const Points::PointKernel& Kernel, float offset)
     : _rKernel(Kernel)
+    , _radius(offset)
 {
     int uGridPerAxis = 50;  // totally 125.000 grid elements
     this->_pGrid = new Points::PointsGrid(Kernel, uGridPerAxis);
@@ -453,19 +456,50 @@ InspectNominalPoints::~InspectNominalPoints()
 
 float InspectNominalPoints::getDistance(const Base::Vector3f& point) const
 {
-    // TODO: Make faster
-    std::set<unsigned long> indices;
     unsigned long x, y, z;
+    unsigned long countX, countY, countZ;
+    double lenX, lenY, lenZ;
     Base::Vector3d pointd(point.x, point.y, point.z);
     _pGrid->Position(pointd, x, y, z);
-    _pGrid->GetElements(x, y, z, indices);
+    _pGrid->GetCtGrids(countX, countY, countZ);
+    _pGrid->GetGridLengths(lenX, lenY, lenZ);
+    const double cellSize = std::min({lenX, lenY, lenZ});
+    const long maxRing = static_cast<long>(std::max({countX, countY, countZ}));
 
+    // Search the cell of the point first, then ring after ring of neighbour cells. A cell in ring
+    // r is at least (r - 1) cells away, so stop once a closer point has been found or the search
+    // radius is passed.
     double fMinDist = std::numeric_limits<double>::max();
-    for (unsigned long it : indices) {
-        Base::Vector3d pt = _rKernel.getPoint(it);
-        double fDist = Base::Distance(pointd, pt);
-        if (fDist < fMinDist) {
-            fMinDist = fDist;
+    for (long ring = 0; ring <= maxRing; ring++) {
+        if (fMinDist < std::numeric_limits<double>::max()
+            && static_cast<double>(ring - 1) * cellSize > fMinDist) {
+            break;
+        }
+        if (_radius > 0.0F
+            && static_cast<double>(ring - 1) * cellSize > static_cast<double>(_radius)) {
+            break;
+        }
+        for (long dx = -ring; dx <= ring; dx++) {
+            for (long dy = -ring; dy <= ring; dy++) {
+                for (long dz = -ring; dz <= ring; dz++) {
+                    if (std::max({std::labs(dx), std::labs(dy), std::labs(dz)}) != ring) {
+                        continue;
+                    }
+                    const long cx = static_cast<long>(x) + dx;
+                    const long cy = static_cast<long>(y) + dy;
+                    const long cz = static_cast<long>(z) + dz;
+                    if (cx < 0 || cy < 0 || cz < 0 || cx >= static_cast<long>(countX)
+                        || cy >= static_cast<long>(countY) || cz >= static_cast<long>(countZ)) {
+                        continue;
+                    }
+                    std::set<unsigned long> indices;
+                    _pGrid->GetElements(cx, cy, cz, indices);
+                    for (unsigned long it : indices) {
+                        double fDist = Base::Distance(pointd, _rKernel.getPoint(it));
+                        fMinDist = std::min(fMinDist, fDist);
+                    }
+                }
+            }
         }
     }
 
