@@ -9,4 +9,5 @@ add_executable(TechDraw_tests_run
         TechDrawExport.cpp
         DimensionGeometry.cpp
         LineGroup.cpp
+        DimensionAutoCorrect.cpp
 )
