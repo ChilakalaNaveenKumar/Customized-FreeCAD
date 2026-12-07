@@ -335,7 +335,7 @@ class TestPathHelixSteppedHole(PathTestUtils.PathTestBase):
         top = next(
             i
             for i, e in enumerate(self.model.Shape.Edges, 1)
-            if Path.Geom.isRoughly(e.BoundBox.XLength, 14)
+            if Path.Geom.isRoughly(getattr(e.Curve, "Radius", 0), 7)
             and Path.Geom.isRoughly(e.BoundBox.ZMin, 20)
         )
         faces = enumerate(self.model.Shape.Faces, 1)
@@ -358,7 +358,7 @@ class TestPathHelixSteppedHole(PathTestUtils.PathTestBase):
         bottom = next(
             i
             for i, e in enumerate(model.Edges, 1)
-            if Path.Geom.isRoughly(e.BoundBox.XLength, 14)
+            if Path.Geom.isRoughly(getattr(e.Curve, "Radius", 0), 7)
             and Path.Geom.isRoughly(e.BoundBox.ZMin, 15)
         )
         faces = enumerate(model.Faces, 1)

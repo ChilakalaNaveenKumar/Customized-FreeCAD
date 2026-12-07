@@ -76,8 +76,14 @@ class ToolBitRecomputeObserver:
 
     def _process(self):
         try:
-            self.toolbit_proxy.obj.Document
+            doc = self.toolbit_proxy.obj.Document
         except ReferenceError:
+            return
+        if doc.Recomputing:
+            # a recompute processes events too: deleting the BitBody inside one hangs (GH-28295)
+            from PySide import QtCore
+
+            QtCore.QTimer.singleShot(50, self._process)
             return
         self.toolbit_proxy._process_queued_visual_update()
 
