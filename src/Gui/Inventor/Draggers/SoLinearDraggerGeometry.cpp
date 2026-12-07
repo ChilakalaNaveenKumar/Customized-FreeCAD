@@ -109,6 +109,8 @@ void SoArrowGeometry::notify(SoNotList* notList)
 
         tipPosition = {0, cylinderHeight.getValue() + 1.5f * coneHeight.getValue(), 0};
     }
+
+    inherited::notify(notList);
 }
 
 SO_KIT_SOURCE(SoSphereGeometry)
@@ -222,4 +224,6 @@ void SoArrowBase::notify(SoNotList* notList)
         );
         cylinder->radius = cylinderRadius.getValue() * geometryScale.getValue()[0];
     }
+
+    inherited::notify(notList);
 }

@@ -130,6 +130,8 @@ void SoRotatorGeometry::notify(SoNotList* notList)
         auto translation = SO_GET_ANY_PART(this, "_rotorPivotTranslation", SoTranslation);
         translation->translation = {radius * cos(angle / 2.0f), radius * sin(angle / 2.0f), 0};
     }
+
+    inherited::notify(notList);
 }
 
 SO_KIT_SOURCE(SoRotatorGeometry2)
@@ -286,6 +288,8 @@ void SoRotatorArrow::notify(SoNotList* notList)
         translation->translation
             = SbVec3f(0, (cylinderHeight.getValue() + coneHeight.getValue()) / 2.0f, 0);
     }
+
+    inherited::notify(notList);
 }
 
 SO_KIT_SOURCE(SoRotatorGeometryBaseKit)
@@ -377,4 +381,6 @@ void SoRotatorBase::notify(SoNotList* notList)
         }
         coordinates->point.set1Value(segments + 2, {0.0, 0.0, 0.0});
     }
+
+    inherited::notify(notList);
 }
