@@ -1370,3 +1370,34 @@ class TestSketcherFixesGui(SketcherGuiTestCase):
         self.assertEqual(len(hovered.SubElementNames), 1)
         edge = self.sketch.Shape.getElement(hovered.SubElementNames[0])
         self.assertAlmostEqual(edge.CenterOfMass.y, 0.0, places=6)
+
+    # GH-18723
+    def test_point_drawn_over_a_line_snaps_onto_it(self):
+        V = FreeCAD.Vector
+        self.sketch.addGeometry(Part.LineSegment(V(0, 10, 0), V(40, 25, 0)), False)
+        self.doc.recompute()
+        FreeCADGui.ActiveDocument.setEdit(self.sketch.Name)
+        self.flush_gui(150)
+        self.sketch.ViewObject.Autoconstraints = False
+        self.view = FreeCADGui.ActiveDocument.ActiveView
+        self.view.viewTop()
+        self.view.setCameraType("Orthographic")
+        self.view.fitAll()
+        self.flush_gui(100)
+        self.viewport = self.view.graphicsView().viewport()
+        with tempfile.TemporaryDirectory() as folder:
+            self.view.saveImage(os.path.join(folder, "view.png"), 200, 150)
+        FreeCADGui.runCommand("Sketcher_CreatePoint")
+        self.flush_gui(150)
+        on_line = self.world_pos(self.sketch.Placement.multVec(V(24, 19, 0)))
+        pos = QtCore.QPoint(on_line.x(), on_line.y() + 2)
+        self.move(self.viewport, QtCore.QPoint(pos.x() + 1, pos.y()))
+        self.move(self.viewport, pos)
+        self.click(self.viewport, pos)
+        self.flush_gui(150)
+        self.key_click(self.viewport, QtCore.Qt.Key_Escape)
+        self.assertEqual(self.sketch.GeometryCount, 2, "no point was drawn")
+        point = self.sketch.Geometry[1]
+        self.assertAlmostEqual(point.Y, 10 + point.X * 15 / 40, places=5)
+        self.assertGreater(point.X, 5)
+        self.assertLess(point.X, 35)

@@ -22,6 +22,8 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <algorithm>
+
 #include <QApplication>
 
 #include <Base/Tools.h>
@@ -286,13 +288,24 @@ bool SnapManager::snapToObject(Base::Vector2d inputPos, Base::Vector2d& snapPos,
             double pointParam = 0.0;
             auto curve = dynamic_cast<const Part::GeomCurve*>(geo);
             if (curve) {
-                try {
-                    curve->closestParameter(pointToOverride, pointParam);
-                    pointToOverride = curve->pointAtParameter(pointParam);
+                if (geo->is<Part::GeomLineSegment>()) {
+                    // closest point of a segment needs no kernel call, which can fail (GH-18723)
+                    auto line = static_cast<const Part::GeomLineSegment*>(geo);
+                    Base::Vector3d start = line->getStartPoint();
+                    Base::Vector3d dir = line->getEndPoint() - start;
+                    double len2 = dir.Sqr();
+                    double t = len2 > 0.0 ? ((pointToOverride - start) * dir) / len2 : 0.0;
+                    pointToOverride = start + dir * std::clamp(t, 0.0, 1.0);
                 }
-                catch (Base::CADKernelError& e) {
-                    e.reportException();
-                    return false;
+                else {
+                    try {
+                        curve->closestParameter(pointToOverride, pointParam);
+                        pointToOverride = curve->pointAtParameter(pointParam);
+                    }
+                    catch (const Base::Exception&) {
+                        // no closest point here: no snap, and no report on every mouse move
+                        return false;
+                    }
                 }
 
                 // If it is a line, then we check if we need to snap to the middle.
