@@ -152,14 +152,16 @@ def removeFromComponent(compobject, subobject):
             if a == "Base":
                 if subobject == getattr(compobject, a):
                     setattr(compobject, a, None)
-                    subobject.ViewObject.show()
+                    if subobject.ViewObject:
+                        subobject.ViewObject.show()
                     found = True
             else:
                 if subobject in getattr(compobject, a):
                     l = getattr(compobject, a)
                     l.remove(subobject)
                     setattr(compobject, a, l)
-                    subobject.ViewObject.show()
+                    if subobject.ViewObject:
+                        subobject.ViewObject.show()
                     if Draft.getType(compobject) == "PanelSheet":
                         subobject.Placement.move(compobject.Placement.Base)
                     found = True

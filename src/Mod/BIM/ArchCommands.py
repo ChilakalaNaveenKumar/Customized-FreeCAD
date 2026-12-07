@@ -274,21 +274,24 @@ def removeComponents(objectsList, host=None):
                     if o in c:
                         c.remove(o)
                         h.Group = c
-                        o.ViewObject.show()
+                        if o.ViewObject:
+                            o.ViewObject.show()
                 elif tp in ["Wall", "Structure", "Precast"]:
                     a = h.Additions
                     s = h.Subtractions
                     if o in a:
                         a.remove(o)
                         h.Additions = a
-                        o.ViewObject.show()
+                        if o.ViewObject:
+                            o.ViewObject.show()
                     elif o in s:
                         s.remove(o)
                         h.Subtractions = s
-                        o.ViewObject.show()
+                        if o.ViewObject:
+                            o.ViewObject.show()
                     elif o == h.Base:
                         h.Base = None
-                        if FreeCAD.GuiUp:
+                        if o.ViewObject:
                             o.ViewObject.show()
                 elif tp in ["SectionPlane"]:
                     a = h.Objects
@@ -396,7 +399,7 @@ def splitMesh(obj, mark=True):
         for c in comps:
             newobj = FreeCAD.ActiveDocument.addObject("Mesh::Feature", basename)
             newobj.Mesh = c
-            if mark and (not (c.isSolid()) or c.hasNonManifolds()):
+            if mark and newobj.ViewObject and (not (c.isSolid()) or c.hasNonManifolds()):
                 newobj.ViewObject.ShapeColor = (1.0, 0.0, 0.0, 1.0)
             nlist.append(newobj)
         return nlist
@@ -695,7 +698,7 @@ def meshToShape(obj, mark=True, fast=True, tol=0.001, flat=False, cut=True):
             newobj.Shape = solid
             # newobj.Placement = plac #the placement is already computed in the mesh
             if (not solid.isClosed()) or (not solid.isValid()):
-                if mark:
+                if mark and newobj.ViewObject:
                     newobj.ViewObject.ShapeColor = (1.0, 0.0, 0.0, 1.0)
             return newobj
     return None

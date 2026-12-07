@@ -214,3 +214,31 @@ class TestArchRegressions(TestArchBase.TestArchBase):
         from importers import importSH3DHelper
 
         self.assertEqual(importSH3DHelper.color_fc2sh(0x00FF0080), "8000ff00")
+
+    def test_webgl_export_of_a_box(self):
+        """A box is tessellated and written together with a camera."""
+        from importers import importWebGL
+
+        box = self.document.addObject("Part::Box", "Box")
+        box.Label = "TheBox"
+        self.document.recompute()
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "box.html")
+            self.assertTrue(importWebGL.export([box], path, colors={"TheBox": (1.0, 0.0, 0.0)}))
+            with open(path, encoding="utf-8") as f:
+                content = f.read()
+        self.assertIn("TheBox", content)
+        self.assertIn("#ff0000", content.lower())
+        self.assertIn("Perspective", content)
+
+    def test_remove_components_without_a_view(self):
+        """Removing an addition from its host works without a GUI."""
+        line = Draft.make_line(App.Vector(0, 0, 0), App.Vector(2000, 0, 0))
+        wall = Arch.makeWall(line, height=2500)
+        box = self.document.addObject("Part::Box", "Box")
+        Arch.addComponents(box, wall)
+        self.document.recompute()
+        self.assertIn(box, wall.Additions)
+        Arch.removeComponents(box)
+        self.document.recompute()
+        self.assertNotIn(box, wall.Additions)
