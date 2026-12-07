@@ -246,7 +246,7 @@ def processArguments(argstring):
         if args.no_bcnc:
             OUTPUT_BCNC = False
 
-    except Exception as e:
+    except (Exception, SystemExit) as e:
         return False
 
     return True

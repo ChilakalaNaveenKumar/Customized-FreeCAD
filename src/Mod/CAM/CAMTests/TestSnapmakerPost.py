@@ -237,17 +237,11 @@ M5
         command = Path.Command("G0 X10 Y20 Z30")
         expected = "G0 X10.000 Y20.000 Z30.000"
 
-        with self.assertRaises(SystemExit):
-            self.get_gcode(
-                [command],
-                "--no-header",
-            )
-
-        with self.assertRaises(SystemExit):
-            gcode = self.get_gcode(
-                [command],
-                "--machine=robot --no-header",
-            )
+        # A missing or unknown machine is an argument error: the post returns None.
+        for arguments in ("--no-header", "--machine=robot --no-header"):
+            self.profile_op.Path = Path.Path([command])
+            self.job.PostProcessorArgs = "--no-show-editor --no-gui --no-thumbnail " + arguments
+            self.assertIsNone(self.post.export())
 
         gcode = self.get_gcode(
             [command],

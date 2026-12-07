@@ -248,7 +248,7 @@ def processArguments(argstring):
         else:
             END_SPINDLE_EMPTY = False
 
-    except Exception:
+    except (Exception, SystemExit):
         return False
 
     return True

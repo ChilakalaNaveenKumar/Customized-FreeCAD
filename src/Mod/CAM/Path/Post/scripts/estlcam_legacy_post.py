@@ -199,7 +199,7 @@ def processArguments(argstring):
         if args.tool_change_use_altcmd:
             TOOL_CHANGE_USE_ALTCMD = True
 
-    except Exception as e:
+    except (Exception, SystemExit) as e:
         print(e)
         return False
 

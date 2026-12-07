@@ -4,6 +4,7 @@
 
 import FreeCAD
 
+import importlib
 import Part
 import Path
 from Path.Tool.toolbit import ToolBitEndmill
@@ -137,3 +138,21 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
                     self.assertIs(prop.valueFromString(text), expected)
             with self.assertRaises(ValueError):
                 prop.valueFromString("maybe")
+
+    def test90_legacy_posts_survive_unknown_option(self):
+        """argparse's SystemExit on an unknown option is reported as a failed argument parse."""
+        for name in (
+            "dynapath_4060_legacy_post",
+            "dynapath_legacy_post",
+            "fanuc_legacy_post",
+            "grbl_legacy_post",
+            "heidenhain_legacy_post",
+            "jtech_legacy_post",
+            "linuxcnc_legacy_post",
+            "mach3_mach4_legacy_post",
+            "marlin_legacy_post",
+            "uccnc_legacy_post",
+        ):
+            with self.subTest(post=name):
+                module = importlib.import_module(f"Path.Post.scripts.{name}")
+                self.assertFalse(module.processArguments("--no-such-option"))

@@ -169,7 +169,7 @@ def processArguments(argstring):
             print("here")
             OUTPUT_DOUBLES = False
 
-    except Exception:
+    except (Exception, SystemExit):
         return False
 
     return True

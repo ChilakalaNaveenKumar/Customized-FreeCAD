@@ -381,7 +381,7 @@ def processArguments(argstring):
         if args.repeat:
             REPEAT_ARGUMENTS = True
 
-    except Exception:
+    except (Exception, SystemExit):
         return False
 
     return True

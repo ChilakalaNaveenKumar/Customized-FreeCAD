@@ -282,7 +282,7 @@ def processArguments(argstring):
             SHOW_EDITOR = False
         if args.no_warns:
             SKIP_WARNS = True
-    except Exception:
+    except (Exception, SystemExit):
         return False
 
     return True

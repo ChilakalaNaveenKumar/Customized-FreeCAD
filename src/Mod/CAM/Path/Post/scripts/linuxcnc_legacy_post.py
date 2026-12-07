@@ -176,7 +176,7 @@ def processArguments(argstring):
         if args.rigid_tap:
             RIGID_TAP = True
 
-    except Exception:
+    except (Exception, SystemExit):
         return False
 
     return True

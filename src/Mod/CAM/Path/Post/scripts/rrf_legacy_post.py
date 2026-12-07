@@ -291,7 +291,7 @@ def processArguments(argstring):
         SPINDLE_WAIT = args.wait_for_spindle
         PRECISION = args.precision
 
-    except Exception as e:
+    except (Exception, SystemExit) as e:
         return False
 
     return True

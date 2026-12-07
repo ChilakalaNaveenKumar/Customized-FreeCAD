@@ -200,7 +200,7 @@ def processArguments(argstring):
             OUTPUT_DOUBLES = False
             print("Doubles suppressed")
 
-    except Exception:
+    except (Exception, SystemExit):
         return False
 
     return True

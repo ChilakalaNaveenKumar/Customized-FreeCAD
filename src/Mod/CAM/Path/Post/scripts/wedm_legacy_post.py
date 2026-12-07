@@ -244,7 +244,7 @@ def processArguments(argstring):
             FORCE_SIGN = True
         IGNORE_OPERATIONS = args.ignore_operations.split(",")
 
-    except Exception as e:
+    except (Exception, SystemExit) as e:
         print(e)
         return False
 

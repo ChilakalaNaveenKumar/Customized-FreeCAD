@@ -193,7 +193,7 @@ def processArguments(argstring):
             UNIT_FORMAT = "in"
             PRECISION = 4
 
-    except Exception:
+    except (Exception, SystemExit):
         return False
 
     return True

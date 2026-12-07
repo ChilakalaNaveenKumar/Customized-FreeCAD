@@ -180,7 +180,7 @@ def processArguments(argstring):
             print("here")
             OUTPUT_DOUBLES = False
 
-    except Exception:  # pylint: disable=broad-except
+    except (Exception, SystemExit):  # pylint: disable=broad-except
         return False
 
     return True

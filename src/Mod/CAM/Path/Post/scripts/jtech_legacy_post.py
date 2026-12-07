@@ -175,7 +175,7 @@ def processArguments(argstring):
             OUTPUT_DOUBLES = False
         POWER_ON_DELAY = float(args.power_on_delay) / 1000  # milliseconds
 
-    except Exception:
+    except (Exception, SystemExit):
         return False
 
     return True
