@@ -23,7 +23,10 @@
 import unittest
 import FreeCAD
 
-from PySide import QtCore, QtGui
+import os
+import tempfile
+
+from PySide import QtCore, QtGui, QtWidgets
 import FreeCADGui
 
 # ----------------------------------------------------------------------------------
@@ -76,3 +79,79 @@ class SpreadsheetGuiCases(unittest.TestCase):
         FreeCAD.Gui.runCommand("Std_Paste", 0)
         self.doc.recompute()
         self.assertEqual(self.sheet.get("A1"), self.sheet.get("E5"))
+
+    def getTable(self):
+        self.view_provider.doubleClicked()
+        for widget in QtWidgets.QApplication.allWidgets():
+            if widget.metaObject().className() == "SpreadsheetGui::SheetTableView":
+                if widget.model().rowCount() > 0 and widget.window().isAncestorOf(widget):
+                    return widget
+        self.fail("no sheet table view")
+
+    def selectCell(self, table, row, column):
+        index = table.model().index(row, column)
+        table.setCurrentIndex(index)
+        table.selectionModel().select(index, QtCore.QItemSelectionModel.ClearAndSelect)
+
+    def pump(self):
+        loop = QtCore.QEventLoop()
+        QtCore.QTimer.singleShot(50, loop.quit)
+        loop.exec_()
+
+    def testPasteDoesNotUseStaleCopyRange(self):
+        # PIT-P1465: text copied elsewhere after a sheet copy is what gets pasted
+        self.injectSimpleData()
+        table = self.getTable()
+        self.selectCell(table, 0, 0)
+        QtCore.QMetaObject.invokeMethod(table, "copySelection")
+        QtWidgets.QApplication.clipboard().setText("hello")
+        self.selectCell(table, 4, 4)
+        QtCore.QMetaObject.invokeMethod(table, "pasteClipboard")
+        self.pump()
+        self.assertEqual(self.sheet.get("E5"), "hello")
+
+    def testPropertiesDialogDoesNotCreateEmptyCell(self):
+        # PIT-P1467: only looking at the cell properties must not create the cell
+        self.injectSimpleData()
+        table = self.getTable()
+        self.selectCell(table, 8, 7)
+        action = [a for a in table.actions() if a.text().startswith("Properties")][0]
+
+        seen = []
+
+        def reject_dialog():
+            dialog = QtWidgets.QApplication.activeModalWidget()
+            if dialog is not None:
+                seen.append(dialog)
+                dialog.reject()
+
+        timer = QtCore.QTimer()
+        timer.setInterval(30)
+        timer.timeout.connect(reject_dialog)
+        timer.start()
+        QtCore.QTimer.singleShot(5000, reject_dialog)
+        try:
+            action.trigger()
+        finally:
+            timer.stop()
+        self.assertTrue(seen, "the properties dialog did not open")
+        self.assertNotIn("H9", self.sheet.getUsedCells())
+
+    def testOpenCsvUsesDelimiterPreference(self):
+        # PIT-P1463: File > Open of a CSV honours the import/export delimiter preference
+        import SpreadsheetGui
+
+        params = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Spreadsheet")
+        old = params.GetString("ImportExportDelimiter", "tab")
+        self.addCleanup(params.SetString, "ImportExportDelimiter", old)
+        params.SetString("ImportExportDelimiter", ";")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "semi.csv")
+            with open(path, "w") as f:
+                f.write("a;b;c\n1;2;3\n")
+            SpreadsheetGui.open(path)
+            doc = FreeCAD.ActiveDocument
+            self.addCleanup(FreeCAD.closeDocument, doc.Name)
+            sheet = doc.Objects[0]
+            self.assertEqual(sheet.get("B1"), "b")
+            self.assertEqual(sheet.get("C2"), 3)
