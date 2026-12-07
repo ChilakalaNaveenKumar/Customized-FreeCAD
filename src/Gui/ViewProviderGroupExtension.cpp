@@ -75,7 +75,7 @@ void deleteGroupContentsRecursively(App::GroupExtension* group)
                 bool shouldDelete = vp->onDelete(groupDeletionMarker);
 
                 if (!shouldDelete) {
-                    return;
+                    continue;  // this child refuses; still delete its siblings
                 }
             }
         }
