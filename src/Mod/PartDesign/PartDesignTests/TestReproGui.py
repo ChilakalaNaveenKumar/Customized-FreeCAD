@@ -508,3 +508,27 @@ class TestPartDesignReproGui(unittest.TestCase):
         self.flush(100)
         points = self.thread_texture_points(body)
         self.assertTrue(any(p[2] > 0 for p in points) and any(p[2] < 0 for p in points))
+
+    # GH-28953
+    def test_new_pipe_and_loft_do_not_report_missing_input(self):
+        body = self.doc.addObject("PartDesign::Body", "Body")
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.AttachmentSupport = [(body.Origin.OriginFeatures[3], "")]
+        sketch.MapMode = "FlatFace"
+        sketch.addGeometry(Part.Circle(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(0, 0, 1), 5))
+        self.doc.recompute()
+        for command, kind in (
+            ("PartDesign_AdditivePipe", "PartDesign::AdditivePipe"),
+            ("PartDesign_AdditiveLoft", "PartDesign::AdditiveLoft"),
+        ):
+            FreeCADGui.Selection.clearSelection()
+            FreeCADGui.Selection.addSelection(sketch)
+            FreeCADGui.runCommand(command)
+            self.flush(100)
+            feature = self.doc.getObjectsByLabel(kind.split("::")[1])[0]
+            self.assertNotIn("Invalid", feature.State, kind)
+            if FreeCADGui.Control.activeDialog():
+                FreeCADGui.Control.closeDialog()
+            self.flush(100)
+            self.doc.removeObject(feature.Name)
+            self.doc.recompute()

@@ -38,6 +38,8 @@
 #include <Mod/PartDesign/App/Body.h>
 #include <Mod/PartDesign/App/Feature.h>
 #include <Mod/PartDesign/App/FeatureSketchBased.h>
+#include <Mod/PartDesign/App/FeatureLoft.h>
+#include <Mod/PartDesign/App/FeaturePipe.h>
 #include <Mod/PartDesign/App/PartDesignParameter.h>
 #include <Mod/Sketcher/App/SketchObject.h>
 
@@ -701,6 +703,17 @@ void relinkToOrigin(App::DocumentObject* feat, PartDesign::Body* targetbody)
             }
         }
     }
+}
+
+bool isIncompleteSweep(const App::DocumentObject* feat)
+{
+    if (auto pipe = dynamic_cast<const PartDesign::Pipe*>(feat)) {
+        return !pipe->Spine.getValue();
+    }
+    if (auto loft = dynamic_cast<const PartDesign::Loft*>(feat)) {
+        return loft->Sections.getValues().empty();
+    }
+    return false;
 }
 
 }  // namespace PartDesignGui

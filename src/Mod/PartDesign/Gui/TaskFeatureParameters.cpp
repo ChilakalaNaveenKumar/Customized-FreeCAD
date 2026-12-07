@@ -39,6 +39,7 @@
 #include "ui_TaskPreviewParameters.h"
 
 #include "TaskFeatureParameters.h"
+#include "Utils.h"
 #include "TaskSketchBasedParameters.h"
 
 using namespace PartDesignGui;
@@ -171,6 +172,10 @@ void TaskFeatureParameters::recomputeFeature()
         auto* feature = getObject<PartDesign::Feature>();
         assert(feature);
 
+        // nothing to report before the user supplies the spine or sections
+        if (isIncompleteSweep(feature)) {
+            return;
+        }
         feature->recomputeFeature();
         feature->recomputePreview();
     }

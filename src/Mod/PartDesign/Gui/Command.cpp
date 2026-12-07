@@ -52,7 +52,9 @@
 #include <Mod/PartDesign/App/Body.h>
 #include <Mod/PartDesign/App/FeatureBoolean.h>
 #include <Mod/PartDesign/App/FeatureGroove.h>
+#include <Mod/PartDesign/App/FeatureLoft.h>
 #include <Mod/PartDesign/App/FeatureMultiTransform.h>
+#include <Mod/PartDesign/App/FeaturePipe.h>
 #include <Mod/PartDesign/App/FeatureRevolution.h>
 #include <Mod/PartDesign/App/FeatureTransformed.h>
 #include <Mod/PartDesign/App/DatumLine.h>
@@ -668,7 +670,8 @@ static void finishFeature(
     App::DocumentObject* feature,
     App::DocumentObject* prevSolidFeature = nullptr,
     const bool hidePrevSolid = true,
-    const bool updateDocument = true
+    const bool updateDocument = true,
+    const bool recompute = true
 )
 {
     PartDesign::Body* activeBody;
@@ -685,7 +688,10 @@ static void finishFeature(
         FCMD_OBJ_HIDE(prevSolidFeature);
     }
 
-    if (updateDocument) {
+    if (!recompute) {
+        // the task panel recomputes once the user has supplied the missing input
+    }
+    else if (updateDocument) {
         cmd->updateActive();
     }
     else {
@@ -1282,7 +1288,7 @@ void finishProfileBased(const Gui::Command* cmd, const Part::Feature* sketch, Ap
     if (sketch && sketch->isDerivedFrom<Part::Part2DObject>()) {
         FCMD_OBJ_HIDE(sketch);
     }
-    finishFeature(cmd, Feat);
+    finishFeature(cmd, Feat, nullptr, true, true, !PartDesignGui::isIncompleteSweep(Feat));
 }
 
 void prepareProfileBased(Gui::Command* cmd, const std::string& which, double length)
@@ -1589,7 +1595,9 @@ void CmdPartDesignAdditivePipe::activated(int iMsg)
         }
 
         // specific parameters for pipe
-        Gui::Command::updateActive();
+        if (!PartDesignGui::isIncompleteSweep(Feat)) {
+            Gui::Command::updateActive();
+        }
 
         finishProfileBased(cmd, sketch, Feat);
     };
@@ -1639,7 +1647,9 @@ void CmdPartDesignSubtractivePipe::activated(int iMsg)
         }
 
         // specific parameters for pipe
-        Gui::Command::updateActive();
+        if (!PartDesignGui::isIncompleteSweep(Feat)) {
+            Gui::Command::updateActive();
+        }
 
         finishProfileBased(cmd, sketch, Feat);
     };
@@ -1689,7 +1699,9 @@ void CmdPartDesignAdditiveLoft::activated(int iMsg)
         }
 
         // specific parameters for pipe
-        Gui::Command::updateActive();
+        if (!PartDesignGui::isIncompleteSweep(Feat)) {
+            Gui::Command::updateActive();
+        }
 
         finishProfileBased(cmd, sketch, Feat);
     };
@@ -1738,7 +1750,9 @@ void CmdPartDesignSubtractiveLoft::activated(int iMsg)
         }
 
         // specific parameters for pipe
-        Gui::Command::updateActive();
+        if (!PartDesignGui::isIncompleteSweep(Feat)) {
+            Gui::Command::updateActive();
+        }
 
         finishProfileBased(cmd, sketch, Feat);
     };

@@ -119,4 +119,7 @@ std::vector<App::DocumentObject*> collectMovableDependencies(
 /// Relink sketches and datums to target body's origin
 void relinkToOrigin(App::DocumentObject* feature, PartDesign::Body* body);
 
+/// True for a new pipe without spine or loft without sections, which cannot compute yet
+bool isIncompleteSweep(const App::DocumentObject* feat);
+
 }  // namespace PartDesignGui
