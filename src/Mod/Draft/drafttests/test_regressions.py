@@ -439,4 +439,25 @@ class DraftSvgRegressions(test_base.DraftTestCaseDoc):
         self.assertAlmostEqual(edges[0].Shape.BoundBox.XLength, 25.4, 3)
 
 
+class DraftLinkArrayRegressions(test_base.DraftTestCaseDoc):
+    """Link arrays."""
+
+    def test_expanded_link_array_shape_follows_the_edited_elements(self):
+        """Moving an expanded element changes the Shape of the array too (booleans use it)."""
+        box = self.doc.addObject("Part::Box", "Box")
+        array = Draft.make_ortho_array(
+            box, Vector(20, 0, 0), Vector(0, 20, 0), Vector(0, 0, 20), 3, 1, 1, use_link=True
+        )
+        self.doc.recompute()
+        array.ExpandArray = True
+        self.doc.recompute()
+        array.ElementList[2].Placement = App.Placement(Vector(0, 0, 100), App.Rotation())
+        self.doc.recompute()
+        self.assertAlmostEqual(array.Shape.BoundBox.ZMax, 110, 4)
+        array.AlwaysSyncPlacement = True
+        array.ExpandArray = False
+        self.doc.recompute()
+        self.assertAlmostEqual(array.Shape.BoundBox.ZMax, 10, 4)
+
+
 ## @}

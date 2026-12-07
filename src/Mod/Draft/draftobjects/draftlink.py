@@ -216,6 +216,14 @@ class DraftLink(DraftObject):
                 shape = shape.copy()
                 shape.transformShape(place.Matrix.inverse())
                 base = []
+                if (
+                    self.use_link
+                    and getattr(obj, "ExpandArray", False)
+                    and not getattr(obj, "AlwaysSyncPlacement", False)
+                    and len(obj.ElementList) == len(pls)
+                ):
+                    # expanded elements keep the placements edited by the user
+                    pls = [child.Placement for child in obj.ElementList]
                 for i, pla in enumerate(pls):
                     vis = getattr(obj, "VisibilityList", [])
                     if len(vis) > i and not vis[i]:
