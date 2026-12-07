@@ -312,7 +312,7 @@ def getText(nodelist):
     for node in nodelist:
         if node.nodeType == node.TEXT_NODE:
             rc.append(node.data)
-        return "".join(rc)
+    return "".join(rc)
 
 
 def handleWorkSheet(theDom, actSheet, strList):
@@ -426,6 +426,10 @@ def handleCells(cellList, actCellSheet, sList, sharedFormulas=None):
                         actCellSheet.set(ref, theValue)
                     if cellType == "s":
                         actCellSheet.set(ref, (sList[int(theValue)]))
+                    if cellType == "b":
+                        actCellSheet.set(ref, "1" if theValue.strip() == "1" else "0")
+                    if cellType == "str":
+                        actCellSheet.set(ref, theValue)
 
 
 def handleWorkBookRels(theBookRels):
@@ -439,6 +443,14 @@ def handleWorkBookRels(theBookRels):
         relTarget = getText(targetRef.childNodes)
         idTarget[relRef] = relTarget
     return idTarget
+
+
+# only names that point at one single cell can become an alias
+_DEFINED_NAME = re.compile(r"^(?:'((?:[^']|'')+)'|([^!']+))!\$?([A-Za-z]{1,3})\$?(\d+)$")
+
+
+def _sheetPath(target):
+    return target.lstrip("/") if target.startswith("/") else "xl/" + target
 
 
 def handleWorkBook(theBook, theBookRels, sheetDict, Doc):
@@ -464,22 +476,26 @@ def handleWorkBook(theBook, theBookRels, sheetDict, Doc):
         # print("aliasName: ", aliasName)
 
         aliasRef = getText(theAlias.childNodes)  # aliasRef can be None
-        if aliasRef and "$" in aliasRef:
-            refList = aliasRef.split("!$")
-            addressList = refList[1].split("$")
-            # print("aliasRef: ", aliasRef)
-            # print('Sheet Name: ', refList[0])
-            # print('Address: ', addressList[0] + addressList[1])
-            actSheet, sheetFile = sheetDict[refList[0]]
-            actSheet.setAlias(addressList[0] + addressList[1], aliasName)
+        match = _DEFINED_NAME.match(aliasRef or "")
+        if match:
+            quoted, plain, col, row = match.groups()
+            sheetName = quoted.replace("''", "'") if quoted is not None else plain
+            if sheetName in sheetDict:
+                actSheet, sheetFile = sheetDict[sheetName]
+                actSheet.setAlias(col + row, aliasName)
 
 
 def handleStrings(theStr, sList):
     # print("process Strings: ")
-    stringElements = theStr.getElementsByTagName("t")
-    for sElem in stringElements:
-        # print("string: ", getText(sElem.childNodes))
-        sList.append(getText(sElem.childNodes))
+    for si in theStr.getElementsByTagName("si"):
+        # rich text runs make up one string; phonetic hints (rPh) are not part of it
+        parts = []
+        for sElem in si.getElementsByTagName("t"):
+            parent = sElem.parentNode
+            if parent is not None and parent.tagName == "rPh":
+                continue
+            parts.append(getText(sElem.childNodes))
+        sList.append("".join(parts))
 
 
 def open(nameXLSX):
@@ -509,7 +525,7 @@ def open(nameXLSX):
         for sheetSpec in sheetDict:
             # print("sheetSpec: ", sheetSpec)
             theSheet, sheetFile = sheetDict[sheetSpec]
-            f = z.open("xl/" + sheetFile)
+            f = z.open(_sheetPath(sheetFile))
             myDom = xml.dom.minidom.parse(f)
 
             handleWorkSheet(myDom, theSheet, stringList)
@@ -551,7 +567,7 @@ def insert(nameXLSX, docname):
     for sheetSpec in sheetDict:
         # print("sheetSpec: ", sheetSpec)
         theSheet, sheetFile = sheetDict[sheetSpec]
-        f = z.open("xl/" + sheetFile)
+        f = z.open(_sheetPath(sheetFile))
         myDom = xml.dom.minidom.parse(f)
 
         handleWorkSheet(myDom, theSheet, stringList)
