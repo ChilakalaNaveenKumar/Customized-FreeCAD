@@ -2370,7 +2370,9 @@ TopoDS_Shape TopoShape::makeHelix(
 
     TopoDS_Edge edgeOnSurf = BRepBuilderAPI_MakeEdge(segm, surf);
     TopoDS_Wire wire = BRepBuilderAPI_MakeWire(edgeOnSurf);
-    BRepLib::BuildCurves3d(wire);
+    // The default limit of curve segments is too low for more than about 30 turns: the
+    // 3D curve then left the surface (#34734). Tolerance and continuity are the defaults.
+    BRepLib::BuildCurves3d(wire, 1.0e-5, GeomAbs_C1, 14, 10000);
     return TopoDS_Shape(std::move(wire));
 }
 

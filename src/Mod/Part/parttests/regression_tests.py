@@ -425,6 +425,28 @@ class RegressionTests(unittest.TestCase):
         # 4.5 s before, 0.16 s after on the same machine
         self.assertLess(elapsed, 2.0, "8000 face lookups took %.2f s" % elapsed)
 
+    def test_helix_with_many_turns_stays_on_its_cylinder(self):
+        """GH-34734: Part.makeHelix(10, 1220, 2.5) had length 1497.5 and left the cylinder"""
+        cases = (
+            (10, 1220, 2.5),
+            (1.5, 382, 5),
+            (2, 2000, 20),
+            (0.5, 400, 3),
+            (10, 100, 2.5),
+            (5, 50, 10),
+        )
+        for pitch, height, radius in cases:
+            helix = Part.makeHelix(pitch, height, radius)
+            exact = height / pitch * math.sqrt((2 * math.pi * radius) ** 2 + pitch**2)
+            self.assertAlmostEqual(helix.Length / exact, 1.0, places=6, msg=str((pitch, height)))
+            edge = helix.Edges[0]
+            span = edge.LastParameter - edge.FirstParameter
+            for k in range(501):
+                point = edge.valueAt(edge.FirstParameter + span * k / 500.0)
+                self.assertAlmostEqual(math.hypot(point.x, point.y), radius, delta=1e-4)
+        # a short helix is the same curve as before
+        self.assertEqual(Part.makeHelix(10, 100, 2.5).Edges[0].Curve.NbPoles, 98)
+
     def tearDown(self):
         """Clean up our test, optionally preserving the test document"""
         # This flag allows doing something like this:
