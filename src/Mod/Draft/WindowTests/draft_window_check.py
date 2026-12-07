@@ -184,6 +184,22 @@ def test_dimension_coin_fields_shrink_when_the_mode_changes():  # PIT-P0389
     App.closeDocument(doc.Name)
 
 
+def test_dimension_uses_feet_and_inches_in_a_building_us_document():  # PIT-P0390
+    import Draft
+
+    doc = App.newDocument("DimUS")
+    doc.UnitSystem = [u for u in doc.getEnumerationsOfProperty("UnitSystem") if "Building US" in u][
+        0
+    ]
+    dim = Draft.make_linear_dimension(
+        App.Vector(0, 0, 0), App.Vector(3048, 0, 0), App.Vector(1500, 500, 0)
+    )
+    doc.recompute()
+    text = dim.ViewObject.Proxy.string
+    check("'" in text and "mm" not in text, "a 3048 mm dimension in Building US reads %r" % text)
+    App.closeDocument(doc.Name)
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
