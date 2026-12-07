@@ -574,17 +574,22 @@ void DocumentModel::slotChangeObject(const Gui::ViewProviderDocumentObject& obj,
             for (const auto& it : std::as_const(obj_index)) {
                 QModelIndex parent = createIndex(it->row(), 0, it);
                 int count_obj = it->childCount();
-                beginRemoveRows(parent, 0, count_obj);
-                // remove all children but do not yet delete them
-                QList<DocumentModelIndex*> items = it->removeAll();
-                endRemoveRows();
-
-                beginInsertRows(parent, 0, (int)views.size());
-                for (const auto& view : views) {
-                    ViewProviderIndex* clone = doc_index->cloneViewProvider(*view);
-                    it->appendChild(clone);
+                QList<DocumentModelIndex*> items;
+                if (count_obj > 0) {
+                    beginRemoveRows(parent, 0, count_obj - 1);
+                    // remove all children but do not yet delete them
+                    items = it->removeAll();
+                    endRemoveRows();
                 }
-                endInsertRows();
+
+                if (!views.empty()) {
+                    beginInsertRows(parent, 0, (int)views.size() - 1);
+                    for (const auto& view : views) {
+                        ViewProviderIndex* clone = doc_index->cloneViewProvider(*view);
+                        it->appendChild(clone);
+                    }
+                    endInsertRows();
+                }
 
                 del_items.append(items);
             }
