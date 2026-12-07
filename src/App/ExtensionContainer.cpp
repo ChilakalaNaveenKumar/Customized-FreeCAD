@@ -33,6 +33,7 @@
 
 #include "Extension.h"
 #include "ExtensionContainer.h"
+#include "Property.h"
 
 
 using namespace App;
@@ -167,6 +168,21 @@ void ExtensionContainer::getPropertyList(std::vector<Property*>& List) const
     App::PropertyContainer::getPropertyList(List);
     for (const auto& entry : _extensions) {
         entry.second->extensionGetPropertyList(List);
+    }
+}
+
+// extension properties (e.g. AttachmentOffset) are listed too (GH-18687)
+void ExtensionContainer::getPropertyNamedList(
+    std::vector<std::pair<const char*, Property*>>& List
+) const
+{
+    App::PropertyContainer::getPropertyNamedList(List);
+    for (const auto& entry : _extensions) {
+        std::map<std::string, Property*> map;
+        entry.second->extensionGetPropertyMap(map);
+        for (auto prop : map) {
+            List.emplace_back(prop.second->getName(), prop.second);
+        }
     }
 }
 

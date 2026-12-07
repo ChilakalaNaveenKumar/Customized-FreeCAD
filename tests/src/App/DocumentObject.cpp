@@ -11,6 +11,7 @@
 #include <App/GeoFeatureGroupExtension.h>
 #include <App/GroupExtension.h>
 #include <App/OriginGroupExtension.h>
+#include <algorithm>
 #include <set>
 #include <App/PropertyLinks.h>
 #include <Base/Interpreter.h>
@@ -220,3 +221,22 @@ TEST_F(DocumentObjectTest, removingCopiedOriginKeepsSharedDatums)
 }
 
 // NOLINTEND(readability-magic-numbers, cppcoreguidelines-avoid-magic-numbers)
+
+// GH-18687: the named property list (used by the expression completer) includes extension properties
+TEST_F(DocumentObjectTest, namedPropertyListIncludesExtensionProperties)
+{
+    auto* part = _doc->addObject("App::Part", "Part");
+    std::vector<std::pair<const char*, App::Property*>> list;
+    part->getPropertyNamedList(list);
+    auto has = [&list](const char* name, App::Property* prop) {
+        return std::ranges::any_of(list, [&](const auto& entry) {
+            return std::string(entry.first) == name && entry.second == prop;
+        });
+    };
+    EXPECT_TRUE(has("Group", part->getPropertyByName("Group")));
+    EXPECT_TRUE(has("Origin", part->getPropertyByName("Origin")));
+    EXPECT_TRUE(has("Placement", part->getPropertyByName("Placement")));
+    std::vector<App::Property*> plain;
+    part->getPropertyList(plain);
+    EXPECT_EQ(list.size(), plain.size());
+}
