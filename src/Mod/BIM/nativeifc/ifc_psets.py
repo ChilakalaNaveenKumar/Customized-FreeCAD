@@ -45,6 +45,16 @@ def has_psets(obj):
     return False
 
 
+def _property_value(prop):
+    """Returns the IFC value of a property, or None if it has no single value"""
+
+    value = getattr(prop, "NominalValue", None)
+    if value is None and prop.is_a("IfcPropertyEnumeratedValue"):
+        values = prop.EnumerationValues or ()
+        value = values[0] if values else None
+    return value
+
+
 def get_psets(element):
     """Returns a dictionary of dictionaries representing the
     properties of an element in the form:
@@ -62,10 +72,14 @@ def get_psets(element):
         pset_dict = {}
         if pset.is_a("IfcPropertySet") and pset.HasProperties:
             for prop in pset.HasProperties:
-                pset_dict[prop.Name] = str(prop.NominalValue)
+                value = _property_value(prop)
+                if value is not None:
+                    pset_dict[prop.Name] = str(value)
         if pset.is_a("IfcMaterialProperties") and pset.Properties:
             for prop in pset.Properties:
-                pset_dict[prop.Name] = str(prop.NominalValue)
+                value = _property_value(prop)
+                if value is not None:
+                    pset_dict[prop.Name] = str(value)
         elif pset.is_a("IfcElementQuantity"):
             # TODO implement quantities
             pass

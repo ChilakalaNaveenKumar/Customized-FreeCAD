@@ -158,3 +158,25 @@ class TestArchRegressions(TestArchBase.TestArchBase):
         grid.AutoWidth = 1250
         _rows, columns, _spans = grid.Proxy.getSizes(grid)
         self.assertEqual(columns, [1250, 1250, 500])
+
+    def test_native_ifc_psets_with_enumerated_values(self):
+        """Properties without a NominalValue do not break reading the psets."""
+        import ifcopenshell
+        from nativeifc import ifc_psets
+
+        f = ifcopenshell.file(schema="IFC4")
+        wall = f.createIfcWall(ifcopenshell.guid.new(), None, "Wall")
+        enum = f.createIfcPropertyEnumeratedValue(
+            "Kind", None, [f.create_entity("IfcLabel", "A")], None
+        )
+        single = f.createIfcPropertySingleValue(
+            "Name", None, f.create_entity("IfcLabel", "x"), None
+        )
+        empty = f.createIfcPropertySingleValue("Empty", None, None, None)
+        pset = f.createIfcPropertySet(
+            ifcopenshell.guid.new(), None, "Pset_Test", None, [enum, single, empty]
+        )
+        f.createIfcRelDefinesByProperties(ifcopenshell.guid.new(), None, None, None, [wall], pset)
+        result = ifc_psets.get_psets(wall)
+        self.assertEqual(sorted(result["Pset_Test"]), ["Kind", "Name"])
+        self.assertIn("A", result["Pset_Test"]["Kind"])

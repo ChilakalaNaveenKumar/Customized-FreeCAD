@@ -34,6 +34,7 @@ import FreeCAD
 import os
 import re
 from draftutils.messages import _msg, _toolmsg
+from draftutils.utils import HYPERLINK_PATTERN
 
 if FreeCAD.GuiUp:
     import FreeCADGui
@@ -70,7 +71,7 @@ class Draft_Hyperlink:
     def Activated(self):
         self.find_hyperlinks()
 
-        ret = None
+        proceed = len(self.hyperlinks_list) == 1
         if len(self.hyperlinks_list) > 1:
             m = QtWidgets.QMessageBox()
             m.setWindowTitle(translate("draft", "Opening Multiple Links"))
@@ -79,9 +80,9 @@ class Draft_Hyperlink:
                 translate("draft", "This may lead to the opening of various windows")
             )
             m.setStandardButtons(m.Ok | m.Cancel)
-            ret = m.exec_()
+            proceed = m.exec_() == m.Ok
 
-        if len(self.hyperlinks_list) == 1 or ret == m.Ok:
+        if proceed:
             for hyperlink in self.hyperlinks_list:
                 self.open_hyperlink(hyperlink)
 
@@ -92,9 +93,7 @@ class Draft_Hyperlink:
             if hasattr(o.Object, "Text"):
 
                 for text in o.Object.Text:
-                    hyperlinks = re.findall(
-                        r"((\w:[\\/]|%\w+%|\\\\\w+|/\w+|\w{3,5}://)[\w\\/: ]+\.[\S]+)", text
-                    )
+                    hyperlinks = re.findall(HYPERLINK_PATTERN, text)
 
                     for hyperlink in hyperlinks:
                         self.hyperlinks_list.append(hyperlink[0])

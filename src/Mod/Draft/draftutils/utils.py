@@ -58,6 +58,9 @@ if App.GuiUp:
     True if Draft_rc else False
 
 
+# File paths and URLs in texts, see Draft_Hyperlink
+HYPERLINK_PATTERN = r"((\w:[\\/]|%\w+%|\\\\\w+|/\w+|\w{3,5}://)[\w\\/: -]+\.[\S]+)"
+
 ARROW_TYPES = ["Dot", "Circle", "Arrow", "Tick", "Tick-2", "None"]
 DISPLAY_MODES = ["Flat Lines", "Shaded", "Wireframe", "Points"]
 DRAW_STYLES = ["Solid", "Dashed", "Dotted", "Dashdot"]

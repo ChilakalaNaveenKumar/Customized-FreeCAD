@@ -479,6 +479,7 @@ class Trimex(gui_base_original.Modifier):
                 ghost.p1(edge.Vertexes[0].Point)
                 ghost.p2(edge.Vertexes[-1].Point)
             else:
+                center = edge.Curve.Center
                 ang1 = DraftVecUtils.angle(edge.Vertexes[0].Point.sub(center))
                 ang2 = DraftVecUtils.angle(edge.Vertexes[-1].Point.sub(center))
                 # if ang1 > ang2:
@@ -642,32 +643,38 @@ class Trimex(gui_base_original.Modifier):
             last2 = True
         else:
             last2 = False
-        for i, obj in enumerate(objectslist):
-            if i == 0:
-                ed = edge1
-                la = last1
-            else:
-                ed = edge2
-                la = last2
-            if utils.getType(obj) == "Wire":
-                if la:
-                    pts = obj.Points[: ed + 1] + ints
+        self.doc.openTransaction("Trim")
+        try:
+            for i, obj in enumerate(objectslist):
+                if i == 0:
+                    ed = edge1
+                    la = last1
                 else:
-                    pts = ints + obj.Points[ed + 1 :]
-                obj.Points = pts
-            else:
-                vec = ints[0].sub(obj.Placement.Base)
-                vec = obj.Placement.inverse().Rotation.multVec(vec)
-                _x = App.Vector(1, 0, 0)
-                _ang = -DraftVecUtils.angle(
-                    vec, obj.Placement.Rotation.multVec(_x), obj.Shape.Edges[0].Curve.Axis
-                )
-                ang = math.degrees(_ang)
-                if la:
-                    obj.LastAngle = ang
+                    ed = edge2
+                    la = last2
+                if utils.getType(obj) == "Wire":
+                    if la:
+                        pts = obj.Points[: ed + 1] + ints
+                    else:
+                        pts = ints + obj.Points[ed + 1 :]
+                    obj.Points = pts
                 else:
-                    obj.FirstAngle = ang
-        self.doc.recompute()
+                    vec = ints[0].sub(obj.Placement.Base)
+                    vec = obj.Placement.inverse().Rotation.multVec(vec)
+                    _x = App.Vector(1, 0, 0)
+                    _ang = -DraftVecUtils.angle(
+                        vec, obj.Placement.Rotation.multVec(_x), obj.Shape.Edges[0].Curve.Axis
+                    )
+                    ang = math.degrees(_ang)
+                    if la:
+                        obj.LastAngle = ang
+                    else:
+                        obj.FirstAngle = ang
+            self.doc.recompute()
+        except Exception:
+            self.doc.abortTransaction()
+            raise
+        self.doc.commitTransaction()
 
     def finish(self, cont=False):
         """Terminate the operation of the Trimex tool."""

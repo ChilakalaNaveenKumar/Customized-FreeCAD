@@ -36,6 +36,8 @@ def edit_classification(obj):
     classifications = ifcfile.by_type("IfcClassification")
     classification = getattr(obj, "Classification", "")
     if classification:
+        if " " not in classification:
+            return
         cname, code = classification.split(" ", 1)
         cnames = [c.Name for c in classifications]
         if cname in cnames:
@@ -52,12 +54,16 @@ def edit_classification(obj):
                 if getattr(ref, "ClassificationRefForObjects", None):
                     rel = ref.ClassificationRefForObjects[0]
                     if not element in rel.RelatedObjects:
-                        ifc_tools.edit_attribute(
-                            rel, "RelatedObjects", rel.RelatedObjects + [element]
+                        ifc_tools.api_run(
+                            "attribute.edit_attributes",
+                            ifcfile,
+                            product=rel,
+                            attributes={"RelatedObjects": list(rel.RelatedObjects) + [element]},
                         )
                 else:
                     # we have a reference, but no classForObjects
                     # this is weird and shouldn't exist...
+                    history = (ifcfile.by_type("IfcOwnerHistory") or [None])[0]
                     rel = ifcfile.createIfcRelAssociatesClassification(
                         ifc_tools.ifcopenshell.guid.new(),
                         history,

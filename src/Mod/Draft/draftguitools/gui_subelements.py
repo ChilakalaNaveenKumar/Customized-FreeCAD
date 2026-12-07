@@ -162,10 +162,12 @@ class SubelementHighlight(gui_base_original.Modifier):
         """Restore the editable objects' appearance."""
         for obj in self.editable_objects:
             try:
+                vobj = obj.ViewObject
                 for attribute, value in self.original_view_settings[obj.Name].items():
-                    vobj = obj.ViewObject
                     setattr(vobj, attribute, value)
-                    vobj.RootNode.removeChild(vobj.RootNode.getByName("xray"))
+                xray = vobj.RootNode.getByName("xray")
+                if xray is not None:
+                    vobj.RootNode.removeChild(xray)
             except Exception:
                 # This can occur if objects have had graph changing operations
                 pass

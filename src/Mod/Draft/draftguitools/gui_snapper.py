@@ -261,7 +261,13 @@ class Snapper:
             return None
 
         self.running = True
+        try:
+            return self._snap(screenpos, lastpoint, active, constrain, noTracker)
+        finally:
+            self.running = False
 
+    def _snap(self, screenpos, lastpoint=None, active=True, constrain=False, noTracker=False):
+        """Do the work of `snap`, which resets the `running` flag afterwards."""
         self.spoint = None
 
         if params.get_param("SnapBarShowOnlyDuringCommands"):

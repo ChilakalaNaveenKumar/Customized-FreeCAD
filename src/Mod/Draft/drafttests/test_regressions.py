@@ -120,6 +120,24 @@ class DraftWorkingPlaneRegressions(test_base.DraftTestCaseNoDoc):
         self.assertEqual(history["idx"], 3)
 
 
+class DraftHyperlinkRegressions(test_base.DraftTestCaseNoDoc):
+    """Hyperlink detection in texts."""
+
+    def test_links_with_dashes(self):
+        """Dashes in file and folder names stay part of the link."""
+        import re
+        from draftutils.utils import HYPERLINK_PATTERN
+
+        for link in (
+            "C:/my-folder/my-file.pdf",
+            "/home/user/my-docs/plan-v2.pdf",
+            "%HOME%/a-b.txt",
+            "https://example.com/some-path/page.html",
+        ):
+            found = re.findall(HYPERLINK_PATTERN, "see " + link)
+            self.assertEqual([f[0] for f in found], [link])
+
+
 class DraftParamsRegressions(test_base.DraftTestCaseNoDoc):
     """Preference helpers."""
 

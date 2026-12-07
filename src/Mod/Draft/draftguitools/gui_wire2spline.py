@@ -92,24 +92,31 @@ class WireToBSpline(gui_base_original.Modifier):
                             self.pl = self.obj.Placement
                         self.Points = self.obj.Points
                         self.closed = self.obj.Closed
-                        n = None
-                        if utils.getType(self.obj) == "Wire":
-                            n = make_bspline.make_bspline(
-                                self.Points, closed=self.closed, placement=self.pl
-                            )
-                        elif utils.getType(self.obj) == "BSpline":
-                            self.bs2wire = True
-                            n = make_wire.make_wire(
-                                self.Points,
-                                closed=self.closed,
-                                placement=self.pl,
-                                face=None,
-                                support=None,
-                                bs2wire=self.bs2wire,
-                            )
-                        if n:
-                            gui_utils.format_object(n, self.obj)
-                            self.doc.recompute()
+                        self.doc.openTransaction("Convert polyline/B-spline")
+                        try:
+                            n = None
+                            if utils.getType(self.obj) == "Wire":
+                                n = make_bspline.make_bspline(
+                                    self.Points, closed=self.closed, placement=self.pl
+                                )
+                            elif utils.getType(self.obj) == "BSpline":
+                                self.bs2wire = True
+                                n = make_wire.make_wire(
+                                    self.Points,
+                                    closed=self.closed,
+                                    placement=self.pl,
+                                    face=None,
+                                    support=None,
+                                    bs2wire=self.bs2wire,
+                                )
+                            if n:
+                                gui_utils.format_object(n, self.obj)
+                                self.doc.recompute()
+                        except Exception:
+                            self.doc.abortTransaction()
+                            raise
+                        self.doc.commitTransaction()
+                        self.finish()
                     else:
                         self.finish()
 

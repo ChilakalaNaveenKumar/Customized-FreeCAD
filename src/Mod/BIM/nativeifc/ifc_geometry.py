@@ -79,7 +79,7 @@ def add_geom_properties(obj):
                                     locked=True,
                                 )
                             points = [p.Coordinates for p in ext.SweptArea.OuterCurve.Points]
-                            points = [p + (0,) for p in points if len(p) < 3]
+                            points = [tuple(p) + (0,) if len(p) < 3 else tuple(p) for p in points]
                             points = [FreeCAD.Vector(p).multiply(scaling) for p in points]
                             obj.PolylinePoints = points
 
@@ -94,17 +94,18 @@ def add_geom_properties(obj):
                             "OverallWidth",
                             "WebThickness",
                         ]:
-                            if hasattr(ext.SweptArea, p):
+                            if hasattr(ext.SweptArea, p) and p not in obj.PropertiesList:
                                 obj.addProperty("App::PropertyLength", p, "Geometry", locked=True)
                                 value = getattr(ext.SweptArea, p)
                                 if not value:
                                     value = 0
                                 value = value * scaling
                                 setattr(obj, p, value)
+                        if "ProfileName" not in obj.PropertiesList:
                             obj.addProperty(
                                 "App::PropertyString", "ProfileName", "Geometry", locked=True
                             )
-                            obj.ProfileName = ext.SweptArea.ProfileName
+                        obj.ProfileName = ext.SweptArea.ProfileName or ""
 
         # below is disabled for now... Don't know if it's useful to expose to the user
         elif False:  # rep.RepresentationIdentifier == "Axis":
@@ -212,7 +213,7 @@ def set_geom_property(obj, prop):
                         if rep.Items[0].SweptArea.is_a("IfcArbitraryClosedProfileDef"):
                             if rep.Items[0].SweptArea.OuterCurve.is_a("IfcPolyline"):
                                 elem = rep.Items[0].SweptArea.OuterCurve
-                                elem_points = elem.Points
+                                elem_points = list(elem.Points)
                                 psize = elem_points[0].Dim
                                 points = getattr(obj, prop)
                                 if len(points) > len(elem_points):
