@@ -203,6 +203,27 @@ class TestIntPropertyEditorWidget(unittest.TestCase):
         self.widget.updateProperty()
         self.assertEqual(self.obj.getPropertyByName("Count"), 42)
 
+    def test_read_only_editor_mode_disables_the_editor(self):
+        """Editor mode 1 (read-only, used for ShapeID etc.) must not be editable."""
+        self.obj.setEditorMode("Count", 1)
+        widget = IntPropertyEditorWidget(self.obj, "Count")
+        self.assertFalse(widget._editor_widget.isEnabled())
+        self.obj.setEditorMode("Count", 0)
+        widget.attachTo(self.obj)
+        self.assertTrue(widget._editor_widget.isEnabled())
+
+    def test_read_only_editor_mode_of_a_real_object(self):
+        """A document object reports its editor mode as a list of names."""
+        doc = FreeCAD.newDocument("EditorMode")
+        try:
+            obj = doc.addObject("App::FeaturePython", "Obj")
+            obj.addProperty("App::PropertyInteger", "Steps", "Base", "Integer property")
+            obj.setEditorMode("Steps", 1)
+            widget = IntPropertyEditorWidget(obj, "Steps")
+            self.assertFalse(widget._editor_widget.isEnabled())
+        finally:
+            FreeCAD.closeDocument(doc.Name)
+
 
 class TestEnumPropertyEditorWidget(unittest.TestCase):
     """Tests for EnumPropertyEditorWidget."""

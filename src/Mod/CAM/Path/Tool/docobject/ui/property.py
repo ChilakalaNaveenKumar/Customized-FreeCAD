@@ -66,7 +66,11 @@ class BasePropertyEditorWidget(QtGui.QWidget):
         """Fetch and store the current editor mode for the property."""
         if self._obj and self._prop_name:
             self._editor_mode = self._obj.getEditorMode(self._prop_name)
-            self._is_read_only = self._editor_mode == 2
+            mode = self._editor_mode
+            if isinstance(mode, (list, tuple)):
+                self._is_read_only = "ReadOnly" in mode or "Hidden" in mode
+            else:
+                self._is_read_only = mode in (1, 2)
             return
         self._editor_mode = 0
         self._is_read_only = False
