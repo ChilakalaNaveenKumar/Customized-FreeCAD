@@ -3568,4 +3568,22 @@ TEST_F(TopoShapeExpansionTest, makeElementOffset2D)
     ));
 }
 
+TEST(TopoShapeExpansionSliceTest, testSliceAlsoCutsFreeFacesNextToSolids)
+{
+    tests::initApplication();
+    BRep_Builder builder;
+    TopoDS_Compound compound;
+    builder.MakeCompound(compound);
+    builder.Add(compound, BRepPrimAPI_MakeBox(2.0, 2.0, 2.0).Shape());
+    builder.Add(
+        compound,
+        BRepBuilderAPI_MakeFace(gp_Pln(gp_Pnt(5.0, 0.0, 0.0), gp_Dir(1.0, 0.0, 0.0)), 0.0, 2.0, 0.0, 2.0)
+            .Face()
+    );
+
+    TopoShape slice = TopoShape(compound).makeElementSlice(Base::Vector3d(0.0, 0.0, 1.0), 1.0);
+
+    EXPECT_EQ(slice.getSubTopoShapes(TopAbs_WIRE).size(), 2);
+}
+
 // NOLINTEND(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers)

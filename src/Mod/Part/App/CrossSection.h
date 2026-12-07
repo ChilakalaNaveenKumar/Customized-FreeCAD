@@ -52,7 +52,7 @@ private:
 
 private:
     double a, b, c;
-    const TopoDS_Shape& s;
+    TopoDS_Shape s;
 };
 
 class PartExport TopoCrossSection
@@ -68,7 +68,7 @@ private:
 
 private:
     double a, b, c;
-    const TopoShape& shape;
+    TopoShape shape;
     const char* op;
 };
 

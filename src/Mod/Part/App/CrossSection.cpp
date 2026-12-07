@@ -258,21 +258,15 @@ void TopoCrossSection::slice(int idx, double d, std::vector<TopoShape>& wires) c
 {
     // Fixes: 0001228: Cross section of Torus in Part Workbench fails or give wrong results
     // Fixes: 0001137: Incomplete slices when using Part.slice on a torus
-    bool found = false;
+    // like CrossSection: also slice the shells and faces that are not part of a solid or shell
     for (auto& s : shape.getSubTopoShapes(TopAbs_SOLID)) {
         sliceSolid(idx, d, s, wires);
-        found = true;
     }
-    if (!found) {
-        for (auto& s : shape.getSubTopoShapes(TopAbs_SHELL)) {
-            sliceNonSolid(idx, d, s, wires);
-            found = true;
-        }
-        if (!found) {
-            for (auto& s : shape.getSubTopoShapes(TopAbs_FACE)) {
-                sliceNonSolid(idx, d, s, wires);
-            }
-        }
+    for (auto& s : shape.getSubTopoShapes(TopAbs_SHELL, TopAbs_SOLID)) {
+        sliceNonSolid(idx, d, s, wires);
+    }
+    for (auto& s : shape.getSubTopoShapes(TopAbs_FACE, TopAbs_SHELL)) {
+        sliceNonSolid(idx, d, s, wires);
     }
 }
 
