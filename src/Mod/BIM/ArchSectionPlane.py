@@ -488,7 +488,13 @@ def getSVG(
             # wp.inverse()
             render = ArchVRM.Renderer()
             render.setWorkingPlane(wp)
-            render.addObjects(objs)
+            if showFill:
+                # the section is filled with the object's color, as in the wireframe mode
+                render.addObjects(
+                    objs, lambda o: tuple(getFillForObject(o, fillColor, source)[:3]) + (1.0,)
+                )
+            else:
+                render.addObjects(objs)
             if showHidden:
                 render.cut(cutplane, showHidden)
             else:
@@ -502,7 +508,9 @@ def getSVG(
             svgcache += g
             svgcache += render.getViewSVG(linewidth="SVGLINEWIDTH")
             # svgcache += fillpattern
-            svgcache += render.getSectionSVG(linewidth="SVGCUTLINEWIDTH", fillpattern="#ffffff")
+            svgcache += render.getSectionSVG(
+                linewidth="SVGCUTLINEWIDTH", fillpattern="#ffffff", usecolors=showFill
+            )
             if showHidden:
                 svgcache += render.getHiddenSVG(linewidth="SVGLINEWIDTH")
             svgcache += "</g>\n"

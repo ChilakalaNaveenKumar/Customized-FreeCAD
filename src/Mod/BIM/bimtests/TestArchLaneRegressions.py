@@ -311,3 +311,19 @@ class TestArchLaneRegressions(TestArchBase.TestArchBase):
         self.assertIn(building, kept)
         self.assertIn(level, kept)
         self.assertNotIn(group, kept)
+
+    def test_solid_section_fill_uses_the_material_color(self):  # GH-34670
+        import ArchSectionPlane
+
+        wall = Arch.makeWall(None, length=3000, width=200, height=2500)
+        wall.Material = Arch.makeMaterial("Red", color=(1.0, 0.0, 0.0))
+        wall.Material.SectionColor = (1.0, 0.0, 0.0)
+        self.document.recompute()
+        section = Arch.makeSectionPlane([wall])
+        section.UseMaterialColorForFill = True
+        section.Placement = App.Placement(App.Vector(1500, 0, 1000), App.Rotation(0, 0, 90))
+        self.document.recompute()
+        solid = ArchSectionPlane.getSVG(section, renderMode="Solid", showFill=True)
+        self.assertIn("#ff0000", solid)
+        plain = ArchSectionPlane.getSVG(section, renderMode="Solid", showFill=False)
+        self.assertNotIn("#ff0000", plain)

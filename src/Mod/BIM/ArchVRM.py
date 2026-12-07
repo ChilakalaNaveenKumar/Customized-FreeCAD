@@ -123,14 +123,17 @@ class Renderer:
             self.faces.append([f, color])
         self.resetFlags()
 
-    def addObjects(self, objs):
-        "add objects to this renderer"
+    def addObjects(self, objs, sectionFill=None):
+        "add objects to this renderer. sectionFill(obj) gives the color of the object's section"
         for o in objs:
             if o.isDerivedFrom("Part::Feature"):
                 self.objects.append(o)
                 color = o.ViewObject.ShapeColor if o.ViewObject else NOGUI_COLOR
                 if o.Shape.Faces:
-                    self.shapes.append([o.Shape, color])
+                    if sectionFill:
+                        self.shapes.append([o.Shape, color, sectionFill(o)])
+                    else:
+                        self.shapes.append([o.Shape, color])
                     for f in o.Shape.Faces:
                         self.faces.append([f, color])
         self.resetFlags()
@@ -297,6 +300,7 @@ class Renderer:
                 faces = []
                 sections = []
                 for sh in self.shapes:
+                    secfill = sh[2] if len(sh) > 2 else fill
                     for sol in sh[0].Solids:
                         c = sol.cut(cutvolume)
                         shapes.append([c] + sh[1:])
@@ -306,7 +310,7 @@ class Renderer:
                             if DraftGeomUtils.isCoplanar([f, cutface]):
                                 if DEBUG:
                                     print("COPLANAR")
-                                sections.append([f, fill])
+                                sections.append([f, secfill])
                         if hidden:
                             c = sol.cut(invcutvolume)
                             self.hiddenEdges.extend(c.Edges)
@@ -721,8 +725,8 @@ class Renderer:
         svg += "</g>\n"
         return svg
 
-    def getSectionSVG(self, linewidth=0.02, fillpattern=None):
-        "Returns a SVG fragment from cut faces"
+    def getSectionSVG(self, linewidth=0.02, fillpattern=None, usecolors=False):
+        "Returns a SVG fragment from cut faces, with their own color if usecolors is set"
         if DEBUG:
             print("Printing ", len(self.sections), " sections")
         if not self.oriented:
@@ -736,7 +740,9 @@ class Renderer:
         svg += ';stroke-miterlimit:1;stroke-linejoin:round;stroke-dasharray:none;">\n'
         for f in self.sections:
             if f:
-                if fillpattern:
+                if usecolors:
+                    fill = self.getFill(f[1])
+                elif fillpattern:
                     if "#" in fillpattern:  # color
                         fill = fillpattern
                     else:
