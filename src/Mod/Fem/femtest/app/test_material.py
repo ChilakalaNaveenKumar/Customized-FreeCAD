@@ -85,12 +85,13 @@ class TestMaterialUnits(unittest.TestCase):
 
         # get build in materials
         builtin_solid_mat_dir = join(
-            FreeCAD.getResourceDir(), "Mod", "Material", "StandardMaterial"
+            FreeCAD.getResourceDir(), "Mod", "Material", "Resources", "Materials", "Standard"
         )
         fcc_print(f"{builtin_solid_mat_dir}")
         from materialtools.cardutils import add_cards_from_a_dir as addmats
 
         materials, cards, icons = addmats({}, {}, {}, builtin_solid_mat_dir, "")
+        self.assertTrue(materials, f"no material cards found in {builtin_solid_mat_dir}")
 
         # get known material quantity parameter
         from materialtools.cardutils import get_known_material_quantity_parameter as knownquant
