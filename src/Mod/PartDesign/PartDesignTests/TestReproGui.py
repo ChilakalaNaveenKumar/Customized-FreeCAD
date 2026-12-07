@@ -177,3 +177,42 @@ class TestPartDesignReproGui(unittest.TestCase):
                 origin = sketch.getGlobalPlacement().Base
                 self.assertAlmostEqual(origin.z, 30, delta=1e-6)
                 self.assertAlmostEqual(origin.x, 100, delta=1e-6)
+
+    # GH-20185
+    def test_multitransform_recompute_on_change_off_holds_sub_patterns(self):
+        from PySide import QtWidgets
+
+        body = self.doc.addObject("PartDesign::Body", "Body")
+        FreeCADGui.activeView().setActiveObject("pdbody", body)
+        disc = body.newObject("PartDesign::AdditiveCylinder", "Disc")
+        disc.Radius, disc.Height = 30, 5
+        hole = body.newObject("PartDesign::SubtractiveCylinder", "Hole")
+        hole.Radius, hole.Height = 2, 5
+        hole.Placement.Base = FreeCAD.Vector(20, 0, 0)
+        self.doc.recompute()
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(hole)
+        FreeCADGui.runCommand("PartDesign_MultiTransform")
+        self.flush(200)
+        window = FreeCADGui.getMainWindow()
+        transforms = window.findChild(QtWidgets.QListWidget, "listTransformFeatures")
+        [a for a in transforms.actions() if "Polar" in a.text()][0].trigger()
+        self.flush(200)
+        multi = [o for o in self.doc.Objects if o.isDerivedFrom("PartDesign::MultiTransform")][0]
+        boxes = [
+            b
+            for b in window.findChildren(QtWidgets.QCheckBox, "checkBoxUpdateView")
+            if b.isVisible()
+        ]
+        self.assertEqual(len(boxes), 1)
+        boxes[0].setChecked(False)
+        volume = multi.Shape.Volume
+        spin = [
+            s for s in window.findChildren(QtWidgets.QSpinBox, "spinOccurrences") if s.isVisible()
+        ][0]
+        spin.stepUp()
+        self.flush(1500)
+        self.assertAlmostEqual(multi.Shape.Volume, volume, places=6)
+        boxes[0].setChecked(True)
+        self.flush(1500)
+        self.assertLess(multi.Shape.Volume, volume - 1)

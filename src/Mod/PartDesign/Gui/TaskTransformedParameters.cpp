@@ -601,6 +601,10 @@ void TaskTransformedParameters::fillPlanesCombo(
 
 void TaskTransformedParameters::recomputeFeature()
 {
+    // "Recompute on change" of the MultiTransform panel also holds back its sub-patterns
+    if (blockUpdate || (insideMultiTransform && parentTask && parentTask->blockUpdate)) {
+        return;
+    }
     getTopTransformedView()->recomputeFeature();
 }
 
