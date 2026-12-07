@@ -61,8 +61,6 @@ SET(AssemblyTests_SRCS
     AssemblyTests/TestCommandCreateView.py
     AssemblyTests/TestCommandInsertLink.py
     AssemblyTests/TestSimulationExport.py
-    AssemblyTests/mocks/__init__.py
-    AssemblyTests/mocks/MockGui.py
 )
 
 
