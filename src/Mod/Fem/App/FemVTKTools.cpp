@@ -28,6 +28,7 @@
 #include <charconv>
 #include <cmath>
 #include <cstdlib>
+#include <limits>
 #include <map>
 #include <memory>
 
@@ -1539,6 +1540,58 @@ void valueFromLine<double>(const std::string_view::iterator& it, int digits, dou
     value = std::strtod(fieldFromLine(it, digits).c_str(), nullptr);
 }
 
+// split a result record into its values; CalculiX on Windows writes 3 digit exponents, so the
+// 12 character fields can be 13 characters wide
+std::vector<double> valuesFromLine(std::string_view text)
+{
+    std::vector<double> values;
+    auto isDigit = [](char c) {
+        return c >= '0' && c <= '9';
+    };
+    size_t i = 0;
+    while (i < text.size()) {
+        while (i < text.size() && text[i] == ' ') {
+            ++i;
+        }
+        if (i >= text.size()) {
+            break;
+        }
+        size_t start = i;
+        if (text[i] == '+' || text[i] == '-') {
+            ++i;
+        }
+        while (i < text.size() && isDigit(text[i])) {
+            ++i;
+        }
+        if (i < text.size() && text[i] == '.') {
+            ++i;
+            while (i < text.size() && isDigit(text[i])) {
+                ++i;
+            }
+        }
+        if (i < text.size() && (text[i] == 'E' || text[i] == 'e')) {
+            ++i;
+            if (i < text.size() && (text[i] == '+' || text[i] == '-')) {
+                ++i;
+            }
+            for (int digitsLeft = 3; digitsLeft > 0 && i < text.size() && isDigit(text[i]);
+                 --digitsLeft) {
+                ++i;
+            }
+        }
+        if (i == start) {
+            // not a number, skip the word
+            while (i < text.size() && text[i] != ' ') {
+                ++i;
+            }
+            values.push_back(std::numeric_limits<double>::quiet_NaN());
+            continue;
+        }
+        values.push_back(std::strtod(std::string(text.substr(start, i - start)).c_str(), nullptr));
+    }
+    return values;
+}
+
 // add cell from sorted nodes
 template<typename T>
 void addCell(vtkCellArray* cellArray, const std::vector<int>& topoElem)
@@ -1891,7 +1944,6 @@ void readResults(
     std::string code1 = " -1";
     std::string code2 = " -2";
     int node {-1};
-    double value {0.0};
     std::vector<double> vecValues;
     std::vector<double> scaValues;
     std::vector<int> nodes;
@@ -1941,8 +1993,7 @@ void readResults(
                 // so mapNodes.at() could throw an exception
                 nodes.emplace_back(mapNodes.at(node));
                 sub = sub.substr(digits);
-                for (auto it = sub.begin(); it < sub.end(); it += 12, ++countScaPos) {
-                    valueFromLine(it, 12, value);
+                for (double value : valuesFromLine(sub)) {
                     // search if value is scalar or vector/matrix component
                     auto pos = std::ranges::find(scalarPos, countScaPos);
                     if (pos == scalarPos.end()) {
@@ -1951,6 +2002,7 @@ void readResults(
                     else {
                         scaValues.emplace_back(value);
                     }
+                    ++countScaPos;
                 }
             }
             catch (const std::out_of_range&) {
@@ -1960,8 +2012,7 @@ void readResults(
         }
         else if (view.rfind(code2, 0) == 0) {
             sub = view.substr(code2.length() + digits);
-            for (auto it = sub.begin(); it < sub.end(); it += 12, ++countScaPos) {
-                valueFromLine(it, 12, value);
+            for (double value : valuesFromLine(sub)) {
                 // search if value is scalar or vector/matrix component
                 auto pos = std::ranges::find(scalarPos, countScaPos);
                 if (pos == scalarPos.end()) {
@@ -1970,6 +2021,7 @@ void readResults(
                 else {
                     scaValues.emplace_back(value);
                 }
+                ++countScaPos;
             }
         }
         if ((vecValues.size() + scaValues.size()) == numComps) {

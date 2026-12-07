@@ -287,7 +287,7 @@ class VPPostTable(view_base_fempostvisualization.VPPostVisualization):
                 # this child uses a custom name. We try to find all
                 # columns that are from this child and use custom header for it
                 for i in range(table.GetNumberOfColumns()):
-                    if child.Source.Name in table.GetColumnName(i):
+                    if table.GetColumnName(i).startswith(f"{child.Source.Name}: "):
                         header[table.GetColumnName(i)] = new_name
 
         self._tableModel.setTable(self.Object.Table, header)

@@ -667,6 +667,16 @@ class Writer:
             bodyCount = len(obj.Shape.Shape.Edges)
         return [prefix + str(i + 1) for i in range(bodyCount)]
 
+    def getMaterialBodies(self, matObj):
+        # a material without references fills only the bodies no other material references
+        if matObj.References:
+            return matObj.References[0][1]
+        referenced = set()
+        for other in self.getMember("App::MaterialObject"):
+            if other.References:
+                referenced.update(other.References[0][1])
+        return [name for name in self.getAllBodies() if name not in referenced]
+
     def getMeshDimension(self):
         obj = self.getMesh()
         if obj.Shape.Shape.Solids:

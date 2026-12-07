@@ -33,6 +33,7 @@ __url__ = "https://www.freecad.org"
 #  @{
 
 import itertools
+import math
 import FreeCAD
 
 from .. import sifio
@@ -178,13 +179,24 @@ class Heatwriter:
                     if not mat.References:
                         density = FreeCAD.Units.Quantity(mat.Material["Density"])
                         break
+            if not density:
+                raise general_writer.WriteError(
+                    "No material with a density for the body heat source."
+                )
             volume = ref_feat.getSubObject(ref_sub_obj).Volume
+            if volume <= 0:
+                raise general_writer.WriteError(
+                    "Total Power needs a referenced body with a volume, "
+                    "use the Dissipation Rate mode for faces and edges."
+                )
             heatSource = (
                 (obj.TotalPower / (density * FreeCAD.Units.Quantity(volume, "mm^3")))
                 .getValueAs("W/kg")
                 .Value
             )
 
+        if not math.isfinite(heatSource):
+            raise general_writer.WriteError("The body heat source must be a finite number!")
         if heatSource == 0.0:
             # a zero heat would break Elmer (division by zero)
             raise general_writer.WriteError("The body heat source must not be zero!")
@@ -218,7 +230,7 @@ class Heatwriter:
                 self.write.material(name, "Reference Temperature", refTemp)
         for obj in self.write.getMember("App::MaterialObject"):
             m = obj.Material
-            refs = obj.References[0][1] if obj.References else self.write.getAllBodies()
+            refs = self.write.getMaterialBodies(obj)
             for name in (n for n in refs if n in bodies):
                 if "Density" not in m:
                     raise general_writer.WriteError(

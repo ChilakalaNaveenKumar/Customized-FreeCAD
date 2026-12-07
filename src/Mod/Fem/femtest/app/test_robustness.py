@@ -99,6 +99,37 @@ class TestWriters(unittest.TestCase):
         write_mesh.write_mesh(writer).close()
         self.assertEqual(mesh.kwargs["edgeVariant"], "network")
 
+    def test_elmer_material_without_references(self):
+        from femsolver.elmer.writer import Writer
+
+        def material(refs):
+            return types.SimpleNamespace(References=[(None, refs)] if refs else [])
+
+        copper, invar, rest = material(["Solid1"]), material(["Solid2"]), material([])
+        writer = Writer.__new__(Writer)
+        writer.getMember = lambda _: [copper, invar, rest]
+        writer.getAllBodies = lambda: ["Solid1", "Solid2", "Solid3"]
+        self.assertEqual(writer.getMaterialBodies(copper), ["Solid1"])
+        self.assertEqual(writer.getMaterialBodies(rest), ["Solid3"])
+
+    def test_elmer_total_power_needs_a_volume(self):
+        from femsolver.elmer.equations.heat_writer import Heatwriter
+        from femsolver.elmer.writer import WriteError
+
+        face = types.SimpleNamespace(Volume=0.0)
+        feature = types.SimpleNamespace(getSubObject=lambda _: face)
+        material = types.SimpleNamespace(
+            References=[(feature, ["Face1"])], Material={"Density": "8960 kg/m^3"}
+        )
+        heat_source = types.SimpleNamespace(
+            Mode="Total Power",
+            References=[(feature, ["Face1"])],
+            TotalPower=FreeCAD.Units.Quantity("10 W"),
+        )
+        write = types.SimpleNamespace(getMember=lambda _: [material])
+        with self.assertRaises(WriteError):
+            Heatwriter(write, None)._outputHeatBodyForce(heat_source, "Face1")
+
     def test_elmer_keeps_tolerance_expressions(self):
         import ObjectsFem
         from femsolver.elmer.writer import Writer
@@ -347,3 +378,79 @@ class TestFemAppObjects(unittest.TestCase):
         clip = branch.addObject(doc.addObject("Fem::FemPostClipFilter", "Clip"))[0]
         branch.removeObject(clip)
         self.assertEqual(branch.Group, [])
+
+
+class TestChecks(unittest.TestCase):
+    def tearDown(self):
+        for name in list(FreeCAD.listDocuments()):
+            FreeCAD.closeDocument(name)
+
+    def test_displacement_without_references_is_reported(self):
+        import ObjectsFem
+        from femtools import membertools
+        from femtools.checksanalysis import check_member_for_solver_calculix
+
+        doc = FreeCAD.newDocument("CheckDisplacement")
+        analysis = ObjectsFem.makeAnalysis(doc, "Analysis")
+        solver = ObjectsFem.makeSolverCalculiX(doc, "SolverCalculiX")
+        analysis.addObject(solver)
+        analysis.addObject(ObjectsFem.makeConstraintDisplacement(doc, "Displacement"))
+        message = check_member_for_solver_calculix(
+            analysis, solver, None, membertools.AnalysisMember(analysis)
+        )
+        self.assertIn("Displacement has empty references.\n", message)
+
+
+class TestFrdToVtk(unittest.TestCase):
+    def test_three_digit_exponents(self):
+        # CalculiX on Windows writes values like 3.06745E-003 without separating blanks
+        import os
+        import re
+        import shutil
+        import tempfile
+
+        import Fem
+        from .support_utils import get_fem_test_home_dir
+
+        if "BUILD_FEM_VTK" not in FreeCAD.__cmake__:
+            self.skipTest("FEM built without VTK")
+        from vtkmodules.vtkIOXML import vtkXMLMultiBlockDataReader
+        from vtkmodules.util.numpy_support import vtk_to_numpy
+
+        src = os.path.join(get_fem_test_home_dir(), "calculix", "box_frequency.frd")
+        with open(src) as f:
+            lines = f.read().split("\n")
+
+        def three_digits(line):
+            if line[1:3] != "-1" or "E" not in line[13:]:
+                return line
+            values = re.findall(r".{12}", line[13:])
+            return line[:13] + "".join(
+                re.sub(r"E([+-])(\d\d)", r"E\g<1>0\g<2>", v.strip()) for v in values
+            )
+
+        def read_block(frd_name, text):
+            frd = os.path.join(directory, frd_name + ".frd")
+            with open(frd, "w") as f:
+                f.write(text)
+            Fem.frdToVTK(frd, False)
+            reader = vtkXMLMultiBlockDataReader()
+            reader.SetFileName(os.path.join(directory, frd_name + "Frequency.vtm"))
+            reader.Update()
+            return reader.GetOutput().GetBlock(0)
+
+        directory = tempfile.mkdtemp(prefix="frd_exponents_")
+        try:
+            expected = read_block("plain", "\n".join(lines))
+            result = read_block("three", "\n".join(three_digits(line) for line in lines))
+        finally:
+            shutil.rmtree(directory, ignore_errors=True)
+        names = [expected.GetPointData().GetArrayName(i) for i in range(5)]
+        self.assertTrue(names[0])
+        for name in names:
+            if name is None:
+                continue
+            a = vtk_to_numpy(expected.GetPointData().GetArray(name))
+            b = vtk_to_numpy(result.GetPointData().GetArray(name))
+            self.assertEqual(a.shape, b.shape)
+            self.assertTrue((abs(a - b) <= 1e-12 * (abs(a) + 1e-30)).all(), name)

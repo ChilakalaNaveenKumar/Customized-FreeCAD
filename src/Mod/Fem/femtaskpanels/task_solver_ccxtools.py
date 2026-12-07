@@ -280,7 +280,7 @@ class _TaskPanel:
         self.form.l_time.setText(f"Time: {time.time() - self.Start:4.1f}: ")
 
         # restore mesh object visibility
-        CCX_mesh = self.fea.analysis.Document.getObject("ResultMesh")
+        CCX_mesh = self.fea.analysis.Document.getObject("CCX_Results_Mesh")
         if CCX_mesh is not None:
             CCX_mesh.ViewObject.Visibility = self.CCX_mesh_visibility
 

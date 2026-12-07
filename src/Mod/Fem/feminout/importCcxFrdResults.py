@@ -35,6 +35,7 @@ __url__ = "https://www.freecad.org"
 
 import os
 import math
+import re
 
 import FreeCAD
 from FreeCAD import Console
@@ -327,6 +328,17 @@ def importFrd(filename, analysis=None, result_name_prefix="", result_analysis_ty
 
 # read a calculix result file and extract the nodes
 # displacement vectors and stress values.
+_FRD_VALUE = re.compile(r"[+-]?\d+\.\d+E[+-]\d{2,3}|[+-]?\d+\.\d+")
+
+
+def _frd_floats(line, count):
+    # the values of a record follow the node number, CalculiX on Windows writes 3 digit exponents
+    values = [float(v) for v in _FRD_VALUE.findall(line[13:])]
+    if len(values) < count:
+        raise ValueError(f"Expected {count} values in the frd line: {line.rstrip()}")
+    return values[:count]
+
+
 def read_frd_result(frd_input):
     Console.PrintMessage(f"Read ccx results from frd file: {frd_input}\n")
     inout_nodes = []
@@ -403,9 +415,7 @@ def read_frd_result(frd_input):
         if nodes_found and (line[1:3] == "-1"):
             # we found a nodes line, lets extract the node and coordinate data
             elem = int(line[4:13])
-            nodes_x = float(line[13:25])
-            nodes_y = float(line[25:37])
-            nodes_z = float(line[37:49])
+            nodes_x, nodes_y, nodes_z = _frd_floats(line, 3)
             nodes[elem] = FreeCAD.Vector(nodes_x, nodes_y, nodes_z)
 
         # Check if we found elements section
@@ -660,7 +670,7 @@ def read_frd_result(frd_input):
             mode_time_found = True
         if mode_time_found and (line[2:7] == "100CL"):
             # we found the new time step line
-            timetemp = float(line[13:25])
+            timetemp = _frd_floats(line, 1)[0]
             if timetemp > timestep:
                 timestep = timetemp
                 mode_time_changed = True
@@ -673,9 +683,7 @@ def read_frd_result(frd_input):
         if mode_disp_found and (line[1:3] == "-1"):
             # we found a displacement line
             elem = int(line[4:13])
-            mode_disp_x = float(line[13:25])
-            mode_disp_y = float(line[25:37])
-            mode_disp_z = float(line[37:49])
+            mode_disp_x, mode_disp_y, mode_disp_z = _frd_floats(line, 3)
             mode_disp[elem] = FreeCAD.Vector(mode_disp_x, mode_disp_y, mode_disp_z)
 
         # Check if we found stress section
@@ -684,12 +692,7 @@ def read_frd_result(frd_input):
         if mode_stress_found and (line[1:3] == "-1"):
             # we found a stress line
             elem = int(line[4:13])
-            stress_1 = float(line[13:25])
-            stress_2 = float(line[25:37])
-            stress_3 = float(line[37:49])
-            stress_4 = float(line[49:61])
-            stress_5 = float(line[61:73])
-            stress_6 = float(line[73:85])
+            stress_1, stress_2, stress_3, stress_4, stress_5, stress_6 = _frd_floats(line, 6)
             # CalculiX frd files: (Sxx, Syy, Szz, Sxy, Syz, Szx)
             # FreeCAD:            (Sxx, Syy, Szz, Sxy, Sxz, Syz)
             # thus exchange the last two entries
@@ -701,12 +704,7 @@ def read_frd_result(frd_input):
         if mode_strain_found and (line[1:3] == "-1"):
             # we found a strain line in the frd file
             elem = int(line[4:13])
-            strain_1 = float(line[13:25])
-            strain_2 = float(line[25:37])
-            strain_3 = float(line[37:49])
-            strain_4 = float(line[49:61])
-            strain_5 = float(line[61:73])
-            strain_6 = float(line[73:85])
+            strain_1, strain_2, strain_3, strain_4, strain_5, strain_6 = _frd_floats(line, 6)
             # CalculiX frd files: (Exx, Eyy, Ezz, Exy, Eyz, Ezx)
             # FreeCAD:            (Exx, Eyy, Ezz, Exy, Exz, Eyz)
             # thus exchange the last two entries
@@ -718,7 +716,7 @@ def read_frd_result(frd_input):
         if mode_peeq_found and (line[1:3] == "-1"):
             # we found an equivalent plastic strain line
             elem = int(line[4:13])
-            peeq = float(line[13:25])
+            peeq = _frd_floats(line, 1)[0]
             mode_peeq[elem] = peeq
 
         # Check if we found a temperature section
@@ -727,7 +725,7 @@ def read_frd_result(frd_input):
         if mode_temp_found and (line[1:3] == "-1"):
             # we found a temperature line
             elem = int(line[4:13])
-            temperature = float(line[13:25])
+            temperature = _frd_floats(line, 1)[0]
             mode_temp[elem] = temperature
 
         # Check if we found heat flux section
@@ -736,9 +734,7 @@ def read_frd_result(frd_input):
         if mode_heatflux_found and (line[1:3] == "-1"):
             # we found a heat_flux line
             elem = int(line[4:13])
-            mode_heatflux_x = float(line[13:25])
-            mode_heatflux_y = float(line[25:37])
-            mode_heatflux_z = float(line[37:49])
+            mode_heatflux_x, mode_heatflux_y, mode_heatflux_z = _frd_floats(line, 3)
             mode_heatflux[elem] = FreeCAD.Vector(mode_heatflux_x, mode_heatflux_y, mode_heatflux_z)
 
         # Check if we found a mass flow section
@@ -747,7 +743,7 @@ def read_frd_result(frd_input):
         if mode_massflow_found and (line[1:3] == "-1"):
             # we found a mass flow line
             elem = int(line[4:13])
-            massflow = float(line[13:25])
+            massflow = _frd_floats(line, 1)[0]
             mode_massflow[elem] = massflow * 1000  # convert units to kg/s from t/s
             if inout_nodes:
                 for i in range(len(inout_nodes)):
@@ -762,7 +758,7 @@ def read_frd_result(frd_input):
         if mode_networkpressure_found and (line[1:3] == "-1"):
             # we found a network pressure line
             elem = int(line[4:13])
-            networkpressure = float(line[13:25])
+            networkpressure = _frd_floats(line, 1)[0]
             mode_networkpressure[elem] = networkpressure
             if inout_nodes:
                 for i in range(len(inout_nodes)):

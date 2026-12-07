@@ -122,13 +122,11 @@ class _TaskPanel(base_fempostpanel._BasePostTaskPanel):
         self.view_widget.BarWidth.valueChanged.connect(self.barWidthChanged)
         self.view_widget.HatchWidth.valueChanged.connect(self.hatchWidthChanged)
 
-    QtCore.Slot()
-
+    @QtCore.Slot()
     def showPlot(self):
         self.obj.ViewObject.Proxy.show_visualization()
 
-    QtCore.Slot()
-
+    @QtCore.Slot()
     def showTable(self):
 
         # TODO: make data model update when object is recomputed
@@ -160,18 +158,15 @@ class _TaskPanel(base_fempostpanel._BasePostTaskPanel):
     def comulativeChanged(self, state):
         self.obj.ViewObject.Cumulative = state
 
-    QtCore.Slot()
-
+    @QtCore.Slot()
     def titleChanged(self):
         self.obj.ViewObject.Title = self.view_widget.Title.text()
 
-    QtCore.Slot()
-
+    @QtCore.Slot()
     def xLabelChanged(self):
         self.obj.ViewObject.XLabel = self.view_widget.XLabel.text()
 
-    QtCore.Slot()
-
+    @QtCore.Slot()
     def yLabelChanged(self):
         self.obj.ViewObject.YLabel = self.view_widget.YLabel.text()
 

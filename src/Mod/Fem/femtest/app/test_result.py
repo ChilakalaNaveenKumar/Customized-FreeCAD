@@ -228,6 +228,37 @@ class TestResult(unittest.TestCase):
         self.assertEqual([r["time"] for r in results], frequencies)
 
     # ********************************************************************************************
+    def test_frd_three_digit_exponents(self):
+        """
+        CalculiX builds on Windows write 3 digit exponents, the values then have no fixed width
+        """
+        import re
+        from os.path import join
+
+        from feminout.importCcxFrdResults import read_frd_result
+
+        src = join(testtools.get_fem_test_home_dir(), "calculix", "box_frequency.frd")
+        with open(src) as f:
+            lines = f.read().split("\n")
+
+        def three_digits(line):
+            if line[1:3] != "-1" or "E" not in line[13:]:
+                return line
+            values = re.findall(r".{12}", line[13:])
+            return line[:13] + "".join(
+                re.sub(r"E([+-])(\d\d)", r"E\g<1>0\g<2>", v.strip()) for v in values
+            )
+
+        frd_file = join(testtools.get_fem_test_tmp_dir(), "three_digit_exponents.frd")
+        with open(frd_file, "w") as f:
+            f.write("\n".join(three_digits(line) for line in lines))
+
+        expected = read_frd_result(src)
+        result = read_frd_result(frd_file)
+        self.assertEqual(result["Nodes"], expected["Nodes"])
+        self.assertEqual(result["Results"], expected["Results"])
+
+    # ********************************************************************************************
     def test_frd_open_without_analysis(self):
         """
         Opening a pure frd file creates the results and a pipeline in the document

@@ -53,7 +53,7 @@ class VPMaterialCommon(view_base_femmaterial.VPBaseFemMaterial):
             else:
                 return ""
         else:
-            FreeCAD.Console.Error("Document object does not have Category property")
+            FreeCAD.Console.PrintError("Document object does not have Category property\n")
             return ""
 
     def setEdit(self, vobj, mode=0):

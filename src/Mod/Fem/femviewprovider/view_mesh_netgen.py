@@ -74,7 +74,7 @@ class VPMeshNetgen(view_base_femobject.VPBaseFemObject):
             # first check if there is an analysis in the active document
             found_an_analysis = False
             for o in gui_doc.Document.Objects:
-                if o.isDerivedFrom("Fem::FemAnalysisPython"):
+                if o.isDerivedFrom("Fem::FemAnalysis"):
                     found_an_analysis = True
                     break
             if found_an_analysis:
@@ -94,7 +94,7 @@ class VPMeshNetgen(view_base_femobject.VPBaseFemObject):
                             )
                             found_mesh_analysis = False
                             for o in gui_doc.Document.Objects:
-                                if o.isDerivedFrom("Fem::FemAnalysisPython"):
+                                if o.isDerivedFrom("Fem::FemAnalysis"):
                                     for m in o.Group:
                                         if m == self.Object:
                                             found_mesh_analysis = True
@@ -123,7 +123,7 @@ class VPMeshNetgen(view_base_femobject.VPBaseFemObject):
                     )
                     found_mesh_analysis = False
                     for o in gui_doc.Document.Objects:
-                        if o.isDerivedFrom("Fem::FemAnalysisPython"):
+                        if o.isDerivedFrom("Fem::FemAnalysis"):
                             for m in o.Group:
                                 if m == self.Object:
                                     found_mesh_analysis = True

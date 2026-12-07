@@ -506,9 +506,12 @@ class _TaskPanel:
         mc = np.array(self.result_obj.MohrCoulomb)
         # vectors
         dispvectors = np.array(self.result_obj.DisplacementVectors)
-        x = np.array(dispvectors[:, 0])
-        y = np.array(dispvectors[:, 1])
-        z = np.array(dispvectors[:, 2])
+        if dispvectors.size:
+            x = np.array(dispvectors[:, 0])
+            y = np.array(dispvectors[:, 1])
+            z = np.array(dispvectors[:, 2])
+        else:
+            x, y, z = np.array([]), np.array([]), np.array([])
         s1x, s1y, s1z = np.array([]), np.array([]), np.array([])
         s2x, s2y, s2z = np.array([]), np.array([]), np.array([])
         s3x, s3y, s3z = np.array([]), np.array([]), np.array([])
@@ -938,7 +941,7 @@ def get_displacement_scale_factor(res_obj):
     # use standard scale if there are no displacements in result object
     if len(displacements) == 0:
         return 1
-    x_max, y_max, z_max = map(max, zip(*displacements))
+    x_max, y_max, z_max = (max(abs(v) for v in axis) for axis in zip(*displacements))
     positions = []  # list of node vectors
     for k, v in node_items:
         positions.append(v)

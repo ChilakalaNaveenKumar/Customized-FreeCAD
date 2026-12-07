@@ -205,22 +205,22 @@ def check_member_for_solver_calculix(analysis, solver, mesh, member):
     if member.cons_fixed:
         for c in member.cons_fixed:
             if len(c["Object"].References) == 0:
-                message += "{} has empty references.".format(c["Object"].Name)
+                message += "{} has empty references.\n".format(c["Object"].Name)
     # displacement
     if member.cons_displacement:
-        for di in member.cons_displacement:
-            if len(di["Object"].References) == 0:
-                message += "{} has empty references.".format(c["Object"].Name)
+        for c in member.cons_displacement:
+            if len(c["Object"].References) == 0:
+                message += "{} has empty references.\n".format(c["Object"].Name)
     # plane rotation
     if member.cons_planerotation:
         for c in member.cons_planerotation:
             if len(c["Object"].References) == 0:
-                message += "{} has empty references.".format(c["Object"].Name)
+                message += "{} has empty references.\n".format(c["Object"].Name)
     # contact
     if member.cons_contact:
         for c in member.cons_contact:
             if len(c["Object"].References) == 0:
-                message += "{} has empty references.".format(c["Object"].Name)
+                message += "{} has empty references.\n".format(c["Object"].Name)
     # tie
     if member.cons_tie:
         for c in member.cons_tie:
@@ -245,27 +245,27 @@ def check_member_for_solver_calculix(analysis, solver, mesh, member):
     if member.cons_transform:
         for c in member.cons_transform:
             if len(c["Object"].References) == 0:
-                message += "{} has empty references.".format(c["Object"].Name)
+                message += "{} has empty references.\n".format(c["Object"].Name)
     # pressure
     if member.cons_pressure:
         for c in member.cons_pressure:
             if len(c["Object"].References) == 0:
-                message += "{} has empty references.".format(c["Object"].Name)
+                message += "{} has empty references.\n".format(c["Object"].Name)
     # force
     if member.cons_force:
         for c in member.cons_force:
             if len(c["Object"].References) == 0:
-                message += "{} has empty references.".format(c["Object"].Name)
+                message += "{} has empty references.\n".format(c["Object"].Name)
     # temperature
     if member.cons_temperature:
         for c in member.cons_temperature:
             if len(c["Object"].References) == 0:
-                message += "{} has empty references.".format(c["Object"].Name)
+                message += "{} has empty references.\n".format(c["Object"].Name)
     # heat flux
     if member.cons_heatflux:
         for c in member.cons_heatflux:
             if len(c["Object"].References) == 0:
-                message += "{} has empty references.".format(c["Object"].Name)
+                message += "{} has empty references.\n".format(c["Object"].Name)
 
     # geometries
     # beam section
