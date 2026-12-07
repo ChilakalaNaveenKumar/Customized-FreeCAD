@@ -63,6 +63,9 @@ public:
 
 private:
     Base::ofstream cFileStream;
+    // pieces of one line (e.g. Python stderr) get a single prefix (OUR-LOG-04)
+    bool atLineStart {true};
+    LogStyle lineLevel {LogStyle::Message};
 };
 
 /** The CmdConsoleObserver class

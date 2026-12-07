@@ -6,6 +6,11 @@
 #include <vector>
 
 #include "Base/Console.h"
+#include "Base/ConsoleObserver.h"
+
+#include <filesystem>
+#include <fstream>
+#include <sstream>
 
 namespace
 {
@@ -150,4 +155,33 @@ TEST(Console, RefreshCallsHandlerWhenEnabled)
 
     Base::Console().setRefreshHandler({});
     Base::Console().enableRefresh(true);
+}
+
+// OUR-LOG-04: a line that arrives in pieces (Python stderr) gets one prefix in the log file
+TEST(ConsoleObserverFile, PiecesOfOneLineShareOnePrefix)
+{
+    const auto path = std::filesystem::temp_directory_path() / "fc_console_observer_file.log";
+    {
+        Base::ConsoleObserverFile log(path.string().c_str());
+        const auto send = [&log](const char* text, Base::LogStyle level) {
+            log.sendLog("", text, level, Base::IntendedRecipient::All, Base::ContentType::Untranslated);
+        };
+        send("Traceback ", Base::LogStyle::Error);
+        send("(most recent call last):\n", Base::LogStyle::Error);
+        send("  File x\n", Base::LogStyle::Error);
+        send("partial", Base::LogStyle::Error);
+        send("note\n", Base::LogStyle::Message);
+    }
+    std::ifstream in(path);
+    std::stringstream text;
+    text << in.rdbuf();
+    std::string content = text.str();
+    if (content.starts_with("\xEF\xBB\xBF")) {  // the observer starts the file with a BOM
+        content.erase(0, 3);
+    }
+    EXPECT_EQ(
+        content,
+        "Err: Traceback (most recent call last):\nErr:   File x\nErr: partial\nMsg: note\n"
+    );
+    std::filesystem::remove(path);
 }

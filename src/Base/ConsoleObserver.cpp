@@ -96,8 +96,20 @@ void ConsoleObserverFile::sendLog(
             break;
     }
 
-    cFileStream << prefix << msg;
+    if (msg.empty()) {
+        return;
+    }
+    if (!atLineStart && level != lineLevel) {
+        cFileStream << '\n';
+        atLineStart = true;
+    }
+    if (atLineStart) {
+        cFileStream << prefix;
+    }
+    cFileStream << msg;
     cFileStream.flush();
+    atLineStart = msg.back() == '\n';
+    lineLevel = level;
 }
 
 ConsoleObserverStd::ConsoleObserverStd()
