@@ -1166,6 +1166,84 @@ def t_18331():
     )
 
 
+def t_34104():
+    # A bound boolean property is painted in the expression (link) colour (GH-34104)
+    doc = App.newDocument("T34104")
+    vs = doc.addObject("App::VarSet", "VarSet")
+    vs.addProperty("App::PropertyBool", "Flag", "Base")
+    vs.addProperty("App::PropertyBool", "Other", "Base")
+    vs.setExpression("Flag", "True")
+    doc.recompute()
+    Gui.getMainWindow().showNormal()
+    App.setActiveDocument(doc.Name)
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc.Name, vs.Name)
+    pump(2500)
+    editors = [
+        w
+        for w in Gui.getMainWindow().findChildren(QtWidgets.QTreeView)
+        if w.metaObject().className() == "Gui::PropertyEditor::PropertyEditor"
+    ]
+    editor = next((w for w in editors if w.model().rowCount()), editors[0])
+    w = editor
+    while w is not None and not isinstance(w, QtWidgets.QTabWidget):
+        w = w.parentWidget()
+    if w is not None:
+        for i in range(w.count()):
+            if w.widget(i).isAncestorOf(editor) or w.widget(i) is editor:
+                w.setCurrentIndex(i)
+    pump(300)
+    names = [
+        editor.model().data(editor.model().index(r, 0)) for r in range(editor.model().rowCount())
+    ]
+    log(
+        "GH-34104 editors:",
+        len(editors),
+        "visible:",
+        [w.isVisible() for w in editors],
+        "rows:",
+        names,
+    )
+    link = editor.palette().color(QtGui.QPalette.Link)
+    model = editor.model()
+
+    def find_row(name, parent=QtCore.QModelIndex()):
+        for r in range(model.rowCount(parent)):
+            idx = model.index(r, 0, parent)
+            if model.data(idx) == name:
+                return idx
+            found = find_row(name, idx)
+            if found is not None:
+                return found
+        return None
+
+    def link_pixels(name):
+        idx = find_row(name)
+        if idx is None:
+            return None
+        editor.scrollTo(idx)
+        pump(200)
+        rect = editor.visualRect(idx.siblingAtColumn(1))
+        img = editor.viewport().grab(rect).toImage()
+        return sum(
+            1
+            for x in range(img.width())
+            for y in range(img.height())
+            if QtGui.QColor(img.pixel(x, y)) == link
+        )
+
+    bound, plain = link_pixels("Flag"), link_pixels("Other")
+    Gui.Selection.clearSelection()
+    Gui.getMainWindow().showMinimized()
+    App.closeDocument(doc.Name)
+    log(
+        "GH-34104 link-colour pixels bound/plain:",
+        bound,
+        plain,
+        "PASS" if bound and not plain else "FAIL",
+    )
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 for t in [
