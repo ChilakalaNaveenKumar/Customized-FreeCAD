@@ -24,6 +24,8 @@
  ***************************************************************************/
 
 #include <cassert>
+#include <cstdarg>
+#include <vector>
 #include <sstream>
 #include <boost/regex.hpp>
 
@@ -728,17 +730,22 @@ void InterpreterSingleton::finalize()
 
 void InterpreterSingleton::runStringArg(const char* psCom, ...)
 {
-    // va stuff
+    // size the buffer first: a fixed buffer silently ran a truncated command
     va_list namelessVars;
     va_start(namelessVars, psCom);  // Get the "..." vars
-    int len = vsnprintf(format2, format2_len, psCom, namelessVars);
-    va_end(namelessVars);
-    if (len == -1) {
-        // argument too long
-        assert(false);
+    va_list sizeVars;
+    va_copy(sizeVars, namelessVars);
+    int len = vsnprintf(nullptr, 0, psCom, sizeVars);
+    va_end(sizeVars);
+    if (len < 0) {
+        va_end(namelessVars);
+        throw Base::RuntimeError("runStringArg: cannot format the command");
     }
+    std::vector<char> command(static_cast<std::size_t>(len) + 1);
+    vsnprintf(command.data(), command.size(), psCom, namelessVars);
+    va_end(namelessVars);
 
-    runString(format2);
+    runString(command.data());
 }
 
 

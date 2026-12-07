@@ -204,3 +204,15 @@ TEST_F(PyExceptionTest, errorWithoutFrameIsNotStale)  // NOLINT
     EXPECT_EQ(error.getPyExceptionType(), PyExc_KeyError);
     EXPECT_NE(error.getErrorType().find("KeyError"), std::string::npos);
 }
+
+// PIT-P0183: runStringArg runs the whole command even when it is longer than 1024 characters
+TEST_F(PyExceptionTest, runStringArgLongCommand)  // NOLINT
+{
+    const std::string value(3000, 'x');
+    Base::Interpreter().runStringArg("long_value_length = len('%s')", value.c_str());
+    PyObject* main = PyImport_AddModule("__main__");
+    PyObject* length = PyObject_GetAttrString(main, "long_value_length");
+    ASSERT_NE(length, nullptr);
+    EXPECT_EQ(PyLong_AsLong(length), 3000);
+    Py_DECREF(length);
+}
