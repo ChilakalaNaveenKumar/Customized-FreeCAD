@@ -1070,17 +1070,28 @@ def t_33717():
     view = Gui.getDocument(doc.Name).activeView()
     root = view.getViewer().getSoRenderManager().getSceneGraph()
     # the tree preselects with the Body as root object, like hovering the plane's tree item
-    Gui.Selection.setPreselection(body, "Origin.%s." % plane.Name, tp=1)
+    # tp=2 is MsgSource::TreeView: only tree preselection goes to the on-top groups
+    Gui.Selection.setPreselection(body, "Origin.%s." % plane.Name, tp=2)
     pump(500)
-    sa = coin.SoSearchAction()
-    sa.setName("GroupOnTopPreSelNoOverride")
-    sa.setInterest(coin.SoSearchAction.FIRST)
-    sa.apply(root)
-    path = sa.getPath()
-    count = path.getTail().getNumChildren() if path else None
+
+    def children(name):
+        sa = coin.SoSearchAction()
+        sa.setName(name)
+        sa.setInterest(coin.SoSearchAction.FIRST)
+        sa.apply(root)
+        path = sa.getPath()
+        return path.getTail().getNumChildren() if path else None
+
+    count = children("GroupOnTopPreSelNoOverride")
+    over = children("GroupOnTopPreSel")
+    log("GH-33717 datum in the overriding preselection group:", over)
     Gui.Selection.clearPreselection()
     App.closeDocument(doc.Name)
-    log("GH-33717 datum in the no-override preselection group:", count, "PASS" if count else "FAIL")
+    log(
+        "GH-33717 datum in the no-override preselection group:",
+        count,
+        "PASS" if count and not over else "FAIL",
+    )
 
 
 def t_32910():
@@ -1200,17 +1211,27 @@ def t_34104():
     vs.addProperty("App::PropertyBool", "Other", "Base")
     vs.setExpression("Flag", "True")
     doc.recompute()
+    # let a minimise from the previous check finish first: minimise + restore without the
+    # event loop in between leaves the property view detached from the selection
+    pump(500)
     Gui.getMainWindow().showNormal()
+    pump(1000)
     App.setActiveDocument(doc.Name)
     Gui.Selection.clearSelection()
     Gui.Selection.addSelection(doc.Name, vs.Name)
-    pump(2500)
+    pump(2000)
     editors = [
         w
         for w in Gui.getMainWindow().findChildren(QtWidgets.QTreeView)
         if w.metaObject().className() == "Gui::PropertyEditor::PropertyEditor"
     ]
-    editor = next((w for w in editors if w.model().rowCount()), editors[0])
+
+    def has_base(e):
+        m = e.model()
+        return any(m.data(m.index(r, 0)) == "Base" for r in range(m.rowCount()))
+
+    # the Data editor is the one that lists the VarSet's "Base" group
+    editor = next((w for w in editors if has_base(w)), editors[0])
     w = editor
     while w is not None and not isinstance(w, QtWidgets.QTabWidget):
         w = w.parentWidget()
@@ -1251,14 +1272,21 @@ def t_34104():
         pump(200)
         rect = editor.visualRect(idx.siblingAtColumn(1))
         img = editor.viewport().grab(rect).toImage()
-        return sum(
-            1
-            for x in range(img.width())
-            for y in range(img.height())
-            if QtGui.QColor(img.pixel(x, y)) == link
-        )
+
+        def near(x, y):
+            # anti-aliased text: count pixels close to the link colour, not only exact ones
+            c = QtGui.QColor(img.pixel(x, y))
+            return (
+                abs(c.red() - link.red())
+                + abs(c.green() - link.green())
+                + abs(c.blue() - link.blue())
+            ) < 40
+
+        return sum(1 for x in range(img.width()) for y in range(img.height()) if near(x, y))
 
     bound, plain = link_pixels("Flag"), link_pixels("Other")
+    text = editor.palette().color(QtGui.QPalette.Text)
+    log("GH-34104 link colour:", link.name(), "text colour:", text.name())
     Gui.Selection.clearSelection()
     Gui.getMainWindow().showMinimized()
     App.closeDocument(doc.Name)
