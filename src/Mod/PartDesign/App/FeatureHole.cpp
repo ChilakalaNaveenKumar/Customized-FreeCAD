@@ -1873,6 +1873,13 @@ App::DocumentObjectExecReturn* Hole::execute()
         double TaperedAngleVal = Tapered.getValue() ? Base::toRadians(TaperedAngle.getValue())
                                                     : Base::toRadians(90.0);
         double radiusBottom = Diameter.getValue() / 2.0 - length / tan(TaperedAngleVal);
+        if (radiusBottom <= Precision::Confusion()) {
+            return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP(
+                "Exception",
+                "Hole error: The taper closes the hole before it reaches the depth, reduce the "
+                "depth or the taper"
+            ));
+        }
 
         double radius = Diameter.getValue() / 2.0;
         gp_Pnt firstPoint(0, 0, 0);

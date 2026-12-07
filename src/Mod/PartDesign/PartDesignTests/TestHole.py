@@ -743,6 +743,33 @@ class TestHole(unittest.TestCase):
         self.Doc = FreeCAD.newDocument("PartDesignTestHole")  # for tearDown
         self.assertAlmostEqual(value, 5.0)
 
+    def testTaperThatClosesTheHoleIsExplained(self):
+        # GH-23858: a 10 mm hole tapered by 50 deg is closed after about 6 mm, 7 mm failed unexplained
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.AttachmentSupport = (self.Doc.XY_Plane, [""])
+        sketch.MapMode = "FlatFace"
+        TestSketcherApp.CreateRectangleSketch(sketch, (0, 0), (30, 30))
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = sketch
+        pad.Length = 5
+        self.Doc.recompute()
+        holeSketch = body.newObject("Sketcher::SketchObject", "HoleSketch")
+        holeSketch.Placement = FreeCAD.Placement(FreeCAD.Vector(15, 15, 5), FreeCAD.Rotation())
+        holeSketch.addGeometry(Part.Circle(FreeCAD.Vector(), FreeCAD.Vector(0, 0, 1), 1))
+        hole = body.newObject("PartDesign::Hole", "Hole")
+        hole.Profile = holeSketch
+        hole.Diameter = 10
+        hole.Tapered = True
+        hole.TaperedAngle = 50
+        hole.Depth = 5
+        self.Doc.recompute()
+        self.assertTrue(hole.isValid())
+        hole.Depth = 7
+        self.Doc.recompute()
+        self.assertFalse(hole.isValid())
+        self.assertIn("taper", hole.getStatusString())
+
     def _helperNotFoundMessage(self, prop, allowed_props):
         raise AssertionError(
             "\n"
