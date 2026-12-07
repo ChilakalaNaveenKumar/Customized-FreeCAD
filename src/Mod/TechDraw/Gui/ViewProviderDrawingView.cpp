@@ -159,13 +159,16 @@ void ViewProviderDrawingView::hide()
             //      in FC Tree hiding does not change selection state.
             //      block/unblock selection protects against crash in Gui::SelectionSingleton::setVisible
             MDIViewPage* mdi = getMDIViewPage();
-            if (mdi) {                  //if there is no mdivp, there is nothing to hide!
+            if (mdi) {
                 mdi->blockSceneSelection(true);
                 qView->hide();
                 ViewProviderDocumentObject::hide();
                 mdi->blockSceneSelection(false);
+                return;
             }
         }
+        // no page tab (or no graphic) to hide, but the view must still become invisible
+        ViewProviderDocumentObject::hide();
     }
 }
 QGIView* ViewProviderDrawingView::getQView()
@@ -339,7 +342,7 @@ void ViewProviderDrawingView::multiParentPaint(std::vector<TechDraw::DrawPage*>&
                 continue;
             }
             //view v belongs to this page p
-            ViewProviderPage* vpPage = getViewProviderPage();
+            auto* vpPage = dynamic_cast<ViewProviderPage*>(getDocument()->getViewProvider(p));
             if (!vpPage) {
                 continue;
             }
@@ -443,7 +446,11 @@ void ViewProviderDrawingView::stackTop()
         Gui::Document* gDoc = getDocument();
         for (auto& peer: peerObjects) {
             auto vpPeer = gDoc->getViewProvider(peer);
-            ViewProviderDrawingView* vpdv = static_cast<ViewProviderDrawingView*>(vpPeer);
+            // the page children can include the template, which is not a drawing view
+            auto* vpdv = dynamic_cast<ViewProviderDrawingView*>(vpPeer);
+            if (!vpdv) {
+                continue;
+            }
             int z = vpdv->StackOrder.getValue();
             if (z > maxZ) {
                 maxZ = z;
@@ -479,7 +486,11 @@ void ViewProviderDrawingView::stackBottom()
         Gui::Document* gDoc = getDocument();
         for (auto& peer: peerObjects) {
             auto vpPeer = gDoc->getViewProvider(peer);
-            ViewProviderDrawingView* vpdv = static_cast<ViewProviderDrawingView*>(vpPeer);
+            // the page children can include the template, which is not a drawing view
+            auto* vpdv = dynamic_cast<ViewProviderDrawingView*>(vpPeer);
+            if (!vpdv) {
+                continue;
+            }
             int z = vpdv->StackOrder.getValue();
             if (z < minZ) {
                 minZ = z;
