@@ -1160,6 +1160,8 @@ bool ManualAlignment::computeAlignment(
     assert((int)fixPts.size() >= myPickPoints);
     assert((int)movPts.size() == (int)fixPts.size());
     myTransform = Base::Placement();
+    // coincident or collinear picks give no direction or normal to align
+    constexpr double minLength = 1e-7;
 
     if (movPts.size() == 1) {
         // 1 point partial solution: Simple translation only
@@ -1169,11 +1171,14 @@ bool ManualAlignment::computeAlignment(
         const Base::Vector3d& p1 = movPts[0].point;
         const Base::Vector3d& p2 = movPts[1].point;
         Base::Vector3d d1 = p2 - p1;
-        d1.Normalize();
 
         const Base::Vector3d& q1 = fixPts[0].point;
         const Base::Vector3d& q2 = fixPts[1].point;
         Base::Vector3d d2 = q2 - q1;
+        if (d1.Length() < minLength || d2.Length() < minLength) {
+            return false;
+        }
+        d1.Normalize();
         d2.Normalize();
 
         myTransform = Private::transformation2x2(p1, d1, q1, d2);
@@ -1183,16 +1188,20 @@ bool ManualAlignment::computeAlignment(
         const Base::Vector3d& p2 = movPts[1].point;
         const Base::Vector3d& p3 = movPts[2].point;
         Base::Vector3d d1 = p2 - p1;
-        d1.Normalize();
         Base::Vector3d n1 = (p2 - p1) % (p3 - p1);
-        n1.Normalize();
 
         const Base::Vector3d& q1 = fixPts[0].point;
         const Base::Vector3d& q2 = fixPts[1].point;
         const Base::Vector3d& q3 = fixPts[2].point;
         Base::Vector3d d2 = q2 - q1;
-        d2.Normalize();
         Base::Vector3d n2 = (q2 - q1) % (q3 - q1);
+        if (d1.Length() < minLength || d2.Length() < minLength || n1.Length() < minLength
+            || n2.Length() < minLength) {
+            return false;
+        }
+        d1.Normalize();
+        n1.Normalize();
+        d2.Normalize();
         n2.Normalize();
 
         myTransform = Private::transformation3x3(p1, d1, n1, q1, d2, n2);
