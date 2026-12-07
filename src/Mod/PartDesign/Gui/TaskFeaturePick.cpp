@@ -356,6 +356,28 @@ std::vector<App::DocumentObject*> TaskFeaturePick::buildFeatures()
     return result;
 }
 
+namespace
+{
+// Picked elements may be given as a path through other objects, e.g. "Pad.Face6" of a body
+TopoDS_Shape subShapeOf(Part::Feature* feature, const std::string& entity)
+{
+    try {
+        return feature->Shape.getShape().getSubShape(entity.c_str());
+    }
+    catch (const Base::Exception&) {
+        Part::TopoShape shape = Part::Feature::getTopoShape(
+            feature,
+            Part::ShapeOption::NeedSubElement | Part::ShapeOption::ResolveLink,
+            entity.c_str()
+        );
+        if (shape.isNull()) {
+            throw;
+        }
+        return shape.getShape();
+    }
+}
+}  // namespace
+
 App::DocumentObject* TaskFeaturePick::makeCopy(App::DocumentObject* obj, std::string sub, bool independent)
 {
 
@@ -403,12 +425,12 @@ App::DocumentObject* TaskFeaturePick::makeCopy(App::DocumentObject* obj, std::st
             }
 
             cprop->Paste(*prop);
+        }
 
-            // we are a independent copy, therefore no external geometry was copied. WE therefore
-            // can delete all constraints
-            if (auto* sketchObj = freecad_cast<Sketcher::SketchObject*>(obj)) {
-                sketchObj->delConstraintsToExternal();
-            }
+        // we are a independent copy, therefore no external geometry was copied. WE therefore
+        // can delete all constraints to it, but only on the copy
+        if (auto* sketchObj = freecad_cast<Sketcher::SketchObject*>(copy)) {
+            sketchObj->delConstraintsToExternal();
         }
     }
     else {
@@ -422,13 +444,20 @@ App::DocumentObject* TaskFeaturePick::makeCopy(App::DocumentObject* obj, std::st
         // TODO Replace it with commands (2015-09-11, Fat-Zer)
         if (obj->isDerivedFrom<Part::Datum>()) {
             auto* doc = App::GetApplication().getActiveDocument();
-            copy = doc->addObject<Part::Datum>(name.c_str());
+            // Part::Datum is abstract, so the copy has the type of the source datum
+            copy = doc->addObject(obj->getTypeId().getName(), name.c_str());
+            if (!copy) {
+                return nullptr;
+            }
 
             // we need to reference the individual datums and make again datums. This is important
             // as datum adjust their size dependent on the part size, hence simply copying the shape
             // is not enough
             long int mode = mmDeactivated;
-            Part::Datum* datumCopy = static_cast<Part::Datum*>(copy);
+            auto* datumCopy = freecad_cast<Part::Datum*>(copy);
+            if (!datumCopy) {
+                return copy;
+            }
 
             if (obj->is<PartDesign::Point>()) {
                 mode = mm0Vertex;
@@ -450,9 +479,7 @@ App::DocumentObject* TaskFeaturePick::makeCopy(App::DocumentObject* obj, std::st
                 datumCopy->MapMode.setValue(mode);
             }
             else if (!entity.empty()) {
-                datumCopy->Shape.setValue(
-                    static_cast<Part::Datum*>(obj)->Shape.getShape().getSubShape(entity.c_str())
-                );
+                datumCopy->Shape.setValue(subShapeOf(static_cast<Part::Datum*>(obj), entity));
             }
             else {
                 datumCopy->Shape.setValue(static_cast<Part::Datum*>(obj)->Shape.getValue());
@@ -480,8 +507,10 @@ App::DocumentObject* TaskFeaturePick::makeCopy(App::DocumentObject* obj, std::st
             else {
                 std::vector<std::string> subvalues;
                 subvalues.push_back(entity);
-                Part::TopoShape shape
-                    = PartDesign::ShapeBinder::buildShapeFromReferences(shapeBinderObj, subvalues);
+                Part::TopoShape shape = PartDesign::ShapeBinder::buildShapeFromReferences(
+                    freecad_cast<App::GeoFeature*>(obj),
+                    subvalues
+                );
                 shapeBinderObj->Shape.setValue(shape);
             }
             copy = shapeBinderObj;
@@ -490,8 +519,7 @@ App::DocumentObject* TaskFeaturePick::makeCopy(App::DocumentObject* obj, std::st
         if (independent && shapeProp) {
             auto* featureObj = static_cast<Part::Feature*>(obj);
             shapeProp->setValue(
-                entity.empty() ? featureObj->Shape.getValue()
-                               : featureObj->Shape.getShape().getSubShape(entity.c_str())
+                entity.empty() ? featureObj->Shape.getValue() : subShapeOf(featureObj, entity)
             );
         }
     }
