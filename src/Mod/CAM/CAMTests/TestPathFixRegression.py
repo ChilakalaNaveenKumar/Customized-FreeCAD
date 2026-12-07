@@ -217,6 +217,51 @@ class TestPathFixRegression(PathTestUtils.PathTestBase):
         finally:
             FreeCAD.closeDocument(doc.Name)
 
+    def test_pointed_tag_centred_on_a_joint_of_the_profile_is_cut(self):  # GH-34119
+        import Path.Dressup.Tags as PathDressupTags
+        import Path.Main.Job as PathJob
+        import Path.Op.Custom as PathCustom
+
+        doc = FreeCAD.newDocument("TagOnJoint")
+        try:
+            box = doc.addObject("Part::Box", "Box")
+            doc.recompute()
+            job = PathJob.Create("Job", [box], None)
+            V = FreeCAD.Vector
+            # the reporter's values: 5 mm end mill, 1.2 mm step down to -19.05, tag 5.08 wide, 45 deg
+            for bend in (0.0, 8.8):
+                op = PathCustom.Create("Op", parentJob=job)
+                op.ToolController.Tool.Diameter = 5.0
+                gcode = ["G0 X0 Y0 Z5"]
+                for z in (-14.4, -15.6, -16.8, -18.0, -19.05):
+                    gcode += ["G1 Z%f F100" % z, "G1 X50 Y0", "G1 X100 Y%f" % bend]
+                    gcode += ["G1 X100 Y60", "G1 X0 Y60", "G1 X0 Y0"]
+                op.Gcode = gcode
+                doc.recompute()
+                dressup = PathDressupTags.Create(op)
+                dressup.Angle, dressup.Width, dressup.Height, dressup.Radius = (
+                    45,
+                    5.08,
+                    9.398,
+                    17.78,
+                )
+                dressup.Positions = [V(50, 0, 0)]
+                dressup.Disabled = []
+                doc.recompute()
+                self.assertEqual(list(dressup.Disabled), [])
+                self.assertEqual(len(dressup.Proxy.mappers), 5)
+                lowest = min(
+                    cmd.Parameters["Z"]
+                    for cmd in dressup.Path.Commands
+                    if cmd.Name == "G1"
+                    and abs(cmd.Parameters.get("X", 0) - 50) < 1e-6
+                    and abs(cmd.Parameters.get("Y", 1)) < 1e-6
+                )
+                # every pass climbs to the tip of the tag instead of cutting through it
+                self.assertGreater(lowest, -14.1)
+        finally:
+            FreeCAD.closeDocument(doc.Name)
+
     def test_from_shapes_rebases_a_reversed_edge_whose_vertex_is_off_its_curve(self):  # GH-33344
         V = FreeCAD.Vector
         a, b, c, d = V(-17, -12, 0), V(17, -12, 0), V(17, 12, 0), V(-17, 12, 0)

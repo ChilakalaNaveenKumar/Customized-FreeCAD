@@ -367,8 +367,11 @@ class MapWireToTag:
             p2 = e.valueAt(e.LastParameter)
             self.edgePoints.append(p1)
             self.edgePoints.append(p2)
-            if self.tag.solid.isInside(p1, Path.Geom.Tolerance, False) or self.tag.solid.isInside(
-                p2, Path.Geom.Tolerance, False
+            # a strut on the cone axis is internal too, although its foot is not classified inside
+            if (
+                self.tag.solid.isInside(p1, Path.Geom.Tolerance, False)
+                or self.tag.solid.isInside(p2, Path.Geom.Tolerance, False)
+                or (self.isStrut(e) and not self.isEntryOrExitStrut(e))
             ):
                 edges.remove(e)
                 debugEdge(e, "......... X0", force=False)
@@ -608,6 +611,10 @@ class MapWireToTag:
             self.addEdge(edge)
         else:
             i = self.tag.intersects(edge, edge.LastParameter)
+            if i and Path.Geom.pointsCoincide(i, edge.valueAt(edge.LastParameter)):
+                # the end is in the tag after all (a point on the cone axis is not classified)
+                self.addEdge(edge)
+                return
             if not i:
                 self.offendingEdge = edge
                 debugEdge(edge, "offending Edge:", force=False)
