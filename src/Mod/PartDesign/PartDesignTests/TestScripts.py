@@ -145,6 +145,14 @@ class TestGearAndSprocketScripts(unittest.TestCase):
         obj = self.makeSprocket(12)
         self.assertTrue(obj.getDocumentationOfProperty("Pitch"))
 
+    def testSprocketImpossibleProportionsGiveClearError(self):
+        from fcsprocket import sprocket
+        from fcsprocket.fcsprocket import FCWireBuilder
+
+        with self.assertRaises(ValueError) as context:
+            sprocket.CreateSprocket(FCWireBuilder(), 5.0, 8, 40.0)
+        self.assertIn("can be built", str(context.exception))
+
     def testSprocketInvalidParameters(self):
         from fcsprocket import sprocket
         from fcsprocket.fcsprocket import FCWireBuilder

@@ -36,7 +36,15 @@ def CreateSprocket(w, P, N, Dr):
     if P <= 0 or Dr <= 0:
         raise ValueError("The pitch and the roller diameter must be positive")
     N = int(N)
+    try:
+        return _createSprocket(w, P, N, Dr)
+    except ValueError as e:  # math domain errors of impossible proportions
+        raise ValueError(
+            f"No sprocket with pitch {P}, {N} teeth and roller diameter {Dr} can be built: {e}"
+        ) from e
 
+
+def _createSprocket(w, P, N, Dr):
     Ds = 1.005 * Dr + (0.003 * 25.4)
     R = Ds / 2
     M = 0.8 * Dr * cos(radians(35) + radians(60 / N))

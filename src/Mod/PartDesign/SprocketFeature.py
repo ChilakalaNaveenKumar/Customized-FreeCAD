@@ -277,11 +277,24 @@ class SprocketTaskPanel:
         """
         Transfer from the object to the dialog
         """
-        self.form.spinBox_NumberOfTeeth.setValue(self.obj.NumberOfTeeth)
-        self.form.Quantity_Pitch.setText(self.obj.Pitch.UserString)
-        self.form.Quantity_RollerDiameter.setText(self.obj.RollerDiameter.UserString)
-        self.form.comboBox_SprocketReference.setCurrentText(self.obj.SprocketReference)
-        self.form.Quantity_Thickness.setText(self.obj.Thickness.UserString)
+        # Setting the widgets must not run the handlers that write the table values back
+        widgets = [
+            self.form.spinBox_NumberOfTeeth,
+            self.form.Quantity_Pitch,
+            self.form.Quantity_RollerDiameter,
+            self.form.comboBox_SprocketReference,
+            self.form.Quantity_Thickness,
+        ]
+        blocked = [widget.blockSignals(True) for widget in widgets]
+        try:
+            self.form.spinBox_NumberOfTeeth.setValue(self.obj.NumberOfTeeth)
+            self.form.Quantity_Pitch.setText(self.obj.Pitch.UserString)
+            self.form.Quantity_RollerDiameter.setText(self.obj.RollerDiameter.UserString)
+            self.form.comboBox_SprocketReference.setCurrentText(self.obj.SprocketReference)
+            self.form.Quantity_Thickness.setText(self.obj.Thickness.UserString)
+        finally:
+            for widget, was_blocked in zip(widgets, blocked):
+                widget.blockSignals(was_blocked)
 
     def pitchChanged(self, value):
         self.obj.Pitch = value
