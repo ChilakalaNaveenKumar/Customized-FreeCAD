@@ -126,6 +126,10 @@ class _Fence(ArchComponent.Component):
     def execute(self, obj):
         import Part
 
+        if not obj.Path:
+            FreeCAD.Console.PrintLog("ArchFence.execute: Path not set\n")
+            return
+
         pathwire = self.calculatePathWire(obj)
 
         if not pathwire:

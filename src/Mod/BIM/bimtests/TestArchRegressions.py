@@ -520,3 +520,9 @@ class TestArchRegressions(TestArchBase.TestArchBase):
             ]
         )
         self.assertAlmostEqual(ArchRoof.default_run(wire), wire.BoundBox.DiagonalLength / 2)
+
+    def test_fence_without_a_path_recomputes(self):
+        """A fence whose path is not set stays valid."""
+        fence = Arch.makeFence(None, None, None)
+        self.document.recompute()
+        self.assertTrue(fence.isValid())
