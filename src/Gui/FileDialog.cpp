@@ -1356,6 +1356,14 @@ void FileChooser::chooseFile()
     QString fn;
     if (mode() == File) {
         if (acceptMode() == AcceptOpen) {
+#if defined(FC_OS_LINUX) || defined(FC_OS_BSD)
+            // the desktop portal (GNOME Files) shows 'Recent' when given a file instead of
+            // a folder: start in the file's folder (GH-33498)
+            if (!(dlgOpt & QFileDialog::DontUseNativeDialog)
+                && QFileInfo(prechosenDirectory).isFile()) {
+                prechosenDirectory = QFileInfo(prechosenDirectory).absolutePath();
+            }
+#endif
             fn = QFileDialog::getOpenFileName(
                 this,
                 tr("Select a File"),
