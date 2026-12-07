@@ -1132,6 +1132,10 @@ public:
     static std::vector<DocumentObject*>
     getDependencyList(const std::vector<DocumentObject*>& objs, int options = 0);
 
+    /// getDependencyList() extended by the objects' copy companions and their dependencies.
+    static std::vector<DocumentObject*>
+    getCopyDependencyList(const std::vector<DocumentObject*>& objs, int options = 0);
+
     /**
      * @brief Get a list of documents that depend on this document.
      *

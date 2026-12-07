@@ -910,6 +910,18 @@ std::vector<TechDraw::DrawHatch*> DrawViewPart::getHatches() const
     return result;
 }
 
+std::vector<App::DocumentObject*> DrawViewPart::getCopyCompanions() const
+{
+    std::vector<App::DocumentObject*> result;
+    for (auto hatch : getHatches()) {
+        result.push_back(hatch);
+    }
+    for (auto hatch : getGeomHatches()) {
+        result.push_back(hatch);
+    }
+    return result;
+}
+
 //retrieve all the geometric hatches associated with this dvp
 std::vector<TechDraw::DrawGeomHatch*> DrawViewPart::getGeomHatches() const
 {

@@ -145,6 +145,8 @@ public:
 
     TopoDS_Shape scaleAndRotate(const TopoDS_Shape& input) const;
 
+    /// the view's hatches travel with it in a recursive copy
+    std::vector<App::DocumentObject*> getCopyCompanions() const override;
     std::vector<TechDraw::DrawHatch*> getHatches() const;
     std::vector<TechDraw::DrawGeomHatch*> getGeomHatches() const;
     std::vector<TechDraw::DrawViewDimension*> getDimensions() const;

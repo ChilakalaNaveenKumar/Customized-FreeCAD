@@ -3777,6 +3777,27 @@ void Document::breakDependency(DocumentObject* pcObject, const bool clear) // NO
 }
 
 std::vector<DocumentObject*>
+Document::getCopyDependencyList(const std::vector<DocumentObject*>& objs, int options)
+{
+    std::vector<DocumentObject*> roots = objs;
+    std::set<DocumentObject*> known(roots.begin(), roots.end());
+    for (;;) {
+        auto deps = getDependencyList(roots, options);
+        const auto count = roots.size();
+        for (auto obj : deps) {
+            for (auto companion : obj->getCopyCompanions()) {
+                if (companion && companion->isAttachedToDocument() && known.insert(companion).second) {
+                    roots.push_back(companion);
+                }
+            }
+        }
+        if (roots.size() == count) {
+            return deps;
+        }
+    }
+}
+
+std::vector<DocumentObject*>
 Document::copyObject(const std::vector<DocumentObject*>& objs, bool recursive, bool returnAll)
 {
     std::vector<DocumentObject*> deps;
@@ -3784,7 +3805,7 @@ Document::copyObject(const std::vector<DocumentObject*>& objs, bool recursive, b
         deps = objs;
     }
     else {
-        deps = getDependencyList(objs, DepNoXLinked | DepSort);
+        deps = getCopyDependencyList(objs, DepNoXLinked | DepSort);
     }
 
     if (!testStatus(TempDoc) && !isSaved() && PropertyXLink::hasXLink(deps)) {

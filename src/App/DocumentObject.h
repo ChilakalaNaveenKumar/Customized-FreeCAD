@@ -1023,6 +1023,12 @@ public:
         return true;
     }
 
+    /// Objects that link to this one and must be copied along with it (e.g. the hatches of a view).
+    virtual std::vector<DocumentObject*> getCopyCompanions() const
+    {
+        return {};
+    }
+
     /// Check whether this object is a link.
     virtual bool isLink() const
     {
