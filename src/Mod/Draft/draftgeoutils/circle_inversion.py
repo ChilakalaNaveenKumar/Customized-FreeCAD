@@ -53,7 +53,7 @@ def pointInversion(circle, point):
     It will return `None` if the given point is equal to the center
     of the circle.
     """
-    if geomType(circle) != "Circle" or isinstance(point, App.Vector):
+    if geomType(circle) != "Circle" or not isinstance(point, App.Vector):
         print("debug: pointInversion bad parameters!")
         return None
 

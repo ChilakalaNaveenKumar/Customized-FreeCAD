@@ -128,7 +128,7 @@ def display_external(internal_value, decimals=None, dim="Length", showUnit=True,
     if not showUnit:
         uom = ""
 
-    decimals = abs(decimals)  # prevent negative values
+    decimals = 2 if decimals is None else abs(decimals)  # prevent negative values
     fmt = "{0:." + str(decimals) + "f} " + uom
     display = fmt.format(float(internal_value) / float(conversion))
     display = display.replace(".", QtCore.QLocale().decimalPoint())

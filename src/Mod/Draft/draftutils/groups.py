@@ -94,6 +94,7 @@ def get_group_names(doc=None):
 
         Otherwise returns an empty list.
     """
+    found = True
     if not doc:
         found, doc = utils.find_doc(App.activeDocument())
 
@@ -129,8 +130,7 @@ def ungroup(obj):
         Since a label is not guaranteed to be unique in a document,
         it will use the first object found with this label.
     """
-    if isinstance(obj, str):
-        obj_str = obj
+    obj_str = obj if isinstance(obj, str) else getattr(obj, "Name", str(obj))
 
     found, obj = utils.find_object(obj, doc=App.activeDocument())
     if not found:
@@ -177,11 +177,11 @@ def get_windows(obj):
         for o in obj.OutList:
             out.extend(get_windows(o))
         for i in obj.InList:
-            if utils.get_type(i.getLinkedObject()) == "Window" or utils.is_clone(obj, "Window"):
+            if utils.get_type(i.getLinkedObject()) == "Window" or utils.is_clone(i, "Window"):
                 if hasattr(i, "Hosts"):
                     if obj in i.Hosts:
                         out.append(i)
-            elif utils.get_type(i) == "Rebar" or utils.is_clone(obj, "Rebar"):
+            elif utils.get_type(i) == "Rebar" or utils.is_clone(i, "Rebar"):
                 if hasattr(i, "Host"):
                     if obj == i.Host:
                         out.append(i)
@@ -281,7 +281,7 @@ def getGroupContents(objectslist, walls=False, addgroups=False, spaces=False, no
     return get_group_contents(objectslist, walls, addgroups, spaces, noarchchild)
 
 
-def get_movable_children(objectslist, recursive=True, _donelist=[]):
+def get_movable_children(objectslist, recursive=True, _donelist=None):
     """Return a list of objects with child objects that move with a host.
 
     Builds a list of objects with all child objects (`obj.OutList`)
@@ -310,6 +310,8 @@ def get_movable_children(objectslist, recursive=True, _donelist=[]):
         set to `True`.
     """
     added = []
+    if _donelist is None:
+        _donelist = []
     if not isinstance(objectslist, list):
         objectslist = [objectslist]
 

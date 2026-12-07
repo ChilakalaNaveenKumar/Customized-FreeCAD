@@ -40,7 +40,7 @@ import FreeCADGui as Gui
 import DraftVecUtils
 from FreeCAD import Units as U
 from draftgeoutils import circles as geo_circles
-from draftgeoutils import circles as geo_circles_incomplete
+from draftgeoutils import circles_incomplete as geo_circles_incomplete
 from draftgeoutils import geometry as geo_geometry
 from draftguitools import gui_base
 from draftguitools import gui_base_original

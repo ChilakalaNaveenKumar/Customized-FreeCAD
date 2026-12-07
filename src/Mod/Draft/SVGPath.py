@@ -265,6 +265,7 @@ class FaceTreeNode:
         name : str
                face identifier
         """
+        enclosed = []
         for node in self.children:
             if node.face.Area > face.Area:
                 # new face could be encompassed
@@ -282,14 +283,15 @@ class FaceTreeNode:
                     and node.face.Wires[0].distToShape(face.Wires[0])[0] != 0.0
                 ):
                     # it does encompass the current child nodes face
-                    # create new node from face
-                    new = FaceTreeNode(face, name)
-                    # swap the new one with the child node
-                    self.children.remove(node)
-                    self.children.append(new)
-                    # add former child node as child to the new node
-                    new.children.append(node)
-                    return
+                    enclosed.append(node)
+        if enclosed:
+            # swap the new node with all the children it encompasses
+            new = FaceTreeNode(face, name)
+            for node in enclosed:
+                self.children.remove(node)
+                new.children.append(node)
+            self.children.append(new)
+            return
         # the face is not encompassing and is not encompassed (from) any
         # other face, we add it as new child
         new = FaceTreeNode(face, name)
@@ -663,11 +665,28 @@ class SvgPathParser:
         _arg = "(" + _num + _exp + ")"
         self.commands = pathcommandsre.findall(" ".join(data["d"]))
         self.argsre = re.compile(_arg, re.DOTALL)
+        self.arcnumre = re.compile("\\s*" + _arg, re.DOTALL)
+        self.arcflagre = re.compile("\\s*([01])")
         self.data = data
         self.paths = []
         self.shapes = []
         self.faces = None
         self.name = name
+
+    def _arc_args(self, argsstr):
+        """Split arc arguments; the two flags are single digits that may touch."""
+        argsstr = argsstr.replace(",", " ")
+        args = []
+        pos = 0
+        while True:
+            segment = []
+            for regex in (self.arcnumre,) * 3 + (self.arcflagre,) * 2 + (self.arcnumre,) * 2:
+                match = regex.match(argsstr, pos)
+                if not match:
+                    return args
+                segment.append(float(match.group(1)))
+                pos = match.end()
+            args.extend(segment)
 
     def parse(self):
         """
@@ -680,8 +699,11 @@ class SvgPathParser:
         for d, argsstr in self.commands:
             relative = d.islower()
 
-            _args = self.argsre.findall(argsstr.replace(",", " "))
-            args = [float(number) for number, exponent in _args]
+            if d in "Aa":
+                args = self._arc_args(argsstr.replace(",", " "))
+            else:
+                _args = self.argsre.findall(argsstr.replace(",", " "))
+                args = [float(number) for number, exponent in _args]
 
             if d in "Mm":
                 path.add_move(args.pop(0), args.pop(0), relative)

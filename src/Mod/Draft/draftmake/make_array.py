@@ -94,7 +94,7 @@ def make_array(base_object, arg1, arg2, arg3, arg4=None, arg5=None, arg6=None, u
         Array(new_obj)
 
     new_obj.Base = base_object
-    if arg6:
+    if arg6 is not None:
         if isinstance(arg1, (int, float, App.Units.Quantity)):
             new_obj.ArrayType = "circular"
             new_obj.RadialDistance = arg1
@@ -111,7 +111,7 @@ def make_array(base_object, arg1, arg2, arg3, arg4=None, arg5=None, arg6=None, u
             new_obj.NumberX = arg4
             new_obj.NumberY = arg5
             new_obj.NumberZ = arg6
-    elif arg4:
+    elif arg4 is not None:
         new_obj.ArrayType = "ortho"
         new_obj.IntervalX = arg1
         new_obj.IntervalY = arg2

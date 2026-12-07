@@ -348,48 +348,23 @@ def findHomotheticCenterOfCircles(circle1, circle2):
     http://en.wikipedia.org/wiki/Homothetic_center
     http://mathworld.wolfram.com/HomotheticCenter.html
     """
-    if geomType(circle1) == "Circle" and geomType(circle2) == "Circle":
+    if geomType(circle1) != "Circle" or geomType(circle2) != "Circle":
         print("debug: findHomotheticCenterOfCircles bad parameters!")
         return None
 
     if DraftVecUtils.equals(circle1.Curve.Center, circle2.Curve.Center):
         return None
 
-    cen1_cen2 = Part.LineSegment(circle1.Curve.Center, circle2.Curve.Center).toShape()
-    cenDir = vec(cen1_cen2)
-    cenDir.normalize()
-
-    # Get the perpendicular vector.
-    perpCenDir = cenDir.cross(App.Vector(0, 0, 1))
-    perpCenDir.normalize()
-
-    # Get point on first circle
-    p1 = App.Vector.add(circle1.Curve.Center, App.Vector(perpCenDir).multiply(circle1.Curve.Radius))
-
+    cen1 = circle1.Curve.Center
+    cen2 = circle2.Curve.Center
+    rad1 = circle1.Curve.Radius
+    rad2 = circle2.Curve.Radius
     centers = []
-    # Calculate inner homothetic center
-    # Get point on second circle
-    p2_inner = App.Vector.add(
-        circle1.Curve.Center, App.Vector(perpCenDir).multiply(-circle1.Curve.Radius)
-    )
-    hCenterInner = DraftVecUtils.intersect(
-        circle1.Curve.Center, circle2.Curve.Center, p1, p2_inner, True, True
-    )
-    if hCenterInner:
-        centers.append(hCenterInner)
-
-    # Calculate outer homothetic center; it only exists if the circles
-    # have different radii
-    if circle1.Curve.Radius != circle2.Curve.Radius:
-        # Get point on second circle
-        p2_outer = App.Vector.add(
-            circle1.Curve.Center, App.Vector(perpCenDir).multiply(circle1.Curve.Radius)
-        )
-        hCenterOuter = DraftVecUtils.intersect(
-            circle1.Curve.Center, circle2.Curve.Center, p1, p2_outer, True, True
-        )
-        if hCenterOuter:
-            centers.append(hCenterOuter)
+    # The inner center divides the line between the centers in the ratio
+    # of the radii; the outer one only exists if the radii differ.
+    centers.append(cen1 + (cen2 - cen1) * (rad1 / (rad1 + rad2)))
+    if rad1 != rad2:
+        centers.append(cen1 + (cen2 - cen1) * (rad1 / (rad1 - rad2)))
 
     if centers:
         return centers
@@ -411,7 +386,7 @@ def findRadicalAxis(circle1, circle2):
     --------
     findRadicalCenter
     """
-    if (geomType(circle1) == "Circle") and (geomType(circle2) == "Circle"):
+    if geomType(circle1) != "Circle" or geomType(circle2) != "Circle":
         print("debug: findRadicalAxis bad parameters! Must be circles.")
         return None
 
@@ -419,11 +394,11 @@ def findRadicalAxis(circle1, circle2):
         return None
 
     r1 = circle1.Curve.Radius
-    r2 = circle1.Curve.Radius
+    r2 = circle2.Curve.Radius
     cen1 = circle1.Curve.Center
     # dist .. the distance from cen1 to cen2.
     dist = DraftVecUtils.dist(cen1, circle2.Curve.Center)
-    cenDir = cen1.sub(circle2.Curve.Center)
+    cenDir = circle2.Curve.Center.sub(cen1)
     cenDir.normalize()
 
     # Get the perpendicular vector.
@@ -445,12 +420,7 @@ def findRadicalAxis(circle1, circle2):
     # of 1 unit from K.
     K_ = App.Vector.add(K, perpCenDir)
 
-    # Original code didn't specify the value of origin nor dir,
-    # so this is a guess:
-    # radicalAxis = Part.LineSegment(K, Vector.add(origin, dir))
-
-    origin = App.Vector(0, 0, 0)
-    radicalAxis = Part.LineSegment(K, App.Vector.add(origin, perpCenDir))
+    radicalAxis = Part.LineSegment(K, K_)
 
     if radicalAxis:
         return radicalAxis

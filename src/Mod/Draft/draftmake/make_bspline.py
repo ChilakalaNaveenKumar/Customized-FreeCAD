@@ -75,6 +75,7 @@ def make_bspline(pointslist, closed=False, placement=None, face=None, support=No
         for v in pointslist.Vertexes:
             nlist.append(v.Point)
         pointslist = nlist
+    pointslist = list(pointslist)
     if len(pointslist) < 2:
         _err = "Draft.make_bspline: not enough points"
         App.Console.PrintError(translate("draft", _err) + "\n")
@@ -84,7 +85,7 @@ def make_bspline(pointslist, closed=False, placement=None, face=None, support=No
             closed = True
             pointslist.pop()
             _err = "Draft.make_bspline: Equal endpoints forced closed"
-            App.Console.PrintWarning(translate("Draft", _err) + _err + "\n")
+            App.Console.PrintWarning(translate("Draft", _err) + "\n")
         else:
             # len == 2 and first == last   GIGO
             _err = "Draft.make_bspline: Invalid pointslist"

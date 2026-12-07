@@ -537,9 +537,7 @@ class ViewProviderLinearDimension(ViewProviderDimensionBase):
 
         # Special representation if we use 'Building US' scheme
         doc = obj.Document
-        if (not unit and doc.UnitSystem == doc.getEnumerationsOfProperty("UnitSystem")[5]) or (
-            unit == "arch"
-        ):
+        if (not unit and doc.UnitSystem.startswith("Building US")) or (unit == "arch"):
             self.string = App.Units.Quantity(length, App.Units.Length).UserString
             if self.string.count('"') > 1:
                 # multiple inch tokens

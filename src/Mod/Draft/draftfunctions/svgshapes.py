@@ -376,6 +376,7 @@ def get_path(
             wire.fixWire()
             egroups.append(Part.__sortEdges__(wire.Edges))
 
+    drawn = False
     for _edges in egroups:
         edata = ""
 
@@ -435,10 +436,13 @@ def get_path(
 
         if edata in pathdata:
             # do not draw a path on another identical path
-            return ""
-        else:
-            svg += edata
-            pathdata.append(edata)
+            continue
+        svg += edata
+        pathdata.append(edata)
+        drawn = True
+
+    if not drawn:
+        return ""
 
     svg += '" '
     svg += 'stroke="{}" '.format(stroke)

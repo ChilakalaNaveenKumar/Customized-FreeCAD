@@ -158,7 +158,7 @@ class Wire(DraftObject):
             if obj.Points[0] == obj.Points[-1]:
                 if not obj.Closed:
                     obj.Closed = True
-                obj.Points.pop()
+                obj.Points = obj.Points[:-1]
             if obj.Closed and (len(obj.Points) > 2):
                 pts = obj.Points
                 if getattr(obj, "Subdivisions", 0) > 0:

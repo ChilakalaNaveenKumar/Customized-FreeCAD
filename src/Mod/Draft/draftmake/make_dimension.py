@@ -626,6 +626,7 @@ def make_angular_dimension(
 
     # If the angle is larger than 360 degrees, make sure
     # it is smaller than 360
+    angles = list(angles)
     for n in range(len(angles)):
         if angles[n] > 360:
             angles[n] = angles[n] - 360
@@ -638,7 +639,7 @@ def make_angular_dimension(
 
     if normal:
         try:
-            utils.type_check([(dim_line, App.Vector)], name=_name)
+            utils.type_check([(normal, App.Vector)], name=_name)
         except TypeError:
             _err(translate("draft", "Wrong input: must be a vector."))
             return None

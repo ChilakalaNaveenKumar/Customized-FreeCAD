@@ -1480,6 +1480,7 @@ def replace_use_with_reference(file_path):
                     if ref_element is not None:
                         # defs tag could not be referenced by use tag.
                         if ref_element.tag.endswith("defs"):
+                            parent.remove(use)
                             continue
                         # make new element named freecad:used because use tag may have it own transform.
                         new_element = ET.Element("freecad:used")

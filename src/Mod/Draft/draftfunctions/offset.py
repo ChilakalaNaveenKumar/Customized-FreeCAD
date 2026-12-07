@@ -121,6 +121,7 @@ def offset(obj, delta, copy=False, bind=False, sym=False, occ=False):
             return nr * math.cos(math.pi / obj.FacesNumber)
 
     newwire = None
+    n1 = n2 = None
     if utils.get_type(obj) == "Circle":
         pass
     elif utils.get_type(obj) == "BSpline":

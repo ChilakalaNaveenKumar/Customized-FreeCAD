@@ -90,11 +90,11 @@ def get_dxf(obj, direction=None):
         result += "13\n" + str(p1.x) + "\n23\n" + str(p1.y) + "\n33\n" + str(p1.z) + "\n"
         result += "14\n" + str(p2.x) + "\n24\n" + str(p2.y) + "\n34\n" + str(p2.z) + "\n"
 
-    elif utils.get_type(obj) == "Annotation":
+    elif utils.get_type(obj) in ("Annotation", "App::Annotation"):
         # Only for App::Annotation
         p = _get_proj(obj.Position, plane=plane)
         count = 0
-        for t in obj.LabeLtext:
+        for t in obj.LabelText:
             result += "0\nTEXT\n8\n0\n62\n0\n"
             result += "10\n"
             result += str(p.x) + "\n20\n"

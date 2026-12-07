@@ -122,7 +122,9 @@ def polarArray(objectslist, center, angle, num):
     if not isinstance(objectslist, list):
         objectslist = [objectslist]
     fraction = float(angle) / num
-    for i in range(num):
+    # a full turn would put the last copy on top of the original
+    ncopies = num - 1 if angle % 360 == 0 else num
+    for i in range(ncopies):
         currangle = fraction + (i * fraction)
         rotate.rotate(objectslist, currangle, center, copy=True)
 

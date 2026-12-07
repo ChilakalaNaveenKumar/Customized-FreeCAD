@@ -105,7 +105,7 @@ def _are_vectors(v_x, v_y, v_z=None, name="Unknown"):
 def _are_integers(n_x, n_y, n_z=None, name="Unknown"):
     """Check that the numbers are integers, with minimum value of 1."""
     try:
-        if n_z:
+        if n_z is not None:
             utils.type_check([(n_x, int), (n_y, int), (n_z, int)], name=name)
         else:
             utils.type_check([(n_x, int), (n_y, int)], name=name)
@@ -119,7 +119,7 @@ def _are_integers(n_x, n_y, n_z=None, name="Unknown"):
     if n_y < 1:
         _wrn(translate("draft", "Input: number of elements must be at least 1. It is set to 1."))
         n_y = 1
-    if n_z and n_z < 1:
+    if n_z is not None and n_z < 1:
         _wrn(translate("draft", "Input: number of elements must be at least 1. It is set to 1."))
         n_z = 1
 
