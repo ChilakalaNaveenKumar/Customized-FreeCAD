@@ -2,16 +2,31 @@
 """Window checks for CAM job panels and small CAM fixes. Run: FCGUI_PLATFORM=offscreen fcgui.sh cam_window_check.py"""
 
 import os
+import sys
+import types
 import tempfile
 import traceback
+from types import SimpleNamespace
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from PySide import QtGui
+from PySide import QtCore, QtGui
 
 LOG = os.environ.get("CAM_WINDOW_LOG", os.path.join(tempfile.gettempdir(), "cam_window_check.log"))
 out = open(LOG, "w", buffering=1)
 bad = []
+
+
+def _watchdog():
+    w = QtGui.QApplication.activeModalWidget()
+    if w is not None:
+        w.close()
+    out.write("WATCHDOG timeout\n")
+    out.close()
+    os._exit(1)
+
+
+QtCore.QTimer.singleShot(120000, _watchdog)
 
 
 def check(cond, msg):
@@ -174,6 +189,139 @@ def test_import_base_geometry_with_unknown_label():  # PIT-P0995
         check(True, "importing base geometry from a label that matches nothing does nothing")
     except IndexError:
         check(False, "importBaseGeometry raised IndexError for an unknown label")
+    App.closeDocument(doc.Name)
+
+
+def test_array_rejects_base_without_tool_controller():  # PIT-P0992
+    import Path.Op.Gui.Array as Array
+
+    doc = App.newDocument("CArray")
+    op = doc.addObject("Path::FeaturePython", "Op")
+    fake = SimpleNamespace(Base=[op])
+    ok = Array.ObjectArray.isBaseCompatible(None, fake)
+    check(ok is False, "an array of a toolpath without tool controller is not compatible (%r)" % ok)
+    App.closeDocument(doc.Name)
+
+
+def test_toolbit_save_is_active_for_a_bit_without_file():  # PIT-P1025
+    from Path.Tool.toolbit.ui.cmd import CommandToolBitSave
+
+    fake = SimpleNamespace(selectedTool=lambda: SimpleNamespace(), saveAs=True)
+    try:
+        res = CommandToolBitSave.IsActive(fake)
+        check(res is True, "ToolBitSave.IsActive tolerates a tool bit without File (%r)" % res)
+    except AttributeError as e:
+        check(False, "ToolBitSave.IsActive raised %r" % (e,))
+
+
+def test_copy_command_with_empty_selection():  # PIT-P0994
+    import Path.Op.Gui.Copy as Copy
+
+    doc = App.newDocument("CCopy")
+    Gui.Selection.clearSelection()
+    real = Gui.doCommand
+    errors = []
+
+    def run(code):
+        try:
+            exec(code, {"FreeCAD": App, "FreeCADGui": Gui})
+        except Exception as e:
+            errors.append(e)
+
+    Gui.doCommand = run
+    try:
+        Copy.CommandPathCopy().Activated()
+    finally:
+        Gui.doCommand = real
+    check(
+        not errors, "the Copy command with nothing selected reports instead of raising %r" % errors
+    )
+    App.closeDocument(doc.Name)
+
+
+def test_image_builder_keeps_the_original_visibility():  # PIT-P0984
+    from Path.Main.Sanity.ImageBuilder import GuiImageBuilder
+
+    doc, job = make_job("CImg")
+    fake = SimpleNamespace(doc=Gui.getDocument(doc.Name))
+    visible = [o.Name for o in doc.Objects if o.Visibility]
+    GuiImageBuilder.record_visibility(fake)
+    GuiImageBuilder.record_visibility(fake)
+    check(
+        [o.Name for o in fake.visible] == visible and visible,
+        "the second record_visibility keeps the user's visible objects %r (got %r)"
+        % (visible, [o.Name for o in fake.visible]),
+    )
+    App.closeDocument(doc.Name)
+
+
+def test_camotics_slider_uses_set_enabled():  # PIT-P0982
+    from unittest import mock
+
+    sys.modules.setdefault("camotics", mock.MagicMock())
+    from Path.Main.Gui.Camotics import CAMoticsUI
+
+    calls = []
+    slider = SimpleNamespace(setEnabled=lambda v: calls.append(v))
+    fake = SimpleNamespace(
+        form=SimpleNamespace(timeSlider=slider, progressBar=SimpleNamespace(setValue=lambda v: 0))
+    )
+    CAMoticsUI.calculating(fake, 1.0)
+    CAMoticsUI.calculating(fake, 0.5)
+    check(calls == [True, False], "calculating() calls setEnabled(progress == 1) (%r)" % calls)
+
+
+def test_simulator_setup_tries_each_operation_for_a_tool():  # PIT-P0981
+    import Path.Main.Gui.Simulator as Sim
+
+    Checked = QtCore.Qt.CheckState.Checked
+    item = SimpleNamespace(checkState=lambda: Checked)
+    seen = []
+    cmds = SimpleNamespace(Path=SimpleNamespace(Commands=[1]))
+    fake = SimpleNamespace(
+        taskForm=SimpleNamespace(
+            form=SimpleNamespace(
+                listOperations=SimpleNamespace(count=lambda: 3, item=lambda i: item)
+            )
+        ),
+        operations=[cmds, cmds, cmds],
+        job=SimpleNamespace(Stock=SimpleNamespace(Shape=None)),
+        isVoxel=False,
+        cutMaterial=SimpleNamespace(),
+        tool=None,
+        UpdateProgress=lambda: None,
+    )
+
+    def setup_op(i):
+        seen.append(i)
+        if i == 1:
+            fake.tool = object()
+
+    fake.SetupOperation = setup_op
+    Sim.PathSimulation.SetupSimulation(fake)
+    check(
+        seen == [0, 1],
+        "SetupSimulation advances to the next operation until a tool is found (%r)" % seen,
+    )
+
+
+def test_tag_panel_applies_fields_inside_the_transaction():  # PIT-P0973
+    import Path.Dressup.Gui.Tags as TagsGui
+
+    doc = App.newDocument("CTag")
+    App.setActiveDocument(doc.Name)
+    doc.openTransaction("Edit HoldingTags Dress-up")
+
+    def get_fields():
+        doc.addObject("App::FeaturePython", "Made")
+
+    fake = SimpleNamespace(isDirty=True, getFields=get_fields, cleanup=lambda gui: None)
+    TagsGui.PathDressupTagTaskPanel.accept(fake)
+    doc.undo()
+    check(
+        doc.getObject("Made") is None,
+        "the field changes made on accept are undone with the dialog's transaction",
+    )
     App.closeDocument(doc.Name)
 
 
