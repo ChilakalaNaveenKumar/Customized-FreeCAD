@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
 add_executable(Mesh_tests_run
+        Core/Algorithm.cpp
         Core/KDTree.cpp
         Core/MeshIO.cpp
         Exporter.cpp

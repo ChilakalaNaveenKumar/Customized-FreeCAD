@@ -2183,9 +2183,10 @@ void MeshRefEdgeToFacets::Rebuild()
     FacetIndex index = 0;
     for (auto it = rFacets.begin(); it != rFacets.end(); ++it, ++index) {
         for (int i = 0; i < 3; i++) {
-            MeshEdge e;
-            e.first = it->_aulPoints[i];
-            e.second = it->_aulPoints[(i + 1) % 3];
+            // both facets of an edge see it in opposite directions, so key it undirected
+            PointIndex a = it->_aulPoints[i];
+            PointIndex b = it->_aulPoints[(i + 1) % 3];
+            MeshEdge e(std::min(a, b), std::max(a, b));
             auto jt = _map.find(e);
             if (jt == _map.end()) {
                 _map[e].first = index;
@@ -2200,7 +2201,9 @@ void MeshRefEdgeToFacets::Rebuild()
 
 const std::pair<FacetIndex, FacetIndex>& MeshRefEdgeToFacets::operator[](const MeshEdge& edge) const
 {
-    return _map.find(edge)->second;
+    static const std::pair<FacetIndex, FacetIndex> none(FACET_INDEX_MAX, FACET_INDEX_MAX);
+    auto it = _map.find(MeshEdge(std::min(edge.first, edge.second), std::max(edge.first, edge.second)));
+    return it != _map.end() ? it->second : none;
 }
 
 //----------------------------------------------------------------------------
