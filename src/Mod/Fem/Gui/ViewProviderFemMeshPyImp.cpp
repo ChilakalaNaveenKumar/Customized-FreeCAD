@@ -281,7 +281,7 @@ Py::Dict ViewProviderFemMeshPy::getNodeDisplacement() const
 void ViewProviderFemMeshPy::setNodeDisplacement(Py::Dict arg)
 {
     if (arg.size() == 0) {
-        this->getViewProviderFemMeshPtr()->resetColorByNodeId();
+        this->getViewProviderFemMeshPtr()->resetDisplacementByNodeId();
     }
     else {
         std::map<long, Base::Vector3d> NodeDispMap;

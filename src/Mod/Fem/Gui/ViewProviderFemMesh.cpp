@@ -606,6 +606,9 @@ PyObject* ViewProviderFemMesh::getPyObject()
 
 void ViewProviderFemMesh::setDisplacementByNodeId(const std::map<long, Base::Vector3d>& NodeDispMap)
 {
+    if (NodeDispMap.empty()) {
+        return;
+    }
     long startId = NodeDispMap.begin()->first;
     long endId = (--NodeDispMap.end())->first;
 
@@ -623,6 +626,9 @@ void ViewProviderFemMesh::setDisplacementByNodeId(
     const std::vector<Base::Vector3d>& NodeDisps
 )
 {
+    if (NodeIds.empty() || NodeIds.size() != NodeDisps.size()) {
+        return;
+    }
     long startId = *(std::min_element(NodeIds.begin(), NodeIds.end()));
     long endId = *(std::max_element(NodeIds.begin(), NodeIds.end()));
 
@@ -646,7 +652,11 @@ void ViewProviderFemMesh::setDisplacementByNodeIdHelper(
     for (std::vector<unsigned long>::const_iterator it = vNodeElementIdx.begin();
          it != vNodeElementIdx.end();
          ++it, i++) {
-        DisplacementVector[i] = DispVector[*it - startId];
+        // nodes that are not part of the given displacements do not move
+        long index = static_cast<long>(*it) - startId;
+        if (index >= 0 && index < static_cast<long>(DispVector.size())) {
+            DisplacementVector[i] = DispVector[index];
+        }
     }
     applyDisplacementToNodes(1.0);
 }
@@ -692,6 +702,9 @@ void ViewProviderFemMesh::setColorByNodeId(
     const std::vector<Base::Color>& NodeColors
 )
 {
+    if (NodeIds.empty() || NodeIds.size() != NodeColors.size()) {
+        return;
+    }
     long endId = *(std::max_element(NodeIds.begin(), NodeIds.end()));
 
     std::vector<Base::Color> colorVec(endId + 1, Base::Color(0, 1, 0));
@@ -715,7 +728,9 @@ void ViewProviderFemMesh::setColorByNodeIdHelper(const std::vector<Base::Color>&
     for (std::vector<unsigned long>::const_iterator it = vNodeElementIdx.begin();
          it != vNodeElementIdx.end();
          ++it, i++) {
-        colors[i] = SbColor(colorVec[*it].r, colorVec[*it].g, colorVec[*it].b);
+        if (*it < colorVec.size()) {
+            colors[i] = SbColor(colorVec[*it].r, colorVec[*it].g, colorVec[*it].b);
+        }
     }
 
     pcShapeMaterial->diffuseColor.finishEditing();
