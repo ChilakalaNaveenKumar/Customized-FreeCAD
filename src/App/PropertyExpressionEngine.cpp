@@ -834,7 +834,11 @@ PropertyExpressionEngine::validateExpression(const ObjectIdentifier& path,
     DocumentObject* pathDocObj = usePath.getDocumentObject();
     assert(pathDocObj);
 
-    if (GetApplication().isFineGrainedRecomputeEnabled()) {
+    // Restore a saved expression as it was: a spreadsheet cell can close an object-level loop
+    // that is no property cycle, and refusing it here drops the expression (GH-31956)
+    const bool restoring = pathDocObj->getDocument()
+        && pathDocObj->getDocument()->testStatus(Document::Restoring);
+    if (!restoring && GetApplication().isFineGrainedRecomputeEnabled()) {
         // Fully mimics the else part except for taking into account input properties.
         auto inList = pathDocObj->getInListEx(true);
 
@@ -852,7 +856,7 @@ PropertyExpressionEngine::validateExpression(const ObjectIdentifier& path,
             }
         }
     }
-    else {
+    else if (!restoring) {
         auto inList = pathDocObj->getInListEx(true);
         for (auto& v : expr->getDepObjects()) {
             auto docObj = v.first;
