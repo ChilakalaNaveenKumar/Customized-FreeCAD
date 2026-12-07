@@ -1513,6 +1513,16 @@ void StdCmdDuplicateSelection::activated(int iMsg)
                 return;
             }
         }
+        // objects copied along with the chosen ones, e.g. the hatches of a view (GH-32123)
+        for (std::size_t i = 0; i < sel.size(); ++i) {
+            for (auto companion : sel[i]->getCopyCompanions()) {
+                if (companion && companion->isAttachedToDocument()
+                    && std::find(sel.begin(), sel.end(), companion) == sel.end()) {
+                    sel.push_back(companion);
+                }
+            }
+        }
+
         std::vector<App::Document*> unsaved;
         hasXLink = App::PropertyXLink::hasXLink(sel, &unsaved);
         if (!unsaved.empty()) {
