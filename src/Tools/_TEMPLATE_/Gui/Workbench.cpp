@@ -42,7 +42,10 @@ Gui::MenuItem* Workbench::setupMenuBar() const
     Gui::MenuItem* root = StdWorkbench::setupMenuBar();
     Gui::MenuItem* item = root->findItem("&Windows");
     Gui::MenuItem* test = new Gui::MenuItem;
-    root->insertItem(item, test);
+    if (!root->insertItem(item, test)) {
+        // there is no Windows menu to go before, so do not lose the new menu
+        root->appendItem(test);
+    }
     test->setCommand("_TEMPLATE_");
     *test << "_TEMPLATE__Test";
     return root;
