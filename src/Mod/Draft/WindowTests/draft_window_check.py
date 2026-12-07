@@ -458,6 +458,32 @@ def test_label_points_update_before_its_view_properties_exist():  # PIT-P0392
             check(False, "updateData(Points) raised %r" % (e,))
 
 
+def test_extrude_face_sets_direction_and_distance():  # GH-33414
+    import Part
+    from draftguitools import gui_trimex
+
+    doc = App.newDocument("ExtrudeFace")
+    face = doc.addObject("Part::Feature", "Face")
+    face.Shape = Part.makePlane(10, 20)
+    doc.recompute()
+    trim = gui_trimex.Trimex.__new__(gui_trimex.Trimex)
+    trim.doc = doc
+    trim.extrudeMode = True
+    trim.extrudeBase = face
+    trim.shift = False
+    trim.ghost = []
+    trim.extrude = lambda shift=False, real=False: App.Vector(0, 0, 30)
+    trim.trimObject()
+    ext = trim.obj
+    stored = (ext.DirMode, tuple(ext.Dir), ext.LengthFwd.Value)
+    check(
+        stored == ("Custom", (0.0, 0.0, 1.0), 30.0),
+        "the distance is stored in LengthFwd with a unit direction, as BIM_Extrude does (%r)"
+        % (stored,),
+    )
+    App.closeDocument(doc.Name)
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
