@@ -185,6 +185,11 @@ GeoFeatureGroupExtension::addObjects(std::vector<App::DocumentObject*> objects)
         // The old group decides which related objects leave with the object: what stays there
         // (e.g. the features of a Body) is only taken if the object needs it (GH-30501)
         auto* oldGroup = App::GeoFeatureGroupExtension::getGroupOfObject(object);
+        // what sits in another group (e.g. a Body feature the object mirrors) stays there (GH-26099)
+        std::erase_if(links, [&](App::DocumentObject* link) {
+            auto* linkGroup = App::GeoFeatureGroupExtension::getGroupOfObject(link);
+            return linkGroup && linkGroup != oldGroup;
+        });
         if (oldGroup && oldGroup != getExtendedObject()) {
             oldGroup->getExtensionByType<App::GroupExtension>()->removeObject(object);
             std::erase_if(links, [&](App::DocumentObject* link) {

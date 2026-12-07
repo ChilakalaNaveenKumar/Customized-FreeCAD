@@ -245,6 +245,41 @@ TEST_F(DocumentObjectTest, movingOutOfBodyKeepsBodyFeatures)
     EXPECT_TRUE(Base::Interpreter().runStringObject("_result").isTrue());
 }
 
+// GH-26099: an object dropped into a part leaves the objects it links to in their own group
+TEST_F(DocumentObjectTest, addingToPartKeepsLinkedObjectsInTheirGroups)
+{
+    auto part = _doc->addObject("App::Part", "Part");
+    auto inner = _doc->addObject("App::Part", "Inner");
+    auto other = _doc->addObject("App::Part", "Other");
+    auto partGroup = part->getExtensionByType<GroupExtension>();
+    auto innerGroup = inner->getExtensionByType<GroupExtension>();
+    auto otherGroup = other->getExtensionByType<GroupExtension>();
+    partGroup->addObject(inner);
+    auto linkTo = [this](const char* name, DocumentObject* source) {
+        auto obj = _doc->addObject("App::FeaturePython", name);
+        auto prop = obj->addDynamicProperty("App::PropertyLink", "Source");
+        static_cast<App::PropertyLink*>(prop)->setValue(source);
+        return obj;
+    };
+    auto inInner = _doc->addObject("App::FeaturePython", "InInner");
+    innerGroup->addObject(inInner);
+    auto inOther = _doc->addObject("App::FeaturePython", "InOther");
+    otherGroup->addObject(inOther);
+    auto atRoot = _doc->addObject("App::FeaturePython", "AtRoot");
+    auto mirrorInner = linkTo("MirrorInner", inInner);
+    auto mirrorOther = linkTo("MirrorOther", inOther);
+    auto mirrorRoot = linkTo("MirrorRoot", atRoot);
+
+    partGroup->addObjects({mirrorInner, mirrorOther, mirrorRoot});
+
+    EXPECT_EQ(innerGroup->Group.getValues(), std::vector<DocumentObject*> {inInner});
+    EXPECT_EQ(otherGroup->Group.getValues(), std::vector<DocumentObject*> {inOther});
+    EXPECT_EQ(
+        partGroup->Group.getValues(),
+        (std::vector<DocumentObject*> {inner, mirrorInner, mirrorOther, atRoot, mirrorRoot})
+    );
+}
+
 // GH-30941: the Label tooltips do not show the string encoding
 TEST_F(DocumentObjectTest, labelDocumentationHasNoEncoding)
 {
