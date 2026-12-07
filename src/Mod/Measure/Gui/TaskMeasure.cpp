@@ -348,28 +348,6 @@ void TaskMeasure::tryUpdate()
         return;
     }
 
-    // Reset selection if the selected object is not valid
-    for (auto sel : Gui::Selection().getSelection()) {
-        App::DocumentObject* ob = sel.pObject;
-        App::DocumentObject* sub = ob ? ob->getSubObject(sel.SubName) : nullptr;
-        if (!sub) {
-            continue;
-        }
-
-        // Resolve App::Link
-        if (auto link = freecad_cast<App::Link*>(sub)) {
-            sub = link->getLinkedObject(true);
-        }
-
-        std::string mod = Base::Type::getModuleName(sub->getTypeId().getName());
-        if (!App::MeasureManager::hasMeasureHandler(mod.c_str())) {
-            Base::Console().message("No measure handler available for geometry of module: {}\n", mod);
-            // Clearing inside the selection callback re-enters the 3D view's selection handling.
-            QTimer::singleShot(0, this, &TaskMeasure::clearSelection);
-            return;
-        }
-    }
-
     valueResult->setText("-");
     if (typeInfo) {
         typeInfo->resetUIState();
@@ -380,6 +358,18 @@ void TaskMeasure::tryUpdate()
 
     App::MeasureSelection selection;
     for (auto s : Gui::Selection().getSelection(doc->getName(), Gui::ResolveMode::NoResolve)) {
+        // Leave the user's selection alone: only items with a measure handler are measured.
+        App::DocumentObject* resolved = s.pObject ? s.pObject->getSubObject(s.SubName) : nullptr;
+        if (resolved) {
+            if (auto link = freecad_cast<App::Link*>(resolved)) {
+                resolved = link->getLinkedObject(true);
+            }
+            std::string mod = Base::Type::getModuleName(resolved->getTypeId().getName());
+            if (!App::MeasureManager::hasMeasureHandler(mod.c_str())) {
+                Base::Console().message("No measure handler available for geometry of module: {}\n", mod);
+                continue;
+            }
+        }
         App::SubObjectT sub(s.pObject, s.SubName);
 
         App::MeasureSelectionItem item = {sub, Base::Vector3d(s.x, s.y, s.z)};
