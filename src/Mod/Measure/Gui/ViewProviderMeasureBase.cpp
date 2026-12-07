@@ -24,6 +24,7 @@
 #include "Gui/Application.h"
 #include "Gui/MDIView.h"
 
+#include <cmath>
 #include <functional>
 
 #include <Inventor/actions/SoGetMatrixAction.h>
@@ -59,6 +60,18 @@
 
 using namespace MeasureGui;
 using namespace Measure;
+
+namespace
+{
+// A label further away than this cannot be a real position and breaks camera fitting.
+constexpr double maxLabelCoordinate = 1.0e9;
+
+bool isUsableLabelPosition(const Base::Vector3d& pos)
+{
+    return std::abs(pos.x) <= maxLabelCoordinate && std::abs(pos.y) <= maxLabelCoordinate
+        && std::abs(pos.z) <= maxLabelCoordinate;
+}
+}  // namespace
 
 
 PROPERTY_SOURCE(MeasureGui::ViewProviderMeasureGroup, Gui::ViewProviderDocumentObjectGroup)
@@ -281,6 +294,11 @@ void ViewProviderMeasureBase::finishRestoring()
 {
     // Restore dragger position from saved property
     Base::Vector3d pos = LabelPosition.getValue();
+    if (!isUsableLabelPosition(pos)) {
+        Base::Console().warning("Measure label position is out of range, resetting it\n");
+        pos = Base::Vector3d();
+        LabelPosition.setValue(pos);
+    }
     setLabelTranslation(toSbVec3f(pos));
 
     if (Visibility.getValue() && isSubjectVisible()) {
@@ -361,9 +379,15 @@ void ViewProviderMeasureBase::onLabelMoveStart()
 void ViewProviderMeasureBase::onLabelMoveFinish()
 {
     SbVec3f currentLabelPos = pLabelTranslation->translation.getValue();
+    const Base::Vector3d newPos(currentLabelPos[0], currentLabelPos[1], currentLabelPos[2]);
+    if (!isUsableLabelPosition(newPos)) {
+        // keep the last valid position when the drag produced a runaway value
+        setLabelTranslation(toSbVec3f(LabelPosition.getValue()));
+        return;
+    }
     pDraggerFrame->translation.setValue(currentLabelPos);
     pDragger->translation.setValue(SbVec3f(0.0f, 0.0f, 0.0f));
-    LabelPosition.setValue(Base::Vector3d(currentLabelPos[0], currentLabelPos[1], currentLabelPos[2]));
+    LabelPosition.setValue(newPos);
 }
 
 void ViewProviderMeasureBase::setLabelValue(const Base::Quantity& value)

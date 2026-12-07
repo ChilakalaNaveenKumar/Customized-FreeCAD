@@ -240,7 +240,7 @@ TaskMeasure::TaskMeasure()
 
     if (auto* doc = Gui::Application::Instance->activeDocument()) {
         mTargetDoc = doc;
-        mTargetDoc->openCommand("Add Measurement");
+        doc->openCommand("Add Measurement");
     }
 
     setAutoCloseOnDeletedDocument(true);
@@ -566,9 +566,9 @@ bool TaskMeasure::apply(bool reset)
     }
 
     // Commit transaction
-    if (mTargetDoc) {
-        mTargetDoc->commitCommand();
-        mTargetDoc->openCommand("Add Measurement");
+    if (auto* targetDoc = mTargetDoc.getDocument()) {
+        targetDoc->commitCommand();
+        targetDoc->openCommand("Add Measurement");
     }
     return false;
 }
@@ -579,8 +579,8 @@ bool TaskMeasure::reject()
 
     // Commit after removing the preview measurement so only intended changes (sector flip)
     // remain in the document transaction.
-    if (mTargetDoc) {
-        mTargetDoc->commitCommand();
+    if (auto* targetDoc = mTargetDoc.getDocument()) {
+        targetDoc->commitCommand();
     }
     closeDialog();
     return false;

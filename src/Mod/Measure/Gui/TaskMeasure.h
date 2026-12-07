@@ -38,6 +38,7 @@
 #include <App/Document.h>
 #include <App/MeasureManager.h>
 #include <Gui/Document.h>
+#include <Gui/DocumentObserver.h>
 
 #include <Mod/Measure/App/MeasureBase.h>
 #include <Mod/Measure/Gui/ViewProviderMeasureBase.h>
@@ -125,7 +126,7 @@ private:
     // Stores if delta measures shall be shown
     bool mAutoSave = false;
     bool mGreedySelection = false;
-    Gui::Document* mTargetDoc;
+    Gui::DocumentT mTargetDoc;
 };
 
 // When creating a new TaskMeasureTypeInfo, remember to add it to TaskMeasure::createTypeInfo
