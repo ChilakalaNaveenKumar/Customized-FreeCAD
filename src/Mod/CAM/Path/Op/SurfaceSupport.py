@@ -1268,7 +1268,7 @@ def _makeSTL(model, obj, ocl, model_type=None):
         ang_def = 0.15
 
     if model_type == "M":
-        facets = model.Mesh.Facets.Points
+        facets = (f.Points for f in model.Mesh.Facets)
     else:
         if hasattr(model, "Shape"):
             shape = model.Shape
@@ -1287,6 +1287,9 @@ def _makeSTL(model, obj, ocl, model_type=None):
     stl = ocl.STLSurf()
     for tri in facets:
         v1, v2, v3 = tri
+        # a triangle with two equal corners trips OCL's closestPoint assertion (GH-33271)
+        if v1 == v2 or v2 == v3 or v3 == v1:
+            continue
         t = ocl.Triangle(
             ocl.Point(v1[0], v1[1], v1[2]),
             ocl.Point(v2[0], v2[1], v2[2]),
