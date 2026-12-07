@@ -164,3 +164,22 @@ TEST_F(ApplicationTest, newDocumentAnnouncesDefaultLabel)
     app.closeDocument(plain->getName());
     app.closeDocument(named->getName());
 }
+
+// GH-28683: a document opened by a relative path remembers its absolute file name
+TEST_F(ApplicationTest, openDocumentByRelativePathStoresAbsoluteFileName)
+{
+    auto& app = App::GetApplication();
+    tests::TempDirectory dir {"fc_relpath"};
+    App::Document* doc = app.newDocument("RelPathBox", "RelPathBox");
+    ASSERT_TRUE(doc->saveAs((dir.path() / "relbox.FCStd").string().c_str()));
+    app.closeDocument(doc->getName());
+
+    const auto oldCwd = std::filesystem::current_path();
+    std::filesystem::current_path(dir.path());
+    App::Document* opened = app.openDocument("relbox.FCStd");
+    std::filesystem::current_path(oldCwd);
+    ASSERT_NE(opened, nullptr);
+    EXPECT_TRUE(std::filesystem::path(opened->FileName.getValue()).is_absolute())
+        << opened->FileName.getValue();
+    app.closeDocument(opened->getName());
+}

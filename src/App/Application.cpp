@@ -1252,7 +1252,11 @@ Document* Application::openDocumentPrivate(const char * FileName,
 
     initFlags.createView &= isMainDoc;
     Document* newDoc = newDocument(name.c_str(), label, initFlags);
-    newDoc->FileName.setValue(propFileName==FileName?File.filePath():propFileName);
+    // Store an absolute path: a relative one (command line) would be resolved against
+    // other documents' folders by external links
+    newDoc->FileName.setValue(propFileName == FileName
+            ? QFileInfo(QString::fromUtf8(File.filePath().c_str())).absoluteFilePath().toStdString()
+            : std::string(propFileName));
 
     try {
         // read the document
