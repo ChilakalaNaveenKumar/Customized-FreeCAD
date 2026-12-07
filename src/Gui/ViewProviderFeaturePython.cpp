@@ -76,7 +76,8 @@ ViewProviderFeaturePythonImp::~ViewProviderFeaturePythonImp()
         e.clear();
     }
 
-    this->selectionObserver.~SelectionObserverPythonHandler();
+    // Drop the observer's callables while holding the GIL; the member is destroyed afterwards
+    this->selectionObserver = SelectionObserverPythonHandler();
 }
 
 void ViewProviderFeaturePythonImp::init(PyObject* pyobj)
