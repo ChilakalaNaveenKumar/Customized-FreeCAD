@@ -66,6 +66,11 @@ void Edgecluster::Perform()
 
     // now, iterate through the edges to sort and cluster them
 
+    if (m_vertices.empty()) {
+        m_done = true;
+        return;
+    }
+
     do {
         m_edges.clear();
         // Lets start with a vertice that only has one edge (that means start or end point of the

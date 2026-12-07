@@ -116,7 +116,7 @@ PyObject* TopoShapeShellPy::add(PyObject* args)
             getTopoShapePtr()->mapSubElement(shape);
             if (!check.IsValid()) {
                 ShapeUpgrade_ShellSewing sewShell;
-                getTopoShapePtr()->setShape(sewShell.ApplySewing(shell));
+                shell = sewShell.ApplySewing(shell);
             }
         }
         else {
