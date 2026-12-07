@@ -216,3 +216,22 @@ class TestPartDesignReproGui(unittest.TestCase):
         boxes[0].setChecked(True)
         self.flush(1500)
         self.assertLess(multi.Shape.Volume, volume - 1)
+
+    # GH-10533
+    def test_mirrored_takes_a_clicked_origin_plane(self):
+        body = self.doc.addObject("PartDesign::Body", "Body")
+        FreeCADGui.activeView().setActiveObject("pdbody", body)
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
+        box.Placement.Base = FreeCAD.Vector(5, 5, 0)
+        self.doc.recompute()
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(box)
+        FreeCADGui.runCommand("PartDesign_Mirrored")
+        self.flush(200)
+        mirrored = [o for o in self.doc.Objects if o.isDerivedFrom("PartDesign::Mirrored")][0]
+        for role in ("XZ_Plane", "YZ_Plane"):
+            plane = [f for f in body.Origin.OriginFeatures if f.Role == role][0]
+            FreeCADGui.Selection.clearSelection()
+            FreeCADGui.Selection.addSelection(self.doc.Name, body.Name, f"Origin.{plane.Name}.")
+            self.flush(200)
+            self.assertEqual(mirrored.MirrorPlane[0], plane)

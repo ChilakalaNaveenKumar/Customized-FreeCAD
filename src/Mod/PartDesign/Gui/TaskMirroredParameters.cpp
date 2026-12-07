@@ -133,9 +133,17 @@ void TaskMirroredParameters::updateUI()
 
 void TaskMirroredParameters::onSelectionChanged(const Gui::SelectionChanges& msg)
 {
-    // Handle selection ONLY when in reference selection mode
-    if (selectionMode == SelectionMode::None || msg.Type != Gui::SelectionChanges::AddSelection) {
+    if (msg.Type != Gui::SelectionChanges::AddSelection) {
         return;
+    }
+    // outside reference selection mode only the origin planes the panel shows are picked
+    if (selectionMode == SelectionMode::None) {
+        App::Document* doc = getObject()->getDocument();
+        auto* picked = strcmp(msg.pDocName, doc->getName()) == 0 ? doc->getObject(msg.pObjectName)
+                                                                 : nullptr;
+        if (!picked || !picked->isDerivedFrom<App::Plane>()) {
+            return;
+        }
     }
 
     if (originalSelected(msg)) {
