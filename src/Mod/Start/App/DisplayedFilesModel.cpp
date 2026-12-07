@@ -248,6 +248,7 @@ void DisplayedFilesModel::clear()
 {
     QMutexLocker locker(&_mutex);
     _fileInfoCache.clear();
+    _imageCache.clear();
 }
 
 QHash<int, QByteArray> DisplayedFilesModel::roleNames() const

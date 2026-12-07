@@ -94,3 +94,25 @@ TEST_F(FileUtilitiesTest, humanReadableSizeEB)
 {
     EXPECT_EQ("7.3 EB", Start::humanReadableSize(7.3e18));
 }
+
+TEST_F(FileUtilitiesTest, md5HashUsesFileUriOfAbsolutePath)
+{
+    // MD5 of file:///home/user/a%20b.FCStd as the thumbnail specification requires
+    EXPECT_EQ(
+        Start::getMD5Hash(QStringLiteral("/home/user/a b.FCStd")).toStdString(),
+        "668c510d8de125db0c5336679e4562df"
+    );
+}
+
+TEST_F(FileUtilitiesTest, md5HashKeepsWindowsDriveLetter)
+{
+    // MD5 of file:///C:/Users/x/a.FCStd
+    EXPECT_EQ(
+        Start::getMD5Hash(QStringLiteral("C:/Users/x/a.FCStd")).toStdString(),
+        "b3b608e99b41f92a21bfe0cb439a7f87"
+    );
+    EXPECT_NE(
+        Start::getMD5Hash(QStringLiteral("C:/Users/x/a.FCStd")),
+        Start::getMD5Hash(QStringLiteral("D:/Users/x/a.FCStd"))
+    );
+}

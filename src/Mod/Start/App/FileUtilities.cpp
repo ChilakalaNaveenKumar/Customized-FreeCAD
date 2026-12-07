@@ -44,8 +44,7 @@ QString Start::getMD5Hash(const QString& path)
 {
     // Use MD5 hash as specified here:
     // https://specifications.freedesktop.org/thumbnail-spec/0.8.0/thumbsave.html
-    QUrl url(path);
-    url.setScheme(QStringLiteral("file"));
+    const QUrl url = QUrl::fromLocalFile(path);
     QCryptographicHash hash(QCryptographicHash::Md5);
     hash.addData(url.toEncoded());
     const QByteArray ba = hash.result().toHex();
