@@ -77,6 +77,7 @@ SET(Draft_tests
     drafttests/test_oca.py
     drafttests/test_pivy.py
     drafttests/test_regressions.py
+    drafttests/test_lane_regressions.py
     drafttests/test_svg.py
     drafttests/README.md
     drafttests/Issue24314.dxf
