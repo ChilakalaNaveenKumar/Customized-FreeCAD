@@ -71,6 +71,7 @@
 #include "Macro.h"
 #include "MainWindow.h"
 #include "MainWindowPy.h"
+#include "ModuleIO.h"
 #include "PythonEditor.h"
 #include "PythonWrapper.h"
 #include "SoFCDB.h"
@@ -789,8 +790,17 @@ PyObject* ApplicationPy::sOpen(PyObject* /*self*/, PyObject* args)
         QString fileName = QString::fromUtf8(Utf8Name.c_str());
         FileHandler handler(fileName);
         if (!handler.openFile()) {
-            QString ext = handler.extension();
-            Base::Console().error("File type '{}' not supported\n", ext.toStdString());
+            // types of an import module (e.g. STEP) open as with File > Open (GH-34675)
+            QFileInfo fi(fileName);
+            auto& app = App::GetApplication();
+            if (!app.getImportModules(fi.completeSuffix().toLower().toStdString()).empty()
+                || !app.getImportModules(fi.suffix().toLower().toStdString()).empty()) {
+                ModuleIO::openFile(fileName);
+            }
+            else {
+                QString ext = handler.extension();
+                Base::Console().error("File type '{}' not supported\n", ext.toStdString());
+            }
         }
     }
     PY_CATCH;
