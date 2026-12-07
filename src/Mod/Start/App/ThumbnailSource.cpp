@@ -51,6 +51,9 @@ static struct F3DInstallation
 
 static QMutex mutex;
 
+// The probes only ask f3d for its version or option list, which is instant when it works
+constexpr int probeTimeoutMs = 5000;
+
 static std::tuple<int, int, int> extractF3DVersion(const QString& stdoutString)
 {
     int major {0};
@@ -58,14 +61,18 @@ static std::tuple<int, int, int> extractF3DVersion(const QString& stdoutString)
     int patch {0};
     for (auto lines = stdoutString.split(QLatin1Char('\n')); const auto& line : lines) {
         if (line.startsWith(QLatin1String("Version: "))) {
-            const auto substring = line.mid(8);
+            const auto substring = line.mid(9);  // after "Version: "
             if (auto split = substring.split(QLatin1Char('.')); split.size() >= 3) {
-                try {
-                    major = split[0].toInt();
-                    minor = split[1].toInt();
-                    patch = split[2].toInt();
+                bool majorOk {false};
+                bool minorOk {false};
+                const int newMajor = split[0].toInt(&majorOk);
+                const int newMinor = split[1].toInt(&minorOk);
+                if (majorOk && minorOk) {
+                    major = newMajor;
+                    minor = newMinor;
+                    patch = split[2].toInt();  // may carry a suffix such as "0-rc1"
                 }
-                catch (...) {
+                else {
                     Base::Console().log(
                         "Could not determine F3D version, disabling thumbnail generation\n"
                     );
@@ -106,7 +113,7 @@ static QStringList getF3DOptions(const QString& f3dPath)
         args << option << QStringLiteral("--no-render");
         QProcess process;
         process.start(f3dPath, args);
-        if (!process.waitForFinished()) {
+        if (!process.waitForFinished(probeTimeoutMs)) {
             process.kill();
             continue;
         }
@@ -137,8 +144,9 @@ static void setupF3D()
     const QStringList args {QLatin1String("--version")};
     QProcess process;
     process.start(f3dPath, args);
-    if (!process.waitForFinished()) {
+    if (!process.waitForFinished(probeTimeoutMs)) {
         process.kill();
+        return;
     }
     if (process.exitCode() != 0) {
         return;
