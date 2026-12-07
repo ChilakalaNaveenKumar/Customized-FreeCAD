@@ -278,6 +278,9 @@ PyObject* EditableDatumLabelPy::PyMake(PyTypeObject* type, PyObject* args, PyObj
         asBool(pyAutoDistance),
         asBool(pyAvoidMouseCursor)
     );
+    if (pyColor != Py_None) {
+        label->setColor(asColor(pyColor));  // the documented color argument (GH-33928)
+    }
     auto* wrapper = new EditableDatumLabelPy(label.get(), type);
     label.release();
     return wrapper;
