@@ -140,10 +140,9 @@ class Proxy(linear.Proxy, equationbase.FluxProxy):
         obj.FluxCoefficient = "Heat Conductivity"
         obj.FluxVariable = VARIABLES
         obj.FluxVariable = "Temperature"
-        # Electrostatic has priority 10, Heat has 20 and Flux needs
-        # to be solved before these equations
-        # therefore set priority to 25
-        obj.Priority = 25
+        # Equations with a higher priority are solved first: Electrostatic has
+        # priority 10 and Heat 20, Flux uses their fields and needs to come after
+        obj.Priority = 5
 
 
 class ViewProxy(linear.ViewProxy, equationbase.FluxViewProxy):

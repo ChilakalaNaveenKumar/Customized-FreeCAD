@@ -963,7 +963,6 @@ def makePostTableIndexOverFrames(doc, name="IndexOverFrames1D"):
 def _equation_creator(creator, base_solver, doc, name):
     eq = creator.create(doc, name)
     if base_solver:
-        eq.Priority = 255 - len(base_solver.Group)
         base_solver.addObject(eq)
     return eq
 

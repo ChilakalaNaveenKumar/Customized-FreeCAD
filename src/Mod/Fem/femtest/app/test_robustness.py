@@ -130,6 +130,16 @@ class TestWriters(unittest.TestCase):
             ],
         )
 
+    def test_elmer_flux_is_solved_after_the_equation_it_reads(self):
+        import ObjectsFem
+
+        doc = FreeCAD.newDocument("ElmerOrder")
+        solver = ObjectsFem.makeSolverElmer(doc, "Elmer")
+        flux = ObjectsFem.makeEquationFlux(doc, solver)
+        heat = ObjectsFem.makeEquationHeat(doc, solver)
+        # sifio writes the highest priority first
+        self.assertLess(flux.Priority, heat.Priority)
+
     def test_ccx_fluid_network_with_excluded_bending_stiffness(self):
         from femsolver.calculix import write_mesh
 
