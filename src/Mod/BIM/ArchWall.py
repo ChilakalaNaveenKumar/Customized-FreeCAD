@@ -2083,7 +2083,12 @@ class _ViewProviderWall(ArchComponent.ViewProviderComponent):
         super().contextMenuAddEdit(menu)
 
         actionFlipDirection = QtGui.QAction(
-            QtGui.QIcon(":/icons/Arch_Wall_Tree.svg"), translate("Arch", "Flip Direction"), menu
+            QtGui.QIcon(":/icons/Arch_Wall_Tree.svg"),
+            translate("Arch", "Flip wall side (swap Left/Right alignment)"),
+            menu,
+        )
+        actionFlipDirection.setToolTip(
+            translate("Arch", "Swaps the Align property of the wall between Left and Right")
         )
         QtCore.QObject.connect(
             actionFlipDirection, QtCore.SIGNAL("triggered()"), self.flipDirection

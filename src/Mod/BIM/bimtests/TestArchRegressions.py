@@ -9,6 +9,7 @@ import tempfile
 import threading
 
 import Arch
+import ArchWindow
 import Draft
 import FreeCAD as App
 
@@ -654,3 +655,43 @@ class TestArchRegressions(TestArchBase.TestArchBase):
         finally:
             params.RemBool("ConvertTypeAskAgain")
             params.RemBool("ConvertTypeKeepOriginal")
+
+    def test_project_setup_finds_the_existing_native_project(self):
+        """Project Setup reuses the IFC project of the document instead of adding a second."""
+        from nativeifc import ifc_tools
+
+        self.assertIsNone(ifc_tools.get_document_project(self.document))
+        project = ifc_tools.create_document_object(self.document, silent=True)
+        self.assertEqual(ifc_tools.get_document_project(self.document), project)
+        self.assertEqual(
+            len([o for o in self.document.Objects if getattr(o, "Class", "") == "IfcProject"]), 1
+        )
+
+    def test_door_operation_type_follows_hinge_and_opening_inversion(self):
+        """Inverting the hinge or the opening of a swing door swaps left and right once."""
+        door = Arch.makeWindowPreset(
+            "Simple door",
+            width=1000.0,
+            height=2000.0,
+            h1=50.0,
+            h2=50.0,
+            h3=0.0,
+            w1=100.0,
+            w2=40.0,
+            o1=0.0,
+            o2=50.0,
+        )
+        self.document.recompute()
+        provider = object.__new__(ArchWindow._ViewProviderWindow)
+        provider.Object = door
+        door.OperationType = "SINGLE_SWING_LEFT"
+        provider.invertHinge()
+        self.assertEqual(door.OperationType, "SINGLE_SWING_RIGHT")
+        provider.invertOpening()
+        self.assertEqual(door.OperationType, "SINGLE_SWING_LEFT")
+        door.OperationType = "DOUBLE_DOOR_SINGLE_SWING_OPPOSITE_RIGHT"
+        provider.invertOpening()
+        self.assertEqual(door.OperationType, "DOUBLE_DOOR_SINGLE_SWING_OPPOSITE_LEFT")
+        door.OperationType = "SLIDING_TO_LEFT"
+        provider.invertOpening()
+        self.assertEqual(door.OperationType, "SLIDING_TO_LEFT")

@@ -1145,7 +1145,22 @@ class _ViewProviderWindow(ArchComponent.ViewProviderComponent):
         pairs = [
             ["Mode" + str(i), "Mode" + str(i + 1)] for i in range(1, len(WindowOpeningModes), 2)
         ]
-        self.invertPairs(pairs)
+        if self.invertPairs(pairs):
+            self.swapOperationSide()
+
+    def swapOperationSide(self):
+        """swaps left and right in the IFC operation type of a swing door"""
+
+        obj = self.Object
+        if not hasattr(obj, "OperationType"):
+            return
+        swapped = {
+            "SINGLE_SWING_LEFT": "SINGLE_SWING_RIGHT",
+            "DOUBLE_DOOR_SINGLE_SWING_OPPOSITE_LEFT": "DOUBLE_DOOR_SINGLE_SWING_OPPOSITE_RIGHT",
+        }
+        swapped.update({v: k for k, v in list(swapped.items())})
+        if obj.OperationType in swapped:
+            obj.OperationType = swapped[obj.OperationType]
 
     def invertHinge(self):
         """swaps the hinge edge of a single hinge edge window"""
@@ -1168,7 +1183,7 @@ class _ViewProviderWindow(ArchComponent.ViewProviderComponent):
         pairs = [["Edge" + str(idx + 1), "Edge" + str(new + 1)]]
         self.invertPairs(pairs)
         # Also invert opening direction, so the door still opens towards
-        # the same side of the wall
+        # the same side of the wall (this swaps the operation type once)
         self.invertOpening()
 
     def invertPairs(self, pairs):
@@ -1189,10 +1204,11 @@ class _ViewProviderWindow(ArchComponent.ViewProviderComponent):
             if nparts != self.Object.WindowParts:
                 self.Object.WindowParts = nparts
                 FreeCAD.ActiveDocument.recompute()
-            else:
-                FreeCAD.Console.PrintWarning(
-                    translate("Arch", "This window has no defined opening") + "\n"
-                )
+                return True
+            FreeCAD.Console.PrintWarning(
+                translate("Arch", "This window has no defined opening") + "\n"
+            )
+        return False
 
 
 class _ArchWindowTaskPanel:

@@ -95,10 +95,12 @@ class BIM_ProjectManager:
                     # case 1: a project is selected
                     self.project = sel[0]
                     self.form.groupNewProject.setEnabled(False)
-            if hasattr(doc, "Proxy"):
-                # case 2: the actuve document is a project
-                if hasattr(doc.Proxy, "ifcfile"):
-                    self.project = doc
+            if not self.project:
+                # case 2: the active document is a project or contains one
+                from nativeifc import ifc_tools
+
+                self.project = ifc_tools.get_document_project(doc)
+                if self.project:
                     self.form.groupNewProject.setEnabled(False)
             if self.project:
                 from nativeifc import ifc_tools
@@ -212,9 +214,11 @@ class BIM_ProjectManager:
             from nativeifc import ifc_tools
 
             if self.form.radioNative2.isChecked():
-                self.project = ifc_tools.create_document_object(doc, silent=True)
-                if self.form.projectName.text():
-                    self.project.Label = self.form.projectName.text()
+                self.project = ifc_tools.get_document_project(doc)
+                if self.project is None:
+                    self.project = ifc_tools.create_document_object(doc, silent=True)
+                    if self.form.projectName.text():
+                        self.project.Label = self.form.projectName.text()
             elif self.form.radioNative3.isChecked():
                 self.project = ifc_tools.convert_document(doc, silent=True)
 

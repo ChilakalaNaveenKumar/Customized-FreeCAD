@@ -115,6 +115,19 @@ def create_document_object(document, filename=None, shapemode=0, strategy=0, sil
     return obj
 
 
+def get_document_project(document):
+    """Returns the native IFC project of the document (the document itself or one of its objects), or None"""
+
+    if hasattr(getattr(document, "Proxy", None), "ifcfile"):
+        return document
+    for obj in document.Objects:
+        if getattr(obj, "Class", None) == "IfcProject" and hasattr(
+            getattr(obj, "Proxy", None), "ifcfile"
+        ):
+            return obj
+    return None
+
+
 def convert_document(document, filename=None, shapemode=0, strategy=0, silent=False):
     """Converts the given FreeCAD document to an IFC document.
 
