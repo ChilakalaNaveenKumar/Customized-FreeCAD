@@ -49,6 +49,8 @@
 #include <Inventor/elements/SoShapeStyleElement.h>
 #include <Inventor/elements/SoSwitchElement.h>
 #include <Inventor/elements/SoTextureEnabledElement.h>
+#include <Inventor/elements/SoViewVolumeElement.h>
+#include <Inventor/elements/SoViewportRegionElement.h>
 #include <Inventor/events/SoLocation2Event.h>
 #include <Inventor/events/SoMouseButtonEvent.h>
 #include <Inventor/misc/SoChildList.h>
@@ -76,6 +78,7 @@
 
 #include <QOpenGLWidget>
 
+#include <App/Datums.h>
 #include <App/Document.h>
 #include <App/GeoFeature.h>
 #include <App/ElementNamingUtils.h>
@@ -456,12 +459,42 @@ std::vector<SoFCUnifiedSelection::PickedInfo> SoFCUnifiedSelection::getPickedLis
         return ret;
     }
 
+    // Coin reports on-top datum planes and lines in traversal order: put the nearest one first.
+    const SbViewVolume& viewVolume = SoViewVolumeElement::get(action->getState());
+    const SbVec3f viewDir = viewVolume.getProjectionDirection();
+    auto isDatum = [](const PickedInfo& info) {
+        App::DocumentObject* obj = info.vpd ? info.vpd->getObject() : nullptr;
+        App::DocumentObject* sobj = obj ? obj->getSubObject(info.element.c_str()) : nullptr;
+        return sobj && (sobj->isDerivedFrom<App::Plane>() || sobj->isDerivedFrom<App::Line>());
+    };
+    auto datumEnd = std::find_if_not(ret.begin(), ret.end(), isDatum);
+    std::stable_sort(ret.begin(), datumEnd, [&viewDir](const PickedInfo& a, const PickedInfo& b) {
+        return a.pp->getPoint().dot(viewDir) < b.pp->getPoint().dot(viewDir);
+    });
+
     // To identify the picking of lines in a concave area we have to get all intersection points.
     // If the preferred point is rejected by the active selection gate, choose the first allowed
     // candidate still inside the viewer pick radius.
-    auto pickedIndex = SelectionPickPolicy::choosePreferredPick(
-        getPickCandidates(ret, this->pcDocument)
+    auto candidates = getPickCandidates(ret, this->pcDocument);
+
+    // A later hit is close when it lies on the first hit's surface, within the pick radius there.
+    const SoPickedPoint* first = ret.front().pp;
+    const SbVec2s size = SoViewportRegionElement::get(action->getState()).getViewportSizePixels();
+    const float worldRadius = viewVolume.getWorldToScreenScale(
+        first->getPoint(),
+        action->getPickRadius() / std::max<float>(1.0F, size[0])
     );
+    SbVec3f normal(0.0F, 0.0F, 0.0F);
+    if (first->getDetail() && first->getDetail()->isOfType(SoFaceDetail::getClassTypeId())) {
+        normal = first->getNormal();
+    }
+    const bool hasNormal = normal.normalize() > 0.0F;
+    for (std::size_t i = 1; i < ret.size(); ++i) {
+        const SbVec3f offset = ret[i].pp->getPoint() - first->getPoint();
+        const float distance = hasNormal ? std::fabs(offset.dot(normal)) : offset.length();
+        candidates[i].closeToFirst = distance <= worldRadius;
+    }
+    auto pickedIndex = SelectionPickPolicy::choosePreferredPick(candidates);
     auto itPicked = ret.begin() + pickedIndex;
 
     if (singlePick) {

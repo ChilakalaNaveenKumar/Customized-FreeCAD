@@ -69,6 +69,7 @@ protected:
     void doAction(SoAction* action) override;
     void updateScale(SoState* state);
     void GLRender(SoGLRenderAction* action) override;
+    void getBoundingBox(SoGetBoundingBoxAction* action) override;
     ~SoShapeScale() override;
 };
 

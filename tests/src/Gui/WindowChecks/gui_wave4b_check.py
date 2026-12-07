@@ -1827,7 +1827,467 @@ def t_32444():
     log("GH-32444/GH-33332 click-to-drop:", res, "PASS" if ok else "FAIL")
 
 
+def _hover_view():
+    # (3D view, its GL widget, hover(x, y) in widget pixels returning the preselected sub-name)
+    from PySide6 import QtOpenGLWidgets
+
+    mw = Gui.getMainWindow()
+    view = Gui.ActiveDocument.ActiveView
+    gl = max(
+        (w for w in mw.findChildren(QtOpenGLWidgets.QOpenGLWidget) if w.isVisible()),
+        key=lambda w: w.width() * w.height(),
+    )
+
+    def hover(x, y):
+        p = QtCore.QPointF(x, y)
+        ev = QtGui.QMouseEvent(
+            QtCore.QEvent.MouseMove,
+            p,
+            gl.mapToGlobal(p),
+            QtCore.Qt.NoButton,
+            QtCore.Qt.NoButton,
+            QtCore.Qt.NoModifier,
+        )
+        QtWidgets.QApplication.sendEvent(gl, ev)
+        pump(120)
+        names = Gui.Selection.getPreselection().SubElementNames
+        return names[0] if names else ""
+
+    return view, gl, hover
+
+
+def t_26078():
+    # the origin plane nearest to the camera is preselected, not the first one drawn (GH-26078)
+    Gui.activateWorkbench("PartDesignWorkbench")
+    doc = App.newDocument("G26078")
+    body = doc.addObject("PartDesign::Body", "Body")
+    doc.recompute()
+    origin = body.Origin
+    origin.ViewObject.Visibility = True
+    for f in origin.OriginFeatures:
+        f.ViewObject.Visibility = f.isDerivedFrom("App::Plane")
+    view, gl, hover = _hover_view()
+    view.setCameraType("Orthographic")
+    view.viewIsometric()
+    view.fitAll()
+    # the planes take their size from the last rendering
+    for _ in range(3):
+        pump(500)
+        view.redraw()
+    boxes = {
+        f.Role[:2]: f.ViewObject.getBoundingBox()
+        for f in origin.OriginFeatures
+        if f.isDerivedFrom("App::Plane")
+    }
+    H = gl.height()
+    r = view.getSize()[0] / gl.width()
+    d = view.getViewDirection()
+    axis = {"XY": 2, "XZ": 1, "YZ": 0}
+
+    def planes_under(x, y):
+        # planes crossed by the view ray at this pixel, nearest first; None near a plane border
+        base = view.getPoint(int(x * r), int((H - y) * r))
+        hits = []
+        for name, k in axis.items():
+            q = base + d * (-base[k] / d[k])
+            bb = boxes[name]
+            m = 0.08 * bb.DiagonalLength
+            spans = ((q.x, bb.XMin, bb.XMax), (q.y, bb.YMin, bb.YMax), (q.z, bb.ZMin, bb.ZMax))
+            inner = all(lo + m <= v <= hi - m for i, (v, lo, hi) in enumerate(spans) if i != k)
+            outer = all(lo - m <= v <= hi + m for i, (v, lo, hi) in enumerate(spans) if i != k)
+            if inner != outer:
+                return None
+            if inner:
+                hits.append((-base[k] / d[k], name))
+        return [n for _, n in sorted(hits)]
+
+    corners = [
+        view.getPointOnViewport(App.Vector(x, y, z))
+        for x in (boxes["XY"].XMin, boxes["XY"].XMax)
+        for y in (boxes["XY"].YMin, boxes["XY"].YMax)
+        for z in (boxes["XZ"].ZMin, boxes["XZ"].ZMax)
+    ]
+    x0, x1 = min(c[0] for c in corners) / r, max(c[0] for c in corners) / r
+    y0, y1 = H - max(c[1] for c in corners) / r, H - min(c[1] for c in corners) / r
+    N = 15
+    stacked = wrong = single = single_wrong = missed = 0
+    seen = set()
+    for j in range(N):
+        for i in range(N):
+            x, y = x0 + (x1 - x0) * (i + 0.5) / N, y0 + (y1 - y0) * (j + 0.5) / N
+            under = planes_under(x, y)
+            if not under:
+                continue
+            # an empty answer can be a mouse move that came before the view was ready: ask again
+            sub = hover(x, y) or hover(x + 0.5, y)
+            if not sub:
+                missed += 1  # nothing preselected at all: not a question of order
+                continue
+            got = sub.split(".")[-2][:2] if sub.count(".") >= 2 else sub
+            if len(under) > 1:
+                stacked += 1
+                seen.add(">".join(under))
+                wrong += got != under[0]
+            else:
+                single += 1
+                single_wrong += got != under[0]
+                if got != under[0]:
+                    log("GH-26078 pixel", (round(x), round(y)), "over", under[0], "preselects", sub)
+    ok = stacked >= 5 and wrong == 0 and single >= 10 and single_wrong == 0 and missed <= 2
+    log(
+        "GH-26078 pixels over two planes:",
+        stacked,
+        sorted(seen),
+        "not the front plane:",
+        wrong,
+        "| over one plane:",
+        single,
+        "wrong:",
+        single_wrong,
+        "| no preselection:",
+        missed,
+        "PASS" if ok else "FAIL",
+    )
+    App.closeDocument(doc.Name)
+
+
+def t_21711():
+    # a vertex in a face is picked all around it, also at an inner corner; never through a face
+    # (GH-21711)
+    V = App.Vector
+    doc = App.newDocument("G21711")
+    wall = doc.addObject("Part::Box", "Wall")
+    wall.Length, wall.Width, wall.Height = 4000, 200, 3000
+    hole = doc.addObject("Part::Box", "Opening")
+    hole.Length, hole.Width, hole.Height = 1000, 400, 1200
+    hole.Placement.Base = V(1500, -100, 900)
+    cut = doc.addObject("Part::Cut", "Cut")
+    cut.Base, cut.Tool = wall, hole
+    doc.recompute()
+    cut.ViewObject.DisplayMode = "Flat Lines"
+    view, gl, hover = _hover_view()
+    view.setCameraType("Orthographic")
+    view.viewIsometric()
+    view.fitAll()
+    pump(1200)
+    H = gl.height()
+    r = view.getSize()[0] / gl.width()
+
+    def vertex_name(p):
+        for i, v in enumerate(cut.Shape.Vertexes):
+            if v.Point.distanceToPoint(p) < 1e-6:
+                return "Vertex%d" % (i + 1)
+
+    def count(p):
+        # device pixels of the 7x7 grid around the projected point that preselect this vertex
+        name = vertex_name(p)
+        px, py = view.getPointOnViewport(p)
+        cx, cy = px / r, H - py / r
+        return sum(
+            hover(cx + dx / r, cy + dy / r) == name for dx in range(-3, 4) for dy in range(-3, 4)
+        )
+
+    inner = [count(V(1500, 0, 2100)), count(V(2500, 0, 900))]
+    outer = [count(V(0, 0, 3000)), count(V(4000, 0, 0))]
+    # the back bottom corner lies behind the front face in this view
+    hidden = count(V(0, 200, 0))
+    ok = min(inner) >= 40 and min(outer) >= 40 and hidden == 0
+    log(
+        "GH-21711 pixels of 49 that pick the vertex: inner corners",
+        inner,
+        "outer corners",
+        outer,
+        "hidden behind the face",
+        hidden,
+        "PASS" if ok else "FAIL",
+    )
+    App.closeDocument(doc.Name)
+
+
+def _matrix_31047(while_typing):
+    # acceptance matrix of the DECISIONS row for the numeric property editors (GH-31047)
+    grp = App.ParamGet("User parameter:BaseApp/Preferences/PropertyView")
+    doc = App.newDocument("T31047")
+    kinds = {
+        "Int": "App::PropertyInteger",
+        "Icn": "App::PropertyIntegerConstraint",
+        "Flt": "App::PropertyFloat",
+        "Fcn": "App::PropertyFloatConstraint",
+        "Len": "App::PropertyLength",
+    }
+    sets = []
+    for i in range(2):
+        vs = doc.addObject("App::VarSet", "VS%d" % i)
+        for name, typ in kinds.items():
+            vs.addProperty(typ, name, "Base")
+        vs.addProperty("App::PropertyFloat", "Exp", "Base")
+        vs.Icn = (1, 0, 1000, 1)
+        vs.Fcn = (1.0, 0.0, 1000.0, 1.0)
+        sets.append(vs)
+    sets[0].setExpression("Exp", "1 + 2")
+    doc.recompute()
+    pump(300)
+    editor = property_editor()
+
+    class Obs:
+        def __init__(self):
+            self.n = {}
+
+        def slotChangedObject(self, obj, prop):
+            self.n[(obj.Name, prop)] = self.n.get((obj.Name, prop), 0) + 1
+
+    obs = Obs()
+    App.addDocumentObserver(obs)
+
+    def select(objs):
+        Gui.Selection.clearSelection()
+        for o in objs:
+            Gui.Selection.addSelection(doc.Name, o.Name)
+        pump(700)
+
+    def begin(name, text):
+        idx = find_row(editor.model(), ["Base", name])
+        editor.expand(idx.parent())
+        editor.scrollTo(idx)
+        editor.setCurrentIndex(idx.siblingAtColumn(1))
+        editor.edit(idx.siblingAtColumn(1))
+        pump(150)
+        lines = [w for w in editor.viewport().findChildren(QtWidgets.QLineEdit) if w.isVisible()]
+        line = lines[-1]
+        obs.n.clear()
+        line.selectAll()
+        for ch in text:
+            QtWidgets.QApplication.sendEvent(
+                line, QtGui.QKeyEvent(QtCore.QEvent.KeyPress, 0, QtCore.Qt.NoModifier, ch)
+            )
+        pump(100)
+        return line
+
+    def key(w, k):
+        import shiboken6
+
+        for t in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
+            if shiboken6.isValid(w):  # the key press can close and delete the editor
+                QtWidgets.QApplication.sendEvent(w, QtGui.QKeyEvent(t, k, QtCore.Qt.NoModifier))
+        pump(200)
+
+    def val(o, name):
+        v = getattr(o, name)
+        return v.Value if hasattr(v, "Value") else v
+
+    def changes(o, name):
+        return obs.n.get((o.Name, name), 0)
+
+    def matrix():
+        a = sets[0]
+        select([a])
+        res = {}
+
+        def row(label, name, ok):
+            got = "%s=%s/%d" % (name, val(a, name), changes(a, name))
+            res.setdefault(label, []).append(got if not ok else "")
+
+        for name in kinds:
+            setattr(a, name, 1)
+            key(begin(name, "45"), QtCore.Qt.Key_Return)
+            row("typed 45 + Enter: one change", name, val(a, name) == 45 and changes(a, name) == 1)
+            key(begin(name, "46"), QtCore.Qt.Key_Tab)
+            row("Tab commits", name, val(a, name) == 46)
+            key(editor, QtCore.Qt.Key_Escape)
+            begin(name, "47")
+            Gui.getMainWindow().centralWidget().setFocus()
+            pump(200)
+            row("click-away commits", name, val(a, name) == 47)
+            begin(name, "48")
+            other = find_row(editor.model(), ["Base", "Exp"])
+            pos = editor.visualRect(other).center()
+            for t in (QtCore.QEvent.MouseButtonPress, QtCore.QEvent.MouseButtonRelease):
+                QtWidgets.QApplication.sendEvent(
+                    editor.viewport(),
+                    QtGui.QMouseEvent(
+                        t,
+                        QtCore.QPointF(pos),
+                        QtCore.QPointF(editor.viewport().mapToGlobal(pos)),
+                        QtCore.Qt.LeftButton,
+                        QtCore.Qt.LeftButton,
+                        QtCore.Qt.NoModifier,
+                    ),
+                )
+            pump(200)
+            row("another row closes and commits", name, val(a, name) == 48)
+            key(begin(name, "49"), QtCore.Qt.Key_Escape)
+            row("Esc discards", name, val(a, name) == 48)
+            line = begin(name, "")
+            key(line.parentWidget(), QtCore.Qt.Key_Up)
+            row("arrow key is live", name, val(a, name) == 49 and changes(a, name) == 1)
+            p = QtCore.QPointF(line.rect().center())
+            QtWidgets.QApplication.sendEvent(
+                line.parentWidget(),
+                QtGui.QWheelEvent(
+                    p,
+                    QtCore.QPointF(line.mapToGlobal(p.toPoint())),
+                    QtCore.QPoint(),
+                    QtCore.QPoint(0, 120),
+                    QtCore.Qt.NoButton,
+                    QtCore.Qt.NoModifier,
+                    QtCore.Qt.NoScrollPhase,
+                    False,
+                ),
+            )
+            pump(150)
+            row("wheel is live", name, val(a, name) == 50 and changes(a, name) == 2)
+            key(line, QtCore.Qt.Key_Return)
+        key(begin("Len", "10 mm"), QtCore.Qt.Key_Return)
+        row("unit text 10 mm", "Len", val(a, "Len") == 10 and changes(a, "Len") == 1)
+        key(begin("Len", "2 in"), QtCore.Qt.Key_Return)
+        row("unit text 2 in", "Len", abs(val(a, "Len") - 50.8) < 1e-9)
+        key(begin("Exp", "45"), QtCore.Qt.Key_Return)
+        key(editor, QtCore.Qt.Key_Escape)
+        bound = (val(a, "Exp"), [e for e in a.ExpressionEngine if e[0] == "Exp"])
+        select(sets)
+        for o in sets:
+            o.Flt = 1
+        key(begin("Flt", "45"), QtCore.Qt.Key_Return)
+        multi = [(val(o, "Flt"), changes(o, "Flt")) for o in sets]
+        return {k: [n for n in v if n] for k, v in res.items()}, bound, multi
+
+    grp.RemBool("CommitWhileTyping")
+    if while_typing:
+        grp.SetBool("CommitWhileTyping", True)
+    try:
+        res, bound, multi = matrix()
+    finally:
+        grp.RemBool("CommitWhileTyping")
+        App.removeDocumentObserver(obs)
+        Gui.Selection.clearSelection()
+        App.closeDocument(doc.Name)
+    return {k: v for k, v in res.items() if v}, len(res), bound, multi
+
+
+def t_31047():
+    # numeric property editors apply a typed value once, not per keystroke (GH-31047)
+    failing, rows, bound, multi = _matrix_31047(False)
+    ok = not failing and bound[0] == 3.0 and bound[1] and multi == [(45.0, 1), (45.0, 1)]
+    log(
+        "GH-31047 default: rows",
+        rows,
+        "failing",
+        failing,
+        "expression row",
+        bound,
+        "two objects (value, changes)",
+        multi,
+        "PASS" if ok else "FAIL",
+    )
+
+
+def t_31047old():
+    # CommitWhileTyping=true keeps the old per-keystroke behaviour, everything else the same
+    failing, rows, bound, multi = _matrix_31047(True)
+    ok = (
+        sorted(failing) == ["typed 45 + Enter: one change", "unit text 10 mm"]
+        and bound[0] == 3.0
+        and bound[1]
+        and multi == [(45.0, 2), (45.0, 2)]
+    )
+    log(
+        "GH-31047 CommitWhileTyping=true: rows",
+        rows,
+        "more than one change in",
+        failing,
+        "expression row",
+        bound,
+        "two objects (value, changes)",
+        multi,
+        "PASS" if ok else "FAIL",
+    )
+
+
+def t_11665():
+    # View/ColorBarPosition: the colour bar and its labels on the right (default) or left edge,
+    # measured at the sizes of the DECISIONS row against the navigation cube corner (GH-11665)
+    import Mesh
+
+    grp = App.ParamGet("User parameter:BaseApp/Preferences/View")
+    doc = App.newDocument("G11665")
+    m = doc.addObject("Mesh::Feature", "Sphere")
+    m.Mesh = Mesh.createSphere(1.0, 20)
+    c = doc.addObject("Mesh::Curvature", "Curvature")
+    c.Source = m
+    doc.recompute()
+    view = Gui.ActiveDocument.ActiveView
+    view.viewFront()
+    view.fitAll()
+    pump(500)
+    tmp = tempfile.mkdtemp()
+    cube = 139  # the navigation cube takes this square in the top right corner
+
+    def render(pos, w, h):
+        grp.SetInt("ColorBarPosition", pos)
+        pump(50)
+        name = os.path.join(tmp, "bar.png")
+        view.saveImage(name, w, h, "White")
+        return QtGui.QImage(name).convertToFormat(QtGui.QImage.Format_RGB32)
+
+    def region(a, b, x0, x1):
+        # bounding box of the pixels in columns x0..x1 that differ between the two images
+        import numpy
+
+        def pixels(img):
+            arr = numpy.frombuffer(img.constBits(), numpy.uint32)
+            return arr.reshape(img.height(), img.bytesPerLine() // 4)[:, x0:x1]
+
+        ys, xs = numpy.nonzero(pixels(a) != pixels(b))
+        if not len(xs):
+            return None
+        return (int(xs.min()) + x0, int(ys.min()), int(xs.max()) + x0, int(ys.max()))
+
+    rows = []
+    bad = {"Right": [], "Left": []}
+    try:
+        for w, h in ((1920, 1080), (1366, 768), (800, 600), (600, 900)):
+            for font in (8, 12, 20):
+                grp.SetInt("CbLabelTextSize", font)
+                right, left = render(0, w, h), render(1, w, h)
+                lbox = region(right, left, 0, w // 2)
+                rbox = region(right, left, w // 2, w)
+                for side, box in (("Right", rbox), ("Left", lbox)):
+                    inside = box is not None and box[0] > 0 and box[2] < w - 1
+                    under_cube = box is not None and box[2] >= w - cube and box[1] < cube
+                    same = lbox and rbox and abs((lbox[2] - lbox[0]) - (rbox[2] - rbox[0])) <= 2
+                    if not (inside and same and not under_cube):
+                        bad[side].append(
+                            "%dx%d/%dpt:%s%s"
+                            % (w, h, font, "" if inside and same else "clipped ", box)
+                        )
+                rows.append((w, h, font, rbox, lbox))
+    finally:
+        grp.RemInt("ColorBarPosition")
+        grp.RemInt("CbLabelTextSize")
+        for f in os.listdir(tmp):
+            os.remove(os.path.join(tmp, f))
+        os.rmdir(tmp)
+        App.closeDocument(doc.Name)
+    # the option works when the bar is drawn whole on the chosen side in every case
+    ok = len(rows) == 12 and all(r[3] and r[4] for r in rows)
+    ok = ok and not any("clipped" in b for b in bad["Left"])
+    log(
+        "GH-11665 cases",
+        len(rows),
+        "| Right: clipped or under the navigation cube:",
+        bad["Right"],
+        "| Left:",
+        bad["Left"],
+        "PASS" if ok else "FAIL",
+    )
+
+
 NEEDS_WINDOW = {
+    "t_11665",
+    "t_31047",
+    "t_31047old",
+    "t_26078",
+    "t_21711",
     "t_32444",
     "t_16983",
     "t_16233",
@@ -1850,6 +2310,8 @@ NEEDS_WINDOW = {
     "t_16861",
     "t_34102",
 }
+# these need the window on screen but not the keyboard focus (mouse moves and renderings only)
+SHOWN_ONLY = {"t_26078", "t_21711", "t_11665"}
 names = os.environ.get("TESTS", "").split()
 tests = [n for n in sorted(globals()) if n.startswith("t_") and (not names or n in names)]
 _app = QtWidgets.QApplication.instance()
@@ -1891,8 +2353,8 @@ for n in sorted(tests, key=lambda n: n not in NEEDS_WINDOW):
         except Exception:
             log(t.__name__, "ERROR", traceback.format_exc().replace("\n", " | "))
         lines, _held = _held, None
-        if not _lost or attempt == 3:
-            if _lost:
+        if not _lost or attempt == 3 or n in SHOWN_ONLY:
+            if _lost and n not in SHOWN_ONLY:
                 log(n, "application lost the focus in all 4 attempts")
             out.write("".join(lines))
             out.flush()

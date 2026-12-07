@@ -27,6 +27,7 @@
 
 #include <Inventor/actions/SoGetBoundingBoxAction.h>
 #include <Inventor/actions/SoGLRenderAction.h>
+#include <Inventor/elements/SoCacheElement.h>
 #include <Inventor/elements/SoModelMatrixElement.h>
 #include <Inventor/elements/SoViewportRegionElement.h>
 #include <Inventor/elements/SoViewVolumeElement.h>
@@ -90,6 +91,13 @@ void SoShapeScale::GLRender(SoGLRenderAction* action)
 {
     updateScale(action ? action->getState() : nullptr);
     inherited::GLRender(action);
+}
+
+void SoShapeScale::getBoundingBox(SoGetBoundingBoxAction* action)
+{
+    // The size follows the view without notifying: a box cached above goes stale and culls picks
+    SoCacheElement::invalidate(action->getState());
+    inherited::getBoundingBox(action);
 }
 
 void SoShapeScale::doAction(SoAction* action)
