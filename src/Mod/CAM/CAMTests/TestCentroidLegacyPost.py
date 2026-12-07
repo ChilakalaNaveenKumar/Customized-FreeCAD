@@ -28,8 +28,7 @@ import Path
 from CAMTests import PathTestUtils
 from Path.Post.scripts import centroid_legacy_post as postprocessor
 
-Path.Log.setLevel(Path.Log.Level.DEBUG, Path.Log.thisModule())
-Path.Log.trackModule(Path.Log.thisModule())
+Path.Log.setLevel(Path.Log.Level.INFO, Path.Log.thisModule())
 
 
 class TestCentroidLegacyPost(PathTestUtils.PathTestBase):

@@ -26,8 +26,7 @@ import CAMTests.PathTestUtils as PathTestUtils
 from importlib import reload
 from Path.Post.scripts import grbl_legacy_post as postprocessor
 
-Path.Log.setLevel(Path.Log.Level.DEBUG, Path.Log.thisModule())
-Path.Log.trackModule(Path.Log.thisModule())
+Path.Log.setLevel(Path.Log.Level.INFO, Path.Log.thisModule())
 
 
 class TestGrblLegacyPost(PathTestUtils.PathTestBase):

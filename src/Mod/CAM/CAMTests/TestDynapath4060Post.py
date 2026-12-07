@@ -27,8 +27,7 @@ from CAMTests import PostTestMocks
 
 from Path.Post.Processor import PostProcessorFactory
 
-Path.Log.setLevel(Path.Log.Level.DEBUG, Path.Log.thisModule())
-Path.Log.trackModule(Path.Log.thisModule())
+Path.Log.setLevel(Path.Log.Level.INFO, Path.Log.thisModule())
 
 # Lines the mock tool change produces before the operation, without comments.
 TOOL_CHANGE = ["M05", "M6T1", "M3S1000", "L1.0", "E01"]

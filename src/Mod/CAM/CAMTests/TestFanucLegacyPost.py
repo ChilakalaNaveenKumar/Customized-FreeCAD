@@ -29,8 +29,7 @@ from CAMTests import PostTestMocks
 from Path.Post.Processor import PostProcessorFactory
 import Path.Base.Generator.drill as drill
 
-Path.Log.setLevel(Path.Log.Level.DEBUG, Path.Log.thisModule())
-Path.Log.trackModule(Path.Log.thisModule())
+Path.Log.setLevel(Path.Log.Level.INFO, Path.Log.thisModule())
 
 
 class TestFanucLegacyPost(PathTestUtils.PathTestBase):

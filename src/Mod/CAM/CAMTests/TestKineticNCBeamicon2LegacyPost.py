@@ -27,8 +27,7 @@ import Path
 import CAMTests.PathTestUtils as PathTestUtils
 from Path.Post.scripts import KineticNCBeamicon2_legacy_post as postprocessor
 
-Path.Log.setLevel(Path.Log.Level.DEBUG, Path.Log.thisModule())
-Path.Log.trackModule(Path.Log.thisModule())
+Path.Log.setLevel(Path.Log.Level.INFO, Path.Log.thisModule())
 
 
 class TestKineticNCBeamicon2LegacyPost(PathTestUtils.PathTestBase):

@@ -37,8 +37,7 @@ from Path.Post.Utils import FilenameGenerator
 
 from PySide.QtCore import QT_TRANSLATE_NOOP  # type: ignore
 
-Path.Log.setLevel(Path.Log.Level.DEBUG, Path.Log.thisModule())
-Path.Log.trackModule(Path.Log.thisModule())
+Path.Log.setLevel(Path.Log.Level.INFO, Path.Log.thisModule())
 
 
 class TestTestPost(PathTestUtils.PathTestBase):
