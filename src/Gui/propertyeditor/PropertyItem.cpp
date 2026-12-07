@@ -647,6 +647,42 @@ void runPropertyCommand(const std::string& cmd)
         Base::Console().error("Unknown C++ exception in PropertyItem::setPropertyValue thrown\n");
     }
 }
+// With several vector properties shown as one, only the edited coordinates are set on each,
+// the others stay the object's own (GH-22847)
+bool setVectorOfEach(const std::vector<App::Property*>& props, const Base::Vector3d& val)
+{
+    auto first = props.empty() ? nullptr : dynamic_cast<const App::PropertyVector*>(props.front());
+    if (props.size() < 2 || !first) {
+        return false;
+    }
+    const Base::Vector3d shown = first->getValue();
+    std::ostringstream ss;
+    for (auto prop : props) {
+        auto vec = dynamic_cast<const App::PropertyVector*>(prop);
+        std::string path = writablePropertyPath(prop);
+        if (!vec || path.empty()) {
+            continue;
+        }
+        Base::Vector3d own = vec->getValue();
+        for (int i = 0; i < 3; i++) {
+            if (val[i] != shown[i]) {
+                own[i] = val[i];
+            }
+        }
+        ss << path
+           << std::format(
+                  " = ({:.{}g}, {:.{}g}, {:.{}g})\n",
+                  own.x,
+                  highPrec,
+                  own.y,
+                  highPrec,
+                  own.z,
+                  highPrec
+              );
+    }
+    runPropertyCommand(ss.str());
+    return true;
+}
 }  // namespace
 
 void PropertyItem::setPropertyValue(const std::string& value)
@@ -1549,6 +1585,9 @@ void PropertyVectorItem::setValue(const QVariant& value)
         return;
     }
     const Base::Vector3d& val = value.value<Base::Vector3d>();
+    if (setVectorOfEach(propertyItems, val)) {
+        return;
+    }
     QString data = QStringLiteral("(%1, %2, %3)")
                        .arg(val.x, 0, 'g', highPrec)
                        .arg(val.y, 0, 'g', highPrec)
@@ -1857,6 +1896,9 @@ void PropertyVectorDistanceItem::setValue(const QVariant& variant)
         return;
     }
     const Base::Vector3d& value = variant.value<Base::Vector3d>();
+    if (setVectorOfEach(propertyItems, value)) {
+        return;
+    }
     std::string val = std::format(
         "({:.{}g}, {:.{}g}, {:.{}g})",
         value.x,

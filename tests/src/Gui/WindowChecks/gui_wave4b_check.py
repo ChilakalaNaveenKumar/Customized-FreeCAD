@@ -239,9 +239,33 @@ def t_22847():
     log("GH-22847 edited:", ok, "B1:", p1, "B2:", p2, "PASS" if good else "FAIL")
 
 
+def t_22847v():
+    # the same for vector properties: only the edited coordinate changes on each object
+    doc = App.newDocument("T22847v")
+    vs = []
+    for i, v in enumerate([App.Vector(1, 2, 3), App.Vector(10, 20, 30)]):
+        o = doc.addObject("App::VarSet", "VS%d" % i)
+        o.addProperty("App::PropertyVectorDistance", "Offset", "Base")
+        o.Offset = v
+        vs.append(o)
+    doc.recompute()
+    pump(500)
+    editor = property_editor()
+    Gui.Selection.clearSelection()
+    for o in vs:
+        Gui.Selection.addSelection(doc.Name, o.Name)
+    pump(1500)
+    ok = edit_row(editor, ["Base", "Offset", "y"], "7 mm")
+    a, b = vs[0].Offset, vs[1].Offset
+    Gui.Selection.clearSelection()
+    App.closeDocument(doc.Name)
+    good = a.isEqual(App.Vector(1, 7, 3), 1e-9) and b.isEqual(App.Vector(10, 7, 30), 1e-9)
+    log("GH-22847 vector edited:", ok, a, b, "PASS" if good else "FAIL")
+
+
 # the property view detaches from the selection while the window is minimised (macOS cannot
 # restore it from a script), so these run first with the window shown
-NEEDS_WINDOW = {"t_22847"}
+NEEDS_WINDOW = {"t_22847", "t_22847v"}
 names = os.environ.get("TESTS", "").split()
 tests = [n for n in sorted(globals()) if n.startswith("t_") and (not names or n in names)]
 for n in sorted(tests, key=lambda n: n not in NEEDS_WINDOW):
