@@ -59,7 +59,8 @@ class BasePropertyEditorWidget(QtGui.QWidget):
         self._obj = obj
         self._prop_name = prop_name if prop_name else self._prop_name
         self._update_editor_mode()
-        self.updateWidget()  # Ensure widget reflects new state
+        if self._obj is not None:
+            self.updateWidget()  # Ensure widget reflects new state
 
     def _update_editor_mode(self):
         """Fetch and store the current editor mode for the property."""

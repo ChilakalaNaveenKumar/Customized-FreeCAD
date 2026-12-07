@@ -165,6 +165,19 @@ class TestDocumentObjectEditorWidget(unittest.TestCase):
         # for the individual PropertyEditorWidgets and focus on the
         # DocumentObjectEditorWidget's logic of calling attachTo and updateUI.
 
+    def test_set_object_none(self):
+        obj = DetachedDocumentObject()
+        obj.addProperty("App::PropertyString", "PropA", "GroupA", "DocA")
+        obj.PropA = "ValueA"
+        widget = DocumentObjectEditorWidget(obj=obj, properties_to_show=["PropA"])
+
+        widget.setObject(None)
+        widget.updateUI()
+        widget.updateObject()
+
+        widget.setObject(obj)
+        widget.updateUI()
+
     def test_set_properties_to_show(self):
         obj = DetachedDocumentObject()
         obj.addProperty("App::PropertyString", "Prop1", "Group1", "Doc1")

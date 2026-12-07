@@ -295,6 +295,8 @@ class DocumentObjectEditorWidget(QtGui.QWidget):
 
     def updateUI(self):
         """Update all child editor widgets from the object's properties."""
+        if self._obj is None:
+            return
         for editor in self._property_editors.values():
             editor.updateWidget()
 
@@ -302,5 +304,7 @@ class DocumentObjectEditorWidget(QtGui.QWidget):
         """Update the object's properties from all child editor widgets."""
         # This might not be strictly necessary if signals are connected,
         # but can be useful for explicit save actions.
+        if self._obj is None:
+            return
         for editor in self._property_editors.values():
             editor.updateProperty()
