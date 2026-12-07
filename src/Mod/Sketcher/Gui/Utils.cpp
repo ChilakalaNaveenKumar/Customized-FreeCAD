@@ -1014,14 +1014,18 @@ bool SketcherGui::remapElementsToCopy(
     int firstGeoIdOfCopy
 )
 {
+    // unused element slots (a text has one element of three) stay undefined
     for (int i = 0; constraint.hasElement(i); ++i) {
-        if (indexOfGeoId(listOfGeoIds, constraint.getGeoId(i)) < 0) {
+        int geoId = constraint.getGeoId(i);
+        if (geoId != Sketcher::GeoEnum::GeoUndef && indexOfGeoId(listOfGeoIds, geoId) < 0) {
             return false;
         }
     }
     for (int i = 0; constraint.hasElement(i); ++i) {
-        int index = indexOfGeoId(listOfGeoIds, constraint.getGeoId(i));
-        constraint.setGeoId(i, firstGeoIdOfCopy + index);
+        int geoId = constraint.getGeoId(i);
+        if (geoId != Sketcher::GeoEnum::GeoUndef) {
+            constraint.setGeoId(i, firstGeoIdOfCopy + indexOfGeoId(listOfGeoIds, geoId));
+        }
     }
     return true;
 }

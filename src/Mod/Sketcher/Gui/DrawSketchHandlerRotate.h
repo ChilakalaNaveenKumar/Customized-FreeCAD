@@ -508,6 +508,8 @@ private:
                         newConstr->First = firstIndexi;
                     }
                     else if (cstr->Type == Group || cstr->Type == Text) {
+                        // remap from the original ids: First was already moved above
+                        newConstr.reset(cstr->copy());
                         if (!remapElementsToCopy(
                                 *newConstr,
                                 listOfGeoIds,
