@@ -333,11 +333,6 @@ void CurveProjectorSimple::projectCurve(
     MeshFacetIterator It(_Mesh);
 
     Base::SequencerLauncher seq("Building up projection map...", ulNbOfPoints + 1);
-    Base::FileInfo fi("projected.asc");
-    Base::ofstream str(fi, std::ios::out | std::ios::binary);
-    str.precision(4);
-    str.setf(std::ios::fixed | std::ios::showpoint);
-
     std::map<MeshCore::FacetIndex, std::vector<Base::Vector3f>> FaceProjctMap;
 
     for (unsigned long i = 0; i <= ulNbOfPoints; i++) {
@@ -353,8 +348,6 @@ void CurveProjectorSimple::projectCurve(
                     TempResultPoint
                 )) {
                 FaceProjctMap[It.Position()].push_back(TempResultPoint);
-                str << TempResultPoint.x << " " << TempResultPoint.y << " " << TempResultPoint.z
-                    << std::endl;
                 Base::Console().log("IDX {}\n", It.Position());
 
                 if (bFirst) {
@@ -366,7 +359,6 @@ void CurveProjectorSimple::projectCurve(
         }
     }
 
-    str.close();
     Base::Console().log("Projection map [{} facets with {} points]\n", FaceProjctMap.size(), PointCount);
 }
 
@@ -548,16 +540,9 @@ void MeshProjection::splitMeshByShape(const TopoDS_Shape& aShape, float fMaxDist
     std::vector<PolyLine> rPolyLines;
     projectToMesh(aShape, fMaxDist, rPolyLines);
 
-    Base::FileInfo fi("output.asc");
-    Base::ofstream str(fi, std::ios::out | std::ios::binary);
-    str.precision(4);
-    str.setf(std::ios::fixed | std::ios::showpoint);
-    for (const auto& it : rPolyLines) {
-        for (const auto& jt : it.points) {
-            str << jt.x << " " << jt.y << " " << jt.z << std::endl;
-        }
-    }
-    str.close();
+    // the polylines are only computed; the former debug dump to output.asc in the current
+    // directory was removed
+    (void)rPolyLines;
 }
 
 bool MeshProjection::findIntersection(
