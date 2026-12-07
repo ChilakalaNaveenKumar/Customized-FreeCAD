@@ -36,7 +36,10 @@
 #include <BRepExtrema_DistShapeShape.hxx>
 #include <BRepTools.hxx>
 #include <BRep_Tool.hxx>
+#include <GeomAPI_IntCS.hxx>
+#include <Geom_Line.hxx>
 #include <Geom_RectangularTrimmedSurface.hxx>
+#include <Geom_ToroidalSurface.hxx>
 #include <Geom_Surface.hxx>
 #include <Bnd_Box.hxx>
 #include <TopTools_ListOfShape.hxx>
@@ -170,7 +173,7 @@ double volumeOf(const TopoShape& shape)
 }
 
 // Lines along the extrusion through the profile outline must all meet the extended surface
-// of a cylindrical, conical or spherical target; otherwise OCC returns an arbitrary prism.
+// of a cylindrical, conical, spherical or toroidal target; otherwise OCC returns an arbitrary prism.
 bool profileMeetsSurface(const TopoShape& upToFace, const TopoShape& profile, const gp_Dir& dir)
 {
     if (upToFace.isNull() || profile.isNull() || upToFace.shapeType(true) != TopAbs_FACE) {
@@ -178,6 +181,7 @@ bool profileMeetsSurface(const TopoShape& upToFace, const TopoShape& profile, co
     }
     BRepAdaptor_Surface surface(TopoDS::Face(upToFace.getShape()));
     IntAna_Quadric quadric;
+    Handle(Geom_ToroidalSurface) torus;
     switch (surface.GetType()) {
         case GeomAbs_Cylinder:
             quadric.SetQuadric(surface.Cylinder());
@@ -187,6 +191,9 @@ bool profileMeetsSurface(const TopoShape& upToFace, const TopoShape& profile, co
             break;
         case GeomAbs_Sphere:
             quadric.SetQuadric(surface.Sphere());
+            break;
+        case GeomAbs_Torus:
+            torus = new Geom_ToroidalSurface(surface.Torus());
             break;
         default:
             return true;
@@ -203,6 +210,13 @@ bool profileMeetsSurface(const TopoShape& upToFace, const TopoShape& profile, co
             gp_Pnt point = curve.Value(first + i * step);
             // pull the point slightly inwards, so that a profile touching the surface passes
             point.Translate(gp_Vec(point, center) * 1e-6);
+            if (!torus.IsNull()) {
+                GeomAPI_IntCS hit(new Geom_Line(point, dir), torus);
+                if (hit.IsDone() && hit.NbPoints() == 0 && hit.NbSegments() == 0) {
+                    return false;
+                }
+                continue;
+            }
             IntAna_IntConicQuad hit(gp_Lin(point, dir), quadric);
             if (hit.IsDone() && !hit.IsParallel() && !hit.IsInQuadric() && hit.NbPoints() == 0) {
                 return false;

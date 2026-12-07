@@ -570,6 +570,54 @@ class TestPad(unittest.TestCase):
         self.assertTrue(pad2.isValid(), pad2.getStatusString())
         self.assertAlmostEqual(pad2.Shape.Volume, 40 * 30 * 10 + 10 * 7 * 7, 6)
 
+    def testPadUpToFirstOnTorusWiderThanTheTube(self):
+        """A profile wider than the torus it should end on gives an error, not a pad that
+        runs far past the body (GH-17228)"""
+        for width, fits in ((4, True), (10, False)):
+            with self.subTest(width=width):
+                body = self.Doc.addObject("PartDesign::Body", "Body")
+                ring = body.newObject("Sketcher::SketchObject", "Ring")
+                ring.AttachmentSupport = (self.Doc.getObject("XZ_Plane"), [""])
+                ring.MapMode = "FlatFace"
+                ring.addGeometry(Part.Circle(Base.Vector(20, 0, 0), Base.Vector(0, 0, 1), 3))
+                self.Doc.recompute()
+                torus = body.newObject("PartDesign::Revolution", "Torus")
+                torus.Profile = ring
+                torus.ReferenceAxis = (ring, ["V_Axis"])
+                self.Doc.recompute()
+                sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+                sketch.AttachmentSupport = (self.Doc.getObject("XY_Plane"), [""])
+                sketch.MapMode = "FlatFace"
+                sketch.AttachmentOffset = FreeCAD.Placement(
+                    Base.Vector(0, 0, 20), FreeCAD.Rotation()
+                )
+                half = width / 2
+                corners = [
+                    (20 - half, -half),
+                    (20 + half, -half),
+                    (20 + half, half),
+                    (20 - half, half),
+                ]
+                for index, (x, y) in enumerate(corners):
+                    nx, ny = corners[(index + 1) % 4]
+                    sketch.addGeometry(
+                        Part.LineSegment(Base.Vector(x, y, 0), Base.Vector(nx, ny, 0))
+                    )
+                self.Doc.recompute()
+                pad = body.newObject("PartDesign::Pad", "Pad")
+                pad.Profile = sketch
+                pad.Type = "UpToFirst"
+                pad.Reversed = True
+                self.Doc.recompute()
+                if fits:
+                    self.assertTrue(pad.isValid())
+                    # from z=20 down to the tube top at z=3 and a little into its curvature
+                    self.assertGreater(pad.AddSubShape.Volume, width * width * 17)
+                    self.assertLess(pad.AddSubShape.Volume, width * width * 18)
+                else:
+                    self.assertFalse(pad.isValid())
+                    self.assertIn("wider than the selected face", pad.getStatusString())
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestPad")
