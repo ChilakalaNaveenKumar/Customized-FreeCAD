@@ -7,7 +7,11 @@ from CAMTests.PathTestUtils import PathTestWithAssets
 from Path.Tool.library import Library
 from Path.Tool.toolbit import ToolBitEndmill
 from Path.Tool.shape import ToolBitShapeEndmill, ToolBitShapeBallend
-from Path.Tool.library.serializers import CamoticsLibrarySerializer, LinuxCNCSerializer
+from Path.Tool.library.serializers import (
+    CamoticsLibrarySerializer,
+    FCTLSerializer,
+    LinuxCNCSerializer,
+)
 
 
 class TestPathToolLibrarySerializerBase(PathTestWithAssets):
@@ -251,6 +255,24 @@ class TestLinuxCNCLibrarySerializer(TestPathToolLibrarySerializerBase):
         dummy_data = b"T1 P0 X0 Y0 Z0 A0 B0 C0 U0 V0 W0 D6.00 I0 J0 Q0 ;Endmill 6mm\n"
         with self.assertRaises(NotImplementedError):
             serializer.deserialize(dummy_data, "dummy_id", {})
+
+
+class TestFCTLLibrarySerializer(PathTestWithAssets):
+    """Tests for the FCTLSerializer."""
+
+    def test_deserialize_skips_tools_without_valid_number(self):
+        data = json.dumps(
+            {
+                "label": "Lib",
+                "tools": [
+                    {"path": "a.fctb"},
+                    {"nr": None, "path": "b.fctb"},
+                    {"nr": "x", "path": "c.fctb"},
+                ],
+            }
+        ).encode("utf-8")
+        library = FCTLSerializer.deserialize(data, "lib", {})
+        self.assertEqual(len(library.get_bits()), 0)
 
 
 if __name__ == "__main__":

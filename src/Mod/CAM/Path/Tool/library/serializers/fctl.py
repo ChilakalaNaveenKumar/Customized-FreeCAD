@@ -89,7 +89,7 @@ class FCTLSerializer(AssetSerializer):
         for tool_data in tools_list:
             try:
                 tool_no = int(tool_data["nr"])
-            except ValueError:
+            except (ValueError, TypeError, KeyError):
                 Path.Log.warning(f"Invalid tool ID in tool data: {tool_data}. Skipping.")
                 continue
             tool_id = pathlib.Path(tool_data["path"]).stem  # Extract tool ID
