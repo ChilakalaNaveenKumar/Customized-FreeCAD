@@ -236,3 +236,41 @@ class MaterialTransparencyGuiCases(unittest.TestCase):
         self.assertEqual(self.percentAfterApplying("80"), 80)
         self.assertEqual(self.percentAfterApplying("-3"), 0)
         self.assertEqual(self.percentAfterApplying("150"), 100)
+
+
+class MaterialPreferencePageCases(unittest.TestCase):
+    def testExpandedMaterialTreeDoesNotAddASecondScrollBar(self):
+        # GH-15696: the expanded tree had a fixed 500 px minimum, so the page scrolled as well
+        found = {}
+
+        def inspect():
+            dialog = QtWidgets.QApplication.activeModalWidget()
+            if dialog is None:
+                return
+            try:
+                trees = [
+                    w
+                    for w in dialog.findChildren(QtWidgets.QWidget)
+                    if w.metaObject().className().endswith("MaterialTreeWidget") and w.isVisible()
+                ]
+                view = trees[0].findChild(QtWidgets.QTreeView)
+                if not view.isVisible():
+                    [b for b in trees[0].findChildren(QtWidgets.QPushButton) if b.isVisible()][
+                        0
+                    ].click()
+                dialog.resize(900, 600)
+                _pump(200)
+                page = view.parentWidget()
+                while page is not None and not isinstance(page, QtWidgets.QScrollArea):
+                    page = page.parentWidget()
+                found["tree visible"] = view.isVisible()
+                found["page scroll"] = page.verticalScrollBar().maximum()
+                found["tree height"] = view.height()
+            finally:
+                dialog.reject()
+
+        QtCore.QTimer.singleShot(1000, inspect)
+        FreeCADGui.showPreferences("Material", 1)
+        self.assertTrue(found.get("tree visible"), found)
+        self.assertEqual(found["page scroll"], 0, found)
+        self.assertGreaterEqual(found["tree height"], 150, found)

@@ -25,6 +25,7 @@
 #include <QMenu>
 
 
+#include <algorithm>
 #include <cstring>
 
 #include <QHBoxLayout>
@@ -121,10 +122,37 @@ QSize MaterialTreeWidget::treeSizeHint() const
     return m_treeSizeHint;
 }
 
+namespace
+{
+// The tree asks for the configured size but can shrink: as a hard minimum that size forced a
+// second scroll bar onto the preference page and pushed the editor button out of task panels.
+class MaterialTreeView: public QTreeView
+{
+public:
+    using QTreeView::QTreeView;
+
+    QSize sizeHint() const override
+    {
+        return wanted;
+    }
+
+    void setWanted(const QSize& size)
+    {
+        const int smallestHeight = 150;
+        wanted = size;
+        setMinimumSize(size.width(), std::min(size.height(), smallestHeight));
+        updateGeometry();
+    }
+
+private:
+    QSize wanted;
+};
+}  // namespace
+
 void MaterialTreeWidget::setTreeSizeHint(const QSize& hint)
 {
     m_treeSizeHint = hint;
-    m_materialTree->setMinimumSize(m_treeSizeHint);
+    static_cast<MaterialTreeView*>(m_materialTree)->setWanted(m_treeSizeHint);
     m_materialTree->adjustSize();
     adjustSize();
 }
@@ -134,12 +162,13 @@ void MaterialTreeWidget::createLayout()
     m_material = new QLineEdit(this);
     m_expand = new QPushButton(this);
     m_expand->setIcon(style()->standardIcon(QStyle::SP_TitleBarUnshadeButton));
-    m_materialTree = new QTreeView(this);
+    auto tree = new MaterialTreeView(this);
+    m_materialTree = tree;
     m_filterCombo = new QComboBox(this);
     m_editor = new QPushButton(tr("Launch Editor"), this);
 
     m_materialTree->setSizePolicy(QSizePolicy::MinimumExpanding, QSizePolicy::MinimumExpanding);
-    m_materialTree->setMinimumSize(m_treeSizeHint);
+    tree->setWanted(m_treeSizeHint);
     m_materialTree->setSelectionMode(QAbstractItemView::SingleSelection);
     m_materialTree->setSelectionBehavior(QAbstractItemView::SelectItems);
 
