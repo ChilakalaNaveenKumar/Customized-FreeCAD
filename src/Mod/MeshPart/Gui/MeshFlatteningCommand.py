@@ -75,9 +75,10 @@ class CreateFlatMesh(BaseCommand):
             Part.show(Part.Wire(pi))
 
     def IsActive(self):
-        assert super(CreateFlatMesh, self).IsActive()
-        assert isinstance(Gui.Selection.getSelection()[0].Mesh, Mesh.Mesh)
-        return True
+        if not super(CreateFlatMesh, self).IsActive():
+            return False
+        selection = Gui.Selection.getSelection()
+        return bool(selection) and isinstance(getattr(selection[0], "Mesh", None), Mesh.Mesh)
 
 
 class CreateFlatFace(BaseCommand):
@@ -119,9 +120,12 @@ class CreateFlatFace(BaseCommand):
         Part.show(bs.toShape())
 
     def IsActive(self):
-        assert super(CreateFlatFace, self).IsActive()
-        assert isinstance(Gui.Selection.getSelectionEx()[0].SubObjects[0], Part.Face)
-        return True
+        if not super(CreateFlatFace, self).IsActive():
+            return False
+        selection = Gui.Selection.getSelectionEx()
+        if not selection or not selection[0].SubObjects:
+            return False
+        return isinstance(selection[0].SubObjects[0], Part.Face)
 
 
 # Test if pybind11 dependency is available
