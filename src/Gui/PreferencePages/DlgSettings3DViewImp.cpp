@@ -22,7 +22,6 @@
 
 
 #include <QApplication>
-#include <QMessageBox>
 #include <QOffscreenSurface>
 #include <QOpenGLContext>
 #include <QSurfaceFormat>
@@ -134,15 +133,6 @@ void DlgSettings3DViewImp::loadAntiAliasing()
     if (index != -1) {
         ui->comboAliasing->setCurrentIndex(index);
     }
-
-    // connect after setting current item of the combo box
-    connect(
-        ui->comboAliasing,
-        qOverload<int>(&QComboBox::currentIndexChanged),
-        this,
-        &DlgSettings3DViewImp::onAliasingChanged,
-        Qt::UniqueConnection  // loadSettings runs again on reload (PIT-P0312)
-    );
 }
 
 void DlgSettings3DViewImp::saveRenderCache()
@@ -231,26 +221,6 @@ void DlgSettings3DViewImp::changeEvent(QEvent* e)
     }
     else {
         PreferencePage::changeEvent(e);
-    }
-}
-
-void DlgSettings3DViewImp::onAliasingChanged(int index)
-{
-    if (index < 0 || !isVisible()) {
-        return;
-    }
-
-    // Show this message only once per application session to reduce
-    // annoyance when showing it too often.
-    static bool showMsg = true;
-    if (showMsg) {
-        showMsg = false;
-        QMessageBox::information(
-            this,
-            tr("Anti-aliasing"),
-            tr("Open a new viewer or restart %1 to apply anti-aliasing changes.")
-                .arg(qApp->applicationName())
-        );
     }
 }
 

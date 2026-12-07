@@ -51,9 +51,6 @@ public:
     void loadSettings() override;
     void resetSettingsToDefaults() override;
 
-private Q_SLOTS:
-    void onAliasingChanged(int);
-
 protected:
     void changeEvent(QEvent* e) override;
 
