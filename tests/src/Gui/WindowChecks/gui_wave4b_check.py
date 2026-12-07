@@ -265,6 +265,43 @@ def t_13031():
     log("GH-13031 red plate samples:", res, "PASS" if all(v > 50 for v in res.values()) else "FAIL")
 
 
+def t_15873():
+    # changing the tree icon size redraws existing object icons at the new size (GH-15873)
+    doc = App.newDocument("T15873")
+    doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    pump(500)
+    p = App.ParamGet("User parameter:BaseApp/Preferences/TreeView")
+    old = p.GetInt("IconSize", 0)
+
+    def heights():
+        hs = []
+        for tree in Gui.getMainWindow().findChildren(QtWidgets.QTreeWidget):
+            if not tree.inherits("Gui::TreeWidget"):
+                continue
+            it = QtWidgets.QTreeWidgetItemIterator(tree)
+            while it.value():
+                item = it.value()
+                if item.text(0) == "Box":
+                    hs.append(item.icon(0).actualSize(QtCore.QSize(1000, 1000)).height())
+                it += 1
+        return hs
+
+    before = heights()
+    p.SetInt("IconSize", 40)
+    pump(500)
+    after = heights()
+    p.SetInt("IconSize", old)
+    pump(300)
+    App.closeDocument(doc.Name)
+    log(
+        "GH-15873 icon heights before/after IconSize 40:",
+        before,
+        after,
+        "PASS" if after and before and min(after) > max(before) else "FAIL",
+    )
+
+
 def property_editors():
     return [
         w

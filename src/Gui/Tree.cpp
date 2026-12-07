@@ -1676,10 +1676,16 @@ void TreeWidget::setIconHeight(int height)
     }
 
     QSize newSize(treeIconSize(), treeIconSize());
+    bool changed = false;
     for (auto tree : Instances) {
         if (tree->iconSize().width() != newSize.width()) {
             tree->setIconSize(newSize);
+            changed = true;
         }
+    }
+    // object icons are pixmaps rendered at the old size; rebuild them (GH-15873)
+    if (changed) {
+        updateVisibilityIcons();
     }
 }
 
