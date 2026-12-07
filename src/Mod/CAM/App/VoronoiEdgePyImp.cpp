@@ -543,6 +543,11 @@ PyObject* VoronoiEdgePy::toShape(PyObject* args) const
         }
         else {
             // parabolic curve, which is always formed by a point and an edge
+            if (!e->ptr->is_finite()) {
+                // an infinite parabola has no end point to build the arc from
+                Py_INCREF(Py_None);
+                return Py_None;
+            }
             Voronoi::point_type point = e->ptr->cell()->contains_point()
                 ? e->dia->retrievePoint(e->ptr->cell())
                 : e->dia->retrievePoint(e->ptr->twin()->cell());

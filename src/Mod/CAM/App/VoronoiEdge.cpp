@@ -56,7 +56,7 @@ VoronoiEdge::~VoronoiEdge()
 bool VoronoiEdge::isBound() const
 {
     if (ptr && dia.isValid() && index != Voronoi::InvalidIndex) {
-        if (&(dia->edges()[index]) == ptr) {
+        if (static_cast<std::size_t>(index) < dia->edges().size() && &(dia->edges()[index]) == ptr) {
             return true;
         }
     }

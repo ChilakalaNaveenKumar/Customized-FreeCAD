@@ -228,6 +228,10 @@ void Voronoi::colorExterior(const Voronoi::diagram_type::edge_type* edge, std::s
 
 void Voronoi::colorExterior(Voronoi::color_type color)
 {
+    if (color == 0) {
+        // 0 is the 'uncolored' marker and would never stop the recursion
+        return;
+    }
     for (diagram_type::const_edge_iterator it = vd->edges().begin(); it != vd->edges().end(); ++it) {
         if (it->is_infinite()) {
             colorExterior(&(*it), color);
@@ -326,12 +330,12 @@ void Voronoi::resetColor(Voronoi::color_type color)
         }
     }
     for (auto it = vd->edges().begin(); it != vd->edges().end(); ++it) {
-        if (it->color() == color) {
+        if (color == 0 || it->color() == color) {
             it->color(0);
         }
     }
     for (auto it = vd->vertices().begin(); it != vd->vertices().end(); ++it) {
-        if (it->color() == color) {
+        if (color == 0 || it->color() == color) {
             it->color(0);
         }
     }

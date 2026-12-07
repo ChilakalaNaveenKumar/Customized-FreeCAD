@@ -56,7 +56,7 @@ VoronoiCell::~VoronoiCell()
 bool VoronoiCell::isBound() const
 {
     if (ptr && dia.isValid() && index != Voronoi::InvalidIndex) {
-        if (&(dia->cells()[index]) == ptr) {
+        if (static_cast<std::size_t>(index) < dia->cells().size() && &(dia->cells()[index]) == ptr) {
             return true;
         }
     }

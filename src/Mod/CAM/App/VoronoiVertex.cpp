@@ -56,7 +56,8 @@ VoronoiVertex::~VoronoiVertex()
 bool VoronoiVertex::isBound() const
 {
     if (ptr && dia.isValid() && index != Voronoi::InvalidIndex) {
-        if (&(dia->vertices()[index]) == ptr) {
+        if (static_cast<std::size_t>(index) < dia->vertices().size()
+            && &(dia->vertices()[index]) == ptr) {
             return true;
         }
     }

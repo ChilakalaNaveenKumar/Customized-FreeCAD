@@ -223,6 +223,9 @@ PyObject* VoronoiPy::colorExterior(PyObject* args)
     if (!PyArg_ParseTuple(args, "k|O", &color, &callback)) {
         throw Py::RuntimeError("colorExterior requires an integer (color) argument");
     }
+    if (color == 0) {
+        throw Py::ValueError("colorExterior requires a non-zero color");
+    }
     Voronoi* vo = getVoronoiPtr();
     vo->colorExterior(color);
     if (callback) {

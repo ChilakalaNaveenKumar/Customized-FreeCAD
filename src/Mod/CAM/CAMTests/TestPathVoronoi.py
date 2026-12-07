@@ -189,3 +189,32 @@ class TestPathVoronoi(PathTestUtils.PathTestBase):
         )
         self.assertRoughly(e.valueAt(e.FirstParameter).z, 2.37)
         self.assertRoughly(e.valueAt(e.LastParameter).z, 5.14)
+
+    def _squareDiagram(self):
+        d = Path.Voronoi.Diagram()
+        pts = [FreeCAD.Vector(x, y) for x, y in ((0, 0), (4, 0), (4, 4), (0, 4), (0, 0))]
+        for i in range(4):
+            d.addSegment(pts[i], pts[i + 1])
+        d.construct()
+        return d
+
+    def test70(self):
+        """colorExterior rejects the reserved color 0 instead of recursing forever"""
+
+        d = self._squareDiagram()
+        with self.assertRaises(ValueError):
+            d.colorExterior(0)
+
+    def test71(self):
+        """resetColor(0) clears the color of cells, edges and vertices"""
+
+        d = self._squareDiagram()
+        d.colorExterior(2)
+        for e in d.Edges:
+            e.Color = 5
+        for v in d.Vertices:
+            v.Color = 6
+        d.resetColor(0)
+        self.assertTrue(all(e.Color == 0 for e in d.Edges))
+        self.assertTrue(all(v.Color == 0 for v in d.Vertices))
+        self.assertTrue(all(c.Color == 0 for c in d.Cells))
