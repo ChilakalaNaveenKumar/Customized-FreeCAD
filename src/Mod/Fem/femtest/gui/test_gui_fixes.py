@@ -614,3 +614,13 @@ class TestFemGuiFixes(unittest.TestCase):
             FreeCADGui.Control.closeDialog()
             gui_doc.resetEdit()
             wait(200)
+
+    def test_import_filter_has_no_dat(self):
+        """PIT-P1055: the open dialog does not offer *.dat as a FEM mesh format (no reader exists)"""
+
+        def modules(ext):
+            found = FreeCAD.getImportType(ext) or []
+            return [found] if isinstance(found, str) else list(found)
+
+        self.assertIn("Fem", modules("unv"))
+        self.assertNotIn("Fem", modules("dat"))
