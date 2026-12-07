@@ -73,7 +73,10 @@ ImpExpDxfReadGui::ImpExpDxfReadGui(const std::string& filepath, App::Document* p
 
 void ImpExpDxfReadGui::ApplyGuiStyles(Part::Feature* object) const
 {
-    auto view = static_cast<PartGui::ViewProviderPart*>(GuiDocument->getViewProvider(object));
+    auto view = dynamic_cast<PartGui::ViewProviderPart*>(GuiDocument->getViewProvider(object));
+    if (!view) {
+        return;
+    }
     Base::Color color = ObjectColor(m_entityAttributes.m_Color);
     view->LineColor.setValue(color);
     view->PointColor.setValue(color);
@@ -123,7 +126,10 @@ void ImpExpDxfReadGui::ApplyGuiStyles(App::FeaturePython* object) const
 {
     static Base::Type PropertyColorType = App::PropertyColor::getClassTypeId();
 
-    auto view = static_cast<Gui::ViewProviderDocumentObject*>(GuiDocument->getViewProvider(object));
+    auto view = dynamic_cast<Gui::ViewProviderDocumentObject*>(GuiDocument->getViewProvider(object));
+    if (!view) {
+        return;
+    }
     Base::Color color = ObjectColor(m_entityAttributes.m_Color);
 
     // The properties on this object depend on which Python object is wrapped around it.
@@ -140,8 +146,8 @@ void ImpExpDxfReadGui::ApplyGuiStyles(App::FeaturePython* object) const
         static_cast<App::PropertyColor*>(prop)->setValue(color);
     }
     prop = view->getPropertyByName("DrawStyle");
-    if (prop != nullptr && prop->getTypeId() == PropertyColorType) {
-        static_cast<App::PropertyColor*>(prop)->setValue(GetDrawStyle());
+    if (auto* drawStyle = dynamic_cast<App::PropertyEnumeration*>(prop)) {
+        drawStyle->setValue(GetDrawStyle());
     }
 }
 
