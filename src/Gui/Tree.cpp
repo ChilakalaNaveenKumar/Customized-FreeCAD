@@ -5711,10 +5711,12 @@ App::DocumentObject* DocumentItem::getTopParent(App::DocumentObject* obj, std::s
     }
 
     for (auto item : it->second->items) {
-        // non group object do not provide a coordinate system, hence its
-        // claimed child is still in the global coordinate space, so the
-        // child can still be considered a top level object
-        if (!item->isParentGroup()) {
+        // a child claimed by a non-group object is top level only if no group above provides
+        // the coordinate space, e.g. not Body > Pad > Sketch (GH-25245)
+        std::ostringstream ss;
+        App::DocumentObject* topParent = nullptr;
+        item->getSubName(ss, topParent);
+        if (!topParent) {
             return obj;
         }
     }
