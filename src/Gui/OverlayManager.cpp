@@ -765,6 +765,7 @@ public:
             rectBottom = _bottom.tabWidget->getRect();
         }
 
+        constexpr int overlayGap = 20;
         QRect rectLeft(0, 0, 0, 0);
         rect = _left.tabWidget->getRect();
 
@@ -778,7 +779,15 @@ public:
         }
         int lh = std::max(h - ofs.width() - delta, 10);
 
-        _left.tabWidget->setRect(QRect(ofs.height(), ofs.width(), rect.width(), lh));
+        int lw = rect.width();
+        if (_right.tabWidget->count() && _right.tabWidget->isVisible()
+            && _right.tabWidget->getState() <= OverlayTabWidget::State::Normal) {
+            const int room = _right.tabWidget->getRect().left() - ofs.height() - overlayGap;
+            if (room >= overlayGap && lw > room) {
+                lw = room;
+            }
+        }
+        _left.tabWidget->setRect(QRect(ofs.height(), ofs.width(), lw, lh));
 
         if (_left.tabWidget->count() && _left.tabWidget->isVisible()
             && _left.tabWidget->getState() <= OverlayTabWidget::State::Normal) {
@@ -799,7 +808,15 @@ public:
         int rh = std::max(h - ofs.width() - delta, 10);
         w -= ofs.height();
 
-        _right.tabWidget->setRect(QRect(w - rect.width(), ofs.width(), rect.width(), rh));
+        // keep a gap to the left panel so the right panel's edge stays draggable (GH-21140)
+        int rw = rect.width();
+        if (rectLeft.width() > 0) {
+            const int room = w - rectLeft.right() - overlayGap;
+            if (room >= overlayGap && rw > room) {
+                rw = room;
+            }
+        }
+        _right.tabWidget->setRect(QRect(w - rw, ofs.width(), rw, rh));
 
         if (_right.tabWidget->count() && _right.tabWidget->isVisible()
             && _right.tabWidget->getState() <= OverlayTabWidget::State::Normal) {

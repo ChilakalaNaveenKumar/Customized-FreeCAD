@@ -2013,6 +2013,69 @@ def t_16276():
     log("GH-16276", res, "PASS" if all(res.values()) else "FAIL")
 
 
+def t_21140():
+    # a right overlay widened up to the left one keeps a gap, so its edge stays draggable (GH-21140)
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    mw.resize(1100, 700)
+    pump(500)
+    tws = {
+        w.objectName(): w
+        for w in mw.findChildren(QtWidgets.QTabWidget)
+        if w.inherits("Gui::OverlayTabWidget")
+    }
+    if any(t.count() for t in tws.values()):
+        Gui.runCommand("Std_DockOverlayAll", 0)
+        pump(800)
+    model = mw.findChild(QtWidgets.QDockWidget, "Model")
+    sel = mw.findChild(QtWidgets.QDockWidget, "Selection view")
+    for d, area in ((model, QtCore.Qt.LeftDockWidgetArea), (sel, QtCore.Qt.RightDockWidgetArea)):
+        d.setFloating(False)
+        d.show()
+        mw.addDockWidget(area, d)
+    pump(300)
+    Gui.runCommand("Std_DockOverlayAll", 0)
+    pump(1000)
+    left, right = tws["OverlayLeft"], tws["OverlayRight"]
+    res = {"counts": (left.count(), right.count())}
+    grp = App.ParamGet("User parameter:BaseApp/MainWindow/DockWindows/OverlayRight")
+    old_width = grp.GetInt("Width", 0)
+    grp.SetInt("Width", mw.width())  # as if dragged across the whole window
+    pump(1500)
+    for tw in (left, right):
+        QtCore.QTimer.singleShot(400, guarded(lambda: pick_popup("OBTN NoAutoMode")))
+        next(a for a in tw.actions() if a.data() == "OBTN AutoMode").trigger()
+        pump(800)
+        if not tw.isVisible():
+            Gui.runCommand("Std_DockOverlayToggle" + tw.objectName()[7:], 0)
+            pump(1000)
+    steps = []
+    for k in range(4):
+        steps.append((left.isVisible(), right.isVisible()))
+        if left.isVisible() and right.isVisible():
+            break
+        for tw in (left, right):
+            if not tw.isVisible():
+                Gui.runCommand("Std_DockOverlayToggle" + tw.objectName()[7:], 0)
+        pump(1500)
+    res["steps"] = steps
+    lg, rg = left.geometry(), right.geometry()
+    res["visible"] = (left.isVisible(), right.isVisible())
+    res["left right edge"] = lg.right()
+    res["right left edge"] = rg.left()
+    res["gap"] = rg.left() - lg.right()
+    if old_width:
+        grp.SetInt("Width", old_width)
+    else:
+        grp.RemInt("Width")
+    pump(500)
+    Gui.runCommand("Std_DockOverlayAll", 0)
+    pump(500)
+    mw.showMinimized()
+    ok = res["counts"][0] and res["counts"][1] and all(res["visible"]) and res["gap"] > 0
+    log("GH-21140", res, "PASS" if ok else "FAIL")
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 for t in [
