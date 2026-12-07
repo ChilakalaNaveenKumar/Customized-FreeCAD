@@ -1058,3 +1058,27 @@ class TopoShapeTest(unittest.TestCase, TopoShapeAssertions):
     def testTopoShapeVertexRepr(self):
         self.assertEqual(repr(Part.Vertex(1, 2, 3)), "<Part.Vertex (1, 2, 3)>")
         self.assertEqual(repr(Part.Vertex()), "<Part.Vertex()>")
+
+    def testCompoundOfFacesSharingEdgesMapsEdgesByGeometry(self):
+        """GH-34861: mapped edge names of a compound of faces follow the geometry, not the order."""
+
+        def ends(edge):
+            return sorted((round(v.X, 6), round(v.Y, 6), round(v.Z, 6)) for v in edge.Vertexes)
+
+        faces = self.box.Faces
+        for first_faces, second_faces in ((faces, list(reversed(faces))), (faces, faces)):
+            first = Part.Compound(first_faces)
+            second = Part.Compound(second_faces)
+            self.assertEqual(len(first.Edges), 12)
+            for i, edge in enumerate(first.Edges, 1):
+                name = first.getElementMappedName("Edge%d" % i)
+                if not name:
+                    continue
+                indexed = second.getElementIndexedName(name)
+                if isinstance(indexed, (tuple, list)):
+                    indexed = indexed[0]
+                if not indexed:
+                    continue
+                self.assertTrue(indexed.startswith("Edge"), indexed)
+                self.assertLessEqual(int(indexed[4:]), len(second.Edges), name)
+                self.assertEqual(ends(second.getElement(indexed)), ends(edge), name)

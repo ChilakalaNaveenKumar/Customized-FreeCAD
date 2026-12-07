@@ -1088,6 +1088,21 @@ void TopoShape::mapSubElement(const std::vector<TopoShape>& shapes, const char* 
                 break;
             }
         }
+        // the child offsets below hold only when the children share no sub-shapes
+        for (TopAbs_ShapeEnum type : {TopAbs_VERTEX, TopAbs_EDGE, TopAbs_FACE}) {
+            if (!count) {
+                break;
+            }
+            unsigned long childSum = 0;
+            for (auto& s : shapes) {
+                if (!s.isNull()) {
+                    childSum += s.countSubShapes(type);
+                }
+            }
+            if (childSum != countSubShapes(type)) {
+                count = 0;
+            }
+        }
         if (count) {
             std::vector<Data::ElementMap::MappedChildElements> children;
             children.reserve(count * 3);
