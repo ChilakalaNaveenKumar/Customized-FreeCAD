@@ -529,9 +529,12 @@ def export(objectslist, filename, argstring):
     if SHOW_EDITOR:
         PostUtils.editor(Program_Out)
 
-    gfile = pyopen(filename, "w")
-    gfile.write(Program_Out)
-    gfile.close()
+    if filename != "-":
+        gfile = pyopen(filename, "w")
+        gfile.write(Program_Out)
+        gfile.close()
+
+    return Program_Out
 
 
 def HEIDEN_Begin(ActualJob):  # use Label for program name

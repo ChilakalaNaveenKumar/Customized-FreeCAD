@@ -5,6 +5,8 @@
 import FreeCAD
 
 import importlib
+import os
+import tempfile
 import Part
 import Path
 from Path.Tool.toolbit import ToolBitEndmill
@@ -156,3 +158,24 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
             with self.subTest(post=name):
                 module = importlib.import_module(f"Path.Post.scripts.{name}")
                 self.assertFalse(module.processArguments("--no-such-option"))
+
+    def test91_legacy_posts_return_gcode_for_stdout_filename(self):
+        """With the filename '-' a legacy post returns its G-code and writes no file."""
+        obj = self.doc.addObject("Path::Feature", "LegacyPost")
+        obj.Path = Path.Path(
+            [Path.Command("G0", {"X": 1, "Y": 2}), Path.Command("G1", {"X": 5, "F": 10})]
+        )
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                for name in ("rml_legacy_post", "nccad_legacy_post"):
+                    with self.subTest(post=name):
+                        module = importlib.import_module(f"Path.Post.scripts.{name}")
+                        result = module.export([obj], "-", "")
+                        self.assertIsInstance(result, str)
+                        self.assertIn("1", result)
+                        self.assertNotEqual(result, "-")
+                self.assertEqual(os.listdir(tmp), [])
+            finally:
+                os.chdir(cwd)
