@@ -1436,6 +1436,14 @@ void ObjectIdentifier::String::checkImport(const App::DocumentObject* owner,
     }
 }
 
+static bool linkPathValueEnabled()
+{
+    static ParameterGrp::handle hGrp = GetApplication().GetParameterGroupByPath(
+        "User parameter:BaseApp/Preferences/Expression"
+    );
+    return hGrp->GetBool("LinkPathValue", false);
+}
+
 Py::Object
 ObjectIdentifier::access(const ResolveResults& result, const Py::Object* value, Dependencies* deps) const
 {
@@ -1650,6 +1658,16 @@ ObjectIdentifier::access(const ResolveResults& result, const Py::Object* value, 
     for (; idx < count; ++idx) {
         if (PyObject_TypeCheck(*pyobj, &DocumentObjectPy::Type)) {
             lastObj = static_cast<DocumentObjectPy*>(*pyobj)->getDocumentObjectPtr();
+            // GH-14993 (measured, off by default): past a link, evaluate the rest like a direct path
+            if (!value && !deps && idx > static_cast<size_t>(result.propertyIndex) && lastObj
+                && linkPathValueEnabled() && components[idx].isSimple()
+                && lastObj->getPropertyByName(components[idx].getName().c_str())) {
+                ObjectIdentifier direct(lastObj);
+                for (size_t k = idx; k < count; ++k) {
+                    direct << components[k];
+                }
+                return direct.getPyValue(true);
+            }
         }
         else if (lastObj) {
             const char* attr = components[idx].getName().c_str();

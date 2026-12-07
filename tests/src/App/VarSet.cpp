@@ -28,6 +28,9 @@
 #include <App/Application.h>
 #include "App/Document.h"
 #include <App/VarSet.h>
+#include <App/PropertyLinks.h>
+#include <App/PropertyStandard.h>
+#include <Base/Parameter.h>
 #include <App/Expression.h>
 #include <App/ObjectIdentifier.h>
 #include <src/App/InitApplication.h>
@@ -114,4 +117,31 @@ TEST_F(VarSet, propertyUsesIncludeOwnExpressions)
     auto uses = App::DocumentObject::getPropertyUses(var1);
     ASSERT_EQ(uses.size(), 1U);
     EXPECT_EQ(uses.begin()->getPropertyName(), "var2");
+}
+
+// GH-14993 (measured): a path through a link gives the same value as the direct path only
+// with Preferences/Expression/LinkPathValue on; off (default) keeps the old Python value
+TEST_F(VarSet, linkPathValueParameter)
+{
+    auto* vars = doc()->addObject("App::VarSet", "Vars");
+    auto* e = static_cast<App::PropertyEnumeration*>(
+        vars->addDynamicProperty("App::PropertyEnumeration", "E")
+    );
+    e->setEnums(std::vector<std::string> {"a", "b", "c"});
+    e->setValue("b");
+    auto* other = doc()->addObject("App::VarSet", "Other");
+    static_cast<App::PropertyLink*>(other->addDynamicProperty("App::PropertyLink", "L"))->setValue(vars);
+    auto param = App::GetApplication().GetParameterGroupByPath(
+        "User parameter:BaseApp/Preferences/Expression"
+    );
+    auto eval = [other](const char* text) {
+        std::unique_ptr<App::Expression> expr(App::Expression::parse(other, text));
+        std::unique_ptr<App::Expression> value(expr->eval());
+        return value->toString();
+    };
+    param->SetBool("LinkPathValue", false);
+    EXPECT_EQ(eval("str(Other.L.E)"), "<<b>>");
+    param->SetBool("LinkPathValue", true);
+    EXPECT_EQ(eval("str(Other.L.E)"), eval("str(Vars.E)"));
+    param->RemoveBool("LinkPathValue");
 }
