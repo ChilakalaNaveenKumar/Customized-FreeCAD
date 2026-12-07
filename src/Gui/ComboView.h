@@ -74,8 +74,6 @@ public:
      */
     ComboView(Gui::Document* pcDocument, QWidget* parent = nullptr);
 
-    void setShowModel(bool);
-
     /**
      * A destructor.
      * A more elaborate description of the destructor.
