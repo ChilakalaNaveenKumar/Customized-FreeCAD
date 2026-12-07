@@ -564,6 +564,18 @@ class TechDrawGuiFixesTest(unittest.TestCase):
             wait(100)
             self.assertEqual(items[0].zValue(), 7, obj.Name)
 
+    def testHideViewWithoutPageTab(self):
+        """PIT-P0796: hiding a view whose page tab is closed still makes it invisible"""
+        page2 = createPageWithSVGTemplate(self.doc)
+        view2 = self.doc.addObject("TechDraw::DrawViewPart", "Hidden")
+        page2.addView(view2)
+        view2.Source = [self.box]
+        self.doc.recompute()
+        wait(300)
+        self.assertTrue(view2.ViewObject.Visibility)
+        view2.ViewObject.hide()
+        self.assertFalse(view2.ViewObject.Visibility)
+
 
 if __name__ == "__main__":
     unittest.main()
