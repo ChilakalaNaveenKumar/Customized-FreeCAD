@@ -59,6 +59,16 @@
 using namespace Gui;
 using namespace Gui::Dialog;
 namespace fs = std::filesystem;
+
+namespace
+{
+// Changing the style sheet while a sketch is edited crashes (GH-16924); the edited
+// document need not be the active one (GH-33749), so check all of them.
+bool anyDocumentInEdit()
+{
+    return Gui::Application::Instance->editDocument() != nullptr;
+}
+}  // namespace
 using Base::QuantityFormat;
 using Base::UnitsApi;
 
@@ -86,19 +96,12 @@ DlgSettingsGeneral::DlgSettingsGeneral(QWidget* parent)
     }
 
     ui->themesCombobox->setEnabled(true);
-    Gui::Document* doc = Gui::Application::Instance->activeDocument();
-    if (doc) {
-        Gui::View3DInventor* view = qobject_cast<Gui::View3DInventor*>(doc->getActiveView());
-        if (view) {
-            Gui::View3DInventorViewer* viewer = view->getViewer();
-            if (viewer->isEditing()) {
-                ui->ImportConfig->setEnabled(false);
-                ui->SaveNewPreferencePack->setEnabled(false);
-                ui->ManagePreferencePacks->setEnabled(false);
-                ui->themesCombobox->setEnabled(false);
-                ui->moreThemesLabel->setEnabled(false);
-            }
-        }
+    if (anyDocumentInEdit()) {
+        ui->ImportConfig->setEnabled(false);
+        ui->SaveNewPreferencePack->setEnabled(false);
+        ui->ManagePreferencePacks->setEnabled(false);
+        ui->themesCombobox->setEnabled(false);
+        ui->moreThemesLabel->setEnabled(false);
     }
     if (ui->themesCombobox->isEnabled()) {
         connect(ui->ImportConfig, &QPushButton::clicked, this, &DlgSettingsGeneral::onImportConfigClicked);
@@ -681,17 +684,7 @@ void DlgSettingsGeneral::recreatePreferencePackMenu()
         auto kind = new QTableWidgetItem(tagString);
         ui->PreferencePacks->setItem(row, 1, kind);
         auto button = new QPushButton(icon, tr("Apply"));
-        button->setEnabled(true);
-        Gui::Document* doc = Gui::Application::Instance->activeDocument();
-        if (doc) {
-            Gui::View3DInventor* view = qobject_cast<Gui::View3DInventor*>(doc->getActiveView());
-            if (view) {
-                Gui::View3DInventorViewer* viewer = view->getViewer();
-                if (viewer->isEditing()) {
-                    button->setEnabled(false);
-                }
-            }
-        }
+        button->setEnabled(!anyDocumentInEdit());
         if (button->isEnabled()) {
             button->setToolTip(
                 tr("Applies the %1 preference pack").arg(QString::fromStdString(pack.first))
