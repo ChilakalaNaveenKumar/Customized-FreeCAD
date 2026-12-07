@@ -398,6 +398,19 @@ std::vector<App::DocumentObject*> Body::removeObject(App::DocumentObject* featur
 }
 
 
+std::vector<App::DocumentObject*> Body::removeObjects(std::vector<App::DocumentObject*> objs)
+{
+    std::vector<App::DocumentObject*> removed;
+    for (auto obj : objs) {
+        if (hasObject(obj)) {
+            removeObject(obj);
+            removed.push_back(obj);
+        }
+    }
+    return removed;
+}
+
+
 App::DocumentObjectExecReturn* Body::execute()
 {
     Part::BodyBase::execute();

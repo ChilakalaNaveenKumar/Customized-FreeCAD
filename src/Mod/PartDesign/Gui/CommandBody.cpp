@@ -23,6 +23,9 @@
  ***************************************************************************/
 
 
+#include <algorithm>
+#include <cstring>
+
 #include <QApplication>
 #include <QInputDialog>
 #include <QMessageBox>
@@ -839,6 +842,39 @@ CmdPartDesignMoveFeature::CmdPartDesignMoveFeature()
     sPixmap = "PartDesign_MoveFeature";
 }
 
+namespace
+{
+// True if a feature left behind in the body links to a moved one other than as its base feature
+bool usedByRemainingFeatures(
+    const std::vector<App::DocumentObject*>& moved,
+    const App::DocumentObject* sourceBody
+)
+{
+    for (auto feat : moved) {
+        for (auto user : feat->getInList()) {
+            if (PartDesign::Body::findBodyOf(user) != sourceBody
+                || std::ranges::find(moved, user) != moved.end()) {
+                continue;
+            }
+            std::vector<App::Property*> props;
+            user->getPropertyList(props);
+            for (auto prop : props) {
+                auto link = freecad_cast<App::PropertyLinkBase*>(prop);
+                if (!link || strcmp(prop->getName(), "BaseFeature") == 0) {
+                    continue;
+                }
+                std::vector<App::DocumentObject*> linked;
+                link->getLinks(linked);
+                if (std::ranges::find(linked, feat) != linked.end()) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+}  // namespace
+
 void CmdPartDesignMoveFeature::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
@@ -893,6 +929,16 @@ void CmdPartDesignMoveFeature::activated(int iMsg)
     }
 
     auto source_body = *source_bodies.begin();
+
+    // a feature that stays in the source body must not be left using a moved one
+    if (source_body && usedByRemainingFeatures(features, source_body)) {
+        QMessageBox::warning(
+            Gui::getMainWindow(),
+            QObject::tr("Features cannot be moved"),
+            QObject::tr("Some of the selected features have dependencies in the source body")
+        );
+        return;
+    }
 
     std::vector<App::DocumentObject*> target_bodies;
     for (auto body : bodies) {

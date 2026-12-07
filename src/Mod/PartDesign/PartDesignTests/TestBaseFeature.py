@@ -281,6 +281,37 @@ class TestBaseFeature(unittest.TestCase):
         self.assertAlmostEqual(clone_body.Shape.BoundBox.YMin, 0)
         self.assertAlmostEqual(clone_body.Shape.BoundBox.YMax, 10)
 
+    def testRemoveObjectsLeavesTheOtherFeaturesInTheBody(self):
+        # GH-20078: removeObjects of one sketch ejected every linked feature from the body
+        import Part
+
+        doc = App.ActiveDocument
+        body = doc.addObject("PartDesign::Body", "MoveSource")
+        sketch = body.newObject("Sketcher::SketchObject", "MoveSketch")
+        corners = [(0, 0), (40, 0), (40, 20), (0, 20)]
+        for index, (x, y) in enumerate(corners):
+            nextX, nextY = corners[(index + 1) % 4]
+            sketch.addGeometry(Part.LineSegment(App.Vector(x, y, 0), App.Vector(nextX, nextY, 0)))
+        pad = body.newObject("PartDesign::Pad", "MovePad")
+        pad.Profile = sketch
+        pad.Length = 10
+        sketch2 = body.newObject("Sketcher::SketchObject", "MoveSketch2")
+        sketch2.addGeometry(Part.Circle(App.Vector(60, 10, 0), App.Vector(0, 0, 1), 5))
+        pad2 = body.newObject("PartDesign::Pad", "MovePad2")
+        pad2.Profile = sketch2
+        pad2.Length = 5
+        doc.recompute()
+        target = doc.addObject("PartDesign::Body", "MoveTarget")
+        removed = body.removeObjects([sketch2, pad2])
+        self.assertEqual([obj.Name for obj in removed], ["MoveSketch2", "MovePad2"])
+        self.assertEqual([obj.Name for obj in body.Group], ["MoveSketch", "MovePad"])
+        self.assertEqual(body.Tip, pad)
+        target.addObjects(removed)
+        doc.recompute()
+        self.assertEqual([obj.Name for obj in target.Group], ["MoveSketch2", "MovePad2"])
+        self.assertEqual(target.Tip, pad2)
+        self.assertTrue(pad.isValid() and pad2.isValid())
+
     def tearDown(self):
         if hasattr(App, "KeepTestDoc") and App.KeepTestDoc:
             return

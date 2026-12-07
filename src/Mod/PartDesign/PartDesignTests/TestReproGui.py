@@ -16,6 +16,48 @@ class TestPartDesignReproGui(unittest.TestCase):
         FreeCADGui.activateWorkbench("PartDesignWorkbench")
         self.flush(50)
 
+    def test_gh20078_moving_a_used_sketch_is_refused(self):
+        """GH-20078: 'Move object to other body' of a sketch used by a pad left every
+        feature of the source body outside any body."""
+        body = self.doc.addObject("PartDesign::Body", "Body")
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        corners = [(0, 0), (40, 0), (40, 20), (0, 20)]
+        for index, (x, y) in enumerate(corners):
+            nx, ny = corners[(index + 1) % 4]
+            sketch.addGeometry(Part.LineSegment(FreeCAD.Vector(x, y, 0), FreeCAD.Vector(nx, ny, 0)))
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = sketch
+        pad.Length = 10
+        self.doc.recompute()
+        self.doc.addObject("PartDesign::Body", "Body001")
+        self.flush(100)
+        seen = []
+
+        def answer():
+            dialog = QtGui.QApplication.activeModalWidget()
+            if dialog:
+                seen.append(type(dialog).__name__)
+                if isinstance(dialog, QtGui.QInputDialog):
+                    dialog.accept()
+                else:
+                    dialog.close()
+
+        timer = QtCore.QTimer()
+        timer.timeout.connect(answer)
+        timer.start(20)
+        try:
+            FreeCADGui.Selection.clearSelection()
+            FreeCADGui.Selection.addSelection(self.doc.Name, body.Name, sketch.Name + ".")
+            FreeCADGui.runCommand("PartDesign_MoveFeature")
+            self.flush(200)
+        finally:
+            timer.stop()
+        self.doc.recompute()
+        self.assertEqual(seen, ["QMessageBox"])
+        self.assertEqual([obj.Name for obj in body.Group], ["Sketch", "Pad"])
+        self.assertEqual(body.Tip, pad)
+        self.assertEqual(self.doc.getObject("Body001").Group, [])
+
     def tearDown(self):
         gui_doc = FreeCADGui.getDocument(self.doc.Name)
         if gui_doc.getInEdit():

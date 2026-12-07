@@ -87,6 +87,8 @@ public:
 
     /// Remove the feature from the body
     std::vector<DocumentObject*> removeObject(DocumentObject* obj) override;
+    /// Remove only the given features (the group default would eject every linked feature too)
+    std::vector<DocumentObject*> removeObjects(std::vector<DocumentObject*> objs) override;
 
     /**
      * Checks if the given document object lays after the current insert point
