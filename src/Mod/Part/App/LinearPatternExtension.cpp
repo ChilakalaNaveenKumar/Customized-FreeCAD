@@ -425,10 +425,11 @@ gp_Dir LinearPatternExtension::getDirectionFromProperty(const App::PropertyLinkS
         }
         else if (subStrings[0].compare(0, 4, "Axis") == 0) {
             int AxId = std::atoi(subStrings[0].substr(4, 4000).c_str());
-            if (AxId >= 0 && AxId < refSketch->getAxisCount()) {
-                axis = refSketch->getAxis(AxId);
-                axis *= refSketch->Placement.getValue();
+            if (AxId < 0 || AxId >= refSketch->getAxisCount()) {
+                throw Base::ValueError("Direction axis index is out of range");
             }
+            axis = refSketch->getAxis(AxId);
+            axis *= refSketch->Placement.getValue();
         }
         else if (subStrings[0].compare(0, 4, "Edge") == 0) {
             Part::TopoShape refShape = refSketch->Shape.getShape();

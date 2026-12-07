@@ -224,9 +224,10 @@ gp_Ax2 PolarPatternExtension::getRotation() const
         }
         else if (subStrings[0].compare(0, 4, "Axis") == 0) {
             int AxId = std::atoi(subStrings[0].substr(4, 4000).c_str());
-            if (AxId >= 0 && AxId < refSketch->getAxisCount()) {
-                axis = refSketch->getAxis(AxId);
+            if (AxId < 0 || AxId >= refSketch->getAxisCount()) {
+                throw Base::ValueError("Pattern axis index is out of range");
             }
+            axis = refSketch->getAxis(AxId);
             axis *= refSketch->Placement.getValue();
         }
         else if (subStrings[0].compare(0, 4, "Edge") == 0) {

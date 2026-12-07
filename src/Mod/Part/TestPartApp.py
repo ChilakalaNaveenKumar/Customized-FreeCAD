@@ -1615,6 +1615,25 @@ class PartDecisionTests(unittest.TestCase):
         self.assertTrue(any("not a solid" in message for message in messages))
         self.assertFalse(sliced.Shape.Solids)
 
+    def testPatternDirectionAxisOutOfRangeIsAnError(self):
+        # PIT-P0566: an Axis index the sketch does not have used to fall back to a default axis
+        V = FreeCAD.Vector
+        body = self.doc.addObject("PartDesign::Body", "Body")
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
+        sketch = body.newObject("Sketcher::SketchObject", "Direction")
+        sketch.addGeometry(Part.LineSegment(V(0, 0, 0), V(10, 0, 0)), True)
+        self.doc.recompute()
+        pattern = body.newObject("PartDesign::LinearPattern", "Pattern")
+        pattern.Originals = [box]
+        pattern.Occurrences = 3
+        pattern.Length = 20
+        pattern.Direction = (sketch, ["Axis0"])
+        self.doc.recompute()
+        self.assertNotIn("Invalid", pattern.State)
+        pattern.Direction = (sketch, ["Axis99"])
+        self.doc.recompute()
+        self.assertIn("Invalid", pattern.State)
+
     def testShapeFixModesAcceptTriStateInts(self):
         # PIT-P0465: the OCCT default -1 can be set again from Python
         box = Part.makeBox(1, 1, 1)
