@@ -83,10 +83,12 @@ class PathUtilsUserInput(object):
 
         jbs = [j for j in jobs if all(o in j.Proxy.baseObjects(j) for o in selected)]
         if len(jbs) == 1:  # all selected objects has a clone inside one Job
-            return jobs[0]
+            return jbs[0]
 
         jobs = jbs or jobs
         labels = [j.Label for j in jobs]
+        # jobs with the same label must stay distinguishable in the dialog
+        labels = [f"{j.Label} ({j.Name})" if labels.count(j.Label) > 1 else j.Label for j in jobs]
         label, ok = QInputDialog.getItem(None, translate("Path", "Choose a CAM Job"), None, labels)
         if ok:  # return Job selected in dialog
             index = labels.index(label)
