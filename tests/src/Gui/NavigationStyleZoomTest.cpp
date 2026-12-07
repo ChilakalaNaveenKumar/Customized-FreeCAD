@@ -63,3 +63,17 @@ TEST_F(NavigationStyleZoom, zoomingOutKeepsAPerspectiveCameraFinite)
     EXPECT_TRUE(std::isfinite(cam->position.getValue().length()));
     cam->unref();
 }
+
+// PIT-P0307: switching the navigation style keeps sensitivity and cursor reset
+TEST_F(NavigationStyleZoom, switchingStyleKeepsSensitivityAndCursorReset)
+{
+    Gui::InventorNavigationStyle previous;
+    previous.setSensitivity(7.5F);
+    previous.setResetCursorPosition(true);
+
+    Gui::CADNavigationStyle next;
+    static_cast<Gui::NavigationStyle&>(next) = previous;  // as View3DInventorViewer::setNavigationType
+
+    EXPECT_FLOAT_EQ(next.getSensitivity(), 7.5F);
+    EXPECT_TRUE(next.isResetCursorPosition());
+}

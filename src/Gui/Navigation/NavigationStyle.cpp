@@ -434,6 +434,9 @@ NavigationStyle& NavigationStyle::operator=(const NavigationStyle& ns)
     this->spinningAnimationEnabled = ns.spinningAnimationEnabled;
     this->rotationEnabled = ns.rotationEnabled;
     this->orientationLocked = ns.orientationLocked;
+    // set from preferences only when they change, so a new style must keep them (PIT-P0307)
+    this->sensitivity = ns.sensitivity;
+    this->resetcursorpos = ns.resetcursorpos;
     static_cast<FCSphereSheetProjector*>(this->spinprojector)
         ->setOrbitStyle(static_cast<FCSphereSheetProjector*>(ns.spinprojector)->getOrbitStyle());
     return *this;
