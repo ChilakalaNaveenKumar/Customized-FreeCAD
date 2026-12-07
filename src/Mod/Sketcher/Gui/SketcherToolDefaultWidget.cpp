@@ -69,6 +69,10 @@ SketcherToolDefaultWidget::SketcherToolDefaultWidget(QWidget* parent)
     ui->parameterFour->installEventFilter(this);
     ui->parameterFive->installEventFilter(this);
     ui->parameterSix->installEventFilter(this);
+    ui->parameterSeven->installEventFilter(this);
+    ui->parameterEight->installEventFilter(this);
+    ui->parameterNine->installEventFilter(this);
+    ui->parameterTen->installEventFilter(this);
 
     ui->lineEdit1->installEventFilter(this);
     ui->lineEdit2->installEventFilter(this);
@@ -320,7 +324,7 @@ void SketcherToolDefaultWidget::initNParameters(int nparameters, QObject* filter
 {
     Base::StateLocker lock(blockParameterSlots, true);
 
-    isSet.resize(nparameters);
+    isSet.resize(nParameters);
 
     std::fill(isSet.begin(), isSet.end(), false);
 
@@ -694,7 +698,7 @@ Gui::PrefCheckBox* SketcherToolDefaultWidget::getCheckBox(int checkboxindex)
 
 bool SketcherToolDefaultWidget::getCheckboxChecked(int checkboxindex)
 {
-    if (checkboxindex < nParameters) {
+    if (checkboxindex < nCheckbox) {
         return getCheckBox(checkboxindex)->isChecked();
     }
 
