@@ -22,6 +22,7 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <algorithm>
 
 #include "PointsGrid.h"
 
@@ -543,7 +544,8 @@ void PointsGrid::SearchNearestFromPoint(const Base::Vector3d& rclPt, std::set<un
         unsigned long ulZ {};
         Position(rclPt, ulX, ulY, ulZ);
         unsigned long ulLevel = 0;
-        while (raclInd.empty()) {
+        const unsigned long ulMaxLevel = std::max({_ulCtGridsX, _ulCtGridsY, _ulCtGridsZ});
+        while (raclInd.empty() && ulLevel <= ulMaxLevel) {
             GetHull(ulX, ulY, ulZ, ulLevel++, raclInd);
         }
         GetHull(ulX, ulY, ulZ, ulLevel, raclInd);
@@ -553,7 +555,7 @@ void PointsGrid::SearchNearestFromPoint(const Base::Vector3d& rclPt, std::set<un
         switch (tSide) {
             case Base::BoundBox3d::RIGHT: {
                 int nX = 0;
-                while (raclInd.empty()) {
+                while (raclInd.empty() && nX < int(_ulCtGridsX)) {
                     for (unsigned long i = 0; i < _ulCtGridsY; i++) {
                         for (unsigned long j = 0; j < _ulCtGridsZ; j++) {
                             raclInd.insert(_aulGrid[nX][i][j].begin(), _aulGrid[nX][i][j].end());
@@ -565,19 +567,19 @@ void PointsGrid::SearchNearestFromPoint(const Base::Vector3d& rclPt, std::set<un
             }
             case Base::BoundBox3d::LEFT: {
                 int nX = _ulCtGridsX - 1;
-                while (raclInd.empty()) {
+                while (raclInd.empty() && nX >= 0) {
                     for (unsigned long i = 0; i < _ulCtGridsY; i++) {
                         for (unsigned long j = 0; j < _ulCtGridsZ; j++) {
                             raclInd.insert(_aulGrid[nX][i][j].begin(), _aulGrid[nX][i][j].end());
                         }
                     }
-                    nX++;
+                    nX--;
                 }
                 break;
             }
             case Base::BoundBox3d::TOP: {
                 int nY = 0;
-                while (raclInd.empty()) {
+                while (raclInd.empty() && nY < int(_ulCtGridsY)) {
                     for (unsigned long i = 0; i < _ulCtGridsX; i++) {
                         for (unsigned long j = 0; j < _ulCtGridsZ; j++) {
                             raclInd.insert(_aulGrid[i][nY][j].begin(), _aulGrid[i][nY][j].end());
@@ -589,7 +591,7 @@ void PointsGrid::SearchNearestFromPoint(const Base::Vector3d& rclPt, std::set<un
             }
             case Base::BoundBox3d::BOTTOM: {
                 int nY = _ulCtGridsY - 1;
-                while (raclInd.empty()) {
+                while (raclInd.empty() && nY >= 0) {
                     for (unsigned long i = 0; i < _ulCtGridsX; i++) {
                         for (unsigned long j = 0; j < _ulCtGridsZ; j++) {
                             raclInd.insert(_aulGrid[i][nY][j].begin(), _aulGrid[i][nY][j].end());
@@ -601,7 +603,7 @@ void PointsGrid::SearchNearestFromPoint(const Base::Vector3d& rclPt, std::set<un
             }
             case Base::BoundBox3d::BACK: {
                 int nZ = 0;
-                while (raclInd.empty()) {
+                while (raclInd.empty() && nZ < int(_ulCtGridsZ)) {
                     for (unsigned long i = 0; i < _ulCtGridsX; i++) {
                         for (unsigned long j = 0; j < _ulCtGridsY; j++) {
                             raclInd.insert(_aulGrid[i][j][nZ].begin(), _aulGrid[i][j][nZ].end());
@@ -613,7 +615,7 @@ void PointsGrid::SearchNearestFromPoint(const Base::Vector3d& rclPt, std::set<un
             }
             case Base::BoundBox3d::FRONT: {
                 int nZ = _ulCtGridsZ - 1;
-                while (raclInd.empty()) {
+                while (raclInd.empty() && nZ >= 0) {
                     for (unsigned long i = 0; i < _ulCtGridsX; i++) {
                         for (unsigned long j = 0; j < _ulCtGridsY; j++) {
                             raclInd.insert(_aulGrid[i][j][nZ].begin(), _aulGrid[i][j][nZ].end());

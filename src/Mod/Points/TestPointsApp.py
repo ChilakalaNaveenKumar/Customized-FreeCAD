@@ -79,3 +79,9 @@ class PointsIO(unittest.TestCase):
         path = self._write("cloud.xyzz", ["0 0 0"])
         with self.assertRaises(Exception):
             Points.Points(path)
+
+    def testGreyValueListAcceptsIntegers(self):
+        obj = self.doc.addObject("Points::Feature", "Cloud")
+        obj.addProperty("Points::PropertyGreyValueList", "Intensity")
+        obj.Intensity = [1, 2.5, 3]
+        self.assertEqual(list(obj.Intensity), [1.0, 2.5, 3.0])

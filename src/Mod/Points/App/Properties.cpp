@@ -96,7 +96,7 @@ void PropertyGreyValueList::setPyObject(PyObject* value)
 
         for (Py_ssize_t i = 0; i < nSize; ++i) {
             PyObject* item = PyList_GetItem(value, i);
-            if (!PyFloat_Check(item)) {
+            if (!PyFloat_Check(item) && !PyLong_Check(item)) {
                 std::string error = std::string("type in list must be float, not ");
                 error += item->ob_type->tp_name;
                 throw Py::TypeError(error);
@@ -107,7 +107,7 @@ void PropertyGreyValueList::setPyObject(PyObject* value)
 
         setValues(values);
     }
-    else if (PyFloat_Check(value)) {
+    else if (PyFloat_Check(value) || PyLong_Check(value)) {
         setValue(PyFloat_AsDouble(value));
     }
     else {
