@@ -298,11 +298,17 @@ def pref_texts(group, index, names):
         res["dialog"] = w.metaObject().className()
         for n in names:
             c = w.findChild(QtWidgets.QWidget, n)
-            if n == "textLabel1" and w.findChild(QtWidgets.QWidget, "prefCompression"):
-                c = (
-                    w.findChild(QtWidgets.QWidget, "prefCompression")
-                    .parentWidget()
-                    .findChild(QtWidgets.QLabel, "textLabel1")
+            spin = w.findChild(QtWidgets.QWidget, "prefCompression")
+            if n == "textLabel1" and spin:
+                # several pages have a textLabel1: take the one on the page of the spin box
+                page = spin.parentWidget()
+                c = next(
+                    (
+                        lab
+                        for lab in w.findChildren(QtWidgets.QLabel, "textLabel1")
+                        if page.isAncestorOf(lab)
+                    ),
+                    None,
                 )
             res[n] = (c.text() if hasattr(c, "text") else "") + " | " + c.toolTip() if c else None
         while w is not None:
@@ -990,14 +996,34 @@ def t_33598():
     Gui.addCommand("W4_First", First())
     Gui.addCommand("W4_Second", Second())
     mw = Gui.getMainWindow()
+    # a command gets its QAction when it is first placed in a toolbar: use a custom toolbar
+    bar = App.ParamGet("User parameter:BaseApp/Workbench/Global/Toolbar/W4Bar")
+    bar.SetString("Name", "W4Bar")
+    bar.SetBool("Active", True)
     for name in ("W4_First", "W4_Second"):
-        mw.addAction(Gui.Command.get(name).getAction()[0])
+        bar.SetString(name, "FreeCAD")
+    Gui.activeWorkbench().reloadActive()
+    pump(500)
+    res["actions"] = [len(Gui.Command.get(n).getAction()) for n in ("W4_First", "W4_Second")]
+    doc = App.newDocument("T33598")
     mw.showNormal()
     mw.activateWindow()
     pump(500)
-    QtTest.QTest.keyClick(mw, QtCore.Qt.Key_F7, QtCore.Qt.ShiftModifier)
+    # the shortcut manager only withholds an action while a widget has the focus
+    if QtWidgets.QApplication.focusWidget() is None:
+        # another application is in front: make the window Qt's active one anyway
+        QtWidgets.QApplication.setActiveWindow(mw)
+        sub = mw.findChild(QtWidgets.QMdiArea).currentSubWindow()
+        (sub.widget() if sub else mw).setFocus()
+        pump(300)
+    view = QtWidgets.QApplication.focusWidget() or mw
+    res["focus"] = QtWidgets.QApplication.focusWidget() is not None
+    QtTest.QTest.keyClick(view, QtCore.Qt.Key_F7, QtCore.Qt.ShiftModifier)
     pump(3500)
     mw.showMinimized()
+    App.closeDocument(doc.Name)
+    App.ParamGet("User parameter:BaseApp/Workbench/Global/Toolbar").RemGroup("W4Bar")
+    Gui.activeWorkbench().reloadActive()
     log("GH-33598", res, "PASS" if res["closed"] and res["escapes"] == 1 else "FAIL")
 
 
