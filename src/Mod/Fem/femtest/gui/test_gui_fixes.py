@@ -414,3 +414,50 @@ class TestFemGuiFixes(unittest.TestCase):
         wait(200)
         self.assertTrue(mesh_obj.ViewObject.Visibility)
         self.assertFalse(hidden.ViewObject.Visibility)
+
+    def test_unsaved_document_one_error_box(self):
+        """PIT-P1131: an unsaved document with 'beside' working directory shows one error box"""
+        from PySide import QtWidgets
+
+        from femsolver.run import run_fem_solver
+
+        grp = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Fem/General")
+        old = grp.GetBool("UseBesideDirectory", False)
+        grp.SetBool("UseBesideDirectory", True)
+        boxes = []
+
+        def close_box():
+            w = QtWidgets.QApplication.activeModalWidget()
+            if isinstance(w, QtWidgets.QMessageBox):
+                boxes.append(w.text())
+                w.accept()
+
+        timer = QtCore.QTimer()
+        timer.timeout.connect(close_box)
+        timer.start(100)
+        try:
+            ObjectsFem.makeAnalysis(self.doc, "Analysis")
+            solver = ObjectsFem.makeSolverMystran(self.doc, "Mystran")
+            self.doc.recompute()
+            run_fem_solver(solver)
+            wait(300)
+            self.assertEqual(len(boxes), 1, boxes)
+            boxes.clear()
+            solver.ViewObject.Proxy.setEdit(solver.ViewObject)
+            wait(300)
+            self.assertEqual(len(boxes), 1, boxes)
+        finally:
+            timer.stop()
+            grp.SetBool("UseBesideDirectory", old)
+
+    def test_label_colour_adds_no_nodes(self):
+        """PIT-P1057: setting a label colour twice keeps one colour node in the label"""
+        import CreateLabels
+
+        FreeCADGui.getDocument(self.doc).activeView()
+        label = CreateLabels.createLabel((0.5, 0.5, 0), "text")
+        count = label.textSep.getNumChildren()
+        label.set_colour((1, 0, 0))
+        label.set_colour((0, 1, 0))
+        self.assertEqual(label.textSep.getNumChildren(), count)
+        label.hide()
