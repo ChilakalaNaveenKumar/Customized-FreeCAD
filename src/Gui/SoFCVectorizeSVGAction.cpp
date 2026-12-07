@@ -29,6 +29,8 @@
 
 #include <Base/FileInfo.h>
 
+#include <Base/Persistence.h>
+
 #include "SoFCVectorizeSVGAction.h"
 
 
@@ -218,7 +220,9 @@ void SoFCVectorizeSVGActionP::printText(const SoVectorizeText* item) const
     str << "<text x=\"" << posx << "\" y=\"" << posy
         << "\" "
            "font-size=\""
-        << item->fontsize * mul[1] << "px\">" << item->string.getString() << "</text>" << std::endl;
+        << item->fontsize * mul[1] << "px\">"
+        << Base::Persistence::encodeAttribute(item->string.getString())  // valid XML (PIT-P0239)
+        << "</text>" << std::endl;
 }
 
 void SoFCVectorizeSVGActionP::printTriangle(const SoVectorizeTriangle* item) const

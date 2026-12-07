@@ -41,6 +41,7 @@ add_executable(Gui_tests_run
         QuarterKeyboardTest.cpp
         SelectionTest.cpp
         SoDatumLabelTest.cpp
+        SvgVectorizeTest.cpp
         SoFCOffscreenRendererTest.cpp
         SoFCSelectionContextTest.cpp
         SoMouseWheelEventTest.cpp
