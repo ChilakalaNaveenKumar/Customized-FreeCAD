@@ -161,6 +161,17 @@ class TestWriters(unittest.TestCase):
         builder.boundary("solid1", "Potential", 0.0)
         self.assertEqual(sorted(builder.getDuplicateNames()), ["Solid1", "solid1"])
 
+    def test_elmer_references_of_the_same_object_are_all_used(self):
+        from femsolver.elmer.writer import Writer
+
+        box, other = object(), object()
+        obj = types.SimpleNamespace(
+            References=[(box, ("Face1",)), (box, ("Face2", "Face3")), (other, ("Face1",))]
+        )
+        writer = Writer.__new__(Writer)
+        self.assertEqual(writer.getReferenceNames(obj), ["Face1", "Face2", "Face3"])
+        self.assertEqual(writer.getReferenceNames(types.SimpleNamespace(References=[])), [])
+
     def test_elmer_flux_is_solved_after_the_equation_it_reads(self):
         import ObjectsFem
 

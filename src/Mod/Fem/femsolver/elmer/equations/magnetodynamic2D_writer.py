@@ -169,7 +169,7 @@ class MgDyn2Dwriter:
         currentDensities = self.write.getMember("Fem::ConstraintCurrentDensity")
         for obj in currentDensities:
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in self.write.getReferenceNames(obj):
                     self._outputMagnetodynamic2DBodyForce(obj, name, equation)
                 self.write.handled(obj)
             else:
@@ -188,7 +188,7 @@ class MgDyn2Dwriter:
         magnetizations = self.write.getMember("Fem::ConstraintMagnetization")
         for obj in magnetizations:
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in self.write.getReferenceNames(obj):
                     self._outputMagnetodynamic2DBodyForce(obj, name, equation)
                 self.write.handled(obj)
             else:
@@ -211,7 +211,7 @@ class MgDyn2Dwriter:
     def handleMagnetodynamic2DBndConditions(self, equation):
         for obj in self.write.getMember("Fem::ConstraintElectromagnetic"):
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in self.write.getReferenceNames(obj):
                     # output the FreeCAD label as comment
                     if obj.Label:
                         self.write.boundary(name, "! FreeCAD Name", obj.Label)

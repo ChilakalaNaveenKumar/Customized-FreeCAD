@@ -287,7 +287,7 @@ class Writer:
                         "The Deformation equation requires at least one body with a solid material!"
                     )
                 if equation.References:
-                    activeIn = equation.References[0][1]
+                    activeIn = self.getReferenceNames(equation)
                 else:
                     activeIn = self.getAllBodies()
                 solverSection = DEFW.getDeformationSolver(equation)
@@ -315,7 +315,7 @@ class Writer:
                         "The Elasticity equation requires at least one body with a solid material!"
                     )
                 if equation.References:
-                    activeIn = equation.References[0][1]
+                    activeIn = self.getReferenceNames(equation)
                 else:
                     activeIn = self.getAllBodies()
                 solverSection = ELW.getElasticitySolver(equation)
@@ -342,7 +342,7 @@ class Writer:
             activeIn = []
             if femutils.is_of_type(equation, "Fem::EquationElmerElectrostatic"):
                 if equation.References:
-                    activeIn = equation.References[0][1]
+                    activeIn = self.getReferenceNames(equation)
                 else:
                     activeIn = self.getAllBodies()
                 solverSection = ESW.getElectrostaticSolver(equation)
@@ -363,7 +363,7 @@ class Writer:
             activeIn = []
             if femutils.is_of_type(equation, "Fem::EquationElmerElectricforce"):
                 if equation.References:
-                    activeIn = equation.References[0][1]
+                    activeIn = self.getReferenceNames(equation)
                 else:
                     activeIn = self.getAllBodies()
                 solverSection = EFW.getElectricforceSolver(equation)
@@ -383,7 +383,7 @@ class Writer:
                         "The Flow equation requires at least one body with a fluid material!"
                     )
                 if equation.References:
-                    activeIn = equation.References[0][1]
+                    activeIn = self.getReferenceNames(equation)
                 else:
                     activeIn = self.getAllBodies()
                 solverSection = FlowW.getFlowSolver(equation)
@@ -407,7 +407,7 @@ class Writer:
             activeIn = []
             if femutils.is_of_type(equation, "Fem::EquationElmerFlux"):
                 if equation.References:
-                    activeIn = equation.References[0][1]
+                    activeIn = self.getReferenceNames(equation)
                 else:
                     activeIn = self.getAllBodies()
                 solverSection = FluxW.getFluxSolver(equation)
@@ -423,7 +423,7 @@ class Writer:
             activeIn = []
             if femutils.is_of_type(equation, "Fem::EquationElmerHeat"):
                 if equation.References:
-                    activeIn = equation.References[0][1]
+                    activeIn = self.getReferenceNames(equation)
                 else:
                     activeIn = self.getAllBodies()
                 solverSection = HeatW.getHeatSolver(equation)
@@ -446,7 +446,7 @@ class Writer:
             activeIn = []
             if femutils.is_of_type(equation, "Fem::EquationElmerMagnetodynamic"):
                 if equation.References:
-                    activeIn = equation.References[0][1]
+                    activeIn = self.getReferenceNames(equation)
                 else:
                     activeIn = self.getAllBodies()
 
@@ -470,7 +470,7 @@ class Writer:
             activeIn = []
             if femutils.is_of_type(equation, "Fem::EquationElmerMagnetodynamic2D"):
                 if equation.References:
-                    activeIn = equation.References[0][1]
+                    activeIn = self.getReferenceNames(equation)
                 else:
                     activeIn = self.getAllBodies()
                 # Magnetodynamic2D cannot handle all coordinate sysytems
@@ -504,7 +504,7 @@ class Writer:
             activeIn = []
             if femutils.is_of_type(equation, "Fem::EquationElmerStaticCurrent"):
                 if equation.References:
-                    activeIn = equation.References[0][1]
+                    activeIn = self.getReferenceNames(equation)
                 else:
                     activeIn = self.getAllBodies()
                 solverSection = SCW.getStaticCurrentSolver(equation)
@@ -632,7 +632,7 @@ class Writer:
             # we can have e.g. the case there are 2 bodies and 2 materials
             # body 2 has material 2 as reference while material 1 has no reference
             # therefore we must not return a material when it is not referenced
-            if obj.References and (name in obj.References[0][1]):
+            if obj.References and (name in self.getReferenceNames(obj)):
                 return obj
         # 'name' was not in the reference of any material
         return None
@@ -674,14 +674,21 @@ class Writer:
             bodyCount = len(obj.Shape.Shape.Edges)
         return [prefix + str(i + 1) for i in range(bodyCount)]
 
+    def getReferenceNames(self, obj):
+        # a reference list can hold the same object several times, e.g. set from a script
+        if not obj.References:
+            return []
+        first = obj.References[0][0]
+        return [name for feat, subs in obj.References if feat == first for name in subs]
+
     def getMaterialBodies(self, matObj):
         # a material without references fills only the bodies no other material references
         if matObj.References:
-            return matObj.References[0][1]
+            return self.getReferenceNames(matObj)
         referenced = set()
         for other in self.getMember("App::MaterialObject"):
             if other.References:
-                referenced.update(other.References[0][1])
+                referenced.update(self.getReferenceNames(other))
         return [name for name in self.getAllBodies() if name not in referenced]
 
     def getMeshDimension(self):

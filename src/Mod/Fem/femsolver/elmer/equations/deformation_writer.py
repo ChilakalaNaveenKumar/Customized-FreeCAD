@@ -84,7 +84,7 @@ class DeformationWriter:
     def handleDeformationBndConditions(self):
         for obj in self.write.getMember("Fem::ConstraintPressure"):
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in self.write.getReferenceNames(obj):
                     pressure = float(obj.Pressure.getValueAs("Pa"))
                     if not obj.Reversed:
                         pressure *= -1
@@ -92,7 +92,7 @@ class DeformationWriter:
                 self.write.handled(obj)
         for obj in self.write.getMember("Fem::ConstraintFixed"):
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in self.write.getReferenceNames(obj):
                     self.write.boundary(name, "Displacement 1", 0.0)
                     self.write.boundary(name, "Displacement 2", 0.0)
                     if self.write.getCoordSystemDimension() == 3:
@@ -100,7 +100,7 @@ class DeformationWriter:
                 self.write.handled(obj)
         for obj in self.write.getMember("Fem::ConstraintForce"):
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in self.write.getReferenceNames(obj):
                     force = float(obj.Force.getValueAs("N"))
                     self.write.boundary(name, "Force 1", obj.DirectionVector.x * force)
                     self.write.boundary(name, "Force 1 Normalize by Area", True)
@@ -112,7 +112,7 @@ class DeformationWriter:
                 self.write.handled(obj)
         for obj in self.write.getMember("Fem::ConstraintDisplacement"):
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in self.write.getReferenceNames(obj):
                     if obj.useFlowSurfaceForce:
                         self.write.boundary(name, "FSI BC", obj.useFlowSurfaceForce)
                         # if useFlowSurfaceForce no displacements must be output
@@ -138,7 +138,7 @@ class DeformationWriter:
                 self.write.handled(obj)
         for obj in self.write.getMember("Fem::ConstraintSpring"):
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in self.write.getReferenceNames(obj):
                     if obj.ElmerStiffness == "Normal Stiffness":
                         spring = float(obj.NormalStiffness.getValueAs("N/m"))
                     else:

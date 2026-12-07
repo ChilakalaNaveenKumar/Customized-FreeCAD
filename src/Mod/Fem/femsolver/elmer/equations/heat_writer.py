@@ -111,7 +111,7 @@ class Heatwriter:
             )
             NumberOfNodes = len(femobjects[i]["Nodes"])
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in self.write.getReferenceNames(obj):
                     if obj.ConstraintType == "Temperature":
                         temperature = float(obj.Temperature.getValueAs("K"))
                         self.write.boundary(name, "Temperature", temperature)
@@ -123,7 +123,7 @@ class Heatwriter:
                 self.write.handled(obj)
         for obj in self.write.getMember("Fem::ConstraintHeatflux"):
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in self.write.getReferenceNames(obj):
                     if obj.ConstraintType == "Convection":
                         film = obj.FilmCoef.getValueAs("W/(m^2*K)").Value
                         temp = obj.AmbientTemp.getValueAs("K").Value
@@ -206,7 +206,7 @@ class Heatwriter:
         bodyHeats = self.write.getMember("Fem::ConstraintBodyHeatSource")
         for obj in bodyHeats:
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in self.write.getReferenceNames(obj):
                     self._outputHeatBodyForce(obj, name)
                 self.write.handled(obj)
             else:

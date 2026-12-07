@@ -225,10 +225,10 @@ class MgDynwriter:
         currentDensities = self.write.getMember("Fem::ConstraintCurrentDensity")
         for obj in currentDensities:
             if obj.References:
-                firstName = obj.References[0][1][0]
+                firstName = self.write.getReferenceNames(obj)[0]
                 firstName = firstName.rstrip("0123456789")
                 if firstName == "Solid":
-                    for name in obj.References[0][1]:
+                    for name in self.write.getReferenceNames(obj):
                         self._outputMagnetodynamicBodyForce(obj, name, equation)
                     self.write.handled(obj)
             else:
@@ -247,7 +247,7 @@ class MgDynwriter:
         magnetizations = self.write.getMember("Fem::ConstraintMagnetization")
         for obj in magnetizations:
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in self.write.getReferenceNames(obj):
                     self._outputMagnetodynamicBodyForce(obj, name, equation)
                 self.write.handled(obj)
             else:
@@ -268,10 +268,10 @@ class MgDynwriter:
         potentials = self.write.getMember("Fem::ConstraintElectromagnetic")
         for obj in potentials:
             if obj.References:
-                firstName = obj.References[0][1][0]
+                firstName = self.write.getReferenceNames(obj)[0]
                 firstName = firstName.rstrip("0123456789")
                 if firstName == "Solid":
-                    for name in obj.References[0][1]:
+                    for name in self.write.getReferenceNames(obj):
                         # output only if potentiual is enabled and needed
                         self._outputMagnetodynamicBodyForce(obj, name, equation)
                     self.write.handled(obj)
@@ -348,10 +348,10 @@ class MgDynwriter:
         currentDensities = self.write.getMember("Fem::ConstraintCurrentDensity")
         for obj in currentDensities:
             if obj.References:
-                firstName = obj.References[0][1][0]
+                firstName = self.write.getReferenceNames(obj)[0]
                 firstName = firstName.rstrip("0123456789")
                 if firstName == "Face":
-                    for name in obj.References[0][1]:
+                    for name in self.write.getReferenceNames(obj):
                         self._outputMagnetodynamicBndConditions(obj, name, equation)
                     self.write.handled(obj)
 
@@ -360,10 +360,10 @@ class MgDynwriter:
         potentials = self.write.getMember("Fem::ConstraintElectromagnetic")
         for obj in potentials:
             if obj.References:
-                firstName = obj.References[0][1][0]
+                firstName = self.write.getReferenceNames(obj)[0]
                 firstName = firstName.rstrip("0123456789")
                 if firstName == "Face":
-                    for name in obj.References[0][1]:
+                    for name in self.write.getReferenceNames(obj):
                         # output the FreeCAD label as comment
                         if obj.Label:
                             self.write.boundary(name, "! FreeCAD Name", obj.Label)

@@ -78,7 +78,7 @@ class SCwriter:
     def handleStaticCurrentBndConditions(self):
         for obj in self.write.getMember("Fem::ConstraintElectromagnetic"):
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in self.write.getReferenceNames(obj):
                     # output the FreeCAD label as comment
                     if obj.Label:
                         self.write.boundary(name, "! FreeCAD Name", obj.Label)
@@ -92,7 +92,7 @@ class SCwriter:
 
         for obj in self.write.getMember("Fem::ConstraintCurrentDensity"):
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in self.write.getReferenceNames(obj):
                     # output the FreeCAD label as comment
                     if obj.Label:
                         self.write.boundary(name, "! FreeCAD Name", obj.Label)

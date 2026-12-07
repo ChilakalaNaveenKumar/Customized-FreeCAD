@@ -186,7 +186,7 @@ class Flowwriter:
         initialPressures = self.write.getMember("Fem::ConstraintInitialPressure")
         for obj in initialPressures:
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in self.write.getReferenceNames(obj):
                     self._outputInitialPressure(obj, name)
                 self.write.handled(obj)
             else:
@@ -228,7 +228,7 @@ class Flowwriter:
         initialVelocities = self.write.getMember("Fem::ConstraintInitialFlowVelocity")
         for obj in initialVelocities:
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in self.write.getReferenceNames(obj):
                     self._outputInitialVelocity(obj, name)
                 self.write.handled(obj)
             else:
@@ -247,7 +247,7 @@ class Flowwriter:
     def handleFlowBndConditions(self):
         for obj in self.write.getMember("Fem::ConstraintFlowVelocity"):
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in self.write.getReferenceNames(obj):
                     if not obj.VelocityXUnspecified:
                         if not obj.VelocityXHasFormula:
                             velocity = float(obj.VelocityX.getValueAs("m/s"))
@@ -271,7 +271,7 @@ class Flowwriter:
                 self.write.handled(obj)
         for obj in self.write.getMember("Fem::ConstraintPressure"):
             if obj.References:
-                for name in obj.References[0][1]:
+                for name in self.write.getReferenceNames(obj):
                     pressure = float(obj.Pressure.getValueAs("Pa"))
                     if obj.Reversed:
                         pressure *= -1
