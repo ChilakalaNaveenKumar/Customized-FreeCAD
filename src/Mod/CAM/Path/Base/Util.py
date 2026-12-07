@@ -131,7 +131,11 @@ def opProperty(op, prop, default=None):
     if hasattr(op, prop):
         return getattr(op, prop)
     if hasattr(op, "Base"):
-        return opProperty(op.Base, prop, default)
+        base = op.Base
+        # the Array operation links a list of operations that share one tool controller
+        if isinstance(base, (list, tuple)):
+            base = base[0] if base else None
+        return opProperty(base, prop, default)
     return default
 
 
