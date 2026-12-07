@@ -2081,7 +2081,9 @@ bool StdCmdPlacement::isActive()
     auto sel = getPlacementSelection();
     return !(sel.empty() || std::ranges::any_of(sel, [](auto obj) {
                  auto* prop = obj->getPlacementProperty();
-                 return obj->isFreezed() || !prop || prop->isReadOnly();
+                 // the dialog skips a hidden placement (features of a body), so do not offer it
+                 return obj->isFreezed() || !prop || prop->isReadOnly()
+                     || prop->testStatus(App::Property::Hidden);
              }));
 }
 

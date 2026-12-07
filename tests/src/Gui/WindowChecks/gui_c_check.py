@@ -93,12 +93,20 @@ def t_25608():
     state = {}
 
     def reset_formula():
-        for w in QtWidgets.QApplication.topLevelWidgets():
-            if w.metaObject().className() == "Gui::Dialog::DlgExpressionInput" and w.isVisible():
-                w._expected = True
-                state["editor"] = True
-                bb = w.findChild(QtWidgets.QDialogButtonBox)
-                bb.button(QtWidgets.QDialogButtonBox.Reset).click()
+        try:
+            tops = QtWidgets.QApplication.topLevelWidgets()
+            state["tops"] = [w.metaObject().className() for w in tops if w.isVisible()]
+            for w in tops:
+                if (
+                    w.metaObject().className() == "Gui::Dialog::DlgExpressionInput"
+                    and w.isVisible()
+                ):
+                    w._expected = True
+                    state["editor"] = True
+                    bb = w.findChild(QtWidgets.QDialogButtonBox)
+                    bb.button(QtWidgets.QDialogButtonBox.Reset).click()
+        except Exception as e:
+            state["error"] = repr(e)
         QtCore.QTimer.singleShot(600, close_datum)
 
     def close_datum():
@@ -115,7 +123,7 @@ def t_25608():
         dlg._expected = True
         state["dlg"] = dlg
         try:
-            from PySide import QtTest
+            from PySide6 import QtTest
 
             spin = dlg.findChild(QtWidgets.QAbstractSpinBox, "labelEdit")
             label = spin.findChildren(QtWidgets.QLabel)[0]
@@ -237,6 +245,27 @@ def t_22170():
         bad,
         "PASS" if ref > 0 and not bad else "FAIL",
     )
+    App.closeDocument(doc.Name)
+
+
+def t_29399():
+    # Std_Placement is not offered for a body feature, whose hidden Placement the dialog skips (GH-29399)
+    doc = App.newDocument("gh29399")
+    body = doc.addObject("PartDesign::Body", "Body")
+    feat = body.newObject("PartDesign::AdditiveBox", "Box")
+    cube = doc.addObject("Part::Box", "Cube")
+    doc.recompute()
+    pump(300)
+    cmd = Gui.Command.get("Std_Placement")
+    active = {}
+    for o in (feat, cube, body):
+        Gui.Selection.clearSelection()
+        Gui.Selection.addSelection(o)
+        pump(100)
+        active[o.Name] = cmd.isActive()
+    Gui.Selection.clearSelection()
+    ok = active == {"Box": False, "Cube": True, "Body": True}
+    log("GH-29399 Std_Placement active:", active, "PASS" if ok else "FAIL")
     App.closeDocument(doc.Name)
 
 
