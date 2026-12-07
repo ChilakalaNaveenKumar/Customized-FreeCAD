@@ -70,9 +70,9 @@ class PythonQtWorkbench (__main__.Workbench):
 		self.item.append(self.menu.addAction("Test 2"))
 		self.item.append(self.menu.addAction("Test 3"))
 
-		QtCore.QObject.connect(self.item[0], QtCore.SIGNAL("triggered()"), self.information)
-		QtCore.QObject.connect(self.item[1], QtCore.SIGNAL("triggered()"), self.warning)
-		QtCore.QObject.connect(self.item[2], QtCore.SIGNAL("triggered()"), self.critical)
+		self.item[0].triggered.connect(self.information)
+		self.item[1].triggered.connect(self.warning)
+		self.item[2].triggered.connect(self.critical)
 
 	def Activated(self):
 		self.__title__ = self.mw.windowTitle()
@@ -96,6 +96,11 @@ class PythonQtWorkbench (__main__.Workbench):
 
 	def Deactivated(self):
 		self.mw.setWindowTitle(self.__title__)
+		# take back what Activated added, or every activation adds another dock and menu
+		for d in self.dock:
+			self.mw.removeDockWidget(d)
+			d.deleteLater()
 		self.dock.clear()
+		self.mw.menuBar().removeAction(self.menu.menuAction())
 
 FreeCADGui.addWorkbench(PythonQtWorkbench)
