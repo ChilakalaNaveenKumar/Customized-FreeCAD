@@ -1184,7 +1184,10 @@ Handle(Geom_BSplineCurve) getSplineFromPolesAndKnots(struct SplineData& sd)
         }
     }
 
-    Standard_Boolean periodic = sd.flag == 2;
+    // Flag bit 2 says periodic, but DXF writers store such splines with their full knot vector
+    // and wrapped control points: only data in the periodic form is built as periodic.
+    const bool fullKnots = sd.knot.size() == std::size_t(sd.control_points + sd.degree + 1);
+    Standard_Boolean periodic = (sd.flag & 2) != 0 && !fullKnots;
     Handle(Geom_BSplineCurve)
         geom = new Geom_BSplineCurve(occpoles, occweights, occknots, occmults, sd.degree, periodic);
     return geom;
@@ -1214,7 +1217,10 @@ Handle(Geom_BSplineCurve) getInterpolationSpline(struct SplineData& sd)
         fitpoints->ChangeValue(index++).SetZ(coordinate);
     }
 
-    Standard_Boolean periodic = sd.flag == 2;
+    // Flag bit 2 says periodic, but DXF writers store such splines with their full knot vector
+    // and wrapped control points: only data in the periodic form is built as periodic.
+    const bool fullKnots = sd.knot.size() == std::size_t(sd.control_points + sd.degree + 1);
+    Standard_Boolean periodic = (sd.flag & 2) != 0 && !fullKnots;
     GeomAPI_Interpolate interp(fitpoints, periodic, Precision::Confusion());
     interp.Perform();
     return interp.Curve();

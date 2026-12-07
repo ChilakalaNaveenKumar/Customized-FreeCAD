@@ -686,6 +686,28 @@ class DxfArcTest(unittest.TestCase):
         self.assertTrue(shapes[0].Shape.isClosed())
         self.assertAlmostEqual(shapes[0].Shape.BoundBox.XMin, -10.0, 3)
 
+    def _spline(self, flag):
+        # a closed quadratic B-spline over a square, full knot vector as DXF writers store it
+        points = [(0, 0), (10, 0), (10, 10), (0, 10), (0, 0)]
+        knots = [0, 0, 0, 1, 2, 3, 3, 3]
+        lines = ["0", "SPLINE", "8", "0", "70", str(flag), "71", "2"]
+        lines += ["72", str(len(knots)), "73", str(len(points)), "74", "0"]
+        for knot in knots:
+            lines += ["40", str(float(knot))]
+        for x, y in points:
+            lines += ["10", str(float(x)), "20", str(float(y)), "30", "0.0"]
+        return lines
+
+    def testPeriodicFlagWithFullKnotVectorIsImported(self):
+        # GH-21205 rebuild: flag 2 alone made the constructor throw and the spline was dropped
+        lengths = []
+        for flag in (0, 2, 11):
+            shapes = self._read(self._spline(flag))
+            self.assertEqual(len(shapes), 1, f"flag {flag}")
+            lengths.append(shapes[0].Shape.Length)
+        self.assertAlmostEqual(lengths[1], lengths[0], 6)
+        self.assertAlmostEqual(lengths[2], lengths[0], 6)
+
     def testUnknownCodePageFallsBackInsteadOfAbortingTheImport(self):
         header = [
             "0", "SECTION", "2", "HEADER",
