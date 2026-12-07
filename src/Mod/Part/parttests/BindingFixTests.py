@@ -390,3 +390,31 @@ class PartCompoundConnectTests(unittest.TestCase):
         self.assertEqual(len(result.Wires), 1)
         self.assertEqual(len(comp.Wires), 0)
         self.assertEqual(len(comp.Edges), 3)
+
+
+class PartEmptyShapeRestoreTests(unittest.TestCase):
+    # OUR-LOG-01
+    def test_empty_binary_shape_restores_silently(self):
+        import ctypes
+        import os
+        import tempfile
+
+        doc = FreeCAD.newDocument("EmptyShapeRestore")
+        self.addCleanup(FreeCAD.closeDocument, doc.Name)
+        blob = bytes(doc.addObject("Part::Feature", "A").dumpContent())
+        target = doc.addObject("Part::Feature", "B")
+        libc = ctypes.CDLL(None)
+        libc.fflush(None)
+        saved = os.dup(1)
+        with tempfile.TemporaryFile() as out:
+            os.dup2(out.fileno(), 1)
+            try:
+                target.restoreContent(blob)
+                libc.fflush(None)
+            finally:
+                os.dup2(saved, 1)
+                os.close(saved)
+            out.seek(0)
+            printed = out.read().decode(errors="replace")
+        self.assertTrue(target.Shape.isNull())
+        self.assertNotIn("BinTools_ShapeSet::Read", printed)

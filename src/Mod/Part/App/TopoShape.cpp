@@ -825,6 +825,16 @@ void TopoShape::importBrep(std::istream& str, int indicator)
 
 void TopoShape::importBinary(std::istream& str)
 {
+    // A null shape is saved as an empty file: restore it without OCC's version warning
+    auto iostate = str.exceptions();
+    str.exceptions(std::ios::goodbit);
+    bool empty = str.peek() == std::char_traits<char>::eof();
+    str.clear();
+    str.exceptions(iostate);
+    if (empty) {
+        this->_Shape.Nullify();
+        return;
+    }
     BinTools_ShapeSet theShapeSet;
     theShapeSet.Read(str);
     Standard_Integer shapeId = 0, locId = 0, orient = 0;
