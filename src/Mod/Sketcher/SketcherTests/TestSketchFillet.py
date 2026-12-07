@@ -81,6 +81,19 @@ class TestSketchFillet(unittest.TestCase):
         SketchFeature.fillet(0, 2, 0.25, True, True)
         self.assertAlmostEqual(SketchFeature.Geometry[4].Radius, 0.25)
 
+    # GH-34544: two lines that meet only through a third element can be filleted
+    def testFilletBetweenLinesJoinedThroughAConstructionLine(self):
+        sketch = self.Doc.addObject("Sketcher::SketchObject", "ThroughConstruction")
+        sketch.addGeometry(Part.LineSegment(App.Vector(0, 0, 0), App.Vector(20, 15, 0)))
+        sketch.addGeometry(Part.LineSegment(App.Vector(20, 15, 0), App.Vector(40, 0, 0)))
+        sketch.addGeometry(Part.LineSegment(App.Vector(20, 15, 0), App.Vector(20, 30, 0)), True)
+        sketch.addConstraint(Sketcher.Constraint("Coincident", 0, 2, 2, 1))
+        sketch.addConstraint(Sketcher.Constraint("Coincident", 1, 1, 2, 1))
+        sketch.fillet(0, 1, App.Vector(10, 7.5, 0), App.Vector(30, 7.5, 0), 4.0, True, True)
+        arcs = [g for g in sketch.Geometry if isinstance(g, Part.ArcOfCircle)]
+        self.assertEqual(len(arcs), 1)
+        self.assertAlmostEqual(arcs[0].Radius, 4.0)
+
     # Fillets cannot be made even between unconnected lines
     def testUnconnected(self):
         SketchFeature = self.Doc.addObject("Sketcher::SketchObject", "Unconnected")

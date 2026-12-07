@@ -277,7 +277,14 @@ int SketchObject::fillet(int GeoId1, int GeoId2, const Base::Vector3d& refPnt1,
     getDirectlyCoincidentPoints(GeoId1, GeoId2, GeoIdList, PosIdList);
 
     if (GeoIdList.size() < 1) {
-        return -1;
+        // the two curves may also meet through a third element (a coincidence group)
+        bool sameGroup = false;
+        for (const auto& group : getCoincidenceGroups()) {
+            sameGroup = sameGroup || (group.contains(GeoId1) && group.contains(GeoId2));
+        }
+        if (!sameGroup) {
+            return -1;
+        }
     }
 
     // If either of the two input lines are locked, don't try to trim since it won't work anyway
