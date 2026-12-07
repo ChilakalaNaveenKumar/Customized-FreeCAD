@@ -3,11 +3,13 @@
 
 import os
 import tempfile
+import threading
+import time
 import traceback
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from PySide import QtGui
+from PySide import QtCore, QtGui
 
 LOG = os.environ.get(
     "ASSEMBLY_WINDOW_LOG", os.path.join(tempfile.gettempdir(), "assembly_window_check.log")
@@ -22,9 +24,48 @@ def check(cond, msg):
         bad.append(msg)
 
 
+def _watchdog():
+    # a stuck modal dialog must never keep the owner's screen: close it, then end the run
+    for _ in range(120):
+        time.sleep(1)
+    os._exit(1)
+
+
+threading.Thread(target=_watchdog, daemon=True).start()
+
+
+expected_dialog = []  # button text to press on a dialog the running test expects
+
+
+def close_stray_modals():
+    w = QtGui.QApplication.activeModalWidget()
+    if w and expected_dialog:
+        for b in w.buttons():
+            if expected_dialog[0] in b.text():
+                expected_dialog.append(w.text())
+                b.click()
+                return
+    if w:
+        out.write("FAIL unexpected modal dialog %r\n" % w.windowTitle())
+        bad.append("unexpected modal dialog")
+        w.close()
+
+
+_modal_timer = QtCore.QTimer()
+_modal_timer.timeout.connect(close_stray_modals)
+
+
 def pump(n=3):
     for _ in range(n):
         QtGui.QApplication.processEvents()
+
+
+def settle(ms=300):
+    """Let the 3D view redraw and the scene settle."""
+    end = time.time() + ms / 1000
+    while time.time() < end:
+        QtGui.QApplication.processEvents()
+        time.sleep(0.01)
 
 
 def tree_texts(widget):
@@ -124,6 +165,245 @@ def test_assembly_import_has_freecad_name():  # PIT-P0862
     check(hasattr(AssemblyImport, "App"), "AssemblyImport imports FreeCAD as App")
 
 
+def make_two_slider_assembly(name):
+    """Grounded Box1 with sliders to Box2 and Box3; returns doc, assembly, boxes and joints."""
+    import JointObject
+
+    doc = App.newDocument(name)
+    asm = doc.addObject("Assembly::AssemblyObject", "Assembly")
+    jg = asm.newObject("Assembly::JointGroup", "Joints")
+    b1 = asm.newObject("Part::Box", "Box1")
+    b2 = asm.newObject("Part::Box", "Box2")
+    b3 = asm.newObject("Part::Box", "Box3")
+    doc.recompute()
+    ground = jg.newObject("App::FeaturePython", "Ground")
+    JointObject.GroundedJoint(ground, b1)
+    joints = []
+    for box, off in ((b2, 25), (b3, -25)):
+        j = jg.newObject("App::FeaturePython", "Slider" + box.Name)
+        JointObject.Joint(j, JointObject.JointTypes.index("Slider"))
+        JointObject.ViewProviderJoint(j.ViewObject)
+        j.Proxy.setJointConnectors(j, [[b1, ["Edge2", "Vertex1"]], [box, ["Edge2", "Vertex1"]]])
+        j.Offset1 = App.Placement(App.Vector(off, 0, 0), App.Rotation())
+        joints.append(j)
+    asm.solve()
+    doc.recompute()
+    App.setActiveDocument(doc.Name)
+    Gui.ActiveDocument = Gui.getDocument(doc.Name)
+    settle(300)
+    return doc, asm, (b1, b2, b3), joints
+
+
+def pixel_on(view, name):
+    """Widget coordinates of a point on the named object (the 3D view reports bottom-left device pixels)."""
+    view.fitAll()
+    settle()
+    w, h = view.getSize()
+    vp = view.graphicsView().viewport()
+    dpr = w / vp.width()
+    hits = []
+    for y in range(0, h, 8):
+        for x in range(0, w, 8):
+            info = view.getObjectInfo((x, y))
+            if info and info["Object"] == name and info.get("Component", "").startswith("Face"):
+                hits.append((x, y))
+    if not hits:
+        seen = {
+            view.getObjectInfo((x, y))["Object"]
+            for x in range(0, w, 16)
+            for y in range(0, h, 16)
+            if view.getObjectInfo((x, y))
+        }
+        out.write("no pixel on %s, view shows %s\n" % (name, sorted(seen)))
+        return None
+    x, y = hits[len(hits) // 2]
+    return int(x / dpr), int((h - y) / dpr)
+
+
+def send_mouse(view, kind, x, y, button, buttons):
+    vp = view.graphicsView().viewport()
+    pos = QtCore.QPointF(x, y)
+    ev = QtGui.QMouseEvent(
+        kind, pos, vp.mapToGlobal(pos.toPoint()), button, buttons, QtCore.Qt.NoModifier
+    )
+    QtGui.QApplication.sendEvent(vp, ev)
+    settle(60)
+
+
+def drag_part(view, name, dx, dy, steps=8):
+    """Press on the named part, move the mouse with the button down, release."""
+    pos = pixel_on(view, name)
+    if pos is None:
+        return False
+    x, y = pos
+    left, none = QtCore.Qt.LeftButton, QtCore.Qt.NoButton
+    for k in range(3):  # the drag starts from the preselected part
+        send_mouse(view, QtCore.QEvent.MouseMove, x + k, y, none, none)
+    pre = Gui.Selection.getPreselection()
+    out.write("preselection before the press: %s %s\n" % (pre.ObjectName, pre.SubElementNames))
+    send_mouse(view, QtCore.QEvent.MouseButtonPress, x, y, left, left)
+    for i in range(1, steps + 1):
+        send_mouse(view, QtCore.QEvent.MouseMove, x + dx * i, y + dy * i, none, left)
+    send_mouse(view, QtCore.QEvent.MouseButtonRelease, x + dx * steps, y + dy * steps, left, none)
+    return True
+
+
+def test_joint_hidden_during_drag_is_redrawn():  # GH-34741, GH-31506
+    doc, asm, (b1, b2, b3), (j2, j3) = make_two_slider_assembly("ADragRedraw")
+    view = Gui.ActiveDocument.ActiveView
+    view.viewIsometric()
+    view.fitAll()
+    pump(10)
+    marks = []
+    for j in (j2, j3):
+        proxy = j.ViewObject.Proxy
+        orig = proxy.setJCSPosition
+
+        def logged(*a, _o=orig, _j=j, **k):
+            marks.append((_j.Name, _j.Visibility))
+            return _o(*a, **k)
+
+        proxy.setJCSPosition = logged
+    Gui.ActiveDocument.setEdit(asm)
+    pump()
+    start = b2.Placement.Base
+    check(drag_part(view, "Box2", 15, 10), "found Box2 in the 3D view to drag")
+    check(
+        (b2.Placement.Base - start).Length > 0.1,
+        "dragging Box2 with the mouse moved it (%s)" % (b2.Placement.Base,),
+    )
+    check(j3.Visibility, "the joint hidden during the drag is visible again after the release")
+    hidden_calls = [v for n, v in marks if n == j3.Name]
+    out.write("redraws of the hidden joint (visibility at each): %r\n" % (hidden_calls,))
+    check(
+        bool(hidden_calls) and hidden_calls[-1] is True,
+        "the last redraw of the joint hidden during the drag happened once it was shown again (%r)"
+        % (hidden_calls[-3:],),
+    )
+    Gui.ActiveDocument.resetEdit()
+    App.closeDocument(doc.Name)
+
+
+def test_drag_on_gear_joint_of_straight_edges():  # GH-33405
+    import JointObject
+
+    doc, asm, (b1, b2, b3), (j2, j3) = make_two_slider_assembly("AGearDrag")
+    doc.removeObject(j3.Name)
+    j2.JointType = "Gears"
+    j2.Proxy.setJointConnectors(j2, [[b1, ["Edge2", "Vertex1"]], [b2, ["Edge2", "Vertex1"]]])
+    doc.recompute()
+    view = Gui.ActiveDocument.ActiveView
+    view.viewIsometric()
+    view.fitAll()
+    pump(10)
+    Gui.ActiveDocument.setEdit(asm)
+    pump()
+    try:
+        drag_part(view, "Box2", 12, 8)
+        check(True, "dragging a part held by a gear joint of two straight edges does not crash")
+    finally:
+        Gui.ActiveDocument.resetEdit()
+        App.closeDocument(doc.Name)
+
+
+def test_dragger_accessors_outside_edit_mode():  # PIT-P0870
+    doc, asm, boxes, joints = make_two_slider_assembly("ADragger")
+    vp = asm.ViewObject
+    check(not vp.isInEditMode(), "the assembly is not in edit mode")
+    try:
+        vis = vp.DraggerVisibility
+        vp.DraggerVisibility = True
+        plc = vp.DraggerPlacement
+        vp.DraggerPlacement = App.Placement(App.Vector(1, 2, 3), App.Rotation())
+        check(vis is False, "dragger visibility outside edit mode is False")
+        check(plc.isIdentity(), "dragger placement outside edit mode is the identity")
+    except Exception as e:
+        check(False, "dragger accessors outside edit mode raised %r" % (e,))
+    App.closeDocument(doc.Name)
+
+
+def test_edit_cycles_and_joint_highlight():  # PIT-P0871, PIT-P0872
+    doc, asm, boxes, (j2, j3) = make_two_slider_assembly("AEditCycle")
+    gui = Gui.ActiveDocument
+    for _ in range(3):
+        gui.setEdit(asm)
+        pump()
+        Gui.Selection.clearSelection()
+        Gui.Selection.addSelection(doc.Name, "Assembly", "Joints." + j2.Name + ".")
+        pump(5)
+        Gui.Selection.clearSelection()
+        pump(5)
+        gui.resetEdit()
+        pump()
+        asm.solve()
+        pump()
+    check(not asm.ViewObject.isInEditMode(), "the assembly left edit mode after three edit cycles")
+    gui.setEdit(asm)
+    pump()
+    App.closeDocument(doc.Name)
+    pump()
+    check(True, "closing the document while the assembly is in edit mode does not crash")
+
+
+def test_drag_out_of_assembly_removes_joints_in_own_document():  # PIT-P0873
+    doc, asm, (b1, b2, b3), (j2, j3) = make_two_slider_assembly("ADropOut")
+    joint_name = j2.Name
+    group = doc.addObject("App::DocumentObjectGroup", "Grp")
+    doc.recompute()
+    other = App.newDocument("ADropOther")
+    App.setActiveDocument(other.Name)
+    pump(20)
+    tree = [
+        w
+        for w in Gui.getMainWindow().findChildren(QtGui.QTreeWidget)
+        if w.metaObject().className() == "Gui::TreeWidget"
+    ][0]
+    settle(500)
+    tree.expandAll()
+    settle(300)
+    model = tree.model()
+
+    def index_of(text, parent=QtCore.QModelIndex()):
+        for r in range(model.rowCount(parent)):
+            ix = model.index(r, 0, parent)
+            if model.data(ix) == text:
+                return ix
+            found = index_of(text, ix)
+            if found is not None:
+                return found
+
+    doc_index = index_of(doc.Name)
+    check(doc_index is not None, "the tree shows the document (%s)" % doc.Name)
+    tree.selectionModel().select(
+        index_of("Box2", doc_index), QtCore.QItemSelectionModel.ClearAndSelect
+    )
+    pump(5)
+    pos = tree.visualRect(index_of("Grp", doc_index)).center()
+    mime = model.mimeData(tree.selectedIndexes())
+    actions = QtCore.Qt.MoveAction | QtCore.Qt.CopyAction | QtCore.Qt.LinkAction
+    for cls in (QtGui.QDragEnterEvent, QtGui.QDragMoveEvent):
+        ev = cls(pos, actions, mime, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier)
+        QtGui.QApplication.sendEvent(tree.viewport(), ev)
+    expected_dialog[:] = ["Yes"]
+    drop = QtGui.QDropEvent(
+        QtCore.QPointF(pos), QtCore.Qt.MoveAction, mime, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier
+    )
+    QtGui.QApplication.sendEvent(tree.viewport(), drop)
+    pump(20)
+    asked = len(expected_dialog) > 1
+    expected_dialog[:] = []
+    check(asked, "dragging a jointed part out of the assembly asks about its joints")
+    check(
+        doc.getObject(joint_name) is None,
+        "the joint of the dragged part is removed from the assembly's own document",
+    )
+    check(b2 in group.Group, "the part was dropped into the group")
+    expected_dialog[:] = []
+    App.closeDocument(other.Name)
+    App.closeDocument(doc.Name)
+
+
+_modal_timer.start(200)
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
