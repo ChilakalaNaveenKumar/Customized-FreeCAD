@@ -81,7 +81,9 @@ def main():
 
     if platform.system() == "Windows":
         os.popen(
-            "git archive {} --prefix={}/ --output={} HEAD".format(wta, DIRNAME, TARNAME)
+            "git archive {}--prefix={}/ --output={} HEAD".format(
+                "" if wta is None else wta + " ", DIRNAME, TARNAME
+            )
         ).read()
 
         tar = tarfile.TarFile(mode="a", name=TARNAME)

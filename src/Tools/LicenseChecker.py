@@ -90,7 +90,7 @@ def parsefile(fn):
                 if i.find(j) >= 0:
                     return
 
-        print("Missing license text in file %s") % (fn)
+        print("Missing license text in file %s" % fn)
     except Exception:
         pass
 
