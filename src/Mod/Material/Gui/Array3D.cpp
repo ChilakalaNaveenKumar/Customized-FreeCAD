@@ -211,7 +211,10 @@ void Array3D::onSelectDepth(const QItemSelection& selected, const QItemSelection
 
     // This should be a list of length 1
     for (auto it = indexes.begin(); it != indexes.end(); it++) {
-        _value->setCurrentDepth(it->row());
+        // the last row of the depth table is the empty "new row", not a depth
+        if (it->row() < _value->depth()) {
+            _value->setCurrentDepth(it->row());
+        }
         break;
     }
 
