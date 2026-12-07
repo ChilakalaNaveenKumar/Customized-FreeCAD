@@ -98,6 +98,32 @@ class PartFixesGuiTest(unittest.TestCase):
         self.assertEqual(self.delete_selected(comp), [])
         self.assertEqual([o.Name for o in self.doc.Objects], [])
 
+    # GH-22839
+    def test_delete_content_removes_nested_boolean_content(self):
+        self.set_policy(1)
+        shared = self.doc.addObject("Part::Box", "Shared")
+        links = []
+        for name in ("A", "B"):
+            box = self.doc.addObject("Part::Box", name)
+            link = self.doc.addObject("App::Link", "Link" + name)
+            link.LinkedObject = box
+            links.append(link)
+        comp = self.doc.addObject("Part::Compound", "CutCompound")
+        comp.Links = links
+        inner = self.doc.addObject("Part::Cut", "CutZ")
+        inner.Base = comp
+        inner.Tool = shared
+        outer = self.doc.addObject("Part::Cut", "CutX")
+        outer.Base = inner
+        outer.Tool = self.doc.addObject("Part::Box", "BoxX")
+        user = self.doc.addObject("Part::Compound", "UsesShared")
+        user.Links = [shared]
+        self.doc.recompute()
+        self.assertEqual(self.delete_selected(outer), [])
+        self.assertEqual(
+            sorted(o.Name for o in self.doc.Objects), ["A", "B", "Shared", "UsesShared"]
+        )
+
     # PIT-P0531, PIT-P0552
     def test_face_and_multifuse_refuse_objects_without_shape(self):
         box = self.doc.addObject("Part::Box", "Box")

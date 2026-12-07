@@ -23,6 +23,8 @@
  ***************************************************************************/
 
 
+#include <algorithm>
+
 #include <TopExp.hxx>
 #include <TopTools_IndexedMapOfShape.hxx>
 #include <QMessageBox>
@@ -31,6 +33,9 @@
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
 #include <Gui/MainWindow.h>
+#include <Gui/ViewProviderDocumentObject.h>
+#include <Mod/Part/App/FeatureCompound.h>
+#include <Mod/Part/App/FeaturePartBoolean.h>
 #include <Mod/Part/App/FeaturePartCommon.h>
 #include <Mod/Part/App/FeaturePartFuse.h>
 
@@ -51,6 +56,33 @@ using namespace PartGui;
 
 namespace
 {
+// Collect obj and the content of nested booleans and compounds that nothing else uses (GH-22839)
+void collectContent(App::DocumentObject* obj, std::vector<App::DocumentObject*>& content)
+{
+    if (!obj || !obj->isAttachedToDocument() || obj->isRemoving()
+        || std::ranges::find(content, obj) != content.end()) {
+        return;
+    }
+    content.push_back(obj);
+    if (!obj->isDerivedFrom<Part::Boolean>() && !obj->isDerivedFrom<Part::MultiFuse>()
+        && !obj->isDerivedFrom<Part::MultiCommon>() && !obj->isDerivedFrom<Part::Compound>()) {
+        return;
+    }
+    auto vp = freecad_cast<Gui::ViewProviderDocumentObject*>(
+        Gui::Application::Instance->getViewProvider(obj)
+    );
+    if (!vp) {
+        return;
+    }
+    for (auto child : vp->claimChildren()) {
+        if (child && std::ranges::all_of(child->getInList(), [&](auto user) {
+                return std::ranges::find(content, user) != content.end();
+            })) {
+            collectContent(child, content);
+        }
+    }
+}
+
 // helper function for Boolean operation deletion with user confirmation
 bool handleBooleanDeletion(
     const std::vector<std::string>& subNames,
@@ -100,8 +132,12 @@ bool handleBooleanDeletion(
     }
 
     if (choice == QMessageBox::Yes) {
+        std::vector<App::DocumentObject*> content;
         for (auto obj : inputObjects) {
-            if (obj && obj->isAttachedToDocument() && !obj->isRemoving()) {
+            collectContent(obj, content);
+        }
+        for (auto obj : content) {
+            if (obj->isAttachedToDocument() && !obj->isRemoving()) {
                 obj->getDocument()->removeObject(obj->getNameInDocument());
             }
         }
