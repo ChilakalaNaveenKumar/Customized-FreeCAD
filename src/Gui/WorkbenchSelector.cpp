@@ -52,11 +52,14 @@ WorkbenchComboBox::WorkbenchComboBox(WorkbenchGroup* aGroup, QWidget* parent)
     setWhatsThis(aGroup->action()->whatsThis());
     refreshList(aGroup->getEnabledWbActions());
     connect(aGroup, &WorkbenchGroup::workbenchListRefreshed, this, &WorkbenchComboBox::refreshList);
-    connect(aGroup->groupAction(), &QActionGroup::triggered, this, [this, aGroup](QAction* action) {
-        setCurrentIndex(aGroup->actions().indexOf(action));
+    // items list only the enabled workbenches, so map through each item's action, not by index
+    connect(aGroup->groupAction(), &QActionGroup::triggered, this, [this](QAction* action) {
+        setCurrentIndex(findData(QVariant::fromValue<QObject*>(action)));
     });
-    connect(this, qOverload<int>(&WorkbenchComboBox::activated), aGroup, [aGroup](int index) {
-        aGroup->actions()[index]->trigger();
+    connect(this, qOverload<int>(&WorkbenchComboBox::activated), this, [this](int index) {
+        if (auto action = qobject_cast<QAction*>(itemData(index).value<QObject*>())) {
+            action->trigger();
+        }
     });
 }
 
@@ -85,14 +88,15 @@ void WorkbenchComboBox::refreshList(QList<QAction*> actionList)
     for (QAction* action : actionList) {
         QIcon icon = action->icon();
 
+        const QVariant data = QVariant::fromValue<QObject*>(action);
         if (icon.isNull() || itemStyle == WorkbenchItemStyle::TextOnly) {
-            addItem(action->text());
+            addItem(action->text(), data);
         }
         else if (itemStyle == WorkbenchItemStyle::IconOnly) {
-            addItem(icon, {});  // empty string to ensure that only icon is displayed
+            addItem(icon, {}, data);  // empty string to ensure that only icon is displayed
         }
         else {
-            addItem(icon, action->text());
+            addItem(icon, action->text(), data);
         }
 
         if (action->isChecked()) {
