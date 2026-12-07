@@ -472,7 +472,9 @@ class LibraryEditor(QWidget):
             QMessageBox.critical(
                 self,
                 FreeCAD.Qt.translate("CAM", "Error"),
-                FreeCAD.Qt.translate("CAM", f"Failed to import library: {file_path} {e}"),
+                FreeCAD.Qt.translate("CAM", "Failed to import library: {0} {1}").format(
+                    file_path, e
+                ),
             )
 
     def _on_export_library_requested(self):
