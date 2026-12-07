@@ -202,6 +202,17 @@ class TestHole(unittest.TestCase):
         self.Doc.recompute()
         self.assertEqual(len(self.Hole.Shape.Faces), 15)
 
+    def testFirstThreadSizeKeptOnThreadTypeReassign(self):
+        """GH-32406: the first thread size survives re-setting the thread type"""
+        self.Hole.Threaded = True
+        self.Hole.ThreadType = "ISOMetricProfile"
+        self.Hole.ThreadSize = "M1.2x0.25"
+        self.Hole.ThreadSize = "M1x0.25"
+        self.assertAlmostEqual(self.Hole.ThreadDiameter.Value, 1.0)
+        # the task panel writes ThreadType back on OK, which looks up the size by ThreadDiameter
+        self.Hole.ThreadType = "ISOMetricProfile"
+        self.assertEqual(self.Hole.ThreadSize, "M1x0.25")
+
     def testRefineHole(self):
         # Add a second box to get a shape with more faces
         self.Box2 = self.Doc.addObject("PartDesign::AdditiveBox", "Box")
