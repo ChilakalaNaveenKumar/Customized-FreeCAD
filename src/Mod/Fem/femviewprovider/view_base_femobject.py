@@ -96,14 +96,17 @@ class VPBaseFemObject:
             # avoid edit mode by return False
             # https://forum.freecad.org/viewtopic.php?t=12139&start=10#p161062
             return False
+        self._hidden_for_edit = []
         if hide_mesh:
-            # hide all FEM meshes and FemPost function objects
+            # hide all FEM meshes and FemPost function objects, they are shown again on leaving
             for obj in vobj.Object.Document.Objects:
                 if (
                     obj.isDerivedFrom("Fem::FemMeshObject")
                     or obj.isDerivedFrom("Fem::FemPostPlaneFunction")
                     or obj.isDerivedFrom("Fem::FemPostSphereFunction")
                 ):
+                    if obj.ViewObject.Visibility:
+                        self._hidden_for_edit.append(obj)
                     obj.ViewObject.hide()
         # show task panel
         task = TaskPanel(vobj.Object)
@@ -112,6 +115,13 @@ class VPBaseFemObject:
 
     def unsetEdit(self, vobj, mode=0):
         FreeCADGui.Control.closeDialog()
+        for obj in getattr(self, "_hidden_for_edit", []):
+            try:
+                obj.ViewObject.show()
+            except ReferenceError:
+                # the object was deleted while the panel was open
+                pass
+        self._hidden_for_edit = []
         return True
 
     def doubleClicked(self, vobj):
