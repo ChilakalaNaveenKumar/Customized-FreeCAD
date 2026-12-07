@@ -3062,12 +3062,10 @@ void PropertyEnumItem::setValue(const QVariant& value)
         QStringList values = value.toStringList();
         ss << "[";
         for (const auto& it : values) {
-            QString text(it);
-            text.replace(QStringLiteral("'"), QStringLiteral("\\'"));
-
-            std::string str = Base::Tools::escapedUnicodeFromUtf8(text.toUtf8());
-            str = Base::InterpreterSingleton::strToPython(str);
-            ss << "u\"" << str << "\", ";
+            // escape once, as PropertyStringListItem does: unicode-escaping first and then
+            // escaping the backslashes again wrote literal \uXXXX text
+            std::string str = Base::InterpreterSingleton::strToPython(it.toUtf8().constData());
+            ss << "\"" << str << "\", ";
         }
         ss << "]";
         setPropertyValue(ss.str());
