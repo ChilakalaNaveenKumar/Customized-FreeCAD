@@ -172,15 +172,22 @@ bool SketcherTransformationExpressionHelper::tryApplyExpressionToConstraint(
             bool match = (cstr->Type == origCstr->Type)
                 && (cstr->First == getExpectedGeoId(origCstr->First))
                 && (cstr->Second == getExpectedGeoId(origCstr->Second))
-                && (cstr->Third == getExpectedGeoId(origCstr->Third));
+                && (cstr->Third == getExpectedGeoId(origCstr->Third))
+                && (cstr->FirstPos == origCstr->FirstPos) && (cstr->SecondPos == origCstr->SecondPos)
+                && (cstr->ThirdPos == origCstr->ThirdPos);
 
             if (match) {
+                std::string exprText = expression->toString();
+                for (size_t pos = 0; (pos = exprText.find_first_of("\\'", pos)) != std::string::npos;
+                     pos += 2) {
+                    exprText.insert(pos, 1, '\\');
+                }
                 Gui::Command::doCommand(
                     Gui::Command::Doc,
                     "%s.setExpression('Constraints[%d]', '%s')",
                     sketchObj.c_str(),
                     static_cast<int>(constraintIndex),
-                    expression->toString().c_str()
+                    exprText.c_str()
                 );
                 return true;
             }
