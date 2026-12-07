@@ -6,4 +6,6 @@ add_executable(TechDraw_tests_run
         DrawUtil.cpp
         HatchLine.cpp
         Geometry.cpp
+        TechDrawExport.cpp
+        DimensionGeometry.cpp
 )
