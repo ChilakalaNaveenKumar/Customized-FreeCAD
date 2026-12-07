@@ -27,7 +27,11 @@
 #include <unordered_map>
 #include <utility>
 
+#include <Bnd_Box.hxx>
+#include <BRepBndLib.hxx>
+#include <BRepGProp.hxx>
 #include <BRep_Builder.hxx>
+#include <GProp_GProps.hxx>
 #include <BRep_Tool.hxx>
 #include <Standard_Failure.hxx>
 #include <TopExp.hxx>
@@ -287,6 +291,41 @@ void DressUp::dressSolidsSeparately(
         FC_THROWM(Base::CADKernelError, "edge does not belong to a solid of the shape");
     }
     result.makeElementCompound(parts);
+}
+
+bool DressUp::leavesBase(const TopoShape& base, const TopoShape& result)
+{
+    if (base.isNull() || result.isNull()) {
+        return false;
+    }
+    GProp_GProps props;
+    BRepGProp::VolumeProperties(result.getShape(), props);
+    if (props.Mass() <= 0.0) {
+        return true;
+    }
+    // a blend stays inside the convex hull of its base; the cheap box is enough when it fits
+    Bnd_Box baseBox;
+    BRepBndLib::Add(base.getShape(), baseBox, false);
+    const double slack = 1e-3 + 1e-6 * sqrt(baseBox.SquareExtent());
+    const auto exceeds = [slack](const Bnd_Box& box, const Bnd_Box& limit) {
+        const gp_Pnt lower = limit.CornerMin();
+        const gp_Pnt upper = limit.CornerMax();
+        const gp_Pnt min = box.CornerMin();
+        const gp_Pnt max = box.CornerMax();
+        return min.X() < lower.X() - slack || min.Y() < lower.Y() - slack
+            || min.Z() < lower.Z() - slack || max.X() > upper.X() + slack
+            || max.Y() > upper.Y() + slack || max.Z() > upper.Z() + slack;
+    };
+    Bnd_Box resultBox;
+    BRepBndLib::Add(result.getShape(), resultBox, false);
+    if (!exceeds(resultBox, baseBox)) {
+        return false;
+    }
+    Bnd_Box exactBase;
+    Bnd_Box exactResult;
+    BRepBndLib::AddOptimal(base.getShape(), exactBase, false, false);
+    BRepBndLib::AddOptimal(result.getShape(), exactResult, false, false);
+    return exceeds(exactResult, exactBase);
 }
 
 bool DressUp::dressEdgeGroupsSeparately(

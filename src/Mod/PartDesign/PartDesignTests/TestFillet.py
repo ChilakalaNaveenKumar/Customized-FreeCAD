@@ -26,6 +26,7 @@ from math import pi
 import unittest
 
 import FreeCAD
+import Part
 import TestSketcherApp
 
 
@@ -375,3 +376,66 @@ class TestFillet(unittest.TestCase):
         self.assertTrue(dressUp.Shape.isValid())
         self.assertEqual(len(dressUp.Shape.Solids), 1)
         self.assertAlmostEqual(pad2.Shape.Volume - dressUp.Shape.Volume, 3 * removed, 4)
+
+    def testBlendOnPatternedSlotsOfRevolvedDiscStaysInsideTheDisc(self):
+        """GH-28544: OCC blends the top edges of a revolved disc with patterned slots into a
+        'valid' solid with spikes far outside the disc; that is an error, not a result"""
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        profile = body.newObject("Sketcher::SketchObject", "Profile")
+        profile.AttachmentSupport = (self.Doc.getObject("XZ_Plane"), [""])
+        profile.MapMode = "FlatFace"
+
+        def rectangle(sketch, x0, y0, x1, y1):
+            corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+            for index, (x, y) in enumerate(corners):
+                nx, ny = corners[(index + 1) % 4]
+                sketch.addGeometry(
+                    Part.LineSegment(FreeCAD.Vector(x, y, 0), FreeCAD.Vector(nx, ny, 0))
+                )
+
+        rectangle(profile, 0, 0, 20, 5)
+        self.Doc.recompute()
+        disc = body.newObject("PartDesign::Revolution", "Disc")
+        disc.Profile = profile
+        disc.ReferenceAxis = (profile, ["V_Axis"])
+        slot = body.newObject("Sketcher::SketchObject", "Slot")
+        slot.AttachmentSupport = (self.Doc.getObject("XY_Plane"), [""])
+        slot.MapMode = "FlatFace"
+        slot.AttachmentOffset = FreeCAD.Placement(FreeCAD.Vector(0, 0, 5), FreeCAD.Rotation())
+        rectangle(slot, 15, -2, 23, 2)
+        self.Doc.recompute()
+        pocket = body.newObject("PartDesign::Pocket", "Pocket")
+        pocket.Profile = slot
+        pocket.Type = "ThroughAll"
+        pattern = body.newObject("PartDesign::PolarPattern", "Pattern")
+        pattern.Originals = [pocket]
+        pattern.Axis = (self.Doc.getObject("Z_Axis"), [""])
+        pattern.Angle = 360
+        pattern.Occurrences = 6
+        self.Doc.recompute()
+        body.Tip = pattern
+        self.assertTrue(pattern.Shape.isValid())
+        top = [
+            "Edge%d" % index
+            for index, edge in enumerate(pattern.Shape.Edges, 1)
+            if abs(edge.BoundBox.ZMin - 5) < 1e-6 and abs(edge.BoundBox.ZMax - 5) < 1e-6
+        ]
+        self.assertEqual(len(top), 24)
+        for kind, prop in (("PartDesign::Fillet", "Radius"), ("PartDesign::Chamfer", "Size")):
+            for size in (0.5, 1.0):
+                with self.subTest(kind=kind, size=size):
+                    blend = body.newObject(kind, "Blend")
+                    blend.Base = (pattern, top)
+                    setattr(blend, prop, size)
+                    self.Doc.recompute()
+                    if blend.isValid():
+                        self.assertTrue(blend.Shape.isValid())
+                        box = blend.Shape.optimalBoundingBox(True, False)
+                        self.assertLess(box.ZMax, 5.01)
+                        self.assertGreater(box.ZMin, -0.01)
+                        self.assertLess(blend.Shape.Volume, pattern.Shape.Volume)
+                        self.assertGreater(blend.Shape.Volume, 0.9 * pattern.Shape.Volume)
+                    else:
+                        self.assertIn("invalid shape", blend.getStatusString())
+                    body.removeObject(blend)
+                    self.Doc.removeObject(blend.Name)

@@ -91,6 +91,10 @@ protected:
         const SolidDressUp& dressUp
     );
 
+    // True if the blend left the bounding box of its base or is inside out: OCC can
+    // return such a solid as valid.
+    static bool leavesBase(const TopoShape& base, const TopoShape& result);
+
     void onChanged(const App::Property* prop) override;
     void onBaseFeatureRerouted(
         App::DocumentObject* oldBase,
