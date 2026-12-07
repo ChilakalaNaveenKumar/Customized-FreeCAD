@@ -549,6 +549,7 @@ void AssemblyObject::preDrag(std::vector<App::DocumentObject*> dragParts)
     });
 
     if (hasUnconnectedDragPart) {
+        lastSolverStatus = 0;
         prepareMbdForIslandDrag(dragParts);
     }
     else {
@@ -643,7 +644,8 @@ void AssemblyObject::prepareMbdForIslandDrag(std::vector<App::DocumentObject*> d
 
 void AssemblyObject::doDragStep()
 {
-    if (!mbdAssembly || draggedParts.empty()) {
+    // A failed solve leaves a half-built solver system that must not be dragged.
+    if (!mbdAssembly || !mbdAssembly->mbdSystem || lastSolverStatus != 0 || draggedParts.empty()) {
         return;
     }
 

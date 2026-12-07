@@ -237,7 +237,8 @@ bool ViewProviderAssembly::canDragObjectToTarget(App::DocumentObject* obj, App::
             }
             Gui::Command::doCommand(
                 Gui::Command::Gui,
-                "App.activeDocument().removeObject('%s')",
+                "App.getDocument('%s').removeObject('%s')",
+                joint->getDocument()->getName(),
                 joint->getNameInDocument()
             );
         }
