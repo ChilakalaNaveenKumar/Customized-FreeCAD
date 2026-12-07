@@ -118,7 +118,8 @@ std::vector<double> LineGroup::split(std::string line)
         try {
             result.push_back(std::stod(cell));
         }
-        catch (const std::invalid_argument& ia) {
+        catch (const std::exception& ia) {
+            // not a number (invalid_argument) or too large for a double (out_of_range)
             Base::Console().warning("Invalid number in cell: {} ({}) \n", cell, ia.what());
             result.push_back(0.0);
         }

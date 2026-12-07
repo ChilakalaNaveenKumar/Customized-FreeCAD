@@ -8,4 +8,5 @@ add_executable(TechDraw_tests_run
         Geometry.cpp
         TechDrawExport.cpp
         DimensionGeometry.cpp
+        LineGroup.cpp
 )
