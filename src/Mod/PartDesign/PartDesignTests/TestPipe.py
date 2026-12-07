@@ -295,6 +295,33 @@ class TestPipe(unittest.TestCase):
             else:
                 self.assertIn("invalid shape", pipe.getStatusString(), mode)
 
+    def testPathThatReturnsToTheProfilePlaneIsAnError(self):
+        """A 'Transformed' pipe up and back down sweeps no volume: an error (GH-21699)"""
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        profile = body.newObject("Sketcher::SketchObject", "Profile")
+        profile.AttachmentSupport = (self.Doc.XY_Plane, [""])
+        profile.MapMode = "FlatFace"
+        profile.addGeometry(Part.Circle(FreeCAD.Vector(-20, 0, 0), FreeCAD.Vector(0, 0, 1), 2))
+        spine = body.newObject("Sketcher::SketchObject", "Spine")
+        spine.AttachmentSupport = (self.Doc.XZ_Plane, [""])
+        spine.MapMode = "FlatFace"
+        points = [FreeCAD.Vector(x, y, 0) for x, y in ((-20, 0), (0, 40), (20, 0))]
+        spine.addGeometry(Part.LineSegment(points[0], points[1]))
+        spine.addGeometry(Part.LineSegment(points[1], points[2]))
+        pipe = body.newObject("PartDesign::AdditivePipe", "Pipe")
+        pipe.Profile = profile
+        pipe.Spine = spine
+        pipe.Transition = "Transformed"
+        self.Doc.recompute()
+        self.assertFalse(pipe.isValid())
+        self.assertIn("no volume", pipe.getStatusString())
+        # ending the path above the profile plane leaves a real solid
+        spine.delGeometry(1)
+        spine.addGeometry(Part.LineSegment(points[1], FreeCAD.Vector(20, 20, 0)))
+        self.Doc.recompute()
+        self.assertTrue(pipe.isValid(), pipe.getStatusString())
+        self.assertAlmostEqual(pipe.Shape.Volume, math.pi * 4 * 20, 3)
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestPipe")

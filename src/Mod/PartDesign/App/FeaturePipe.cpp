@@ -34,6 +34,8 @@
 #include <BRepOffsetAPI_MakePipeShell.hxx>
 #include <gp_Ax2.hxx>
 #include <Law_Function.hxx>
+#include <BRepGProp.hxx>
+#include <GProp_GProps.hxx>
 #include <Precision.hxx>
 #include <ShapeAnalysis_FreeBounds.hxx>
 #include <TopExp.hxx>
@@ -547,6 +549,16 @@ App::DocumentObjectExecReturn* Pipe::execute()
             // build the solid (makeElementSolid already orients it outwards)
             s = s.makeElementSolid();
             orientSolidForward(s);
+            // legs swept backwards through the profile cancel the others: no solid to add
+            GProp_GProps props;
+            BRepGProp::VolumeProperties(s.getShape(), props);
+            if (std::fabs(props.Mass()) < Precision::Confusion()) {
+                return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP(
+                    "Exception",
+                    "Pipe: the sweep has no volume. The path has sharp corners: use the "
+                    "'Right corner' or 'Round corner' transition"
+                ));
+            }
         }
 
         shapes = cutNestedSolids(shapes);
