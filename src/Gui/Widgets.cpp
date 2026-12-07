@@ -1586,7 +1586,12 @@ ExpLineEdit::ExpLineEdit(QWidget* parent, bool expressionOnly)
 bool ExpLineEdit::apply(const std::string& propName)
 {
     if (m_tentativeDiscard) {
+        // an untouched value after a double-click keeps the expression, as for spin boxes (GH-32602)
         m_tentativeDiscard = false;
+        if (!isValueTouched()) {
+            setExpression(m_savedExpr);
+            onChange();
+        }
         m_savedExpr.reset();
     }
 
