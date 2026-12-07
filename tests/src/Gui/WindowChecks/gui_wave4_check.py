@@ -2444,6 +2444,47 @@ def t_33878():
     )
 
 
+def t_28656():
+    # Std_LinkImport hides only the imported object the link shows, not its children (GH-28656)
+    tmp = tempfile.mkdtemp()
+    src = App.newDocument("LinkImportSource")
+    dst = App.newDocument("LinkImportTarget")
+    part = src.addObject("App::Part", "Container")
+    shown = src.addObject("App::Part", "Shown")
+    hidden = src.addObject("App::Part", "Hidden")
+    part.addObject(shown)
+    part.addObject(hidden)
+    hidden.Visibility = False
+    src.recompute()
+    src.saveAs(os.path.join(tmp, "LinkImportSource.FCStd"))
+    dst.saveAs(os.path.join(tmp, "LinkImportTarget.FCStd"))
+    link = dst.addObject("App::Link", "Link")
+    link.setLink(part)
+    dst.recompute()
+    App.setActiveDocument(dst.Name)
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(link)
+    Gui.runCommand("Std_LinkImport", 0)
+    Gui.Selection.clearSelection()
+    pump(300)
+    imported = link.LinkedObject
+    res = {"imported here": imported is not None and imported.Document == dst}
+    if res["imported here"]:
+        kids = {o.Name: o.Visibility for o in imported.Group}
+        res["container hidden"] = not imported.Visibility
+        res["children"] = kids
+    App.closeDocument(dst.Name)
+    App.closeDocument(src.Name)
+    kids = res.get("children", {})
+    ok = (
+        res["imported here"]
+        and res.get("container hidden")
+        and any(v for v in kids.values())
+        and not all(v for v in kids.values())
+    )
+    log("GH-28656", res, "PASS" if ok else "FAIL")
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 for t in [
