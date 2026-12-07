@@ -682,13 +682,20 @@ void EditModeCoinManager::ParameterObserver::initParameters()
          [this, drawingParameters = Client.drawingParameters](const std::string& param) {
              updateColor(drawingParameters.CurveExternalDefiningColor, param);
          }},
+        // a selected element under the cursor is drawn between the two colours of the preferences
         {"HighlightColor",
          [this, drawingParameters = Client.drawingParameters](const std::string& param) {
              updateColor(drawingParameters.PreselectColor, param);
+             drawingParameters.PreselectSelectedColor
+                 = (drawingParameters.PreselectColor + drawingParameters.SelectColor) * 0.5F;
+             Client.updateInventorColors();
          }},
         {"SelectionColor",
          [this, drawingParameters = Client.drawingParameters](const std::string& param) {
              updateColor(drawingParameters.SelectColor, param);
+             drawingParameters.PreselectSelectedColor
+                 = (drawingParameters.PreselectColor + drawingParameters.SelectColor) * 0.5F;
+             Client.updateInventorColors();
          }},
         {"CursorTextColor",
          [this, drawingParameters = Client.drawingParameters](const std::string& param) {

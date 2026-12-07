@@ -1581,3 +1581,36 @@ class TestSketcherFixesGui(SketcherGuiTestCase):
         self.flush_gui(200)
         self.assertIn("Extrude", observer.recomputed)
         self.assertAlmostEqual(solid.Shape.BoundBox.XLength, 40)
+
+    # GH-20601
+    def test_selected_line_under_the_cursor_uses_the_preference_colours(self):
+        from pivy import coin
+
+        params = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View")
+        for name, packed in (("HighlightColor", 0xFF0000FF), ("SelectionColor", 0x00FF00FF)):
+            if name in params.GetUnsigneds():
+                self.addCleanup(params.SetUnsigned, name, params.GetUnsigned(name))
+            else:
+                self.addCleanup(params.RemUnsigned, name)
+            params.SetUnsigned(name, packed)
+        V = FreeCAD.Vector
+        self.sketch.addGeometry(Part.LineSegment(V(0, 0, 0), V(30, 10, 0)), False)
+        self.edit_in_top_view()
+        with tempfile.TemporaryDirectory() as folder:
+            self.view.saveImage(os.path.join(folder, "view.png"), 200, 150)
+        FreeCADGui.Selection.addSelection(self.doc.Name, self.sketch.Name, "Edge1")
+        pos = self.world_pos(V(15, 5, 0))
+        self.move(self.viewport, QtCore.QPoint(pos.x() + 1, pos.y()))
+        self.move(self.viewport, pos)
+        self.assertEqual(FreeCADGui.Selection.getPreselection().SubElementNames, ("Edge1",))
+        search = coin.SoSearchAction()
+        search.setName("CurvesMaterials0")
+        search.setSearchingAll(True)
+        search.apply(self.view.getViewer().getSoRenderManager().getSceneGraph())
+        material = search.getPath().getTail()
+        colours = {
+            tuple(round(c, 2) for c in material.diffuseColor[i].getValue())
+            for i in range(material.diffuseColor.getNum())
+        }
+        # red preselection and green selection: the hovered selected line is between them
+        self.assertEqual(colours, {(0.5, 0.5, 0.0)})
