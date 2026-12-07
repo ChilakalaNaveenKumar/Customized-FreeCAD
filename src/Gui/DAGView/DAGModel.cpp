@@ -1209,7 +1209,8 @@ void Model::visiblyIsolate(Gui::DAG::Vertex sourceIn)
     boost::breadth_first_search(boost::make_reverse_graph(*theGraph), sourceIn, boost::visitor(visitor));
 
     // note source vertex is added twice to Path. Once for each search.
-    static std::vector<Base::Type> skipTypes = buildSkipTypes();
+    // not static: PartDesign::Body only exists once its module is loaded
+    const std::vector<Base::Type> skipTypes = buildSkipTypes();
     for (const auto& currentVertex : connectedVertices) {
         const GraphLinkRecord& record = findRecord(currentVertex, *graphLink);
         if (testSkipType(record.DObject, skipTypes)) {
