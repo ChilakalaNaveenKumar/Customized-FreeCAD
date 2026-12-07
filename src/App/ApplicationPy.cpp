@@ -204,21 +204,10 @@ PyObject* ApplicationPy::sOpenDocument(PyObject* /*self*/, PyObject* args, PyObj
         };
 
         // return new document
-        // a hidden document has no view: keep App's active document in step with the Gui
-        // (GH-32877)
-        Document* active = GetApplication().getActiveDocument();
-        const std::string oldActive = active ? active->getName() : "";
-        Document* doc = onMainThread([&]() {
-            return GetApplication().openDocument(EncodedName.c_str(), initFlags);
-        });
-        Document* old = oldActive.empty() ? nullptr : GetApplication().getDocument(oldActive.c_str());
-        if (!initFlags.createView && old && doc != old) {
-            onMainThread([&]() {
-                GetApplication().setActiveDocument(old);
-                return true;
-            });
-        }
-        return doc->getPyObject();
+        return onMainThread([&]() {
+                   return GetApplication().openDocument(EncodedName.c_str(), initFlags);
+               })
+            ->getPyObject();
     }
     catch (const Base::Exception& e) {
         PyErr_SetString(PyExc_IOError, e.what());

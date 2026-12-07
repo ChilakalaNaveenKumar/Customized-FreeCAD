@@ -474,30 +474,6 @@ TEST_F(DocumentTest, renamedEnumerationListKeepsIndex)
     );
 }
 
-// GH-32877: opening a document hidden keeps the previously active document active
-TEST_F(DocumentTest, hiddenOpenKeepsActiveDocument)
-{
-    const std::string path = App::Application::getTempFileName() + ".FCStd";
-    const std::string name = App::GetApplication().getUniqueDocumentName("HiddenOpen");
-    App::Document* other = App::GetApplication().newDocument(name.c_str(), "testUser");
-    ASSERT_TRUE(other->saveAs(path.c_str()));
-    App::GetApplication().closeDocument(name.c_str());
-    App::GetApplication().setActiveDocument(doc());
-    EXPECT_NO_THROW(
-        Base::Interpreter().runString(
-            ("import FreeCAD as App\n"
-             "active = App.ActiveDocument.Name\n"
-             "d = App.openDocument(r'"
-             + path
-             + "', hidden=True)\n"
-               "assert App.ActiveDocument.Name == active, App.ActiveDocument.Name\n"
-               "App.closeDocument(d.Name)\n")
-                .c_str()
-        )
-    );
-    std::remove(path.c_str());
-}
-
 // GH-32286: the document's map properties are hidden from the property editor
 TEST_F(DocumentTest, documentMapPropertiesAreHidden)
 {
