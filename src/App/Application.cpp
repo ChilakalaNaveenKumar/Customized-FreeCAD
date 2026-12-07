@@ -1047,7 +1047,10 @@ std::vector<Document*> Application::openDocuments(const std::vector<std::string>
                 _objCount = -1;
             }
             catch (const Base::Exception &e) {
-                e.reportException();
+                // a linked document's failure is reported once, by the line below (GH-24090)
+                if (isMainDoc) {
+                    e.reportException();
+                }
                 if (!errs && isMainDoc)
                     throw;
                 if (errs && isMainDoc)
