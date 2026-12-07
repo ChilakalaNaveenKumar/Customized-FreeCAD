@@ -104,7 +104,7 @@ public:
     }
     void setTolTextUnder(QGCustomText* newTol)
     {
-        m_tolTextOver = newTol;
+        m_tolTextUnder = newTol;
     }
 
     double getTolAdjust();

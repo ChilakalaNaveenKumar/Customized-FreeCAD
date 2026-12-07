@@ -22,11 +22,11 @@
  *                                                                         *
  ***************************************************************************/
 
-# include <cmath>
+#include <cmath>
 
-# include <QPainter>
-# include <QPainterPath>
-# include <QStyleOptionGraphicsItem>
+#include <QPainter>
+#include <QPainterPath>
+#include <QStyleOptionGraphicsItem>
 
 #include <Base/Parameter.h>
 #include <Mod/TechDraw/App/Preferences.h>
@@ -45,7 +45,7 @@ QGICenterLine::QGICenterLine()
     setWidth(0.0);
     setStyle(getCenterStyle());
     setColor(getCenterColor());
-    m_isintersection = false;              //Coverity CID 174669
+    m_isintersection = false;  // Coverity CID 174669
 }
 
 void QGICenterLine::draw()
@@ -77,19 +77,23 @@ QColor QGICenterLine::getCenterColor()
 
 Qt::PenStyle QGICenterLine::getCenterStyle()
 {
-    Qt::PenStyle centerStyle = static_cast<Qt::PenStyle> (Preferences::getPreferenceGroup("Decorations")->GetInt("CenterLine", 2));
+    Qt::PenStyle centerStyle = static_cast<Qt::PenStyle>(
+        Preferences::getPreferenceGroup("Decorations")->GetInt("CenterLine", 2)
+    );
     return centerStyle;
 }
 
-void QGICenterLine::paint ( QPainter * painter, const QStyleOptionGraphicsItem * option, QWidget * widget) {
+void QGICenterLine::paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget)
+{
     QStyleOptionGraphicsItem myOption(*option);
     myOption.state &= ~QStyle::State_Selected;
 
     setTools();
-    QGIDecoration::paint (painter, &myOption, widget);
+    QGIDecoration::paint(painter, &myOption, widget);
 }
 
-void QGICenterLine::setIntersection(bool isIntersecting) {
+void QGICenterLine::setIntersection(bool isIntersecting)
+{
     /**
      * Set the intersection style for the centerline.
      * If isIntersecting is set to true, the middle of the centerline
@@ -115,12 +119,15 @@ void QGICenterLine::setTools()
         qreal dashlen = dot + 2 * space + dash;
         qreal l_len = sqrt(pow(m_start.x() - m_end.x(), 2) + pow(m_start.y() - m_end.y(), 2)) / 2.0;
         // convert from pixelunits to width units
-        l_len = l_len / m_pen.widthF();
+        if (m_pen.widthF() > 0.0) {
+            l_len = l_len / m_pen.widthF();
+        }
         // note that the additional length using RoundCap or SquareCap does not
         // count here!
         if (m_isintersection) {
             m_pen.setDashOffset(dashlen - fmod(l_len, dashlen) + space + dash / 2);
-        } else {
+        }
+        else {
             m_pen.setDashOffset(dashlen - fmod(l_len, dashlen));
         }
 
