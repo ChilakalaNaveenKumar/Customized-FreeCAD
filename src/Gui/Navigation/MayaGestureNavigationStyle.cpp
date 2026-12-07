@@ -58,6 +58,7 @@
  */
 
 
+#include <iterator>
 #include <QApplication>
 
 
@@ -444,15 +445,12 @@ SbBool MayaGestureNavigationStyle::processSoEvent(const SoEvent* const ev)
                                     viewer->getSoRenderManager()->getCamera()
                                 );  // set up panningplane
                                 int& cnt = this->mousedownConsumedCount;
-                                this->mousedownConsumedEvents[cnt]
-                                    = *event;  // hopefully, a shallow copy is enough. There are no
-                                               // pointers stored in events, apparently. Will lose a
-                                               // subclass, though.
-                                cnt++;
-                                assert(cnt <= 2);
-                                if (cnt > static_cast<int>(sizeof(mousedownConsumedEvents))) {
-                                    cnt = sizeof(mousedownConsumedEvents);  // we are in trouble
+                                // a shallow copy is enough: events store no pointers
+                                if (cnt < static_cast<int>(std::size(mousedownConsumedEvents))) {
+                                    this->mousedownConsumedEvents[cnt] = *event;
+                                    cnt++;
                                 }
+                                assert(cnt <= 2);
                                 processed = true;  // just consume this event, and wait for the move
                                                    // threshold to be broken to start dragging/panning
                             }
