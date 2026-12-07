@@ -45,6 +45,7 @@
 #include <Inventor/nodes/SoTransform.h>
 #include <Inventor/nodes/SoTransparencyType.h>
 #include <QApplication>
+#include <QFontDatabase>
 #include <QMenu>
 
 #include "Dialogs/DlgSettingsColorGradientImp.h"
@@ -245,7 +246,14 @@ private:
         gradientLabels->addChild(color);
 
         auto font = new SoFont;
-        font->name.setValue("Helvetica,Arial,Times New Roman");
+        const auto isBitmap = [](const std::string& name) {
+            const QString family = QString::fromStdString(name);
+            // the font database needs the application object
+            return qApp && QFontDatabase::hasFamily(family)
+                && !QFontDatabase::isSmoothlyScalable(family);
+        };
+        const std::string fallback = QApplication::font().family().toStdString();
+        font->name.setValue(SoFCColorBar::labelFontNames(isBitmap, fallback).c_str());
         font->size.setValue(static_cast<float>(snapshot.textFormat.textSize));
         gradientLabels->addChild(font);
 
@@ -510,6 +518,28 @@ SoFCColorBar::SoFCColorBar()
 }
 
 SoFCColorBar::~SoFCColorBar() = default;
+
+std::string SoFCColorBar::labelFontNames(
+    const std::function<bool(const std::string&)>& isBitmap,
+    const std::string& fallback
+)
+{
+    std::string names;
+    bool skipped = false;
+    for (const char* name : {"Helvetica", "Arial", "Times New Roman"}) {
+        if (isBitmap(name)) {
+            skipped = true;
+            continue;
+        }
+        names += names.empty() ? "" : ",";
+        names += name;
+    }
+    // a bitmap family would also be picked as a substitute: name a real scalable font first
+    if (skipped && !fallback.empty()) {
+        names = names.empty() ? fallback : fallback + "," + names;
+    }
+    return names;
+}
 
 void SoFCColorBar::initClass()
 {

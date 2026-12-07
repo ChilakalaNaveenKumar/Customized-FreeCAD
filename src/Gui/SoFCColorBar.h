@@ -24,7 +24,9 @@
 
 #pragma once
 
+#include <functional>
 #include <memory>
+#include <string>
 
 #include <QElapsedTimer>
 #include <Inventor/SbVec2s.h>
@@ -65,6 +67,12 @@ public:
     static void initClass();
     static void finish();
     SoFCColorBar();
+
+    /** Font names for the labels; bitmap families, which Coin cannot size, are left out. */
+    static std::string labelFontNames(
+        const std::function<bool(const std::string&)>& isBitmap,
+        const std::string& fallback
+    );
 
     /** Returns the color-scale state owned by this presentation node. */
     const ColorScaleOverlay& getColorScale() const;

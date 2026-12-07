@@ -46,4 +46,22 @@ TEST_F(SoFCColorBarTest, boundingWidthFollowsViewportSize)
     EXPECT_NE(large, small);
     EXPECT_FLOAT_EQ(large, largeAgain);
 }
+// GH-30838: a bitmap Helvetica cannot be sized by Coin, so the labels were not drawn
+TEST_F(SoFCColorBarTest, labelFontNamesSkipBitmapFamilies)
+{
+    const auto none = [](const std::string&) {
+        return false;
+    };
+    EXPECT_EQ(Gui::SoFCColorBar::labelFontNames(none, "Sans"), "Helvetica,Arial,Times New Roman");
+
+    const auto helvetica = [](const std::string& name) {
+        return name == "Helvetica";
+    };
+    EXPECT_EQ(Gui::SoFCColorBar::labelFontNames(helvetica, "Sans"), "Sans,Arial,Times New Roman");
+
+    const auto all = [](const std::string&) {
+        return true;
+    };
+    EXPECT_EQ(Gui::SoFCColorBar::labelFontNames(all, "Sans"), "Sans");
+}
 }  // namespace
