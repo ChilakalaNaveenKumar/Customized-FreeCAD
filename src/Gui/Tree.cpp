@@ -418,7 +418,8 @@ QRect TreeWidgetItemDelegate::calculateItemRect(const QStyleOptionViewItem& opti
     const int margin = style->pixelMetric(QStyle::PM_FocusFrameHMargin, &option, artificial) + 1;
 
     // 2 margin for text, 2 margin for decoration (icon) = 4 times margin
-    int width = 4 * margin + option.fontMetrics.boundingRect(option.text).width()
+    // the advance, not the ink box: a narrower box makes the style elide the last letters
+    int width = 4 * margin + option.fontMetrics.horizontalAdvance(option.text)
         + option.decorationSize.width() + TreeParams::getItemBackgroundPadding();
 
     if (TreeParams::getCheckBoxesSelection()) {
@@ -2932,7 +2933,10 @@ bool TreeWidget::dropInObject(
         );
     }
 
-    bool syncPlacement = TreeParams::getSyncPlacement() && targetItemObj->isGroup();
+    // a plain group inside a Part has no placement itself but sits in the Part's frame (GH-19659)
+    bool syncPlacement = TreeParams::getSyncPlacement()
+        && (targetItemObj->isGroup()
+            || App::GeoFeatureGroupExtension::getGroupOfObject(vp->getObject()));
     bool setSelection = true;
     std::vector<App::DocumentObject*> draggedObjects;
     std::vector<std::pair<App::DocumentObject*, std::string>> droppedObjects;
@@ -3355,6 +3359,12 @@ void TreeWidget::sortDroppedObjects(
                     sortedObjList.push_back(obj);
                 }
             }
+        }
+
+        // The row under the mouse is no member of the list (e.g. a Part's Origin, shown first):
+        // keep the dropped objects, at the front, instead of losing them (GH-23824)
+        if (std::ranges::find(objects, underMouseObj) == objects.end()) {
+            sortedObjList.insert(sortedObjList.begin(), draggedObjects.begin(), draggedObjects.end());
         }
     };
 
