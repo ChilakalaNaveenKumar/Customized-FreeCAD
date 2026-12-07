@@ -3146,7 +3146,7 @@ void WireJoiner::setSplitEdges(bool enable)
 
 void WireJoiner::setMergeEdges(bool enable)
 {
-    if (enable != pimpl->doSplitEdge) {
+    if (enable != pimpl->doMergeEdge) {
         NotDone();
         pimpl->doMergeEdge = enable;
     }

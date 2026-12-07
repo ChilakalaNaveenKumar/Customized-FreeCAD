@@ -834,6 +834,9 @@ bool Part::Tools::isConcave(const TopoDS_Face& face, const gp_Pnt& pointOfVue, c
     // Find intersection of line with the face
     BRepIntCurveSurface_Inter mkSection;
     mkSection.Init(face, line, Precision::Confusion());
+    if (!mkSection.More()) {
+        return false;
+    }
 
     result = mkSection.Transition() == IntCurveSurface_In;
 

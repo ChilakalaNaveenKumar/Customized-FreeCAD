@@ -98,11 +98,12 @@ void ImportExportSettings::setAuthor(const char* name)
 
 std::string ImportExportSettings::getProductName() const
 {
-    return Part::Interface::writeIgesHeaderProduct();
+    return pGroup->GetASCII("Product", Part::Interface::writeIgesHeaderProduct());
 }
 
 void ImportExportSettings::setProductName(const char* name)
 {
+    pGroup->SetASCII("Product", name);
     Part::Interface::writeIgesHeaderProduct(name);
 }
 

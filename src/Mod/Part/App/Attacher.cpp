@@ -605,7 +605,9 @@ void AttachEngine::suggestMapModes(SuggestResult& result) const
                         score = -1;
                         break;
                     case 0:
-                        score = 0;
+                        if (score > 0) {
+                            score = 0;
+                        }
                         break;
                     case 1:
                         // keep score
