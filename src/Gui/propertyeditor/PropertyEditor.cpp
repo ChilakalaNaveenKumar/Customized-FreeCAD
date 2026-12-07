@@ -65,6 +65,7 @@ PropertyEditor::PropertyEditor(QWidget* parent)
     , autoupdate(false)
     , committing(false)
     , delaybuild(false)
+    , blockCollapse(false)
     , binding(false)
     , checkDocument(false)
     , dragInProgress(false)
@@ -554,7 +555,7 @@ void PropertyEditor::rowsInserted(const QModelIndex& parent, int start, int end)
         }
     }
 
-    for (int i = start; i < end; ++i) {
+    for (int i = start; i <= end; ++i) {
         QModelIndex index = propertyModel->index(i, 0, parent);
         auto child = static_cast<PropertyItem*>(index.internalPointer());
         if (child->isSeparator()) {
