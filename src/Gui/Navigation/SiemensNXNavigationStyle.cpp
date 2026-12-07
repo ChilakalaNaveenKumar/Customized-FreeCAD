@@ -125,8 +125,13 @@ struct NS::AwaitingReleaseState: public sc::state<NS::AwaitingReleaseState, NS::
         : my_base(ctx)
     {}
 
-    sc::result react(const NS::Event& /*ev*/)
+    sc::result react(const NS::Event& ev)
     {
+        // go back to idle once every mouse button is up, or navigation stays stuck here
+        if (ev.isMouseButtonEvent() && ev.mbstate() == 0) {
+            ev.flags->processed = true;
+            return transit<NS::IdleState>();
+        }
         return forward_event();
     }
 };
