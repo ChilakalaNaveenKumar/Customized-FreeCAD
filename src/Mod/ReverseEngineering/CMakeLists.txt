@@ -12,7 +12,7 @@ set(Reen_Scripts
 )
 
 if(BUILD_GUI)
-    list (APPEND Reen_Scripts InitGui.py)
+    list (APPEND Reen_Scripts InitGui.py TestReverseEngineeringGui.py)
 endif(BUILD_GUI)
 
 add_custom_target(ReverseEngineeringScripts ALL
