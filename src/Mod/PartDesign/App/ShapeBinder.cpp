@@ -46,6 +46,7 @@
 
 #include <App/Application.h>
 #include <App/Document.h>
+#include <App/GeoFeatureGroupExtension.h>
 #include <App/GroupExtension.h>
 #include <App/Link.h>
 #include <App/Datums.h>
@@ -749,6 +750,10 @@ void SubShapeBinder::update(SubShapeBinder::UpdateOption options)
         }
     }
 
+    if (!init) {
+        _containerMats.clear();
+    }
+
     bool first = false;
     std::unordered_map<const App::DocumentObject*, Base::Matrix4D> mats;
     int idx = -1;
@@ -803,6 +808,12 @@ void SubShapeBinder::update(SubShapeBinder::UpdateOption options)
                     res.first->second = Placement.getValue().toMatrix() * mat;
                 }
             }
+        }
+        if (Relative.getValue() && res.second && _Version.getValue() != 0) {
+            // a support given without its containers (Pad, not Body.Pad) follows them too
+            Base::Matrix4D containers = supportContainersMatrix(obj);
+            _containerMats[obj] = containers;
+            res.first->second = res.first->second * containers;
         }
         if (init) {
             continue;
@@ -1142,6 +1153,40 @@ void SubShapeBinder::slotRecomputedObject(const App::DocumentObject& Obj)
     }
 }
 
+Base::Matrix4D SubShapeBinder::supportContainersMatrix(const App::DocumentObject* obj) const
+{
+    std::vector<App::DocumentObject*> ownGroups;
+    for (auto* group = App::GeoFeatureGroupExtension::getGroupOfObject(this); group;
+         group = App::GeoFeatureGroupExtension::getGroupOfObject(group)) {
+        ownGroups.push_back(group);
+    }
+    // placements of the support's containers up to the first one shared with this binder
+    Base::Placement containers;
+    for (auto* group = App::GeoFeatureGroupExtension::getGroupOfObject(obj);
+         group && std::ranges::find(ownGroups, group) == ownGroups.end();
+         group = App::GeoFeatureGroupExtension::getGroupOfObject(group)) {
+        auto* ext = group->getExtensionByType<App::GeoFeatureGroupExtension>();
+        containers = ext->placement().getValue() * containers;
+    }
+    return containers.toMatrix();
+}
+
+short SubShapeBinder::mustExecute() const
+{
+    if (BindMode.getValue() == 0 && Relative.getValue() && _Version.getValue() != 0) {
+        for (auto* obj : Support.getValues()) {
+            if (!obj || !obj->isAttachedToDocument()) {
+                continue;
+            }
+            auto it = _containerMats.find(obj);
+            if (it != _containerMats.end() && it->second != supportContainersMatrix(obj)) {
+                return 1;
+            }
+        }
+    }
+    return inherited::mustExecute();
+}
+
 App::DocumentObjectExecReturn* SubShapeBinder::execute()
 {
 
@@ -1158,6 +1203,11 @@ void SubShapeBinder::onDocumentRestored()
 {
     if (_Version.getValue() < 2) {
         update(UpdateInit);
+    }
+    for (auto* obj : Support.getValues()) {
+        if (obj && obj->isAttachedToDocument()) {
+            _containerMats[obj] = supportContainersMatrix(obj);
+        }
     }
     inherited::onDocumentRestored();
 }

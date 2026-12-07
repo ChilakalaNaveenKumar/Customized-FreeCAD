@@ -127,6 +127,7 @@ public:
         UpdateForced = 2,
     };
     void update(UpdateOption options = UpdateNone);
+    short mustExecute() const override;
 
     int canLoadPartial() const override
     {
@@ -178,6 +179,10 @@ protected:
 
     App::PropertyXLinkSub _CopiedLink;
     std::vector<App::DocumentObjectT> _CopiedObjs;
+
+    Base::Matrix4D supportContainersMatrix(const App::DocumentObject* obj) const;
+    // placements of the supports' containers used by the last update
+    std::map<const App::DocumentObject*, Base::Matrix4D> _containerMats;
 };
 
 using SubShapeBinderPython = App::FeaturePythonT<SubShapeBinder>;

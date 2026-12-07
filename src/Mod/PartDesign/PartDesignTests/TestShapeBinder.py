@@ -21,8 +21,10 @@
 # *                                                                         *
 # ***************************************************************************
 
-import unittest
 import math
+import os
+import tempfile
+import unittest
 
 import FreeCAD
 from FreeCAD import Base
@@ -203,6 +205,35 @@ class TestSubShapeBinder(unittest.TestCase):
         # the sketch normal points to -Z, as a pad of the sketch itself would go
         self.assertAlmostEqual(pad.Shape.BoundBox.ZMin, 5)
         self.assertAlmostEqual(pad.Shape.BoundBox.ZMax, 10)
+
+    def testBinderOfFeatureFollowsItsBody(self):
+        # GH-28416: a support given as Pad (not Body.Pad) follows its body as well
+        source = self.Doc.addObject("PartDesign::Body", "Source")
+        box = source.newObject("PartDesign::AdditiveBox", "Box")
+        target = self.Doc.addObject("PartDesign::Body", "Target")
+        self.Doc.recompute()
+        top = [i for i, f in enumerate(box.Shape.Faces, 1) if abs(f.CenterOfMass.z - 10) < 1e-6][0]
+        by_feature = target.newObject("PartDesign::SubShapeBinder", "ByFeature")
+        by_feature.Support = [(box, f"Face{top}")]
+        by_path = target.newObject("PartDesign::SubShapeBinder", "ByPath")
+        by_path.Support = [(source, f"Box.Face{top}")]
+        same_body = source.newObject("PartDesign::SubShapeBinder", "SameBody")
+        same_body.Support = [(box, f"Face{top}")]
+        self.Doc.recompute()
+        source.Placement.Base = FreeCAD.Vector(0, 0, 50)
+        self.Doc.recompute()
+        self.assertAlmostEqual(by_feature.Shape.BoundBox.ZMin, 60, delta=1e-6)
+        self.assertAlmostEqual(by_path.Shape.BoundBox.ZMin, 60, delta=1e-6)
+        self.assertAlmostEqual(same_body.Shape.BoundBox.ZMin, 10, delta=1e-6)
+
+        path = os.path.join(tempfile.mkdtemp(), "PartDesignTestSubShapeBinder.FCStd")
+        self.Doc.saveAs(path)
+        FreeCAD.closeDocument(self.Doc.Name)
+        self.Doc = FreeCAD.openDocument(path)
+        self.Doc.getObject("Source").Placement.Base = FreeCAD.Vector(0, 0, 80)
+        self.Doc.recompute()
+        self.assertAlmostEqual(self.Doc.getObject("ByFeature").Shape.BoundBox.ZMin, 90, delta=1e-6)
+        self.assertAlmostEqual(self.Doc.getObject("SameBody").Shape.BoundBox.ZMin, 10, delta=1e-6)
 
     def tearDown(self):
         FreeCAD.closeDocument("PartDesignTestSubShapeBinder")
