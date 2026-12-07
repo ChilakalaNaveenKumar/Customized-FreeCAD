@@ -6,6 +6,7 @@ import tempfile
 import FreeCAD
 import Part
 import Sketcher
+import SketcherGui
 from PySide import QtCore, QtGui
 
 from SketcherTests.GuiTestCase import FreeCADGui, SketcherGuiTestCase
@@ -259,25 +260,28 @@ class TestSketcherFixesGui(SketcherGuiTestCase):
 
     # PIT-P0683
     def test_split_at_a_preselected_knot_splits_the_spline(self):
-        poles = [
-            FreeCAD.Vector(x, y, 0)
-            for x, y in ((0, 0), (10, 20), (20, -20), (30, 20), (40, -20), (50, 0))
-        ]
+        V = FreeCAD.Vector
+        # lines first: a vertex index then differs from the geometry id of the same knot
+        for i in range(4):
+            self.sketch.addGeometry(Part.LineSegment(V(0, 60 + i, 0), V(5, 60 + i, 0)), False)
+        poles = [V(x, y, 0) for x, y in ((0, 0), (10, 20), (20, -20), (30, 20), (40, -20), (50, 0))]
         spline = Part.BSplineCurve()
         spline.buildFromPolesMultsKnots(poles, [4, 1, 1, 4], [0, 1, 2, 3], False, 3)
-        self.sketch.addGeometry(spline, False)
-        self.sketch.exposeInternalGeometry(0)
+        spline_id = self.sketch.addGeometry(spline, False)
+        self.sketch.exposeInternalGeometry(spline_id)
         knot = spline.value(1.0)
         self.edit_in_top_view()
-        before = self.sketch.GeometryCount
         FreeCADGui.runCommand("Sketcher_Split")
         self.flush_gui(100)
-        self.click_world(knot)
+        pos = self.world_pos(knot)
+        self.move(self.viewport, pos)
+        hovered = FreeCADGui.Selection.getPreselection().SubElementNames
+        self.assertTrue(hovered and hovered[0].startswith("Vertex"), hovered)
+        self.click(self.viewport, pos)
         self.flush_gui(100)
         self.key_click(self.viewport, QtCore.Qt.Key_Escape)
         splines = [g for g in self.sketch.Geometry if isinstance(g, Part.BSplineCurve)]
         self.assertEqual(len(splines), 2, "the spline was not split at the knot")
-        self.assertGreater(self.sketch.GeometryCount, before - 1)
 
     # PIT-P0679
     def test_dimension_tool_deselects_the_clicked_line(self):
@@ -306,12 +310,29 @@ class TestSketcherFixesGui(SketcherGuiTestCase):
         self.assertEqual(len(dimensions), 1, [(c.Type, c.First, c.Second) for c in dimensions])
         self.assertEqual(dimensions[0].First, 1, "the dimension is on the deselected line")
 
+    def find_icon_position(self, name, around, span=120, step=3):
+        """Qt viewport position where the constraint icon of `name` is preselected, nearest to `around`."""
+        scale = self.viewport.devicePixelRatioF()
+        height = self.view.getSize()[1]
+        best = None
+        for dy in range(-span, span + 1, step):
+            for dx in range(-span, span + 1, step):
+                qt = QtCore.QPoint(around.x() + dx, around.y() + dy)
+                coin = (int(qt.x() * scale), int(height - 1 - qt.y() * scale))
+                info = SketcherGui.getActiveSketchPreselection(coin)
+                if info and name in info.get("SubElementNames", []):
+                    dist = dx * dx + dy * dy
+                    if best is None or dist < best[0]:
+                        best = (dist, qt)
+        return None if best is None else best[1]
+
     # GH-31412
     def test_drag_released_over_an_icon_on_an_xz_sketch_keeps_the_height(self):
         V = FreeCAD.Vector
         self.sketch.Placement = FreeCAD.Placement(V(), FreeCAD.Rotation(V(1, 0, 0), 90))
-        line = self.sketch.addGeometry(Part.LineSegment(V(20, 10, 0), V(20, 30, 0)), False)
-        self.sketch.addConstraint(Sketcher.Constraint("Vertical", line))
+        fixed = self.sketch.addGeometry(Part.LineSegment(V(20, 10, 0), V(20, 50, 0)), False)
+        self.sketch.addConstraint(Sketcher.Constraint("Vertical", fixed))
+        free = self.sketch.addGeometry(Part.LineSegment(V(-20, 0, 0), V(-20, 20, 0)), False)
         self.doc.recompute()
         FreeCADGui.ActiveDocument.setEdit(self.sketch.Name)
         self.flush_gui(150)
@@ -320,38 +341,25 @@ class TestSketcherFixesGui(SketcherGuiTestCase):
         self.view.fitAll()
         self.flush_gui(100)
         self.viewport = self.view.graphicsView().viewport()
-        start = self.world_pos(self.sketch.Placement.multVec(V(20, 20, 0)))
-        self.move(self.viewport, start)
-        self.send_mouse(
-            self.viewport,
-            QtCore.QEvent.MouseButtonPress,
-            start,
-            QtCore.Qt.LeftButton,
-            QtCore.Qt.LeftButton,
+        place = self.sketch.Placement
+        icon = self.find_icon_position(
+            "Constraint1", self.world_pos(place.multVec(V(20, 30, 0))), span=90, step=2
         )
-        pos = QtCore.QPoint(start)
-        for _ in range(6):
-            pos = QtCore.QPoint(pos.x() + 5, pos.y())
-            self.send_mouse(
-                self.viewport,
-                QtCore.QEvent.MouseMove,
-                pos,
-                QtCore.Qt.NoButton,
-                QtCore.Qt.LeftButton,
-            )
-            self.pump(40)
-        self.send_mouse(
-            self.viewport,
-            QtCore.QEvent.MouseButtonRelease,
-            pos,
-            QtCore.Qt.LeftButton,
-            QtCore.Qt.NoButton,
+        self.assertIsNotNone(icon, "the Vertical icon cannot be preselected")
+        # the point picked on an icon is global: the sketch plane is y = 0, the icon is at 30 mm
+        scale = self.viewport.devicePixelRatioF()
+        coin = (int(icon.x() * scale), int(self.view.getSize()[1] - 1 - icon.y() * scale))
+        picked = SketcherGui.getActiveSketchPreselection(coin)["PickedPoints"][0]
+        self.assertAlmostEqual(
+            picked[1], 0, delta=0.1, msg="icon picked point %s is not global" % (picked,)
         )
-        self.flush_gui(100)
-        moved = self.sketch.Geometry[line]
-        self.assertGreater(moved.StartPoint.x, 20.5, "the line was not dragged")
-        self.assertAlmostEqual(moved.StartPoint.y, 10, delta=0.5)
-        self.assertAlmostEqual(moved.EndPoint.y, 30, delta=0.5)
+        self.assertAlmostEqual(picked[2], 30, delta=2)
+        # drag the free line by its middle and release the drag on the icon of the other line
+        self.drag_between(self.world_pos(place.multVec(V(-20, 10, 0))), icon)
+        moved = self.sketch.Geometry[free]
+        # the grabbed point ends at the icon, 40 mm to the right and about 20 mm up
+        self.assertGreater(moved.StartPoint.x, 10, "the line was not dragged")
+        self.assertAlmostEqual(moved.StartPoint.y, 20, delta=2, msg="the line snapped to the axis")
 
     # GH-34161
     def test_rotate_copies_with_equal_get_one_equal_each(self):
@@ -784,3 +792,148 @@ class TestSketcherFixesGui(SketcherGuiTestCase):
 
         self.assertEqual(preselected_at(5, 5), ("Edge2",))
         self.assertNotIn("Edge1", preselected_at(5, 0))
+
+    # PIT-P0681
+    def test_polyline_auto_constraints_share_one_transaction(self):
+        V = FreeCAD.Vector
+        self.sketch.addGeometry(Part.LineSegment(V(40, -20, 0), V(40, 40, 0)), False)
+        self.edit_in_top_view()
+        FreeCADGui.runCommand("Sketcher_CreatePolylineLegacy")
+        self.flush_gui(100)
+        self.click_world(V(-20, 5, 0))
+        # the end point lies on the first line, level with the start: PointOnObject and Horizontal
+        self.click_world(V(40, 5, 0))
+        self.flush_gui(100)
+        self.key_click(self.viewport, QtCore.Qt.Key_Escape)
+        self.key_click(self.viewport, QtCore.Qt.Key_Escape)
+        kinds = sorted(c.Type for c in self.sketch.Constraints)
+        self.assertEqual(kinds, ["Horizontal", "PointOnObject"], kinds)
+        FreeCADGui.ActiveDocument.resetEdit()
+        self.flush_gui(100)
+        names = self.doc.UndoNames
+        self.assertIn("Add Auto-Constraints", names)
+        while self.doc.UndoNames[0] != "Add Auto-Constraints":
+            self.doc.undo()
+        self.doc.undo()
+        kinds = sorted(c.Type for c in self.sketch.Constraints)
+        self.assertEqual(kinds, [], "one undo must remove both auto-constraints %s" % (names,))
+
+    # PIT-P0663
+    def test_translated_copy_gets_the_expression_of_its_own_constraint(self):
+        V = FreeCAD.Vector
+        a = self.sketch.addGeometry(Part.LineSegment(V(0, 0, 0), V(10, 0, 0)), False)
+        b = self.sketch.addGeometry(Part.LineSegment(V(0, 20, 0), V(15, 20, 0)), False)
+        # two distances between the same two lines, on different end points
+        self.sketch.addConstraint(Sketcher.Constraint("Distance", a, 1, b, 1, 20.0))
+        self.sketch.addConstraint(Sketcher.Constraint("Distance", a, 2, b, 2, 25.0))
+        self.sketch.setExpression("Constraints[0]", "20 mm")
+        self.sketch.setExpression("Constraints[1]", "25 mm")
+        self.edit_in_top_view()
+        FreeCADGui.Selection.addSelection(self.doc.Name, self.sketch.Name, "Edge1")
+        FreeCADGui.Selection.addSelection(self.doc.Name, self.sketch.Name, "Edge2")
+        FreeCADGui.runCommand("Sketcher_Translate")
+        self.flush_gui(150)
+        copies = FreeCADGui.getMainWindow().findChild(QtGui.QAbstractSpinBox, "parameterOne")
+        copies.findChild(QtGui.QLineEdit).setText("2")
+        self.flush_gui(150)
+        self.viewport.setFocus()
+        self.click_world(V(-20, 30, 0))
+        self.move(self.viewport, self.world_pos(V(40, 30, 0)))
+        self.click_world(V(40, 30, 0))
+        self.flush_gui(150)
+        self.key_click(self.viewport, QtCore.Qt.Key_Escape)
+        self.key_click(self.viewport, QtCore.Qt.Key_Escape)
+        expressions = {path: expr for path, expr in self.sketch.ExpressionEngine}
+        found = {}
+        for i, c in enumerate(self.sketch.Constraints):
+            if c.Type == "Distance":
+                found[(c.FirstPos, c.SecondPos)] = expressions.get("Constraints[%d]" % i)
+        self.assertEqual(found, {(1, 1): "20 mm", (2, 2): "25 mm"}, found)
+        self.assertEqual(self.sketch.GeometryCount, 2, "the tool did not translate")
+
+    def drag_between(self, start, end, steps=8):
+        self.move(self.viewport, start)
+        self.send_mouse(
+            self.viewport,
+            QtCore.QEvent.MouseButtonPress,
+            start,
+            QtCore.Qt.LeftButton,
+            QtCore.Qt.LeftButton,
+        )
+        pos = QtCore.QPoint(start)
+        for i in range(1, steps + 1):
+            pos = QtCore.QPoint(
+                start.x() + (end.x() - start.x()) * i // steps,
+                start.y() + (end.y() - start.y()) * i // steps,
+            )
+            self.send_mouse(
+                self.viewport,
+                QtCore.QEvent.MouseMove,
+                pos,
+                QtCore.Qt.NoButton,
+                QtCore.Qt.LeftButton,
+            )
+            self.pump(40)
+        self.send_mouse(
+            self.viewport,
+            QtCore.QEvent.MouseButtonRelease,
+            pos,
+            QtCore.Qt.LeftButton,
+            QtCore.Qt.NoButton,
+        )
+        self.flush_gui(100)
+
+    # PIT-P0667
+    def test_group_drag_leaves_internal_geometry_of_the_selection_alone(self):
+        V = FreeCAD.Vector
+        line = self.sketch.addGeometry(Part.LineSegment(V(0, 40, 0), V(30, 40, 0)), False)
+        poles = [V(x, y, 0) for x, y in ((0, 0), (10, 20), (20, -20), (30, 20), (40, -20), (50, 0))]
+        spline = Part.BSplineCurve()
+        spline.buildFromPolesMultsKnots(poles, [4, 1, 1, 4], [0, 1, 2, 3], False, 3)
+        spline_id = self.sketch.addGeometry(spline, False)
+        self.sketch.exposeInternalGeometry(spline_id)
+        before = [(p.x, p.y) for p in self.sketch.Geometry[spline_id].getPoles()]
+        self.edit_in_top_view()
+        FreeCADGui.Selection.addSelection(self.doc.Name, self.sketch.Name, "Edge%d" % (line + 1))
+        # the first pole circle is internal geometry of the spline
+        FreeCADGui.Selection.addSelection(
+            self.doc.Name, self.sketch.Name, "Edge%d" % (spline_id + 2)
+        )
+        self.drag_between(self.world_pos(V(15, 40, 0)), self.world_pos(V(15, 60, 0)))
+        moved = self.sketch.Geometry[line]
+        self.assertGreater(moved.StartPoint.y, 45, "the selected line was not dragged")
+        after = [(p.x, p.y) for p in self.sketch.Geometry[spline_id].getPoles()]
+        for (x0, y0), (x1, y1) in zip(before, after):
+            self.assertAlmostEqual(x0, x1, delta=0.1)
+            self.assertAlmostEqual(y0, y1, delta=0.1)
+
+    # PIT-P0684
+    def test_offset_of_a_wire_with_a_spline_joins_the_converted_edges_by_their_own_ids(self):
+        V = FreeCAD.Vector
+        first = self.sketch.addGeometry(Part.LineSegment(V(0, 0, 0), V(10, 0, 0)), False)
+        poles = [V(10, 0, 0), V(15, 8, 0), V(25, 8, 0), V(30, 0, 0)]
+        spline = Part.BSplineCurve()
+        spline.buildFromPolesMultsKnots(poles, [4, 4], [0, 1], False, 3)
+        middle = self.sketch.addGeometry(spline, False)
+        last = self.sketch.addGeometry(Part.LineSegment(V(30, 0, 0), V(40, 0, 0)), False)
+        self.sketch.addConstraint(Sketcher.Constraint("Coincident", first, 2, middle, 1))
+        self.sketch.addConstraint(Sketcher.Constraint("Coincident", middle, 2, last, 1))
+        count = self.sketch.GeometryCount
+        self.edit_in_top_view()
+        for geo in (first, middle, last):
+            FreeCADGui.Selection.addSelection(self.doc.Name, self.sketch.Name, "Edge%d" % (geo + 1))
+        FreeCADGui.runCommand("Sketcher_Offset")
+        self.flush_gui(150)
+        self.click_world(V(20, -12, 0))
+        self.flush_gui(150)
+        self.key_click(self.viewport, QtCore.Qt.Key_Escape)
+        self.key_click(self.viewport, QtCore.Qt.Key_Escape)
+        self.assertGreater(self.sketch.GeometryCount, count, "no offset geometry was created")
+        for c in self.sketch.Constraints:
+            for geo in (c.First, c.Second):
+                self.assertLess(geo, self.sketch.GeometryCount, (c.Type, c.First, c.Second))
+        for c in self.sketch.Constraints:
+            if c.Type == "Coincident" and c.First >= count and c.Second >= count:
+                p = self.sketch.getPoint(c.First, c.FirstPos)
+                q = self.sketch.getPoint(c.Second, c.SecondPos)
+                self.assertLess((p - q).Length, 1e-3, (c.First, c.Second))

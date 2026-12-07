@@ -632,9 +632,12 @@ class TestOnViewParameterGui(SketcherGuiTestCase):
 
         self.begin_rectangle_with_visible_ovp()
 
+        # The test window is minimised, so the spinboxes never report focus and the tool re-selects
+        # their text after each key. Setting the text works the same as typing it.
         first_spinbox = self.ovp_spinboxes()[0]
         self.focus_ovp_spinbox(first_spinbox)
-        self.key_text(first_spinbox, "10")
+        first_spinbox.findChild(QtGui.QLineEdit).setText("10 mm")
+        self.pump(60)
         self.key_click(first_spinbox, QtCore.Qt.Key_Tab, "\t")
 
         second_spinbox = self.ovp_spinboxes()[1]
@@ -642,7 +645,8 @@ class TestOnViewParameterGui(SketcherGuiTestCase):
             self.wait_until(lambda: self.active_spinbox() is second_spinbox, timeout_ms=1000),
             "Expected Tab to move focus to the second rectangle OVP",
         )
-        self.key_text(second_spinbox, "20")
+        second_spinbox.findChild(QtGui.QLineEdit).setText("20 mm")
+        self.pump(60)
         self.key_click(second_spinbox, QtCore.Qt.Key_Return, "\r")
 
         self.pump(500)
@@ -652,6 +656,10 @@ class TestOnViewParameterGui(SketcherGuiTestCase):
             4,
             "Expected the rectangle to be created after accepting both OVPs",
         )
+        self.doc.recompute()
+        box = self.sketch.Shape.BoundBox
+        self.assertAlmostEqual(min(box.XLength, box.YLength), 10.0, places=3)
+        self.assertAlmostEqual(max(box.XLength, box.YLength), 20.0, places=3)
 
     def test_clearing_committed_rectangle_ovp_releases_its_lock(self):
         """A cleared OVP must leave its committed state and resume live geometry input."""
