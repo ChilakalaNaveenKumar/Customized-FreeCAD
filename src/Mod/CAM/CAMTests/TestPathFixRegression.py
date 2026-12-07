@@ -84,3 +84,18 @@ class TestPathFixRegression(PathTestUtils.PathTestBase):
         )
         Pocket.ObjectPocket.areaOpShapes(op, obj)
         self.assertEqual(seen, [1, 1])
+
+    def test_dragknife_run_does_not_keep_an_earlier_runs_position_words(self):  # PIT-P0976
+        from Path.Dressup.Gui import Dragknife
+
+        doc = FreeCAD.newDocument("DragknifeState")
+        try:
+            base = doc.addObject("Path::Feature", "Base")
+            base.Path = Path.Path([Path.Command("G0", {"Z": 5}), Path.Command("G1", {"X": 10})])
+            obj = SimpleNamespace(Base=base, pivotheight=10.0, filterAngle=20.0, offset=1.0)
+            Dragknife.currLocation.update({"I": 3.0, "J": 4.0})
+            Dragknife.ObjectDressup.execute(SimpleNamespace(), obj)
+            self.assertNotIn("I", Dragknife.currLocation)
+            self.assertNotIn("J", Dragknife.currLocation)
+        finally:
+            FreeCAD.closeDocument(doc.Name)
