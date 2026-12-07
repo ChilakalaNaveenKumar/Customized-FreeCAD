@@ -145,7 +145,6 @@ private:
     void removeMarkups(std::string& text) const;
     void initializePivot();
     void initializePattern() const;
-    void connectActiveTab();
     template<class CameraType>
     CameraType getCamera() const;
     void onViewChanged(const Gui::MDIView*);
@@ -157,7 +156,6 @@ private:
                         std::vector<TDxImage>& images);
 
     std::error_code errorCode;
-    std::pair<int, std::string> activeTab;
     mutable std::array<SbVec2f, hitTestingResolution> hitTestPattern;
     mutable bool patternInitialized;
     std::vector<std::string> exportedCommandSets;

@@ -26,8 +26,6 @@
 #include <boost/bind/bind.hpp>
 
 #include <QMatrix4x4>
-#include <QMdiArea>
-#include <QTabBar>
 
 #include <Inventor/SbDPMatrix.h>
 #include <Inventor/SbMatrix.h>
@@ -59,7 +57,6 @@
 
 NavlibInterface::NavlibInterface()
     : CNavigation3D(false, navlib::nlOptions_t::no_ui),
-      activeTab({-1, ""}),
       patternInitialized(false)
 {}
 
@@ -291,22 +288,6 @@ void NavlibInterface::enableNavigation()
     exportCommands(activeWorkbench);
 
     initializePivot();
-    connectActiveTab();
-}
-
-void NavlibInterface::connectActiveTab()
-{
-    auto pQMdiArea = Gui::MainWindow::getInstance()->findChild<QMdiArea*>();
-    if (!pQMdiArea)
-        return;
-
-    auto pQTabBar = pQMdiArea->findChild<QTabBar*>();
-    if (!pQTabBar)
-        return;
-
-    pQTabBar->connect(pQTabBar, &QTabBar::currentChanged, [this, pQTabBar](int idx) {
-        activeTab = {idx, idx >= 0 ? pQTabBar->tabText(idx).toStdString() : ""};
-    });
 }
 
 void NavlibInterface::disableNavigation()
@@ -316,7 +297,8 @@ void NavlibInterface::disableNavigation()
 
 long NavlibInterface::GetCameraMatrix(navlib::matrix_t& matrix) const
 {
-    if (activeTab.first == -1 || activeTab.second == "Start page")
+    // the active MDI view decides, not the tab title (translated, or no tab bar at all)
+    if (!is3DView() && !is2DView())
         return navlib::make_result_code(navlib::navlib_errc::no_data_available);
 
     if (is3DView()) {
