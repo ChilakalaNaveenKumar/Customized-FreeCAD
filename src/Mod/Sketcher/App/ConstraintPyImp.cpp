@@ -1120,7 +1120,7 @@ void ConstraintPy::setFirstPos(Py::Long arg)
         std::stringstream str;
         str << "Invalid PointPos parameter: " << arg << std::endl;
 
-        PyErr_SetString(PyExc_TypeError, str.str().c_str());
+        throw Py::TypeError(str.str());
     }
 }
 
@@ -1151,7 +1151,7 @@ void ConstraintPy::setSecondPos(Py::Long arg)
         std::stringstream str;
         str << "Invalid PointPos parameter: " << arg << std::endl;
 
-        PyErr_SetString(PyExc_TypeError, str.str().c_str());
+        throw Py::TypeError(str.str());
     }
 }
 
@@ -1182,7 +1182,7 @@ void ConstraintPy::setThirdPos(Py::Long arg)
         std::stringstream str;
         str << "Invalid PointPos parameter: " << arg << std::endl;
 
-        PyErr_SetString(PyExc_TypeError, str.str().c_str());
+        throw Py::TypeError(str.str());
     }
 }
 

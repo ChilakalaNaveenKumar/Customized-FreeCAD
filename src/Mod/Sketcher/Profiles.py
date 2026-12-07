@@ -69,9 +69,11 @@ class _CommandProfileHexagon1:
         else:
             FreeCADGui.doCommand("ProfileLib.Hexagon.makeHexagonSimple()")
         FreeCAD.ActiveDocument.recompute()
+        FreeCAD.ActiveDocument.commitTransaction()
 
     def IsActive(self):
         return isProfileActive()
 
 
-FreeCADGui.addCommand("Sketcher_ProfilesHexagon1", _CommandProfileHexagon1())
+if FreeCAD.GuiUp:
+    FreeCADGui.addCommand("Sketcher_ProfilesHexagon1", _CommandProfileHexagon1())

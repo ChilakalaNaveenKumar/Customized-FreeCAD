@@ -291,7 +291,7 @@ void GeoListModel<T>::rebuildVertexIndex() const
             type = (*it)->getGeometry()->getTypeId();
         }
 
-        if (geoId > getInternalCount()) {
+        if (geoId >= getInternalCount()) {
             geoId = -getExternalCount();
         }
 
@@ -344,7 +344,7 @@ int GeoListModel<T>::getVertexIdFromGeoElementId(const Sketcher::GeoElementId& g
 
     if (const auto found = std::ranges::find(VertexId2GeoElementId, geoelementId);
         found != VertexId2GeoElementId.end()) {
-        return std::distance(found, VertexId2GeoElementId.begin());
+        return static_cast<int>(std::distance(VertexId2GeoElementId.begin(), found));
     }
 
     THROWM(Base::IndexError, "GeoElementId not indexed");

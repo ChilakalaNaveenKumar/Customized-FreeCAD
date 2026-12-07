@@ -47,6 +47,7 @@ def makeRegularPolygon(
         App.Console.PrintError("Number of sides must be at least 3 in 'makeRegularPolygon'")
         return
 
+    centerPoint = App.Vector(centerPoint.x, centerPoint.y, 0)
     diffVec = firstCornerPoint - centerPoint
     diffVec.z = 0
     angular_diff = 2 * math.pi / sides

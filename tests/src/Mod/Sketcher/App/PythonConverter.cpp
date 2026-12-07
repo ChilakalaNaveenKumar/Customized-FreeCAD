@@ -56,3 +56,18 @@ TEST_F(PythonConverterTest, clipboardScriptRejectsArbitraryPython)
         PythonConverter::isSafeClipboardScript("# Copied from sketcher.\nobjectStr.addConstraint(Sketcher.Constraint('Text', 0, 'a\\'))\n")
     );
 }
+
+TEST_F(PythonConverterTest, exposeInternalGeometryOnlyForGeometryWithInternals)
+{
+    Part::GeomLineSegment line;
+    setupLineSegment(line);
+    Part::GeomEllipse ellipse;
+    setupEllipse(ellipse);
+    std::vector<Part::Geometry*> geos {&line, &ellipse};
+
+    std::string script = PythonConverter::convert("objectStr", geos);
+
+    EXPECT_NE(script.find("objectStr.exposeInternalGeometry(lastGeoId + 1)"), std::string::npos);
+    EXPECT_EQ(script.find("exposeInternalGeometry(lastGeoId + 0)"), std::string::npos);
+    EXPECT_EQ(script.find("exposeInternalGeometry(lastGeoId + 2)"), std::string::npos);
+}

@@ -40,6 +40,16 @@
 
 using namespace Sketcher;
 
+namespace
+{
+bool hasInternalGeometry(const Part::Geometry* geo)
+{
+    return geo->is<Part::GeomEllipse>() || geo->is<Part::GeomArcOfEllipse>()
+        || geo->is<Part::GeomArcOfHyperbola>() || geo->is<Part::GeomArcOfParabola>()
+        || geo->is<Part::GeomBSplineCurve>();
+}
+}  // namespace
+
 std::string PythonConverter::convert(const Part::Geometry* geo, Mode mode)
 {
     // "addGeometry(Part.LineSegment(App.Vector(%.8f,%.8f,0),App.Vector(%.8f,%.8f,0)),%s)"
@@ -51,16 +61,9 @@ std::string PythonConverter::convert(const Part::Geometry* geo, Mode mode)
         boost::format("addGeometry(%s,%s)\n") % sg.creation % (sg.construction ? "True" : "False")
     );
 
-    // clang-format off: keep line breaks for readability
-    if ((!geo->is<Part::GeomEllipse>()
-         || !geo->is<Part::GeomArcOfEllipse>()
-         || !geo->is<Part::GeomArcOfHyperbola>()
-         || !geo->is<Part::GeomArcOfParabola>()
-         || !geo->is<Part::GeomBSplineCurve>()) && mode == Mode::CreateInternalGeometry) {
-        command +=
-            boost::str(boost::format("exposeInternalGeometry(len(ActiveSketch.Geometry))\n"));
+    if (hasInternalGeometry(geo) && mode == Mode::CreateInternalGeometry) {
+        command += "ActiveSketch.exposeInternalGeometry(len(ActiveSketch.Geometry) - 1)\n";
     }
-    // clang-format on
 
     return command;
 }
@@ -159,18 +162,12 @@ std::string PythonConverter::convert(
     int index = 0;
     if (mode == Mode::CreateInternalGeometry) {
         for (auto geo : geos) {
-            index++;
-            // clang-format off: keep line breaks for readability
-            if (!geo->is<Part::GeomEllipse>()
-                || !geo->is<Part::GeomArcOfEllipse>()
-                || !geo->is<Part::GeomArcOfHyperbola>()
-                || !geo->is<Part::GeomArcOfParabola>()
-                || !geo->is<Part::GeomBSplineCurve>()) {
-                std::string newcommand =
-                    boost::str(boost::format("exposeInternalGeometry(lastGeoId + %d)\n") % (index));
-                command += newcommand;
+            if (hasInternalGeometry(geo)) {
+                command += boost::str(
+                    boost::format("%s.exposeInternalGeometry(lastGeoId + %d)\n") % doc % index
+                );
             }
-            // clang-format on
+            index++;
         }
     }
 

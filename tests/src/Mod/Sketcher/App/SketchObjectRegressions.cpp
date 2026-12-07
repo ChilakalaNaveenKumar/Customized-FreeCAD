@@ -183,3 +183,19 @@ TEST_F(SketchObjectTest, testRelativeMoveWithNothingToMoveDoesNotWriteOutOfBound
 
     SUCCEED();
 }
+
+TEST_F(SketchObjectTest, testGeoListVertexIndexNumbersFirstExternalGeometry)
+{
+    auto* doc = getObject()->getDocument();
+    auto box = doc->addObject("Part::Box");
+    doc->recompute();
+    addLine(getObject(), 0, 0, 10, 0);
+    getObject()->addExternal(box, "Edge6");
+
+    auto geoList = getObject()->getGeoListFacade();
+
+    auto first = geoList.getGeoElementIdFromVertexId(2);
+    EXPECT_EQ(first.GeoId, GeoEnum::RefExt);
+    EXPECT_EQ(geoList.getVertexIdFromGeoElementId(first), 2);
+    EXPECT_EQ(geoList.getVertexIdFromGeoElementId(GeoElementId(0, PointPos::end)), 1);
+}

@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+import unittest
+import FreeCAD
+import Part
+import Sketcher
+
+from ProfileLib import Hexagon, RegularPolygon
+
+App = FreeCAD
+
+
+class TestSketcherPythonApi(unittest.TestCase):
+    def setUp(self):
+        self.doc = FreeCAD.newDocument("SketcherPythonApi")
+
+    def tearDown(self):
+        FreeCAD.closeDocument(self.doc.Name)
+
+    def testConstraintInvalidPointPosRaises(self):
+        c = Sketcher.Constraint("Coincident", 0, 1, 1, 1)
+        for attr in ("FirstPos", "SecondPos", "ThirdPos"):
+            with self.assertRaises(TypeError):
+                setattr(c, attr, 99)
+
+    def testExternalGeometryExtensionSetFlagWithoutArgumentRaises(self):
+        ext = Sketcher.ExternalGeometryExtension()
+        with self.assertRaises(TypeError):
+            ext.setFlag()
+
+    def testHexagonProfileIsClosedAtCreation(self):
+        sketch = self.doc.addObject("Sketcher::SketchObject", "Sketch")
+        Hexagon.makeHexagonSimple(sketch.Name)
+        geo = sketch.Geometry
+        self.assertEqual(len(geo), 6)
+        for i in range(6):
+            self.assertTrue(geo[i].EndPoint.isEqual(geo[(i + 1) % 6].StartPoint, 1e-6))
+
+    def testHexagonProfileUnknownSketchRaises(self):
+        with self.assertRaises(ValueError):
+            Hexagon.makeHexagonSimple("NoSuchSketch")
+
+    def testRegularPolygonStaysOnSketchPlane(self):
+        sketch = self.doc.addObject("Sketcher::SketchObject", "Sketch")
+        RegularPolygon.makeRegularPolygon(sketch, 5, App.Vector(1, 2, 7))
+        for geo in sketch.Geometry:
+            if isinstance(geo, Part.LineSegment):
+                self.assertAlmostEqual(geo.StartPoint.z, 0)
+                self.assertAlmostEqual(geo.EndPoint.z, 0)
+
+    def testToPythonCommandsReproducesSketchWithInternalGeometry(self):
+        sketch = self.doc.addObject("Sketcher::SketchObject", "Sketch")
+        sketch.addGeometry(Part.LineSegment(App.Vector(0, 0, 0), App.Vector(5, 0, 0)))
+        sketch.addGeometry(Part.Ellipse(App.Vector(10, 10, 0), 6, 3))
+        sketch.exposeInternalGeometry(1)
+        commands = sketch.toPythonCommands()
+        self.assertFalse(any("exposeInternalGeometry" in c for c in commands))
+
+        copy = self.doc.addObject("Sketcher::SketchObject", "Copy")
+        scope = {"ActiveSketch": copy, "App": App, "Part": Part, "Sketcher": Sketcher}
+        exec("\n".join(commands), scope)
+        self.assertEqual(len(copy.Geometry), len(sketch.Geometry))
+        self.assertEqual(len(copy.Constraints), len(sketch.Constraints))
