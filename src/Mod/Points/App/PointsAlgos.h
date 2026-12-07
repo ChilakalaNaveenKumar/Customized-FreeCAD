@@ -127,7 +127,8 @@ private:
         std::string& format,
         std::vector<std::string>& fields,
         std::vector<std::string>& types,
-        std::vector<int>& sizes
+        std::vector<int>& sizes,
+        std::vector<std::size_t>& counts
     );
     void readAscii(std::istream&, Eigen::MatrixXd& data);
     void readBinary(
@@ -135,6 +136,7 @@ private:
         std::istream&,
         const std::vector<std::string>& types,
         const std::vector<int>& sizes,
+        const std::vector<std::size_t>& groups,
         Eigen::MatrixXd& data
     );
 };

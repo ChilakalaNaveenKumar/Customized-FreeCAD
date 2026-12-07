@@ -1067,14 +1067,33 @@ void PcdReader::read(const std::string& filename)
     std::vector<std::string> fields;
     std::vector<std::string> types;
     std::vector<int> sizes;
-    Eigen::Index numPoints = Eigen::Index(readHeader(inp, format, fields, types, sizes));
+    std::vector<std::size_t> counts;
+    Eigen::Index numPoints = Eigen::Index(readHeader(inp, format, fields, types, sizes, counts));
+
+    // a field with COUNT > 1 takes several columns, only the first one keeps the field name
+    std::vector<std::string> allFields;
+    std::vector<std::string> allTypes;
+    std::vector<int> allSizes;
+    std::vector<std::size_t> groups;
+    for (std::size_t i = 0; i < fields.size(); i++) {
+        std::size_t n = std::max<std::size_t>(counts[i], 1);
+        for (std::size_t k = 0; k < n; k++) {
+            allFields.push_back(k == 0 ? fields[i] : std::string());
+            allTypes.push_back(types[i]);
+            allSizes.push_back(sizes[i]);
+            groups.push_back(k == 0 ? n : 0);
+        }
+    }
+    fields.swap(allFields);
+    types.swap(allTypes);
+    sizes.swap(allSizes);
 
     Eigen::MatrixXd data(numPoints, fields.size());
     if (format == "ascii") {
         readAscii(inp, data);
     }
     else if (format == "binary") {
-        readBinary(false, inp, types, sizes, data);
+        readBinary(false, inp, types, sizes, groups, data);
     }
     else if (format == "binary_compressed") {
         unsigned int c {};
@@ -1089,7 +1108,7 @@ void PcdReader::read(const std::string& filename)
             DataStreambuf ibuf(uncompressed);
             std::istream istr(nullptr);
             istr.rdbuf(&ibuf);
-            readBinary(true, istr, types, sizes, data);
+            readBinary(true, istr, types, sizes, groups, data);
         }
         else {
             throw Base::BadFormatError("Failed to decompress binary data");
@@ -1223,11 +1242,11 @@ std::size_t PcdReader::readHeader(
     std::string& format,
     std::vector<std::string>& fields,
     std::vector<std::string>& types,
-    std::vector<int>& sizes
+    std::vector<int>& sizes,
+    std::vector<std::size_t>& counts
 )
 {
     std::string line;
-    std::vector<std::string> counts;
     std::vector<std::string> list;
     std::size_t points = 0;
 
@@ -1262,7 +1281,7 @@ std::size_t PcdReader::readHeader(
         }
         else if (kw == "COUNT") {
             for (std::size_t i = 1; i < list.size(); i++) {
-                counts.push_back(list[i]);
+                counts.push_back(boost::lexical_cast<std::size_t>(list[i]));
             }
         }
         else if (kw == "WIDTH") {
@@ -1324,6 +1343,7 @@ void PcdReader::readBinary(
     std::istream& inp,
     const std::vector<std::string>& types,
     const std::vector<int>& sizes,
+    const std::vector<std::size_t>& groups,
     Eigen::MatrixXd& data
 )
 {
@@ -1409,10 +1429,12 @@ void PcdReader::readBinary(
 
     Base::InputStream str(inp);
     if (transpose) {
-        for (Eigen::Index j = 0; j < numFields; j++) {
+        // the values of a field are stored contiguously, all elements of a point together
+        for (Eigen::Index j = 0; j < numFields; j += Eigen::Index(groups[j])) {
             for (Eigen::Index i = 0; i < numPoints; i++) {
-                double value = converters[j]->toDouble(str);
-                data(i, j) = value;
+                for (Eigen::Index k = 0; k < Eigen::Index(groups[j]); k++) {
+                    data(i, j + k) = converters[j + k]->toDouble(str);
+                }
             }
         }
     }

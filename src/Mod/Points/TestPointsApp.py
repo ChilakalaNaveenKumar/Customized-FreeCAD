@@ -75,6 +75,41 @@ class PointsIO(unittest.TestCase):
         for color in colors:
             self.assertAlmostEqual(color[3], 1.0, 3)
 
+    def testPcdFieldWithCountAboveOneKeepsColumnsAligned(self):
+        header = [
+            "VERSION .7",
+            "FIELDS x y z hist intensity",
+            "SIZE 4 4 4 4 4",
+            "TYPE F F F F F",
+            "COUNT 1 1 1 3 1",
+            "WIDTH 2",
+            "HEIGHT 1",
+            "VIEWPOINT 0 0 0 1 0 0 0",
+            "POINTS 2",
+        ]
+        path = self._write(
+            "hist.pcd",
+            header + ["DATA ascii", "0 0 0 7 8 9 0.25", "1 0 0 7 8 9 0.75"],
+        )
+        Points.insert(path, self.doc.Name)
+        obj = self.doc.Objects[0]
+        self.assertEqual(obj.Points.CountPoints, 2)
+        self.assertEqual([round(v, 2) for v in obj.Intensity], [0.25, 0.75])
+
+        import struct
+
+        binary = os.path.join(self.tmp, "hist_bin.pcd")
+        with open(binary, "wb") as f:
+            f.write(("\n".join(header + ["DATA binary"]) + "\n").encode())
+            f.write(struct.pack("<7f", 0, 0, 0, 7, 8, 9, 0.25))
+            f.write(struct.pack("<7f", 1, 0, 0, 7, 8, 9, 0.75))
+        doc = App.newDocument("PointsIOBin")
+        try:
+            Points.insert(binary, doc.Name)
+            self.assertEqual([round(v, 2) for v in doc.Objects[0].Intensity], [0.25, 0.75])
+        finally:
+            App.closeDocument(doc.Name)
+
     def testUnknownFileTypeRaisesPythonException(self):
         path = self._write("cloud.xyzz", ["0 0 0"])
         with self.assertRaises(Exception):
