@@ -60,6 +60,13 @@ protected:
         const char* propName
     ) override;
     void onChanged(const App::Property* prop) override;
+
+private:
+    // the legacy X_rot, Y_rot and Z_rot properties are composed to one rotation on restore
+    Base::Rotation anglesToRotation(double xAngle, double yAngle, double zAngle);
+    Base::Vector3d legacyAxisA {1, 0, 0};
+    Base::Vector3d legacyAxisB {0, 1, 0};
+    int legacyAngleCount = 0;
 };
 
 }  // namespace Fem

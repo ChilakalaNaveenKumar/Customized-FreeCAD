@@ -504,6 +504,22 @@ class TestFemAppObjects(unittest.TestCase):
         mesh.addEdge([1, 2, 3])
         self.assertEqual(sorted(mesh.getNodesByEdge(edge)), [1, 2, 3])
 
+    def test_undo_restores_a_transformed_mesh(self):
+        import Fem
+
+        doc = FreeCAD.newDocument("MeshUndo")
+        doc.UndoMode = 1
+        obj = doc.addObject("Fem::FemMeshObject", "Mesh")
+        mesh = Fem.FemMesh()
+        mesh.addNode(1, 2, 3, 1)
+        obj.FemMesh = mesh
+        doc.openTransaction("move")
+        obj.FemMesh = FreeCAD.Placement(FreeCAD.Vector(10, 0, 0), FreeCAD.Rotation())
+        doc.commitTransaction()
+        self.assertAlmostEqual(obj.FemMesh.Nodes[1].x, 11.0)
+        doc.undo()
+        self.assertAlmostEqual(obj.FemMesh.Nodes[1].x, 1.0)
+
     def test_pulley_belt_angle_out_of_range(self):
         doc = FreeCAD.newDocument("PulleyBelt")
         pulley = doc.addObject("Fem::ConstraintPulley", "Pulley")
@@ -799,6 +815,63 @@ class TestFemMeshToMesh(unittest.TestCase):
         mesh.addVolume([1, 2, 3, 4])
         femmesh_2_mesh(mesh)
         self.assertEqual(doc.Objects, [])
+
+
+class TestLegacyTransformRestore(unittest.TestCase):
+    def tearDown(self):
+        for name in list(FreeCAD.listDocuments()):
+            FreeCAD.closeDocument(name)
+
+    def restore(self, legacy):
+        # legacy: {object name: [(property, angle), ...]}, written into a saved document
+        import os
+        import re
+        import zipfile
+
+        doc = FreeCAD.newDocument("LegacyTransform")
+        for name in legacy:
+            doc.addObject("Fem::ConstraintTransform", name)
+        path = os.path.join(FreeCAD.getTempPath(), "robustness_legacy_transform.FCStd")
+        doc.saveAs(path)
+        FreeCAD.closeDocument(doc.Name)
+
+        with zipfile.ZipFile(path) as z:
+            members = {n: z.read(n) for n in z.namelist()}
+        xml = members["Document.xml"].decode()
+        for name, props in legacy.items():
+            start = xml.index(f'<Object name="{name}" Extensions')
+            tag = re.compile(r'<Properties Count="(\d+)"').search(xml, start)
+            added = "".join(
+                f'<Property name="{p}" type="App::PropertyFloat">'
+                f'<Float value="{a}"/></Property>\n'
+                for p, a in props
+            )
+            end = xml.index("</Properties>", tag.end())
+            xml = (
+                xml[: tag.start()]
+                + f'<Properties Count="{int(tag.group(1)) + len(props)}"'
+                + xml[tag.end() : end]
+                + added
+                + xml[end:]
+            )
+        members["Document.xml"] = xml.encode()
+        with zipfile.ZipFile(path, "w") as z:
+            for n, data in members.items():
+                z.writestr(n, data)
+        doc = FreeCAD.openDocument(path)
+        result = {name: doc.getObject(name).Rotation for name in legacy}
+        os.remove(path)
+        return result
+
+    def test_legacy_angles_do_not_leak_between_objects(self):
+        full = [("X_rot", 0), ("Y_rot", 0), ("Z_rot", 90)]
+        alone = self.restore({"T2": full})["T2"]
+        self.assertGreater(abs(alone.Angle), 1.0)
+        for name in list(FreeCAD.listDocuments()):
+            FreeCAD.closeDocument(name)
+        # an object whose restore stopped after X_rot comes first
+        both = self.restore({"T1": [("X_rot", 30)], "T2": full})
+        self.assertTrue(both["T2"].isSame(alone, 1e-9))
 
 
 class TestWriterBase(unittest.TestCase):

@@ -92,6 +92,8 @@ public:
     //@}
 
 private:
+    void detachFromCopies();
+
     Base::Reference<FemMesh> _FemMesh;
 };
 

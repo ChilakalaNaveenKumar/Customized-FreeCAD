@@ -78,6 +78,7 @@ Base::BoundBox3d PropertyFemMesh::getBoundingBox() const
 
 void PropertyFemMesh::setTransform(const Base::Matrix4D& rclTrf)
 {
+    detachFromCopies();
     _FemMesh->setTransform(rclTrf);
 }
 
@@ -89,8 +90,17 @@ Base::Matrix4D PropertyFemMesh::getTransform() const
 void PropertyFemMesh::transformGeometry(const Base::Matrix4D& rclMat)
 {
     aboutToSetValue();
+    detachFromCopies();
     _FemMesh->transformGeometry(rclMat);
     hasSetValue();
+}
+
+void PropertyFemMesh::detachFromCopies()
+{
+    // undo copies share the mesh, transforming it in place would change them too
+    if (_FemMesh.getRefCount() > 1) {
+        _FemMesh = new FemMesh(*_FemMesh);
+    }
 }
 
 PyObject* PropertyFemMesh::getPyObject()

@@ -23,7 +23,6 @@
  *                                                                         *
  ***************************************************************************/
 
-
 #include <Base/Tools.h>
 #include <Mod/Part/App/PartFeature.h>
 
@@ -125,14 +124,11 @@ void ConstraintTransform::onChanged(const App::Property* prop)
     Constraint::onChanged(prop);
 }
 
-namespace
+Base::Rotation ConstraintTransform::anglesToRotation(double xAngle, double yAngle, double zAngle)
 {
-
-Base::Rotation anglesToRotation(double xAngle, double yAngle, double zAngle)
-{
-    static Base::Vector3d a(1, 0, 0);
-    static Base::Vector3d b(0, 1, 0);
-    static int count = 0;
+    Base::Vector3d& a = legacyAxisA;
+    Base::Vector3d& b = legacyAxisB;
+    int& count = legacyAngleCount;
     double xRad = Base::toRadians(xAngle);
     double yRad = Base::toRadians(yAngle);
     double zRad = Base::toRadians(zAngle);
@@ -181,9 +177,6 @@ Base::Rotation anglesToRotation(double xAngle, double yAngle, double zAngle)
     return Base::Rotation();
 }
 
-}  // namespace
-
-
 void ConstraintTransform::handleChangedPropertyName(
     Base::XMLReader& reader,
     const char* typeName,
@@ -191,6 +184,10 @@ void ConstraintTransform::handleChangedPropertyName(
 )
 {
     if (strcmp(propName, "X_rot") == 0) {
+        // X_rot is the first of the three, start over
+        legacyAxisA = Base::Vector3d(1, 0, 0);
+        legacyAxisB = Base::Vector3d(0, 1, 0);
+        legacyAngleCount = 0;
         double xAngle {};
         if (strcmp(typeName, "App::PropertyFloat") == 0) {
             App::PropertyFloat X_rotProperty;
