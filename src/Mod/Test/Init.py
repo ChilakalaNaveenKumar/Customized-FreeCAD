@@ -39,4 +39,6 @@ FreeCAD.__unit_test__ += [
     "TestCrashReporter",
     "TestStartMigrator",
     "TestHelp",
+    "TestReverseEngineering",
+    "TestWeb",
 ]

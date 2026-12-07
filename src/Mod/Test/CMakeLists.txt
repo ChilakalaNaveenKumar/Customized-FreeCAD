@@ -31,6 +31,8 @@ SET(Test_SRCS
     TestPythonSyntax.py
     TestStartMigrator.py
     TestHelp.py
+    TestReverseEngineering.py
+    TestWeb.py
     TestPerf.py
     TestTreeSelection.py
     TestGraphicsViewWrapping.py

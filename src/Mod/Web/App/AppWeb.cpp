@@ -62,6 +62,19 @@ public:
     }
 
 private:
+    // Received text runs as Python, so a non-local address needs a firewall (PIT-P1443)
+    static QHostAddress allowedAddress(const char* addr)
+    {
+        QHostAddress address(QString::fromLatin1(addr));
+        if (!address.isLoopback() && !Web::Firewall::getInstance()) {
+            throw Py::RuntimeError(
+                "register a firewall with Web.registerServerFirewall before listening on a "
+                "non-local address"
+            );
+        }
+        return address;
+    }
+
     Py::Object startServer(const Py::Tuple& args)
     {
         const char* addr = "127.0.0.1";
@@ -76,8 +89,9 @@ private:
             throw Py::OverflowError("port number is lower than 0");
         }
 
+        QHostAddress address = allowedAddress(addr);
         AppServer* server = new AppServer();
-        if (server->listen(QHostAddress(QString::fromLatin1(addr)), port)) {
+        if (server->listen(address, port)) {
             QString a = server->serverAddress().toString();
             quint16 p = server->serverPort();
             Py::Tuple t(2);
@@ -108,9 +122,10 @@ private:
             throw Py::OverflowError("port number is lower than 0");
         }
 
+        QHostAddress address = allowedAddress(addr);
         try {
             AppServer server(true);
-            if (server.listen(QHostAddress(QString::fromLatin1(addr)), port)) {
+            if (server.listen(address, port)) {
                 bool ok = server.waitForNewConnection(timeout);
                 QTcpSocket* socket = server.nextPendingConnection();
                 if (socket) {
