@@ -1158,3 +1158,44 @@ class TestSketcherFixesGui(SketcherGuiTestCase):
         )
         self.assertAlmostEqual(self.sketch.Constraints[radius].Value, 5.0)
         FreeCADGui.ActiveDocument.resetEdit()
+
+    # GH-34139
+    def test_polyline_typed_length_and_angle_on_the_axis_adds_its_constraints(self):
+        V = FreeCAD.Vector
+        tools = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Sketcher/Tools")
+        previous = tools.GetInt("OnViewParameterVisibility", 1)
+        self.addCleanup(tools.SetInt, "OnViewParameterVisibility", previous)
+        tools.SetInt("OnViewParameterVisibility", 1)
+        self.sketch.addGeometry(Part.LineSegment(V(-50, -40, 0), V(60, 40, 0)), True)
+        self.edit_in_top_view()
+        FreeCADGui.runCommand("Sketcher_CreatePolyline")
+        self.flush_gui(100)
+        self.click_world(V(10, 0, 0))
+        self.flush_gui(100)
+        self.move(self.viewport, self.world_pos(V(40, 0, 0)))
+        self.pump(150)
+        boxes = [
+            box
+            for box in FreeCADGui.getMainWindow().findChildren(QtGui.QAbstractSpinBox)
+            if box.isVisible()
+        ]
+        self.assertEqual(len(boxes), 2, "length and angle parameters expected")
+        boxes.sort(key=lambda box: "mm" not in box.text())
+        for box, text in zip(boxes, ("25 mm", "0 deg")):
+            box.setFocus(QtCore.Qt.OtherFocusReason)
+            box.findChild(QtGui.QLineEdit).setText(text)
+            self.pump(60)
+            self.key_click(box, QtCore.Qt.Key_Return, "\r")
+            self.pump(150)
+        self.key_click(self.viewport, QtCore.Qt.Key_Escape)
+        self.key_click(self.viewport, QtCore.Qt.Key_Escape)
+        self.flush_gui(100)
+        self.assertEqual(self.sketch.GeometryCount, 2, "exactly one new segment expected")
+        line = self.sketch.Geometry[1]
+        self.assertAlmostEqual(line.length(), 25.0, places=5)
+        kinds = sorted(c.Type for c in self.sketch.Constraints)
+        # typed length and angle, start on the axis; the end-on-axis and second horizontal
+        # suggestions would be redundant and are left out
+        self.assertEqual(kinds, ["Distance", "Horizontal", "PointOnObject"])
+        self.assertEqual(self.sketch.solve(), 0, "the sketch does not solve")
+        FreeCADGui.ActiveDocument.resetEdit()

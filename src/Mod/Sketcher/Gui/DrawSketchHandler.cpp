@@ -1579,6 +1579,28 @@ bool DrawSketchHandler::filterRedundantAutoConstraints(
         }
     }
 
+    // The solver may blame a constraint of the sketch for what the autoconstraints brought in:
+    // then accept them one by one, keeping those that add no redundancy or conflict
+    auto issues = [sketchobject]() {
+        return sketchobject->getLastRedundant().size() + sketchobject->getLastConflicting().size();
+    };
+    sketchobject->diagnoseAdditionalConstraints(toPointerVector(autoConstraints));
+    if (issues() > 0) {
+        sketchobject->diagnoseAdditionalConstraints({});
+        const auto baseline = issues();
+        std::vector<std::unique_ptr<Sketcher::Constraint>> kept;
+        for (auto& candidate : autoConstraints) {
+            auto trial = toPointerVector(kept);
+            trial.push_back(candidate.get());
+            sketchobject->diagnoseAdditionalConstraints(trial);
+            if (issues() <= baseline) {
+                kept.push_back(std::move(candidate));
+            }
+        }
+        autoConstraints = std::move(kept);
+        sketchobject->diagnoseAdditionalConstraints(toPointerVector(autoConstraints));
+    }
+
     return true;
 }
 
