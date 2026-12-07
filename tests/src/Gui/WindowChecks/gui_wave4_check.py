@@ -1299,6 +1299,146 @@ def t_20837():
     log("GH-20837 copy times s:", res, "PASS" if res and max(res["times"]) < 2 else "FAIL")
 
 
+def t_16446():
+    # Tiled MDI windows keep their places when switching workbenches (GH-16446)
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    docs = [App.newDocument("Tile%d" % i) for i in range(2)]
+    pump(500)
+    mdi = mw.findChild(QtWidgets.QMdiArea)
+    mdi.tileSubWindows()
+    pump(500)
+
+    def order():
+        wins = sorted(mdi.subWindowList(), key=lambda w: (w.geometry().y(), w.geometry().x()))
+        return [w.windowTitle() for w in wins]
+
+    before = order()
+    for wb in ("BIMWorkbench", "TechDrawWorkbench", "BIMWorkbench", "TechDrawWorkbench"):
+        if wb in Gui.listWorkbenches():
+            Gui.activateWorkbench(wb)
+            pump(800)
+    after = order()
+    mw.showMinimized()
+    for d in docs:
+        App.closeDocument(d.Name)
+    log("GH-16446 tiled order before/after:", before, after, "PASS" if before == after else "FAIL")
+
+
+def t_20865():
+    # The report view's 'show on critical' toggle flips its own setting (GH-20865)
+    grp = App.ParamGet("User parameter:BaseApp/Preferences/OutputWindow")
+    grp.SetBool("checkShowReportViewOnNormalMessage", True)
+    grp.SetBool("checkShowReportViewOnCritical", False)
+    report = next(
+        w
+        for w in Gui.getMainWindow().findChildren(QtWidgets.QTextEdit)
+        if w.metaObject().className() == "Gui::DockWnd::ReportOutput"
+    )
+    QtCore.QMetaObject.invokeMethod(report, "onToggleShowReportViewOnCritical")
+    after = grp.GetBool("checkShowReportViewOnCritical")
+    grp.SetBool("checkShowReportViewOnNormalMessage", False)
+    grp.SetBool("checkShowReportViewOnCritical", False)
+    log("GH-20865 critical after toggle:", after, "PASS" if after else "FAIL")
+
+
+def t_23666():
+    # Switching Dark -> Classic resets the property view colours set by the dark sheet (GH-23666)
+    res = {}
+    editor = next(
+        w
+        for w in Gui.getMainWindow().findChildren(QtWidgets.QTreeView)
+        if w.metaObject().className() == "Gui::PropertyEditor::PropertyEditor"
+    )
+
+    def drive():
+        w = QtWidgets.QApplication.activeModalWidget()
+        if w is None:
+            QtCore.QTimer.singleShot(300, guarded(drive))
+            return
+        combo = w.findChild(QtWidgets.QComboBox, "themesCombobox")
+        apply = w.findChild(QtWidgets.QDialogButtonBox, "buttonBox").button(
+            QtWidgets.QDialogButtonBox.Apply
+        )
+        for theme in ("FreeCAD Dark", "FreeCAD Classic"):
+            combo.setCurrentIndex(combo.findText(theme))
+            apply.click()
+            pump(1000)
+            res[theme] = editor.property("groupBackground").color().name()
+        w.reject()
+
+    QtCore.QTimer.singleShot(800, guarded(drive))
+    Gui.showPreferences("General", 0)
+    ok = len(res) == 2 and res["FreeCAD Dark"] != res["FreeCAD Classic"]
+    log("GH-23666 group background after Dark / Classic:", res, "PASS" if ok else "FAIL")
+
+
+def t_30113():
+    # SendMsgToActiveView/FocusView from a worker thread run on the main thread (GH-30113)
+    import threading, time, warnings
+
+    doc = App.newDocument("T30113")
+    doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    res = {}
+
+    def work():
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                Gui.SendMsgToActiveView("ViewFit")
+                Gui.sendMsgToFocusView("ViewFit", True)
+            res["ok"] = True
+        except Exception as e:
+            res["err"] = repr(e)
+
+    t = threading.Thread(target=work)
+    t.start()
+    end = time.time() + 10
+    while t.is_alive() and time.time() < end:
+        QtCore.QCoreApplication.processEvents()
+        time.sleep(0.02)
+    App.closeDocument(doc.Name)
+    log("GH-30113 worker result:", res, "hung:", t.is_alive(), "PASS" if res.get("ok") else "FAIL")
+
+
+def t_22494():
+    # Closing a file closes the linked file it auto-loaded, unless the user opened or changed it (GH-22494)
+    sp = App.newDocument("sphere_file")
+    sp.addObject("Part::Sphere", "Sphere")
+    sp.recompute()
+    sp.saveAs(os.path.join(tmp, "sphere_file.FCStd"))
+    cu = App.newDocument("cube_file")
+    cu.saveAs(os.path.join(tmp, "cube_file.FCStd"))
+    cu.addObject("App::Link", "Link").LinkedObject = sp.Sphere
+    cu.recompute()
+    cu.save()
+    App.closeDocument(cu.Name)
+    App.closeDocument(sp.Name)
+    pump(300)
+    cu = App.openDocument(os.path.join(tmp, "cube_file.FCStd"))
+    pump(800)
+    opened = sorted(App.listDocuments())
+    App.closeDocument(cu.Name)
+    pump(1000)
+    after = sorted(App.listDocuments())
+    tabs = [
+        w.windowTitle() for w in Gui.getMainWindow().findChild(QtWidgets.QMdiArea).subWindowList()
+    ]
+    for n in after:
+        if n.startswith("sphere"):
+            App.closeDocument(n)
+    log(
+        "GH-22494 opened:",
+        opened,
+        "after closing cube:",
+        after,
+        "tabs:",
+        tabs,
+        "PASS" if not any(n.startswith("sphere") for n in after) else "FAIL",
+    )
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 for t in [
