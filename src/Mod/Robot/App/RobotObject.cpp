@@ -156,8 +156,13 @@ void RobotObject::onChanged(const Property* prop)
         block = false;
     }
     if (prop == &Tcp && !block) {
-        robot.setTo(Tcp.getValue());
+        const bool reached = robot.setTo(Tcp.getValue());
         block = true;
+        Error.setValue(reached ? "" : "Can not reach Tcp");
+        if (!reached) {
+            // the axes stay as they are, so show the pose they really give
+            Tcp.setValue(robot.getTcp());
+        }
         Axis1.setValue((float)robot.getAxis(0));
         Axis2.setValue((float)robot.getAxis(1));
         Axis3.setValue((float)robot.getAxis(2));

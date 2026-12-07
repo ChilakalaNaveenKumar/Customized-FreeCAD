@@ -97,3 +97,33 @@ class TestEdge2Trac(unittest.TestCase):
         doc.recompute()
         self.assertGreaterEqual(len(trac.Trajectory.Waypoints), 1)
         FreeCAD.closeDocument(doc.Name)
+
+
+class TestRobotUnreachableTcp(unittest.TestCase):
+    def setUp(self):
+        self.doc = FreeCAD.newDocument("RobotTcp")
+        self.robot = self.doc.addObject("Robot::RobotObject", "Robot")
+        self.doc.recompute()
+
+    def tearDown(self):
+        FreeCAD.closeDocument(self.doc.Name)
+
+    def test_unreachable_tcp_sets_error_and_keeps_axes(self):
+        axes = [self.robot.Axis1, self.robot.Axis2, self.robot.Axis3]
+        self.robot.Tcp = Placement(Vector(1e5, 0, 0), Rotation())
+        self.assertEqual(self.robot.Error, "Can not reach Tcp")
+        self.assertEqual([self.robot.Axis1, self.robot.Axis2, self.robot.Axis3], axes)
+        # the stored Tcp is the pose of the unchanged axes
+        self.assertLess(self.robot.Tcp.Base.x, 1e4)
+
+    def test_reachable_tcp_clears_error(self):
+        self.robot.Tcp = Placement(Vector(1e5, 0, 0), Rotation())
+        reachable = Robot.Robot6Axis().Tcp
+        self.robot.Tcp = reachable
+        self.assertEqual(self.robot.Error, "")
+
+    def test_matrix_tcp_that_cannot_be_reached_raises(self):
+        arm = Robot.Robot6Axis()
+        far = Placement(Vector(1e5, 0, 0), Rotation()).toMatrix()
+        with self.assertRaises(RuntimeError):
+            arm.Tcp = far
