@@ -399,8 +399,8 @@ void PagePrinter::printPdf(ViewProviderPage* vpPage, const std::string& file)
         return;
     }
 
-    auto filespec = Base::Tools::escapeEncodeFilename(file);
-    filespec = DU::cleanFilespecBackslash(filespec);
+    // the name goes straight to Qt, so it is not escaped for a python string
+    auto filespec = DU::cleanFilespecBackslash(file);
     QString outputFile = QString::fromStdString(filespec);
 
     // set up the pdfwriter
@@ -507,8 +507,9 @@ void PagePrinter::saveDXF(ViewProviderPage* vpPage, const std::string& inFileNam
     std::string PageName = page->getNameInDocument();
     std::string docName = page->getDocument()->getName();
 
-    auto filespec = Base::Tools::escapeEncodeFilename(inFileName);
-    filespec = DU::cleanFilespecBackslash(filespec);
+    // convert backslashes first, the escape for the python string adds new ones
+    auto filespec = DU::cleanFilespecBackslash(inFileName);
+    filespec = Base::Tools::escapeEncodeFilename(filespec);
     vpPage->getDocument()->openCommand(QT_TRANSLATE_NOOP("Command", "Save page to DXF"));
     Gui::Command::doCommand(Gui::Command::Doc, "import TechDraw");
     Gui::Command::doCommand(
