@@ -339,3 +339,24 @@ class PartGeom2dErrorTests(unittest.TestCase):
             curve.getKnot(100)
         with self.assertRaises(Part.OCCError):
             curve.setKnot(100, 0.5)
+
+
+class PartShowAndFacetsTests(unittest.TestCase):
+    def test_show_accepts_geometry_and_objects_and_rejects_others(self):
+        doc = FreeCAD.newDocument("PartShowTest")
+        try:
+            line = Part.LineSegment(Base.Vector(0, 0, 0), Base.Vector(1, 0, 0))
+            shown = Part.show(line, "Line")
+            self.assertEqual(len(shown.Shape.Edges), 1)
+            box = doc.addObject("Part::Box", "Box")
+            doc.recompute()
+            shown = Part.show(box, "BoxCopy")
+            self.assertEqual(len(shown.Shape.Faces), 6)
+            with self.assertRaises(TypeError):
+                Part.show(42)
+        finally:
+            FreeCAD.closeDocument(doc.Name)
+
+    def test_get_facets_rejects_non_shapes(self):
+        with self.assertRaises(TypeError):
+            Part.getFacets(42)

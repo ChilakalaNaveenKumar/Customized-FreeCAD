@@ -994,7 +994,7 @@ private:
     {
         PyObject* pcObj = nullptr;
         const char* name = "Shape";
-        if (!PyArg_ParseTuple(args.ptr(), "O!|s", &(TopoShapePy::Type), &pcObj, &name)) {
+        if (!PyArg_ParseTuple(args.ptr(), "O|s", &pcObj, &name)) {
             throw Py::Exception();
         }
 
@@ -1026,7 +1026,7 @@ private:
     {
         PyObject* shape;
         Py::List list;
-        if (!PyArg_ParseTuple(args.ptr(), "O", &shape)) {
+        if (!PyArg_ParseTuple(args.ptr(), "O!", &(TopoShapePy::Type), &shape)) {
             throw Py::Exception();
         }
         auto theShape = static_cast<Part::TopoShapePy*>(shape)->getTopoShapePtr()->getShape();
