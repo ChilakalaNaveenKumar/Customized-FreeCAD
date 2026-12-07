@@ -414,7 +414,7 @@ bool SIM::Coin3D::Quarter::SoQTQuarterAdaptor::seekToPoint(const SbVec2s& screen
     SoPickedPoint* picked = rpaction.getPickedPoint();
 
     if (!picked) {
-        this->interactiveCountInc(); // decremented in setSeekMode(false)
+        // setSeekMode(false) only decrements for a scheduled seek, which did its own increment
         this->setSeekMode(false);
         return false;
     }
