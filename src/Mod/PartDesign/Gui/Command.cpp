@@ -665,6 +665,18 @@ bool CmdPartDesignNewSketch::isActive()
 // Common utility functions for all features creating solids
 //===========================================================================
 
+// The finished solid of a new feature stays off screen until its task panel shows the preview
+static PartDesignGui::ViewProvider* showPreviousUntilEdit(App::DocumentObject* feature)
+{
+    auto view = freecad_cast<PartDesignGui::ViewProvider*>(
+        Gui::Application::Instance->getViewProvider(feature)
+    );
+    if (view) {
+        view->showPreviousFeature(true);
+    }
+    return view;
+}
+
 static void finishFeature(
     const Gui::Command* cmd,
     App::DocumentObject* feature,
@@ -684,7 +696,8 @@ static void finishFeature(
         activeBody = PartDesignGui::getBody(/*messageIfNot = */ false);
     }
 
-    if (hidePrevSolid && prevSolidFeature) {
+    auto featureView = showPreviousUntilEdit(feature);
+    if (!featureView && hidePrevSolid && prevSolidFeature) {
         FCMD_OBJ_HIDE(prevSolidFeature);
     }
 
@@ -696,6 +709,13 @@ static void finishFeature(
     }
     else {
         feature->recomputeFeature();
+    }
+
+    if (featureView) {
+        if (hidePrevSolid && prevSolidFeature) {
+            FCMD_OBJ_HIDE(prevSolidFeature);
+        }
+        featureView->show();
     }
 
     auto base = dynamic_cast<PartDesign::Feature*>(feature);
@@ -962,6 +982,7 @@ void prepareProfileBased(
 
         FCMD_OBJ_CMD(pcActiveBody, "newObject('PartDesign::" << which << "','" << FeatName << "')");
         auto Feat = pcActiveBody->getDocument()->getObject(FeatName.c_str());
+        showPreviousUntilEdit(Feat);
 
         auto objCmd = Gui::Command::getObjectCmd(feature);
 

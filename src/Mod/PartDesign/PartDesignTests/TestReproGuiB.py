@@ -136,3 +136,52 @@ class TestPartDesignReproGuiB(unittest.TestCase):
         self.flush(200)
         self.assertTrue(pipe.isValid(), pipe.getStatusString())
         self.assertNotIn("is not turned at the corners", report.toPlainText()[before:])
+
+    # GH-23505
+    def test_new_pad_is_never_shown_finished_before_its_preview(self):
+        """The finished pad is not on screen between its creation and the transparent preview"""
+        body = self.doc.addObject("PartDesign::Body", "Body")
+        FreeCADGui.ActiveDocument.ActiveView.setActiveObject("pdbody", body)
+        shown = []
+
+        class Watch:
+            """Records what is displayed whenever a pad gets a shape"""
+
+            def slotChangedObject(self, obj, prop):
+                if obj.TypeId == "PartDesign::Pad" and prop == "Shape" and not obj.Shape.isNull():
+                    base = obj.BaseFeature
+                    shown.append((obj.ViewObject.Visibility, base and base.ViewObject.Visibility))
+
+        for name, height in (("Pad", 0), ("Pad001", 10)):
+            sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+            sketch.AttachmentSupport = (self.doc.getObject("XY_Plane"), [""])
+            sketch.MapMode = "FlatFace"
+            sketch.AttachmentOffset.Base = FreeCAD.Vector(0, 0, height)
+            points = [(0, 0), (30, 0), (30, 20), (0, 20)]
+            for i in range(4):
+                a, b = points[i], points[(i + 1) % 4]
+                sketch.addGeometry(Part.LineSegment(FreeCAD.Vector(*a, 0), FreeCAD.Vector(*b, 0)))
+            self.doc.recompute()
+            self.flush(100)
+            del shown[:]
+            watch = Watch()
+            FreeCAD.addDocumentObserver(watch)
+            try:
+                FreeCADGui.Selection.clearSelection()
+                FreeCADGui.Selection.addSelection(sketch)
+                FreeCADGui.runCommand("PartDesign_Pad")
+            finally:
+                FreeCAD.removeDocumentObserver(watch)
+            pad = self.doc.getObject(name)
+            self.assertIsNotNone(pad)
+            self.assertTrue(FreeCADGui.Control.activeDialog())
+            self.assertTrue(shown, "the pad was never computed")
+            self.assertFalse(any(new for new, _ in shown), "finished pad displayed: %s" % shown)
+            if pad.BaseFeature:
+                self.assertTrue(all(old for _, old in shown), "nothing displayed: %s" % shown)
+            # the dialog shows the preview, and accepting it shows the finished pad
+            self.assertFalse(pad.ViewObject.Visibility)
+            FreeCADGui.Control.activeTaskDialog().accept()
+            self.flush(100)
+            self.assertTrue(pad.ViewObject.Visibility)
+            self.assertFalse(sketch.ViewObject.Visibility)
