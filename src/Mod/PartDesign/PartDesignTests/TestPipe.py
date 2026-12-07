@@ -167,6 +167,35 @@ class TestPipe(unittest.TestCase):
         self.assertTrue(pipe.Shape.isNull() or pipe.Shape.isValid())
         self.assertIn("Invalid", pipe.State)
 
+    def testClosedPathKeepsTheHoleOfTheProfile(self):
+        """A closed sweep path keeps the island (hole) of the profile like an open one (GH-24996)."""
+        volumes = []
+        for closed in (False, True):
+            body = self.Doc.addObject("PartDesign::Body", "Body%d" % closed)
+            spine = body.newObject("Sketcher::SketchObject", "Spine%d" % closed)
+            spine.AttachmentSupport = (self.Doc.XZ_Plane, [""])
+            spine.MapMode = "FlatFace"
+            corners = [App.Vector(x, y, 0) for x, y in ((0, 0), (0, 30), (30, 30), (30, 0))]
+            count = 4 if closed else 3
+            for i in range(count):
+                spine.addGeometry(Part.LineSegment(corners[i], corners[(i + 1) % 4]))
+            profile = body.newObject("Sketcher::SketchObject", "Profile%d" % closed)
+            profile.AttachmentSupport = (self.Doc.XY_Plane, [""])
+            profile.MapMode = "FlatFace"
+            profile.addGeometry(Part.Circle(App.Vector(0, 0, 0), App.Vector(0, 0, 1), 5))
+            profile.addGeometry(Part.Circle(App.Vector(0, 0, 0), App.Vector(0, 0, 1), 3))
+            self.Doc.recompute()
+            pipe = body.newObject("PartDesign::AdditivePipe", "Pipe%d" % closed)
+            pipe.Profile = profile
+            pipe.Spine = (spine, ["Edge%d" % (i + 1) for i in range(count)])
+            pipe.Transition = "Right corner"
+            self.Doc.recompute()
+            self.assertTrue(pipe.isValid())
+            volumes.append(pipe.Shape.Volume / (count * 30))
+        # the cross section is the annulus (16 pi) for both
+        self.assertAlmostEqual(volumes[0], 16 * math.pi, 3)
+        self.assertAlmostEqual(volumes[1], 16 * math.pi, 3)
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestPipe")

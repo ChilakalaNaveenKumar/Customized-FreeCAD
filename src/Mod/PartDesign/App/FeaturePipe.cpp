@@ -25,6 +25,7 @@
 
 #include <Mod/Part/App/FCBRepAlgoAPI_Cut.h>
 #include <Mod/Part/App/FCBRepAlgoAPI_Fuse.h>
+#include <BRep_Tool.hxx>
 #include <BRepBndLib.hxx>
 #include <BRepBuilderAPI_Sewing.hxx>
 #include <BRepBuilderAPI_MakeSolid.hxx>
@@ -118,6 +119,52 @@ short Pipe::mustExecute() const
     }
     return ProfileBased::mustExecute();
 }
+
+// Solids that lie inside another one are the holes of a closed sweep: cut them out.
+static std::vector<Part::TopoShape> cutNestedSolids(const std::vector<Part::TopoShape>& solids)
+{
+    if (solids.size() < 2) {
+        return solids;
+    }
+    std::vector<Part::TopoShape> outer;
+    std::vector<Part::TopoShape> inner;
+    for (const auto& candidate : solids) {
+        bool nested = false;
+        const TopoDS_Shape vertex = candidate.getSubShape(TopAbs_VERTEX, 1);
+        for (const auto& other : solids) {
+            if (&other == &candidate || vertex.IsNull()) {
+                continue;
+            }
+            BRepClass3d_SolidClassifier classifier(
+                other.getShape(),
+                BRep_Tool::Pnt(TopoDS::Vertex(vertex)),
+                Precision::Confusion()
+            );
+            if (classifier.State() == TopAbs_IN) {
+                nested = true;
+                break;
+            }
+        }
+        (nested ? inner : outer).push_back(candidate);
+    }
+    if (inner.empty() || outer.empty()) {
+        return solids;
+    }
+
+    Part::TopoShape base(0);
+    if (outer.size() > 1) {
+        base.makeElementFuse(outer);
+    }
+    else {
+        base = outer.front();
+    }
+    std::vector<Part::TopoShape> tools {base};
+    tools.insert(tools.end(), inner.begin(), inner.end());
+    Part::TopoShape hollow(0);
+    hollow.makeElementCut(tools);
+    return {hollow};
+}
+
 
 App::DocumentObjectExecReturn* Pipe::execute()
 {
@@ -505,6 +552,8 @@ App::DocumentObjectExecReturn* Pipe::execute()
                 s.setShape(s.getShape().Reversed(), false);
             }
         }
+
+        shapes = cutNestedSolids(shapes);
 
         AddSubShape.setValue(result.makeElementCompound(
             shapes,
