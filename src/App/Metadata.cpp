@@ -669,7 +669,7 @@ bool Metadata::satisfies(const Meta::Dependency& dep)
         std::map<std::string, std::string>& config = App::Application::Config();
         replacements.insert(std::make_pair("$BuildVersionMajor", config["BuildVersionMajor"]));
         replacements.insert(std::make_pair("$BuildVersionMinor", config["BuildVersionMinor"]));
-        replacements.insert(std::make_pair("$BuildVersionMinor", config["BuildVersionPoint"]));
+        replacements.insert(std::make_pair("$BuildVersionPoint", config["BuildVersionPoint"]));
         replacements.insert(std::make_pair("$BuildRevision", config["BuildRevision"]));
         for (const auto& replacement : replacements) {
             auto pos = injectedString.find(replacement.first);
@@ -678,7 +678,7 @@ bool Metadata::satisfies(const Meta::Dependency& dep)
                 pos = injectedString.find(replacement.first);
             }
         }
-        auto parsedExpression = App::Expression::parse(nullptr, dep.condition);
+        auto parsedExpression = App::Expression::parse(nullptr, injectedString);
         auto result = parsedExpression->eval();
         if (!boost::any_cast<bool>(result->getValueAsAny())) {
             return false;
@@ -696,17 +696,17 @@ bool Metadata::satisfies(const Meta::Dependency& dep)
         }
     }
     if (!dep.version_lte.empty()) {
-        if (!(_version <= Meta::Version(dep.version_lt))) {
+        if (!(_version <= Meta::Version(dep.version_lte))) {
             return false;
         }
     }
     if (!dep.version_gt.empty()) {
-        if (!(_version > Meta::Version(dep.version_lt))) {
+        if (!(_version > Meta::Version(dep.version_gt))) {
             return false;
         }
     }
     if (!dep.version_gte.empty()) {
-        if (!(_version >= Meta::Version(dep.version_lt))) {
+        if (!(_version >= Meta::Version(dep.version_gte))) {
             return false;
         }
     }

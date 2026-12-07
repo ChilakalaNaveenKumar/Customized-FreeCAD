@@ -236,4 +236,26 @@ TEST_F(MetadataTest, MetadataInMemoryConstruction)
     AssertMetadataMatches(testObject);
 }
 
+// PIT-P0099: lte/gt/gte bounds are checked against their own versions
+TEST_F(MetadataTest, satisfiesVersionBounds)
+{
+    App::Metadata meta;
+    meta.setName("Pkg");
+    meta.setVersion(App::Meta::Version("1.5.0"));
+    auto check = [&](std::string App::Meta::Dependency::* field, const char* version) {
+        App::Meta::Dependency dep("Pkg");
+        dep.*field = version;
+        return meta.satisfies(dep);
+    };
+    using Dep = App::Meta::Dependency;
+    EXPECT_TRUE(check(&Dep::version_lte, "1.5.0"));
+    EXPECT_FALSE(check(&Dep::version_lte, "1.4.0"));
+    EXPECT_TRUE(check(&Dep::version_gt, "1.4.0"));
+    EXPECT_FALSE(check(&Dep::version_gt, "1.5.0"));
+    EXPECT_TRUE(check(&Dep::version_gte, "1.5.0"));
+    EXPECT_FALSE(check(&Dep::version_gte, "1.6.0"));
+    EXPECT_TRUE(check(&Dep::version_lt, "1.6.0"));
+    EXPECT_FALSE(check(&Dep::version_lt, "1.5.0"));
+}
+
 // NOLINTEND(readability-named-parameter)
