@@ -325,6 +325,27 @@ def test_tag_panel_applies_fields_inside_the_transaction():  # PIT-P0973
     App.closeDocument(doc.Name)
 
 
+def test_rotary_arc_segment_count_uses_radians():  # PIT-P0882
+    import Path
+    from pivy import coin
+
+    doc = App.newDocument("CArcA")
+    feat = doc.addObject("Path::Feature", "Arc")
+    cmds = [Path.Command("G0", {"X": 10, "Y": 0, "Z": 0})]
+    cmds.append(Path.Command("G2", {"X": -10, "Y": 0, "I": -10, "J": 0, "A": 90}))
+    feat.Path = Path.Path(cmds)
+    doc.recompute()
+    pump()
+    sa = coin.SoSearchAction()
+    sa.setType(coin.SoCoordinate3.getClassTypeId())
+    sa.setInterest(coin.SoSearchAction.ALL)
+    sa.apply(feat.ViewObject.RootNode)
+    counts = [p.getTail().point.getNum() for p in sa.getPaths()]
+    # a half circle with 90 deg of A: 3/(0.2/pi) = 47 segments, not 3/(0.2/90) = 1350
+    check(counts and max(counts) < 300, "rotary arc drawn with %r points" % counts)
+    App.closeDocument(doc.Name)
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
