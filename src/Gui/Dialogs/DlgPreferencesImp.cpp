@@ -32,6 +32,8 @@
 #include <QComboBox>
 #include <QCursor>
 #include <QDebug>
+#include <QDir>
+#include <QDateTime>
 #include <QFontComboBox>
 #include <QFrame>
 #include <QGroupBox>
@@ -763,6 +765,12 @@ void DlgPreferencesImp::accept()
 
 void DlgPreferencesImp::reject()
 {
+    // a page reset writes at once, so Cancel puts the saved groups back
+    for (const auto& [path, snapshot] : resetSnapshots) {
+        ParameterManager* saved = snapshot;
+        saved->copyTo(App::GetApplication().GetParameterGroupByPath(path.c_str()));
+    }
+    resetSnapshots.clear();
     QDialog::reject();
     restartIfRequired();
 }
@@ -831,6 +839,22 @@ void DlgPreferencesImp::restoreDefaults()
                                  ->GetBool("SaveUserParameter", true);
 
         ParameterManager* mgr = App::GetApplication().GetParameterSet("User parameter");
+
+        // Keep a dated copy of the settings so that the reset can be undone by hand
+        QString backup;
+        const std::string& cfgFile = mgr->GetSerializeFileName();
+        if (!cfgFile.empty()) {
+            backup = QString::fromStdString(cfgFile) + QStringLiteral(".")
+                + QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss"))
+                + QStringLiteral(".bak");
+            try {
+                mgr->SaveDocument(backup.toUtf8().constData());
+            }
+            catch (const Base::Exception& e) {
+                e.reportException();
+                backup.clear();
+            }
+        }
         mgr->Clear();
 
         // Restore the default preferences template if any
@@ -844,6 +868,15 @@ void DlgPreferencesImp::restoreDefaults()
             .GetParameterGroupByPath("User parameter:BaseApp/Preferences/General")
             ->SetBool("SaveUserParameter", saveParameter);
 
+        if (!backup.isEmpty()) {
+            QMessageBox::information(
+                this,
+                tr("Clear User Settings"),
+                tr("Your previous settings were saved to:\n%1").arg(QDir::toNativeSeparators(backup))
+            );
+        }
+
+        resetSnapshots.clear();  // closing must not bring back earlier page resets
         reject();
     }
 }
@@ -953,6 +986,8 @@ void DlgPreferencesImp::applyChanges()
             }
         }
     }
+
+    resetSnapshots.clear();  // applied: earlier page resets are kept
 
     bool saveParameter = App::GetApplication()
                              .GetParameterGroupByPath("User parameter:BaseApp/Preferences/General")
@@ -1224,6 +1259,22 @@ void DlgPreferencesImp::restorePageDefaults(PreferencesPageItem* item)
     else {
         auto* page = qobject_cast<PreferencePage*>(item->getWidget());
 
+        for (const auto& pref : page->findChildren<QObject*>()) {
+            QVariant prefPath = pref->property("prefPath");
+            if (prefPath.isNull() || pref->property("prefEntry").isNull()) {
+                continue;
+            }
+            std::string path = "User parameter:BaseApp/Preferences/"
+                + prefPath.toString().toStdString();
+            if (resetSnapshots.find(path) == resetSnapshots.end()) {
+                auto snapshot = ParameterManager::Create();
+                ParameterManager* target = snapshot;
+                App::GetApplication()
+                    .GetParameterGroupByPath(path.c_str())
+                    ->copyTo(Base::Reference<ParameterGrp>(target));
+                resetSnapshots[path] = snapshot;
+            }
+        }
         page->resetSettingsToDefaults();
         /**
          * Let's save the restart request before the page object is deleted and replaced with

@@ -31,8 +31,11 @@
 #include <QPointer>
 #include <QListWidget>
 #include <QLineEdit>
+#include <map>
 #include <memory>
+#include <string>
 #include <FCGlobal.h>
+#include <Base/Parameter.h>
 
 class QAbstractButton;
 class QListWidgetItem;
@@ -353,6 +356,8 @@ private:
     bool invalidParameter;
     bool canEmbedScrollArea;
     bool restartRequired;
+    // parameter groups as they were before the first page reset, restored on Cancel
+    std::map<std::string, Base::Reference<ParameterManager>> resetSnapshots;
 
     // Search controller
     std::unique_ptr<PreferencesSearchController> m_searchController;
