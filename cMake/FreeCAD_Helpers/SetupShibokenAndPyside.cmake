@@ -195,6 +195,16 @@ function(PYSIDE_WRAP_RC)
         file(RELATIVE_PATH infile_relative_to_root "${CMAKE_SOURCE_DIR}" "${infile}")
         set(rcpy_relative "${rcpy_base}_rc.py")
         set(rcpy "${CMAKE_CURRENT_BINARY_DIR}/${rcpy_relative}")
+        # the files the .qrc lists are inputs too: an edited icon must rebuild the resource
+        file(STRINGS "${infile}" rc_lines REGEX "<file[ >]")
+        get_filename_component(rc_dir "${infile}" DIRECTORY)
+        set(rc_deps)
+        foreach(rc_line ${rc_lines})
+            if(rc_line MATCHES "<file[^>]*>([^<]+)</file>")
+                list(APPEND rc_deps "${rc_dir}/${CMAKE_MATCH_1}")
+            endif()
+        endforeach()
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${infile}")
 
         if(FREECAD_BINARY_PYTHON_RC_FILES)
             set(rccbin_relative "${rcpy_base}_rc.rcc")
@@ -206,7 +216,7 @@ function(PYSIDE_WRAP_RC)
                         -DPYSIDE_MAJOR_VERSION="${PYSIDE_MAJOR_VERSION}"
                         -P "${CMAKE_BINARY_DIR}/cMake/FreeCAD_Helpers/PysideQtRccGen.cmake"
                 MAIN_DEPENDENCY "${infile}"
-                DEPENDS "${PYSIDE_RCC_EXECUTABLE}"
+                DEPENDS "${PYSIDE_RCC_EXECUTABLE}" ${rc_deps}
                         "${CMAKE_BINARY_DIR}/cMake/FreeCAD_Helpers/PysideQtRccGen.cmake"
                 COMMENT "Generating binary Python Qt Resource files for ${infile_relative_to_root}"
             )
@@ -220,7 +230,7 @@ function(PYSIDE_WRAP_RC)
             add_custom_command(OUTPUT "${rcpy}"
                 COMMAND "${PYSIDE_RCC_EXECUTABLE}" ${PYSIDE_RCC_OPTIONS} "${infile}" -o "${rcpy}"
                 MAIN_DEPENDENCY "${infile}"
-                DEPENDS "${PYSIDE_RCC_EXECUTABLE}"
+                DEPENDS "${PYSIDE_RCC_EXECUTABLE}" ${rc_deps}
                 COMMENT "Generating Python Qt Resource file for ${infile_relative_to_root}"
             )
             if(NOT "${arg_RELATIVE}" STREQUAL "")
