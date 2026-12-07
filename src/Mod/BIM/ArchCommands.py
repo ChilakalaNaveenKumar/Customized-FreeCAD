@@ -1708,6 +1708,50 @@ def getExtrusionData(shape, sortmethod="area"):
     return None
 
 
+_grid_owners = set()
+_hidden_grids = []
+
+
+def set_clip_plane(proxy, vobj, plane=None):
+    """Applies a clip plane (coin.SbPlane) to every 3D view of the document, or removes it if None.
+
+    The Draft grid is hidden in all views while a clip plane of this kind is active.
+    """
+
+    from pivy import coin
+
+    for sg, clip in getattr(proxy, "clips", []):
+        if sg.findChild(clip) >= 0:
+            sg.removeChild(clip)
+    proxy.clips = []
+    docname = vobj.Object.Document.Name
+    owner = (docname, vobj.Object.Name)
+    if plane is None:
+        _grid_owners.discard(owner)
+        if not _grid_owners:
+            for grid in _hidden_grids:
+                grid.on()
+            _hidden_grids.clear()
+        return
+    try:
+        gdoc = FreeCADGui.getDocument(docname)
+    except (NameError, RuntimeError):
+        return
+    for view in gdoc.mdiViewsOfType("Gui::View3DInventor"):
+        sg = view.getSceneGraph()
+        clip = coin.SoClipPlane()
+        clip.on.setValue(True)
+        clip.plane.setValue(plane)
+        sg.insertChild(clip, 0)
+        proxy.clips.append((sg, clip))
+    if not _grid_owners:
+        for grid in getattr(getattr(FreeCADGui, "Snapper", None), "trackers", [[], []])[1]:
+            if grid.Visible:
+                grid.off()
+                _hidden_grids.append(grid)
+    _grid_owners.add(owner)
+
+
 def printMessage(message):
     FreeCAD.Console.PrintMessage(message)
     if FreeCAD.GuiUp:

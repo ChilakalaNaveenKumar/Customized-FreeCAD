@@ -1325,7 +1325,7 @@ class _ViewProviderSectionPlane:
     def attach(self, vobj):
 
         self.Object = vobj.Object
-        self.clip = None
+        self.clips = []
         self.main_transform = gui_utils.find_coin_node(vobj.RootNode, coin.SoTransform)
         self.mat1 = coin.SoMaterial()
         self.mat2 = coin.SoMaterial()
@@ -1519,21 +1519,11 @@ class _ViewProviderSectionPlane:
         elif prop == "LineWidth":
             self.drawstyle.lineWidth = vobj.LineWidth
         elif prop in ["CutView", "CutMargin"]:
-            if (
-                hasattr(vobj, "CutView")
-                and FreeCADGui.ActiveDocument.ActiveView
-                and hasattr(FreeCADGui.ActiveDocument.ActiveView, "getSceneGraph")
-            ):
-                sg = FreeCADGui.ActiveDocument.ActiveView.getSceneGraph()
+            if hasattr(vobj, "CutView"):
                 if vobj.CutView:
-                    if self.clip:
-                        sg.removeChild(self.clip)
-                        self.clip = None
                     for o in Draft.get_group_contents(vobj.Object.Objects, walls=True):
                         if hasattr(o.ViewObject, "Lighting"):
                             o.ViewObject.Lighting = "One side"
-                    self.clip = coin.SoClipPlane()
-                    self.clip.on.setValue(True)
                     norm = vobj.Object.Proxy.getNormal(vobj.Object)
                     mp = vobj.Object.Shape.CenterOfMass
                     mp = DraftVecUtils.project(mp, norm)
@@ -1548,12 +1538,9 @@ class _ViewProviderSectionPlane:
                     else:
                         dist -= marg
                     plane = coin.SbPlane(coin.SbVec3f(norm.x, norm.y, norm.z), dist)
-                    self.clip.plane.setValue(plane)
-                    sg.insertChild(self.clip, 0)
+                    ArchCommands.set_clip_plane(self, vobj, plane)
                 else:
-                    if self.clip:
-                        sg.removeChild(self.clip)
-                        self.clip = None
+                    ArchCommands.set_clip_plane(self, vobj)
         elif prop == "ShowLabel":
             if vobj.ShowLabel:
                 self.txt.string = vobj.Object.Label or " "

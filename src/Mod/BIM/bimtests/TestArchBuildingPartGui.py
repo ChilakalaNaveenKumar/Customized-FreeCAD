@@ -80,3 +80,20 @@ class TestArchBuildingPartGui(TestArchBaseGui):
         FreeCADGui.runCommand("Std_ToggleVisibility", 0)
         App.ActiveDocument.recompute()
         assert wall.Visibility
+
+    def test_level_has_no_auto_working_plane(self):
+        """The unused AutoWorkingPlane view property is not added to a new Level."""
+        level = Arch.makeFloor()
+        self.assertNotIn("AutoWorkingPlane", level.ViewObject.PropertiesList)
+
+    def test_cut_view_applies_to_every_3d_view(self):
+        """CutView adds a clip plane to each 3D view of the document and removes them again."""
+        level = Arch.makeFloor()
+        gdoc = FreeCADGui.getDocument(self.doc_name)
+        gdoc.createView("Gui::View3DInventor")
+        nviews = len(gdoc.mdiViewsOfType("Gui::View3DInventor"))
+        self.assertGreaterEqual(nviews, 2)
+        level.ViewObject.CutView = True
+        self.assertEqual(len(level.ViewObject.Proxy.clips), nviews)
+        level.ViewObject.CutView = False
+        self.assertEqual(level.ViewObject.Proxy.clips, [])

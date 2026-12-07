@@ -1589,9 +1589,6 @@ class PlaneGui(PlaneBase):
 
         vobj = obj.ViewObject
 
-        if hasattr(vobj, "AutoWorkingPlane") and vobj.AutoWorkingPlane is True:
-            self.auto = True
-
         if hasattr(vobj, "CutView") and hasattr(vobj, "AutoCutView") and vobj.AutoCutView is True:
             vobj.CutView = True
 

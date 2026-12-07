@@ -326,6 +326,10 @@ class BuildingPart(ArchIFC.IfcProduct):
         vobj = getattr(obj, "ViewObject", None)
         if vobj is None:
             return
+        if hasattr(vobj, "AutoWorkingPlane"):
+            # the property was never used
+            vobj.setPropertyStatus("AutoWorkingPlane", "-LockDynamic")
+            vobj.removeProperty("AutoWorkingPlane")
         if hasattr(vobj, "ChildrenShapeColor"):
             # add the ChildrenShapeAppearance property:
             vobj.Proxy.setProperties(vobj)
@@ -646,16 +650,6 @@ class ViewProviderBuildingPart:
                 locked=True,
             )
             vobj.SetWorkingPlane = True
-        if not "AutoWorkingPlane" in pl:
-            vobj.addProperty(
-                "App::PropertyBool",
-                "AutoWorkingPlane",
-                "Interaction",
-                QT_TRANSLATE_NOOP(
-                    "App::Property", "If set to True, the working plane will be kept on Auto mode"
-                ),
-                locked=True,
-            )
         if not "ViewData" in pl:
             vobj.addProperty(
                 "App::PropertyFloatList",
@@ -851,7 +845,7 @@ class ViewProviderBuildingPart:
     def attach(self, vobj):
 
         self.Object = vobj.Object
-        self.clip = None
+        self.clips = []
         from pivy import coin
 
         self.sep = coin.SoGroup()
@@ -1046,23 +1040,13 @@ class ViewProviderBuildingPart:
                         ):
                             setattr(child.ViewObject, prop[8:], getattr(vobj, prop))
         elif prop in ["CutView", "CutMargin"]:
-            if (
-                hasattr(vobj, "CutView")
-                and FreeCADGui.ActiveDocument.ActiveView
-                and hasattr(FreeCADGui.ActiveDocument.ActiveView, "getSceneGraph")
-            ):
-                sg = FreeCADGui.ActiveDocument.ActiveView.getSceneGraph()
+            if hasattr(vobj, "CutView"):
                 if vobj.CutView:
                     from pivy import coin
 
-                    if self.clip:
-                        sg.removeChild(self.clip)
-                        self.clip = None
                     for o in Draft.get_group_contents(vobj.Object.Group, walls=True):
                         if hasattr(o.ViewObject, "Lighting"):
                             o.ViewObject.Lighting = "One side"
-                    self.clip = coin.SoClipPlane()
-                    self.clip.on.setValue(True)
                     norm = vobj.Object.Placement.multVec(FreeCAD.Vector(0, 0, 1))
                     mp = vobj.Object.Placement.Base
                     mp = DraftVecUtils.project(mp, norm)
@@ -1077,12 +1061,9 @@ class ViewProviderBuildingPart:
                     else:
                         dist -= marg
                     plane = coin.SbPlane(coin.SbVec3f(norm.x, norm.y, norm.z), dist)
-                    self.clip.plane.setValue(plane)
-                    sg.insertChild(self.clip, 0)
+                    ArchCommands.set_clip_plane(self, vobj, plane)
                 else:
-                    if getattr(self, "clip", None):
-                        sg.removeChild(self.clip)
-                        self.clip = None
+                    ArchCommands.set_clip_plane(self, vobj)
                     for o in Draft.get_group_contents(vobj.Object.Group, walls=True):
                         if hasattr(o.ViewObject, "Lighting"):
                             o.ViewObject.Lighting = "Two side"
@@ -1148,10 +1129,7 @@ class ViewProviderBuildingPart:
 
     def onDelete(self, vobj, subelements):
 
-        if self.clip:
-            sg = FreeCADGui.ActiveDocument.ActiveView.getSceneGraph()
-            sg.removeChild(self.clip)
-            self.clip = None
+        ArchCommands.set_clip_plane(self, vobj)
         for o in Draft.get_group_contents(vobj.Object.Group, walls=True):
             if hasattr(o.ViewObject, "Lighting"):
                 o.ViewObject.Lighting = "Two side"
