@@ -3703,6 +3703,7 @@ static void initParser(const App::DocumentObject *owner)
     App::ExpressionParser::DocumentObject = owner;
     labels = std::stack<std::string>();
     column = 0;
+    last_column = 0;
     unitExpression = valueExpression = false;
 
     if (!has_registered_functions) {
@@ -3795,6 +3796,7 @@ std::vector<std::tuple<int, int, std::string> > tokenize(const std::string &str)
     int token;
 
     column = 0;
+    last_column = 0;
     try {
         while ( (token  = ExpressionParserlex()) != 0)
             result.emplace_back(token, ExpressionParser::last_column, yytext);
@@ -3834,7 +3836,10 @@ ExpressionPtr App::ExpressionParser::parse(const App::DocumentObject* owner, con
     int result = ExpressionParser::ExpressionParser_yyparse ();
 
     if (result != 0) {
-        throw ParserError(std::format("Failed to parse expression '{}'", buffer));
+        // last_column is where the token the parser could not use starts (PIT-P0086)
+        throw ParserError(
+            std::format("Failed to parse expression '{}' at character {}", buffer, last_column + 1)
+        );
     }
 
     if (!ScanResult) {

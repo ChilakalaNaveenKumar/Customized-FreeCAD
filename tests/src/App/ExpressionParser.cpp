@@ -297,6 +297,25 @@ TEST_F(ExpressionParserTest, quotedPathComponent)
     EXPECT_TRUE(Base::Interpreter().runStringObject("_result").isTrue());
 }
 
+// PIT-P0086: a parse error says where the parser stopped
+TEST_F(ExpressionParserTest, parseErrorNamesPosition)
+{
+    try {
+        App::ExpressionParser::parse(this_obj(), "1 + * 2");
+        FAIL() << "should not parse";
+    }
+    catch (const Base::ParserError& e) {
+        EXPECT_THAT(std::string(e.what()), ::testing::HasSubstr("at character 5"));
+    }
+    try {
+        App::ExpressionParser::parse(this_obj(), "(2 mm");
+        FAIL() << "should not parse";
+    }
+    catch (const Base::ParserError& e) {
+        EXPECT_THAT(std::string(e.what()), ::testing::HasSubstr("Failed to parse expression '(2 mm'"));
+    }
+}
+
 TEST_F(ExpressionParserTest, expressionUserInputKeepsGroupingSeparateFromDecimals)
 {
     const Base::NumericLocaleContext deDe {"de_DE", ",", ".", "+", "-", 3, 3, "0"};
