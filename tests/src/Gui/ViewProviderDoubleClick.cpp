@@ -11,6 +11,8 @@
 #include <Gui/SoFCDB.h>
 #include <Gui/ViewProvider.h>
 #include <Gui/ViewProviderDocumentObject.h>
+#include <Gui/ViewProviderDragger.h>
+#include <Gui/ViewProviderVRMLObject.h>
 #include <src/App/InitApplication.h>
 
 namespace
@@ -54,6 +56,12 @@ protected:
         }
         if (Gui::ViewProviderDocumentObject::getClassTypeId().isBad()) {
             Gui::ViewProviderDocumentObject::init();
+        }
+        if (Gui::ViewProviderDragger::getClassTypeId().isBad()) {
+            Gui::ViewProviderDragger::init();
+        }
+        if (Gui::ViewProviderVRMLObject::getClassTypeId().isBad()) {
+            Gui::ViewProviderVRMLObject::init();
         }
         SoDB::init();
         if (!Gui::SoFCDB::isInitialized()) {
@@ -190,5 +198,14 @@ TEST_F(DefaultEditReference, IncomingLinkDoesNotReplaceTopLevelObject)
     const auto reference = provider.getDefaultEditReference();
     EXPECT_EQ(reference.getObject(), object);
     EXPECT_TRUE(reference.getSubName().empty());
+}
+// GH-13279: the Transform tool (Std_TransformManip) edits through ViewProviderDragger::setEdit
+TEST_F(ViewProviderDoubleClick, VRMLObjectHasTransformDragger)
+{
+    EXPECT_TRUE(
+        Gui::ViewProviderVRMLObject::getClassTypeId().isDerivedFrom(
+            Gui::ViewProviderDragger::getClassTypeId()
+        )
+    );
 }
 }  // namespace
