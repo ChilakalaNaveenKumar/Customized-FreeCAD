@@ -21,6 +21,8 @@
 #                                                                           *
 # **************************************************************************/
 
+import FreeCAD as App
+
 
 def open(filename):
     doc = App.activeDocument()
