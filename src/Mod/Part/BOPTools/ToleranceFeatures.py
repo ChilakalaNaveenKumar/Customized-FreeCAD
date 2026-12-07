@@ -165,6 +165,8 @@ class FeatureToleranceSet:
                 sh.fix(selfobj.minTolerance, selfobj.minTolerance, selfobj.maxTolerance)
             shapes.append(sh)
 
+        if not shapes:
+            raise ValueError("No input objects")
         if len(shapes) > 1:
             rst = Part.makeCompound(shapes)
         else:

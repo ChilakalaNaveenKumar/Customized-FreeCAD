@@ -38,7 +38,7 @@ def getParamRefine():
 
 def shapeOfMaxVol(compound):
     if compound.ShapeType == "Compound":
-        maxVol = 0
+        maxVol = float("-inf")
         cntEq = 0
         shMax = None
         for sh in compound.childShapes():
@@ -109,7 +109,7 @@ class _ViewProviderPartJoinFeature:
         vobj.Proxy = self
 
     def getIcon(self):
-        if self.Object is None:
+        if getattr(self, "Object", None) is None:
             return ":/icons/booleans/Part_JoinConnect.svg"
         else:
             return {

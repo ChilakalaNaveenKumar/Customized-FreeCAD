@@ -61,6 +61,7 @@ def editAttachment(
     callback_Cancel: called after closing the dialog and aborting transaction.
     callback_Apply: invoked after writing values to feature."""
 
+    import FreeCADGui as Gui
     import AttachmentEditor.TaskAttachmentEditor as TaskAttachmentEditor
 
     global taskd  # exposing to outside, for ease of debugging

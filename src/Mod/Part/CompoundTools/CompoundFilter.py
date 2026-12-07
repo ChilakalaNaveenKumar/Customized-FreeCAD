@@ -188,8 +188,8 @@ class _CompoundFilter:
                     ito = None if len(r_v[1].strip()) == 0 else int(r_v[1])
                     istep = None if len(r_v[2].strip()) == 0 else int(r_v[2])
                     rst = rst + shps[ifrom:ito:istep]
-                    for b in flags[ifrom:ito:istep]:
-                        b = True
+                    for k in range(len(flags))[ifrom:ito:istep]:
+                        flags[k] = True
                 else:
                     raise ValueError("index range cannot be parsed: '{}'".format(r))
             if obj.Invert:
@@ -249,10 +249,13 @@ class _CompoundFilter:
         if len(rst) == 0:
             scale = 1.0
             if not obj.Base.Shape.isNull():
-                scale = obj.Base.Shape.BoundBox.DiagonalLength / math.sqrt(3) / math.sqrt(len(shps))
+                scale = (
+                    obj.Base.Shape.BoundBox.DiagonalLength
+                    / math.sqrt(3)
+                    / math.sqrt(max(len(shps), 1))
+                )
             if scale < Part.Precision.confusion() * 100:
                 scale = 1.0
-            print(scale)
             obj.Shape = getNullShapeShape(scale)
             # Feeding empty compounds to FreeCAD seems to cause rendering issues,
             # otherwise it would have been a good idea to output nothing.

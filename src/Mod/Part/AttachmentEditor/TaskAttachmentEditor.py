@@ -59,7 +59,7 @@ if App.GuiUp:
 # https://forum.freecad.org/viewtopic.php?f=22&t=11112&start=30#p90239 )
 try:
     _fromUtf8 = QtCore.QString.fromUtf8
-except AttributeError:
+except (AttributeError, NameError):
 
     def _fromUtf8(s):
         return s
@@ -169,12 +169,9 @@ class CancelError(Exception):
 class AttachmentEditorTaskPanel(FrozenClass):
     """The editmode TaskPanel for attachment editing"""
 
-    KEYmode = (
-        QtCore.Qt.ItemDataRole.UserRole
-    )  # Key to use in Item.data(key) to obtain a mode associated with list item
-    KEYon = (
-        QtCore.Qt.ItemDataRole.UserRole + 1
-    )  # Key to use in Item.data(key) to obtain if the mode is valid
+    # Keys to use in Item.data(key) to obtain a mode and its validity (Qt.UserRole without GUI)
+    KEYmode = QtCore.Qt.ItemDataRole.UserRole if App.GuiUp else 0x0100
+    KEYon = KEYmode + 1
 
     def __define_attributes(self):
         self.obj = None  # feature being attached
@@ -423,7 +420,7 @@ class AttachmentEditorTaskPanel(FrozenClass):
             return
         if i > 0 and self.auto_next:
             prevref = LinkFromStr(self.refLines[i - 1].text(), self.obj.Document)
-            if prevref[0].Name == objname and subname == "":
+            if prevref and prevref[0].Name == objname and subname == "":
                 # whole object was selected by double-clicking
                 # its subelement was already written to line[i-1], so we decrease i to overwrite the lineRefChanged
                 i -= 1

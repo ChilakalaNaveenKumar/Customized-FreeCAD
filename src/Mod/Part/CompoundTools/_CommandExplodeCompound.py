@@ -105,6 +105,7 @@ def cmdExplode():
     except Exception as ex:
         FreeCAD.ActiveDocument.abortTransaction()
         FreeCAD.Console.PrintError("{}\n".format(ex))
+        return
 
     FreeCAD.ActiveDocument.commitTransaction()
     FreeCADGui.doCommand("App.ActiveDocument.recompute()")

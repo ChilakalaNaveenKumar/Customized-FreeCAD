@@ -40,6 +40,7 @@ __all__ = [
     "Utils",
     "SplitAPI",
     "SplitFeatures",
+    "ToleranceFeatures",
 ]
 
 
@@ -58,8 +59,11 @@ def importAll():
 
 def reloadAll():
     "reloadAll(): reloads all modules of BOPTools package. Useful for debugging."
+    import importlib
+
+    importAll()
     for modstr in __all__:
-        reload(globals()[modstr])
+        importlib.reload(globals()[modstr])
     import FreeCAD
 
     if FreeCAD.GuiUp:

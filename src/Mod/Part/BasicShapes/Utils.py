@@ -44,6 +44,8 @@ def showCompoundFromPoints(geometry, distance=1.0):
     """Create a compound from geometry and show it."""
     try:
         compound = makeCompoundFromPoints(geometry, distance)
+        if compound is None:
+            return None
         return Part.show(compound, geometry.Label + "_pts")
     except AttributeError:
         return None

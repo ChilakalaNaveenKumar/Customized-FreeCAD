@@ -57,7 +57,8 @@ class CommandTube:
         tube = FreeCAD.ActiveDocument.addObject("Part::FeaturePython", "Tube")
         Shapes.TubeFeature(tube)
         vp = ViewProviderShapes.ViewProviderTube(tube.ViewObject)
-        activePart = FreeCADGui.activeView().getActiveObject("part")
+        view = FreeCADGui.activeView()
+        activePart = view.getActiveObject("part") if view else None
         if activePart:
             activePart.addObject(tube)
         FreeCAD.ActiveDocument.recompute()
