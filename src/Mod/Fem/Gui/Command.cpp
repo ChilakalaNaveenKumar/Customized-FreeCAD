@@ -2096,7 +2096,7 @@ void setupFilter(Gui::Command* cmd, std::string Name)
 }
 
 
-std::string Plot()
+std::string Plot(const std::string& fieldName)
 {
     auto xAxisLabel = QCoreApplication::translate(
                           "CmdFemPostLinearizedStressesFilter",
@@ -2194,7 +2194,7 @@ plt.xlabel(\""
 plt.ylabel(\""
         << yAxisLabel << "\")\n\
 plt.title(\""
-        << titleLabel << "\")\n\
+        << titleLabel << ": " << fieldName << "\")\n\
 plt.grid()\n\
 fig_manager = plt.get_current_fig_manager()\n\
 fig_manager.window.setParent(FreeCADGui.getMainWindow())\n\
@@ -2397,7 +2397,14 @@ void CmdFemPostLinearizedStressesFilter::activated(int)
             std::string ObjName = objT.getObjectPython();
             Gui::doCommandT(Gui::Command::Doc, "t_coords = %s.XAxisData", ObjName);
             Gui::doCommandT(Gui::Command::Doc, "sValues = %s.YAxisData", ObjName);
-            Gui::doCommandT(Gui::Command::Doc, Plot().c_str());
+            // the plot script linearizes one scalar, not the stress tensor in the SCL frame
+            Base::Console().warning(
+                "Stress linearization: the selected field '{}' is linearized as a scalar along the "
+                "line, not the six component stress tensor in the SCL frame (ASME VIII-2 5-A, "
+                "EN 13445)\n",
+                FieldName
+            );
+            Gui::doCommandT(Gui::Command::Doc, Plot(FieldName).c_str());
         }
         else {
             QMessageBox::warning(
