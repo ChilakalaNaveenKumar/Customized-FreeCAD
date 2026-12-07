@@ -3,6 +3,13 @@
 #include <gtest/gtest.h>
 #include <Base/XMLTools.h>
 
+#include <atomic>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include <xercesc/util/PlatformUtils.hpp>
+
 class TestXMLTools: public testing::Test
 {
 };
@@ -76,4 +83,28 @@ TEST_F(TestXMLTools, EscapeXmlMultipleAdjacentCharacters)
 TEST_F(TestXMLTools, EscapeXmlPreservesWhitespaceAndControlCommonInText)
 {
     EXPECT_EQ(XMLTools::escapeXml(" a \r\n b \t c "), " a \r\n b \t c ");
+}
+
+// PIT-P0142: conversions from several threads must not share output buffers
+TEST_F(TestXMLTools, TranscodingFromSeveralThreadsKeepsEachResult)
+{
+    XERCES_CPP_NAMESPACE::XMLPlatformUtils::Initialize();
+    XMLTools::initialize();
+    std::atomic<int> wrong {0};
+    std::vector<std::thread> threads;
+    for (int t = 0; t < 8; ++t) {
+        threads.emplace_back([t, &wrong]() {
+            const std::string text = std::string(200, static_cast<char>('a' + t)) + "\xC3\xA9";
+            for (int i = 0; i < 2000; ++i) {
+                auto xml = XMLTools::toXMLString(text.c_str());
+                if (XMLTools::toStdString(xml.c_str()) != text) {
+                    ++wrong;
+                }
+            }
+        });
+    }
+    for (auto& thread : threads) {
+        thread.join();
+    }
+    EXPECT_EQ(wrong.load(), 0);
 }

@@ -28,6 +28,8 @@
 #include "Exception.h"
 #include "XMLTools.h"
 
+#include <vector>
+
 using namespace XERCES_CPP_NAMESPACE;
 
 std::unique_ptr<XMLTranscoder> XMLTools::transcoder;  // NOLINT
@@ -52,8 +54,7 @@ std::string XMLTools::toStdString(const XMLCh* const toTranscode)
 
     initialize();
 
-    // char outBuff[128];
-    static XMLByte outBuff[128];
+    XMLByte outBuff[128];  // per call: a static buffer was shared between threads
     XMLSize_t outputLength = 0;
     XMLSize_t eaten = 0;
     XMLSize_t offset = 0;
@@ -91,7 +92,7 @@ std::basic_string<XMLCh> XMLTools::toXMLString(const char* const fromTranscode)
 
     initialize();
 
-    static XMLCh outBuff[128];
+    XMLCh outBuff[128];
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
     const XMLByte* xmlBytes = reinterpret_cast<const XMLByte*>(fromTranscode);
     XMLSize_t outputLength = 0;
@@ -99,10 +100,16 @@ std::basic_string<XMLCh> XMLTools::toXMLString(const char* const fromTranscode)
     XMLSize_t offset = 0;
     XMLSize_t inputLength = std::string(fromTranscode).size();
 
-    unsigned char* charSizes = new unsigned char[inputLength];
+    std::vector<unsigned char> charSizes(inputLength);
     while (inputLength) {
-        outputLength
-            = transcoder->transcodeFrom(xmlBytes + offset, inputLength, outBuff, 128, eaten, charSizes);
+        outputLength = transcoder->transcodeFrom(
+            xmlBytes + offset,
+            inputLength,
+            outBuff,
+            128,
+            eaten,
+            charSizes.data()
+        );
         str.append(outBuff, outputLength);
         offset += eaten;
         inputLength -= eaten;
@@ -113,7 +120,6 @@ std::basic_string<XMLCh> XMLTools::toXMLString(const char* const fromTranscode)
         }
     }
 
-    delete[] charSizes;
     return str;
 }
 
