@@ -703,3 +703,22 @@ class TestPartDesignFixesGui(unittest.TestCase):
         FreeCADGui.Control.activeTaskDialog().reject()
         self.flush(100)
         self.assertIsNotNone(self.doc.getObject("Sprocket"), "Cancel deleted an existing sprocket")
+
+    # PIT-P0569
+    def test_migrate_relinks_link_sub_list_properties_to_the_body(self):
+        sketch = self.doc.addObject("Sketcher::SketchObject", "Sketch")
+        points = [(0, 0), (10, 0), (10, 10), (0, 10)]
+        for i, start in enumerate(points):
+            end = points[(i + 1) % 4]
+            sketch.addGeometry(Part.LineSegment(FreeCAD.Vector(*start, 0), FreeCAD.Vector(*end, 0)))
+        pad = self.doc.addObject("PartDesign::Pad", "Pad")  # legacy feature outside any body
+        pad.Profile = sketch
+        user = self.doc.addObject("App::FeaturePython", "User")
+        user.addProperty("App::PropertyLinkSubList", "Refs")
+        user.Refs = [(pad, ["Face1"])]
+        self.doc.recompute()
+        FreeCADGui.runCommand("PartDesign_Migrate")
+        self.flush(100)
+        bodies = [o for o in self.doc.Objects if o.isDerivedFrom("PartDesign::Body")]
+        self.assertEqual(len(bodies), 1, "migration made no body")
+        self.assertEqual(user.Refs[0][0], bodies[0])
