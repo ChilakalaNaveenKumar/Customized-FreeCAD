@@ -688,6 +688,38 @@ private Q_SLOTS:
         QCOMPARE(changed.count(), 2);
     }
 
+    void test_StepByIgnoresReentrantStepsDuringAValueChange()  // NOLINT
+    {
+        // GH-32407: a recompute started by valueChanged processes events, so the
+        // auto-repeat timer can step again inside the first step
+        Base::UnitsApi::setSchema("Internal");
+        Gui::QuantitySpinBox spinBox;
+        spinBox.setUnit(Base::Unit::Length);
+        spinBox.setSingleStep(1.0);
+        spinBox.setValue(Base::Quantity(10.0, "mm"));
+
+        int nested = 0;
+        QObject::connect(
+            &spinBox,
+            qOverload<const Base::Quantity&>(&Gui::QuantitySpinBox::valueChanged),
+            &spinBox,
+            [&]() {
+                if (nested < 3) {
+                    ++nested;
+                    spinBox.stepBy(1);
+                }
+            }
+        );
+
+        spinBox.stepBy(1);
+        QCOMPARE(spinBox.rawValue(), 11.0);
+        QCOMPARE(nested, 1);
+
+        // a later, separate step still works
+        spinBox.stepBy(1);
+        QCOMPARE(spinBox.rawValue(), 12.0);
+    }
+
     void test_ProgrammaticSetValueEmitsChanged()  // NOLINT
     {
         tests::ScopedLocaleEnvironment localeState {
