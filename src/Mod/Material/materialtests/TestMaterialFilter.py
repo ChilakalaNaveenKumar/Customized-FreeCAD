@@ -62,6 +62,9 @@ class MaterialFilterTestCases(unittest.TestCase):
         paramExternal = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Material/ExternalInterface")
         self.useExternal = paramExternal.GetBool("UseExternal", False)
 
+        # tearDown does not run when setUp fails, a cleanup does
+        self.addCleanup(self._restorePreferences)
+
         filePath = os.path.dirname(__file__) + os.sep
         testPath = filePath + "Materials"
         param.SetString("CustomMaterialsDir", testPath)
@@ -74,7 +77,7 @@ class MaterialFilterTestCases(unittest.TestCase):
 
         self.MaterialManager.refresh()
 
-    def tearDown(self):
+    def _restorePreferences(self):
         param = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Material/Resources")
 
         # Restore preferences
