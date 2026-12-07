@@ -3642,7 +3642,9 @@ class StringBufferCleaner
 public:
     explicit StringBufferCleaner(YY_BUFFER_STATE buffer)
         : my_string_buffer {buffer}
-    {}
+    {
+        BEGIN(INITIAL);  // a previous parse may have stopped right after a '.'
+    }
     ~StringBufferCleaner()
     {
         // free the scan buffer

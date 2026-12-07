@@ -448,4 +448,15 @@ TEST_F(ExpressionParserTest, canParseProperties)
         << "PropertyQuantity on object";
 }
 
+// GH-19866: a property or member named like a unit or constant (s, m, e) after a '.'
+TEST_F(ExpressionParserTest, namesAfterDotSpellingUnitsAreIdentifiers)
+{
+    for (const char* name : {"s", "m", "mm", "S", "e", "pi"}) {
+        this_obj()->addDynamicProperty("App::PropertyFloat", name);
+        EXPECT_THAT(parseExpr((std::string("Sketch.") + name).c_str()), IsDouble(0)) << name;
+    }
+    EXPECT_THAT(parseExpr("2 m"), IsQuantity(mm(2000))) << "units still parse as units";
+    EXPECT_THAT(parseExpr("Sketch.m * 1 mm + 1 m"), IsQuantity(mm(1000)));
+}
+
 }  // namespace App::ExpressionParser::Test

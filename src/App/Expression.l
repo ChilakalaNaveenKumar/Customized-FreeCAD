@@ -38,7 +38,7 @@ extern std::stack<FunctionExpression::Function> functions;                /**< F
 extern int last_column;
 extern int column;
 
-#define COUNTCHARS do { last_column = column; column += yyleng; } while (0)
+#define COUNTCHARS do { last_column = column; column += yyleng; BEGIN(INITIAL); } while (0)
 
 %}
 
@@ -54,6 +54,9 @@ extern int column;
 
 /* no support for include files is planned */
 %option noyywrap nounput
+
+/* after '.' a name is a property or member, even when it spells a unit or constant */
+%s AFTERDOT
 
 /* UTF-8 unicode regular expressions. */
 /* http://www.unicode.org/reports/tr44/#General_Category_Values */
@@ -169,7 +172,9 @@ EXPO    [eE][-+]?[0-9]+
 
 \<\<(\\(.|\n)|[^\\>\n])*\>\> COUNTCHARS; yylval.string = unquote(yytext); return STRING;
 
-[%+()=/*^,\.\{\}\[\]:;@\?#]  COUNTCHARS; return *yytext;
+[%+()=/*^,\.\{\}\[\]:;@\?#]  COUNTCHARS; if (*yytext == '.') BEGIN(AFTERDOT); return *yytext;
+
+<AFTERDOT>({L}{M}*|_)({L}{M}*|{N}|_|@)*   COUNTCHARS; yylval.string = yytext; return IDENTIFIER;
 
 "=="                         COUNTCHARS; return EQ;
 "!="                         COUNTCHARS; return NEQ;
