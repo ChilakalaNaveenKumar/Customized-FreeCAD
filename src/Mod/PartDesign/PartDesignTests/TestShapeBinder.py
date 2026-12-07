@@ -126,6 +126,22 @@ class TestSubShapeBinder(unittest.TestCase):
         self.Doc.recompute()
         self.assertEqual(len(binder.Shape.Faces), 3)
 
+    def testFailedOffsetIsAnError(self):
+        """A binder whose 2D offset fails is invalid instead of showing the unoffset shape (GH-21702)."""
+        sketch = self.Doc.addObject("Sketcher::SketchObject", "Sketch")
+        for x0, y0, x1, y1 in ((0, 0, 20, 20), (5, 5, 10, 10)):
+            corners = [Base.Vector(x, y, 0) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+            for i in range(4):
+                sketch.addGeometry(Part.LineSegment(corners[i], corners[(i + 1) % 4]))
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        binder = body.newObject("PartDesign::SubShapeBinder", "Binder")
+        binder.Support = [(sketch, "")]
+        binder.MakeFace = True
+        binder.OffsetJoinType = "Intersection"
+        binder.Offset = -2
+        self.Doc.recompute()
+        self.assertIn("Invalid", binder.State)
+
     def tearDown(self):
         FreeCAD.closeDocument("PartDesignTestSubShapeBinder")
 

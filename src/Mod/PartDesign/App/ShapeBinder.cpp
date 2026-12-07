@@ -27,6 +27,7 @@
 #include <gp_Pln.hxx>
 #include <BRep_Builder.hxx>
 #include <Precision.hxx>
+#include <Standard_Failure.hxx>
 #include <BRepBuilderAPI_MakeEdge.hxx>
 #include <BRepBuilderAPI_MakeFace.hxx>
 #include <BRepBuilderAPI_MakeVertex.hxx>
@@ -1062,10 +1063,14 @@ void SubShapeBinder::update(SubShapeBinder::UpdateOption options)
                     OffsetIntersection.getValue()
                 );
             }
-            catch (...) {
-                std::ostringstream msg;
-                msg << Label.getValue() << ": failed to make 2D offset" << std::endl;
-                Base::Console().error("{}", msg.str());
+            catch (const Base::Exception& e) {
+                FC_THROWM(
+                    Base::CADKernelError,
+                    Label.getValue() << ": failed to make 2D offset: " << e.what()
+                );
+            }
+            catch (const Standard_Failure&) {
+                FC_THROWM(Base::CADKernelError, Label.getValue() << ": failed to make 2D offset");
             }
         }
 
