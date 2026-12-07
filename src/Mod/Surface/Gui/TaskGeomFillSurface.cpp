@@ -127,8 +127,9 @@ void ViewProviderGeomFillSurface::highlightReferences(bool on)
 
                     for (const auto& jt : it.second) {
                         std::size_t idx = static_cast<std::size_t>(std::stoi(jt.substr(4)) - 1);
-                        assert(idx < colors.size());
-                        colors[idx] = Base::Color(1.0, 0.0, 1.0);  // magenta
+                        if (idx < colors.size()) {
+                            colors[idx] = Base::Color(1.0, 0.0, 1.0);  // magenta
+                        }
                     }
 
                     svp->setHighlightedEdges(colors);
@@ -606,6 +607,7 @@ void GeomFillSurface::onDeleteEdge()
                 element.erase(jt);
                 editedObject->BoundaryList.setValues(objects, element);
                 editedObject->ReversedList.setValues(new_booleans);
+                editedObject->recomputeFeature();
                 break;
             }
         }

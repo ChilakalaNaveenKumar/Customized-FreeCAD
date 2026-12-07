@@ -301,6 +301,7 @@ void SectionsPanel::setupConnections()
 void SectionsPanel::setEditedObject(Surface::Sections* fea)
 {
     editedObject = fea;
+    ui->listSections->clear();
 
     // get the section edges
     auto objects = editedObject->NSections.getValues();

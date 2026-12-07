@@ -350,6 +350,9 @@ void BlendCurvePanel::onSelectionChanged(const Gui::SelectionChanges& msg)
 QString BlendCurvePanel::linkToString(const App::PropertyLinkSub& link)
 {
     auto obj = link.getValue();
+    if (!obj) {
+        return {};
+    }
     const auto& sub = link.getSubValues();
     std::string name = sub.empty() ? "" : sub.front();
 
