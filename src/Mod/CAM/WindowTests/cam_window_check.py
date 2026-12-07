@@ -546,6 +546,60 @@ def test_gcode_open_imports_a_macro_preprocessor_from_a_scripts_named_path():  #
     check(os.path.exists(marker), "the preprocessor in %s was imported and run" % macros)
 
 
+def _sim_base_coverage(sim, shape, resolution):
+    """Share of the simulator view covered by the base shape alone, as drawn by OpenGL."""
+    import time
+
+    sim.SetBaseShape(shape, resolution)
+    end = time.time() + 1.5
+    while time.time() < end:
+        QtGui.QApplication.processEvents()
+    view = [
+        w
+        for w in QtGui.QApplication.allWidgets()
+        if w.metaObject().className() == "CAMSimulator::DlgCAMSimulator"
+    ][0]
+    img = view.grab().toImage()
+    background = img.pixel(2, 2)
+    pixels = [img.pixel(x, y) for y in range(0, img.height(), 4) for x in range(0, img.width(), 4)]
+    return sum(1 for p in pixels if p != background) / len(pixels)
+
+
+def test_sim_draws_a_base_mesh_beyond_65535_vertices():  # PIT-P1035
+    import time
+    import Part
+    import CAMSimulator
+
+    if QtGui.QGuiApplication.platformName() == "offscreen":
+        out.write(
+            "skip the simulator needs OpenGL: run this file without FCGUI_PLATFORM=offscreen\n"
+        )
+        return
+    doc = App.newDocument("CSimBig")
+    sim = CAMSimulator.PathSim()
+    sim.ResetSimulation(Gui.getDocument(doc.Name))
+    sim.BeginSimulation(Part.makeBox(50, 50, 10, App.Vector(-25, -25, -10)), 5)
+    end = time.time() + 1.5
+    while time.time() < end:
+        QtGui.QApplication.processEvents()
+    button = [w for w in QtGui.QApplication.allWidgets() if w.objectName() == "stockModelButton"]
+    button[0].click()  # stock -> base only
+    sphere = Part.makeSphere(15, App.Vector(0, 0, 15))
+    fine = 0.002
+    count = len(sphere.tessellate(fine)[0])
+    coarse_cover = _sim_base_coverage(sim, sphere, 1.0)
+    fine_cover = _sim_base_coverage(sim, sphere, fine)
+    check(
+        count > 65535 and coarse_cover > 0.05 and abs(fine_cover - coarse_cover) < 0.01,
+        "a %d-vertex base mesh covers the view like a coarse one (%.3f vs %.3f)"
+        % (count, fine_cover, coarse_cover),
+    )
+    for w in QtGui.QApplication.topLevelWidgets():
+        if "Simulat" in type(w).__name__:
+            w.close()
+    App.closeDocument(doc.Name)
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
