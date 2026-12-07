@@ -23,7 +23,14 @@ else:
 
 # copying files from _TEMPLATE_ to ../Mod/<Application>
 sys.stdout.write("Copying files...")
-MakeAppTools.copyTemplate("_TEMPLATE_", "../Mod/" + Application, "_TEMPLATE_", Application)
+MakeAppTools.copyTemplate(
+    "_TEMPLATE_",
+    "../Mod/" + Application,
+    "_TEMPLATE_",
+    Application,
+    [r"^.*\.pyc$"],
+    [r"^__pycache__$"],
+)
 sys.stdout.write("Ok\n")
 
 # replace the _TEMPLATE_ string by <Application>

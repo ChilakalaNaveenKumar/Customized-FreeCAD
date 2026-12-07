@@ -23,7 +23,7 @@ def replaceTemplate(dirName, oldName, newName):
                     if line.find(oldName) != -1:  # search for 'oldName' and replace it
                         line = line.replace(oldName, newName)
                     output.write(line)  # write the modified line back
-                output.close  # close the file
+                output.close()  # close the file
             except Exception:
                 print("Error modifying ", pathName, " -- skipped")
                 print(sys.exc_info()[0], sys.exc_info()[1])
