@@ -337,7 +337,7 @@ public:
         Hidden,
     };
     /// Set state of the tab widget
-    void setState(State);
+    void setState(State, bool userTriggered = false);
     /// Get the state of the widget
     State getState() const
     {

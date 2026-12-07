@@ -392,10 +392,10 @@ public:
         }
 
         if (tabWidget->isVisible()) {
-            tabWidget->setState(OverlayTabWidget::State::Hidden);
+            tabWidget->setState(OverlayTabWidget::State::Hidden, /*userTriggered=*/true);
         }
         else {
-            tabWidget->setState(OverlayTabWidget::State::Showing);
+            tabWidget->setState(OverlayTabWidget::State::Showing, /*userTriggered=*/true);
         }
     }
 

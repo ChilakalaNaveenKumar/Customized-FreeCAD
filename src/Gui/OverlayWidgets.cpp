@@ -911,6 +911,10 @@ void OverlayTabWidget::restore(ParameterGrp::handle handle)
     }
     else {
         setAutoMode(AutoMode::NoAutoMode);
+        // a panel the user toggled closed stays closed on the next start (GH-11680)
+        if (handle->GetBool("Closed", false)) {
+            setState(State::Hidden);
+        }
     }
 
     setTransparent(handle->GetBool("Transparent", getDockArea() == Qt::RightDockWidgetArea));
@@ -1182,10 +1186,14 @@ void OverlayTabWidget::onAction(QAction* action)
     OverlayManager::instance()->refresh(this);
 }
 
-void OverlayTabWidget::setState(State state)
+void OverlayTabWidget::setState(State state, bool userTriggered)
 {
     if (_state == state) {
         return;
+    }
+    if (userTriggered && hGrp && !_saving && (state == State::Hidden || state == State::Showing)) {
+        Base::StateLocker lock(_saving);
+        hGrp->SetBool("Closed", state == State::Hidden);
     }
     switch (state) {
         case State::Normal:

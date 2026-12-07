@@ -1344,7 +1344,6 @@ def t_20865():
 
 def t_23666():
     # Leaving a style sheet resets the property view colours it set (GH-23666)
-    grp = App.ParamGet("User parameter:BaseApp/Preferences/MainWindow")
     old = grp.GetString("StyleSheet")
     editor = next(
         w
@@ -1859,6 +1858,72 @@ def t_11637():
     App.closeDocument(doc.Name)
     ok = res.get("overlay") and not res.get("shown idle") and res.get("shown with dialog")
     log("GH-11637", res, "PASS" if ok else "FAIL")
+
+
+def t_11680():
+    # an overlay panel toggled closed stays closed when the layout is restored (GH-11680)
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    pump(500)
+    for d in mw.findChildren(QtWidgets.QDockWidget):
+        if d.objectName() in ("Tasks", "Model", "Combo View"):
+            d.show()
+    pump(300)
+    areas = ("Left", "Right", "Top", "Bottom")
+    tws = {a: mw.findChild(QtWidgets.QTabWidget, "Overlay" + a) for a in areas}
+    toggles = 0
+    for _ in range(2):
+        if any(t.count() for t in tws.values()):
+            break
+        Gui.runCommand("Std_DockOverlayAll", 0)
+        toggles += 1
+        pump(800)
+    area = next((a for a in areas if tws[a].count()), "Left")
+    tw = tws[area]
+    grp = App.ParamGet("User parameter:BaseApp/MainWindow/DockWindows/Overlay" + area)
+    res = {"docks": tw.count()}
+    old_mode = {k: grp.GetBool(k, False) for k in ("AutoHide", "EditHide", "EditShow", "TaskShow")}
+    QtCore.QTimer.singleShot(400, guarded(lambda: pick_popup("OBTN NoAutoMode")))
+    next(a for a in tw.actions() if a.data() == "OBTN AutoMode").trigger()
+    pump(800)
+    if not tw.isVisible():
+        Gui.runCommand("Std_DockOverlayToggle" + area, 0)
+        pump(1200)
+    res["visible before"] = tw.isVisible()
+    Gui.runCommand("Std_DockOverlayToggle" + area, 0)
+    pump(1200)
+    res["hidden"] = not tw.isVisible()
+    res["closed param"] = grp.GetBool("Closed", False)
+    grp.SetInt("GH11680Probe", grp.GetInt("GH11680Probe", 0) + 1)  # makes the manager reload
+    pump(1500)
+    res["hidden after reload"] = not tw.isVisible()
+    Gui.runCommand("Std_DockOverlayToggle" + area, 0)
+    pump(1200)
+    res["shown again"] = tw.isVisible()
+    res["closed param cleared"] = not grp.GetBool("Closed", False)
+    grp.RemInt("GH11680Probe")
+    for k, v in old_mode.items():
+        grp.SetBool(k, v)
+    for _ in range(toggles):
+        Gui.runCommand("Std_DockOverlayAll", 0)
+        pump(500)
+    mw.showMinimized()
+    ok = res["docks"] and all(v for k, v in res.items() if k != "docks")
+    log("GH-11680", area, res, "PASS" if ok else "FAIL")
+
+
+def pick_popup(data):
+    m = QtWidgets.QApplication.activePopupWidget()
+    if m is None:
+        return
+    a = next((a for a in m.actions() if a.data() == data), None)
+    if a is None:
+        m.close()
+        return
+    m.setActiveAction(a)
+    QtWidgets.QApplication.sendEvent(
+        m, QtGui.QKeyEvent(QtCore.QEvent.KeyPress, QtCore.Qt.Key_Return, QtCore.Qt.NoModifier)
+    )
 
 
 Gui.getMainWindow().showMinimized()
