@@ -784,6 +784,11 @@ These are odd characters:!@#$%^&*?/
 
         output_file_pattern = path.join(tempfile.gettempdir(), "test_postprocessor_write.nc")
         self.job.PostProcessorOutputFile = output_file_pattern
+        self.addCleanup(
+            Path.Preferences.setOutputFileDefaults,
+            Path.Preferences.defaultOutputFile(),
+            Path.Preferences.defaultOutputPolicy(),
+        )
         Path.Preferences.setOutputFileDefaults(output_file_pattern, "Append Unique ID on conflict")
         policy = Path.Preferences.defaultOutputPolicy()
         generator = FilenameGenerator(job=self.job)
@@ -803,7 +808,7 @@ G54
         self.assertEqual(gcode, expected)
         # also test what is written to a mock file
         with patch("builtins.open", opener) as m:
-            CommandPathPost._write_file(self, fname, gcode, policy)
+            CommandPathPost._write_file(None, fname, gcode, policy)
         if m.call_args.kwargs["newline"] is None:
             mocked_output = writer.contents.replace("\n", linesep)
         else:
@@ -818,7 +823,7 @@ G54
         self.assertEqual(gcode, expected)
         # also test what is written to a mock file
         with patch("builtins.open", opener) as m:
-            CommandPathPost._write_file(self, fname, gcode, policy)
+            CommandPathPost._write_file(None, fname, gcode, policy)
         if m.call_args.kwargs["newline"] is None:
             mocked_output = writer.contents.replace("\n", linesep)
         else:
@@ -833,7 +838,7 @@ G54
         self.assertEqual(gcode, expected)
         # also test what is written to a mock file
         with patch("builtins.open", opener) as m:
-            CommandPathPost._write_file(self, fname, gcode, policy)
+            CommandPathPost._write_file(None, fname, gcode, policy)
         if m.call_args.kwargs["newline"] is None:
             mocked_output = writer.contents.replace("\n", linesep)
         else:
@@ -847,7 +852,7 @@ G54
         self.assertEqual(gcode, expected)
         # also test what is written to a mock file
         with patch("builtins.open", opener) as m:
-            CommandPathPost._write_file(self, fname, gcode, policy)
+            CommandPathPost._write_file(None, fname, gcode, policy)
         if m.call_args.kwargs["newline"] is None:
             mocked_output = writer.contents.replace("\n", linesep)
         else:
@@ -858,7 +863,7 @@ G54
         expected = ""
         gcode = ""
         with patch("builtins.open", opener) as m:
-            CommandPathPost._write_file(self, fname, gcode, policy)
+            CommandPathPost._write_file(None, fname, gcode, policy)
         if m.call_args.kwargs["newline"] is None:
             mocked_output = writer.contents.replace("\n", linesep)
         else:
