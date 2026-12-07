@@ -437,6 +437,27 @@ def test_edit_scale_panel_without_a_selection():  # PIT-P0410
     App.closeDocument(doc.Name)
 
 
+def test_label_points_update_before_its_view_properties_exist():  # PIT-P0392
+    from types import SimpleNamespace
+    from draftviewproviders import view_label
+
+    vp = view_label.ViewProviderLabel.__new__(view_label.ViewProviderLabel)
+    vp.onChanged = lambda vobj, prop: None
+    for distance in (5.0, -5.0):
+        # as on file open: the label's data is restored before its view properties
+        obj = SimpleNamespace(
+            ViewObject=SimpleNamespace(),
+            Points=[],
+            StraightDistance=distance,
+            StraightDirection="Horizontal",
+        )
+        try:
+            vp.updateData(obj, "Points")
+            check(True, "updateData(Points) without Justification (distance %s)" % distance)
+        except AttributeError as e:
+            check(False, "updateData(Points) raised %r" % (e,))
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
