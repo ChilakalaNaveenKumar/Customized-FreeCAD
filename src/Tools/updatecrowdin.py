@@ -246,7 +246,7 @@ class CrowdinUpdater:
         response = self._make_api_req(url)
 
         for project in [p["data"] for p in response]:
-            if project["identifier"] == project_identifier:
+            if project["identifier"] == self.project_identifier:
                 return project["id"]
 
         raise Exception("No project identifier found!")
