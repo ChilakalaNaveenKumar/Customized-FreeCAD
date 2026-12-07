@@ -214,6 +214,7 @@ void SimDisplay::CreateSsaoFbos()
 
     // generate sample kernel
     int kernSize = 64;
+    mSsaoKernel.clear();
     for (int i = 0; i < kernSize; i++) {
         vec3 sample;
         UniformHemisphere(sample);

@@ -136,6 +136,11 @@ MillPathSegment::MillPathSegment(const EndMill& _endmill, const MillMotion& from
 
 MillPathSegment::~MillPathSegment()
 {
+    if (mSmallRad) {
+        // the shape is a shallow copy of the tool's shape, its buffers belong to the tool
+        mShape.vbo = 0;
+        mShape.ibo = 0;
+    }
     mShape.FreeResources();
 }
 
