@@ -29,6 +29,7 @@
 #include <App/DocumentObject.h>
 #include <App/DocumentObjectGroup.h>
 #include <App/GroupExtension.h>
+#include <App/PropertyLinks.h>
 #include <Base/Console.h>
 #include <Base/Tools.h>
 
@@ -150,6 +151,44 @@ bool ViewProviderGroupExtension::extensionCanDropObjects() const
     return true;
 }
 
+// A link that reaches a child through the group ('Part' + 'Box.Face6') is shortened when the
+// object is dropped, so only a link to the group itself is a dependency loop (GH-31091)
+static bool hasUnadjustableLinkTo(const App::DocumentObject* obj, App::DocumentObject* group)
+{
+    std::vector<App::Property*> props;
+    obj->getPropertyList(props);
+    for (auto prop : props) {
+        auto link = freecad_cast<App::PropertyLinkBase*>(prop);
+        if (!link) {
+            continue;
+        }
+        std::vector<App::DocumentObject*> objs;
+        std::vector<std::string> subs;
+        link->getLinks(objs, true, &subs, false);
+        for (std::size_t i = 0; i < objs.size(); ++i) {
+            if (objs[i] != group) {
+                continue;
+            }
+            // one linked object owns all sub-names, several have one each
+            if (subs.empty() || (objs.size() > 1 && subs.size() != objs.size())) {
+                return true;
+            }
+            auto first = objs.size() == 1 ? subs.begin() : subs.begin() + i;
+            auto last = objs.size() == 1 ? subs.end() : first + 1;
+            for (auto sub = first; sub != last; ++sub) {
+                auto pos = sub->find('.');
+                auto child = pos == std::string::npos
+                    ? nullptr
+                    : group->getSubObject(sub->substr(0, pos + 1).c_str());
+                if (!child || child == group) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
 bool ViewProviderGroupExtension::extensionCanDropObject(App::DocumentObject* obj) const
 {
 #ifdef FC_DEBUG
@@ -166,7 +205,7 @@ bool ViewProviderGroupExtension::extensionCanDropObject(App::DocumentObject* obj
 
     // Check for possible cyclic dependencies if we allowed to drop the object
     const auto& list = obj->getOutList();
-    if (std::ranges::find(list, extobj) != list.end()) {
+    if (std::ranges::find(list, extobj) != list.end() && hasUnadjustableLinkTo(obj, extobj)) {
         Base::Console().warning("Do not add cyclic dependency to {}\n", extobj->Label.getValue());
         return false;
     }

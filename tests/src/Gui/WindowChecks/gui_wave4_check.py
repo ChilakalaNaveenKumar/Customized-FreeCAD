@@ -1768,6 +1768,89 @@ def t_16503():
     log("GH-16503", res, "PASS" if ok else "FAIL")
 
 
+def t_31091():
+    # a sketch attached to a face inside a Part can be dragged into that Part; an object that
+    # links to the Part itself still cannot (GH-31091)
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    doc = App.newDocument("T31091")
+    part = doc.addObject("App::Part", "Part")
+    box = doc.addObject("Part::Box", "Box")
+    part.addObject(box)
+    sk = doc.addObject("Sketcher::SketchObject", "Sketch")
+    sk.AttachmentSupport = [(part, "Box.Face6")]
+    sk.MapMode = "FlatFace"
+    loop = doc.addObject("App::FeaturePython", "Loop")
+    loop.addProperty("App::PropertyLink", "Ref")
+    loop.Ref = part
+    doc.recompute()
+    pump(800)
+    tree = [
+        w
+        for w in mw.findChildren(QtWidgets.QTreeWidget)
+        if w.metaObject().className() == "Gui::TreeWidget" and w.isVisible()
+    ][0]
+    tree.expandAll()
+    pump(500)
+    model = tree.model()
+
+    def index_of(text, parent=QtCore.QModelIndex()):
+        for r in range(model.rowCount(parent)):
+            ix = model.index(r, 0, parent)
+            if model.data(ix) == text:
+                return ix
+            found = index_of(text, ix)
+            if found is not None:
+                return found
+        return None
+
+    def drag(name):
+        top = index_of(doc.Name) or index_of(doc.Label)
+        tree.selectionModel().select(index_of(name, top), QtCore.QItemSelectionModel.ClearAndSelect)
+        pump(200)
+        pos = tree.visualRect(index_of("Part", top)).center()
+        mime = model.mimeData(tree.selectedIndexes())
+        actions = QtCore.Qt.MoveAction | QtCore.Qt.CopyAction | QtCore.Qt.LinkAction
+        for cls in (QtGui.QDragEnterEvent, QtGui.QDragMoveEvent):
+            ev = cls(pos, actions, mime, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier)
+            QtWidgets.QApplication.sendEvent(tree.viewport(), ev)
+        # the drag is offered or refused while the cursor is over the Part
+        offered = ev.isAccepted()
+        if offered:
+            drop = QtGui.QDropEvent(
+                QtCore.QPointF(pos),
+                QtCore.Qt.MoveAction,
+                mime,
+                QtCore.Qt.LeftButton,
+                QtCore.Qt.NoModifier,
+            )
+            QtWidgets.QApplication.sendEvent(tree.viewport(), drop)
+        pump(500)
+        doc.recompute()
+        return offered
+
+    timer = answer_dialogs("Ok")
+    offered = {"sketch": drag("Sketch"), "loop": drag("Loop")}
+    timer.stop()
+    support = [(o.Name, subs) for o, subs in sk.AttachmentSupport]
+    res = {
+        "drop offered": offered,
+        "sketch in Part": sk in part.Group,
+        "support": support,
+        "sketch valid": sk.isValid(),
+        "loop object in Part": loop in part.Group,
+    }
+    mw.showMinimized()
+    App.closeDocument(doc.Name)
+    ok = (
+        res["sketch in Part"]
+        and support == [("Box", ("Face6",))]
+        and res["sketch valid"]
+        and not res["loop object in Part"]
+    )
+    log("GH-31091", res, "PASS" if ok else "FAIL")
+
+
 def t_15824():
     # A 3D pick inside Part > Group > Box gives the same path as the tree (GH-15824)
     doc = App.newDocument("T15824")
