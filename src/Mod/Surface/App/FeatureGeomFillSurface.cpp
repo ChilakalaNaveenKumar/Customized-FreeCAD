@@ -24,6 +24,7 @@
  ***************************************************************************/
 
 
+#include <BRepAdaptor_Curve.hxx>
 #include <BRepBuilderAPI_Copy.hxx>
 #include <BRepBuilderAPI_MakeFace.hxx>
 #include <BRep_Tool.hxx>
@@ -239,6 +240,11 @@ bool GeomFillSurface::getWire(TopoDS_Wire& aWire)
         throw Standard_Failure("Only 2-4 curves are allowed\n");
     }
 
+    std::vector<gp_Pnt> given;
+    for (Standard_Integer i = 1; i <= aWD->NbEdges(); i++) {
+        given.push_back(midPoint(aWD->Edge(i)));
+    }
+
     // Reorder the curves and fix the wire if required
 
     aShFW->Load(aWD);                         // Load in the wire
@@ -254,7 +260,39 @@ bool GeomFillSurface::getWire(TopoDS_Wire& aWire)
         throw Standard_Failure("Wire unable to be constructed\n");
     }
 
+    // healing may reorder the edges: remember which boundary each edge of the wire came from
+    boundaryOfEdge.clear();
+    std::vector<bool> taken(given.size(), false);
+    for (TopExp_Explorer exp(aWire, TopAbs_EDGE); exp.More(); exp.Next()) {
+        const gp_Pnt mid = midPoint(TopoDS::Edge(exp.Current()));
+        std::size_t best = given.size();
+        for (std::size_t i = 0; i < given.size(); i++) {
+            if (!taken[i]
+                && (best == given.size()
+                    || mid.SquareDistance(given[i]) < mid.SquareDistance(given[best]))) {
+                best = i;
+            }
+        }
+        if (best < given.size()) {
+            taken[best] = true;
+        }
+        boundaryOfEdge.push_back(best);
+    }
+
     return validator.isBezier();
+}
+
+gp_Pnt GeomFillSurface::midPoint(const TopoDS_Edge& edge)
+{
+    BRepAdaptor_Curve curve(edge);
+    return curve.Value((curve.FirstParameter() + curve.LastParameter()) / 2.0);
+}
+
+bool GeomFillSurface::isReversed(std::size_t edge, const boost::dynamic_bitset<>& flags) const
+{
+    // ReversedList follows BoundaryList, not the order of the healed wire
+    const std::size_t boundary = edge < boundaryOfEdge.size() ? boundaryOfEdge[edge] : edge;
+    return boundary < flags.size() && flags[boundary];
 }
 
 void GeomFillSurface::createFace(const Handle(Geom_BoundedSurface) & aSurface)
@@ -310,7 +348,7 @@ void GeomFillSurface::createBezierSurface(TopoDS_Wire& aWire)
     const boost::dynamic_bitset<>& booleans = ReversedList.getValues();
     if (edgeCount == booleans.size()) {
         for (std::size_t i = 0; i < edgeCount; i++) {
-            if (booleans[i]) {
+            if (isReversed(i, booleans)) {
                 curves[i]->Reverse();
             }
         }
@@ -384,7 +422,7 @@ void GeomFillSurface::createBSplineSurface(TopoDS_Wire& aWire)
     const boost::dynamic_bitset<>& booleans = ReversedList.getValues();
     if (edgeCount == booleans.size()) {
         for (std::size_t i = 0; i < edgeCount; i++) {
-            if (booleans[i]) {
+            if (isReversed(i, booleans)) {
                 curves[i]->Reverse();
             }
         }

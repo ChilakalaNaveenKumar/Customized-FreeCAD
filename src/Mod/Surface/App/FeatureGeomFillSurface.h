@@ -32,6 +32,11 @@
 #include <GeomFill_FillingStyle.hxx>
 #include <Geom_BoundedSurface.hxx>
 #include <ShapeExtend_WireData.hxx>
+#include <TopoDS_Edge.hxx>
+#include <gp_Pnt.hxx>
+
+#include <boost/dynamic_bitset.hpp>
+#include <vector>
 
 
 namespace Surface
@@ -93,7 +98,11 @@ protected:
     void createBSplineSurface(TopoDS_Wire& aWire);
 
 private:
+    static gp_Pnt midPoint(const TopoDS_Edge& edge);
+    bool isReversed(std::size_t edge, const boost::dynamic_bitset<>& flags) const;
+
     static const char* FillTypeEnums[];
+    std::vector<std::size_t> boundaryOfEdge;
 };
 
 }  // namespace Surface

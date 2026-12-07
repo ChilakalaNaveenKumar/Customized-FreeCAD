@@ -47,3 +47,25 @@ class TestGeomFillSurface(unittest.TestCase):
         self.assertFalse(fill.Shape.isNull())
         self.assertAlmostEqual(fill.Shape.BoundBox.ZMin, 5.0, places=6)
         self.assertAlmostEqual(fill.Shape.BoundBox.ZMax, 5.0, places=6)
+
+    def testReversedListFollowsTheBoundaryList(self):
+        """PIT-P1421: a reversed flag belongs to its boundary, however the wire gets reordered"""
+        corners = [vec(0, 0, 0), vec(10, 0, 3), vec(12, 9, 0), vec(-1, 10, 6)]
+        near = self.doc.addObject("Part::Feature", "Near")
+        near.Shape = Part.makeLine(corners[0], corners[1])
+        far = self.doc.addObject("Part::Feature", "Far")
+        far.Shape = Part.makeLine(corners[2], corners[3])
+
+        def normalWithReversed(boundaries, reversedObject):
+            fill = self.doc.addObject("Surface::GeomFillSurface", "Fill")
+            fill.BoundaryList = [(obj, "Edge1") for obj in boundaries]
+            fill.ReversedList = [obj is reversedObject for obj in boundaries]
+            self.doc.recompute()
+            face = fill.Shape.Faces[0]
+            u0, u1, v0, v1 = face.ParameterRange
+            return face.normalAt((u0 + u1) / 2, (v0 + v1) / 2)
+
+        for reversedObject in (near, far):
+            first = normalWithReversed([near, far], reversedObject)
+            second = normalWithReversed([far, near], reversedObject)
+            self.assertGreater(first.dot(second), 0.99, reversedObject.Name)
