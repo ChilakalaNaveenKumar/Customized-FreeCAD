@@ -92,6 +92,25 @@ def test_a_site_restore_timers_survive_a_closed_document():  # OUR-LOG-03
     )
 
 
+def test_wall_context_menu_names_the_flip_action():  # GH-27683
+    import Arch
+    import Draft
+
+    Gui.activateWorkbench("BIMWorkbench")
+    doc = App.newDocument("BWallMenu")
+    wall = Arch.makeWall(Draft.make_line(App.Vector(0, 0, 0), App.Vector(2000, 0, 0)))
+    doc.recompute()
+    menu = QtGui.QMenu()
+    wall.ViewObject.Proxy.setupContextMenu(wall.ViewObject, menu)
+    texts = [a.text() for a in menu.actions()]
+    flip = [a for a in menu.actions() if "Flip" in a.text()]
+    check(
+        len(flip) == 1 and "Left/Right" in flip[0].text() and flip[0].toolTip(),
+        "the wall context menu explains that the flip swaps Left/Right alignment (%r)" % (texts,),
+    )
+    App.closeDocument(doc.Name)
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
