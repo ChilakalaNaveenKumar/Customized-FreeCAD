@@ -239,6 +239,8 @@ void MenuManager::setup(MenuItem* menuItems) const
                 std::string menuName = item->command();
                 QMenu* menu = menuBar->addMenu(QApplication::translate("Workbench", menuName.c_str()));
                 action = menu->menuAction();
+                // show command tooltips for every item, not only for grouped commands
+                menu->setToolTipsVisible(true);
                 menu->setObjectName(QString::fromLatin1(menuName.c_str()));
                 action->setObjectName(QString::fromLatin1(menuName.c_str()));
             }
@@ -293,6 +295,7 @@ void MenuManager::setup(MenuItem* item, QMenu* menu) const
                         QApplication::translate("Workbench", menuName.c_str())
                     );
                     QAction* action = submenu->menuAction();
+                    submenu->setToolTipsVisible(true);
                     submenu->setObjectName(QString::fromLatin1(item->command().c_str()));
                     action->setObjectName(QString::fromLatin1(item->command().c_str()));
                     // set the menu user data
