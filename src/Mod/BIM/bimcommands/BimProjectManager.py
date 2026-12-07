@@ -181,11 +181,16 @@ class BIM_ProjectManager:
             self.building = None
 
         # reading form values
-        buildingWidth = safe_quantity(self.form.buildingWidth.text()).Value
-        buildingLength = safe_quantity(self.form.buildingLength.text()).Value
-        distVAxes = safe_quantity(self.form.distVAxes.text()).Value
-        distHAxes = safe_quantity(self.form.distHAxes.text()).Value
-        levelHeight = safe_quantity(self.form.levelHeight.text()).Value
+        try:
+            buildingWidth = safe_quantity(self.form.buildingWidth.text()).Value
+            buildingLength = safe_quantity(self.form.buildingLength.text()).Value
+            distVAxes = safe_quantity(self.form.distVAxes.text()).Value
+            distHAxes = safe_quantity(self.form.distHAxes.text()).Value
+            levelHeight = safe_quantity(self.form.levelHeight.text()).Value
+            elev = safe_quantity(self.form.siteElevation.text()).Value
+        except ValueError as exc:
+            FreeCAD.Console.PrintError(str(exc) + "\n")
+            return False
         color = self.form.lineColor.property("color").getRgbF()[:3]
 
         # Document creation
@@ -246,7 +251,6 @@ class BIM_ProjectManager:
                 self.site.RefLatitude = self.form.siteLatitude.value()
             if hasattr(self.site, "Declination"):
                 self.site.Declination = self.form.siteDeclination.value()
-            elev = safe_quantity(self.form.siteElevation.text()).Value
             if hasattr(self.site, "Elevation"):
                 self.site.Elevation = elev
             elif hasattr(self.site, "RefElevation"):

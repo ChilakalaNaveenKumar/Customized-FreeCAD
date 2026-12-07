@@ -412,10 +412,17 @@ class BIM_IfcQuantities:
                     if i < 3:  # Length, Width, Height, value can be changed
                         if hasattr(obj, QPROPS[i]):
                             if getattr(obj, QPROPS[i]).getUserPreferred()[0] != val:
-                                setattr(obj, QPROPS[i], val)
-                                if not changed:
-                                    FreeCAD.ActiveDocument.openTransaction("Change quantities")
-                                changed = True
+                                from draftutils.units import safe_quantity
+
+                                try:
+                                    newval = safe_quantity(val).Value
+                                except ValueError as exc:
+                                    FreeCAD.Console.PrintError(str(exc) + "\n")
+                                else:
+                                    if not changed:
+                                        FreeCAD.ActiveDocument.openTransaction("Change quantities")
+                                    changed = True
+                                    setattr(obj, QPROPS[i], newval)
                     d = None
                     if hasattr(obj, "IfcAttributes"):
                         d = obj.IfcAttributes

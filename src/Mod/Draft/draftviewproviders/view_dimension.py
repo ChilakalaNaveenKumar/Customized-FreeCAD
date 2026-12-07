@@ -559,7 +559,9 @@ class ViewProviderLinearDimension(ViewProviderDimensionBase):
         self.text_wld.string = utils.string_encode_coin(self.string)
         self.text_scr.string = utils.string_encode_coin(self.string)
 
-        # Set the lines
+        # Set the lines (setValues never shrinks a field, so clear it first)
+        self.coords.point.deleteValues(0)
+        self.line.coordIndex.deleteValues(0)
         if m == "Screen":
             # Calculate the spacing of the text
             textsize = len(self.string) * vobj.FontSize.Value / 4.0
@@ -1000,6 +1002,8 @@ class ViewProviderAngularDimension(ViewProviderDimensionBase):
                        [self.p4.x, self.p4.y, self.p4.z]]
             # fmt: on
 
+            self.coords.point.deleteValues(0)
+            self.arc.coordIndex.deleteValues(0)
             self.coords.point.setValues(pts1 + pts2 + ext_pts)
 
             p1_idx = pts1_num + pts2_num
@@ -1035,6 +1039,8 @@ class ViewProviderAngularDimension(ViewProviderDimensionBase):
                        [self.p4.x, self.p4.y, self.p4.z]]
             # fmt: on
 
+            self.coords.point.deleteValues(0)
+            self.arc.coordIndex.deleteValues(0)
             self.coords.point.setValues(pts + ext_pts)
             p1_idx = len(pts)
             p4_idx = p1_idx + 1
