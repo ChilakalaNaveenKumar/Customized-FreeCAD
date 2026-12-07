@@ -269,6 +269,35 @@ def t_29399():
     App.closeDocument(doc.Name)
 
 
+def t_32259():
+    # the sketch section view works in a document reopened from a non-ASCII file name (GH-32259)
+    import Part
+
+    f = os.path.join(tempfile.mkdtemp(), "\u4e2d\u6587\u8349\u56fe.FCStd")
+    doc = App.newDocument("gh32259")
+    doc.addObject("Part::Box", "Box")
+    sk = doc.addObject("Sketcher::SketchObject", "Sketch")
+    sk.addGeometry(Part.Circle(App.Vector(0, 0, 0), App.Vector(0, 0, 1), 5), False)
+    doc.recompute()
+    doc.saveAs(f)
+    App.closeDocument(doc.Name)
+    pump(300)
+    doc = App.openDocument(f)
+    pump(500)
+    Gui.ActiveDocument.setEdit("Sketch")
+    pump(800)
+    Gui.runCommand("Sketcher_ViewSection")
+    pump(400)
+    on = doc.Sketch.ViewObject.SectionView
+    report = " ".join(
+        w.toPlainText() for w in Gui.getMainWindow().findChildren(QtWidgets.QTextEdit)
+    )
+    Gui.ActiveDocument.resetEdit()
+    ok = on and "nknown document" not in report
+    log("GH-32259 name:", ascii(doc.Name), "section view on:", on, "PASS" if ok else "FAIL")
+    App.closeDocument(doc.Name)
+
+
 NEEDS_WINDOW = set()
 names = os.environ.get("TESTS", "").split()
 tests = [n for n in sorted(globals()) if n.startswith("t_") and (not names or n in names)]

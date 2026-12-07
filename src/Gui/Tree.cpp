@@ -5665,7 +5665,7 @@ void DocumentItem::slotRecomputed(const App::Document&, const std::vector<App::D
 {
     auto tree = getTree();
     for (auto obj : objs) {
-        if (!obj->isValid()) {
+        if (!obj->isValid() && !obj->isFreezed()) {
             tree->ChangedObjects[obj].set(TreeWidget::CS_Error);
         }
     }
