@@ -957,74 +957,142 @@ def t_33204():
 
 
 def t_33598():
-    # A command run after a multi-key wait leaves no armed shortcut: one Escape closes its dialog (GH-33598)
+    # Reporter's setup: 'M' opens a plain QDialog while 'M, O' exists; one Escape closes it (GH-33598)
     from PySide6 import QtTest
+
+    C = QtCore
+    mw = Gui.getMainWindow()
+
+    def open_dialog(res):
+        dlg = QtWidgets.QDialog()
+
+        def esc():
+            if dlg.isVisible():
+                if res["escapes"] >= 3:
+                    dlg.reject()
+                    return
+                res["escapes"] += 1
+                QtTest.QTest.keyClick(dlg, C.Qt.Key_Escape)
+                C.QTimer.singleShot(400, esc)
+
+        C.QTimer.singleShot(400, esc)
+        dlg.exec()
+        res["closed"] = True
 
     res = {"escapes": 0, "closed": False}
 
     class First:
         def GetResources(self):
-            return {"MenuText": "W4First", "Accel": "Shift+F7"}
+            return {"MenuText": "TEST1", "Accel": "M"}
 
         def IsActive(self):
             return True
 
         def Activated(self):
-            box = QtWidgets.QMessageBox(Gui.getMainWindow())
-            box.setText("first")
-
-            def esc():
-                if box.isVisible() and res["escapes"] < 3:
-                    res["escapes"] += 1
-                    QtTest.QTest.keyClick(box, QtCore.Qt.Key_Escape)
-                    QtCore.QTimer.singleShot(400, esc)
-
-            QtCore.QTimer.singleShot(400, esc)
-            box.exec()
-            res["closed"] = True
+            open_dialog(res)
 
     class Second:
         def GetResources(self):
-            return {"MenuText": "W4Second", "Accel": "Shift+F7, Shift+F8"}
+            return {"MenuText": "TEST2", "Accel": "M, O"}
 
         def IsActive(self):
             return True
 
         def Activated(self):
-            pass
+            res["second"] = True
 
-    Gui.addCommand("W4_First", First())
-    Gui.addCommand("W4_Second", Second())
-    mw = Gui.getMainWindow()
-    # a command gets its QAction when it is first placed in a toolbar: use a custom toolbar
-    bar = App.ParamGet("User parameter:BaseApp/Workbench/Global/Toolbar/W4Bar")
-    bar.SetString("Name", "W4Bar")
-    bar.SetBool("Active", True)
-    for name in ("W4_First", "W4_Second"):
-        bar.SetString(name, "FreeCAD")
-    Gui.activeWorkbench().reloadActive()
-    pump(500)
-    res["actions"] = [len(Gui.Command.get(n).getAction()) for n in ("W4_First", "W4_Second")]
-    doc = App.newDocument("T33598")
-    mw.showNormal()
-    mw.activateWindow()
-    pump(500)
-    # the shortcut manager only withholds an action while a widget has the focus
-    if QtWidgets.QApplication.focusWidget() is None:
-        # another application is in front: make the window Qt's active one anyway
-        QtWidgets.QApplication.setActiveWindow(mw)
+    def focus_view():
+        mw.showNormal()
+        mw.raise_()
+        mw.activateWindow()
+        pump(500)
+        if QtWidgets.QApplication.activeWindow() is not mw:
+            # another application is in front: make the window Qt's active one anyway
+            QtWidgets.QApplication.setActiveWindow(mw)
+            pump(300)
         sub = mw.findChild(QtWidgets.QMdiArea).currentSubWindow()
         (sub.widget() if sub else mw).setFocus()
         pump(300)
-    view = QtWidgets.QApplication.focusWidget() or mw
-    res["focus"] = QtWidgets.QApplication.focusWidget() is not None
-    QtTest.QTest.keyClick(view, QtCore.Qt.Key_F7, QtCore.Qt.ShiftModifier)
-    pump(3500)
+        return QtWidgets.QApplication.focusWidget() or mw
+
+    def wait_as_shortcut_manager(order):
+        # the multi-key wait of ShortcutManager on two plain actions; "old" is onTimer() before
+        # the fix (run the command, then post the reset keys), "new" resets Qt's state first
+        r = {"escapes": 0, "closed": False}
+        a1, a2 = QtGui.QAction("J1", mw), QtGui.QAction("J2", mw)
+        a1.setShortcut(QtGui.QKeySequence("J"))
+        a2.setShortcut(QtGui.QKeySequence("J, O"))
+        mw.addActions([a1, a2])
+        view = focus_view()
+
+        def reset():
+            for kind in (C.QEvent.KeyPress, C.QEvent.KeyRelease):
+                ev = QtGui.QKeyEvent(kind, C.Qt.Key_AsciiTilde, C.Qt.ControlModifier)
+                if order == "old":
+                    QtWidgets.QApplication.postEvent(view, ev)
+                else:
+                    QtWidgets.QApplication.sendEvent(view, ev)
+
+        def on_timer():
+            a1.setEnabled(True)
+            if order == "new":
+                reset()
+            open_dialog(r)
+            if order == "old":
+                reset()
+
+        def withheld():
+            a1.setEnabled(False)
+            for kind in (C.QEvent.KeyPress, C.QEvent.KeyRelease):
+                QtWidgets.QApplication.postEvent(
+                    view, QtGui.QKeyEvent(kind, C.Qt.Key_J, C.Qt.NoModifier)
+                )
+            C.QTimer.singleShot(300, on_timer)
+
+        a1.triggered.connect(withheld)
+        QtTest.QTest.keyClick(view, C.Qt.Key_J)
+        pump(3500)
+        for a in (a1, a2):
+            mw.removeAction(a)
+            a.deleteLater()
+        return r
+
+    Gui.addCommand("tmp_test_1", First())
+    Gui.addCommand("tmp_test_2", Second())
+    # a command gets its QAction when it is first placed in a toolbar: use a custom toolbar
+    bar = App.ParamGet("User parameter:BaseApp/Workbench/Global/Toolbar/W4Bar")
+    bar.SetString("Name", "TESTBARR")
+    bar.SetBool("Active", True)
+    for name in ("tmp_test_1", "tmp_test_2"):
+        bar.SetString(name, "FreeCAD")
+    Gui.activeWorkbench().reloadActive()
+    pump(500)
+    doc = App.newDocument("T33598")
+    out_ = {}
+    for attempt in range(3):
+        res.update(escapes=0, closed=False)
+        view = focus_view()
+        QtTest.QTest.keyClick(view, C.Qt.Key_M)
+        pump(3500)
+        out_ = {
+            "product": dict(res),
+            "old logic": wait_as_shortcut_manager("old"),
+            "new logic": wait_as_shortcut_manager("new"),
+            "attempt": attempt,
+        }
+        state = QtWidgets.QApplication.applicationState()
+        if out_["old logic"]["closed"] or state == C.Qt.ApplicationActive:
+            break
     mw.showMinimized()
     App.closeDocument(doc.Name)
     App.ParamGet("User parameter:BaseApp/Workbench/Global/Toolbar").RemGroup("W4Bar")
     Gui.activeWorkbench().reloadActive()
-    log("GH-33598", res, "PASS" if res["closed"] and res["escapes"] == 1 else "FAIL")
+    ok = (
+        out_["product"] == {"escapes": 1, "closed": True}
+        and out_["old logic"]["escapes"] == 2
+        and out_["new logic"]["escapes"] == 1
+    )
+    log("GH-33598", out_, "PASS" if ok else "FAIL")
 
 
 def t_31408():
