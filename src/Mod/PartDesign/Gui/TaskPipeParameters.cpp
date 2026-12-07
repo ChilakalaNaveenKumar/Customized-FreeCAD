@@ -553,16 +553,16 @@ bool TaskPipeParameters::accept()
         }
 
         if (!dlg.radioXRef->isChecked()) {
-            if (!pcActiveBody->hasObject(spine) && !pcActiveBody->getOrigin()->hasObject(spine)) {
+            if (spine && !pcActiveBody->hasObject(spine)
+                && !pcActiveBody->getOrigin()->hasObject(spine)) {
                 pipe->Spine.setValue(
                     PartDesignGui::TaskFeaturePick::makeCopy(spine, "", dlg.radioIndependent->isChecked()),
                     pipe->Spine.getSubValues()
                 );
                 copies.push_back(pipe->Spine.getValue());
             }
-            else if (
-                !pcActiveBody->hasObject(auxSpine) && !pcActiveBody->getOrigin()->hasObject(auxSpine)
-            ) {
+            if (auxSpine && !pcActiveBody->hasObject(auxSpine)
+                && !pcActiveBody->getOrigin()->hasObject(auxSpine)) {
                 pipe->AuxiliarySpine.setValue(
                     PartDesignGui::TaskFeaturePick::makeCopy(
                         auxSpine,
