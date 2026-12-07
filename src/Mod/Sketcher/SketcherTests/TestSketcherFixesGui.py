@@ -1199,3 +1199,53 @@ class TestSketcherFixesGui(SketcherGuiTestCase):
         self.assertEqual(kinds, ["Distance", "Horizontal", "PointOnObject"])
         self.assertEqual(self.sketch.solve(), 0, "the sketch does not solve")
         FreeCADGui.ActiveDocument.resetEdit()
+
+    # GH-27997
+    def test_expression_stored_in_a_variable_set_has_its_value_before_the_sketch_closes(self):
+        varset = self.doc.addObject("App::VarSet", "VarSet")
+        varset.addProperty("App::PropertyLength", "Length", "Base")
+        varset.Length = 20
+        self.sketch.addGeometry(
+            Part.LineSegment(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(30, 0, 0)), False
+        )
+        distance = self.sketch.addConstraint(Sketcher.Constraint("Distance", 0, 30.0))
+        self.doc.recompute()
+        FreeCADGui.ActiveDocument.setEdit(self.sketch.Name)
+        self.flush_gui(150)
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(self.sketch, "Constraint%d" % (distance + 1))
+        seen = {}
+
+        def store_in_varset(dialog):
+            spin = dialog.findChild(QtGui.QAbstractSpinBox, "labelEdit")
+            self.click(spin.findChild(QtGui.QLabel), QtCore.QPoint(2, 2))
+            self.flush_gui(100)
+            editor = [
+                w
+                for w in QtGui.QApplication.topLevelWidgets()
+                if w.isVisible() and w.metaObject().className() == "Gui::Dialog::DlgExpressionInput"
+            ][0]
+            editor.findChild(QtGui.QPlainTextEdit, "expression").setPlainText("VarSet.Length / 2")
+            self.flush_gui(100)
+            editor.findChild(QtGui.QCheckBox, "checkBoxVarSets").setChecked(True)
+            self.flush_gui(50)
+            combo = editor.findChild(QtGui.QComboBox, "comboBoxVarSet")
+            seen["varsets"] = [combo.itemText(i) for i in range(combo.count())]
+            editor.findChild(QtGui.QLineEdit, "lineEditPropNew").setText("Height")
+            self.flush_gui(100)
+            ok = editor.findChild(QtGui.QDialogButtonBox).button(QtGui.QDialogButtonBox.Ok)
+            seen["ok enabled"] = ok.isEnabled()
+            ok.click()
+            self.flush_gui(100)
+            seen["height"] = getattr(varset, "Height", None)
+            dialog.accept()
+
+        self.run_with_modal(
+            lambda: FreeCADGui.runCommand("Sketcher_ChangeDimensionConstraint"), store_in_varset
+        )
+        self.assertTrue(seen["ok enabled"], seen)
+        self.assertIsNotNone(seen["height"], seen)
+        self.assertAlmostEqual(seen["height"].Value, 10.0, msg="new property not initialised")
+        self.assertAlmostEqual(self.sketch.Constraints[distance].Value, 10.0)
+        self.assertAlmostEqual(self.sketch.Geometry[0].length(), 10.0, places=6)
+        FreeCADGui.ActiveDocument.resetEdit()
