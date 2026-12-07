@@ -318,7 +318,12 @@ void TaskFemConstraintContact::removeFromSelectionSlave()
                         itr
                     )]) {  // if selected sub element's object equals the one in old list
                            // then it was added before so mark for deletion
-                    itemsToDel.push_back(std::distance(SubElements.begin(), itr));
+                    // only references listed on this side are removed
+                    if (!ui->lw_referencesSlave
+                             ->findItems(makeRefText(obj, subName), Qt::MatchExactly)
+                             .isEmpty()) {
+                        itemsToDel.push_back(std::distance(SubElements.begin(), itr));
+                    }
                 }
             }
         }
@@ -332,7 +337,16 @@ void TaskFemConstraintContact::removeFromSelectionSlave()
     // Update UI
     {
         QSignalBlocker block(ui->lw_referencesSlave);
-        ui->lw_referencesSlave->clear();
+        for (int i = ui->lw_referencesSlave->count() - 1; i >= 0; i--) {
+            QString text = ui->lw_referencesSlave->item(i)->text();
+            bool kept = false;
+            for (size_t j = 0; j < Objects.size() && !kept; j++) {
+                kept = makeRefText(Objects[j], SubElements[j]) == text;
+            }
+            if (!kept) {
+                delete ui->lw_referencesSlave->takeItem(i);
+            }
+        }
     }
     pcConstraint->References.setValues(Objects, SubElements);
     updateUI();
@@ -466,7 +480,12 @@ void TaskFemConstraintContact::removeFromSelectionMaster()
                         itr
                     )]) {  // if selected sub element's object equals the one in old list
                            // then it was added before so mark for deletion
-                    itemsToDel.push_back(std::distance(SubElements.begin(), itr));
+                    // only references listed on this side are removed
+                    if (!ui->lw_referencesMaster
+                             ->findItems(makeRefText(obj, subName), Qt::MatchExactly)
+                             .isEmpty()) {
+                        itemsToDel.push_back(std::distance(SubElements.begin(), itr));
+                    }
                 }
             }
         }
@@ -480,7 +499,16 @@ void TaskFemConstraintContact::removeFromSelectionMaster()
     // Update UI
     {
         QSignalBlocker block(ui->lw_referencesMaster);
-        ui->lw_referencesMaster->clear();
+        for (int i = ui->lw_referencesMaster->count() - 1; i >= 0; i--) {
+            QString text = ui->lw_referencesMaster->item(i)->text();
+            bool kept = false;
+            for (size_t j = 0; j < Objects.size() && !kept; j++) {
+                kept = makeRefText(Objects[j], SubElements[j]) == text;
+            }
+            if (!kept) {
+                delete ui->lw_referencesMaster->takeItem(i);
+            }
+        }
     }
     pcConstraint->References.setValues(Objects, SubElements);
     updateUI();
