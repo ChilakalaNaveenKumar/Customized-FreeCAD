@@ -2,7 +2,7 @@
 
 #include <unordered_map>
 #ifndef FC_DEBUG
-#include <random>
+#include <limits>
 #endif
 
 #include "ElementMap.h"
@@ -591,29 +591,39 @@ MappedName ElementMap::setElementName(const IndexedName& element,
         sid = &_sid;
     }
 
-    std::ostringstream ss;
     Data::MappedName mappedName(name);
-    for (int i = 0;;) {
-        IndexedName existing;
-        MappedName res = this->addName(mappedName, element, *sid, overwrite, &existing);
-        if (res) {
-            return res;
-        }
-        const int maxAttempts {100};
-        if (++i == maxAttempts) {
-            FC_ERR("unresolved duplicate element mapping '"  // NOLINT
-                   << name << ' ' << element << '/' << existing);
-            return name;
-        }
-        if (sid != &_sid) {
-            _sid = *sid;
-        }
-        mappedName = renameDuplicateElement(i, element, existing, name, _sid, masterTag);
-        if (!mappedName) {
-            return name;
-        }
-        sid = &_sid;
+    IndexedName existing;
+    MappedName res = this->addName(mappedName, element, *sid, overwrite, &existing);
+    if (res) {
+        return res;
     }
+
+    // The name is taken: append the first free counted suffix, found by doubling then halving,
+    // so that any number of equal names stays distinct and the result is repeatable
+    auto isFree = [&](int index) {
+        ElementIDRefs sids = *sid;
+        auto renamed = renameDuplicateElement(index, element, existing, name, sids, masterTag);
+        return this->mappedNames.find(renamed) == this->mappedNames.end();
+    };
+    int used = 0;
+    int free = 1;
+    while (free < std::numeric_limits<int>::max() / 2 && !isFree(free)) {
+        used = free;
+        free *= 2;
+    }
+    while (free - used > 1) {
+        int middle = used + (free - used) / 2;
+        (isFree(middle) ? free : used) = middle;
+    }
+    _sid = *sid;
+    mappedName = renameDuplicateElement(free, element, existing, name, _sid, masterTag);
+    res = this->addName(mappedName, element, _sid, overwrite, &existing);
+    if (!res) {
+        FC_ERR("unresolved duplicate element mapping '"  // NOLINT
+               << name << ' ' << element << '/' << existing);
+        return name;
+    }
+    return res;
 }
 
 // try to hash element name while preserving the source tag
@@ -760,18 +770,8 @@ MappedName ElementMap::renameDuplicateElement(int index,
                                               ElementIDRefs& sids,
                                               long masterTag) const
 {
-    int idx {0};
-#ifdef FC_DEBUG
-    idx = index;
-#else
-    static std::random_device _RD;
-    static std::mt19937 _RGEN(_RD());
-    static std::uniform_int_distribution<> _RDIST(1, 10000);
-    (void)index;
-    idx = _RDIST(_RGEN);
-#endif
     std::ostringstream ss;
-    ss << ELEMENT_MAP_PREFIX << 'D' << std::hex << idx;
+    ss << ELEMENT_MAP_PREFIX << 'D' << std::hex << index;
     MappedName renamed(name);
     encodeElementName(element.getType()[0], renamed, ss, &sids, masterTag);
     FC_TRACE("resolved duplicate element mapping '"  // NOLINT

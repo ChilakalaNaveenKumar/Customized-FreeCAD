@@ -117,6 +117,38 @@ TEST_F(ElementMapTest, setElementNameNoOverwrite)
     EXPECT_EQ(findAllResult[1].first, anotherMappedName);
 }
 
+// GH-28996: equal names get a counted suffix, so any number of them stays distinct and repeatable
+TEST_F(ElementMapTest, setElementNameManyEqualNames)
+{
+    const int count = 20000;
+    Data::MappedName mappedName("SAME");
+    auto fill = [&](Data::ElementMap& elementMap) {
+        std::vector<std::string> names;
+        for (int i = 1; i <= count; ++i) {
+            auto res = elementMap.setElementName(Data::IndexedName("Face", i), mappedName, 0);
+            names.push_back(res.toString());
+        }
+        return names;
+    };
+    Data::ElementMap elementMap;
+    auto names = fill(elementMap);
+    Data::ElementMap elementMap2;
+
+    EXPECT_EQ(names[0], "SAME");
+    EXPECT_EQ(names[1], "SAME;D1");
+    EXPECT_EQ(names[2], "SAME;D2");
+    EXPECT_EQ(std::set<std::string>(names.begin(), names.end()).size(), count);
+    EXPECT_EQ(elementMap.find(Data::IndexedName("Face", count)).toString(), names[count - 1]);
+    EXPECT_EQ(elementMap.find(Data::MappedName(names[count - 1])), Data::IndexedName("Face", count));
+    EXPECT_EQ(fill(elementMap2), names);
+
+    // a freed suffix or one taken by an older file never leads to a clash
+    elementMap.erase(Data::MappedName("SAME;D5"));
+    auto again = elementMap.setElementName(Data::IndexedName("Face", count + 1), mappedName, 0);
+    EXPECT_EQ(elementMap.find(again), Data::IndexedName("Face", count + 1));
+    EXPECT_EQ(elementMap.find(Data::MappedName(names[7])), Data::IndexedName("Face", 8));
+}
+
 TEST_F(ElementMapTest, setElementNameWithOverwrite)
 {
     // Arrange
