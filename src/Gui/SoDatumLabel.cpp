@@ -233,11 +233,13 @@ SoDatumLabel::SoDatumLabel()
     SO_NODE_DEFINE_ENUM_VALUE(Type, ANGLE);
     SO_NODE_DEFINE_ENUM_VALUE(Type, RADIUS);
     SO_NODE_DEFINE_ENUM_VALUE(Type, DIAMETER);
+    SO_NODE_DEFINE_ENUM_VALUE(Type, SYMMETRIC);
     SO_NODE_DEFINE_ENUM_VALUE(Type, ARCLENGTH);
     SO_NODE_SET_SF_ENUM_TYPE(datumtype, Type);
 
     SO_NODE_ADD_FIELD(param1, (0.F));
     SO_NODE_ADD_FIELD(param2, (0.F));
+    SO_NODE_ADD_FIELD(param3, (0.F));  // a registered field notifies and redraws (PIT-P0237)
     SO_NODE_ADD_FIELD(param4, (0.F));
     SO_NODE_ADD_FIELD(param5, (0.F));
     SO_NODE_ADD_FIELD(param6, (0.F));
