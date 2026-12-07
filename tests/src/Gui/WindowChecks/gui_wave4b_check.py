@@ -1559,7 +1559,96 @@ def t_29246():
     )
 
 
+def t_9806():
+    # Turntable: after a 90 degree roll, horizontal and vertical drags still turn about two axes (GH-9806)
+    from PySide6 import QtOpenGLWidgets
+
+    pv = App.ParamGet("User parameter:BaseApp/Preferences/View")
+    old_orbit = pv.GetInt("OrbitStyle", 4)
+    doc = App.newDocument("T9806")
+    doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    view = Gui.ActiveDocument.ActiveView
+    old = view.getNavigationType()
+    view.setNavigationType("Gui::TouchpadNavigationStyle")
+    pv.SetInt("OrbitStyle", 0)
+    Gui.getMainWindow().resize(1200, 800)
+    view.viewFront()
+    view.fitAll()
+    pump(1500)
+    gl = max(
+        (
+            w
+            for w in Gui.getMainWindow().findChildren(QtOpenGLWidgets.QOpenGLWidget)
+            if w.isVisible()
+        ),
+        key=lambda w: w.width() * w.height(),
+    )
+    c = gl.rect().center()
+    alt = QtCore.Qt.AltModifier
+    none = QtCore.Qt.NoModifier
+
+    def move(dx, dy, mod):
+        p = QtCore.QPointF(c.x() + dx, c.y() + dy)
+        ev = QtGui.QMouseEvent(
+            QtCore.QEvent.MouseMove,
+            p,
+            gl.mapToGlobal(p),
+            QtCore.Qt.NoButton,
+            QtCore.Qt.NoButton,
+            mod,
+        )
+        QtWidgets.QApplication.sendEvent(gl, ev)
+        pump(120)
+
+    def drag(start, dx, dy):
+        view.setCameraOrientation(start)
+        pump(300)
+        move(0, 0, none)
+        QtWidgets.QApplication.sendEvent(
+            gl, QtGui.QKeyEvent(QtCore.QEvent.KeyPress, QtCore.Qt.Key_Alt, alt)
+        )
+        pump(100)
+        for k in (0.1, 0.4, 0.7, 1.0):
+            move(dx * k, dy * k, alt)
+        end = view.getCameraOrientation()
+        move(dx, dy, none)
+        QtWidgets.QApplication.sendEvent(
+            gl, QtGui.QKeyEvent(QtCore.QEvent.KeyRelease, QtCore.Qt.Key_Alt, none)
+        )
+        pump(100)
+        delta = end.multiply(start.inverted())
+        a = delta.Axis
+        return tuple(round(v, 3) for v in (a.x, a.y, a.z)), round(delta.Angle, 4)
+
+    front = view.getCameraOrientation()
+    rolled = front.multiply(App.Rotation(App.Vector(0, 0, 1), 90))
+    res = {
+        "front h": drag(front, 80, 0),
+        "front v": drag(front, 0, 80),
+        "rolled h": drag(rolled, 80, 0),
+        "rolled v": drag(rolled, 0, 80),
+    }
+    view.setNavigationType(old)
+    pv.SetInt("OrbitStyle", old_orbit)
+    App.closeDocument(doc.Name)
+
+    def par(a, b):
+        return abs(sum(x * y for x, y in zip(a, b)))
+
+    z, x = (0, 0, 1), (1, 0, 0)
+    ok = (
+        par(res["front h"][0], z) > 0.99
+        and par(res["front v"][0], x) > 0.99
+        and par(res["rolled v"][0], z) > 0.99
+        and par(res["rolled h"][0], res["rolled v"][0]) < 0.1
+        and all(v[1] > 0.01 for v in res.values())
+    )
+    log("GH-9806 world axis and angle of each drag:", res, "PASS" if ok else "FAIL")
+
+
 NEEDS_WINDOW = {
+    "t_9806",
     "t_27588",
     "t_22847",
     "t_22847v",

@@ -343,6 +343,22 @@ private:
         float angle {};
         rot.getValue(axis, angle);
         SbVec3f dif = point1 - point2;
+        SbVec3f zscreen(0, 0, 1);
+        this->worldToScreen.multDirMatrix(zscreen, zscreen);
+        const float upLength = std::hypot(zscreen[0], zscreen[1]);
+        if (upLength > 0.05F && fabs(zscreen[0]) > 1e-4F * upLength) {
+            // rolled camera: tilt and spin follow the direction of world Z on the screen (#9806)
+            const SbVec2f up(zscreen[0] / upLength, zscreen[1] / upLength);
+            const float along = dif[0] * up[0] + dif[1] * up[1];
+            const float across = dif[0] * up[1] - dif[1] * up[0];
+            if (fabs(along) > fabs(across)) {
+                rot.setValue(SbVec3f(up[1], -up[0], 0), along < 0 ? -angle : angle);
+            }
+            else {
+                rot.setValue(zscreen, across > 0 ? -angle : angle);
+            }
+            return rot;
+        }
         if (fabs(dif[1]) > fabs(dif[0])) {
             SbVec3f xaxis(1, 0, 0);
             if (dif[1] < 0) {
