@@ -123,7 +123,7 @@ protected:
     const char* UUIDAluminumAppearance = "3c6d0407-66b3-48ea-a2e8-ee843edf0311";
     const char* UUIDAluminumMixed =  "5f546608-fcbb-40db-98d7-d8e104eb33ce";
     const char* UUIDAluminumPhysical = "a8e60089-550d-4370-8e7e-1734db12a3a9";
-    const char* UUIDBrassAppearance = "fff3d5c8-98c3-4ee2-8fe5-7e17403c48fcc";
+    const char* UUIDBrassAppearance = "fff3d5c8-98c3-4ee2-8fe5-7e17403c48fc";
 };
 
 TEST_F(TestMaterialFilter, TestFilters)

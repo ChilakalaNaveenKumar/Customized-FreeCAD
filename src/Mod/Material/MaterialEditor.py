@@ -219,7 +219,8 @@ class MaterialEditor:
                     if (kk == "Standard Code") and ("Norm" in data) and data["Norm"]:
                         it.setText(data["Norm"])
                         del data["Norm"]
-                    it.setText("")
+                    else:
+                        it.setText("")
 
         userGroup = root.child(gg + 1, 0)
         userGroup.setRowCount(0)
@@ -550,7 +551,7 @@ class MaterialEditor:
         if "DiffuseColor" in mat:
             diffcol = mat["DiffuseColor"]
         elif "ViewColor" in mat:
-            diffcol = mat["ViwColor"]
+            diffcol = mat["ViewColor"]
         elif "Color" in mat:
             diffcol = mat["Color"]
         if "SpecularColor" in mat:

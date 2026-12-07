@@ -37,7 +37,7 @@ UUIDAcrylicLegacy = ""  # This can't be known until it is loaded
 UUIDAluminumAppearance = "3c6d0407-66b3-48ea-a2e8-ee843edf0311"
 UUIDAluminumMixed = "5f546608-fcbb-40db-98d7-d8e104eb33ce"
 UUIDAluminumPhysical = "a8e60089-550d-4370-8e7e-1734db12a3a9"
-UUIDBrassAppearance = "fff3d5c8-98c3-4ee2-8fe5-7e17403c48fcc"
+UUIDBrassAppearance = "fff3d5c8-98c3-4ee2-8fe5-7e17403c48fc"
 
 
 class MaterialFilterTestCases(unittest.TestCase):
