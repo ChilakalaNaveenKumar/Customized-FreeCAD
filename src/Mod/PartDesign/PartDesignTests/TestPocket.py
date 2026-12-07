@@ -291,6 +291,53 @@ class TestPocket(unittest.TestCase):
         self.Doc.recompute()
         self.assertFalse(self.Pocket.isValid())
 
+    def testPocketOnInsideOutBaseStillCuts(self):
+        """A base solid with reversed orientation is cut, not left unchanged or padded (GH-18861)"""
+        base = self.Doc.addObject("Part::Feature", "Reversed")
+        base.Shape = Part.makeBox(40, 30, 10).reversed()
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        body.BaseFeature = base
+        self.Doc.recompute()
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.Placement.Base = FreeCAD.Vector(0, 0, 10)
+        TestSketcherApp.CreateRectangleSketch(sketch, (5, 5), (10, 7))
+        pocket = body.newObject("PartDesign::Pocket", "Pocket")
+        pocket.Profile = sketch
+        pocket.Length = 4
+        self.Doc.recompute()
+        self.assertTrue(pocket.isValid(), pocket.getStatusString())
+        self.assertAlmostEqual(pocket.Shape.Volume, 40 * 30 * 10 - 10 * 7 * 4, 6)
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = sketch
+        pad.Length = 4
+        self.Doc.recompute()
+        self.assertTrue(pad.isValid(), pad.getStatusString())
+        self.assertAlmostEqual(pad.Shape.Volume, 40 * 30 * 10, 6)
+        self.assertAlmostEqual(pad.Shape.BoundBox.ZMax, 14, 6)
+
+    def testFirstPocketOnAFaceOfAnotherBodySaysWhy(self):
+        """A first-feature pocket sketched on another body's face has nothing to cut (GH-15971)"""
+        other = self.Doc.addObject("PartDesign::Body", "Other")
+        box = other.newObject("PartDesign::AdditiveBox", "Box")
+        box.Length, box.Width, box.Height = 40, 30, 10
+        self.Doc.recompute()
+        for mode in ("Length", "ThroughAll", "UpToFirst", "UpToFace"):
+            body = self.Doc.addObject("PartDesign::Body", "Body")
+            body.Placement.Base = FreeCAD.Vector(100, 0, 0)
+            sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+            sketch.AttachmentSupport = (box, ["Face6"])
+            sketch.MapMode = "FlatFace"
+            TestSketcherApp.CreateRectangleSketch(sketch, (5, 5), (10, 7))
+            pocket = body.newObject("PartDesign::Pocket", "Pocket")
+            pocket.Profile = sketch
+            pocket.Length = 4
+            pocket.Type = mode
+            self.Doc.recompute()
+            self.assertFalse(pocket.isValid(), mode)
+            self.assertIn("without a base feature", pocket.getStatusString(), mode)
+            self.assertTrue(pocket.Shape.isNull(), mode)
+            self.assertAlmostEqual(other.Shape.Volume, 40 * 30 * 10, 6)
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestPocket")

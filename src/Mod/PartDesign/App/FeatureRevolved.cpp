@@ -525,6 +525,11 @@ void Revolved::setResult(const TopoShape& base, const TopoShape& revolved)
     // set the additive shape property for later usage in e.g. pattern
     this->AddSubShape.setValue(result);
 
+    if (base.isNull() && getAddSubType() == FeatureAddSub::Type::Subtractive) {
+        throw Base::RuntimeError(
+            QT_TRANSLATE_NOOP("Exception", "Cannot subtract the revolution without a base feature")
+        );
+    }
     if (!base.isNull()) {
         result = makeShape(base, result);
         // store shape before refinement

@@ -520,6 +520,8 @@ Part::TopoShape Feature::getBaseTopoShape(bool silent) const
     else if (!result.hasSubShape(TopAbs_SOLID)) {
         result.setShape(TopoDS_Shape());
     }
+    // an inside-out base makes every boolean on it give the opposite or no result
+    result.fixSolidOrientation();
     return result;
 }
 

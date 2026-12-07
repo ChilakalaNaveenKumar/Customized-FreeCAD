@@ -130,6 +130,31 @@ class TestRevolve(unittest.TestCase):
         for actual, expected in zip(reference_values, direct_values):
             self.assertAlmostEqual(actual, expected)
 
+    def testFirstGrooveOnAFaceOfAnotherBodySaysWhy(self):
+        """A groove with nothing to cut reports it instead of becoming a solid (GH-15971)"""
+        other = self.Doc.addObject("PartDesign::Body", "Other")
+        box = other.newObject("PartDesign::AdditiveBox", "Box")
+        box.Length, box.Width, box.Height = 40, 30, 10
+        self.Doc.recompute()
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        body.Placement.Base = FreeCAD.Vector(100, 0, 0)
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.AttachmentSupport = (box, ["Face6"])
+        sketch.MapMode = "FlatFace"
+        points = [(5, 5), (15, 5), (15, 12), (5, 12)]
+        for i in range(4):
+            a, b = points[i], points[(i + 1) % 4]
+            sketch.addGeometry(Part.LineSegment(FreeCAD.Vector(*a, 0), FreeCAD.Vector(*b, 0)))
+        groove = body.newObject("PartDesign::Groove", "Groove")
+        groove.Profile = sketch
+        groove.ReferenceAxis = (sketch, ["H_Axis"])
+        groove.Angle = 90
+        self.Doc.recompute()
+        self.assertFalse(groove.isValid())
+        self.assertIn("without a base feature", groove.getStatusString())
+        self.assertTrue(body.Shape.isNull())
+        self.assertAlmostEqual(other.Shape.Volume, 40 * 30 * 10, 6)
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestRevolve")

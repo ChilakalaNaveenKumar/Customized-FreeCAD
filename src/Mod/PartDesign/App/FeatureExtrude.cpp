@@ -541,6 +541,14 @@ App::DocumentObjectExecReturn* FeatureExtrude::buildExtrusion(ExtrudeOptions opt
     std::string method2(Type2.getValueAsString());
 
     // Validate parameters
+    // "Length" still builds the AddSubShape for previews; the other modes need the base
+    if (getBaseTopoShape(true).isNull() && getAddSubType() == FeatureAddSub::Type::Subtractive
+        && method != "Length" && method != "TwoLengths") {
+        return new App::DocumentObjectExecReturn(
+            QT_TRANSLATE_NOOP("Exception", "Cannot subtract the extrusion without a base feature")
+        );
+    }
+
     double L = method == "ThroughAll" ? getThroughAllLength()
         : method == "Length"          ? Length.getValue()
                                       : 0.0;
