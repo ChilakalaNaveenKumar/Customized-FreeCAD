@@ -2398,6 +2398,52 @@ def t_24296():
     log("GH-24296", res, "PASS" if res.get("chooser") and not res.get("over button") else "FAIL")
 
 
+def t_33878():
+    # with "Suggest actions" off, a new PartDesign document shows no suggestion task boxes (GH-33878)
+    grp = App.ParamGet("User parameter:BaseApp/Preferences/General")
+    old = grp.GetBool("ShowTaskWatcher", True)
+    grp.SetBool("ShowTaskWatcher", False)
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    pump(500)
+    start_wb = Gui.activeWorkbench().name()
+    Gui.activateWorkbench(
+        "NoneWorkbench"
+    )  # re-activating PartDesign installs its suggestion watchers
+    pump(300)
+    Gui.activateWorkbench("PartDesignWorkbench")
+    pump(800)
+    doc = App.newDocument("T33878")
+    pump(1500)
+    tv = next(
+        w for w in mw.findChildren(QtWidgets.QWidget) if w.inherits("Gui::TaskView::TaskView")
+    )
+    shown = sorted(
+        {
+            b.text()
+            for b in tv.findChildren(QtWidgets.QAbstractButton)
+            if b.isVisibleTo(tv) and b.text()
+        }
+    )
+    grp.SetBool("ShowTaskWatcher", True)
+    pump(800)
+    back = any(
+        b.isVisibleTo(tv) and b.text() == "New Body"
+        for b in tv.findChildren(QtWidgets.QAbstractButton)
+    )
+    grp.SetBool("ShowTaskWatcher", old)
+    mw.showMinimized()
+    App.closeDocument(doc.Name)
+    Gui.activateWorkbench(start_wb)
+    log(
+        "GH-33878 shown with suggestions off:",
+        shown,
+        "shown again when on:",
+        back,
+        "PASS" if not shown and back else "FAIL",
+    )
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 for t in [

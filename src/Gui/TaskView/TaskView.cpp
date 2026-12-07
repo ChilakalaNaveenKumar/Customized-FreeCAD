@@ -859,7 +859,8 @@ void TaskView::addTaskWatcher(TaskIndex index)
     removeActiveTaskWatcher();
 
     TaskInfo& taskInfo = taskInfos[index];
-    if (taskInfo.ActiveDialog) {
+    // with "Suggest actions" off no watcher box goes into the panel (GH-33878)
+    if (taskInfo.ActiveDialog || !showTaskWatcher) {
         return;
     }
 
