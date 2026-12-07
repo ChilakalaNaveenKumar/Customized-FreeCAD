@@ -4871,6 +4871,11 @@ const Sketcher::Sketch& ViewProviderSketch::getSolvedSketch() const
     return const_cast<const Sketcher::SketchObject*>(getSketchObject())->getSolvedSketch();
 }
 
+bool ViewProviderSketch::undoLastToolStep()
+{
+    return sketchHandler && sketchHandler->undoLastStep();
+}
+
 void ViewProviderSketch::deleteSelected()
 {
     std::vector<Gui::SelectionObject> selection;
@@ -5693,9 +5698,11 @@ void ViewProviderSketch::generateContextMenu(const Gui::View3DInventorViewer* vi
     }
     // create context menu
     Gui::Application::Instance->setupContextMenu("Sketch", &menu);
-    QMenu contextMenu(viewer->getGLWidget());
-    Gui::MenuManager::getInstance()->setupContextMenu(&menu, contextMenu);
-    contextMenu.exec(QCursor::pos());
+    // not a blocking stack menu: quitting with it open deletes the 3D view under it (GH-33776)
+    auto contextMenu = new QMenu(viewer->getGLWidget());
+    contextMenu->setAttribute(Qt::WA_DeleteOnClose);
+    Gui::MenuManager::getInstance()->setupContextMenu(&menu, *contextMenu);
+    contextMenu->popup(QCursor::pos());
 }
 
 void ViewProviderSketch::preselectToSelection(const std::stringstream& ss,

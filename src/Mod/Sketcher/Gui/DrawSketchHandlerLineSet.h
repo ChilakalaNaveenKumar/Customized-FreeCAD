@@ -1312,6 +1312,15 @@ private:
         ensureFocus();
     }
 
+    bool undoLastStep() override
+    {
+        if (state() != SelectMode::SeekSecond || geoEltIds.empty()) {
+            return false;
+        }
+        undoLastPoint();
+        return true;
+    }
+
     void undoLastPoint()
     {
         // can only delete last pole/knot if it exists

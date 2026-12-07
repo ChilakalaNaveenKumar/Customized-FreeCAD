@@ -48,6 +48,10 @@ bool ShortcutListener::eventFilter(QObject* obj, QEvent* event)
             pViewProvider->deleteSelected();
             return true;
         }
+        if (kevent->matches(QKeySequence::Undo) && pViewProvider->undoLastToolStep()) {
+            kevent->accept();
+            return true;
+        }
     }
 
     return QObject::eventFilter(obj, event);

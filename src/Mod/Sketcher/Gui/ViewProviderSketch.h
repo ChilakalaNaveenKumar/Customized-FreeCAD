@@ -716,6 +716,8 @@ public:
     //@}
 
     void deleteSelected();
+    /// Undo pressed in the editor: lets the running tool take back its last step (GH-9789)
+    bool undoLastToolStep();
 
     bool isSelected(const std::string& ss) const;
     /// Edges joined end to end with geoId, including geoId itself (first). Closed curves

@@ -1614,3 +1614,82 @@ class TestSketcherFixesGui(SketcherGuiTestCase):
         }
         # red preselection and green selection: the hovered selected line is between them
         self.assertEqual(colours, {(0.5, 0.5, 0.0)})
+
+    # GH-18703
+    def test_point_moved_from_python_is_redrawn_in_the_editor(self):
+        from pivy import coin
+
+        V = FreeCAD.Vector
+        self.sketch.addGeometry(Part.LineSegment(V(0, 0, 0), V(30, 10, 0)), False)
+        self.edit_in_top_view()
+
+        def drawn_x():
+            search = coin.SoSearchAction()
+            search.setName("CurvesCoordinate0")
+            search.setSearchingAll(True)
+            search.apply(self.view.getViewer().getSoRenderManager().getSceneGraph())
+            points = search.getPath().getTail().point
+            return sorted(round(points[i].getValue()[0], 3) for i in range(points.getNum()))
+
+        self.assertEqual(drawn_x(), [0.0, 30.0])
+        self.sketch.moveGeometry(0, 2, V(50, 10, 0))
+        self.flush_gui(100)
+        self.assertAlmostEqual(self.sketch.Geometry[0].EndPoint.x, 50)
+        self.assertEqual(drawn_x(), [0.0, 50.0], "the editor still shows the old position")
+
+    # GH-9789
+    def test_undo_during_a_polyline_takes_back_one_point(self):
+        V = FreeCAD.Vector
+        # something to fit the view to
+        self.sketch.addGeometry(Part.LineSegment(V(-10, -10, 0), V(60, 50, 0)), True)
+        self.edit_in_top_view()
+        FreeCADGui.runCommand("Sketcher_CreatePolyline")
+        self.flush_gui(150)
+        corners = [V(0, 0, 0), V(20, 3, 0), V(35, 20, 0), V(15, 35, 0)]
+        for corner in corners:
+            self.click_world(corner)
+            self.flush_gui(100)
+        self.assertEqual(self.sketch.GeometryCount, 4)
+
+        def press_undo():
+            event = QtGui.QKeyEvent(
+                QtCore.QEvent.ShortcutOverride, QtCore.Qt.Key_Z, QtCore.Qt.ControlModifier
+            )
+            QtGui.QApplication.sendEvent(self.viewport, event)
+            self.flush_gui(100)
+            return event.isAccepted()
+
+        self.assertTrue(press_undo(), "Undo was not taken by the polyline tool")
+        self.assertEqual(self.sketch.GeometryCount, 3, "not exactly the last segment was undone")
+        # the polyline goes on from the corner before
+        self.click_world(V(45, 40, 0))
+        self.flush_gui(100)
+        self.key_click(self.viewport, QtCore.Qt.Key_Escape)
+        self.key_click(self.viewport, QtCore.Qt.Key_Escape)
+        self.assertEqual(self.sketch.GeometryCount, 4)
+        last = self.sketch.Geometry[3]
+        self.assertLess((last.StartPoint - corners[2]).Length, 1.0)
+        self.assertLess((last.EndPoint - V(45, 40, 0)).Length, 1.0)
+        # with no tool running the shortcut is left to the application
+        self.assertFalse(press_undo())
+
+    # GH-33776
+    def test_closing_the_view_with_the_context_menu_open_does_not_crash(self):
+        V = FreeCAD.Vector
+        self.sketch.addGeometry(Part.LineSegment(V(0, 0, 0), V(30, 10, 0)), False)
+        self.edit_in_top_view()
+        shown = []
+
+        def close_document():
+            shown.append(QtGui.QApplication.activePopupWidget())
+            # quitting the application deletes the 3D view like this, menu still open
+            FreeCAD.closeDocument(self.doc.Name)
+            self.doc = None
+
+        QtCore.QTimer.singleShot(300, close_document)
+        self.right_click(self.viewport, self.world_pos(V(15, 30, 0)))
+        self.pump(600)
+        self.assertEqual(len(shown), 1)
+        self.assertIsInstance(shown[0], QtGui.QMenu, "no context menu was open")
+        self.assertNotIn("SketcherFixesGui", FreeCAD.listDocuments())
+        self.assertIsNone(QtGui.QApplication.activePopupWidget())
