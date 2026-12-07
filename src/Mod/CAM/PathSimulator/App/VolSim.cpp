@@ -298,13 +298,13 @@ int cStock::TesselBot(int xp, int yp)
     while (y_size / x_size > 5) {
         farRect = true;
         yp += x_size * 5;
-        FindRectTop(xp, yp, x_size, y_size, true);
+        FindRectBot(xp, yp, x_size, y_size, true);
     }
 
     while (x_size / y_size > 5) {
         farRect = true;
         xp += y_size * 5;
-        FindRectTop(xp, yp, x_size, y_size, false);
+        FindRectBot(xp, yp, x_size, y_size, false);
     }
 
     // mark all points inside
@@ -498,7 +498,7 @@ void cStock::CreatePocket(float cxf, float cyf, float radf, float height)
     int rad = (int)(radf / m_res);
     int drad = rad * rad;
     int ys = std::max(0, cy - rad);
-    int ye = std::min(m_x, cy + rad);
+    int ye = std::min(m_y, cy + rad);
     int xs = std::max(0, cx - rad);
     int xe = std::min(m_x, cx + rad);
     for (int y = ys; y < ye; y++) {
