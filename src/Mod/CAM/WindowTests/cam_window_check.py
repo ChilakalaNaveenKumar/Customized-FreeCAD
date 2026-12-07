@@ -103,6 +103,80 @@ def test_tool_bit_to_dict_skips_a_property_it_excluded():  # PIT-P1018
     App.closeDocument(doc.Name)
 
 
+def test_job_chooser_returns_the_matching_job():  # PIT-P1029
+    from types import SimpleNamespace
+    from unittest import mock
+    import PathScripts.PathUtilsGui as UtilsGui
+
+    target = SimpleNamespace(Label="Part")
+    job_a = SimpleNamespace(
+        Label="Job",
+        Name="Job",
+        Model=SimpleNamespace(Group=[]),
+        Proxy=SimpleNamespace(baseObjects=lambda j: []),
+    )
+    job_b = SimpleNamespace(
+        Label="Job",
+        Name="Job001",
+        Model=SimpleNamespace(Group=[]),
+        Proxy=SimpleNamespace(baseObjects=lambda j: [target]),
+    )
+    chooser = UtilsGui.PathUtilsUserInput()
+    with mock.patch.object(Gui.Selection, "getSelection", return_value=[target]), mock.patch.object(
+        UtilsGui.PathUtils, "findParentJob", return_value=None
+    ):
+        check(
+            chooser.chooseJob([job_a, job_b]) is job_b,
+            "the only job holding the selection is returned, not the first job",
+        )
+        job_b.Proxy = SimpleNamespace(baseObjects=lambda j: [])
+        shown = []
+
+        def pick(parent, title, text, labels):
+            shown.extend(labels)
+            return labels[1], True
+
+        with mock.patch.object(UtilsGui.QInputDialog, "getItem", side_effect=pick):
+            chosen = chooser.chooseJob([job_a, job_b])
+        check(
+            shown == ["Job (Job)", "Job (Job001)"] and chosen is job_b,
+            "jobs with one label are listed with their names and the picked one is returned (got %r)"
+            % shown,
+        )
+
+
+def test_setup_sheet_create_commits_its_transaction():  # PIT-P0906
+    import Path.Base.Gui.SetupSheet as SetupSheetGui
+
+    doc = App.newDocument("CSheet")
+    sheet = SetupSheetGui.Create()
+    check(sheet.ViewObject is not None, "the setup sheet is created with its view object")
+    check(
+        "Create SetupSheet" in doc.UndoNames,
+        "the creation is one committed transaction named Create SetupSheet (undo names %r)"
+        % (doc.UndoNames,),
+    )
+    App.closeDocument(doc.Name)
+
+
+def test_import_base_geometry_with_unknown_label():  # PIT-P0995
+    from types import SimpleNamespace
+    import Path.Op.Gui.Base as OpGuiBase
+
+    doc = App.newDocument("CImport")
+    fake = SimpleNamespace(
+        form=SimpleNamespace(
+            geometryImportList=SimpleNamespace(currentText=lambda: "no such operation")
+        )
+    )
+    try:
+        OpGuiBase.TaskPanelBaseGeometryPage.importBaseGeometry(fake)
+        check(True, "importing base geometry from a label that matches nothing does nothing")
+    except IndexError:
+        check(False, "importBaseGeometry raised IndexError for an unknown label")
+    App.closeDocument(doc.Name)
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
