@@ -435,3 +435,18 @@ class PartFixesGuiTest(unittest.TestCase):
         panel.addSelection(self.doc.Name, target.Name, "", (0, 0, 0))
         self.flush(50)
         self.assertIn(target.Name, panel.refLines[1].text())
+
+    # PIT-P0476
+    def test_tube_command_without_an_active_view(self):
+        # the active window can be a non-3D view (or none) while a document is active
+        original = FreeCADGui.activeView
+        FreeCADGui.activeView = lambda *args: None
+        try:
+            FreeCADGui.runCommand("Part_Tube")
+            self.flush(100)
+        finally:
+            FreeCADGui.activeView = original
+        tubes = [o for o in self.doc.Objects if o.Name.startswith("Tube")]
+        self.assertEqual(len(tubes), 1)
+        self.assertNotIn("Touched", tubes[0].State, "the command stopped before its recompute")
+        self.assertTrue(tubes[0].Shape.isValid())
