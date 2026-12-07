@@ -348,3 +348,24 @@ class TestArchRegressions(TestArchBase.TestArchBase):
             with open(path, encoding="utf-8") as f:
                 lines = f.read().splitlines()
         self.assertEqual([line for line in lines if line.startswith("o ")], ["o Box"])
+
+    def test_rebar_custom_spacing_ignores_the_host_rotation(self):
+        """Custom-spaced bars have the same orientation as evenly spaced ones."""
+        host = Arch.makeStructure(length=3000, width=200, height=400)
+        host.Placement = App.Placement(App.Vector(0, 0, 0), App.Rotation(App.Vector(0, 0, 1), 90))
+        self.document.recompute()
+        rot = host.Placement.Rotation
+        p1 = host.Placement.multVec(App.Vector(30, -70, -150))
+        p2 = host.Placement.multVec(App.Vector(30, 70, -150))
+        line = Draft.make_wire([p1, p2])
+        self.document.recompute()
+
+        def first_bar(custom):
+            rebar = Arch.makeRebar(host, line, 12, 4, 30)
+            rebar.Direction = rot.multVec(App.Vector(1, 0, 0))
+            rebar.CustomSpacing = custom
+            self.document.recompute()
+            box = rebar.Shape.Solids[0].BoundBox
+            return round(box.XLength), round(box.YLength), round(box.Center.x, 1)
+
+        self.assertEqual(first_bar("4@980")[:2], first_bar("")[:2])
