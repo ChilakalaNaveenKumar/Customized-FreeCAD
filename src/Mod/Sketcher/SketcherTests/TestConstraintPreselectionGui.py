@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
 import math
+import os
+import tempfile
 import time
 import unittest
 
@@ -89,6 +91,12 @@ class SketcherGuiTestCases(unittest.TestCase):
 
         return counts
 
+    @staticmethod
+    def render_view(view):
+        # constraint labels get their pick boxes while the scene is drawn; a minimised window never draws
+        with tempfile.TemporaryDirectory() as folder:
+            view.saveImage(os.path.join(folder, "view.png"), 200, 150)
+
     @classmethod
     def find_constraint_probe_viewport_point(
         cls,
@@ -98,6 +106,7 @@ class SketcherGuiTestCases(unittest.TestCase):
         span=64,
         step=8,
     ):
+        cls.render_view(view)
         center_coin = tuple(int(value) for value in view.getPointOnViewport(seed_world_point))
         sum_x = 0
         sum_y = 0

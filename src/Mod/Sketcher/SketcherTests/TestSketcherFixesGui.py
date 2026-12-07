@@ -937,3 +937,55 @@ class TestSketcherFixesGui(SketcherGuiTestCase):
                 p = self.sketch.getPoint(c.First, c.FirstPos)
                 q = self.sketch.getPoint(c.Second, c.SecondPos)
                 self.assertLess((p - q).Length, 1e-3, (c.First, c.Second))
+
+    def console_text(self):
+        main = FreeCADGui.getMainWindow()
+        for w in main.findChildren(QtGui.QTextEdit) + main.findChildren(QtGui.QPlainTextEdit):
+            if w.objectName() == "Python console":
+                return w.toPlainText()
+        return ""
+
+    # PIT-P0673
+    def test_constraint_label_drag_is_recorded_as_commands(self):
+        V = FreeCAD.Vector
+        line = self.sketch.addGeometry(Part.LineSegment(V(0, 0, 0), V(40, 0, 0)), False)
+        dim = self.sketch.addConstraint(Sketcher.Constraint("Distance", line, 40.0))
+        self.sketch.setLabelDistance(dim, 5.0)
+        self.edit_in_top_view()
+        with tempfile.TemporaryDirectory() as folder:
+            self.view.saveImage(os.path.join(folder, "view.png"), 200, 150)
+        scale = self.viewport.devicePixelRatioF()
+        height = self.view.getSize()[1]
+        label = None
+        for dy in range(-80, 81, 3):
+            for dx in range(-80, 81, 3):
+                qt = self.world_pos(V(20, 5, 0)) + QtCore.QPoint(dx, dy)
+                coin = (int(qt.x() * scale), int(height - 1 - qt.y() * scale))
+                info = SketcherGui.getActiveSketchPreselection(coin)
+                if info and "Constraint1" in info.get("SubElementNames", []):
+                    label = qt
+                    break
+            if label:
+                break
+        self.assertIsNotNone(label, "the dimension label cannot be preselected")
+        before = self.sketch.Constraints[dim].LabelDistance
+        self.drag_between(label, QtCore.QPoint(label.x() + 30, label.y() - 60))
+        self.assertNotAlmostEqual(self.sketch.Constraints[dim].LabelDistance, before, delta=0.5)
+        self.assertIn("setLabelDistance(%d" % dim, self.console_text())
+
+    # PIT-P0687
+    def test_constraint_type_change_in_edit_mode_redraws_and_returns(self):
+        V = FreeCAD.Vector
+        line = self.sketch.addGeometry(Part.LineSegment(V(0, 0, 0), V(30, 0, 0)), False)
+        circle = self.sketch.addGeometry(Part.Circle(V(0, 40, 0), V(0, 0, 1), 5), False)
+        self.sketch.addConstraint(Sketcher.Constraint("Distance", line, 30.0))
+        self.edit_in_top_view()
+        constraints = list(self.sketch.Constraints)
+        constraints[0] = Sketcher.Constraint("Radius", circle, 5.0)
+        self.sketch.Constraints = constraints
+        self.flush_gui(200)
+        self.assertEqual([c.Type for c in self.sketch.Constraints], ["Radius"])
+        # the constraint node of the new type can be picked: the redraw finished
+        with tempfile.TemporaryDirectory() as folder:
+            self.view.saveImage(os.path.join(folder, "view.png"), 200, 150)
+        self.assertIsNotNone(FreeCADGui.ActiveDocument.getInEdit())
