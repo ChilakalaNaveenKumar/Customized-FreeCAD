@@ -1273,6 +1273,32 @@ def t_25053():
     )
 
 
+def t_20837():
+    # Time of About > Copy to Clipboard (GH-20837)
+    import time
+
+    res = {}
+
+    def drive():
+        w = QtWidgets.QApplication.activeModalWidget()
+        if w is None:
+            QtCore.QTimer.singleShot(300, guarded(drive))
+            return
+        btn = w.findChild(QtWidgets.QPushButton, "copyButton")
+        times = []
+        for i in range(3):
+            t0 = time.perf_counter()
+            btn.click()
+            times.append(round(time.perf_counter() - t0, 3))
+        res["times"] = times
+        res["chars"] = len(QtWidgets.QApplication.clipboard().text())
+        w.reject()
+
+    QtCore.QTimer.singleShot(800, guarded(drive))
+    Gui.runCommand("Std_About", 0)
+    log("GH-20837 copy times s:", res, "PASS" if res and max(res["times"]) < 2 else "FAIL")
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 for t in [
