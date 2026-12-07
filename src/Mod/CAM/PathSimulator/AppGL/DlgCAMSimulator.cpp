@@ -202,7 +202,9 @@ void DlgCAMSimulator::setAnimating(bool animating)
     mAnimating = animating;
 
     if (animating && mAnimatingTimer == 0) {
-        mAnimatingTimer = startTimer(0);
+        // ~60 frames per second; the simulation itself is time based. A 0 ms timer spins a
+        // core at 100% whenever paint does not block (hidden or unexposed view, GH-32200)
+        mAnimatingTimer = startTimer(16, Qt::PreciseTimer);
     }
     else if (!animating && mAnimatingTimer != 0) {
         killTimer(mAnimatingTimer);
