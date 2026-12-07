@@ -299,6 +299,67 @@ def test_draft_view_provider_icon_and_children_quirks():  # PIT-P0393
     App.closeDocument(doc.Name)
 
 
+def test_subelement_highlight_restores_every_setting():  # PIT-P0385
+    from pivy import coin
+    from draftguitools import gui_subelements
+
+    doc = App.newDocument("SubHl")
+    box = doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    vobj = box.ViewObject
+    hl = gui_subelements.SubelementHighlight.__new__(gui_subelements.SubelementHighlight)
+    hl.editable_objects = [box]
+    hl.original_view_settings = {
+        box.Name: {"LineWidth": 2.0, "PointSize": 2.0, "LineColor": (0.0, 0.0, 1.0)}
+    }
+    vobj.LineWidth, vobj.PointSize, vobj.LineColor = 5.0, 10.0, (1.0, 0.0, 0.0)
+    xray = coin.SoAnnotation()
+    xray.setName("xray")
+    vobj.RootNode.addChild(xray)
+    hl.restore_editable_objects_graphics()
+    restored = (vobj.LineWidth, vobj.PointSize, tuple(vobj.LineColor)[:3])
+    check(
+        restored == (2.0, 2.0, (0.0, 0.0, 1.0)) and vobj.RootNode.getByName("xray") is None,
+        "every saved setting is restored and the xray node removed (%r)" % (restored,),
+    )
+    App.closeDocument(doc.Name)
+
+
+class _Ghost:
+    def __init__(self):
+        self.center = None
+
+    def __getattr__(self, name):
+        return lambda *args: None
+
+    def setCenter(self, center):
+        self.center = center
+
+
+def test_trimex_redraw_resets_an_arc_after_a_line():  # PIT-P0396
+    import Part
+    from draftguitools import gui_trimex
+
+    V = App.Vector
+    line = Part.LineSegment(V(0, 0, 0), V(10, 0, 0)).toShape()
+    arc = Part.Arc(V(10, 0, 0), V(15, 5, 0), V(20, 0, 0)).toShape()
+    trim = gui_trimex.Trimex.__new__(gui_trimex.Trimex)
+    trim.edges = [line, arc]
+    trim.ghost = [_Ghost(), _Ghost()]
+    trim.lockedActivePoint = None
+    trim.activePoint = 0
+    trim.force = None
+    try:
+        trim.redraw(V(1, 1, 0))  # the line is the active edge, the arc is reset
+        center = trim.ghost[1].center
+        check(
+            center is not None and (center - V(15, 0, 0)).Length < 1e-6,
+            "the reset arc ghost is centred on its own centre (%r)" % (center,),
+        )
+    except NameError as e:
+        check(False, "redraw raised %r" % (e,))
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
