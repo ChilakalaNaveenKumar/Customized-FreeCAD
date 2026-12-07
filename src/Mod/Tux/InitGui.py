@@ -73,7 +73,7 @@ try:
 
     # we could import Arch_rc, nothing to be done, either we are
     # running built-in BIM without the addon, or the addon without built-in BIM
-except:
+except ImportError:
     # Arch_rc not importable: We have both the BIM addon and the built-in BIM
     from pathlib import Path
     import FreeCAD
@@ -83,6 +83,8 @@ except:
         bim_modpath.rename(bim_modpath.with_name("BIM021"))
     except FileNotFoundError:
         pass
+    except OSError as e:
+        FreeCAD.Console.PrintWarning(f"Could not rename the BIM addon path {bim_modpath}: {e}\n")
     else:
         FreeCAD.Console.PrintWarning(
             "BIM addon path has been renamed to BIM021 to avoid conflicts with the builtin BIM workbench. Please restart FreeCAD\n"
