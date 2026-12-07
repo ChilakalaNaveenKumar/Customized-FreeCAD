@@ -204,6 +204,11 @@ void MeasureGui::DimensionLinear::setupDimension()
 
     textSep->addChild(material);
 
+    // the text takes the clicks, else a press on it grabs what lies behind (an assembly part)
+    auto textPickStyle = new SoPickStyle();
+    textPickStyle->style = SoPickStyle::SHAPE_ON_TOP;
+    textSep->addChild(textPickStyle);
+
     SoCalculator* textVecCalc = new SoCalculator();
     textVecCalc->A.connectFrom(&vec->vector);
     textVecCalc->B.set1Value(0, 0.0, 0.250, 0.0);

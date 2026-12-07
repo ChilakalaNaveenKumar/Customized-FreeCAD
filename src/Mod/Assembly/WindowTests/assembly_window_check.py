@@ -404,6 +404,65 @@ def test_drag_out_of_assembly_removes_joints_in_own_document():  # PIT-P0873
     App.closeDocument(doc.Name)
 
 
+def test_pressing_a_delta_label_does_not_drag_the_part_behind():  # GH-34646 GH-34297
+    if QtGui.QGuiApplication.platformName() == "offscreen":
+        out.write("skip the delta label press (the offscreen platform cannot pick text)\n")
+        return
+    import JointObject
+
+    doc = App.newDocument("ADeltaLabel")
+    asm = doc.addObject("Assembly::AssemblyObject", "Assembly")
+    jg = asm.newObject("Assembly::JointGroup", "Joints")
+    b1 = asm.newObject("Part::Box", "Box1")
+    b2 = asm.newObject("Part::Box", "Box2")
+    b2.Placement.Base = App.Vector(25, 15, 10)
+    doc.recompute()
+    ground = jg.newObject("App::FeaturePython", "Ground")
+    JointObject.GroundedJoint(ground, b1)
+    asm.solve()
+    doc.recompute()
+    App.setActiveDocument(doc.Name)
+    Gui.ActiveDocument = Gui.getDocument(doc.Name)
+    view = Gui.ActiveDocument.ActiveView
+    view.viewIsometric()
+    view.fitAll()
+    settle(400)
+    measure = doc.addObject("Measure::MeasureDistance", "Measure")
+    measure.Element1 = (asm, ["Box1.Vertex7"])
+    measure.Element2 = (asm, ["Box2.Vertex1"])
+    doc.recompute()
+    measure.ViewObject.ShowDelta = True
+    view.fitAll()
+    settle(400)
+    Gui.ActiveDocument.setEdit(asm)
+    pump()
+    p1, p2 = measure.Position1, measure.Position2
+    w, h = view.getSize()
+    dpr = w / view.graphicsView().viewport().width()
+    # the Z delta label sits between (p2.x, p2.y, p1.z) and p2, over Box2
+    x, y = view.getPointOnViewport((App.Vector(p2.x, p2.y, p1.z) + p2) * 0.5)
+    x, y = int(x / dpr), int(y / dpr)
+    left, none = QtCore.Qt.LeftButton, QtCore.Qt.NoButton
+    Gui.Selection.clearSelection()
+    for k in range(3):
+        send_mouse(view, QtCore.QEvent.MouseMove, x + k, y, none, none)
+    start = App.Vector(b2.Placement.Base)
+    out.write(
+        "preselection over the delta label: %s\n" % (Gui.Selection.getPreselection().ObjectName,)
+    )
+    send_mouse(view, QtCore.QEvent.MouseButtonPress, x, y, left, left)
+    for i in range(1, 9):
+        send_mouse(view, QtCore.QEvent.MouseMove, x + 6 * i, y + 3 * i, none, left)
+    send_mouse(view, QtCore.QEvent.MouseButtonRelease, x + 48, y + 24, left, none)
+    check(
+        (b2.Placement.Base - start).Length < 1e-6,
+        "pressing and dragging a delta label does not move Box2 behind it (%s)"
+        % (b2.Placement.Base,),
+    )
+    Gui.ActiveDocument.resetEdit()
+    App.closeDocument(doc.Name)
+
+
 _modal_timer.start(200)
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:

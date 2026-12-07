@@ -1087,6 +1087,16 @@ def getReferenceOwnerShape(ref):
     return shape
 
 
+def getFaceSurface(face):
+    """Return the face surface, as the analytic surface when a spline stores a plain one."""
+    surface = face.Surface
+    if surface.TypeId in ("Part::GeomBSplineSurface", "Part::GeomBezierSurface"):
+        analytic = surface.toAnalytic(1e-4)
+        if analytic is not None:
+            return analytic
+    return surface
+
+
 def findPlacement(ref, ignoreVertex=False):
     if not isRefValid(ref, 2):
         return App.Placement()
@@ -1172,7 +1182,7 @@ def findPlacement(ref, ignoreVertex=False):
         if face is None:
             return App.Placement()
 
-        surface = face.Surface
+        surface = getFaceSurface(face)
 
         # First we find the translation
         if vtx_type == "Face" or ignoreVertex:

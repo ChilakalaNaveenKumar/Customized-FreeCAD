@@ -321,6 +321,21 @@ class TestCore(AssemblyTestBase):
         self.assertTrue(grounded.Placement.isSame(before, 1e-6))
         self.assertTrue(other.Placement.isSame(grounded.Placement, 1e-6))
 
+    def test_cylinder_stored_as_bspline_seats_on_its_real_axis(self):  # GH-34604
+        import Part
+
+        axis = App.Vector(1, 0, 0)
+        plain = self.assembly.newObject("Part::Feature", "Plain")
+        plain.Shape = Part.makeCylinder(5, 20, App.Vector(0, 0, 0), axis)
+        spline = self.assembly.newObject("Part::Feature", "Spline")
+        spline.Shape = plain.Shape.toNurbs()
+        self.doc.recompute()
+        self.assertEqual(spline.Shape.Faces[0].Surface.TypeId, "Part::GeomBSplineSurface")
+        wanted = UtilsAssembly.findPlacement([plain, ["Face1", "Face1"]], ignoreVertex=True)
+        found = UtilsAssembly.findPlacement([spline, ["Face1", "Face1"]], ignoreVertex=True)
+        self.assertAlmostEqual(abs(found.Rotation.multVec(App.Vector(0, 0, 1)).dot(axis)), 1, 5)
+        self.assertTrue(found.Base.isEqual(wanted.Base, 1e-4))
+
     def test_joint_gate_accepts_datum_from_another_document(self):
         with tempfile.TemporaryDirectory() as tmp:
             parts = App.newDocument("GatePartsDoc")
