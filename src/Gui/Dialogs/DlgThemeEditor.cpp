@@ -805,6 +805,23 @@ QVariant StyleParametersModel::data(const QModelIndex& index, int role) const
     return {};
 }
 
+// a group holds each name once: renaming onto or adding an existing name would shadow it
+static bool hasParameterNamed(
+    const StyleParametersModel& model,
+    const QModelIndex& group,
+    const QString& name,
+    const StyleParametersModel::ParameterItem* except
+)
+{
+    for (int row = 0; row < model.rowCount(group); ++row) {
+        auto* other = model.item<StyleParametersModel::ParameterItem>(model.index(row, 0, group));
+        if (other && other != except && other->name == name) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool StyleParametersModel::setData(
     const QModelIndex& index,
     const QVariant& value,
@@ -816,6 +833,10 @@ bool StyleParametersModel::setData(
 
         if (index.column() == ParameterName) {
             QString newName = value.toString();
+            if (newName.isEmpty()
+                || hasParameterNamed(*this, index.parent(), newName, parameterItem)) {
+                return false;
+            }
 
             StyleParameters::Parameter newToken = parameterItem->token;
             newToken.name = newName.toStdString();
@@ -845,15 +866,16 @@ bool StyleParametersModel::setData(
         if (index.column() == ParameterName) {
             QString newName = value.toString();
 
-            if (newName.isEmpty()) {
+            if (newName.isEmpty() || hasParameterNamed(*this, index.parent(), newName, nullptr)) {
                 return false;
             }
 
             StyleParameters::Parameter token {.name = newName.toStdString(), .value = ""};
 
-            int start = rowCount(index.parent());
+            // the new row goes before the placeholder row
+            int start = node(index.parent())->childCount();
 
-            beginInsertRows(index.parent(), start, start + 1);
+            beginInsertRows(index.parent(), start, start);
             auto newNode = std::make_unique<Node>(std::make_unique<ParameterItem>(newName, token));
             auto* newParameterItem = newNode->data<ParameterItem>();
             node(index.parent())->appendChild(std::move(newNode));
