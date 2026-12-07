@@ -340,6 +340,76 @@ def t_31952():
     )
 
 
+def t_30819():
+    # the calibration length field gets keyboard focus back after the view is panned (GH-30819)
+    from PySide6 import QtOpenGLWidgets
+
+    img = QtGui.QImage(200, 100, QtGui.QImage.Format_RGB32)
+    img.fill(QtGui.QColor("orange"))
+    path = os.path.join(tempfile.mkdtemp(), "cal.png")
+    img.save(path)
+    doc = App.newDocument("T30819")
+    plane = doc.addObject("Image::ImagePlane", "Plane")
+    plane.ImageFile = path
+    doc.recompute()
+    view = Gui.ActiveDocument.ActiveView
+    view.setNavigationType("Gui::RevitNavigationStyle")
+    view.viewTop()
+    view.fitAll()
+    pump(500)
+    plane.ViewObject.doubleClicked()
+    pump(500)
+    btn = [
+        b
+        for b in Gui.getMainWindow().findChildren(QtWidgets.QPushButton)
+        if b.objectName() == "pushButtonScale"
+    ]
+    btn[0].click()
+    pump(300)
+    mdi = Gui.getMainWindow().findChild(QtWidgets.QMdiArea)
+    sub = mdi.activeSubWindow() or mdi.subWindowList()[-1]
+    gl = [w for w in sub.findChildren(QtOpenGLWidgets.QOpenGLWidget) if w.width() > 50][0]
+    cx, cy = gl.width() // 2, gl.height() // 2
+    L, M, N = QtCore.Qt.LeftButton, QtCore.Qt.MiddleButton, QtCore.Qt.NoButton
+
+    def send(kind, pos, button, buttons):
+        p = QtCore.QPointF(*pos)
+        ev = QtGui.QMouseEvent(kind, p, gl.mapToGlobal(p), button, buttons, QtCore.Qt.NoModifier)
+        QtWidgets.QApplication.sendEvent(gl, ev)
+        pump(80)
+
+    for x in (cx - 40, cx + 40):
+        send(QtCore.QEvent.MouseMove, (x, cy), N, N)
+        send(QtCore.QEvent.MouseButtonPress, (x, cy), L, L)
+        send(QtCore.QEvent.MouseButtonRelease, (x, cy), L, N)
+    spin = [w for w in sub.findChildren(QtWidgets.QAbstractSpinBox) if w.isVisible()]
+
+    def focused():
+        f = Gui.getMainWindow().focusWidget()
+        return bool(spin) and f is not None and (f is spin[0] or spin[0].isAncestorOf(f))
+
+    before = focused()
+    send(QtCore.QEvent.MouseButtonPress, (cx, cy + 30), M, M)
+    gl.setFocus(QtCore.Qt.MouseFocusReason)  # what Qt does on a real (spontaneous) press
+    for dx in range(0, 60, 10):
+        send(QtCore.QEvent.MouseMove, (cx + dx, cy + 30), N, M)
+    send(QtCore.QEvent.MouseButtonRelease, (cx + 60, cy + 30), M, N)
+    send(QtCore.QEvent.MouseMove, (cx + 65, cy + 32), N, N)
+    after = focused()
+    Gui.Control.closeDialog()
+    pump(300)
+    App.closeDocument(doc.Name)
+    log(
+        "GH-30819 length field:",
+        bool(spin),
+        "focused before pan:",
+        before,
+        "after pan:",
+        after,
+        "PASS" if spin and after else "FAIL",
+    )
+
+
 def property_editors():
     return [
         w

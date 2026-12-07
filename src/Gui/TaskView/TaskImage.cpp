@@ -752,6 +752,13 @@ void InteractiveScale::getMousePosition(void* ud, SoEventCallback* ecb)
             scale->setDistance(pos3d);
         }
     }
+    else if (
+        scale->points.size() == 2 && scale->measureLabel->isInEdit()
+        && QApplication::mouseButtons() == Qt::NoButton
+    ) {
+        // panning or zooming the view took keyboard focus from the length field (GH-30819)
+        scale->measureLabel->setFocusToSpinbox();
+    }
 }
 
 void InteractiveScale::soEventFilter(void* ud, SoEventCallback* ecb)
