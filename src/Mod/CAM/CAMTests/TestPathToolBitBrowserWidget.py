@@ -104,6 +104,7 @@ class TestToolBitBrowserWidget(PathTestWithAssets):
     def test_tool_selected_signal(self):
         mock_slot = MagicMock()
         self.widget.toolSelected.connect(mock_slot)
+        self.widget.refresh()  # the list is only filled once the widget was shown or refreshed
 
         # Select the first item in the list widget
         if self.widget._tool_list_widget.count() == 0:
@@ -118,6 +119,7 @@ class TestToolBitBrowserWidget(PathTestWithAssets):
     def test_tool_edit_requested_signal(self):
         mock_slot = MagicMock()
         self.widget.itemDoubleClicked.connect(mock_slot)
+        self.widget.refresh()  # the list is only filled once the widget was shown or refreshed
 
         # Double-click the first item in the list widget
         if self.widget._tool_list_widget.count() == 0:
@@ -129,7 +131,9 @@ class TestToolBitBrowserWidget(PathTestWithAssets):
 
         # Verify signal was emitted with the correct URI
         expected_uri = first_item.data(ToolBitUriRole)
-        mock_slot.assert_called_once_with(expected_uri)
+        mock_slot.assert_called_once()
+        emitted = mock_slot.call_args[0][0]  # the signal carries the ToolBit itself
+        self.assertEqual(str(emitted.get_uri()), expected_uri)
 
 
 if __name__ == "__main__":
