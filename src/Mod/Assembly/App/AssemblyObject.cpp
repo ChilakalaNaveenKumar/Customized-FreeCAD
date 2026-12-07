@@ -529,7 +529,7 @@ int Assembly::AssemblyObject::updateForFrame(size_t index)
 
 size_t Assembly::AssemblyObject::numberOfFrames()
 {
-    return mbdAssembly->numberOfFrames();
+    return mbdAssembly ? mbdAssembly->numberOfFrames() : 0;
 }
 
 bool AssemblyObject::requiresRigidSolveForMove(const std::vector<App::DocumentObject*>& movedParts)
@@ -704,8 +704,12 @@ void AssemblyObject::doDragStep()
             }
         }
     }
+    catch (const std::exception& e) {
+        // A failed drag step keeps the last valid placements; only log it.
+        FC_LOG("Drag step failed: " << e.what());
+    }
     catch (...) {
-        // We do nothing if a solve step fails.
+        FC_LOG("Drag step failed: unhandled exception");
     }
 }
 
