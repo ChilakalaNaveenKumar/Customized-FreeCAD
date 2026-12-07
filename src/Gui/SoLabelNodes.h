@@ -150,12 +150,13 @@ protected:
 
 private:
     void prepareImage(SoState* state);
-    void drawImage(const SbColor& effectiveBackground, const SbColor& effectiveText);
+    void drawImage(const SbColor& effectiveBackground, const SbColor& effectiveText, float dpr);
 
     bool imageDirty {true};
     bool effectiveColorsValid {false};
     SbColor cachedEffectiveBackground;
     SbColor cachedEffectiveText;
+    float cachedDevicePixelRatio {1.0f};
 };
 
 }  // namespace Gui

@@ -59,6 +59,7 @@
 
 #include "Inventor/SoFCScreenSpaceGroup.h"
 #include "SoLabelNodes.h"
+#include "SoDevicePixelRatioElement.h"
 #include "SoFCInteractiveElement.h"
 #include "Tools.h"
 
@@ -387,7 +388,7 @@ void SoFrameLabel::notify(SoNotList* list)
     inherited::notify(list);
 }
 
-void SoFrameLabel::drawImage(const SbColor& effectiveBackground, const SbColor& effectiveText)
+void SoFrameLabel::drawImage(const SbColor& effectiveBackground, const SbColor& effectiveText, float dpr)
 {
     const SbString* s = string.getValues(0);
     int num = string.getNum();
@@ -396,7 +397,9 @@ void SoFrameLabel::drawImage(const SbColor& effectiveBackground, const SbColor& 
         return;
     }
 
-    QFont font(QString::fromLatin1(QByteArray(name.getValue())), size.getValue());
+    // the image is shown pixel for pixel, so on HiDPI screens it is drawn dpr times larger
+    QFont font(QString::fromLatin1(QByteArray(name.getValue())));
+    font.setPointSizeF(size.getValue() * dpr);
     QFontMetrics fm(font);
     int w = 0;
     int h = fm.height() * num;
@@ -404,7 +407,7 @@ void SoFrameLabel::drawImage(const SbColor& effectiveBackground, const SbColor& 
     backgroundBrush.setRgbF(effectiveBackground[0], effectiveBackground[1], effectiveBackground[2]);
     QColor front;
     front.setRgbF(effectiveText[0], effectiveText[1], effectiveText[2]);
-    const QPen borderPen(QColor(0, 0, 127), 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+    const QPen borderPen(QColor(0, 0, 127), 2 * dpr, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
 
     QStringList lines;
     for (int i = 0; i < num; i++) {
@@ -413,7 +416,7 @@ void SoFrameLabel::drawImage(const SbColor& effectiveBackground, const SbColor& 
         lines << line;
     }
 
-    int padding = 5;
+    const int padding = static_cast<int>(std::lround(5 * dpr));
 
     bool drawIcon = false;
     QImage iconImg;
@@ -445,7 +448,7 @@ void SoFrameLabel::drawImage(const SbColor& effectiveBackground, const SbColor& 
         painter.setBrush(QBrush(drawFrame ? backgroundBrush : Qt::transparent));
 
         QRectF rectangle(0.0, 0.0, widthTotal, heightTotal);
-        painter.drawRoundedRect(rectangle, 5, 5);
+        painter.drawRoundedRect(rectangle, 5 * dpr, 5 * dpr);
     }
 
     if (drawIcon) {
@@ -486,9 +489,14 @@ void SoFrameLabel::prepareImage(SoState* state)
         : backgroundColor.getValue();
     const SbColor effectiveText = textUseBaseColor.getValue() ? diffuse : textColor.getValue();
 
+    const float dpr = state->isElementEnabled(SoDevicePixelRatioElement::getClassStackIndex())
+        ? std::max(1.0f, SoDevicePixelRatioElement::get(state))
+        : 1.0f;
+
     if (imageDirty || !effectiveColorsValid || effectiveBackground != cachedEffectiveBackground
-        || effectiveText != cachedEffectiveText) {
-        drawImage(effectiveBackground, effectiveText);
+        || effectiveText != cachedEffectiveText || dpr != cachedDevicePixelRatio) {
+        drawImage(effectiveBackground, effectiveText, dpr);
+        cachedDevicePixelRatio = dpr;
         cachedEffectiveBackground = effectiveBackground;
         cachedEffectiveText = effectiveText;
         effectiveColorsValid = true;

@@ -736,9 +736,63 @@ def t_29011():
     App.closeDocument(doc.Name)
 
 
+def t_23741():
+    # frame labels are drawn device-pixel-ratio times larger so they keep their size on HiDPI (GH-23741)
+    from pivy import coin
+
+    doc = App.newDocument("T23741")
+    box = doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    view = Gui.ActiveDocument.ActiveView
+    Gui.getMainWindow().resize(1200, 800)
+    view.viewIsometric()
+    view.fitAll()
+    pump(1500)
+
+    def shot():
+        view.redraw()
+        pump(500)
+        return Gui.getMainWindow().grab().toImage()
+
+    base = shot()
+    label = coin.SoType.fromName("SoFrameLabel").createInstance()
+    label.string.setValue("Hi")
+    label.name.setValue("Helvetica")
+    label.size.setValue(20)
+    label.textColor.setValue(1, 0, 1)
+    label.backgroundColor.setValue(1, 0, 1)
+    label.border.setValue(False)
+    ann = coin.SoType.fromName("So3DAnnotation").createInstance()
+    ann.addChild(label)
+    box.ViewObject.RootNode.addChild(ann)
+    img = shot()
+    ys = [
+        y
+        for y in range(0, img.height(), 1)
+        for x in range(0, img.width(), 3)
+        if img.pixel(x, y) != base.pixel(x, y)
+    ]
+    h = (max(ys) - min(ys) + 1) if ys else 0
+    dpr = img.devicePixelRatio()
+    font = QtGui.QFont("Helvetica")
+    font.setPointSizeF(20 * dpr)
+    want = QtGui.QFontMetrics(font).height() + 2 * round(5 * dpr)
+    box.ViewObject.RootNode.removeChild(ann)
+    App.closeDocument(doc.Name)
+    log(
+        "GH-23741 dpr:",
+        dpr,
+        "label height px:",
+        h,
+        "expected about:",
+        want,
+        "PASS" if abs(h - want) <= 0.15 * want else "FAIL",
+    )
+
+
 # the property view detaches from the selection while the window is minimised (macOS cannot
 # restore it from a script), so these run first with the window shown
-NEEDS_WINDOW = {"t_22847", "t_22847v", "t_30992", "t_17603", "t_30841", "t_29011"}
+NEEDS_WINDOW = {"t_22847", "t_22847v", "t_30992", "t_17603", "t_30841", "t_29011", "t_23741"}
 names = os.environ.get("TESTS", "").split()
 tests = [n for n in sorted(globals()) if n.startswith("t_") and (not names or n in names)]
 for n in sorted(tests, key=lambda n: n not in NEEDS_WINDOW):
