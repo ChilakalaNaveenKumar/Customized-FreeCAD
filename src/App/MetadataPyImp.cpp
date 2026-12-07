@@ -900,7 +900,7 @@ Py::Dict MetadataPy::getContent() const
 void MetadataPy::setContent(Py::Dict arg)
 {
     PyObject* obj = nullptr;
-    if (!PyArg_Parse(arg.ptr(), "O!", &PyList_Type, &obj)) {
+    if (!PyArg_Parse(arg.ptr(), "O!", &PyDict_Type, &obj)) {
         throw Py::Exception();
     }
 
@@ -910,6 +910,9 @@ void MetadataPy::setContent(Py::Dict arg)
         auto contentType = Py::String(pyContentType.first).as_std_string();
         auto contentList = Py::List(pyContentType.second);
         for (const auto& contentItem : contentList) {
+            if (!PyObject_TypeCheck(contentItem.ptr(), &MetadataPy::Type)) {
+                throw Py::TypeError("Content items must be Metadata objects");
+            }
             auto item = static_cast<MetadataPy*>(contentItem.ptr());
             getMetadataPtr()->addContentItem(contentType, *(item->getMetadataPtr()));
         }
