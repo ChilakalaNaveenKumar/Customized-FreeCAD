@@ -46,10 +46,9 @@ Values = Dict[str, Any]
 def check_canned_cycles(values: Values) -> None:
     """Check canned cycles for drilling."""
     if values["TRANSLATE_DRILL_CYCLES"]:
-        if len(values["SUPPRESS_COMMANDS"]) == 0:
-            values["SUPPRESS_COMMANDS"] = ["G99", "G98", "G80"]
-        else:
-            values["SUPPRESS_COMMANDS"] += ["G99", "G98", "G80"]
+        for command in ("G99", "G98", "G80"):
+            if command not in values["SUPPRESS_COMMANDS"]:
+                values["SUPPRESS_COMMANDS"].append(command)
 
 
 def output_coolant_off(values: Values, gcode: Gcode, coolant_mode: str) -> None:

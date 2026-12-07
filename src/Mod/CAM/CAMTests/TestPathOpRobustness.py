@@ -310,3 +310,11 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
         gate = PathSelection.SURFACEGate()
         self.assertTrue(gate.allow(self.doc, self.box, "Face1"))
         self.assertFalse(gate.allow(self.doc, self.box, "Edge1"))
+
+    def test108_canned_cycle_suppression_does_not_accumulate(self):
+        from Path.Post.UtilsExport import check_canned_cycles
+
+        values = {"TRANSLATE_DRILL_CYCLES": True, "SUPPRESS_COMMANDS": []}
+        check_canned_cycles(values)
+        check_canned_cycles(values)
+        self.assertEqual(values["SUPPRESS_COMMANDS"], ["G99", "G98", "G80"])
