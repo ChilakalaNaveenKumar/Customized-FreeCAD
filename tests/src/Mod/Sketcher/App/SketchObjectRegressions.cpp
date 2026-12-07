@@ -17,6 +17,7 @@
 #include "SketcherTestHelpers.h"
 
 using namespace Sketcher;
+using SketcherTestHelpers::countConstraintsOfType;
 
 namespace
 {
@@ -198,4 +199,24 @@ TEST_F(SketchObjectTest, testGeoListVertexIndexNumbersFirstExternalGeometry)
     EXPECT_EQ(first.GeoId, GeoEnum::RefExt);
     EXPECT_EQ(geoList.getVertexIdFromGeoElementId(first), 2);
     EXPECT_EQ(geoList.getVertexIdFromGeoElementId(GeoElementId(0, PointPos::end)), 1);
+}
+
+TEST_F(SketchObjectTest, testAddCopyCopiesThreeElementConstraints)
+{
+    int axis = addLine(getObject(), 0, -5, 0, 5);
+    int line1 = addLine(getObject(), 2, 0, 3, 1);
+    int line2 = addLine(getObject(), -2, 0, -3, 1);
+    auto* symm = new Constraint();
+    symm->Type = Symmetric;
+    symm->First = line1;
+    symm->FirstPos = PointPos::start;
+    symm->Second = line2;
+    symm->SecondPos = PointPos::start;
+    symm->Third = axis;
+    getObject()->addConstraint(symm);
+    delete symm;
+
+    getObject()->addCopy({axis, line1, line2}, Base::Vector3d(20, 0, 0), false, false, 2, 1, false, 1.0);
+
+    EXPECT_EQ(countConstraintsOfType(getObject(), Symmetric), 2);
 }
