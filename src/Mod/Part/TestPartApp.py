@@ -1549,6 +1549,29 @@ class PartDecisionTests(unittest.TestCase):
         for piece in pieces:
             self.assertEqual(len(piece.Shape.Solids), 1)
 
+    def testExtrusionOfSketchBinderGoesTheSameWayAsOfSketch(self):
+        # GH-19012: the normal of a binder of a rotated sketch was guessed from its wires
+        V = FreeCAD.Vector
+        for angle in (20, 60, 100, 170):
+            sketch = self.doc.addObject("Sketcher::SketchObject", "Sketch")
+            points = [V(0, 0, 0), V(4, 0, 0), V(4, 3, 0), V(0, 3, 0)]
+            for i in range(4):
+                sketch.addGeometry(Part.LineSegment(points[i], points[(i + 1) % 4]))
+            sketch.Placement = FreeCAD.Placement(V(1, 2, 3), FreeCAD.Rotation(V(1, 0, 0), angle))
+            binder = self.doc.addObject("PartDesign::SubShapeBinder", "Binder")
+            binder.Support = [(sketch, "")]
+            self.doc.recompute()
+            centers = []
+            for source in (sketch, binder):
+                extrusion = self.doc.addObject("Part::Extrusion", "Extrude")
+                extrusion.Base = source
+                extrusion.DirMode = "Normal"
+                extrusion.LengthFwd = 5
+                extrusion.Solid = True
+                self.doc.recompute()
+                centers.append(extrusion.Shape.BoundBox.Center)
+            self.assertAlmostEqual((centers[0] - centers[1]).Length, 0, places=6)
+
     def testShapeFixModesAcceptTriStateInts(self):
         # PIT-P0465: the OCCT default -1 can be set again from Python
         box = Part.makeBox(1, 1, 1)

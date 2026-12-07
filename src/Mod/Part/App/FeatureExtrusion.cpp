@@ -40,6 +40,7 @@
 
 
 #include <App/Document.h>
+#include <App/PropertyLinks.h>
 #include <Base/Exception.h>
 #include <Base/ProgramVersion.h>
 #include <Base/Tools.h>
@@ -305,6 +306,24 @@ Base::Vector3d Extrusion::calculateShapeNormal(const App::PropertyLink& shapeLin
         Base::Vector3d result;
         Base::Rotation(mat).multVec(OZ, result);
         return result;
+    }
+
+    // a binder of a single sketch keeps the sketch's normal, its wires alone do not tell the side
+    if (auto support = dynamic_cast<App::PropertyXLinkSubList*>(docobj->getPropertyByName("Support"))) {
+        auto linked = support->getValues();
+        if (linked.size() == 1 && linked.front()
+            && linked.front()->isDerivedFrom<Part::Part2DObject>()) {
+            Base::Matrix4D sketchMat;
+            Feature::getShape(
+                linked.front(),
+                ShapeOption::ResolveLink | ShapeOption::Transform,
+                nullptr,
+                &sketchMat
+            );
+            Base::Vector3d result;
+            Base::Rotation(sketchMat).multVec(Base::Vector3d(0.0, 0.0, 1.0), result);
+            return result;
+        }
     }
 
     if (sh.IsNull()) {
