@@ -694,7 +694,7 @@ void DlgEvaluateMeshImp::onRepairNonmanifoldsButtonClicked()
         d->ui.repairNonmanifoldsButton->setEnabled(false);
         d->ui.checkNonmanifoldsButton->setChecked(false);
         removeViewProvider("MeshGui::ViewProviderMeshNonManifolds");
-        removeViewProvider("MeshGui::ViewProviderMeshNonManifoldsPoints");
+        removeViewProvider("MeshGui::ViewProviderMeshNonManifoldPoints");
     }
 }
 

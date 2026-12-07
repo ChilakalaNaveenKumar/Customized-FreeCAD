@@ -25,6 +25,8 @@
 #include <sstream>
 
 
+#include <Mod/Mesh/App/MeshFeature.h>
+
 #include "ViewProvider.h"
 // inclusion of the generated files (generated out of ViewProviderMeshPy.xml)
 #include "ViewProviderMeshPy.h"
@@ -42,6 +44,29 @@ std::string ViewProviderMeshPy::representation() const
     return str.str();
 }
 
+namespace
+{
+// Reads facet indices from a Python sequence and rejects those outside of the mesh
+bool getFacetIndices(ViewProviderMesh* vp, PyObject* obj, std::vector<Mesh::FacetIndex>& indices)
+{
+    Py::Sequence list(obj);
+    const auto count = static_cast<long long>(
+        vp->getObject<Mesh::Feature>()->Mesh.getValue().countFacets()
+    );
+    indices.reserve(list.size());
+    for (Py::Sequence::iterator it = list.begin(); it != list.end(); ++it) {
+        Py::Long index(*it);
+        const auto value = static_cast<long long>(index);
+        if (value < 0 || value >= count) {
+            PyErr_SetString(PyExc_IndexError, "facet index out of range");
+            return false;
+        }
+        indices.push_back(static_cast<Mesh::FacetIndex>(value));
+    }
+    return true;
+}
+}  // namespace
+
 PyObject* ViewProviderMeshPy::setSelection(PyObject* args)
 {
     PyObject* obj {};
@@ -49,16 +74,12 @@ PyObject* ViewProviderMeshPy::setSelection(PyObject* args)
         return nullptr;
     }
 
-    Py::Sequence list(obj);
+    ViewProviderMesh* vp = getViewProviderMeshPtr();
     std::vector<Mesh::FacetIndex> selection;
-    selection.reserve(list.size());
-    for (Py::Sequence::iterator it = list.begin(); it != list.end(); ++it) {
-        Py::Long index(*it);
-        auto value = static_cast<Mesh::FacetIndex>(index);
-        selection.push_back(value);
+    if (!getFacetIndices(vp, obj, selection)) {
+        return nullptr;
     }
 
-    ViewProviderMesh* vp = getViewProviderMeshPtr();
     vp->setSelection(selection);
     Py_Return;
 }
@@ -70,16 +91,12 @@ PyObject* ViewProviderMeshPy::addSelection(PyObject* args)
         return nullptr;
     }
 
-    Py::Sequence list(obj);
+    ViewProviderMesh* vp = getViewProviderMeshPtr();
     std::vector<Mesh::FacetIndex> selection;
-    selection.reserve(list.size());
-    for (Py::Sequence::iterator it = list.begin(); it != list.end(); ++it) {
-        Py::Long index(*it);
-        auto value = static_cast<Mesh::FacetIndex>(index);
-        selection.push_back(value);
+    if (!getFacetIndices(vp, obj, selection)) {
+        return nullptr;
     }
 
-    ViewProviderMesh* vp = getViewProviderMeshPtr();
     vp->addSelection(selection);
     Py_Return;
 }
@@ -91,16 +108,12 @@ PyObject* ViewProviderMeshPy::removeSelection(PyObject* args)
         return nullptr;
     }
 
-    Py::Sequence list(obj);
+    ViewProviderMesh* vp = getViewProviderMeshPtr();
     std::vector<Mesh::FacetIndex> selection;
-    selection.reserve(list.size());
-    for (Py::Sequence::iterator it = list.begin(); it != list.end(); ++it) {
-        Py::Long index(*it);
-        auto value = static_cast<Mesh::FacetIndex>(index);
-        selection.push_back(value);
+    if (!getFacetIndices(vp, obj, selection)) {
+        return nullptr;
     }
 
-    ViewProviderMesh* vp = getViewProviderMeshPtr();
     vp->removeSelection(selection);
     Py_Return;
 }

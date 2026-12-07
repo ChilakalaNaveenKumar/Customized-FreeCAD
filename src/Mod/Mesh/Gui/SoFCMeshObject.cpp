@@ -1049,8 +1049,8 @@ void SoFCMeshObjectShape::stopSelection(SoAction* action, const Mesh::MeshObject
 
     Gui::SoGLSelectAction* doaction = static_cast<Gui::SoGLSelectAction*>(action);
     doaction->indices.reserve(hit.size());
-    for (GLint ii = 0; ii < hits; ii++) {
-        doaction->indices.push_back(hit[ii].second);
+    for (const auto& [depth, facet] : hit) {
+        doaction->indices.push_back(facet);
     }
 }
 

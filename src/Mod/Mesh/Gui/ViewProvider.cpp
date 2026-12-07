@@ -1559,7 +1559,8 @@ std::vector<Mesh::FacetIndex> ViewProviderMesh::getVisibleFacets(
     SbColor* diffcol = mat->diffuseColor.startEditing();
     for (uint32_t i = 0; i < count; i++) {
         float t {};
-        diffcol[i].setPackedValue(i << 8, t);
+        // black is the background, so the colour holds the facet index plus one
+        diffcol[i].setPackedValue((i + 1) << 8, t);
     }
 
     mat->diffuseColor.finishEditing();
@@ -1592,7 +1593,7 @@ std::vector<Mesh::FacetIndex> ViewProviderMesh::getVisibleFacets(
             rgb = rgb - (0xff << 24);
             if (rgb != 0 && rgb != color) {
                 color = rgb;
-                faces.push_back((Mesh::FacetIndex)rgb);
+                faces.push_back(static_cast<Mesh::FacetIndex>(rgb) - 1);
             }
         }
     }
