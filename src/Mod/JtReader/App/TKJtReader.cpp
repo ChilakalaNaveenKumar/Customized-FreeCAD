@@ -187,6 +187,23 @@ void TKJtReader::readShapeVertex(const Handle(JtNode_Shape_Vertex) & aShape)
     }
 }
 
+namespace
+{
+// Vertex number 'index' of the flat xyz data, if the file's index is in range
+bool vertexAt(const JtElement_ShapeLOD_Vertex::VertexData& vertices, int index, Base::Vector3f& point)
+{
+    // NOLINTBEGIN
+    if (index < 0
+        || static_cast<std::size_t>(index) * 3 + 2 >= static_cast<std::size_t>(vertices.Count())) {
+        return false;
+    }
+    const float* data = vertices.Data();
+    point.Set(data[index * 3], data[index * 3 + 1], data[index * 3 + 2]);
+    // NOLINTEND
+    return true;
+}
+}  // namespace
+
 void TKJtReader::getTriangleStripSet(const Handle(JtElement_ShapeLOD_TriStripSet) & aLOD)
 {
     const int pointsPerFace = 3;
@@ -194,15 +211,17 @@ void TKJtReader::getTriangleStripSet(const Handle(JtElement_ShapeLOD_TriStripSet
     std::vector<int> faces;
     const JtElement_ShapeLOD_Vertex::VertexData& vertices = aLOD->Vertices();
     const JtElement_ShapeLOD_Vertex::IndicesVec& indices = aLOD->Indices();
-    float* data = vertices.Data();
     // NOLINTBEGIN
-    for (int index = 0; index < indices.Count(); index += 3) {
-        int coordIndex = indices[index] * 3;
-        points.emplace_back(data[coordIndex], data[coordIndex + 1], data[coordIndex + 2]);
-        coordIndex = indices[index + 1] * 3;
-        points.emplace_back(data[coordIndex], data[coordIndex + 1], data[coordIndex + 2]);
-        coordIndex = indices[index + 2] * 3;
-        points.emplace_back(data[coordIndex], data[coordIndex + 1], data[coordIndex + 2]);
+    for (int index = 0; index + 2 < indices.Count(); index += 3) {
+        // skip triangles whose indices lie outside the vertex data of the file
+        Base::Vector3f p1, p2, p3;
+        if (!vertexAt(vertices, indices[index], p1) || !vertexAt(vertices, indices[index + 1], p2)
+            || !vertexAt(vertices, indices[index + 2], p3)) {
+            continue;
+        }
+        points.push_back(p1);
+        points.push_back(p2);
+        points.push_back(p3);
         faces.push_back(pointsPerFace);
     }
     // NOLINTEND
@@ -220,15 +239,17 @@ void TKJtReader::getPolygonSet(const Handle(JtElement_ShapeLOD_PolygonSet) & aLO
     std::vector<int> faces;
     const JtElement_ShapeLOD_Vertex::VertexData& vertices = aLOD->Vertices();
     const JtElement_ShapeLOD_Vertex::IndicesVec& indices = aLOD->Indices();
-    float* data = vertices.Data();
     // NOLINTBEGIN
-    for (int index = 0; index < indices.Count(); index += 3) {
-        int coordIndex = indices[index] * 3;
-        points.emplace_back(data[coordIndex], data[coordIndex + 1], data[coordIndex + 2]);
-        coordIndex = indices[index + 1] * 3;
-        points.emplace_back(data[coordIndex], data[coordIndex + 1], data[coordIndex + 2]);
-        coordIndex = indices[index + 2] * 3;
-        points.emplace_back(data[coordIndex], data[coordIndex + 1], data[coordIndex + 2]);
+    for (int index = 0; index + 2 < indices.Count(); index += 3) {
+        // skip triangles whose indices lie outside the vertex data of the file
+        Base::Vector3f p1, p2, p3;
+        if (!vertexAt(vertices, indices[index], p1) || !vertexAt(vertices, indices[index + 1], p2)
+            || !vertexAt(vertices, indices[index + 2], p3)) {
+            continue;
+        }
+        points.push_back(p1);
+        points.push_back(p2);
+        points.push_back(p3);
         faces.push_back(pointsPerFace);
     }
     // NOLINTEND
@@ -243,11 +264,12 @@ void TKJtReader::getPolylineSet(const Handle(JtElement_ShapeLOD_PolylineSet) & a
     std::vector<Base::Vector3f> points;
     const JtElement_ShapeLOD_Vertex::VertexData& vertices = aLOD->Vertices();
     const JtElement_ShapeLOD_Vertex::IndicesVec& indices = aLOD->Indices();
-    float* data = vertices.Data();
     // NOLINTBEGIN
     for (int index = 0; index < indices.Count(); ++index) {
-        int coordIndex = indices[index] * 3;
-        points.emplace_back(data[coordIndex], data[coordIndex + 1], data[coordIndex + 2]);
+        Base::Vector3f point;
+        if (vertexAt(vertices, indices[index], point)) {
+            points.push_back(point);
+        }
     }
     // NOLINTEND
     if (!points.empty()) {
@@ -273,6 +295,8 @@ void TKJtReader::readPartition(const Handle(JtNode_Partition) & aPart)
 
 void TKJtReader::readGroup(const Handle(JtNode_Group) & aGroup)
 {
+    // a separator keeps the group's transform from moving its siblings
+    builder.beginSeparator();
     if (!transformations.empty()) {
         builder.addNode(Base::TransformItem(transformations.back()));
         transformations.pop_back();
@@ -282,6 +306,7 @@ void TKJtReader::readGroup(const Handle(JtNode_Group) & aGroup)
         Handle(JtNode_Base) aChild = Handle(JtNode_Base)::DownCast(aChildren[aChildIdx]);
         traverseGraph(aChild);
     }
+    builder.endSeparator();
 }
 
 void TKJtReader::readRangeLOD(const Handle(JtNode_RangeLOD) & aRangeLOD)

@@ -35,7 +35,6 @@
 
 #include <CXX/Extensions.hxx>
 
-#include "TestJtReader.h"
 #include "TKJtReader.h"
 
 
@@ -73,6 +72,28 @@ public:
     }
 
 private:
+    static constexpr const char* noTkjtMessage
+        = "JT files cannot be read: FreeCAD was built without the TKJT library";
+
+#ifdef JTREADER_HAVE_TKJT
+    static void addInventorObject(
+        App::Document* doc,
+        const Base::FileInfo& file,
+        JtReaderNS::TKJtReader& jtReader
+    )
+    {
+        std::string objname = file.fileNamePure();
+        auto iv = dynamic_cast<App::InventorObject*>(
+            doc->addObject("App::InventorObject", objname.c_str())
+        );
+        if (!iv) {
+            throw Py::RuntimeError("cannot create the object for the JT geometry");
+        }
+        iv->Buffer.setValue(jtReader.getOutput());
+        iv->purgeTouched();
+    }
+#endif
+
     // NOLINTBEGIN
     Py::Object read(const Py::Tuple& args)
     {
@@ -81,9 +102,8 @@ private:
             throw Py::Exception();
         }
 
-        std::string EncodedName = std::string(Name);
         PyMem_Free(Name);
-        return Py::None();
+        throw Py::NotImplementedError("JtReader.read is not implemented; use open or insert");
     }
     Py::Object open(const Py::Tuple& args)
     {
@@ -99,11 +119,9 @@ private:
         // Base::Console().log("Open in Mesh with {}",Name);
         Base::FileInfo file(EncodedName);
         if (file.hasExtension("jt")) {
-            TestJtReader reader;
-            reader.setFile(EncodedName);
-            reader.read();
-
-#ifdef JTREADER_HAVE_TKJT
+#ifndef JTREADER_HAVE_TKJT
+            throw Py::RuntimeError(noTkjtMessage);
+#else
             JtReaderNS::TKJtReader jtReader;
             try {
                 jtReader.open(EncodedName);
@@ -131,15 +149,9 @@ private:
             }
 
             App::Document* doc = App::GetApplication().newDocument();
-            std::string objname = file.fileNamePure();
-            auto iv = dynamic_cast<App::InventorObject*>(
-                doc->addObject("App::InventorObject", objname.c_str())
-            );
-            iv->Buffer.setValue(jtReader.getOutput());
-            iv->purgeTouched();
-#endif
-
+            addInventorObject(doc, file, jtReader);
             return Py::None();
+#endif
         }
 
         throw Py::RuntimeError("unknown file ending");
@@ -148,7 +160,7 @@ private:
     {
         char* Name {};
         const char* DocName {};
-        if (!PyArg_ParseTuple(args.ptr(), "ets", "utf-8", &Name, &DocName)) {
+        if (!PyArg_ParseTuple(args.ptr(), "et|s", "utf-8", &Name, &DocName)) {
             throw Py::Exception();
         }
 
@@ -158,13 +170,16 @@ private:
         Base::FileInfo file(EncodedName.c_str());
 
         if (file.hasExtension("jt")) {
-            // add Import feature
-            App::Document* doc = App::GetApplication().getDocument(DocName);
+#ifndef JTREADER_HAVE_TKJT
+            throw Py::RuntimeError(noTkjtMessage);
+#else
+            // insert into the given document, else the active one, else a new one
+            App::Document* doc = DocName ? App::GetApplication().getDocument(DocName)
+                                         : App::GetApplication().getActiveDocument();
             if (!doc) {
                 doc = App::GetApplication().newDocument(DocName);
             }
 
-#ifdef JTREADER_HAVE_TKJT
             JtReaderNS::TKJtReader jtReader;
             try {
                 jtReader.open(EncodedName);
@@ -191,15 +206,9 @@ private:
                 return Py::None();
             }
 
-            std::string objname = file.fileNamePure();
-            auto iv = dynamic_cast<App::InventorObject*>(
-                doc->addObject("App::InventorObject", objname.c_str())
-            );
-            iv->Buffer.setValue(jtReader.getOutput());
-            iv->purgeTouched();
-#endif
-
+            addInventorObject(doc, file, jtReader);
             return Py::None();
+#endif
         }
 
         throw Py::RuntimeError("unknown file ending");
