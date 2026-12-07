@@ -161,6 +161,7 @@ private Q_SLOTS:
 private:
     bool hasSuffix(const QString&) const;
     static QList<QUrl> fetchSidebarUrls();
+    static void saveSidebarUrls(const QList<QUrl>& before, const QList<QUrl>& after);
     static QString workingDirectory;
 };
 

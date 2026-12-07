@@ -214,6 +214,14 @@ void FileDialog::onSelectedFilter(const QString& /*filter*/)
     }
 }
 
+namespace
+{
+ParameterGrp::handle sidebarParameter()
+{
+    return App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/General");
+}
+}  // namespace
+
 QList<QUrl> FileDialog::fetchSidebarUrls()
 {
     QStringList list;
@@ -226,14 +234,33 @@ QList<QUrl> FileDialog::fetchSidebarUrls()
     list << restoreLocation();
     list << QDir::currentPath();
 
+    // places the user added to the sidebar of a non-native dialog (GH-32910)
+    const std::string saved = sidebarParameter()->GetASCII("SidebarUrls", "");
+    list << QString::fromStdString(saved).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+
     QList<QUrl> urls;
     for (const auto& it : list) {
-        if (QFileInfo::exists(it)) {
+        if (QFileInfo::exists(it) && !urls.contains(QUrl::fromLocalFile(it))) {
             urls << QUrl::fromLocalFile(it);
         }
     }
 
     return urls;
+}
+
+void FileDialog::saveSidebarUrls(const QList<QUrl>& before, const QList<QUrl>& after)
+{
+    QStringList added;
+    const std::string saved = sidebarParameter()->GetASCII("SidebarUrls", "");
+    const QStringList previous
+        = QString::fromStdString(saved).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    for (const auto& url : after) {
+        const QString path = url.toLocalFile();
+        if (!path.isEmpty() && (!before.contains(url) || previous.contains(path))) {
+            added << path;
+        }
+    }
+    sidebarParameter()->SetASCII("SidebarUrls", added.join(QLatin1Char('\n')).toStdString());
 }
 
 bool FileDialog::hasSuffix(const QString& ext) const
@@ -607,7 +634,9 @@ QString FileDialog::getSaveFileName(
         }
         dlg.onSelectedFilter(dlg.selectedNameFilter());
         dlg.setOption(QFileDialog::DontConfirmOverwrite, false);
-        if (dlg.exec() == QDialog::Accepted) {
+        const int result = dlg.exec();
+        saveSidebarUrls(urls, dlg.sidebarUrls());
+        if (result == QDialog::Accepted) {
             file = dlg.selectedFiles().constFirst();
         }
         // Non-native QFileDialog::selectedNameFilter() always returns a filter, even if
@@ -741,7 +770,9 @@ QString FileDialog::getOpenFileName(
         if (actuallySelectedFilterIndex >= 0) {
             dlg.selectNameFilter(toQtFilter(filters[actuallySelectedFilterIndex], showPatterns));
         }
-        if (dlg.exec() == QDialog::Accepted) {
+        const int result = dlg.exec();
+        saveSidebarUrls(urls, dlg.sidebarUrls());
+        if (result == QDialog::Accepted) {
             file = dlg.selectedFiles().constFirst();
         }
         // Non-native QFileDialog::selectedNameFilter() always returns a filter, even if
@@ -837,7 +868,9 @@ QStringList FileDialog::getOpenFileNames(
         if (actuallySelectedFilterIndex >= 0) {
             dlg.selectNameFilter(toQtFilter(filters[actuallySelectedFilterIndex], showPatterns));
         }
-        if (dlg.exec() == QDialog::Accepted) {
+        const int result = dlg.exec();
+        saveSidebarUrls(urls, dlg.sidebarUrls());
+        if (result == QDialog::Accepted) {
             files = dlg.selectedFiles();
         }
         // Non-native QFileDialog::selectedNameFilter() always returns a filter, even if
