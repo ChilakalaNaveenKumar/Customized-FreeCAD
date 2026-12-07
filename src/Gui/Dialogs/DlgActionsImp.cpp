@@ -357,7 +357,8 @@ void DlgCustomActionsImp::onButtonReplaceActionClicked()
 
     if (!ui->actionAccel->isEmpty()) {
         QString text = ui->actionAccel->text();
-        macro->setAccel(text.toLatin1());
+        // Store it where Add does, otherwise a shortcut saved earlier keeps overriding it
+        ShortcutManager::instance()->setShortcut(actionName.constData(), text.toLatin1().constData());
     }
     ui->actionAccel->clear();
 
@@ -464,8 +465,10 @@ void IconDialog::onAddIconPath()
     if (dlg.exec()) {
         QStringList paths = dlg.getPaths();
 
-        // Write to user config
-        group->Clear();
+        // Write to user config, keeping the Theme sub-groups stored in the same group
+        for (const auto& entry : group->GetASCIIMap("CustomPath")) {
+            group->RemoveASCII(entry.first.c_str());
+        }
         int index = 0;
         for (QStringList::iterator it = paths.begin(); it != paths.end(); ++it, ++index) {
             std::stringstream str;
@@ -638,19 +641,20 @@ void IconFolders::removeFolder()
             edit = it.first;
         }
         else if (edit) {
-            // move up the text of the line edits
-            edit->setText(it.first->text());
-
-            if (it.first->isVisible()) {
-                edit = it.first;
-                remove = it.second;
-            }
-            else {
-                edit->hide();
-                remove->hide();
+            if (!it.first->isVisible()) {
                 break;
             }
+            // move up the text of the line edits
+            edit->setText(it.first->text());
+            edit = it.first;
+            remove = it.second;
         }
+    }
+    // the last visible row is now unused, also when all rows were in use
+    if (edit) {
+        edit->clear();
+        edit->hide();
+        remove->hide();
     }
 }
 
