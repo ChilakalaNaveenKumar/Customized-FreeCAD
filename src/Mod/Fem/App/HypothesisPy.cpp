@@ -286,12 +286,12 @@ void StdMeshers_AutomaticLengthPy::init_type(PyObject* module)
 }
 
 #if SMESH_VERSION_MAJOR >= 9
-StdMeshers_AutomaticLengthPy::StdMeshers_AutomaticLengthPy(int /*hypId*/, SMESH_Gen* /*gen*/)
-    : SMESH_HypothesisPyBase(0)
+StdMeshers_AutomaticLengthPy::StdMeshers_AutomaticLengthPy(int hypId, SMESH_Gen* gen)
+    : SMESH_HypothesisPyBase(new StdMeshers_AutomaticLength(hypId, gen))
 {}
 #else
-StdMeshers_AutomaticLengthPy::StdMeshers_AutomaticLengthPy(int /*hypId*/, int /*studyId*/, SMESH_Gen* /*gen*/)
-    : SMESH_HypothesisPyBase(nullptr)
+StdMeshers_AutomaticLengthPy::StdMeshers_AutomaticLengthPy(int hypId, int studyId, SMESH_Gen* gen)
+    : SMESH_HypothesisPyBase(new StdMeshers_AutomaticLength(hypId, studyId, gen))
 {}
 #endif
 

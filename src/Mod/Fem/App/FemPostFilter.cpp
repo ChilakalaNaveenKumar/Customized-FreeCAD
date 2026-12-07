@@ -55,7 +55,7 @@ FemPostFilter::FemPostFilter()
     // this is used to simplify the python filter handling,
     // as those do not have filter pipelines setup till later
     // in the document loading process.
-    auto filter = vtkPassThrough::New();
+    auto filter = vtkSmartPointer<vtkPassThrough>::New();
     auto pipeline = FemPostFilter::FilterPipeline();
     pipeline.algorithmStorage.push_back(filter);
     pipeline.source = filter;
@@ -252,7 +252,7 @@ vtkSmartPointer<vtkDataSet> FemPostFilter::getInputData()
 
     // check if the algorithm has data available
     vtkInformation* info = algo->GetInputInformation(0, 0);
-    if (!bool(info->Has(vtkDataObject::DATA_OBJECT()))) {
+    if (!info || !bool(info->Has(vtkDataObject::DATA_OBJECT()))) {
         return nullptr;
     }
 
@@ -527,6 +527,9 @@ void FemPostDataAlongLineFilter::GetAxisData()
     }
 
     vtkDataArray* alength = dset->GetPointData()->GetArray("arc_length");
+    if (!alength) {
+        return;
+    }
 
     for (vtkIdType i = 0; i < dset->GetNumberOfPoints(); ++i) {
         double value = 0;
@@ -1531,7 +1534,7 @@ void FemPostCalculatorFilter::updateAvailableFields()
 
 const std::vector<std::string> FemPostCalculatorFilter::getScalarVariables()
 {
-#if (VTK_MAJOR_VERSION >= 9) && (VTK_MINOR_VERSION > 0)
+#if (VTK_MAJOR_VERSION > 9) || (VTK_MAJOR_VERSION == 9 && VTK_MINOR_VERSION > 0)
     std::vector<std::string> scalars = m_calculator->GetScalarVariableNames();
 #else
     std::vector<std::string> scalars(
@@ -1546,7 +1549,7 @@ const std::vector<std::string> FemPostCalculatorFilter::getScalarVariables()
 
 const std::vector<std::string> FemPostCalculatorFilter::getVectorVariables()
 {
-#if (VTK_MAJOR_VERSION >= 9) && (VTK_MINOR_VERSION > 0)
+#if (VTK_MAJOR_VERSION > 9) || (VTK_MAJOR_VERSION == 9 && VTK_MINOR_VERSION > 0)
     std::vector<std::string> vectors = m_calculator->GetVectorVariableNames();
 #else
     std::vector<std::string> vectors(

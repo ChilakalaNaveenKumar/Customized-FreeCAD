@@ -67,6 +67,9 @@ App::DocumentObjectExecReturn* FemMeshShapeObject::execute()
     Fem::FemMesh newMesh;
 
     Part::Feature* feat = Shape.getValue<Part::Feature*>();
+    if (!feat) {
+        return new App::DocumentObjectExecReturn("No shape to mesh is set", this);
+    }
     TopoDS_Shape shape = feat->Shape.getValue();
 
     newMesh.getSMesh()->ShapeToMesh(shape);

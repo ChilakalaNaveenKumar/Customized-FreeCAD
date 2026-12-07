@@ -88,6 +88,16 @@ def write_step_equation(f, ccxwriter):
         if ccxwriter.solver_obj.ElectromagneticMode == "electrostatic":
             analysis_type = "*HEAT TRANSFER, STEADY STATE"
 
+    if not analysis_type:
+        raise ValueError(
+            "CalculiX: no procedure is known for the analysis type '{}' (thermomech: '{}', "
+            "electromagnetic: '{}').".format(
+                ccxwriter.analysis_type,
+                ccxwriter.solver_obj.ThermoMechType,
+                ccxwriter.solver_obj.ElectromagneticMode,
+            )
+        )
+
     # analysis line --> solver type
     # https://forum.freecad.org/viewtopic.php?f=18&t=43178
     if ccxwriter.solver_obj.MatrixSolverType == "default":

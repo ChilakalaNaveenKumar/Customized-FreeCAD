@@ -111,28 +111,38 @@ FemMesh::FemMesh(const FemMesh& mesh)
     copyMeshData(mesh);
 }
 
-FemMesh::~FemMesh()
+namespace
+{
+void releaseMesh(SMESH_Mesh* mesh)
 {
     try {
         TopoDS_Shape aNull;
-        myMesh->ShapeToMesh(aNull);
-        myMesh->Clear();
+        mesh->ShapeToMesh(aNull);
+        mesh->Clear();
         // myMesh->ClearLog();
-        delete myMesh;
+        delete mesh;
     }
     catch (...) {
     }
+}
+}  // namespace
+
+FemMesh::~FemMesh()
+{
+    releaseMesh(myMesh);
 }
 
 FemMesh& FemMesh::operator=(const FemMesh& mesh)
 {
     if (this != &mesh) {
+        SMESH_Mesh* oldMesh = myMesh;
 #if SMESH_VERSION_MAJOR >= 9
         myMesh = getGenerator()->CreateMesh(true);
 #else
         myMesh = getGenerator()->CreateMesh(myStudyId, true);
 #endif
         copyMeshData(mesh);
+        releaseMesh(oldMesh);
     }
     return *this;
 }

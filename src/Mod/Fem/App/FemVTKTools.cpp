@@ -912,27 +912,18 @@ App::DocumentObject* FemVTKTools::readResult(const char* filename, App::Document
     else {
         Base::Console().error("file name extension is not supported\n");
     }
+    if (!ds) {
+        return nullptr;
+    }
 
     App::Document* pcDoc = App::GetApplication().getActiveDocument();
     if (!pcDoc) {
         Base::Console().message("No active document is found thus created\n");
         pcDoc = App::GetApplication().newDocument();
     }
-    App::DocumentObject* obj = pcDoc->getActiveObject();
-
     vtkSmartPointer<vtkDataSet> dataset = ds;
-    App::DocumentObject* result = nullptr;
-
-    if (res) {
-        Base::Console().message("FemResultObject pointer is NULL, trying to get the active object\n");
-        if (obj->getTypeId() == Base::Type::fromName("Fem::FemResultObjectPython")) {
-            result = obj;
-        }
-        else {
-            Base::Console().message("the active object is not the correct type, do nothing\n");
-            return nullptr;
-        }
-    }
+    // without a result object only the mesh is read
+    App::DocumentObject* result = res;
 
     auto* mesh = pcDoc->addObject<Fem::FemMeshObject>("ResultMesh");
     std::unique_ptr<FemMesh> fmesh(new FemMesh());
@@ -1527,17 +1518,25 @@ size_t getFirstNotBlankPos(const std::string_view& view)
 //    auto pos = getFirstNotBlankPos(sub);
 //    std::from_chars(sub.data() + pos, sub.data() + digits, value, 10);
 //}
+// copy the field, so the conversion neither runs into the next field nor over the line end
+inline std::string fieldFromLine(const std::string_view::iterator& it, int digits)
+{
+    const char* begin = &*it;
+    int length = 0;
+    while (length < digits && begin[length] != '\0') {
+        ++length;
+    }
+    return std::string(begin, length);
+}
 template<typename T>
 void valueFromLine(const std::string_view::iterator& it, int digits, T& value)
 {
-    std::string_view sub(&*it, digits);
-    value = std::strtol(sub.data(), nullptr, 10);
+    value = std::strtol(fieldFromLine(it, digits).c_str(), nullptr, 10);
 }
 template<>
 void valueFromLine<double>(const std::string_view::iterator& it, int digits, double& value)
 {
-    std::string_view sub(&*it, digits);
-    value = std::strtof(sub.data(), nullptr);
+    value = std::strtod(fieldFromLine(it, digits).c_str(), nullptr);
 }
 
 // add cell from sorted nodes
@@ -1710,14 +1709,17 @@ std::map<int, int> readNodes(
 
             std::string_view vi = view.substr(keyCodeCoord.length() + digits);
             double value;
-            for (auto it = vi.begin(); it != vi.end(); it += 12) {
+            for (auto it = vi.begin(); it < vi.end(); it += 12) {
                 valueFromLine(it, 12, value);
                 coords.emplace_back(value);
             }
         }
 
-        points->SetPoint(nodeID, coords.data());
-        mapNodes[node] = nodeID++;
+        // lines without a complete coordinate record are skipped
+        if (coords.size() >= 3) {
+            points->SetPoint(nodeID, coords.data());
+            mapNodes[node] = nodeID++;
+        }
     }
 
     return mapNodes;
@@ -1769,7 +1771,7 @@ std::vector<int> readElements(
             v = v.substr(digits);
             std::string_view::iterator it1;
             std::vector<int>::iterator it2;
-            for (it1 = v.begin(), it2 = info.begin(); it1 != v.end() && it2 != info.end();
+            for (it1 = v.begin(), it2 = info.begin(); it1 < v.end() && it2 != info.end();
                  it1 += 5, ++it2) {
                 valueFromLine(it1, 5, *it2);
             }
@@ -1777,7 +1779,7 @@ std::vector<int> readElements(
         if (view.rfind(keyCodeNodes, 0) == 0) {
             std::string_view vi = view.substr(keyCodeNodes.length());
             int node;
-            for (auto it = vi.begin(); it != vi.end(); it += digits) {
+            for (auto it = vi.begin(); it < vi.end(); it += digits) {
                 valueFromLine(it, digits, node);
                 topoElem.emplace_back(mapNodes.at(node));
             }
@@ -1868,7 +1870,7 @@ void readResults(
             sub = sub.substr(8 + 5, 4 * 5);
             std::string_view::iterator it1;
             std::vector<int>::iterator it2;
-            for (it1 = sub.begin(), it2 = et.begin(); it1 != sub.end() && it2 != et.end();
+            for (it1 = sub.begin(), it2 = et.begin(); it1 < sub.end() && it2 != et.end();
                  (it1 += 5), ++it2) {
                 valueFromLine(it1, digits, *it2);
             }
@@ -1939,7 +1941,7 @@ void readResults(
                 // so mapNodes.at() could throw an exception
                 nodes.emplace_back(mapNodes.at(node));
                 sub = sub.substr(digits);
-                for (auto it = sub.begin(); it != sub.end(); it += 12, ++countScaPos) {
+                for (auto it = sub.begin(); it < sub.end(); it += 12, ++countScaPos) {
                     valueFromLine(it, 12, value);
                     // search if value is scalar or vector/matrix component
                     auto pos = std::ranges::find(scalarPos, countScaPos);
@@ -1958,7 +1960,7 @@ void readResults(
         }
         else if (view.rfind(code2, 0) == 0) {
             sub = view.substr(code2.length() + digits);
-            for (auto it = sub.begin(); it != sub.end(); it += 12) {
+            for (auto it = sub.begin(); it < sub.end(); it += 12, ++countScaPos) {
                 valueFromLine(it, 12, value);
                 // search if value is scalar or vector/matrix component
                 auto pos = std::ranges::find(scalarPos, countScaPos);

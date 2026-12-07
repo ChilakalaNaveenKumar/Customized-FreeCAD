@@ -109,7 +109,7 @@ def handle_fluidsection_liquid_inlet_outlet(inpfile, ccxwriter):
     # create the correct element definition for fluidsection Liquid inlet outlet objs
     # at least one "fluidsection_obj" needs to be in mat_geo_sets and has the attributes
     # TODO: what if there are other objs in elsets?
-    if is_fluidsection_inoutlet_setnames_possible(ccxwriter.mat_geo_sets) is not None:
+    if is_fluidsection_inoutlet_setnames_possible(ccxwriter.mat_geo_sets):
         # it is not distinguished if split input file
         # for split input file the main file is just closed and reopend even if not needed
         inpfile.close()
@@ -139,6 +139,7 @@ def write_constraints_fluidsection(f, ccxwriter):
         lines = inout_nodes_file.readlines()
         inout_nodes_file.close()
     else:
+        lines = []
         FreeCAD.Console.PrintError(
             f"1DFlow inout nodes file not found: {ccxwriter.fluid_inout_nodes_file}\n"
         )

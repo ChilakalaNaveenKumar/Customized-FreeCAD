@@ -25,6 +25,8 @@
 
 
 #include <Precision.hxx>
+#include <algorithm>
+#include <cmath>
 
 
 #include "FemConstraintPulley.h"
@@ -79,9 +81,10 @@ void ConstraintPulley::onChanged(const App::Property* prop)
 
     if ((prop == &Diameter) || (prop == &OtherDiameter) || (prop == &CenterDistance)) {
         if (CenterDistance.getValue() > Precision::Confusion()) {
-            BeltAngle.setValue(
-                asin((Diameter.getValue() - OtherDiameter.getValue()) / 2 / CenterDistance.getValue())
-            );
+            double ratio = (Diameter.getValue() - OtherDiameter.getValue()) / 2
+                / CenterDistance.getValue();
+            // pulleys that are too far apart or too close have no belt angle
+            BeltAngle.setValue(asin(std::clamp(ratio, -1.0, 1.0)));
             BeltAngle.touch();
         }
     }

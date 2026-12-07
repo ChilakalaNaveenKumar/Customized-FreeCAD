@@ -249,7 +249,7 @@ void FemPostPipeline::read(
 
 
     // setup the time information for the multiblock
-    vtkStringArray* TimeInfo = vtkStringArray::New();
+    auto TimeInfo = vtkSmartPointer<vtkStringArray>::New();
     TimeInfo->SetName("TimeInfo");
     TimeInfo->InsertNextValue(frame_type);
     TimeInfo->InsertNextValue(unit.getString());
@@ -259,7 +259,7 @@ void FemPostPipeline::read(
 
 
         // add time information
-        vtkFloatArray* TimeValue = vtkFloatArray::New();
+        auto TimeValue = vtkSmartPointer<vtkFloatArray>::New();
         TimeValue->SetNumberOfComponents(1);
         TimeValue->SetName("TimeValue");
         TimeValue->InsertNextValue(values[i]);
@@ -544,7 +544,7 @@ Base::Unit FemPostPipeline::getFrameUnit()
     }
 
     vtkAbstractArray* TimeInfo = multiblock->GetFieldData()->GetAbstractArray("TimeInfo");
-    if (!TimeInfo->IsA("vtkStringArray") || TimeInfo->GetNumberOfTuples() < 2) {
+    if (!TimeInfo || !TimeInfo->IsA("vtkStringArray") || TimeInfo->GetNumberOfTuples() < 2) {
         // units cannot be undefined, so use time
         return Base::Unit::TimeSpan;
     }
@@ -651,7 +651,7 @@ void FemPostPipeline::load(
     }
 
     // setup the time information for the multiblock
-    vtkStringArray* TimeInfo = vtkStringArray::New();
+    auto TimeInfo = vtkSmartPointer<vtkStringArray>::New();
     TimeInfo->SetName("TimeInfo");
     TimeInfo->InsertNextValue(frame_type);
     TimeInfo->InsertNextValue(unit.getString());
@@ -659,6 +659,9 @@ void FemPostPipeline::load(
     auto multiblock = vtkSmartPointer<vtkMultiBlockDataSet>::New();
     for (ulong i = 0; i < res.size(); i++) {
 
+        if (!res[i] || !res[i]->Mesh.getValue()) {
+            throw Base::ValueError("Result object without a mesh");
+        }
         if (!res[i]->Mesh.getValue()->isDerivedFrom<FemMeshObject>()) {
             throw Base::ValueError("Result mesh object is not derived from Fem::FemMeshObject");
         }
@@ -672,7 +675,7 @@ void FemPostPipeline::load(
         FemVTKTools::exportFreeCADResult(res[i], grid);
 
         // add time information
-        vtkFloatArray* TimeValue = vtkFloatArray::New();
+        auto TimeValue = vtkSmartPointer<vtkFloatArray>::New();
         TimeValue->SetNumberOfComponents(1);
         TimeValue->SetName("TimeValue");
         TimeValue->InsertNextValue(values[i]);

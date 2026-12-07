@@ -146,7 +146,8 @@ int vtkFemFrameSourceAlgorithm::RequestData(
     }
 
     if (!m_data) {
-        outInfo->Set(vtkDataObject::DATA_OBJECT(), vtkUnstructuredGrid::New());
+        auto empty = vtkSmartPointer<vtkUnstructuredGrid>::New();
+        outInfo->Set(vtkDataObject::DATA_OBJECT(), empty);
         return 1;
     }
 
@@ -174,6 +175,9 @@ int vtkFemFrameSourceAlgorithm::RequestData(
     }
 
     auto block = multiblock->GetBlock(idx);
+    if (!block) {
+        return 0;
+    }
     output->ShallowCopy(block);
     return 1;
 }

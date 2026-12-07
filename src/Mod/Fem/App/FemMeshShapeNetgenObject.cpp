@@ -24,6 +24,8 @@
 
 #include <SMESH_Version.h>
 
+#include <memory>
+
 #include <Python.h>
 #include <SMESHDS_Mesh.hxx>
 #include <SMESH_Mesh.hxx>
@@ -95,12 +97,12 @@ App::DocumentObjectExecReturn* FemMeshShapeNetgenObject::execute()
 
     TopoDS_Shape shape = feat->Shape.getValue();
 
-    NETGENPlugin_Mesher myNetGenMesher(newMesh.getSMesh(), shape, true);
 # if SMESH_VERSION_MAJOR >= 9
-    NETGENPlugin_Hypothesis* tet = new NETGENPlugin_Hypothesis(0, newMesh.getGenerator());
+    auto tet = std::make_unique<NETGENPlugin_Hypothesis>(0, newMesh.getGenerator());
 # else
-    NETGENPlugin_Hypothesis* tet = new NETGENPlugin_Hypothesis(0, 0, newMesh.getGenerator());
+    auto tet = std::make_unique<NETGENPlugin_Hypothesis>(0, 0, newMesh.getGenerator());
 # endif
+    NETGENPlugin_Mesher myNetGenMesher(newMesh.getSMesh(), shape, true);
     tet->SetMaxSize(MaxSize.getValue());
     tet->SetMinSize(MinSize.getValue());
     tet->SetSecondOrder(SecondOrder.getValue());
@@ -112,7 +114,7 @@ App::DocumentObjectExecReturn* FemMeshShapeNetgenObject::execute()
         tet->SetNbSegPerEdge(NbSegsPerEdge.getValue());
         tet->SetNbSegPerRadius(NbSegsPerRadius.getValue());
     }
-    myNetGenMesher.SetParameters(tet);
+    myNetGenMesher.SetParameters(tet.get());
     newMesh.getSMesh()->ShapeToMesh(shape);
 
     myNetGenMesher.Compute();

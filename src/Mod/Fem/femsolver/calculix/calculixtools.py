@@ -67,6 +67,8 @@ class CalculiXTools(ObjectTools):
             mesh_obj,
             membertools.AnalysisMember(self.analysis),
         )
+        if message:
+            raise ValueError(message)
 
         meshdatagetter = meshsetsgetter.MeshSetsGetter(
             self.analysis,

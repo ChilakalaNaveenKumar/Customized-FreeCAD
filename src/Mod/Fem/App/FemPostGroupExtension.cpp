@@ -71,7 +71,7 @@ void FemPostGroupExtension::extensionOnChanged(const App::Property* p)
             // sort the group, so that non filter objects are always on top (in case any object
             // using this extension allows those)
             auto objs = Group.getValues();
-            std::sort(
+            std::stable_sort(
                 objs.begin(),
                 objs.end(),
                 [](const App::DocumentObject* lhs, const App::DocumentObject* rhs) {

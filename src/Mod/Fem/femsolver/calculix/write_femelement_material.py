@@ -69,7 +69,9 @@ def write_femelement_material(f, ccxwriter):
             YM = FreeCAD.Units.Quantity(mat_obj.Material["YoungsModulus"])
             YM_in_MPa = YM.getValueAs("MPa").Value
             PR = float(mat_obj.Material["PoissonRatio"])
-        if is_density_needed() is True:
+        if is_density_needed() is True or (
+            ccxwriter.analysis_type == "thermomech" and mat_obj.Category == "Fluid"
+        ):
             density = FreeCAD.Units.Quantity(mat_obj.Material["Density"])
             density_in_tonne_per_mm3 = density.getValueAs("t/mm^3").Value
         if ccxwriter.analysis_type == "thermomech":

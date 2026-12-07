@@ -579,6 +579,7 @@ class TaskPostCalculator: public TaskPostWidget
 public:
     explicit TaskPostCalculator(ViewProviderFemPostCalculator* view, QWidget* parent = nullptr);
     ~TaskPostCalculator() override;
+    void applyPythonCode() override;
 
 protected:
     void apply() override;

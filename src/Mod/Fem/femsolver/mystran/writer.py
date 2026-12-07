@@ -39,6 +39,7 @@ import FreeCAD
 try:
     from pyNastran.bdf.bdf import BDF
 except Exception:
+    BDF = None
     FreeCAD.Console.PrintError(
         "Module pyNastran not found. Writing Mystran solver input will not work.\n"
     )
@@ -79,6 +80,10 @@ class FemInputWriterMystran(writerbase.FemInputWriter):
         )
 
     def write_solver_input(self):
+
+        if BDF is None:
+            FreeCAD.Console.PrintError("Module pyNastran not found, no input file is written.\n")
+            return ""
 
         timestart = time.process_time()
 

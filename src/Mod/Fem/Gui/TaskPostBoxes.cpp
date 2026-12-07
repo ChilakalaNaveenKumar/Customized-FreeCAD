@@ -2369,6 +2369,12 @@ void TaskPostCalculator::onOperatorsActivated(int index)
     ui->let_function->insert(item);
 }
 
+void TaskPostCalculator::applyPythonCode()
+{
+    // edits that were not applied by the Apply button are lost on OK otherwise
+    apply();
+}
+
 void TaskPostCalculator::apply()
 {
     auto obj = getObject<Fem::FemPostCalculatorFilter>();

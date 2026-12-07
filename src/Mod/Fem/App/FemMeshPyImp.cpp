@@ -34,6 +34,7 @@
 #include <TopoDS_Face.hxx>
 #include <TopoDS_Shape.hxx>
 #include <algorithm>
+#include <iterator>
 #include <stdexcept>
 
 
@@ -863,6 +864,9 @@ PyObject* FemMeshPy::addEdgeList(PyObject* args)
     int np = 0;
     for (Py::List::iterator it = npList.begin(); it != npList.end(); ++it, nodeIt += np) {
         np = Py::Long(*it);
+        if (np < 0 || np > std::distance(nodeIt, nodes.end())) {
+            throw std::runtime_error("The node counts exceed the node list");
+        }
         std::vector<const SMDS_MeshNode*> nodesElem(nodeIt, nodeIt + np);
         switch (np) {
             case 2:
@@ -917,6 +921,9 @@ PyObject* FemMeshPy::addFaceList(PyObject* args)
     int np = 0;
     for (Py::List::iterator it = npList.begin(); it != npList.end(); ++it, nodeIt += np) {
         np = Py::Long(*it);
+        if (np < 0 || np > std::distance(nodeIt, nodes.end())) {
+            throw std::runtime_error("The node counts exceed the node list");
+        }
         std::vector<const SMDS_MeshNode*> nodesElem(nodeIt, nodeIt + np);
         switch (np) {
             case 3:
@@ -993,6 +1000,9 @@ PyObject* FemMeshPy::addVolumeList(PyObject* args)
     int np = 0;
     for (Py::List::iterator it = npList.begin(); it != npList.end(); ++it, nodeIt += np) {
         np = Py::Long(*it);
+        if (np < 0 || np > std::distance(nodeIt, nodes.end())) {
+            throw std::runtime_error("The node counts exceed the node list");
+        }
         std::vector<const SMDS_MeshNode*> nodesElem(nodeIt, nodeIt + np);
         switch (np) {
             case 4:

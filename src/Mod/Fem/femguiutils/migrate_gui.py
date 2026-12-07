@@ -66,6 +66,7 @@ class FemMigrateGui:
             "PyGui._ViewProviderFemConstraintBodyHeatSource",
             "PyGui._ViewProviderFemConstraintElectrostaticPotential",
             "PyGui._ViewProviderFemConstraintFlowVelocity",
+            "PyGui._ViewProviderFemConstraintInitialFlowVelocity",
             "PyGui._ViewProviderFemConstraintSelfWeight",
             "PyGui._ViewProviderFemElementFluid1D",
             "PyGui._ViewProviderFemElementGeometry1D",

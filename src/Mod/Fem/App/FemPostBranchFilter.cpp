@@ -92,13 +92,12 @@ void FemPostBranchFilter::setupPipeline()
     // we check if all connections are right and add new ones if needed
     std::vector<App::DocumentObject*> objs = Group.getValues();
 
+    // prepare output filter: we make all connections new!
+    m_append->RemoveAllInputConnections(0);
+
     if (objs.empty()) {
         return;
     }
-
-
-    // prepare output filter: we make all connections new!
-    m_append->RemoveAllInputConnections(0);
 
     FemPostFilter* filter = nullptr;
     for (auto& obj : objs) {

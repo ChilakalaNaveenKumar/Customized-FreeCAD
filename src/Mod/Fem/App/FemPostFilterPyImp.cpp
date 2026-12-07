@@ -128,13 +128,17 @@ PyObject* FemPostFilterPy::getInputData([[maybe_unused]] PyObject* args)
 
     // make a copy of the dataset
     auto dataset = getFemPostFilterPtr()->getInputData();
-    vtkDataSet* copy;
+    if (!dataset) {
+        PyErr_SetString(PyExc_ValueError, "the filter has no input data");
+        return nullptr;
+    }
+    vtkSmartPointer<vtkDataSet> copy;
     switch (dataset->GetDataObjectType()) {
         case VTK_UNSTRUCTURED_GRID:
-            copy = vtkUnstructuredGrid::New();
+            copy = vtkSmartPointer<vtkUnstructuredGrid>::New();
             break;
         case VTK_POLY_DATA:
-            copy = vtkPolyData::New();
+            copy = vtkSmartPointer<vtkPolyData>::New();
             break;
         default:
             PyErr_SetString(PyExc_TypeError, "cannot return datatype object; not unstructured grid");
@@ -143,7 +147,7 @@ PyObject* FemPostFilterPy::getInputData([[maybe_unused]] PyObject* args)
 
     // return the python wrapper
     copy->DeepCopy(dataset);
-    PyObject* py_dataset = vtkPythonUtil::GetObjectFromPointer(copy);
+    PyObject* py_dataset = vtkPythonUtil::GetObjectFromPointer(copy.GetPointer());
 
     return py_dataset;
 #else

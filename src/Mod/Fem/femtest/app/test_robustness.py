@@ -257,3 +257,93 @@ class TestMeshDicts(unittest.TestCase):
         mesh.addVolume([1, 2, 3, 4, 5])
         data = importToolsFem.make_dict_from_femmesh(mesh)
         self.assertEqual(data["Tetra4Elem"], {})
+
+
+class TestCcxWriters(unittest.TestCase):
+    def tearDown(self):
+        for name in list(FreeCAD.listDocuments()):
+            FreeCAD.closeDocument(name)
+
+    def test_ccx_step_without_procedure(self):
+        from femsolver.calculix import write_step_equation
+
+        solver = types.SimpleNamespace(
+            GeometricalNonlinearity=False,
+            IncrementsMaximum=0,
+            IterationsControlParameterTimeUse=False,
+            ThermoMechType="unknown",
+            ThermoMechSteadyState=False,
+            ElectromagneticMode="magnetodynamic",
+            MatrixSolverType="default",
+            AutomaticIncrementation=True,
+        )
+        writer = types.SimpleNamespace(solver_obj=solver, analysis_type="electromagnetic")
+        with self.assertRaises(ValueError):
+            write_step_equation.write_step_equation(io.StringIO(), writer)
+
+
+class TestMigrationFinder(unittest.TestCase):
+    def test_old_initial_flow_velocity_view_provider_is_found(self):
+        from femguiutils.migrate_gui import FemMigrateGui
+
+        finder = FemMigrateGui()
+        name = "PyGui._ViewProviderFemConstraintInitialFlowVelocity"
+        self.assertIsNotNone(finder.find_spec(name, None))
+
+
+class TestFemAppObjects(unittest.TestCase):
+    def tearDown(self):
+        for name in list(FreeCAD.listDocuments()):
+            FreeCAD.closeDocument(name)
+
+    def test_automatic_length_hypothesis(self):
+        import Fem
+
+        mesh = Fem.FemMesh()
+        hyp = Fem.StdMeshers_AutomaticLength(1, mesh)
+        hyp.setFineness(0.25)
+        self.assertAlmostEqual(hyp.getFineness(), 0.25)
+
+    def test_add_list_with_wrong_counts(self):
+        import Fem
+
+        mesh = Fem.FemMesh()
+        for i in range(1, 5):
+            mesh.addNode(float(i), 0.0, 0.0, i)
+        with self.assertRaises(Exception):
+            mesh.addEdgeList([1, 2, 3], [2, 2])
+        with self.assertRaises(Exception):
+            mesh.addFaceList([1, 2, 3], [3, 3])
+        with self.assertRaises(Exception):
+            mesh.addVolumeList([1, 2, 3, 4], [4, 4])
+
+    def test_pulley_belt_angle_out_of_range(self):
+        doc = FreeCAD.newDocument("PulleyBelt")
+        pulley = doc.addObject("Fem::ConstraintPulley", "Pulley")
+        pulley.CenterDistance = 10
+        pulley.Diameter = 100
+        pulley.OtherDiameter = 10
+        angle = pulley.BeltAngle
+        self.assertEqual(angle, angle)  # not NaN
+
+    def test_read_result_without_object_name(self):
+        import Fem
+
+        FreeCAD.newDocument("ReadResult")
+        # a missing object name must not be dereferenced
+        Fem.readResult(FreeCAD.getTempPath() + "no_such_file.vtu")
+
+    def test_netgen_free_shape_mesh_object_without_shape(self):
+        doc = FreeCAD.newDocument("MeshNoShape")
+        obj = doc.addObject("Fem::FemMeshShapeObject", "MeshNoShape")
+        obj.touch()
+        doc.recompute()
+        self.assertIn("Invalid", obj.State)
+
+    def test_post_branch_filter_empty_group(self):
+        doc = FreeCAD.newDocument("Branch")
+        pipeline = doc.addObject("Fem::FemPostPipeline", "Pipeline")
+        branch = pipeline.addObject(doc.addObject("Fem::FemPostBranchFilter", "Branch"))[0]
+        clip = branch.addObject(doc.addObject("Fem::FemPostClipFilter", "Clip"))[0]
+        branch.removeObject(clip)
+        self.assertEqual(branch.Group, [])

@@ -99,6 +99,7 @@ class Prepare(run.Prepare):
         else:
             self.pushStatus("Writing solver input failed.")
             self.fail()
+            return
         _inputFileName = os.path.splitext(os.path.basename(path))[0]
 
 
@@ -114,6 +115,7 @@ class Solve(run.Solve):
         binary = settings.get_binary("Mystran")
         if binary is None:
             self.fail()  # a print has been made in settings module
+            return
 
         # run solver
         self.pushStatus("Executing solver...\n")
