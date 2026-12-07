@@ -296,7 +296,7 @@ class PartDesignTransformed(unittest.TestCase):
 
     def tearDown(self):
         # closing doc
-        if App.ActiveDocument is not None and App.ActiveDocument.Name == PartDesignTransformed:
+        if App.ActiveDocument is not None and App.ActiveDocument.Name == "PartDesignTransformed":
             App.closeDocument("PartDesignTransformed")
         # print ("omit closing document for debugging")
 

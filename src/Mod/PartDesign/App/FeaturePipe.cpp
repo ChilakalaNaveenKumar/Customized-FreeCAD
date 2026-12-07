@@ -242,6 +242,7 @@ App::DocumentObjectExecReturn* Pipe::execute()
             size_t i = 0;
             for (auto& vertex : profileShape.getSubTopoShapes(TopAbs_VERTEX)) {
                 profilePoint = vertex;
+                ++i;
             }
             if (i > 1) {
                 return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP(
@@ -580,6 +581,9 @@ App::DocumentObjectExecReturn* Pipe::execute()
     }
     catch (Standard_Failure& e) {
         return new App::DocumentObjectExecReturn(e.GetMessageString());
+    }
+    catch (const Base::Exception& e) {
+        return new App::DocumentObjectExecReturn(e.what());
     }
     catch (...) {
         return new App::DocumentObjectExecReturn(

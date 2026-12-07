@@ -24,7 +24,6 @@
 import unittest
 
 import FreeCAD
-from pivy import coin
 
 App = FreeCAD
 

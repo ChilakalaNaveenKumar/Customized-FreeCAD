@@ -58,7 +58,6 @@ public:
     App::PropertyLinkList Originals;
     App::PropertyEnumeration TransformMode;
     App::PropertyIntegerList SuppressedIndices;
-    App::PropertyBool Refine;
 
     /**
      * Returns the BaseFeature property's object(if any) otherwise return first original,

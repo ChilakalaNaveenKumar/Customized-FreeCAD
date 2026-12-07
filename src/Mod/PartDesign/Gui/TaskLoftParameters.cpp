@@ -240,9 +240,18 @@ bool TaskLoftParameters::referenceSelected(const Gui::SelectionChanges& msg) con
             // now check the sections
             std::vector<App::DocumentObject*> refs = loft->Sections.getValues();
             const auto f = std::ranges::find(refs, obj);
+            // the same object may serve as several sections with different sub elements
+            const auto sameSection = std::ranges::any_of(
+                loft->Sections.getSubListValues(),
+                [&](const App::PropertyLinkSubList::SubSet& section) {
+                    return section.first == obj
+                        && std::ranges::find(section.second, std::string(msg.pSubName))
+                        != section.second.end();
+                }
+            );
 
             if (selectionMode == refAdd) {
-                if (f != refs.end()) {
+                if (sameSection) {
                     return false;  // duplicate selection
                 }
 
@@ -281,17 +290,14 @@ void TaskLoftParameters::onDeleteSection()
     int row = ui->listWidgetReferences->currentRow();
     QListWidgetItem* item = ui->listWidgetReferences->takeItem(row);
     if (item) {
-        QByteArray data(
-            item->data(Qt::UserRole).value<App::PropertyLinkSubList::SubSet>().first->getNameInDocument()
-        );
         delete item;
 
-        // search inside the list of sections
+        // remove only the section of the deleted row
         if (const auto loft = getObject<PartDesign::Loft>()) {
-            std::vector<App::DocumentObject*> refs = loft->Sections.getValues();
-            App::DocumentObject* obj = loft->getDocument()->getObject(data.constData());
-            if (const auto f = std::ranges::find(refs, obj); f != refs.end()) {
-                loft->Sections.removeValue(obj);
+            auto sections = loft->Sections.getSubListValues();
+            if (row >= 0 && static_cast<size_t>(row) < sections.size()) {
+                sections.erase(sections.begin() + row);
+                loft->Sections.setSubListValues(sections);
 
                 recomputeFeature();
                 updateUI();

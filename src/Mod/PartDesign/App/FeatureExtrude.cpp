@@ -967,6 +967,7 @@ TopoShape FeatureExtrude::generateSingleExtrusionSide(
                     "Extrude: Unable to reach the selected shape, please select faces"
                 );
             }
+            throw;  // report the real reason instead of a null result
         }
     }
     else if (method == "Length" || method == "ThroughAll") {
