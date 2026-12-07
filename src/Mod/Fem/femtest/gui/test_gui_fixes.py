@@ -545,3 +545,22 @@ class TestFemGuiFixes(unittest.TestCase):
         self.assertEqual(subs(), [master_face])
         FreeCADGui.Selection.clearSelection()
         FreeCADGui.Control.closeDialog()
+
+    def test_scalar_clip_panel_labels_and_slider(self):
+        """PIT-P1080: the scalar clip panel shows min left, max right and a slider from min"""
+        from PySide import QtWidgets
+
+        result, pipeline = self.make_result_pipeline()
+        clip = self.doc.addObject("Fem::FemPostScalarClipFilter", "ScalarClip")
+        pipeline.addObject(clip)
+        self.doc.recompute()
+        FreeCADGui.getDocument(self.doc).setEdit(clip.Name)
+        wait(300)
+        mw = FreeCADGui.getMainWindow()
+        lo = float(mw.findChild(QtWidgets.QLabel, "Minimum").text())
+        hi = float(mw.findChild(QtWidgets.QLabel, "Maximum").text())
+        self.assertLess(lo, hi)
+        slider = mw.findChild(QtWidgets.QSlider, "Slider")
+        expected = int((clip.Value - lo) / (hi - lo) * 100.0)
+        self.assertLessEqual(abs(slider.value() - expected), 1, (lo, hi, clip.Value))
+        FreeCADGui.getDocument(self.doc).resetEdit()
