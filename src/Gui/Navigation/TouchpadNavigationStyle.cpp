@@ -23,6 +23,7 @@
 
 
 #include <QApplication>
+#include <QWidget>
 
 
 #include "Navigation/NavigationStyle.h"
@@ -308,6 +309,19 @@ SbBool TouchpadNavigationStyle::processSoEvent(const SoEvent* const ev)
 
     if (newmode != curmode) {
         this->setViewingMode(newmode);
+    }
+
+    // Key-driven navigation has no pressed button, so Qt does not keep the mouse on the
+    // view when the cursor crosses a panel: grab it while navigating (GH-20692)
+    if (QWidget* widget = viewer->viewport()) {
+        const bool navigating = newmode == NavigationStyle::PANNING
+            || newmode == NavigationStyle::DRAGGING || newmode == NavigationStyle::ZOOMING;
+        if (navigating && QWidget::mouseGrabber() == nullptr) {
+            widget->grabMouse();
+        }
+        else if (!navigating && QWidget::mouseGrabber() == widget) {
+            widget->releaseMouse();
+        }
     }
 
     // If not handled in this class, pass on upwards in the inheritance
