@@ -132,7 +132,11 @@ int compareHashed(const MappedName& left, const MappedName& right)
         leftLength != rightLength) {         // they are not the same length
 
         // Choose the shorter one as less favors identifiers first and numbers
-        // to be smallest to largest.
+        // to be smallest to largest. Equal lengths (both without hex digits) compare as text,
+        // otherwise the order would not be strict.
+        if (leftLength == rightLength) {
+            return compareText(left, right, 0);
+        }
         return leftLength < rightLength ? -1 : 1;
     }
 

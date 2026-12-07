@@ -318,3 +318,16 @@ TEST_F(MappedElementTest, comparatorLargerWorkedExampleWithMap)
 
     EXPECT_EQ(keys, expectedOrder);
 }
+
+// PIT-P0102: names that start with '#' but have no hex digits still order strictly
+TEST_F(MappedElementTest, comparatorHashWithoutHexDigitsIsStrictWeakOrder)
+{
+    auto comp = Data::ElementNameComparator();
+    Data::MappedName hashOnly {"#xyz"};
+    Data::MappedName hashOther {"#xzz"};
+    Data::MappedName face {"Face1"};
+    EXPECT_FALSE(comp(hashOnly, hashOnly));
+    EXPECT_FALSE(comp(hashOnly, hashOther) && comp(hashOther, hashOnly));
+    EXPECT_NE(comp(hashOnly, hashOther), comp(hashOther, hashOnly));
+    EXPECT_FALSE(comp(face, hashOnly) && comp(hashOnly, face));
+}
