@@ -152,7 +152,7 @@ void LscmRelax::relax(double weight)
     Eigen::Matrix<double, 6, 1> u_m, rhs_m;
     Eigen::VectorXd rhs(this->vertices.cols() * 2 + 3);
     if (this->sol.size() == 0)
-        this->sol.Zero(this->vertices.cols() * 2 + 3);
+        this->sol = Eigen::VectorXd::Zero(this->vertices.cols() * 2 + 3);
     spMat K_g(this->vertices.cols() * 2 + 3, this->vertices.cols() * 2 + 3);
     std::vector<trip> K_g_triplets;
     Vector2 v1, v2, v3, v12, v23, v31;
@@ -295,7 +295,7 @@ void LscmRelax::area_relax(double weight)
 {
 //     TODO: doesn't work so far
     if (this->sol.size() == 0)
-        this->sol.Zero(this->vertices.cols());
+        this->sol = Eigen::VectorXd::Zero(this->vertices.cols());
     std::vector<trip> K_g_triplets;
     spMat K_g(this->vertices.cols() * 2, this->vertices.cols() * 2);
     spMat K_g_lsq(this->triangles.cols(), this->vertices.cols() * 2);
@@ -368,7 +368,7 @@ void LscmRelax::edge_relax(double weight)
 //  2. create system
 
     if (this->sol.size() == 0)
-        this->sol.Zero(this->vertices.cols());
+        this->sol = Eigen::VectorXd::Zero(this->vertices.cols());
 
     std::vector<trip> K_g_triplets;
     spMat K_g(this->vertices.cols() * 2, this->vertices.cols() * 2);
@@ -668,7 +668,7 @@ void LscmRelax::rotate_by_min_bound_area()
 std::vector<long> LscmRelax::get_fem_fixed_pins()
 {
     long min_x_index = 0;
-    double min_x = this->vertices(0, 0);
+    double min_x = this->flat_vertices(0, 0);
     for (long i=0; i<this->flat_vertices.cols(); i++)
     {
         // get index with min x
