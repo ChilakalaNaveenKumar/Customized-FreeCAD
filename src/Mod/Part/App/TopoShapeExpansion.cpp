@@ -39,6 +39,15 @@
 
 #include <BRepAlgoAPI_Defeaturing.hxx>
 #include <BRepBndLib.hxx>
+#include <BRepGProp.hxx>
+#include <TopTools_ListOfShape.hxx>
+#include <Geom_RectangularTrimmedSurface.hxx>
+#include <Bnd_Box.hxx>
+#include <BRepExtrema_DistShapeShape.hxx>
+#include <BRepAlgoAPI_Splitter.hxx>
+#include <GProp_GProps.hxx>
+#include <IntCurvesFace_Intersector.hxx>
+#include <TopExp_Explorer.hxx>
 #include <BRepBuilderAPI_MakeWire.hxx>
 #include <BRepCheck_Analyzer.hxx>
 #include <BRepFill.hxx>
@@ -4770,6 +4779,125 @@ TopoShape& TopoShape::makeElementPrism(const TopoShape& base, const gp_Vec& vec,
     return makeElementShape(mkPrism, base, op);
 }
 
+namespace
+{
+// True if a line along the direction through a point of the profile's outline misses the face.
+bool profileOverhangsFace(const Part::TopoShape& profile, const TopoDS_Face& face, const gp_Dir& direction)
+{
+    GProp_GProps props;
+    BRepGProp::LinearProperties(profile.getShape(), props);
+    const gp_Pnt center = props.CentreOfMass();
+    IntCurvesFace_Intersector intersector(face, Precision::Confusion());
+    const int samples = 8;
+    for (TopExp_Explorer exp(profile.getShape(), TopAbs_EDGE); exp.More(); exp.Next()) {
+        BRepAdaptor_Curve curve(TopoDS::Edge(exp.Current()));
+        const double first = curve.FirstParameter();
+        const double step = (curve.LastParameter() - first) / samples;
+        for (int i = 0; i <= samples; ++i) {
+            gp_Pnt point = curve.Value(first + i * step);
+            // slightly inwards, so that a profile ending exactly on the face's border passes
+            point.Translate(gp_Vec(point, center) * 1e-6);
+            intersector.Perform(gp_Lin(point, direction), -Precision::Confusion(), RealLast());
+            if (intersector.IsDone() && intersector.NbPnt() == 0) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// Extrudes the profile far enough, splits the prism by the face widened along the open
+// directions of its surface and keeps the part at the profile. Null if that does not work.
+Part::TopoShape prismCutAtWidenedFace(
+    const Part::TopoShape& profile,
+    const Part::TopoShape& upToFace,
+    const gp_Dir& direction,
+    const char* op
+)
+{
+    const TopoDS_Face face = TopoDS::Face(upToFace.getShape());
+    TopLoc_Location loc;
+    Handle(Geom_Surface) surface = BRep_Tool::Surface(face, loc);
+    if (surface->IsKind(STANDARD_TYPE(Geom_RectangularTrimmedSurface))) {
+        surface = Handle(Geom_RectangularTrimmedSurface)::DownCast(surface)->BasisSurface();
+    }
+    double u1, u2, v1, v2, su1, su2, sv1, sv2;
+    BRepTools::UVBounds(face, u1, u2, v1, v2);
+    surface->Bounds(su1, su2, sv1, sv2);
+    Bnd_Box box;
+    BRepBndLib::Add(profile.getShape(), box);
+    BRepBndLib::Add(face, box);
+    box.SetGap(0.0);
+    const double length = 2.0 * sqrt(box.SquareExtent());
+    const bool openU = Precision::IsInfinite(su1) && Precision::IsInfinite(su2);
+    const bool openV = Precision::IsInfinite(sv1) && Precision::IsInfinite(sv2);
+    if (!openU && !openV) {
+        return {};
+    }
+    BRepBuilderAPI_MakeFace mkFace(
+        surface,
+        openU ? u1 - length : u1,
+        openU ? u2 + length : u2,
+        openV ? v1 - length : v1,
+        openV ? v2 + length : v2,
+        Precision::Confusion()
+    );
+    if (!mkFace.IsDone()) {
+        return {};
+    }
+    try {
+        Part::TopoShape wide(0, upToFace.Hasher);
+        wide.setShape(mkFace.Face().Located(loc), false);
+        const gp_Vec span = gp_Vec(direction) * length;
+        Part::TopoShape longPrism = profile.makeElementPrism(span);
+        TopTools_ListOfShape arguments;
+        TopTools_ListOfShape tools;
+        arguments.Append(longPrism.getShape());
+        tools.Append(wide.getShape());
+        BRepAlgoAPI_Splitter splitter;
+        splitter.SetArguments(arguments);
+        splitter.SetTools(tools);
+        splitter.Build();
+        if (!splitter.IsDone()) {
+            return {};
+        }
+        // the face is left out of the element mapping, as with BRepFeat_MakePrism
+        Part::TopoShape pieces(0, profile.Hasher);
+        pieces.makeElementShape(splitter, {longPrism}, op);
+        gp_Trsf toEnd;
+        toEnd.SetTranslation(span);
+        const TopoDS_Shape farEnd = profile.getShape().Moved(TopLoc_Location(toEnd));
+        auto touches = [](const Part::TopoShape& solid, const TopoDS_Shape& other) {
+            BRepExtrema_DistShapeShape distance(solid.getShape(), other);
+            return distance.IsDone() && distance.Value() < Precision::Confusion();
+        };
+        std::vector<Part::TopoShape> kept;
+        for (const auto& solid : pieces.getSubTopoShapes(TopAbs_SOLID)) {
+            if (touches(solid, farEnd)) {
+                continue;
+            }
+            if (touches(solid, profile.getShape())) {
+                kept.push_back(solid);
+            }
+        }
+        const size_t faces = profile.countSubShapes(TopAbs_FACE);
+        if (kept.empty() || kept.size() != faces) {
+            return {};
+        }
+        if (kept.size() == 1) {
+            return kept.front();
+        }
+        return Part::TopoShape(0, profile.Hasher).makeElementCompound(kept);
+    }
+    catch (const Standard_Failure&) {
+        return {};
+    }
+    catch (const Base::Exception&) {
+        return {};
+    }
+}
+}  // namespace
+
 TopoShape& TopoShape::makeElementPrismUntil(
     const TopoShape& baseArg,
     const TopoShape& profile,
@@ -4788,11 +4916,13 @@ TopoShape& TopoShape::makeElementPrismUntil(
     BRepFeat_MakePrism PrismMaker;
 
     // don't remove limits of concave face
+    bool concave = false;
     if (checkLimits && upToFaceArg.shapeType(true) == TopAbs_FACE) {
         Base::Vector3d vCog;
         profile.getCenterOfGravity(vCog);
         gp_Pnt pCog(vCog.x, vCog.y, vCog.z);
-        checkLimits = !Part::Tools::isConcave(TopoDS::Face(upToFaceArg.getShape()), pCog, direction);
+        concave = Part::Tools::isConcave(TopoDS::Face(upToFaceArg.getShape()), pCog, direction);
+        checkLimits = !concave;
     }
 
     TopoShape originalUpToFace(upToFaceArg);
@@ -4889,7 +5019,12 @@ TopoShape& TopoShape::makeElementPrismUntil(
 
     std::vector<TopoShape> srcShapes;
     TopoShape result;
-    for (;;) {
+    // OCC runs a profile that overhangs a concave face through it: cut a long prism instead
+    if (concave && upToFace.hasSubShape(TopAbs_WIRE)
+        && profileOverhangsFace(profile, TopoDS::Face(upToFace.getShape()), direction)) {
+        result = prismCutAtWidenedFace(profile, upToFace, direction, op);
+    }
+    for (; result.isNull();) {
         try {
             result = base;
 

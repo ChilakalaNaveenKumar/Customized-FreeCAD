@@ -29,6 +29,7 @@
 #include <BRepTools.hxx>
 #include <BRep_Builder.hxx>
 #include <BRep_Tool.hxx>
+#include <BRepAlgoAPI_Cut.hxx>
 #include <BRepAlgoAPI_Fuse.hxx>
 #include <GeomAPI_PointsToBSpline.hxx>
 #include <Geom2d_Curve.hxx>
@@ -3025,6 +3026,43 @@ TEST_F(TopoShapeExpansionTest, makeElementPrismUntil)
     EXPECT_EQ(result.countSubElements("Edge"), 12);
     EXPECT_EQ(result.countSubElements("Face"), 6);
     EXPECT_EQ(result.countSubElements("Vertex"), 8);
+}
+
+TEST_F(TopoShapeExpansionTest, makeElementPrismUntilConcaveFaceBelowItsEdge)
+{
+    // Arrange: a cup whose inner wall (R17) starts at z=3; the profile starts lower, at z=2
+    TopoDS_Shape outer = BRepPrimAPI_MakeCylinder(20, 30).Shape();
+    TopoDS_Shape inner = BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(0, 0, 3), gp::DZ()), 17, 27).Shape();
+    TopoShape cup {BRepAlgoAPI_Cut(outer, inner).Shape(), 1L};
+    TopoShape wall;
+    for (const auto& face : cup.getSubTopoShapes(TopAbs_FACE)) {
+        BRepAdaptor_Surface surface(TopoDS::Face(face.getShape()));
+        if (surface.GetType() == GeomAbs_Cylinder && fabs(surface.Cylinder().Radius() - 17) < 1e-9) {
+            wall = face;
+        }
+    }
+    ASSERT_FALSE(wall.isNull());
+    BRepBuilderAPI_MakePolygon
+        polygon(gp_Pnt(-2, 0, 2), gp_Pnt(2, 0, 2), gp_Pnt(2, 0, 6), gp_Pnt(-2, 0, 6), Standard_True);
+    TopoShape profile {BRepBuilderAPI_MakeFace(polygon.Wire()).Face(), 2L};
+    for (double side : {1.0, -1.0}) {
+        // Act
+        TopoShape result(3L);
+        result.makeElementPrismUntil(
+            TopoShape(),
+            profile,
+            TopoShape(),
+            wall,
+            gp_Dir(0, side, 0),
+            TopoShape::PrismMode::None,
+            Standard_True
+        );
+        // Assert: the prism ends on the wall's cylinder, also below the wall's lower edge
+        Base::BoundBox3d bb = result.getBoundBox();
+        EXPECT_NEAR(side > 0 ? bb.MaxY : -bb.MinY, 17.0, 1e-6);
+        EXPECT_NEAR(side > 0 ? bb.MinY : -bb.MaxY, 0.0, 1e-6);
+        EXPECT_NEAR(getVolume(result.getShape()), 271.37124, 1e-3);
+    }
 }
 
 TEST_F(TopoShapeExpansionTest, makeElementFilledFace)
