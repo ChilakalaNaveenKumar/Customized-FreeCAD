@@ -186,7 +186,7 @@ def yamMechanical(card):
         return yam + yamSection(card, 'Density', '454661e5-265b-4320-8e6f-fcf6223ac3af')
 
     # default mechanical model
-    return ""
+    return yam
 
 def yamFluid(card):
     # Split out density
@@ -282,13 +282,15 @@ def convert(infolder, outfolder):
         out.parent.mkdir(parents=True, exist_ok=True)
         saveYaml(card, out)
 
-import argparse
-parser = argparse.ArgumentParser()
-parser.add_argument("infolder", help="Input folder containing older material cards")
-parser.add_argument("outfolder", help="Output folder to place the converted material cards")
-args = parser.parse_args()
+if __name__ == "__main__":
+    import argparse
 
-print("Input folder '{0}'".format(args.infolder))
-print("Output folder '{0}'".format(args.outfolder))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("infolder", help="Input folder containing older material cards")
+    parser.add_argument("outfolder", help="Output folder to place the converted material cards")
+    args = parser.parse_args()
 
-convert(args.infolder, args.outfolder)
+    print("Input folder '{0}'".format(args.infolder))
+    print("Output folder '{0}'".format(args.outfolder))
+
+    convert(args.infolder, args.outfolder)

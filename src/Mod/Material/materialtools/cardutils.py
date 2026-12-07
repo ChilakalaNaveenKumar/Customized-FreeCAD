@@ -406,7 +406,7 @@ def create_mat_tools_header():
             for prop_name in group[gg]:
                 if prop_name != 'None':
                     f.write(prop_name + '\n')
-    f.close
+    f.close()
 
 
 def create_mat_template_card(write_group_section=True):
@@ -453,7 +453,7 @@ def create_mat_template_card(write_group_section=True):
                 if url.strip():
                     f.write('; ' + url + '\n')
                 f.write(prop_name + ' =\n')
-    f.close
+    f.close()
 
 
 # card tools will not be copied into build ... thus they are not there ...
@@ -467,7 +467,7 @@ def get_source_path():
     f.close()
     for line in lines:
         if line.startswith('CMAKE_SOURCE_DIR'):
-            source_dir = line.lstrip('CMAKE_SOURCE_DIR = ')
+            source_dir = line[len('CMAKE_SOURCE_DIR = '):]
             source_dir = source_dir.rstrip()  # get rid on new line and white spaces etc.
             break
     # print(source_dir)

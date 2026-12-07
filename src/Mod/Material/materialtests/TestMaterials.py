@@ -298,6 +298,15 @@ class MaterialTestCases(unittest.TestCase):
             os.remove(bad)
             os.rmdir(folder)
 
+    def testScanModelsClearsTheCache(self):
+        """Scanning the model libraries again starts from an empty cache"""
+        from materialtools import MaterialModels
+
+        cache = getattr(MaterialModels, "__models")
+        cache["stale"] = {}
+        MaterialModels._scanModels([])
+        self.assertNotIn("stale", getattr(MaterialModels, "__models"))
+
     def testMaterialsWithModel(self):
         """
         Test functions that return a list of models supporting specific material models

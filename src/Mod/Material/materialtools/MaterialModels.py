@@ -66,7 +66,7 @@ def _dereferenceInheritance(data):
                 print("\t\t'{0}'".format(parent["UUID"]))
 
                 # This requires that all models have already been loaded undereferenced
-                child = __models[parent["UUID"]]
+                child = __models.get(parent["UUID"])
                 if child is not None:
                     _dereference(data, child)
 
@@ -91,8 +91,9 @@ def _scanFolder(folder):
                 print("Extension '{0}'".format(child.suffix.lower()))
 
 def _scanModels(libraries):
-    __models = {} # Clear the current library
-    __modelsByPath = {}
+    global __models, __modelsByPath
+    __models.clear() # Clear the current library
+    __modelsByPath.clear()
     print("_scanModels")
     print(libraries)
     for library in libraries:
