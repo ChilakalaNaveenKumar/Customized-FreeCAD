@@ -135,6 +135,20 @@ class TestToolBitBrowserWidget(PathTestWithAssets):
         emitted = mock_slot.call_args[0][0]  # the signal carries the ToolBit itself
         self.assertEqual(str(emitted.get_uri()), expected_uri)
 
+    def test_library_view_ignores_delete_from_disk(self):
+        from unittest.mock import patch
+        from Path.Tool.library.ui.browser import LibraryBrowserWidget
+        from Path.Tool.library import Library
+
+        widget = LibraryBrowserWidget(self.assets)
+        with patch.object(ToolBitBrowserWidget, "_on_delete_requested") as delete:
+            widget.current_library = Library("shown", id="shown")
+            widget._on_delete_requested()
+            delete.assert_not_called()
+            widget.current_library = None
+            widget._on_delete_requested()
+            delete.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()

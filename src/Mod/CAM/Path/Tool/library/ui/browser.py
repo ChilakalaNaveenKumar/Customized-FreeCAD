@@ -276,6 +276,12 @@ class LibraryBrowserWidget(ToolBitBrowserWidget, ToolBitTypeFilterMixin):
         paste_action.triggered.connect(self._on_paste_requested)
         self.addAction(paste_action)
 
+    def _on_delete_requested(self):
+        """Deleting from disk is only offered for the 'all tools' view, also by Shift+Delete."""
+        if self.current_library is not None:
+            return
+        super()._on_delete_requested()
+
     def _show_context_menu(self, position):
         """Shows the context menu at the given position."""
         context_menu = QMenu(self)
