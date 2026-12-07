@@ -201,3 +201,19 @@ class SpreadsheetGuiCases(unittest.TestCase):
         self.assertEqual(messages, [])
         bound = [str(path) for path, _ in self.sheet.ExpressionEngine]
         self.assertIn(".cells.Bind.A2.A5", bound)
+
+    def testForegroundColourIsPaintedWithTheActiveStyleSheet(self):
+        # GH-24481: the text colour of a cell is not overridden by the style sheet
+        self.sheet.set("A1", "WWWWWWWWWW")
+        self.sheet.setForeground("A1", (1.0, 0.0, 0.0, 1.0))
+        self.doc.recompute()
+        table = self.getTable()
+        self.pump()
+        image = table.viewport().grab().toImage()
+        red = 0
+        for x in range(min(image.width(), 400)):
+            for y in range(min(image.height(), 60)):
+                color = QtGui.QColor(image.pixel(x, y))
+                if color.red() > 200 and color.green() < 90 and color.blue() < 90:
+                    red += 1
+        self.assertGreater(red, 100)
