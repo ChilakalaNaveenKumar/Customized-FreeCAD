@@ -168,9 +168,7 @@ class WizardShaftTable:
         widget.setContextMenuPolicy(QtCore.Qt.ActionsContextMenu)
         self.widget.setCellWidget(self.rowDict["ConstraintType"], index, widget)
         widget.setCurrentIndex(0)
-        self.widget.connect(
-            widget, QtCore.SIGNAL("currentIndexChanged(const QString&)"), self.slotConstraintType
-        )
+        widget.currentIndexChanged.connect(self.slotConstraintType)
         # Start edge type
         widget = QtGui.QComboBox(self.widget)
         widget.insertItem(
@@ -280,9 +278,12 @@ class WizardShaftTable:
     def getInnerDiameter(self, column):
         return self.getDoubleValue("InnerDiameter", column)
 
-    @QtCore.Slot("QString")
-    def slotConstraintType(self, text):
-        self.shaft.updateConstraint(self.getFocusedColumn(), text)
+    @QtCore.Slot(int)
+    def slotConstraintType(self, index):
+        column = self.getFocusedColumn()
+        widget = self.widget.cellWidget(self.rowDict["ConstraintType"], column)
+        # The untranslated name is stored as item data, the displayed text is translated
+        self.shaft.updateConstraint(column, widget.itemData(index))
 
     def setConstraintType(self, column, t):
         self.setListValue("ConstraintType", column, t)
@@ -338,15 +339,18 @@ class WizardShaftTable:
     def setListValue(self, row, column, v):
         widget = self.widget.cellWidget(self.rowDict[row], column)
         widget.blockSignals(True)
-        widget.setCurrentIndex(widget.findText(v, QtCore.Qt.MatchExactly))
+        index = widget.findData(v)
+        if index < 0:
+            index = widget.findText(v, QtCore.Qt.MatchExactly)
+        widget.setCurrentIndex(index)
         widget.blockSignals(False)
 
     def getListValue(self, row, column):
         widget = self.widget.cellWidget(self.rowDict[row], column)
         if widget is not None:
-            if widget.data(QtCore.Qt.UserRole):
+            if widget.currentData(QtCore.Qt.UserRole):
                 # If the widget has user data attached, assume that is the "value" we are seeking
-                return widget.data(QtCore.Qt.UserRole)
+                return widget.currentData(QtCore.Qt.UserRole)
             else:
                 return widget.currentText()  # [0].upper()
         else:

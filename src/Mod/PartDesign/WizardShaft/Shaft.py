@@ -113,12 +113,12 @@ class Shaft:
             if self.segments[i].constraintType != "Fixed":
                 continue
             if i == len(self.segments) - 1:
-                self.segments[index].constraint.References = [
-                    (self.feature.feature, "Face%u" % (2 * (index + 1) + 1))
+                self.segments[i].constraint.References = [
+                    (self.feature.feature, "Face%u" % (2 * (i + 1) + 1))
                 ]
             else:
                 # Remove reference since it is now in the middle of the shaft (which is not allowed)
-                self.segments[index].constraint.References = [(None, "")]
+                self.segments[i].constraint.References = [(None, "")]
 
     def updateSegment(self, index, length=None, diameter=None, innerdiameter=None):
         oldLength = self.segments[index].length
@@ -618,7 +618,7 @@ class Shaft:
                     solution[0] = coefficientsF[ax][0] / coefficientsF[ax][1]
                 if coefficientsM[ax][1] != 0.0 and coefficientsM[ax][0] != 0.0:
                     solution[1] = coefficientsM[ax][0] / coefficientsM[ax][1]
-                    if abs(solution[0] - solution[1]) < 1e9:
+                    if solution[0] is not None and abs(solution[0] - solution[1]) < 1e9:
                         FreeCAD.Console.PrintMessage(
                             "System is statically undetermined. No solution possible.\n"
                         )
@@ -631,7 +631,7 @@ class Shaft:
                 b = np.array([coefficientsF[ax][0], coefficientsM[ax][0]])
                 try:
                     solution = np.linalg.solve(A, b)  # A * solution = b
-                except np.linalg.linalg.LinAlgError as e:
+                except np.linalg.LinAlgError as e:
                     FreeCAD.Console.PrintMessage(str(e))
                     FreeCAD.Console.PrintMessage(". No solution possible.\n")
                     self.parent.updateButtons(ax, False)

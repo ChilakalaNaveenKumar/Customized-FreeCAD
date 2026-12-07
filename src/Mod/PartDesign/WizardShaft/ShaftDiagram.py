@@ -74,7 +74,7 @@ class Diagram:
         if plots:
             # Remove line from plot
             axes = plots[0].axes
-            axes.lines.pop(plots[0].lid)
+            axes.lines[plots[0].lid].remove()
             # Remove serie from list
             del self.thePlot.series[0]
 
@@ -85,7 +85,9 @@ class Diagram:
         plots = self.thePlot.series
         axes = plots[0].axes
         axes.set_xlim(right=max(self.xpoints) * 1.05)
-        axes.set_ylim(min(self.ypoints) * 1.05, max(self.ypoints) * 1.05)
+        ymin, ymax = min(self.ypoints), max(self.ypoints)
+        margin = 0.05 * (ymax - ymin) or 1.0
+        axes.set_ylim(ymin - margin, ymax + margin)
         self.thePlot.update()
 
     def close(self):
