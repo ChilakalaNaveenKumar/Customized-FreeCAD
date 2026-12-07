@@ -383,7 +383,8 @@ void PropertyPostDataObject::SaveDocFile(Base::Writer& writer) const
     if (m_dataObject->IsA("vtkMultiBlockDataSet")) {
 
         // create a tmp directory to write in
-        datafolder = Base::FileInfo(App::Application::getTempPath() + "vtk_datadir");
+        // unique per process, other FreeCAD processes share the temp directory
+        datafolder = Base::FileInfo(fi.filePath() + "_datadir");
         datafolder.createDirectories();
         auto datafile = Base::FileInfo(datafolder.filePath() + "/datafile.vtm");
 
@@ -503,7 +504,7 @@ void PropertyPostDataObject::RestoreDocFile(Base::Reader& reader)
             // zip file can be deleted (Windows keeps it locked otherwise)
             {
                 zipios::ZipInputStream ZipReader(fi.filePath());
-                fo = Base::FileInfo(App::Application::getTempPath() + "vtk_extract_datadir");
+                fo = Base::FileInfo(fi.filePath() + "_extract_datadir");
                 fo.createDirectories();
 
                 try {
