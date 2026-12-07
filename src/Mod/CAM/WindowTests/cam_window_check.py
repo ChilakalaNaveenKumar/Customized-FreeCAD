@@ -393,6 +393,29 @@ def test_camotics_version_probe_has_a_timeout():  # PIT-P0898
             del sys.modules["camotics"]
 
 
+def test_area_and_shape_commands_do_nothing_without_usable_input():  # PIT-P0892
+    import PathGui  # registers CAM_Area and CAM_Shape
+
+    doc = App.newDocument("CAreaEmpty")
+    box = doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    Gui.Selection.clearSelection()
+    Gui.runCommand("CAM_Area")
+    Gui.Selection.addSelection(box, "Vertex1")  # not a face or an edge: ignored by CAM_Shape
+    Gui.runCommand("CAM_Shape")
+    pump()
+    names = [o.Name for o in doc.Objects]
+    check(names == ["Box"], "no empty Path Area or Path Shape is created (%r)" % names)
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(box, "Face6")
+    Gui.runCommand("CAM_Shape")  # control: a usable face does create one
+    pump()
+    made = [o.TypeId for o in doc.Objects if o.Name != "Box"]
+    check("Path::FeatureShape" in made, "a face selection still creates a Path Shape (%r)" % made)
+    Gui.Selection.clearSelection()
+    App.closeDocument(doc.Name)
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
