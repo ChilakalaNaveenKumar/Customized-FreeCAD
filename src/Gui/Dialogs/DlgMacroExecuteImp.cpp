@@ -265,7 +265,6 @@ void DlgMacroExecuteImp::fillUpListForDir(const QString& dirPath, bool systemWid
 {
     QStringList filteredByContent = this->filterFiles(dirPath);
     auto* macroListBox = systemWide ? ui->systemMacroListBox : ui->userMacroListBox;
-    macroListBox->clear();
     for (auto& fn : filteredByContent) {
         auto item = new MacroItem(macroListBox, systemWide, dirPath);
         item->setFileName(0, fn);
@@ -278,6 +277,9 @@ void DlgMacroExecuteImp::fillUpListForDir(const QString& dirPath, bool systemWid
  */
 void DlgMacroExecuteImp::fillUpList()
 {
+    // all system folders share one list, so clear it once
+    ui->userMacroListBox->clear();
+    ui->systemMacroListBox->clear();
     fillUpListForDir(this->macroPath, false);
 
     QString dirstr = QString::fromStdString(App::Application::getHomePath())
