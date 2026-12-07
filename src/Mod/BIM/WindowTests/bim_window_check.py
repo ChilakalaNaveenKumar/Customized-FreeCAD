@@ -280,6 +280,26 @@ def test_ifc_import_transparency_is_a_percentage():  # PIT-P0325
     App.closeDocument(doc.Name)
 
 
+def test_cut_view_hides_the_draft_grid_while_active():  # GH-23828
+    import Arch
+
+    doc = App.newDocument("CutGrid")
+    Gui.activateWorkbench("DraftWorkbench")  # sets up the working plane and the snapper
+    Gui.Snapper.setTrackers()
+    grid = Gui.Snapper.grid
+    grid.on()
+    level = Arch.makeFloor()
+    doc.recompute()
+    level.ViewObject.CutView = True
+    hidden = grid.Visible
+    level.ViewObject.CutView = False
+    check(
+        hidden is False and grid.Visible is True,
+        "the grid is hidden during CutView and shown after (%r, %r)" % (hidden, grid.Visible),
+    )
+    App.closeDocument(doc.Name)
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
