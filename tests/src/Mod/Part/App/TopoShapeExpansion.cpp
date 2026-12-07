@@ -175,11 +175,9 @@ TEST_F(TopoShapeExpansionTest, makeElementCompoundTwoCubes)
     auto elementMap = cube1TS.getElementMap();
     Base::BoundBox3d bb = topoShape.getBoundBox();
     // Assert shape is correct
-    EXPECT_EQ(
-        22,
-        topoShape.getMappedChildElements().size()
-    );  // Changed with PR#12471. Probably will change again after importing
-        // other TopoNaming logics
+    // The cubes are compounds of faces that share edges and vertices, so since GH-34861 the
+    // compound maps only its two children, not their sub-shapes by offset.
+    EXPECT_EQ(6, topoShape.getMappedChildElements().size());
     EXPECT_FLOAT_EQ(getVolume(topoShape.getShape()), 2);
     EXPECT_TRUE(PartTestHelpers::boxesMatch(bb, Base::BoundBox3d(0, 0, 0, 2, 1, 1)));
     // Assert map is correct
@@ -840,9 +838,8 @@ TEST_F(TopoShapeExpansionTest, setElementComboNameCompound)
     // ASSERT
     EXPECT_STREQ(
         result.toString().c_str(),
-        "Edge1;:H,E;CMN(Face7|Face8);Copy"
-    );  // Changed with PR#12471. Probably will change again
-        // after importing other TopoNaming logics
+        "Edge1;CMN(Face7|Face8);Copy"
+    );  // both wires share one edge, so since GH-34861 the compound gives it no child name
     // The detailed forms of names are covered in encodeElementName tests
 }
 

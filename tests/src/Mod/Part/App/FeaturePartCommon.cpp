@@ -189,10 +189,8 @@ TEST_F(FeaturePartCommonTest, testHistory)
     _common->execute();
     hist = _common->History.getValues();
     // Assert
-    ASSERT_EQ(
-        hist.size(),
-        0
-    );  // TODO: with TNP enabled, this becomes 0, matches the code.  Correct?
+    // Part::Boolean records one history entry per input since GH-15642
+    ASSERT_EQ(hist.size(), 2);
 }
 
 TEST_F(FeaturePartCommonTest, testMapping)
