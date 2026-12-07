@@ -210,6 +210,7 @@ void FileHandler::openPython()
     auto editor = new PythonEditor();
     editor->setWindowIcon(Gui::BitmapFactory().iconFromTheme("applications-python"));
     auto edit = new PythonEditorView(editor, getMainWindow());
+    edit->setDisplayName(PythonEditorView::FileName);  // as from Macro > Execute (GH-16237)
     edit->open(filename);
     edit->resize(400, 300);
     getMainWindow()->addWindow(edit);
