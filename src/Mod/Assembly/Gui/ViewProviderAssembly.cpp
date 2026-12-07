@@ -1759,6 +1759,11 @@ bool ViewProviderAssembly::explodeTemporarily(App::DocumentObject* explodedView)
         return false;
     }
 
+    // While a task dialog is open (e.g. editing an exploded view) it owns the placements.
+    if (Gui::Control().activeDialog()) {
+        return false;
+    }
+
     clearTemporaryExplosion();
 
     Base::PyGILStateLocker lock;
