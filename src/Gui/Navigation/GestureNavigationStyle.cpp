@@ -81,6 +81,7 @@
 #include "GestureNavigationStyle.h"
 #include "Application.h"
 #include "SoTouchEvents.h"
+#include "Selection.h"
 #include "View3DInventorViewer.h"
 
 #include <boost/statechart/custom_reaction.hpp>
@@ -527,6 +528,11 @@ public:
                                 refire();
                                 return transit<NS::IdleState>();
                             }
+                        }
+                        else if (ns.viewer->isEditing() && Selection().hasPreselection()) {
+                            // a slow drag of a preselected element of the edited object moves it
+                            refire();
+                            return transit<NS::IdleState>();
                         }
                         else {
                             return transit<NS::StickyPanState>();
