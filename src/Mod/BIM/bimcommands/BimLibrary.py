@@ -570,6 +570,8 @@ class BIM_Library_TaskPanel:
             path = self.filemodel.itemFromIndex(index).toolTip()
         if path.startswith(":github"):
             path = self.download(RAWURL + "/" + path[7:])
+            if not path:
+                return
         before = FreeCAD.ActiveDocument.Objects
         self.name = os.path.splitext(os.path.basename(path))[0]
         ext = os.path.splitext(path.lower())[1]
@@ -632,16 +634,24 @@ class BIM_Library_TaskPanel:
             from PySide import QtCore, QtGui
 
             QtGui.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
-            u = urllib.request.urlopen(url)
-            if not u:
+            try:
+                with urllib.request.urlopen(url) as u:
+                    b = u.read()
+                with open(filepath, "wb") as f:
+                    f.write(b)
+            except OSError as exc:
+                # URLError and dropped connections are OSErrors
                 FreeCAD.Console.PrintError(
-                    translate("BIM", "Error: Unable to download") + " " + url + "\n"
+                    translate("BIM", "Error: Unable to download")
+                    + " "
+                    + url
+                    + ": "
+                    + str(exc)
+                    + "\n"
                 )
-            b = u.read()
-            f = open(filepath, "wb")
-            f.write(b)
-            f.close()
-            QtGui.QApplication.restoreOverrideCursor()
+                return None
+            finally:
+                QtGui.QApplication.restoreOverrideCursor()
         return filepath
 
     def place(self, path):
