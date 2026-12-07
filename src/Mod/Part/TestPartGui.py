@@ -190,12 +190,10 @@ class SectionCutTestCases(unittest.TestCase):
 
         FreeCADGui.runCommand("Part_SectionCut")
         dw = findDockWidget("Section Cutting")
-        if dw:
-            box = dw.findChild(QtWidgets.QDialogButtonBox)
-            button = box.button(QtWidgets.QDialogButtonBox.Close)
-            button.click()
-        else:
-            print("No section cutting panel found")
+        self.assertIsNotNone(dw, "No section cutting panel found")
+        box = dw.findChild(QtWidgets.QDialogButtonBox)
+        button = box.button(QtWidgets.QDialogButtonBox.Close)
+        button.click()
 
     def tearDown(self):
         FreeCAD.closeDocument("SectionCut")
