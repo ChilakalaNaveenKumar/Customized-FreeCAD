@@ -252,6 +252,30 @@ def test_ortho_array_in_ortho_mode_keeps_the_linear_params():  # PIT-P0409
     App.closeDocument(doc.Name)
 
 
+def test_layer_manager_cancelled_colour_dialog_keeps_the_colour():  # PIT-P0386
+    from draftguitools import gui_layers
+    from PySide import QtWidgets
+
+    model = QtGui.QStandardItemModel(1, 8)
+    delegate = gui_layers.Layers_Delegate()
+    real = QtWidgets.QColorDialog.getColor
+    QtWidgets.QColorDialog.getColor = staticmethod(lambda *a, **k: QtGui.QColor())  # Cancel
+    try:
+        for col in (4, 5, 7):
+            item = QtGui.QStandardItem()
+            item.setData((0.1, 0.2, 0.3), QtCore.Qt.UserRole)
+            model.setItem(0, col, item)
+            editor = QtWidgets.QLineEdit()
+            delegate.first = True
+            delegate.setEditorData(editor, model.index(0, col))
+            check(
+                editor.text() == str((0.1, 0.2, 0.3)),
+                "column %d keeps its colour after Cancel (%r)" % (col, editor.text()),
+            )
+    finally:
+        QtWidgets.QColorDialog.getColor = real
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
