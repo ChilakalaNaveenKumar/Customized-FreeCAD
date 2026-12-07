@@ -539,6 +539,11 @@ class Molecule:
 class ViewProviderMolecule:
     def __init__(self, obj):
         ''' Set this object to the proxy object of the actual view provider '''
+        # triggers an updateData call so the assignment at the end
+        obj.Proxy = self
+
+    def attach(self, obj):
+        # the coin nodes are made here: after reopening a file only attach is called
         sep1=coin.SoSeparator()
         self.trl1=coin.SoTranslation()
         sep1.addChild(self.trl1)
@@ -549,12 +554,17 @@ class ViewProviderMolecule:
         sep2.addChild(coin.SoSphere())
         obj.RootNode.addChild(sep1)
         obj.RootNode.addChild(sep2)
-        # triggers an updateData call so the assignment at the end
-        obj.Proxy = self
+        # take over the positions the feature already has, e.g. after reopening a file
+        for name, trl in (("p1", self.trl1), ("p2", self.trl2)):
+            p = getattr(obj.Object, name, None)
+            if p is not None:
+                trl.translation = (p.x, p.y, p.z)
 
     def updateData(self, fp, prop):
         "If a property of the handled feature has changed we have the chance to handle this here"
         # fp is the handled feature, prop is the name of the property that has changed
+        if not hasattr(self, "trl1"):
+            return
         if prop == "p1":
             p = fp.getPropertyByName("p1")
             self.trl1.translation=(p.x,p.y,p.z)

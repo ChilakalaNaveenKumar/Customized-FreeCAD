@@ -24,7 +24,8 @@ class ViewProviderTexture:
         obj.Proxy = self
 
     def onChanged(self, obj, prop):
-        if prop == "File":
+        # self.tex only exists once attach has run
+        if prop == "File" and hasattr(self, "tex"):
             self.tex.filename = str(obj.File)
         return
 
@@ -37,6 +38,8 @@ class ViewProviderTexture:
         return modes
 
     def attach(self, obj):
+        # also the way to get the view object back after a file was reopened
+        self.obj = obj
         self.grp = coin.SoGroup()
         self.tex = coin.SoTexture2()
         #self.env = coin.SoTextureCoordinateEnvironment()
