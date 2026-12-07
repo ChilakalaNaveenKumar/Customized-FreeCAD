@@ -111,3 +111,101 @@ class MaterialDialogGuiCases(unittest.TestCase):
         box.ViewObject.Transparency = 20
         _pump()
         self.assertEqual(tuple(box.ViewObject.ShapeAppearance[0].DiffuseColor)[:3], before[:3])
+
+
+class MaterialEditorGuiCases(unittest.TestCase):
+    def setUp(self):
+        FreeCADGui.activateWorkbench("MaterialWorkbench")
+        self.doc = FreeCAD.newDocument("MaterialEditorGui")
+        FreeCADGui.runCommand("Material_Edit")
+        _pump(100)
+        self.editor = [
+            w
+            for w in QtWidgets.QApplication.allWidgets()
+            if w.metaObject().className() == "MatGui::MaterialsEditor"
+        ][0]
+
+    def tearDown(self):
+        self.editor.close()
+        _pump()
+        FreeCAD.closeDocument(self.doc.Name)
+
+    def walk(self, model, parent=QtCore.QModelIndex()):
+        for row in range(model.rowCount(parent)):
+            index = model.index(row, 0, parent)
+            yield index
+            yield from self.walk(model, index)
+
+    def selectMaterial(self, name):
+        tree = self.editor.findChild(QtWidgets.QTreeView, "treeMaterials")
+        model = tree.model()
+        index = [i for i in self.walk(model) if model.data(i) == name and model.rowCount(i) == 0][0]
+        tree.setCurrentIndex(index)
+        _pump(100)
+
+    def editPhysicalValue(self, property_name):
+        tree = self.editor.findChild(QtWidgets.QTreeView, "treePhysicalProperties")
+        tree.expandAll()
+        model = tree.model()
+        index = [
+            model.index(i.row(), 1, i.parent())
+            for i in self.walk(model)
+            if model.data(i) == property_name
+        ][0]
+        tree.setCurrentIndex(index)
+        tree.edit(index)
+        _pump(100)
+        spin_boxes = [
+            w
+            for w in tree.viewport().findChildren(QtWidgets.QWidget)
+            if "SpinBox" in w.metaObject().className()
+        ]
+        tree.closePersistentEditor(index)
+        return spin_boxes
+
+    def testNumberEditorsAcceptZeroAndNegativeValues(self):
+        # PIT-P1249: the lower limit is the lowest double, not the smallest positive one
+        self.selectMaterial("Steel-Generic")
+        for name in ("ChipThicknessExponent", "SurfaceSpeedCarbide"):
+            with self.subTest(property=name):
+                boxes = self.editPhysicalValue(name)
+                self.assertTrue(boxes, f"no editor for {name}")
+                for box in boxes:
+                    self.assertLess(box.property("minimum"), -1e300)
+
+    def testDoubleClickOnAFolderDoesNotAcceptTheModelDialog(self):
+        # PIT-P1259: folders leave OK disabled, so a double click must not close the dialog
+        self.selectMaterial("Steel-Generic")
+        self.editor.findChild(QtWidgets.QTabWidget, "tabWidget").setCurrentIndex(1)
+        results = []
+
+        def drive():
+            dialog = QtWidgets.QApplication.activeModalWidget()
+            if dialog is None or results:
+                return
+            view = dialog.findChildren(QtWidgets.QTreeView)[0]
+            folder = view.model().index(0, 0)
+            view.setCurrentIndex(folder)
+            ok_enabled = [
+                b.isEnabled()
+                for b in dialog.findChildren(QtWidgets.QDialogButtonBox)[0].buttons()
+                if b.text().replace("&", "") == "OK"
+            ]
+            view.doubleClicked.emit(folder)
+            _pump(50)
+            results.append((ok_enabled, dialog.isVisible()))
+            dialog.reject()
+
+        timer = QtCore.QTimer()
+        timer.setInterval(50)
+        timer.timeout.connect(drive)
+        timer.start()
+        QtCore.QTimer.singleShot(6000, lambda: QtWidgets.QApplication.activeModalWidget() and QtWidgets.QApplication.activeModalWidget().reject())
+        try:
+            self.editor.findChild(QtWidgets.QPushButton, "buttonPhysicalAdd").click()
+        finally:
+            timer.stop()
+        self.assertTrue(results, "the model dialog did not open")
+        ok_enabled, still_open = results[0]
+        self.assertEqual(ok_enabled, [False])
+        self.assertTrue(still_open)
