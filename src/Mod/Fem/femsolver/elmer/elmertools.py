@@ -69,12 +69,16 @@ class ElmerTools(ObjectTools):
         grid_args = ["8", "2", mesh_file, "-out", self.obj.WorkingDirectory]
         p.start(grid_bin, grid_args)
         p.waitForFinished(-1)
+        if p.exitStatus() != QProcess.ExitStatus.NormalExit or p.exitCode() != 0:
+            raise RuntimeError("ElmerGrid failed to convert the mesh")
         num_proc = self.fem_param.GetGroup("Elmer").GetInt("NumberOfTasks", 1)
         if num_proc > 1:
             # MPI parallel computing version
             grid_args.extend(["-partdual", "-metiskway", str(num_proc)])
             p.start(grid_bin, grid_args)
             p.waitForFinished(-1)
+            if p.exitStatus() != QProcess.ExitStatus.NormalExit or p.exitCode() != 0:
+                raise RuntimeError("ElmerGrid failed to partition the mesh")
 
         self.model_file = os.path.join(self.obj.WorkingDirectory, writer._SIF_NAME)
         handled = w.getHandledConstraints()
@@ -148,7 +152,7 @@ class ElmerTools(ObjectTools):
         except Exception:
             # do nothing
             pass
-        if create:
+        if create and FreeCAD.GuiUp:
             # default display mode
             pipeline.ViewObject.DisplayMode = "Surface"
             pipeline.ViewObject.SelectionStyle = "BoundBox"
