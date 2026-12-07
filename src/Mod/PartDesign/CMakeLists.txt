@@ -41,6 +41,7 @@ set(PartDesign_TestScripts
     PartDesignTests/TestActiveObject.py
     PartDesignTests/TestFixesGui.py
     PartDesignTests/TestReproGui.py
+    PartDesignTests/TestFixesGuiC.py
     PartDesignTests/TestDatum.py
     PartDesignTests/TestShapeBinder.py
     PartDesignTests/TestPad.py
