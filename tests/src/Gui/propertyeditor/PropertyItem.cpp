@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
+#include <memory>
 #include <QDebug>
+#include <QDoubleSpinBox>
 #include <QLineEdit>
 #include <QtTest/QTest>
 
@@ -71,6 +73,21 @@ private Q_SLOTS:
 
     void cleanup()
     {}
+
+    // PIT-P0304: the float editor must not clamp values to the int range
+    void test_floatEditorKeepsValuesBeyondIntRange()  // NOLINT
+    {
+        std::unique_ptr<Gui::PropertyEditor::PropertyFloatItem> floatItem(
+            static_cast<Gui::PropertyEditor::PropertyFloatItem*>(
+                Gui::PropertyEditor::PropertyFloatItem::create()
+            )
+        );
+        QDoubleSpinBox editor;
+        floatItem->setEditorData(&editor, QVariant(5.0e9));
+        QCOMPARE(editor.value(), 5.0e9);
+        floatItem->setEditorData(&editor, QVariant(-5.0e9));
+        QCOMPARE(editor.value(), -5.0e9);
+    }
 
     void test_camelCaseSplitsTwoWords()  // NOLINT
     {

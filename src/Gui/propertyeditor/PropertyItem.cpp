@@ -1168,10 +1168,7 @@ QWidget* PropertyFloatItem::createEditor(
 void PropertyFloatItem::setEditorData(QWidget* editor, const QVariant& data) const
 {
     auto sb = qobject_cast<QDoubleSpinBox*>(editor);
-    sb->setRange(
-        static_cast<double>(std::numeric_limits<int>::min()),
-        static_cast<double>(std::numeric_limits<int>::max())
-    );
+    sb->setRange(std::numeric_limits<double>::lowest(), std::numeric_limits<double>::max());
     sb->setValue(data.toDouble());
 }
 
