@@ -140,6 +140,25 @@ class TestThickness(unittest.TestCase):
         else:
             self.assertIn("invalid", thickness.getStatusString().lower())
 
+    def testThicknessAsLargeAsTheHeightIsAnError(self):
+        # GH-25050: a thickness equal to the pad height used to give an invalid shape marked valid
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.AttachmentSupport = (self.Doc.XY_Plane, [""])
+        sketch.MapMode = "FlatFace"
+        sketch.addGeometry(Part.Circle(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(0, 0, 1), 20), False)
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = sketch
+        pad.Length = 10
+        self.Doc.recompute()
+        top = [i + 1 for i, f in enumerate(pad.Shape.Faces) if abs(f.CenterOfMass.z - 10) < 1e-6][0]
+        thickness = body.newObject("PartDesign::Thickness", "Thickness")
+        thickness.Base = (pad, ["Face%d" % top])
+        thickness.Reversed = True
+        thickness.Value = 10
+        self.Doc.recompute()
+        self.assertFalse(thickness.isValid())
+
     def testSecondSolidIsThickenedOnItsOwn(self):
         # Only the second of two solids has an opening; the first used to be thickened
         # as the whole shape without any opening
