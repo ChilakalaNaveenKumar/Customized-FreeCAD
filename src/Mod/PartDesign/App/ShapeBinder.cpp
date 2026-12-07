@@ -39,6 +39,7 @@
 #include <TopoDS_Wire.hxx>
 
 
+#include <set>
 #include <unordered_map>
 #include <unordered_set>
 #include <boost/algorithm/string/predicate.hpp>
@@ -691,13 +692,22 @@ void SubShapeBinder::clearCopiedObjects()
 {
     std::vector<App::DocumentObjectT> objs;
     objs.swap(_CopiedObjs);
+    std::set<std::string> tmpDocs;
     for (auto& o : objs) {
         auto obj = o.getObject();
         if (obj) {
+            tmpDocs.insert(obj->getDocument()->getName());
             obj->getDocument()->removeObject(obj->getNameInDocument());
         }
     }
     _CopiedLink.setValue(nullptr);
+    // the copies live in a document of their own, which would stay open empty
+    for (const auto& name : tmpDocs) {
+        auto doc = App::GetApplication().getDocument(name.c_str());
+        if (doc && boost::starts_with(name, "_tmp_binder") && doc->countObjects() == 0) {
+            App::GetApplication().closeDocument(name.c_str());
+        }
+    }
 }
 
 void SubShapeBinder::update(SubShapeBinder::UpdateOption options)

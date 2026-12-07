@@ -142,6 +142,25 @@ class TestSubShapeBinder(unittest.TestCase):
         self.Doc.recompute()
         self.assertIn("Invalid", binder.State)
 
+    def testCopyOnChangeLeavesNoTemporaryDocument(self):
+        """The copy a binder keeps lives in a temporary document that is closed with the copy (PIT-P0613)."""
+        import tempfile, os
+
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
+        box.Length = box.Width = box.Height = 10
+        other = self.Doc.addObject("PartDesign::Body", "Other")
+        binder = other.newObject("PartDesign::SubShapeBinder", "Binder")
+        self.Doc.recompute()
+        path = os.path.join(tempfile.mkdtemp(), "binder.FCStd")
+        self.Doc.saveAs(path)
+        binder.Support = [(box, "")]
+        binder.BindCopyOnChange = "Mutated"
+        self.Doc.recompute()
+        self.assertIn("_tmp_binder", FreeCAD.listDocuments())
+        self.Doc.removeObject(binder.Name)
+        self.assertNotIn("_tmp_binder", FreeCAD.listDocuments())
+
     def tearDown(self):
         FreeCAD.closeDocument("PartDesignTestSubShapeBinder")
 
