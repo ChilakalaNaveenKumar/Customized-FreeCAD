@@ -39,6 +39,12 @@ std::vector<DocumentObserverPython*> DocumentObserverPython::_instances;
 
 void DocumentObserverPython::addObserver(const Py::Object& obj)
 {
+    // the same observer object is registered once, so its slots are not called twice
+    for (const auto* observer : _instances) {
+        if (observer->inst.ptr() == obj.ptr()) {
+            return;
+        }
+    }
     _instances.push_back(new DocumentObserverPython(obj));
 }
 
@@ -48,7 +54,7 @@ void DocumentObserverPython::removeObserver(const Py::Object& obj)
     for (std::vector<DocumentObserverPython*>::iterator it = _instances.begin();
          it != _instances.end();
          ++it) {
-        if ((*it)->inst == obj) {
+        if ((*it)->inst.ptr() == obj.ptr()) {  // identity, not a user-defined __eq__
             obs = *it;
             _instances.erase(it);
             break;
