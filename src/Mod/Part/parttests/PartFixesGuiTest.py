@@ -417,3 +417,21 @@ class PartFixesGuiTest(unittest.TestCase):
         dialogs = self.run_watching_modals(task.accept)
         self.assertEqual(len(dialogs), 1, "Expected the invalid selection message")
         self.assertFalse([o for o in self.doc.Objects if o.TypeId == "Part::Sweep"])
+
+    # PIT-P0471
+    def test_attachment_editor_whole_object_pick_after_empty_reference(self):
+        box = self.doc.addObject("Part::Box", "Box")
+        target = self.doc.addObject("Part::Box", "Target")
+        self.doc.recompute()
+        from AttachmentEditor import Commands
+
+        Commands.editAttachment(box)  # what Part_EditAttachment runs
+        self.flush(150)
+        panel = Commands.taskd  # the open editor, exposed by editAttachment for debugging
+        self.assertTrue(hasattr(panel, "addSelection"), "Attachment editor panel not reachable")
+        panel.refLines[0].setText("")
+        panel.i_active_ref = 1
+        panel.auto_next = True
+        panel.addSelection(self.doc.Name, target.Name, "", (0, 0, 0))
+        self.flush(50)
+        self.assertIn(target.Name, panel.refLines[1].text())
