@@ -24,6 +24,7 @@
 #include "PreCompiled.h"
 #ifndef _PreComp_
 # include <QComboBox>
+# include <QRawFont>
 # include <QLineEdit>
 # include <QMessageBox>
 #endif
@@ -63,7 +64,7 @@ EditTextDialog::EditTextDialog(ViewProviderSketch* viewProvider, int constraintI
     populateFontList();
     QString currentFontName = QString::fromStdString(constraint->getFont());
     if (!currentFontName.isEmpty()) {
-        int idx = ui->comboBox_font->findText(currentFontName, Qt::MatchFixedString);
+        int idx = ui->comboBox_font->findData(currentFontName, Qt::UserRole, Qt::MatchFixedString);
         if (idx != -1) {
             ui->comboBox_font->setCurrentIndex(idx);
         }
@@ -92,7 +93,18 @@ void EditTextDialog::populateFontList()
     fontPathMap = findAvailableFontFiles();
     QStringList fontNames = fontPathMap.keys();
     fontNames.sort(Qt::CaseInsensitive);
-    ui->comboBox_font->addItems(fontNames);
+    for (const QString& fontName : fontNames) {
+        // shown as "Family Style"; the file base name stays the stored key
+        QString label = fontName;
+        QRawFont rawFont(fontPathMap.value(fontName), 12.0);
+        if (rawFont.isValid() && !rawFont.familyName().isEmpty()) {
+            label = rawFont.familyName();
+            if (!rawFont.styleName().isEmpty()) {
+                label += QLatin1Char(' ') + rawFont.styleName();
+            }
+        }
+        ui->comboBox_font->addItem(label, fontName);
+    }
 }
 
 void EditTextDialog::on_buttonBox_accepted()
@@ -101,7 +113,7 @@ void EditTextDialog::on_buttonBox_accepted()
 
     // Get new values from the dialog
     std::string newText = ui->lineEdit_text->text().toStdString();
-    QString selectedFontName = ui->comboBox_font->currentText();
+    QString selectedFontName = ui->comboBox_font->currentData().toString();
     std::string newFontPath = fontPathMap.value(selectedFontName).toStdString();
     bool newIsHeight = ui->radioButton_height->isChecked();
 

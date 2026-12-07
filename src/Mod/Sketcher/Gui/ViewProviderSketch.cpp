@@ -618,37 +618,37 @@ ViewProviderSketch::ViewProviderSketch()
         HideDependent,
         (true),
         "Visibility automation",
-        (App::PropertyType)(App::Prop_ReadOnly),
+        (App::PropertyType)(App::Prop_None),
         "If true, all objects that depend on the sketch are hidden when opening editing.");
     ADD_PROPERTY_TYPE(
         ShowLinks,
         (true),
         "Visibility automation",
-        (App::PropertyType)(App::Prop_ReadOnly),
+        (App::PropertyType)(App::Prop_None),
         "If true, all objects used in links to external geometry are shown when opening sketch.");
     ADD_PROPERTY_TYPE(
         ShowSupport,
         (true),
         "Visibility automation",
-        (App::PropertyType)(App::Prop_ReadOnly),
+        (App::PropertyType)(App::Prop_None),
         "If true, all objects this sketch is attached to are shown when opening sketch.");
     ADD_PROPERTY_TYPE(RestoreCamera,
                       (true),
                       "Visibility automation",
-                      (App::PropertyType)(App::Prop_ReadOnly),
+                      (App::PropertyType)(App::Prop_None),
                       "If true, camera position before entering sketch is remembered, and restored "
                       "after closing it.");
     ADD_PROPERTY_TYPE(
         ForceOrtho,
         (false),
         "Visibility automation",
-        (App::PropertyType)(App::Prop_ReadOnly),
+        (App::PropertyType)(App::Prop_None),
         "If true, camera type will be forced to orthographic view when entering editing mode.");
     ADD_PROPERTY_TYPE(
         SectionView,
         (false),
         "Visibility automation",
-        (App::PropertyType)(App::Prop_ReadOnly),
+        (App::PropertyType)(App::Prop_None),
         "If true, only objects (or part of) located behind the sketch plane are visible.");
     ADD_PROPERTY_TYPE(EditingWorkbench,
                       ("SketcherWorkbench"),
@@ -1420,18 +1420,23 @@ bool ViewProviderSketch::mouseButtonPressed(int Button, bool pressed, const SbVe
                         // get snapped position
                         Base::Vector2d snappedPos = snapHandle->compute();
 
-                        for (int id : idset) {
-                            Sketcher::Constraint* constr = constraints[id]->clone();
-                            moveConstraint(constr, id, snappedPos);
-                            constraints[id] = constr;
-                        }
+                        // one recorded command per moved label (macros and undo replay them)
                         Sketcher::SketchObject* obj = getSketchObject();
-                        {
-                            // Disable Constraints notifications for this change
-                            // so that it does not trigger a solve
-                            bool enableNotify = obj->Constraints.enableNotify(false);
-                            obj->Constraints.setValues(std::move(constraints));
-                            obj->Constraints.enableNotify(enableNotify);
+                        for (int id : idset) {
+                            std::unique_ptr<Sketcher::Constraint> moved(constraints[id]->clone());
+                            moveConstraint(moved.get(), id, snappedPos);
+                            Gui::cmdAppObjectArgs(
+                                obj,
+                                "setLabelDistance(%d, %f)",
+                                id,
+                                static_cast<double>(moved->LabelDistance)
+                            );
+                            Gui::cmdAppObjectArgs(
+                                obj,
+                                "setLabelPosition(%d, %f)",
+                                id,
+                                static_cast<double>(moved->LabelPosition)
+                            );
                         }
 
                         preselection.PreselectConstraintSet = drag.DragConstraintSet;

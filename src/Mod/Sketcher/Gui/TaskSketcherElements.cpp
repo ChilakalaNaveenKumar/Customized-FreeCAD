@@ -649,7 +649,9 @@ void ElementView::changeLayer(int layer)
     if (!doc)
         return;
 
-    doc->openTransaction("Geometry Layer Change");
+    Gui::Application::Instance->getDocument(doc)->openCommand(
+        QT_TRANSLATE_NOOP("Command", "Geometry Layer Change")
+    );
     std::vector<Gui::SelectionObject> sel = Gui::Selection().getSelectionEx(doc->getName());
     for (std::vector<Gui::SelectionObject>::iterator ft = sel.begin(); ft != sel.end(); ++ft) {
         auto sketchobject = ft->getObject<Sketcher::SketchObject>();
@@ -685,7 +687,7 @@ void ElementView::changeLayer(int layer)
             sketchobject->solve();
         }
     }
-    doc->commitTransaction();
+    Gui::Application::Instance->getDocument(doc)->commitCommand();
 }
 
 void ElementView::changeLayer(ElementItem* item, int layer)
@@ -701,7 +703,9 @@ void ElementView::changeLayer(ElementItem* item, int layer)
     const int midVertex = item->MidVertex;
     const int endVertex = item->EndVertex;
 
-    doc->openTransaction("Geometry Layer Change");
+    Gui::Application::Instance->getDocument(doc)->openCommand(
+        QT_TRANSLATE_NOOP("Command", "Geometry Layer Change")
+    );
 
     auto sketchObject = item->getSketchObject();
 
@@ -729,7 +733,7 @@ void ElementView::changeLayer(ElementItem* item, int layer)
                         "visual layer. External geometry will be omitted"));
     }
 
-    doc->commitTransaction();
+    Gui::Application::Instance->getDocument(doc)->commitCommand();
 
     if (layer == static_cast<int>(ElementItem::Layer::Hidden) && geoid >= 0) {
         const std::string docName = sketchObject->getDocument()->getName();
