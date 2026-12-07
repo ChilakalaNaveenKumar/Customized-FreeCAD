@@ -9,6 +9,7 @@
 #include "actionlabel.h"
 
 #include <QApplication>
+#include <QStyleOptionFocusRect>
 #include <QStyleOptionToolButton>
 #include <QAction>
 #include <QPainter>
@@ -81,6 +82,12 @@ void ActionLabel::paintEvent(QPaintEvent *event)
     QIcon icon = this->icon();
     QString text = this->text();
 
+    if (isDown() || isChecked()) {
+        QStyleOptionToolButton opt;
+        initStyleOption(&opt);
+        style()->drawPrimitive(QStyle::PE_PanelButtonTool, &opt, &painter, this);
+    }
+
     QRect contentRect = rect().adjusted(elementSpacing, 0, -elementSpacing, 0); // Apply margins
 
     int currentX = contentRect.left();
@@ -102,6 +109,14 @@ void ActionLabel::paintEvent(QPaintEvent *event)
 
         painter.setRenderHint(QPainter::TextAntialiasing);
         painter.drawText(textRect, Qt::AlignVCenter | Qt::AlignLeft, text);
+    }
+
+    if (hasFocus()) {
+        // the style decides whether keyboard focus is shown (e.g. only after Tab)
+        QStyleOptionFocusRect focusOpt;
+        focusOpt.initFrom(this);
+        focusOpt.backgroundColor = palette().color(QPalette::Window);
+        style()->drawPrimitive(QStyle::PE_FrameFocusRect, &focusOpt, &painter, this);
     }
 }
 

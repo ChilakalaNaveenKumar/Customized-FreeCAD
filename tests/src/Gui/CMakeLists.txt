@@ -57,6 +57,7 @@ setup_qt_test(NumericLocaleConsumers)
 setup_qt_test(FlagLayout)
 setup_qt_test(ComboBoxShortcut)
 setup_qt_test(ExpLineEdit)
+setup_qt_test(QSintActionPanel)
 
 target_link_libraries(Gui_tests_run PRIVATE
     GTest::gmock_main

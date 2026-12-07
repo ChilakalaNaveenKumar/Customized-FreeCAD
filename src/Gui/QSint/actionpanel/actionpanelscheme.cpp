@@ -108,6 +108,13 @@ void ActionPanelScheme::clearActionStyle()
 
 void ActionPanelScheme::restoreActionStyle()
 {
+    // redraw from the current palette: the theme may have changed since start-up
+    QPalette p = QApplication::palette();
+    builtinFold = drawFoldIcon(p, true, false);
+    builtinFoldOver = drawFoldIcon(p, true, true);
+    builtinUnfold = drawFoldIcon(p, false, false);
+    builtinUnfoldOver = drawFoldIcon(p, false, true);
+
     headerButtonFold = builtinFold;
     headerButtonFoldOver = builtinFoldOver;
     headerButtonUnfold = builtinUnfold;
