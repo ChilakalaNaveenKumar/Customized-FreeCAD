@@ -334,7 +334,7 @@ bool SweepWidget::accept()
                         docobj,
                         Part::ShapeOption::NeedSubElement | Part::ShapeOption::ResolveLink
                             | Part::ShapeOption::Transform,
-                        subnames[0].c_str()
+                        it->c_str()
                     )
                 );
             }

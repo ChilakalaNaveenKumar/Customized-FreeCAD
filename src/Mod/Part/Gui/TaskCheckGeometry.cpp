@@ -993,13 +993,15 @@ void TaskCheckGeometryResults::currentRowChanged(const QModelIndex& current, con
 
 bool TaskCheckGeometryResults::split(QString& input, QString& doc, QString& object, QString& sub)
 {
-    QStringList strings = input.split(QStringLiteral("."));
-    if (strings.size() != 3) {
+    // the object part may be "name (label)" and the label can contain dots
+    int first = input.indexOf(QLatin1Char('.'));
+    int last = input.lastIndexOf(QLatin1Char('.'));
+    if (first < 0 || last <= first) {
         return false;
     }
-    doc = strings.at(0);
-    object = strings.at(1);
-    sub = strings.at(2);
+    doc = input.left(first);
+    object = input.mid(first + 1, last - first - 1);
+    sub = input.mid(last + 1);
     return true;
 }
 

@@ -35,6 +35,7 @@
 #include <QToolTip>
 
 #include <App/Document.h>
+#include <App/GeoFeatureGroupExtension.h>
 #include <App/Link.h>
 #include <App/Part.h>
 #include <Base/Console.h>
@@ -1050,15 +1051,19 @@ std::vector<App::DocumentObject*> createLinks(
 
         // if the object is part of an App::Part container,
         // the link needs to get the container placement
-        if (auto parents = itCuts->getInList(); !parents.empty()) {
-            for (auto parent : parents) {
-                if (auto pcPartParent = dynamic_cast<App::Part*>(parent)) {
-                    if (auto placement
-                        = pcPartParent->getPropertyByName<App::PropertyPlacement>("Placement")) {
-                        pcLink->Placement.setValue(placement->getValue());
-                    }
-                }
-            }
+        // (nested containers contribute their placements as well)
+        Base::Placement containerPlacement;
+        bool inContainer = false;
+        App::DocumentObject* current = itCuts;
+        while (auto* pcPartParent = dynamic_cast<App::Part*>(
+                   App::GeoFeatureGroupExtension::getGroupOfObject(current)
+               )) {
+            containerPlacement = pcPartParent->Placement.getValue() * containerPlacement;
+            inContainer = true;
+            current = pcPartParent;
+        }
+        if (inContainer) {
+            pcLink->Placement.setValue(containerPlacement);
         }
 
         // hide the objects since only the cut should later be visible
