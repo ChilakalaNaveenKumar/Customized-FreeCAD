@@ -692,6 +692,24 @@ TEST_F(ParameterTest, TestLockFile)
 
 // PIT-P0178: a file locked by another process is still read (read-only), not replaced by an
 // empty configuration
+// PIT-P0180: small and long-fraction floats survive a save and load unchanged
+TEST_F(ParameterTest, TestFloatPrecisionRoundTrip)  // NOLINT
+{
+    auto cfg = getCreateConfig();
+    auto grp = cfg->GetGroup("Precision");
+    grp->SetFloat("Tiny", 1e-15);
+    grp->SetFloat("Third", 1.0 / 3.0);
+    grp->SetFloat("Large", 1.5e20);
+    std::string fn = getFileName();
+    cfg->SaveDocument(fn.c_str());
+    auto other = ParameterManager::Create();
+    other->LoadDocument(fn.c_str());
+    auto loaded = other->GetGroup("Precision");
+    EXPECT_EQ(loaded->GetFloat("Tiny"), 1e-15);
+    EXPECT_EQ(loaded->GetFloat("Third"), 1.0 / 3.0);
+    EXPECT_EQ(loaded->GetFloat("Large"), 1.5e20);
+}
+
 TEST_F(ParameterTest, TestLoadWhileLockedByOtherProcess)  // NOLINT
 {
 #if defined(_WIN32) || defined(__EMSCRIPTEN__)

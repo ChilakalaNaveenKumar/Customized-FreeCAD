@@ -25,6 +25,8 @@
 
 
 #include <algorithm>
+#include <array>
+#include <charconv>
 #include <format>
 #include <iostream>
 #include <memory>
@@ -969,9 +971,12 @@ double ParameterGrp::GetFloat(const char* Name, double dPreset) const
 
 void ParameterGrp::SetFloat(const char* Name, double dValue)
 {
-    // use 12 digits after the decimal point instead of the default 6
-    // to handle values < 1.0e-6
-    std::string buf = std::format("{:.12f}", dValue);
+    // shortest fixed-point text that reads back as the same double (the schema allows no
+    // exponent); a fixed 12 decimals saved 1e-13 as 0
+    std::array<char, 512> chars {};
+    auto res
+        = std::to_chars(chars.data(), chars.data() + chars.size(), dValue, std::chars_format::fixed);
+    std::string buf(chars.data(), res.ptr);
     _SetAttribute(ParamType::FCFloat, Name, buf.c_str());
 }
 
