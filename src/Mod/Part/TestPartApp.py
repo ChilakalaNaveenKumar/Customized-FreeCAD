@@ -51,6 +51,7 @@ from parttests.BindingFixTests import (
     PartMeasureSplineCircleTests,
     PartAttachAcrossContainersTests,
 )
+from parttests.AttachFrameTests import PartAttachContainerFrameTests
 from parttests.BRep_tests import BRepTests
 from parttests.Geom2d_tests import Geom2dTests
 from parttests.regression_tests import RegressionTests

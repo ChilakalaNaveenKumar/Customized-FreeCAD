@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+import unittest
+
+import FreeCAD
+import Part
+from FreeCAD import Base
+
+V = Base.Vector
+
+
+class PartAttachContainerFrameTests(unittest.TestCase):
+    """Which reference layouts positionBySupport expresses in another container's frame (GH-14465)."""
+
+    def setUp(self):
+        self.doc = FreeCAD.newDocument("AttachFrame")
+        self.addCleanup(FreeCAD.closeDocument, self.doc.Name)
+        self.part_a = self.doc.addObject("App::Part", "PartA")
+        self.part_a.Placement = FreeCAD.Placement(V(100, 50, 20), FreeCAD.Rotation(V(0, 0, 1), 30))
+        self.part_b = self.doc.addObject("App::Part", "PartB")
+        self.part_b.Placement = FreeCAD.Placement(V(-30, 10, 7), FreeCAD.Rotation(V(1, 0, 0), 20))
+        self.in_a = self.box("InA", self.part_a, 0)
+        self.in_a2 = self.box("InA2", self.part_a, 20)
+        self.in_b = self.box("InB", self.part_b, 5)
+        self.loose = self.box("Loose", None, 9)
+        self.doc.recompute()
+
+    def box(self, name, container, x):
+        box = self.doc.addObject("Part::Box", name)
+        box.Placement.Base = V(x, 0, 0)
+        if container:
+            container.addObject(box)
+        return box
+
+    def attached(self, container, refs, mode):
+        plane = self.doc.addObject("Part::Plane", "Plane")
+        if container:
+            container.addObject(plane)
+        plane.AttachmentSupport = refs
+        plane.MapMode = mode
+        self.doc.recompute()
+        return plane
+
+    def plain_placement(self, plane, refs, mode):
+        # the attacher alone: no container frame change
+        engine = Part.AttachEngine("Attacher::AttachEngine3D")
+        engine.Mode = mode
+        engine.References = refs
+        return engine.calculateAttachedPlacement(plane.Placement)
+
+    def assert_unchanged(self, container, refs, mode):
+        plane = self.attached(container, refs, mode)
+        self.assertEqual(plane.Placement, self.plain_placement(plane, refs, mode))
+
+    def test_references_in_the_own_container_are_placed_as_before(self):
+        self.assert_unchanged(self.part_a, [(self.in_a, "Face6")], "FlatFace")
+
+    def test_references_and_object_in_no_container_are_placed_as_before(self):
+        self.assert_unchanged(None, [(self.loose, "Face6")], "FlatFace")
+
+    def test_references_in_mixed_containers_are_placed_as_before(self):
+        refs = [(self.in_a, "Vertex1"), (self.in_a2, "Vertex3"), (self.in_b, "Vertex2")]
+        self.assert_unchanged(None, refs, "ThreePointsPlane")
+        self.assert_unchanged(self.part_b, refs, "ThreePointsPlane")
+        refs = [(self.in_a, "Vertex1"), (self.loose, "Vertex3"), (self.in_b, "Vertex2")]
+        self.assert_unchanged(self.part_b, refs, "ThreePointsPlane")
+
+    def test_references_all_in_another_container_change_the_frame(self):
+        # these layouts used to take the foreign container frame as the object's own
+        for container, ref in (
+            (self.part_b, self.in_a),
+            (None, self.in_a),
+            (self.part_a, self.loose),
+        ):
+            refs = [(ref, "Face6")]
+            plane = self.attached(container, refs, "FlatFace")
+            self.assertNotEqual(plane.Placement, self.plain_placement(plane, refs, "FlatFace"))
+            expected = ref.getGlobalPlacement().Base + V(0, 0, 10)
+            if ref is self.loose:
+                expected = V(9, 0, 10)
+            self.assertTrue(plane.getGlobalPlacement().Base.isEqual(expected, 1e-9))
