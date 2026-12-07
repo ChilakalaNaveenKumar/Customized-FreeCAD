@@ -535,11 +535,11 @@ QVariant SheetModel::data(const QModelIndex& index, int role) const
                     v = number + QString::fromStdString(" " + displayUnit.stringRep);
                 }
                 else if (!isInteger) {
-                    v = QLocale::system().toString(d, 'f', Base::UnitsApi::getDecimals());
-                    // v = QString::number(d);
+                    v = QLocale().toString(d, 'f', Base::UnitsApi::getDecimals());
                 }
                 else {
-                    v = QString::number(l);
+                    // same locale as the fractional numbers, so both get the same separators
+                    v = QLocale().toString(static_cast<qlonglong>(l));
                 }
                 return formatCellDisplay(v, cell);
             }

@@ -231,3 +231,22 @@ class SpreadsheetGuiCases(unittest.TestCase):
                 if color.red() > 200 and color.green() < 90 and color.blue() < 90:
                     red += 1
         self.assertGreater(red, 100)
+
+    def testWholeAndFractionalNumbersUseTheSameLocale(self):
+        """GH-26250: 1000 and 1000.5 are written with the same separators (German locale here)"""
+        saved = QtCore.QLocale()
+        QtCore.QLocale.setDefault(QtCore.QLocale(QtCore.QLocale.German, QtCore.QLocale.Germany))
+        try:
+            self.sheet.set("A1", "1000")
+            self.sheet.set("A2", "1000.5")
+            self.sheet.set("A3", "0.25")
+            self.sheet.set("A4", "-1234567")
+            self.doc.recompute()
+            model = self.getTable().model()
+            shown = [model.data(model.index(row, 0), QtCore.Qt.DisplayRole) for row in range(4)]
+        finally:
+            QtCore.QLocale.setDefault(saved)
+        self.assertEqual(shown[0], "1.000")
+        self.assertRegex(shown[1], r"^1\.000,50*$")
+        self.assertRegex(shown[2], r"^0,[23]\d*$")
+        self.assertEqual(shown[3], "-1.234.567")
