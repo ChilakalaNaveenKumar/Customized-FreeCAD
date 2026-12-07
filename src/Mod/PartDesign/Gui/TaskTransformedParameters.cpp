@@ -332,6 +332,17 @@ void TaskTransformedParameters::onModeChanged(int mode_id)
     if (mode == Mode::WholeShape) {
         ui->listWidgetFeatures->clear();
     }
+    else if (ui->listWidgetFeatures->count() == 0) {
+        // the originals are kept while the whole shape is transformed, list them again
+        for (auto obj : pcTransformed->getSortedOriginals()) {
+            if (obj) {
+                auto item = new QListWidgetItem();
+                item->setText(QString::fromUtf8(obj->Label.getValue()));
+                item->setData(Qt::UserRole, QString::fromUtf8(obj->getNameInDocument()));
+                ui->listWidgetFeatures->addItem(item);
+            }
+        }
+    }
     setupTransaction();
     recomputeFeature();
 }
