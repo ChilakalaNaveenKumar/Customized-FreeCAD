@@ -914,7 +914,11 @@ void PropertySheet::clearAlias(CellAddress address)
     // Remove alias if it exists
     std::map<CellAddress, std::string>::iterator j = aliasProp.find(address);
     if (j != aliasProp.end()) {
-        revAliasProp.erase(j->second);
+        // the alias may already belong to another cell, e.g. while pasting an undo state
+        auto rev = revAliasProp.find(j->second);
+        if (rev != revAliasProp.end() && rev->second == address) {
+            revAliasProp.erase(rev);
+        }
         aliasProp.erase(j);
     }
 }

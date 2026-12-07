@@ -2226,3 +2226,44 @@ class SpreadsheetCases(unittest.TestCase):
         missing = os.path.join(self.TempPath, "spreadsheet_does_not_exist.csv")
         self.assertFalse(sheet.importFile(missing, ",", '"', "\\"))
         self.assertEqual(sheet.getContents("A1"), before)
+
+    def testUndoRemoveRowsKeepsAliasAfterGap(self):
+        """Undo of a row removal keeps an alias that sits below an empty row usable"""
+        self.doc.UndoMode = 1
+        sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")
+        for address, alias in (("B1", "a"), ("B2", "b"), ("B3", "c"), ("B5", "d")):
+            sheet.set(address, "1")
+            sheet.setAlias(address, alias)
+        box = self.doc.addObject("Part::Box", "Box")
+        box.setExpression("Length", "Sheet.d")
+        self.doc.recompute()
+
+        self.doc.openTransaction("remove row")
+        sheet.removeRows("3", 1)
+        self.doc.commitTransaction()
+        self.doc.recompute()
+        self.doc.undo()
+        self.doc.recompute()
+        self.assertEqual(sheet.getAlias("B5"), "d")
+        self.assertEqual(sheet.getCellFromAlias("d"), "B5")
+        self.assertNotIn("Invalid", box.State)
+
+    def testUndoInsertRowsKeepsAlias(self):
+        """Undo of a row insertion keeps aliases usable"""
+        self.doc.UndoMode = 1
+        sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")
+        for address, alias in (("B1", "a"), ("B3", "d")):
+            sheet.set(address, "1")
+            sheet.setAlias(address, alias)
+        box = self.doc.addObject("Part::Box", "Box")
+        box.setExpression("Length", "Sheet.d")
+        self.doc.recompute()
+
+        self.doc.openTransaction("insert row")
+        sheet.insertRows("1", 1)
+        self.doc.commitTransaction()
+        self.doc.recompute()
+        self.doc.undo()
+        self.doc.recompute()
+        self.assertEqual(sheet.getCellFromAlias("d"), "B3")
+        self.assertNotIn("Invalid", box.State)
