@@ -2273,7 +2273,7 @@ protected:
                 break;
             case 3:
                 pasteExpressions();
-                break;
+                return;  // copying the empty map would wipe the clipboard
         }
         copyExpressions(objs);
     }
