@@ -209,6 +209,19 @@ class TestAreaOperations(unittest.TestCase):
         a.append(area.Curve())
         a.Offset(1.0)
 
+    def test_adaptive_execute_twice_does_not_accumulate(self):
+        """A second Execute on the same Adaptive2d returns only its own results."""
+        adaptive = area.Adaptive2d()
+        adaptive.toolDiameter = 3.0
+        adaptive.stepOverFactor = 0.4
+        adaptive.tolerance = 0.1
+        adaptive.opType = area.AdaptiveOperationType.ClearingInside
+        stock = [[(-10, -10), (30, -10), (30, 30), (-10, 30)]]
+        path = [[(0, 0), (20, 0), (20, 20), (0, 20)]]
+        first = adaptive.Execute(stock, path, [], lambda tpaths: False)
+        second = adaptive.Execute(stock, path, [], lambda tpaths: False)
+        self.assertEqual(len(first), len(second))
+
     def test_offset_inward_reversed(self):
         """Test offsetting a clockwise square inward."""
         a = self.create_square_reversed(0, 0, 10)

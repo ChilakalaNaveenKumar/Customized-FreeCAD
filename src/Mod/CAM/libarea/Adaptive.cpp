@@ -1841,6 +1841,8 @@ std::list<AdaptiveOutput> Adaptive2d::Execute(
     // Initializations
     //**********************************
 
+    results.clear();  // an earlier Execute() call must not leak into this one
+
     // keep the tolerance in workable range
     tolerance = max(tolerance, 0.01);
     tolerance = min(tolerance, 1.0);

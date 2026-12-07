@@ -266,3 +266,10 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
         self.assertEqual(directions["Forward"], "CW")
         self.assertEqual(directions["Reverse"], "CCW")
         self.assertEqual(directions["None"], "OFF")
+
+    def test101_file_dialog_default_directory_is_the_store_layout(self):
+        from Path.Tool.assets.ui.filedialog import AssetOpenDialog
+        from Path.Tool.toolbit import ToolBit
+
+        directory = AssetOpenDialog._get_default_directory(None, ToolBit)
+        self.assertEqual(directory.parts[-2:], ("Tools", "Bit"))
