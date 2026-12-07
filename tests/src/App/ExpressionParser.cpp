@@ -3,7 +3,10 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 
+#include <atomic>
 #include <cmath>
+#include <thread>
+#include <vector>
 #include <numbers>
 
 #include "Base/Quantity.h"
@@ -478,6 +481,37 @@ TEST_F(ExpressionParserTest, wholeNumbersBeyondIntRangeKeepTheirValue)
     else {
         EXPECT_THAT(parseExpr("12000054321"), IsDouble(12000054321.0));
     }
+}
+
+// PIT-P0082: the generated parser keeps file-static state, so parsing from several threads must
+// be serialised
+TEST_F(ExpressionParserTest, parsingFromSeveralThreadsGivesEachResult)
+{
+    std::atomic<int> wrong {0};
+    std::vector<std::thread> threads;
+    for (int t = 0; t < 8; ++t) {
+        threads.emplace_back([this, t, &wrong]() {
+            const std::string text = std::to_string(t + 2) + " mm * (" + std::to_string(t + 3)
+                + " + 1)";
+            const double expected = (t + 2) * (t + 4);
+            for (int i = 0; i < 300; ++i) {
+                try {
+                    auto expr = parse(this_obj(), text.c_str());
+                    auto value = App::any_cast<Base::Quantity>(expr->getValueAsAny());
+                    if (std::abs(value.getValue() - expected) > 1e-9) {
+                        ++wrong;
+                    }
+                }
+                catch (...) {
+                    ++wrong;
+                }
+            }
+        });
+    }
+    for (auto& thread : threads) {
+        thread.join();
+    }
+    EXPECT_EQ(wrong.load(), 0);
 }
 
 }  // namespace App::ExpressionParser::Test

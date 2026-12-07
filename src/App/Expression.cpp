@@ -31,6 +31,7 @@
 # pragma clang diagnostic ignored "-Wdelete-non-virtual-dtor"
 #endif
 
+#include <mutex>
 #include <algorithm>
 #include <boost/algorithm/string/predicate.hpp>
 #include <boost/io/ios_state.hpp>
@@ -3660,6 +3661,13 @@ private:
     YY_BUFFER_STATE my_string_buffer;
 };
 
+// The generated scanner and parser keep file-static state: one parse at a time
+static std::recursive_mutex& parserMutex()
+{
+    static std::recursive_mutex mutex;
+    return mutex;
+}
+
 #if defined(__clang__)
 # pragma clang diagnostic pop
 #elif defined (__GNUC__)
@@ -3765,6 +3773,7 @@ static void initParser(const App::DocumentObject *owner)
 
 std::vector<std::tuple<int, int, std::string> > tokenize(const std::string &str)
 {
+    std::lock_guard<std::recursive_mutex> parserLock(ExpressionParser::parserMutex());
     ExpressionParser::YY_BUFFER_STATE buf = ExpressionParser_scan_string(str.c_str());
     ExpressionParser::StringBufferCleaner cleaner(buf);
     std::vector<std::tuple<int, int, std::string> > result;
@@ -3799,6 +3808,7 @@ std::vector<std::tuple<int, int, std::string> > tokenize(const std::string &str)
 
 ExpressionPtr App::ExpressionParser::parse(const App::DocumentObject* owner, const char* buffer)
 {
+    std::lock_guard<std::recursive_mutex> parserLock(ExpressionParser::parserMutex());
     // parse from buffer
     ExpressionParser::YY_BUFFER_STATE my_string_buffer = ExpressionParser::ExpressionParser_scan_string (buffer);
     ExpressionParser::StringBufferCleaner cleaner(my_string_buffer);
@@ -4171,6 +4181,7 @@ std::unique_ptr<UnitExpression> ExpressionParser::parseUnit(
     const char* buffer
 )
 {
+    std::lock_guard<std::recursive_mutex> parserLock(ExpressionParser::parserMutex());
     // parse from buffer
     ExpressionParser::YY_BUFFER_STATE my_string_buffer = ExpressionParser::ExpressionParser_scan_string (buffer);
     ExpressionParser::StringBufferCleaner cleaner(my_string_buffer);
@@ -4216,6 +4227,7 @@ std::unique_ptr<UnitExpression> ExpressionParser::parseUnit(
 namespace {
 std::tuple<int, int> getTokenAndStatus(const std::string & str)
 {
+    std::lock_guard<std::recursive_mutex> parserLock(ExpressionParser::parserMutex());
     ExpressionParser::YY_BUFFER_STATE buf = ExpressionParser::ExpressionParser_scan_string(str.c_str());
     ExpressionParser::StringBufferCleaner cleaner(buf);
     int token = ExpressionParser::ExpressionParserlex();
