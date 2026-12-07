@@ -119,6 +119,7 @@ PyObject* SketchPy::addConstraint(PyObject* args)
             if (PyObject_TypeCheck((*it).ptr(), &(ConstraintPy::Type))) {
                 Constraint* con = static_cast<ConstraintPy*>((*it).ptr())->getConstraintPtr();
                 values.push_back(con);
+                getSketchPtr()->keepConstraintOwner(*it);
             }
         }
 
@@ -133,6 +134,7 @@ PyObject* SketchPy::addConstraint(PyObject* args)
     }
     else if (PyObject_TypeCheck(pcObj, &(ConstraintPy::Type))) {
         ConstraintPy* pcObject = static_cast<ConstraintPy*>(pcObj);
+        getSketchPtr()->keepConstraintOwner(Py::Object(pcObj));
         int ret = getSketchPtr()->addConstraint(pcObject->getConstraintPtr());
         return Py::new_reference_to(Py::Long(ret));
     }

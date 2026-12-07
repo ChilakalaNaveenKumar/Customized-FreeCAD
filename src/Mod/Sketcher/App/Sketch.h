@@ -244,6 +244,11 @@ public:
     //@{
     /// add all constraints in the list
     int addConstraints(const std::vector<Constraint*>& ConstraintList);
+    /// keeps the Python object owning an added Constraint alive as long as this sketch
+    void keepConstraintOwner(const Py::Object& owner)
+    {
+        pythonConstraintOwners.push_back(owner);
+    }
     /// add all constraints in the list, provided that are enforceable
     int addConstraints(
         const std::vector<Constraint*>& ConstraintList,
@@ -614,6 +619,8 @@ private:
     std::vector<int> Redundant;
     std::vector<int> PartiallyRedundant;
     std::vector<int> MalformedConstraints;
+    // Python Constraint objects the stored Constraint pointers belong to
+    std::vector<Py::Object> pythonConstraintOwners;
 
     std::vector<double*> pDependentParametersList;
 

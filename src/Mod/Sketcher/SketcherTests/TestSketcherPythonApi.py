@@ -169,3 +169,18 @@ class TestSketcherPythonApi(unittest.TestCase):
         self.assertAlmostEqual(
             (projected.EndPoint - projected.StartPoint).Length, 11.1803, places=3
         )
+
+    def testStandaloneSketchKeepsAddedConstraintsAlive(self):
+        # PIT-P0657: the standalone Sketch must not keep a pointer to a freed Constraint
+        import gc
+
+        sketch = Sketcher.Sketch()
+        sketch.addGeometry(Part.LineSegment(App.Vector(0, 0, 0), App.Vector(5, 0, 0)))
+        sketch.addConstraint(Sketcher.Constraint("DistanceX", 0, 1, 0, 2, 5.0))
+        sketch.addConstraint([Sketcher.Constraint("DistanceY", 0, 1, 0, 2, 0.0)])
+        for _ in range(3):
+            gc.collect()
+            junk = [Sketcher.Constraint("DistanceX", 0, 1, 0, 2, 99.0) for _ in range(1000)]
+            del junk
+        self.assertEqual(sketch.solve(), 0)
+        self.assertAlmostEqual(sketch.Geometries[0].EndPoint.x, 5.0)
