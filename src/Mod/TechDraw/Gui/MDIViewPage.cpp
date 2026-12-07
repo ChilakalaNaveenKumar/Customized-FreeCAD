@@ -1029,9 +1029,11 @@ void MDIViewPage::sceneSelectionManager()
     }
 
     if (m_orderedSceneSelection.isEmpty() && !sceneSelectedItems.isEmpty()) {
-        // if the ordered list is empty, but we have selected items in the scene,
-        // add the first selected item to the ordered list? why only front?
-        m_orderedSceneSelection.push_back(sceneSelectedItems.front());
+        // the ordered list is empty but the scene has selected items (a rubber band selects
+        // several at once): record all of them
+        for (auto selectedItem : sceneSelectedItems) {
+            m_orderedSceneSelection.push_back(selectedItem);
+        }
         return;
     }
 
@@ -1046,7 +1048,6 @@ void MDIViewPage::sceneSelectionManager()
         }
         if (!found) {
             m_orderedSceneSelection.push_back(selectedItem);
-            break;
         }
     }
 

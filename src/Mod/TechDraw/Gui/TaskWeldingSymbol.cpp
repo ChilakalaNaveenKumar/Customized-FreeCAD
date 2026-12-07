@@ -201,6 +201,8 @@ void TaskWeldingSymbol::setUiEdit()
         ui->leArrowTextC->setText(qTemp);
 
         std::string inFile = m_arrowFeat->SymbolFile.getValue();
+        // keep the current symbol, updateTiles writes this path back
+        m_arrowPath = QString::fromUtf8(inFile.c_str());
         auto fi = Base::FileInfo(inFile);
         if (fi.isReadable()) {
             qTemp = QString::fromUtf8(m_arrowFeat->SymbolFile.getValue());
@@ -223,6 +225,7 @@ void TaskWeldingSymbol::setUiEdit()
         ui->leOtherTextC->setText(qTemp);
 
         std::string inFile = m_otherFeat->SymbolFile.getValue();
+        m_otherPath = QString::fromUtf8(inFile.c_str());
         auto fi = Base::FileInfo(inFile);
         if (fi.isReadable()) {
             qTemp = QString::fromUtf8(m_otherFeat->SymbolFile.getValue());

@@ -75,7 +75,7 @@ QGISectionLine::QGISectionLine() :
     addToGroup(m_symbol2);
 
     setWidth(Rez::guiX(0.75));          //a default?
-    setColor(getSectionColor());
+    setColor(PreferencesGui::sectionLineQColor());
 
 }
 

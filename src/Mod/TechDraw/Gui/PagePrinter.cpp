@@ -228,7 +228,7 @@ void PagePrinter::printAllPdf(QPrinter* printer, App::Document* doc)
     pdfWriter.setCreator(QString::fromStdString(App::Application::getNameWithVersion())
                        + QLatin1String(" TechDraw"));
 
-    pdfWriter.setResolution(printer->resolution());
+    // like exportAsPdf, keep the QPdfWriter default resolution (GH-18235)
     QPageLayout pageLayout = printer->pageLayout();
     // we want to set the layout for the first page before we make the painter(&pdfWriter) or the layout for the first page will
     // not be correct.
