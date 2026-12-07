@@ -57,6 +57,105 @@ class StepExportColorTest(unittest.TestCase):
             self.assertLessEqual(value, 1.0)
 
 
+class StepNestedAssemblyBudgetTest(unittest.TestCase):
+    """GH-31724: a few kilobytes of nested assemblies must not expand without bound."""
+
+    def setUp(self):
+        self.fileName = os.path.join(tempfile.gettempdir(), "ImportStepNestedAssembly.step")
+        self.doc = App.newDocument()
+        self.grp = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Import/hSTEP")
+        self.grp.RemInt("MaxInstances")
+
+    def tearDown(self):
+        self.grp.RemInt("MaxInstances")
+        App.closeDocument(self.doc.Name)
+        if os.path.exists(self.fileName):
+            os.remove(self.fileName)
+
+    @staticmethod
+    def nestedAssemblyStep(levels, fanout=2):
+        """STEP text: a vertex part, then `levels` assemblies each holding `fanout` uses of the previous one."""
+        out = [
+            "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('nested'),'2;1');\n"
+            "FILE_NAME('nested','2026-01-01T00:00:00',(''),(''),'','','');\n"
+            "FILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));\nENDSEC;\nDATA;\n"
+            "#1=APPLICATION_PROTOCOL_DEFINITION('international standard','automotive_design',2000,#2);\n"
+            "#2=APPLICATION_CONTEXT('core data for automotive mechanical design processes');\n"
+            "#3=PRODUCT_CONTEXT('',#2,'mechanical');\n"
+            "#4=PRODUCT_DEFINITION_CONTEXT('part definition',#2,'design');\n"
+            "#5=(GEOMETRIC_REPRESENTATION_CONTEXT(3) GLOBAL_UNIT_ASSIGNED_CONTEXT((#6,#7,#8))"
+            " REPRESENTATION_CONTEXT('',''));\n"
+            "#6=(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.));\n"
+            "#7=(NAMED_UNIT(*) PLANE_ANGLE_UNIT() SI_UNIT($,.RADIAN.));\n"
+            "#8=(NAMED_UNIT(*) SI_UNIT($,.STERADIAN.) SOLID_ANGLE_UNIT());\n"
+            "#9=CARTESIAN_POINT('',(0.,0.,0.));\n#10=DIRECTION('',(0.,0.,1.));\n"
+            "#11=DIRECTION('',(1.,0.,0.));\n#12=AXIS2_PLACEMENT_3D('',#9,#10,#11);\n"
+            "#13=GEOMETRIC_CURVE_SET('',(#9));\n"
+        ]
+
+        def product(n, name, items, kind="SHAPE_REPRESENTATION"):
+            out.append(
+                f"#{n}=SHAPE_DEFINITION_REPRESENTATION(#{n+1},#{n+5});\n"
+                f"#{n+1}=PRODUCT_DEFINITION_SHAPE('','',#{n+2});\n"
+                f"#{n+2}=PRODUCT_DEFINITION('design','',#{n+3},#4);\n"
+                f"#{n+3}=PRODUCT_DEFINITION_FORMATION('','',#{n+4});\n"
+                f"#{n+4}=PRODUCT('{name}','{name}','',(#3));\n"
+                f"#{n+5}={kind}('',({items}),#5);\n"
+            )
+
+        product(20, "Leaf", "#12,#13", "GEOMETRICALLY_BOUNDED_WIREFRAME_SHAPE_REPRESENTATION")
+        prev, n = 20, 100
+        for level in range(1, levels + 1):
+            axes = []
+            for k in range(fanout):
+                out.append(
+                    f"#{n}=CARTESIAN_POINT('',({k}.,{level}.,0.));\n"
+                    f"#{n+1}=AXIS2_PLACEMENT_3D('',#{n},#10,#11);\n"
+                )
+                axes.append(n + 1)
+                n += 2
+            this = n
+            product(this, f"L{level}", ",".join(f"#{a}" for a in [12] + axes))
+            n += 6
+            for k, axis in enumerate(axes):
+                out.append(
+                    f"#{n}=CONTEXT_DEPENDENT_SHAPE_REPRESENTATION(#{n+1},#{n+3});\n"
+                    f"#{n+1}=(REPRESENTATION_RELATIONSHIP('','',#{prev+5},#{this+5})"
+                    f" REPRESENTATION_RELATIONSHIP_WITH_TRANSFORMATION(#{n+2})"
+                    " SHAPE_REPRESENTATION_RELATIONSHIP());\n"
+                    f"#{n+2}=ITEM_DEFINED_TRANSFORMATION('','',#12,#{axis});\n"
+                    f"#{n+3}=PRODUCT_DEFINITION_SHAPE('','',#{n+4});\n"
+                    f"#{n+4}=NEXT_ASSEMBLY_USAGE_OCCURRENCE('{level}_{k}','','',#{this+2},#{prev+2},$);\n"
+                )
+                n += 5
+            prev = this
+        out.append("ENDSEC;\nEND-ISO-10303-21;\n")
+        return "".join(out)
+
+    def _insert(self, levels):
+        with open(self.fileName, "w", encoding="ascii") as stream:
+            stream.write(self.nestedAssemblyStep(levels))
+        Import.insert(self.fileName, self.doc.Name)
+        return len(self.doc.findObjects("Part::Feature"))
+
+    def testSmallAssemblyStillImports(self):
+        self.assertEqual(self._insert(3), 8)
+
+    def testExponentialAssemblyIsRefused(self):
+        # 2**40 instances from a 20 kB file
+        with self.assertRaises(Exception) as caught:
+            self._insert(40)
+        self.assertIn("MaxInstances", str(caught.exception))
+        self.assertEqual(self.doc.Objects, [])
+
+    def testLimitIsConfigurable(self):
+        self.grp.SetInt("MaxInstances", 4)
+        with self.assertRaises(Exception):
+            self._insert(3)
+        self.grp.SetInt("MaxInstances", 0)
+        self.assertEqual(self._insert(3), 8)
+
+
 class ExportEdgeWithoutCurveTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()

@@ -27,6 +27,7 @@
 #include <Base/FileInfo.h>
 #include <Message_ProgressRange.hxx>
 #include <Resource_FormatType.hxx>
+#include <Interface_InterfaceModel.hxx>
 #include <TDocStd_Document.hxx>
 #include <StepData_StepModel.hxx>
 #include <Standard_Version.hxx>
@@ -47,7 +48,11 @@ public:
         const Message_ProgressRange& theProgress = Message_ProgressRange()
     );
 
+    /// Default for Mod/Import/hSTEP/MaxInstances: expanded part instances allowed per file.
+    static constexpr long defaultMaxInstances = 200000;
+
 private:
+    void checkInstanceBudget(const Handle(Interface_InterfaceModel) & model) const;
     void readFile(
         Handle(TDocStd_Document) hDoc,
         const Message_ProgressRange& theProgress,
