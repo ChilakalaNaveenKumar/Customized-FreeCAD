@@ -13,6 +13,8 @@
 #include "App/PropertyStandard.h"
 #include "App/DocumentObject.h"
 #include "App/Expression.h"
+#include "App/GroupExtension.h"
+#include "App/Link.h"
 #include "App/ObjectIdentifier.h"
 #include "App/StringHasher.h"
 #include "Base/Exception.h"
@@ -425,4 +427,32 @@ TEST_F(DocumentTest, transientDirIsNormalized)
 #ifdef FC_OS_WIN32
     EXPECT_EQ(dir.find('/'), std::string::npos);
 #endif
+}
+
+// GH-15563: moving a link into another (saved) document moves only the link
+TEST_F(DocumentTest, movingLinkLeavesTargetInPlace)
+{
+    auto& app = App::GetApplication();
+    const std::string base = App::Application::getTempFileName();
+    ASSERT_TRUE(doc()->saveAs((base + "_src.FCStd").c_str()));
+    const std::string dstName = app.getUniqueDocumentName("MoveDst");
+    App::Document* dst = app.newDocument(dstName.c_str(), "testUser");
+    ASSERT_TRUE(dst->saveAs((base + "_dst.FCStd").c_str()));
+
+    auto* group = doc()->addObject("App::DocumentObjectGroup", "Group");
+    auto* member = doc()->addObject("App::DocumentObjectGroup", "Member");
+    group->getExtensionByType<App::GroupExtension>()->addObject(member);
+    auto* link = static_cast<App::Link*>(doc()->addObject("App::Link", "Link"));
+    link->LinkedObject.setValue(group);
+
+    auto* moved = dst->moveObject(link, true);
+    ASSERT_NE(moved, nullptr);
+    EXPECT_EQ(doc()->getObject("Group"), group);
+    EXPECT_EQ(doc()->getObject("Member"), member);
+    EXPECT_EQ(doc()->getObject("Link"), nullptr);
+    EXPECT_EQ(dst->getObjects().size(), 1U);
+    EXPECT_EQ(static_cast<App::Link*>(moved)->LinkedObject.getValue(), group);
+    app.closeDocument(dstName.c_str());
+    std::remove((base + "_src.FCStd").c_str());
+    std::remove((base + "_dst.FCStd").c_str());
 }

@@ -3907,6 +3907,17 @@ DocumentObject* Document::moveObject(DocumentObject* obj, const bool recursive)
     std::vector<DocumentObject*> deps;
     if (recursive) {
         deps = getDependencyList({obj}, DepNoXLinked | DepSort);
+        // a moved link keeps pointing at its target, which stays where it is (GH-15563); an
+        // external link needs both files saved, otherwise the target moves along as before
+        auto ext = obj->getExtensionByType<LinkBaseExtension>(true);
+        auto linked = ext ? ext->getLinkedObjectValue() : nullptr;
+        if (linked && !FileName.getStrValue().empty() && !that->FileName.getStrValue().empty()) {
+            const auto targetDeps = getDependencyList({linked}, DepNoXLinked);
+            const std::set<DocumentObject*> target(targetDeps.begin(), targetDeps.end());
+            std::erase_if(deps, [&](DocumentObject* o) {
+                return o != obj && target.contains(o);
+            });
+        }
     }
     else {
         deps.push_back(obj);
