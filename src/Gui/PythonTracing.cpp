@@ -121,6 +121,11 @@ void PythonTracing::setPythonTraceEnabled(bool enabled) const
     }
 
     Base::PyGILStateLocker lock;
+    // leave a tracer installed by someone else (pdb, debugpy) alone
+    Py_tracefunc current = PyThreadState_Get()->c_tracefunc;
+    if (current && current != &tracer_callback) {
+        return;
+    }
     PyEval_SetTrace(trace, nullptr);
 }
 

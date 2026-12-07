@@ -30,6 +30,7 @@ add_executable(Gui_tests_run
         NavigationStylePinchTest.cpp
         NavigationStyleWheelTest.cpp
         PreferencePackTest.cpp
+        PythonTracingTest.cpp
         QtCoinCompatibilityTest.cpp
         QuarterKeyboardTest.cpp
         SelectionTest.cpp
