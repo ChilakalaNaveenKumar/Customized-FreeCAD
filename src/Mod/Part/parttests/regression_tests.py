@@ -412,6 +412,34 @@ class RegressionTests(unittest.TestCase):
         self.Doc.recompute()
         self.assertEqual(offset.Shape.ElementReverseMap, names)
 
+    def test_offset2d_of_a_compound_keeps_source_element_names(self):
+        """GH-28963: the 2D offset of a compound (a binder of a face) named its result by index"""
+        box = self.Doc.addObject("Part::Box", "Box")
+        self.Doc.recompute()
+        face = Part.getShape(box, "Face6", needSubElement=True)
+        single = face.makeOffset2D(1, join=2).ElementReverseMap
+        for intersection in (False, True):
+            offset = Part.Compound([face]).makeOffset2D(1, join=2, intersection=intersection)
+            names = offset.ElementReverseMap
+            for element in ("Vertex1", "Edge1", "Face1"):
+                name = names[element]
+                if isinstance(name, list):
+                    name = name[0]
+                expected = single[element]
+                if isinstance(expected, list):
+                    expected = expected[0]
+                # named after the same source element of the box as the offset of the face alone
+                source = expected.split(";")[0]
+                if element == "Face1" and not intersection:
+                    # a face offset on its own keeps the name of its source face
+                    source = "Face6"
+                self.assertEqual(name.split(";")[0], source, name)
+                self.assertIn(";OFF", name)
+            if not intersection:
+                # the face name does not depend on how many edges the offset outline has
+                arcs = Part.Compound([face]).makeOffset2D(1, join=0).ElementReverseMap
+                self.assertEqual(arcs["Face1"], names["Face1"])
+
     def test_sub_element_lookup_of_a_large_compound_is_fast(self):
         """GH-32969: each lookup resized a never-filled cache as large as the shape"""
         import time

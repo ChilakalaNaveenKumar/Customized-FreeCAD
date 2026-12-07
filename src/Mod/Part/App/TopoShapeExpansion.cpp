@@ -2837,6 +2837,26 @@ struct MapperOffset2D: MapperMaker
         return _res;
     }
 };
+
+struct MapperOffsetFace: TopoShape::Mapper
+{
+    TopoDS_Shape source;
+    TopoDS_Shape result;
+
+    MapperOffsetFace(const TopoDS_Shape& source, const TopoDS_Shape& result)
+        : source(source)
+        , result(result)
+    {}
+
+    const std::vector<TopoDS_Shape>& modified(const TopoDS_Shape& s) const override
+    {
+        _res.clear();
+        if (s.IsSame(source)) {
+            _res.push_back(result);
+        }
+        return _res;
+    }
+};
 }  // namespace
 
 TopoShape& TopoShape::makeElementOffset2D(
@@ -2880,12 +2900,31 @@ TopoShape& TopoShape::makeElementOffset2D(
     SingleShapeCompoundCreationPolicy outputPolicy = SingleShapeCompoundCreationPolicy::returnShape;
     if (shape.getShape().ShapeType() == TopAbs_COMPOUND) {
         if (!intersection) {
-            // simply recursively process the children, independently
-            for (TopoDS_Iterator it(shape.getShape()); it.More(); it.Next()) {
-                shapesToReturn.push_back(
-                    TopoShape(it.Value())
-                        .makeElementOffset2D(offset, joinType, fill, allowOpenResult, intersection, op)
-                );
+            // simply recursively process the children, independently (with their element names)
+            for (auto& s : shape.getSubTopoShapes()) {
+                TopoShape child = TopoShape(Tag, Hasher)
+                                      .makeElementOffset2D(
+                                          s,
+                                          offset,
+                                          joinType,
+                                          fill,
+                                          allowOpenResult,
+                                          intersection,
+                                          op
+                                      );
+                if (s.shapeType(true) == TopAbs_FACE && child.shapeType(true) == TopAbs_FACE) {
+                    // name the face after its source face, whatever its outline has become
+                    std::vector<TopoShape> sources = child.getSubTopoShapes(TopAbs_WIRE);
+                    sources.push_back(s);
+                    child = TopoShape(Tag, Hasher)
+                                .makeShapeWithElementMap(
+                                    child.getShape(),
+                                    MapperOffsetFace(s.getShape(), child.getShape()),
+                                    sources,
+                                    op
+                                );
+                }
+                shapesToReturn.push_back(child);
                 outputPolicy = SingleShapeCompoundCreationPolicy::forceCompound;
             }
         }
