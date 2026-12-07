@@ -146,6 +146,10 @@ PyObject* ViewProviderFemMeshPy::setNodeColorByScalars(PyObject* args)
             PyErr_SetString(PyExc_ValueError, "PyList_Size < 0. That is not a valid list!");
             Py_Return;
         }
+        if (PyList_Size(values_py) != num_items) {
+            PyErr_SetString(PyExc_ValueError, "Node ids and values must have the same length");
+            return nullptr;
+        }
         std::vector<Base::Color> node_colors(num_items);
         for (int i = 0; i < num_items; i++) {
             PyObject* id_py = PyList_GetItem(node_ids_py, i);
@@ -198,6 +202,10 @@ PyObject* ViewProviderFemMeshPy::setNodeDisplacementByVectors(PyObject* args)
         if (num_items < 0) {
             PyErr_SetString(PyExc_ValueError, "PyList_Size < 0. That is not a valid list!");
             Py_Return;
+        }
+        if (PyList_Size(vectors_py) != num_items) {
+            PyErr_SetString(PyExc_ValueError, "Node ids and vectors must have the same length");
+            return nullptr;
         }
         for (int i = 0; i < num_items; i++) {
             PyObject* id_py = PyList_GetItem(node_ids_py, i);

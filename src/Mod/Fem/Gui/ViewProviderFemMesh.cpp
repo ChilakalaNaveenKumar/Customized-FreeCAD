@@ -706,11 +706,16 @@ void ViewProviderFemMesh::setColorByNodeId(
         return;
     }
     long endId = *(std::max_element(NodeIds.begin(), NodeIds.end()));
+    if (endId < 0) {
+        return;
+    }
 
     std::vector<Base::Color> colorVec(endId + 1, Base::Color(0, 1, 0));
     long i = 0;
     for (std::vector<long>::const_iterator it = NodeIds.begin(); it != NodeIds.end(); ++it, i++) {
-        colorVec[*it] = NodeColors[i];
+        if (*it >= 0) {
+            colorVec[*it] = NodeColors[i];
+        }
     }
 
     setColorByNodeIdHelper(colorVec);
