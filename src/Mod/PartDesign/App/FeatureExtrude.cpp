@@ -30,6 +30,16 @@
 #include <BRep_Builder.hxx>
 #include <BRepAdaptor_Curve.hxx>
 #include <BRepAdaptor_Surface.hxx>
+#include <BRepAlgoAPI_Splitter.hxx>
+#include <BRepBndLib.hxx>
+#include <BRepBuilderAPI_MakeFace.hxx>
+#include <BRepExtrema_DistShapeShape.hxx>
+#include <BRepTools.hxx>
+#include <BRep_Tool.hxx>
+#include <Geom_RectangularTrimmedSurface.hxx>
+#include <Geom_Surface.hxx>
+#include <Bnd_Box.hxx>
+#include <TopTools_ListOfShape.hxx>
 #include <BRepGProp.hxx>
 #include <BRepFeat_MakePrism.hxx>
 #include <BRepPrimAPI_MakePrism.hxx>
@@ -63,6 +73,102 @@ using namespace PartDesign;
 
 namespace
 {
+// Used when OCC's until-prism returns nothing (extruded surfaces as target): extrude far
+// enough, split the prism by the face and keep the part between the profile and the face.
+TopoShape prismBySplitting(
+    const TopoShape& profile,
+    const TopoShape& upToFace,
+    const gp_Dir& dir,
+    bool upToLast
+)
+{
+    Bnd_Box box;
+    BRepBndLib::Add(profile.getShape(), box);
+    BRepBndLib::Add(upToFace.getShape(), box);
+    box.SetGap(0.0);
+    const gp_Vec span = gp_Vec(dir) * 2.0 * sqrt(box.SquareExtent());
+    TopoShape longPrism = profile.makeElementPrism(span);
+
+    TopTools_ListOfShape arguments;
+    TopTools_ListOfShape tools;
+    arguments.Append(longPrism.getShape());
+    tools.Append(upToFace.getShape());
+    BRepAlgoAPI_Splitter splitter;
+    splitter.SetArguments(arguments);
+    splitter.SetTools(tools);
+    splitter.Build();
+    if (!splitter.IsDone()) {
+        throw Base::CADKernelError("Extrude: The prism could not be cut at the selected face");
+    }
+    TopoShape pieces(0, profile.Hasher);
+    pieces.makeElementShape(splitter, {longPrism, upToFace}, Part::OpCodes::Split);
+    std::vector<TopoShape> solids = pieces.getSubTopoShapes(TopAbs_SOLID);
+    // a part that still reaches the far end of the long prism was not closed off by the face
+    gp_Trsf toEnd;
+    toEnd.SetTranslation(span);
+    const TopoDS_Shape farEnd = profile.getShape().Moved(TopLoc_Location(toEnd));
+    auto touches = [](const TopoShape& solid, const TopoDS_Shape& other) {
+        BRepExtrema_DistShapeShape distance(solid.getShape(), other);
+        return distance.IsDone() && distance.Value() < Precision::Confusion();
+    };
+    std::vector<TopoShape> kept;
+    bool startsAtProfile = false;
+    for (const auto& solid : solids) {
+        const bool atProfile = touches(solid, profile.getShape());
+        if (touches(solid, farEnd)) {
+            continue;
+        }
+        if (atProfile || upToLast) {
+            kept.push_back(solid);
+            startsAtProfile = startsAtProfile || atProfile;
+        }
+    }
+    if (!startsAtProfile) {
+        throw Base::ValueError(
+            "Extrude: The profile does not project completely onto the selected face"
+        );
+    }
+    return TopoShape(0, profile.Hasher).makeElementCompound(kept);
+}
+
+// An extruded surface as target: OCC's until-prism cannot extend it (it returns nothing or a
+// prism of arbitrary length), so the face is extended here along its own extrusion.
+bool extendExtrudedFace(TopoShape& upToFace, double length)
+{
+    if (upToFace.isNull() || upToFace.shapeType(true) != TopAbs_FACE) {
+        return false;
+    }
+    const TopoDS_Face face = TopoDS::Face(upToFace.getShape());
+    if (BRepAdaptor_Surface(face).GetType() != GeomAbs_SurfaceOfExtrusion) {
+        return false;
+    }
+    TopLoc_Location loc;
+    Handle(Geom_Surface) surface = BRep_Tool::Surface(face, loc);
+    if (surface->IsKind(STANDARD_TYPE(Geom_RectangularTrimmedSurface))) {
+        surface = Handle(Geom_RectangularTrimmedSurface)::DownCast(surface)->BasisSurface();
+    }
+    double u1, u2, v1, v2, su1, su2, sv1, sv2;
+    BRepTools::UVBounds(face, u1, u2, v1, v2);
+    surface->Bounds(su1, su2, sv1, sv2);
+    if (!Precision::IsInfinite(su1) && !Precision::IsInfinite(su2)) {
+        u1 = su1;
+        u2 = su2;
+    }
+    BRepBuilderAPI_MakeFace mkFace(surface, u1, u2, v1 - length, v2 + length, Precision::Confusion());
+    if (!mkFace.IsDone()) {
+        return false;
+    }
+    upToFace.setShape(mkFace.Face().Located(loc), false);
+    return true;
+}
+
+double volumeOf(const TopoShape& shape)
+{
+    GProp_GProps props;
+    BRepGProp::VolumeProperties(shape.getShape(), props);
+    return props.Mass();
+}
+
 // Lines along the extrusion through the profile outline must all meet the extended surface
 // of a cylindrical, conical or spherical target; otherwise OCC returns an arbitrary prism.
 bool profileMeetsSurface(const TopoShape& upToFace, const TopoShape& profile, const gp_Dir& dir)
@@ -1038,6 +1144,22 @@ TopoShape FeatureExtrude::generateSingleExtrusionSide(
                 );
             }
             throw;
+        }
+        if (faceCount == 1) {
+            Bnd_Box box;
+            BRepBndLib::Add(sketchshape.getShape(), box);
+            BRepBndLib::Add(upToShape.getShape(), box);
+            box.SetGap(0.0);
+            const bool extruded = extendExtrudedFace(upToShape, 2.0 * sqrt(box.SquareExtent()));
+            const bool empty = !prism.hasSubShape(TopAbs_SOLID);
+            if (extruded || empty) {
+                TopoShape split = prismBySplitting(sketchshape, upToShape, dir, method == "UpToLast");
+                const double volume = volumeOf(split);
+                // keep OCC's prism (and its element names) when it is the same solid
+                if (empty || fabs(volumeOf(prism) - volume) > 1e-6 * volume) {
+                    prism = split;
+                }
+            }
         }
     }
     else if (method == "Length" || method == "ThroughAll") {

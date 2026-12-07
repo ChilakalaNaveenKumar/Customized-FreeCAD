@@ -495,6 +495,48 @@ class TestPad(unittest.TestCase):
                 self.assertIn("wider than the selected face", pad.getStatusString())
                 self.assertAlmostEqual(body.Shape.Volume, shell.Shape.Volume, places=3)
 
+    def testPadUpToFirstOnObliqueCylinder(self):
+        """Up To First towards a pad with a custom direction ends on its surface (GH-33879)"""
+        for radius, offset, reaches in ((3, 0, True), (3, 8, False), (12, 0, False)):
+            body = self.Doc.addObject("PartDesign::Body", "Body")
+            origin = {f.Role: f for f in body.Origin.OriginFeatures}
+            circle = body.newObject("Sketcher::SketchObject", "Circle")
+            circle.AttachmentSupport = (origin["XY_Plane"], [""])
+            circle.MapMode = "FlatFace"
+            circle.addGeometry(Part.Circle(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(0, 0, 1), 10))
+            oblique = body.newObject("PartDesign::Pad", "Oblique")
+            oblique.Profile = circle
+            oblique.Length = 60
+            oblique.UseCustomVector = True
+            oblique.Direction = FreeCAD.Vector(0.4, 0, 1)
+            oblique.AlongSketchNormal = False
+            side = body.newObject("Sketcher::SketchObject", "Side")
+            side.AttachmentSupport = (origin["YZ_Plane"], [""])
+            side.MapMode = "FlatFace"
+            side.AttachmentOffset = FreeCAD.Placement(FreeCAD.Vector(0, 0, -60), FreeCAD.Rotation())
+            side.addGeometry(
+                Part.Circle(FreeCAD.Vector(offset, 20, 0), FreeCAD.Vector(0, 0, 1), radius)
+            )
+            self.Doc.recompute()
+            pad = body.newObject("PartDesign::Pad", "Pad")
+            pad.Profile = side
+            pad.Type = "UpToFirst"
+            self.Doc.recompute()
+            if reaches:
+                self.assertTrue(pad.isValid(), pad.getStatusString())
+                profile = Part.Face(Part.Wire(side.Shape.Edges))
+                pieces = profile.extrude(FreeCAD.Vector(200, 0, 0)).cut(oblique.Shape).Solids
+                expected = min(pieces, key=lambda s: s.BoundBox.XMin).Volume
+                added = pad.Shape.Volume - oblique.Shape.Volume
+                self.assertAlmostEqual(added / expected, 1.0, places=3)
+                self.assertAlmostEqual(
+                    pad.Shape.BoundBox.XMax, oblique.Shape.BoundBox.XMax, places=3
+                )
+            else:
+                self.assertFalse(pad.isValid())
+                self.assertIn("does not project completely", pad.getStatusString())
+                self.assertAlmostEqual(body.Shape.Volume, oblique.Shape.Volume, places=3)
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestPad")
