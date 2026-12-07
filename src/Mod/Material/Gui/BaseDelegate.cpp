@@ -31,6 +31,7 @@
 #include <QSvgRenderer>
 #include <QTextStream>
 #include <QVariant>
+#include <cmath>
 #include <limits>
 
 
@@ -83,6 +84,18 @@ Color BaseDelegate::parseColor(const QString& color) const
     }
     return Color(parts.at(0).toDouble(), parts.at(1).toDouble(), parts.at(2).toDouble(),
                  parts.length() > 3 ? parts.at(3).toDouble() : 1.0);
+}
+
+// A value that was never set is an invalid (NaN) quantity; the editor shows 0 in the column's
+// unit instead of "nan", which would otherwise stay in the field and block the first entry.
+static Base::Quantity editableQuantity(const QVariant& item, const QString& units)
+{
+    auto quantity = item.value<Base::Quantity>();
+    if (!quantity.isValid() || std::isnan(quantity.getValue())) {
+        quantity = Base::Quantity(0, units.toStdString());
+        quantity.setFormat(Materials::MaterialValue::getQuantityFormat());
+    }
+    return quantity;
 }
 
 void BaseDelegate::paintQuantity(QPainter* painter,
@@ -316,7 +329,7 @@ void BaseDelegate::setEditorData(QWidget* editor, const QModelIndex& index) cons
     if (type == Materials::MaterialValue::Quantity) {
         auto input = dynamic_cast<Gui::QuantitySpinBox*>(editor);
         // input->setQuantityString(item.toString());
-        input->setValue(item.value<Base::Quantity>());
+        input->setValue(editableQuantity(item, getUnits(index)));
         return;
     }
     if (type == Materials::MaterialValue::List || type == Materials::MaterialValue::ImageList) {
@@ -432,7 +445,7 @@ BaseDelegate::createWidget(QWidget* parent, const QVariant& item, const QModelIn
         input->setMinimum(std::numeric_limits<double>::lowest());
         input->setMaximum(std::numeric_limits<double>::max());
         input->setUnitText(getUnits(index));
-        input->setValue(item.value<Base::Quantity>());
+        input->setValue(editableQuantity(item, getUnits(index)));
 
         widget = input;
     }
