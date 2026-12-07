@@ -300,6 +300,51 @@ def test_cut_view_hides_the_draft_grid_while_active():  # GH-23828
     App.closeDocument(doc.Name)
 
 
+def test_site_wind_rose_follows_the_solar_diagram_scale():  # GH-21979
+    import sys
+    import types
+    import Arch
+    import ArchSite
+    from pivy import coin
+
+    scales = []
+
+    def wind_rose(epwfile, scale=1, sectors=24):
+        scales.append(scale)
+        return coin.SoSeparator()
+
+    # ladybug (which reads the EPW file) is not installed here: the wind rose itself is stubbed
+    had = "ladybug" in sys.modules
+    sys.modules.setdefault("ladybug", types.ModuleType("ladybug"))
+    real = ArchSite.makeWindRose
+    ArchSite.makeWindRose = wind_rose
+    doc = App.newDocument("WindRose")
+    try:
+        site = Arch.makeSite()
+        epw = os.path.join(tempfile.mkdtemp(), "station.epw")
+        with open(epw, "w") as f:
+            f.write("LOCATION,Nowhere\n")
+        site.EPWFile = epw
+        doc.recompute()
+        vobj = site.ViewObject
+        vobj.WindRose = True
+        vobj.SolarDiagramScale = 2500
+        redrawn = list(scales)
+        vobj.WindRose = False
+        vobj.WindRose = True
+        children = vobj.Proxy.windrosesep.getNumChildren()
+        check(
+            redrawn[1:] == [2500.0] and children == 1,
+            "the wind rose is redrawn at the new scale and replaced (%r, %d nodes)"
+            % (redrawn, children),
+        )
+    finally:
+        ArchSite.makeWindRose = real
+        if not had:
+            del sys.modules["ladybug"]
+        App.closeDocument(doc.Name)
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
