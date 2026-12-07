@@ -25,6 +25,7 @@
 #include <memory>
 #include <BRepAdaptor_CompCurve.hxx>
 #include <BRepAdaptor_Curve.hxx>
+#include <BRep_Tool.hxx>
 #include <BRepBuilderAPI_Copy.hxx>
 #include <BRepBuilderAPI_MakeWire.hxx>
 #include <BRepFill.hxx>
@@ -34,6 +35,7 @@
 #include <Precision.hxx>
 #include <ShapeAnalysis.hxx>
 #include <ShapeAnalysis_FreeBounds.hxx>
+#include <TopExp.hxx>
 #include <TopExp_Explorer.hxx>
 #include <TopoDS.hxx>
 #include <TopoDS_Face.hxx>
@@ -231,6 +233,24 @@ App::DocumentObjectExecReturn* Loft::execute()
             shapes.emplace_back(getTopoShape(obj, ShapeOption::ResolveLink | ShapeOption::Transform));
             if (shapes.back().isNull()) {
                 return new App::DocumentObjectExecReturn("Invalid section link");
+            }
+        }
+        if (Solid.getValue()) {
+            for (auto& shape : shapes) {
+                const TopoDS_Shape& section = shape.getShape();
+                bool open = false;
+                if (section.ShapeType() == TopAbs_WIRE) {
+                    open = !BRep_Tool::IsClosed(section);
+                }
+                else if (section.ShapeType() == TopAbs_EDGE) {
+                    const TopoDS_Edge& edge = TopoDS::Edge(section);
+                    open = !TopExp::FirstVertex(edge).IsSame(TopExp::LastVertex(edge));
+                }
+                if (open) {
+                    return new App::DocumentObjectExecReturn(
+                        "A solid loft needs closed sections, an open section was linked"
+                    );
+                }
             }
         }
         IsSolid isSolid = Solid.getValue() ? IsSolid::solid : IsSolid::notSolid;

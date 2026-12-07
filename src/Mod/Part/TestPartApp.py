@@ -1634,6 +1634,27 @@ class PartDecisionTests(unittest.TestCase):
         self.doc.recompute()
         self.assertIn("Invalid", pattern.State)
 
+    def testSolidLoftOfOpenSectionsIsAnError(self):
+        # GH-31307: no error was reported for an invalid solid made from open sections
+        V = FreeCAD.Vector
+
+        def arc(z):
+            return Part.ArcOfCircle(Part.Circle(V(0, 0, z), V(0, 0, 1), 5), 0, math.pi).toShape()
+
+        sections = []
+        for i, z in enumerate((0, 10)):
+            section = self.doc.addObject("Part::Feature", "Arc%d" % i)
+            section.Shape = arc(z)
+            sections.append(section)
+        loft = self.doc.addObject("Part::Loft", "Loft")
+        loft.Sections = sections
+        loft.Solid = True
+        self.doc.recompute()
+        self.assertIn("Invalid", loft.State)
+        loft.Solid = False
+        self.doc.recompute()
+        self.assertNotIn("Invalid", loft.State)
+
     def testShapeFixModesAcceptTriStateInts(self):
         # PIT-P0465: the OCCT default -1 can be set again from Python
         box = Part.makeBox(1, 1, 1)
