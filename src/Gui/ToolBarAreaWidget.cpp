@@ -80,7 +80,7 @@ void ToolBarAreaWidget::insertWidget(int index, QWidget* widget)
     }
 
     // widget already exists in the area, we need to first remove it and then recreate
-    if (currentIndex > 0) {
+    if (currentIndex >= 0) {  // index 0 is a valid position too
         _layout->removeWidget(widget);
     }
 
