@@ -164,7 +164,7 @@ DlgVersionMigrator::DlgVersionMigrator(MainWindow* mw)
     connect(ui->helpButton, &QPushButton::clicked, this, &DlgVersionMigrator::help);
 
     // Set up the menu actions for the two hidden options
-    connect(ui->copyButton->mainButton(), &QPushButton::clicked, this, &DlgVersionMigrator::migrate);
+    // (the main button's clicked already reaches migrate through SplitButton::defaultClicked)
 
     auto* menu = ui->copyButton->menu();
 
