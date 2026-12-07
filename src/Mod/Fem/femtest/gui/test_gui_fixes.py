@@ -461,3 +461,37 @@ class TestFemGuiFixes(unittest.TestCase):
         label.set_colour((0, 1, 0))
         self.assertEqual(label.textSep.getNumChildren(), count)
         label.hide()
+
+    def test_tie_lists_take_faces_and_edges(self):
+        """GH-31874: the tie master and slave lists accept a face and an edge together"""
+        from PySide import QtWidgets
+
+        from femtaskpanels.task_constraint_tie import _TaskPanel
+
+        box = self.doc.addObject("Part::Box", "Box")
+        tie = ObjectsFem.makeConstraintTie(self.doc)
+        self.doc.recompute()
+        panel = _TaskPanel(tie)
+        boxes = []
+
+        def close_box():
+            w = QtWidgets.QApplication.activeModalWidget()
+            if isinstance(w, QtWidgets.QMessageBox):
+                boxes.append(w.text())
+                w.accept()
+
+        timer = QtCore.QTimer()
+        timer.timeout.connect(close_box)
+        timer.start(100)
+        try:
+            for widget, face, edge in (
+                (panel.sel_master, "Face1", "Edge1"),
+                (panel.sel_slave, "Face2", "Edge5"),
+            ):
+                widget.selectionParser((box, face))
+                widget.selectionParser((box, edge))
+                self.assertEqual(len(widget.references), 2)
+        finally:
+            timer.stop()
+        self.assertEqual(boxes, [])
+        panel.reject()
