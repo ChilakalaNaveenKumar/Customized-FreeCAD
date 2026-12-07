@@ -1480,7 +1480,87 @@ def t_34102():
 
 # the property view detaches from the selection while the window is minimised (macOS cannot
 # restore it from a script), so these run first with the window shown
+def t_27588():
+    # a task box that was folded and unfolded is sized by its layout again (GH-27588)
+    doc = App.newDocument("T27588")
+
+    class Panel:
+        def __init__(self):
+            self.form = QtWidgets.QWidget()
+            self.form.setWindowTitle("Fold")
+            lay = QtWidgets.QVBoxLayout(self.form)
+            lay.addWidget(QtWidgets.QLabel("top"))
+            self.tall = QtWidgets.QLabel("tall")
+            self.tall.setFixedHeight(200)
+            lay.addWidget(self.tall)
+
+        def reject(self):
+            Gui.Control.closeDialog()
+            return True
+
+    panel = Panel()
+    Gui.Control.showDialog(panel)
+    pump(800)
+    box = panel.form.parentWidget()
+    while box is not None and not box.inherits("QSint::ActionGroup"):
+        box = box.parentWidget()
+
+    def heights():
+        panel.tall.hide()
+        pump(400)
+        small = box.height()
+        panel.tall.show()
+        pump(400)
+        return small, box.height()
+
+    never = heights()
+    for _ in range(2):
+        QtCore.QMetaObject.invokeMethod(box, "showHide")
+        pump(1500)
+    folded = heights()
+    res = (never, folded, box.minimumHeight())
+    Gui.Control.closeDialog()
+    App.closeDocument(doc.Name)
+    ok = never[0] < never[1] and folded == never and res[2] == 0
+    log(
+        "GH-27588 (small, full) never folded / after fold+unfold / min height:",
+        res,
+        "PASS" if ok else "FAIL",
+    )
+
+
+def t_29246():
+    # hidden tree items in the Dark theme are #aaaaaa, readable on the dark background (GH-29246)
+    p = App.ParamGet("User parameter:BaseApp/Preferences/MainWindow")
+    old = (p.GetString("Theme"), p.GetString("StyleSheet"))
+    p.SetString("Theme", "FreeCAD Dark")
+    p.SetString("StyleSheet", "FreeCAD.qss")
+    pump(1500)
+    doc = App.newDocument("T29246")
+    box = doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    pump(500)
+    tree = tree_widget()
+    shown = tree_item(tree, "Box").foreground(0).color().name()
+    box.ViewObject.Visibility = False
+    pump(800)
+    item = tree_item(tree, "Box")
+    hidden = item.foreground(0).color().name()
+    back = tree.palette().color(QtGui.QPalette.Base).name()
+    App.closeDocument(doc.Name)
+    p.SetString("Theme", old[0])
+    p.SetString("StyleSheet", old[1])
+    pump(1000)
+    log(
+        "GH-29246 Dark: hidden item colour / tree background:",
+        hidden,
+        back,
+        "PASS" if hidden == "#aaaaaa" else "FAIL",
+    )
+
+
 NEEDS_WINDOW = {
+    "t_27588",
     "t_22847",
     "t_22847v",
     "t_30992",

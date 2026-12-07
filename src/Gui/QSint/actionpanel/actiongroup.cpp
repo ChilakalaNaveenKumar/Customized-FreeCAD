@@ -146,9 +146,11 @@ void ActionGroup::processShow()
         m_foldPixmap = QPixmap();
         myGroup->show();
         myHeader->setFold(true);
-        setFixedHeight(m_fullHeight + myHeader->height() + separatorHeight);
-        setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
+        // no height limit is kept: the box is sized by its layout like a never-folded one
+        setMinimumHeight(0);
         setMaximumHeight(QWIDGETSIZE_MAX);
+        setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
+        updateGeometry();
         return;
     }
 
