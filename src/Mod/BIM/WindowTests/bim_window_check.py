@@ -111,6 +111,34 @@ def test_wall_context_menu_names_the_flip_action():  # GH-27683
     App.closeDocument(doc.Name)
 
 
+def test_library_download_failure_is_reported_and_restores_the_cursor():  # GH-31925
+    import urllib.error
+    import urllib.request
+    from bimcommands.BimLibrary import BIM_Library_TaskPanel
+
+    def refuse(url, *args, **kwargs):
+        raise urllib.error.URLError("no connection")
+
+    real = urllib.request.urlopen
+    urllib.request.urlopen = refuse
+    try:
+        try:
+            result = BIM_Library_TaskPanel.download(
+                None, "http://example.invalid/lib/missing_x.ifc"
+            )
+            check(result is None, "a failed download returns None (%r)" % (result,))
+        except Exception as e:
+            check(False, "a failed download raised %r" % (e,))
+    finally:
+        urllib.request.urlopen = real
+    check(
+        QtGui.QApplication.overrideCursor() is None,
+        "the busy cursor is restored after a failed download",
+    )
+    while QtGui.QApplication.overrideCursor() is not None:
+        QtGui.QApplication.restoreOverrideCursor()
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
