@@ -7,7 +7,11 @@
 #include <App/Application.h>
 #include <App/Document.h>
 #include <App/DocumentObject.h>
+#include <App/Expression.h>
+#include <App/GroupExtension.h>
 #include <App/Link.h>
+#include <App/ObjectIdentifier.h>
+#include <App/PropertyStandard.h>
 #include <Base/Placement.h>
 #include <Base/Vector3D.h>
 
@@ -342,3 +346,67 @@ TEST_F(LinkTest, linkPlacementAndPlacementStayInSync)
 }
 
 // NOLINTEND(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers)
+
+// GH-33761: after the master changes, a Tracking link's new copies are computed with the
+// link's own configuration in the same recompute, not left at the master's values
+TEST_F(LinkTest, trackingCopyKeepsConfigurationAfterMasterChange)
+{
+    auto* part = _doc->addObject("App::Part", "Master");
+    auto* config = static_cast<App::PropertyEnumeration*>(
+        part->addDynamicProperty("App::PropertyEnumeration", "Configuration")
+    );
+    const std::vector<std::string> names {"small", "medium", "large"};
+    config->setEnums(names);
+    config->setValue("medium");
+    config->setStatus(App::Property::CopyOnChange, true);
+    auto* dims = _doc->addObject("App::VarSet", "Dims");
+    auto* box = _doc->addObject("App::VarSet", "Box");
+    part->getExtensionByType<App::GroupExtension>()->addObjects({dims, box});
+    dims->addDynamicProperty("App::PropertyFloat", "L");
+    box->addDynamicProperty("App::PropertyFloat", "Length");
+    auto* width = static_cast<App::PropertyFloat*>(
+        box->addDynamicProperty("App::PropertyFloat", "Width")
+    );
+    dims->setExpression(
+        App::ObjectIdentifier::parse(dims, "L"),
+        std::shared_ptr<App::Expression>(
+            App::Expression::parse(dims, "hiddenref(Master.Configuration) == 2 ? 200 : 150")
+        )
+    );
+    box->setExpression(
+        App::ObjectIdentifier::parse(box, "Length"),
+        std::shared_ptr<App::Expression>(App::Expression::parse(box, "Dims.L"))
+    );
+    _doc->recompute();
+
+    auto* link = static_cast<App::Link*>(_doc->addObject("App::Link", "Variant"));
+    link->LinkedObject.setValue(part);
+    link->LinkCopyOnChange.setValue("Tracking");
+    _doc->recompute();
+    auto* variantConfig = dynamic_cast<App::PropertyEnumeration*>(
+        link->getPropertyByName("Configuration")
+    );
+    ASSERT_NE(variantConfig, nullptr);
+    variantConfig->setValue("large");
+    _doc->recompute();
+
+    width->setValue(25.0);
+    _doc->recompute();
+    auto* copy = link->LinkedObject.getValue();
+    ASSERT_NE(copy, part);
+    App::DocumentObject* boxCopy = nullptr;
+    for (auto* obj : copy->getExtensionByType<App::GroupExtension>()->Group.getValues()) {
+        if (obj->getPropertyByName("Length")) {
+            boxCopy = obj;
+        }
+    }
+    ASSERT_NE(boxCopy, nullptr);
+    EXPECT_DOUBLE_EQ(
+        static_cast<App::PropertyFloat*>(boxCopy->getPropertyByName("Length"))->getValue(),
+        200.0
+    );
+    EXPECT_DOUBLE_EQ(
+        static_cast<App::PropertyFloat*>(boxCopy->getPropertyByName("Width"))->getValue(),
+        25.0
+    );
+}

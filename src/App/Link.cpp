@@ -618,6 +618,8 @@ void LinkBaseExtension::syncCopyOnChange()
     // copyObject() will return copy in order of the same order of the input,
     // so the last object will be the copy of the original linked object
     auto newLinked = copiedObjs.back();
+    const std::vector<App::DocumentObjectT> copiesInDependencyOrder(copiedObjs.begin(),
+                                                                    copiedObjs.end());
 
     // We are copying from the original linked object and we've already mutated
     // it, so we need to copy all CopyOnChange properties from the mutated
@@ -733,6 +735,15 @@ void LinkBaseExtension::syncCopyOnChange()
         auto obj = objT.getObject();
         if (obj && std::binary_search(objs.begin(), objs.end(), obj)) {
             obj->getDocument()->removeObject(obj->getNameInDocument());
+        }
+    }
+
+    // The copies are created while the link recomputes, after the document chose what to
+    // recompute; compute them now so the link shows the variant, not the master (GH-33761)
+    for (const auto& objT : copiesInDependencyOrder) {
+        auto obj = objT.getObject();
+        if (obj) {
+            obj->recomputeFeature();
         }
     }
 }
