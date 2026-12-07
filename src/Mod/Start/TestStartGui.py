@@ -75,3 +75,38 @@ class StartGuiTest(unittest.TestCase):
             row, column, _, _ = layout.getItemPosition(layout.indexOf(combo))
             self.assertEqual(row, 1)
         self.assertLess(settings.sizeHint().width(), 900)
+
+    def draftButton(self):
+        # created in the order PartDesign, Assembly, Draft, BIM, empty file, open file
+        for widget in QtWidgets.QApplication.allWidgets():
+            if isinstance(widget, QtWidgets.QPushButton) and widget.objectName() == "newFileButton":
+                siblings = [
+                    c
+                    for c in widget.parentWidget().children()
+                    if isinstance(c, QtWidgets.QPushButton) and c.objectName() == "newFileButton"
+                ]
+                if len(siblings) == 6:
+                    return siblings[2]
+        self.fail("no start page buttons")
+
+    def testDraftButtonOpensTheViewOfTheDefaultWorkingPlane(self):
+        # GH-16224: the 2D Draft start button follows Draft's defaultWP preference
+        draft = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Draft")
+        self.addCleanup(draft.SetInt, "defaultWP", draft.GetInt("defaultWP", 0))
+        orientations = {}
+        for plane, view_command in ((1, "Std_ViewTop"), (2, "Std_ViewFront"), (3, "Std_ViewRight")):
+            draft.SetInt("defaultWP", plane)
+            # the click closes the start page, so it is sent from the event loop
+            QtCore.QTimer.singleShot(0, self.draftButton().click)
+            _pump(1200)  # the view change is animated
+            view = Gui.ActiveDocument.ActiveView
+            opened = view.getCameraOrientation().Q
+            Gui.runCommand(view_command)
+            _pump(1200)
+            expected = view.getCameraOrientation().Q
+            self.assertEqual([round(v, 4) for v in opened], [round(v, 4) for v in expected], plane)
+            orientations[plane] = tuple(round(v, 3) for v in opened)
+            App.closeDocument(Gui.ActiveDocument.Document.Name)
+            Gui.runCommand("Start_Start")
+            _pump()
+        self.assertEqual(len(set(orientations.values())), 3)
