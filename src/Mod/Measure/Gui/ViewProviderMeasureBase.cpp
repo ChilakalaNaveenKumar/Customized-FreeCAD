@@ -552,9 +552,23 @@ void ViewProviderMeasureBase::connectToSubject(std::vector<App::DocumentObject*>
         return;
     }
 
-    // TODO: should we connect to all the subject objects when there is >1?
-    auto proxy = subject.front();
-    connectToSubject(proxy);
+    if (_mVisibilityChangedConnection.connected()) {
+        _mVisibilityChangedConnection.disconnect();
+    }
+
+    App::Document* document = subject.front() ? subject.front()->getDocument() : nullptr;
+    if (!document) {
+        return;
+    }
+
+    // every measured object is watched: hiding any of them hides the measurement
+    _mVisibilityChangedConnection = document->signalChangedObject.connect(
+        [this, subject](const App::DocumentObject& obj, const App::Property& prop) {
+            if (std::ranges::find(subject, &obj) != subject.end()) {
+                onSubjectVisibilityChanged(obj, prop);
+            }
+        }
+    );
 }
 
 
@@ -666,12 +680,15 @@ void ViewProviderMeasureBase::onSubjectVisibilityChanged(
     if (propName == "Visibility") {
         if (!docObj.Visibility.getValue()) {
             // show ourselves only if subject is visible
-            setVisible(false);
+            if (Visibility.getValue()) {
+                _hiddenBySubject = true;
+                setVisible(false);
+            }
         }
-        else {
-            // here, we don't know if we should be visible or not, so we have to check the whole
-            // subject
-            setVisible(isSubjectVisible() && Visibility.getValue());
+        else if (_hiddenBySubject && isSubjectVisible()) {
+            // come back only when the subject hid us, not when the user did
+            _hiddenBySubject = false;
+            setVisible(true);
         }
     }
 }
