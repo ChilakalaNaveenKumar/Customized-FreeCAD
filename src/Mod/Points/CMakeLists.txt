@@ -11,7 +11,7 @@ set(Points_Scripts
 )
 
 if(BUILD_GUI)
-    list (APPEND Points_Scripts InitGui.py)
+    list (APPEND Points_Scripts InitGui.py TestPointsGui.py)
 endif(BUILD_GUI)
 
 # ************************************************************************************************
@@ -26,6 +26,7 @@ SET(PointsCommands_SRCS
 SET(PointsAllScripts
     ${PointsCommands_SRCS}
     TestPointsApp.py
+    TestPointsGui.py
 )
 
 ADD_CUSTOM_TARGET(PointsScripts ALL
