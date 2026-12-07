@@ -118,7 +118,9 @@ void ViewProviderSheet::exportAsFile()
             bool isValid = sheet->getCharsFromPrefs(delim, quote, escape, errMsg);
 
             if (isValid) {
-                sheet->exportToFile(fileName.toStdString(), delim, quote, escape);
+                if (!sheet->exportToFile(fileName.toStdString(), delim, quote, escape)) {
+                    Base::Console().error("Failed to export to '{}'\n", fileName.toStdString());
+                }
             }
             else {
                 Base::Console().error("{}", errMsg);
