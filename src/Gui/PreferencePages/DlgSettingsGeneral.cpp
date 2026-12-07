@@ -339,6 +339,13 @@ void DlgSettingsGeneral::loadSettings()
             }
             langname = native;
         }
+        // Qt names pt-PT "português europeu" but pt-BR just "português": name both by country
+        if (it->second == "pt-PT") {
+            langname = QString::fromUtf8("Português (Portugal)");
+        }
+        else if (it->second == "pt-BR") {
+            langname = QString::fromUtf8("Português (Brasil)");
+        }
 
         ui->Languages->addItem(langname, lang);
         if (language == lang) {
