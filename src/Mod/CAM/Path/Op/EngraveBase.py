@@ -21,7 +21,7 @@
 # *                                                                         *
 # ***************************************************************************
 
-from lazy_loader.lazy_loader import LazyLoader
+from freecad_lazy_loader import LazyLoader
 import FreeCAD
 import Path
 from Path.Base.Generator import linking

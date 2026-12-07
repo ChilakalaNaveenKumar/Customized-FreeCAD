@@ -31,7 +31,7 @@ import Path.Op.FeatureExtension as FeatureExtensions
 import Path.Op.Gui.Base as PathOpGui
 
 # lazily loaded modules
-from lazy_loader.lazy_loader import LazyLoader
+from freecad_lazy_loader import LazyLoader
 
 Part = LazyLoader("Part", globals(), "Part")
 

@@ -28,7 +28,7 @@ import Path.Op.PocketBase as PathPocketBase
 from PathScripts import PathUtils
 
 # lazily loaded modules
-from lazy_loader.lazy_loader import LazyLoader
+from freecad_lazy_loader import LazyLoader
 
 FeatureExtensions = LazyLoader("Path.Op.FeatureExtension", globals(), "Path.Op.FeatureExtension")
 

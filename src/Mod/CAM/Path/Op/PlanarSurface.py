@@ -49,7 +49,7 @@ import time
 from typing import Any, ClassVar
 
 # lazily loaded modules
-from lazy_loader.lazy_loader import LazyLoader
+from freecad_lazy_loader import LazyLoader
 from PathScripts import PathUtils
 from PySide.QtCore import QT_TRANSLATE_NOOP
 

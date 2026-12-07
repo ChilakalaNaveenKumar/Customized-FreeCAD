@@ -33,7 +33,7 @@ import os
 from FreeCAD import Vector, Base
 
 # lazily loaded modules
-from lazy_loader.lazy_loader import LazyLoader
+from freecad_lazy_loader import LazyLoader
 
 Mesh = LazyLoader("Mesh", globals(), "Mesh")
 Part = LazyLoader("Part", globals(), "Part")

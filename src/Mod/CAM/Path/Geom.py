@@ -28,7 +28,7 @@ from FreeCAD import Vector
 import Constants
 
 # lazily loaded modules
-from lazy_loader.lazy_loader import LazyLoader
+from freecad_lazy_loader import LazyLoader
 
 Part = LazyLoader("Part", globals(), "Part")
 

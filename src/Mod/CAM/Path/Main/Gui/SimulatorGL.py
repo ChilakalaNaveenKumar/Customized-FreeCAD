@@ -36,7 +36,7 @@ import CAMSimulator
 from FreeCAD import Vector, Placement, Rotation
 
 # lazily loaded modules
-from lazy_loader.lazy_loader import LazyLoader
+from freecad_lazy_loader import LazyLoader
 
 Mesh = LazyLoader("Mesh", globals(), "Mesh")
 Part = LazyLoader("Part", globals(), "Part")

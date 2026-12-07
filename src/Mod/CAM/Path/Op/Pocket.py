@@ -30,7 +30,7 @@ import Path.Op.PocketBase as PathPocketBase
 import PathScripts.PathUtils as PathUtils
 
 # lazily loaded modules
-from lazy_loader.lazy_loader import LazyLoader
+from freecad_lazy_loader import LazyLoader
 
 __title__ = "CAM 3D Pocket Operation"
 __author__ = "Yorik van Havre <yorik@uncreated.net>"

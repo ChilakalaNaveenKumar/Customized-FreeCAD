@@ -31,7 +31,7 @@ from PySide.QtCore import QT_TRANSLATE_NOOP
 import numpy
 
 # lazily loaded modules
-from lazy_loader.lazy_loader import LazyLoader
+from freecad_lazy_loader import LazyLoader
 
 Part = LazyLoader("Part", globals(), "Part")
 

@@ -28,7 +28,7 @@ import collections
 import math
 
 import FreeCAD
-from lazy_loader.lazy_loader import LazyLoader
+from freecad_lazy_loader import LazyLoader
 from PathScripts import PathUtils
 from PySide import QtCore
 
