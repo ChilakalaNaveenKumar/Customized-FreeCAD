@@ -188,5 +188,7 @@ PyMOD_INIT_FUNC(FreeCAD)
     if (!module) {
         PyErr_SetString(PyExc_ImportError, "Failed to load FreeCAD module!");
     }
+    // a module init function must return a new reference; the dict lookup is borrowed
+    Py_XINCREF(module);
     return module;
 }
