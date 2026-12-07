@@ -327,7 +327,7 @@ TaskAttacher::~TaskAttacher()
 
         auto planeViewProvider = vp.get<Gui::ViewProviderPlane>();
         if (!planeViewProvider) {
-            return;
+            continue;
         }
 
         planeViewProvider->resetTemporarySize();

@@ -142,7 +142,6 @@ void BoxSelection::selectionCallback(void* ud, SoEventCallback* cb)
         view->redraw();
     }
 
-    Gui::Selection().rmvSelectionGate();
 
     if (self->isAutoDelete()) {
         delete self;

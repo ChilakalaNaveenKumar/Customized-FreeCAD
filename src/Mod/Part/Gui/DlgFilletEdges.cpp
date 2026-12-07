@@ -1060,7 +1060,6 @@ bool DlgFilletEdges::accept()
         name = QString::fromStdString(activeDoc->getUniqueObjectName(fillet.c_str()));
     }
 
-    activeDoc->openTransaction(fillet.c_str());
     QString code;
     if (!d->fillet) {
         code = QStringLiteral(
@@ -1085,8 +1084,8 @@ bool DlgFilletEdges::accept()
             }
             code += QStringLiteral("__fillets__.append((%1,%2,%3))\n")
                         .arg(id)
-                        .arg(r1.getValue(), 0, 'f', Base::UnitsApi::getDecimals())
-                        .arg(r2.getValue(), 0, 'f', Base::UnitsApi::getDecimals());
+                        .arg(r1.getValue(), 0, 'g', 15)
+                        .arg(r2.getValue(), 0, 'g', 15);
             todo = true;
         }
     }
@@ -1101,6 +1100,7 @@ bool DlgFilletEdges::accept()
         return false;
     }
 
+    activeDoc->openTransaction(fillet.c_str());
     Gui::WaitCursor wc;
     code += QStringLiteral(
                 "FreeCAD.ActiveDocument.%1.Edges = __fillets__\n"

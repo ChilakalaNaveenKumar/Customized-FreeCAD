@@ -2049,7 +2049,7 @@ void CmdPartThickness::activated(int iMsg)
         if (!topoShape.isNull()) {
             for (std::vector<std::string>::const_iterator it = subnames.begin(); it != subnames.end();
                  ++it) {
-                subShapes.emplace_back(topoShape.getSubShape(subnames[0].c_str()));
+                subShapes.emplace_back(topoShape.getSubShape(it->c_str()));
             }
             for (const auto& it : subShapes) {
                 TopoDS_Shape dsShape = it.getShape();
@@ -2259,11 +2259,10 @@ void CmdPartRuledSurface::activated(int iMsg)
                 }
             }
         }
-        if (!curve1.IsNull() && !curve2.IsNull()) {
-            if ((curve1.ShapeType() == TopAbs_EDGE || curve1.ShapeType() == TopAbs_WIRE)
-                && (curve2.ShapeType() == TopAbs_EDGE || curve2.ShapeType() == TopAbs_WIRE)) {
-                ok = true;
-            }
+        if (curve1.IsNull() || curve2.IsNull()
+            || !(curve1.ShapeType() == TopAbs_EDGE || curve1.ShapeType() == TopAbs_WIRE)
+            || !(curve2.ShapeType() == TopAbs_EDGE || curve2.ShapeType() == TopAbs_WIRE)) {
+            ok = false;
         }
     }
 

@@ -189,6 +189,10 @@ void DlgScale::accept()
 {
     //    Base::Console().message("DS::accept()\n");
     try {
+        if (!validate()) {
+            QMessageBox::critical(this, windowTitle(), tr("No scalable shapes selected"));
+            return;
+        }
         apply();
         QDialog::accept();
     }
