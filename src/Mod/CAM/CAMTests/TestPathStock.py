@@ -218,3 +218,9 @@ class TestPathStock(PathTestBase):
         self.assertEqual(neg.x + pos.x + 11, bb.XLength)
         self.assertEqual(neg.y + pos.y + 12, bb.YLength)
         self.assertEqual(neg.z + pos.z + 13, bb.ZLength)
+
+    def test13(self):
+        """CreateCylinder keeps a given radius when only the height comes from the model."""
+        stock = PathStock.CreateCylinder(self.job, radius=7)
+        self.assertEqual(7, stock.Radius.Value)
+        self.assertEqual(300, stock.Height.Value)

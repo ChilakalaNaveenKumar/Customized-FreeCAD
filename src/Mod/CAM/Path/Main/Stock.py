@@ -493,13 +493,15 @@ def CreateCylinder(job, radius=None, height=None, placement=None, axis=None):
         bb = shapeBoundBox(base.Group)
         if axis == "X":  # along X
             obj.Height = max(bb.XLength, 1)
-            obj.Radius = math.hypot(bb.YLength, bb.ZLength) / 2
+            baseRadius = math.hypot(bb.YLength, bb.ZLength) / 2
         elif axis == "Y":  # along Y
             obj.Height = max(bb.YLength, 1)
-            obj.Radius = math.hypot(bb.XLength, bb.ZLength) / 2
+            baseRadius = math.hypot(bb.XLength, bb.ZLength) / 2
         else:  # along Z
             obj.Height = max(bb.ZLength, 1)
-            obj.Radius = math.hypot(bb.XLength, bb.YLength) / 2
+            baseRadius = math.hypot(bb.XLength, bb.YLength) / 2
+        if not radius:
+            obj.Radius = baseRadius
 
     if placement:
         obj.Placement = placement
