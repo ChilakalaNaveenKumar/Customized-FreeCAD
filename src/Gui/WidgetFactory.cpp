@@ -305,6 +305,8 @@ PreferencePagePython::PreferencePagePython(const Py::Object& p, QWidget* parent)
 PreferencePagePython::~PreferencePagePython()
 {
     Base::PyGILStateLocker lock;
+    // destroy the page contents while the Python page (their slots' receiver) is still alive
+    qDeleteAll(findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly));
     page = Py::None();
 }
 
