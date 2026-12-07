@@ -467,4 +467,17 @@ TEST_F(ExpressionParserTest, mathModuleConstantsPiAndE)
     EXPECT_THAT(parseExpr("_math.e"), IsDouble(DoubleNear(std::numbers::e, 1e-12)));
 }
 
+// GH-23419: whole numbers beyond the int range keep their value (they were cut to int)
+TEST_F(ExpressionParserTest, wholeNumbersBeyondIntRangeKeepTheirValue)
+{
+    if constexpr (sizeof(long) >= 8) {
+        EXPECT_THAT(parseExpr("12000054321"), IsLong(12000054321L));
+        EXPECT_THAT(parseExpr("12000054321.0"), IsLong(12000054321L));
+        EXPECT_THAT(parseExpr("-12000054321"), IsLong(-12000054321L));
+    }
+    else {
+        EXPECT_THAT(parseExpr("12000054321"), IsDouble(12000054321.0));
+    }
+}
+
 }  // namespace App::ExpressionParser::Test
