@@ -851,6 +851,24 @@ class TaskAssemblyCreateSimulation(QtCore.QObject):
         self.startTime = time.time()
         self.index = 0
 
+        # a document recompute re-solves the assembly and drops the frames (GH-34788)
+        App.addDocumentObserver(self)
+
+    def slotRecomputedDocument(self, doc):
+        if doc != self.doc or not self.form.groupBox_player.isVisible():
+            return
+        if self.assembly.numberOfFrames() <= self.form.frameSlider.maximum():
+            QtCore.QTimer.singleShot(0, self.regenerateFrames)
+
+    def regenerateFrames(self):
+        frame = self.form.frameSlider.value()
+        if self.assembly.generateSimulation(self.simFeaturePy) != 0:
+            self.animationTimer.stop()
+            return
+        self.form.frameSlider.setMaximum(self.assembly.numberOfFrames() - 1)
+        self.setFrameValue(frame)
+        self.assembly.updateForFrame(self.form.frameSlider.value())
+
     def setUiInitialValues(self):
         self.form.TimeStartSpinBox.setProperty("rawValue", self.simFeaturePy.aTimeStart.Value)
         self.form.TimeEndSpinBox.setProperty("rawValue", self.simFeaturePy.bTimeEnd.Value)
@@ -881,6 +899,7 @@ class TaskAssemblyCreateSimulation(QtCore.QObject):
 
     def deactivate(self):
         self.animationTimer.stop()
+        App.removeDocumentObserver(self)
         self.simFeaturePy.Proxy.setMotionsChangedCallback(None)
         if Gui.Control.activeDialog():
             Gui.Control.closeDialog()
