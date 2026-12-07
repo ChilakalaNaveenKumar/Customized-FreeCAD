@@ -2005,6 +2005,9 @@ def createCurveWithArcs(ifcfile, wire, scaling=1.0):
                 p1 = 360 + p1
             if p2 < 0:
                 p2 = 360 + p2
+            if e.isClosed():
+                # a full circle has no trim points: both would be the same angle
+                p1, p2 = 0.0, 360.0
             if da > 0:
                 # follow = not(follow) # now we always draw segments in the correct order, so follow is always true
                 pass

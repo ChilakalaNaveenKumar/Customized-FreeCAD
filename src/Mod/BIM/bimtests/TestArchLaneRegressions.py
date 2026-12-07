@@ -273,3 +273,28 @@ class TestArchLaneRegressions(TestArchBase.TestArchBase):
         window.Hosts = [array]
         self.document.recompute()
         self.assertAlmostEqual(full - array.Shape.Volume, 1000 * 1000 * 200, delta=1)
+
+    def test_ifc_round_trip_keeps_a_full_draft_circle(self):  # GH-24308
+        import os
+        import tempfile
+        from importers import exportIFC, importIFC, importIFCHelper
+
+        circle = Draft.make_circle(300)
+        self.document.recompute()
+        path = os.path.join(tempfile.mkdtemp(), "circle.ifc")
+        exportIFC.export([circle], path)
+        other = App.newDocument("CircleBack")
+        try:
+            prefs = importIFCHelper.getPreferences()
+            prefs["MULTICORE"] = 0
+            importIFC.insert(path, other.Name, preferences=prefs)
+            other.recompute()
+            shapes = [
+                o.Shape for o in other.Objects if hasattr(o, "Shape") and not o.Shape.isNull()
+            ]
+            self.assertTrue(
+                any(abs(s.BoundBox.XLength - 600) < 1e-3 for s in shapes),
+                [s.BoundBox for s in shapes],
+            )
+        finally:
+            App.closeDocument(other.Name)

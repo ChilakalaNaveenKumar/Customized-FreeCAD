@@ -865,7 +865,10 @@ def get2DShape(representation, scaling=1000, notext=False):
                     result.append(bc)
                 elif base.is_a("IfcCircle"):
                     bc = getCircle(base)
-                    e = Part.ArcOfCircle(bc.Curve, math.radians(t1), math.radians(t2)).toShape()
+                    if abs(t2 - t1) % 360 < 1e-9:
+                        e = bc  # equal trim points: the whole circle
+                    else:
+                        e = Part.ArcOfCircle(bc.Curve, math.radians(t1), math.radians(t2)).toShape()
                     d = base.Position.RefDirection.DirectionRatios
                     v = FreeCAD.Vector(d[0], d[1], d[2] if len(d) > 2 else 0)
                     a = -DraftVecUtils.angle(v)
