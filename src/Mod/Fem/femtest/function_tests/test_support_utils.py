@@ -114,6 +114,29 @@ class TestParse_Diff(unittest.TestCase):
             f"Exactly one double '@' lines should be present {bad_lines = }",
         )
 
+    def test_good_rounding_grouped_changes(self) -> None:
+        # unified_diff(n=0) lists all removed lines of a hunk before the added ones
+        diff_lines = """---
++++
+@@ -1,2 +1,2 @@
+-2505,2,-9.5670268990152E-01
+-3327,2,-2.2462134450621E+00
++2505,2,-9.5670268990153E-01
++3327,2,-2.2462134450620E+00""".splitlines()
+        bad_lines = support_utils.parse_diff(diff_lines=iter(diff_lines))
+        self.assertFalse(bad_lines, f"Good grouped rounding changes failed {bad_lines = }")
+
+    def test_bad_grouped_changes(self) -> None:
+        diff_lines = """---
++++
+@@ -1,2 +1,2 @@
+-2505,2,-9.5670268990152E-01
+-3327,2,-2.2462134450621E+00
++2505,2,-9.5670268990153E-01
++3327,2,-2.5462134450620E+00""".splitlines()
+        bad_lines = support_utils.parse_diff(diff_lines=iter(diff_lines))
+        self.assertTrue(bad_lines, f"Bad grouped change passed {bad_lines = }")
+
     def test_good_and_bad_rounding_consecutive(self) -> None:
         diff_lines = """---
 +++

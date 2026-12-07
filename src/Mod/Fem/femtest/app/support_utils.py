@@ -224,6 +224,35 @@ def are_floats_equal(
     return True
 
 
+def _pair_changed_lines(diff_lines: Iterator[str]) -> Iterator[str]:
+    """Yields the removed and added lines of a hunk alternately
+
+    `difflib.unified_diff` emits all removed lines of a hunk before the added ones,
+    parse_diff compares them in pairs.
+    """
+    removed = []
+    added = []
+
+    def flush():
+        for i in range(max(len(removed), len(added))):
+            yield removed[i] if i < len(removed) else ""
+            yield added[i] if i < len(added) else ""
+        removed.clear()
+        added.clear()
+
+    for line in diff_lines:
+        if line.startswith("-") and not line.startswith("---"):
+            if added:
+                yield from flush()
+            removed.append(line)
+        elif line.startswith("+") and not line.startswith("+++"):
+            added.append(line)
+        else:
+            yield from flush()
+            yield line
+    yield from flush()
+
+
 def parse_diff(diff_lines: Iterator[str]) -> List[str]:
     """Parses lines from `united_diff`
 
@@ -238,6 +267,7 @@ def parse_diff(diff_lines: Iterator[str]) -> List[str]:
     """
     bad_lines = []
     changes_block = []
+    diff_lines = _pair_changed_lines(diff_lines)
     while True:
         try:
             first = next(diff_lines)
