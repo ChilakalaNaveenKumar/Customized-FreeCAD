@@ -157,7 +157,6 @@ PyObject* TopoShapeCompoundPy::connectEdgesToWires(PyObject* args) const
             builder.Add(comp, hWires->Value(i));
         }
 
-        getTopoShapePtr()->setShape(comp);
         return new TopoShapeCompoundPy(new TopoShape(comp));
     }
     catch (Standard_Failure& e) {

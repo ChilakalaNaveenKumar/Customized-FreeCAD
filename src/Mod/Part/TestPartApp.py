@@ -45,6 +45,7 @@ from parttests.BindingFixTests import (
     PartGeom2dErrorTests,
     PartShowAndFacetsTests,
     PartPlateSurfaceCurvesTests,
+    PartCompoundConnectTests,
     PartSewShapeToleranceTests,
 )
 from parttests.BRep_tests import BRepTests

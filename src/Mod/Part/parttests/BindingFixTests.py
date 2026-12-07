@@ -375,3 +375,18 @@ class PartPlateSurfaceCurvesTests(unittest.TestCase):
         self.assertLess(mid.z, 4.5)
         with self.assertRaises(TypeError):
             Part.PlateSurface(Curves=[42])
+
+
+class PartCompoundConnectTests(unittest.TestCase):
+    def test_connect_edges_to_wires_leaves_the_compound_unchanged(self):
+        v = Base.Vector
+        edges = [
+            Part.makeLine(v(0, 0, 0), v(1, 0, 0)),
+            Part.makeLine(v(1, 0, 0), v(1, 1, 0)),
+            Part.makeLine(v(1, 1, 0), v(0, 1, 0)),
+        ]
+        comp = Part.Compound(edges)
+        result = comp.connectEdgesToWires(False, 1e-7)
+        self.assertEqual(len(result.Wires), 1)
+        self.assertEqual(len(comp.Wires), 0)
+        self.assertEqual(len(comp.Edges), 3)
