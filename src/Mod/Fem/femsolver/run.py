@@ -166,25 +166,8 @@ def run_fem_solver(solver, working_dir=None, blocking=False):
                 machine = getMachine(solver, working_dir)
             else:
                 machine = getMachine(solver)
-        except MustSaveError:
-            error_message = (
-                "Please save the file before executing the solver. "
-                "This must be done because the location of the working "
-                'directory is set to "Beside *.FCStd File".'
-            )
-            App.Console.PrintError(error_message + "\n")
-            if App.GuiUp:
-                QtGui.QMessageBox.critical(
-                    FreeCADGui.getMainWindow(), "Can't start Solver", error_message
-                )
-            return
-        except DirectoryDoesNotExistError:
-            error_message = "Selected working directory doesn't exist."
-            App.Console.PrintError(error_message + "\n")
-            if App.GuiUp:
-                QtGui.QMessageBox.critical(
-                    FreeCADGui.getMainWindow(), "Can't start Solver", error_message
-                )
+        except (MustSaveError, DirectoryDoesNotExistError):
+            # the working directory code has already shown the message
             return
         if not machine.running:
             machine.reset()

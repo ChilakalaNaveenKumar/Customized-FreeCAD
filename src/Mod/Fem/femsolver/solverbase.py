@@ -84,19 +84,8 @@ class ViewProxy:
     def setEdit(self, vobj, mode=0):
         try:
             machine = run.getMachine(vobj.Object)
-        except MustSaveError:
-            error_message = (
-                "Please save the file before opening the task panel. "
-                "This must be done because the location of the working "
-                'directory is set to "Beside *.FCStd File".'
-            )
-            App.Console.PrintError(error_message + "\n")
-            QtGui.QMessageBox.critical(Gui.getMainWindow(), "Can't open Task Panel", error_message)
-            return False
-        except DirectoryDoesNotExistError:
-            error_message = "Selected working directory doesn't exist."
-            App.Console.PrintError(error_message + "\n")
-            QtGui.QMessageBox.critical(Gui.getMainWindow(), "Can't open Task Panel", error_message)
+        except (MustSaveError, DirectoryDoesNotExistError):
+            # the working directory code has already reported the problem
             return False
         task = solver_taskpanel.ControlTaskPanel(machine)
         Gui.Control.showDialog(task)

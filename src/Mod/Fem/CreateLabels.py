@@ -106,7 +106,9 @@ class createLabel:
     # set colour of label
     def set_colour(self, colour):
         self.color.rgb = colour
-        self.textSep.addChild(self.color)
+        # the same node must not be added again on every call
+        if self.textSep.findChild(self.color) < 0:
+            self.textSep.addChild(self.color)
 
     # add or change the image with the label
     def add_image(self, image):
