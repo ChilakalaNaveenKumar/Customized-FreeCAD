@@ -279,3 +279,11 @@ class PartMoreFixTests(unittest.TestCase):
         import AttachmentEditor.TaskAttachmentEditor as TaskAttachmentEditor
 
         self.assertTrue(hasattr(TaskAttachmentEditor, "AttachmentEditorTaskPanel"))
+
+
+class PartShellAddTests(unittest.TestCase):
+    def test_shell_add_keeps_sewn_result(self):
+        shell = Part.Shell([Part.makePlane(1, 1)])
+        shell.add(Part.makePlane(1, 1, Base.Vector(1, 0, 0)))
+        self.assertTrue(shell.isValid())
+        self.assertEqual(len(shell.Edges), 7)
