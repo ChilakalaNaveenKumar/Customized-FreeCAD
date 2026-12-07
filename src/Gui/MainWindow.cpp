@@ -59,6 +59,7 @@
 
 
 #if defined(Q_OS_WIN)
+# include <QtGui/private/qguiapplication_p.h>
 # include <qpa/qplatformwindow_p.h>
 #endif
 
@@ -2222,6 +2223,10 @@ void MainWindow::loadWindowSettings()
     // make menus and tooltips usable in fullscreen under Windows, see issue #7563
 #if defined(Q_OS_WIN)
     using namespace QNativeInterface::Private;
+    // also for windows created later and for a recreated main window handle (GH-24816)
+    if (auto* windowsApp = qGuiApp->nativeInterface<QWindowsApplication>()) {
+        windowsApp->setHasBorderInFullScreenDefault(true);
+    }
     if (auto* windowsWindow = dynamic_cast<QWindowsWindow*>(this->windowHandle())) {
         windowsWindow->setHasBorderInFullScreen(true);
     }
