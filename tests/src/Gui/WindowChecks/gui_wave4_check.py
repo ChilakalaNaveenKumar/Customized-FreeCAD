@@ -1314,10 +1314,20 @@ def t_16446():
         return [w.windowTitle() for w in wins]
 
     before = order()
+
+    def close_modal():  # the BIM welcome screen on a fresh profile
+        w = QtWidgets.QApplication.activeModalWidget()
+        if w is not None:
+            w.close()
+
+    closer = QtCore.QTimer()
+    closer.timeout.connect(close_modal)
+    closer.start(500)
     for wb in ("BIMWorkbench", "TechDrawWorkbench", "BIMWorkbench", "TechDrawWorkbench"):
         if wb in Gui.listWorkbenches():
             Gui.activateWorkbench(wb)
             pump(800)
+    closer.stop()
     after = order()
     mw.showMinimized()
     for d in docs:
