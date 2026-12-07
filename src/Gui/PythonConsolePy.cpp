@@ -307,5 +307,6 @@ Py::Object PythonStdin::getattr(const char* name)
 
 Py::Object PythonStdin::readline(const Py::Tuple& /*args*/)
 {
-    return Py::String((const char*)pyConsole->readline().toLatin1());
+    // Py::String(const char*) decodes UTF-8, so non-ASCII input must not be sent as Latin-1
+    return Py::String(pyConsole->readline().toUtf8().constData());
 }
