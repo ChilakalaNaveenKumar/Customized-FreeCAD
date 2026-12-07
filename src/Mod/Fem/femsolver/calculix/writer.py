@@ -142,87 +142,104 @@ class FemInputWriterCcx(writerbase.FemInputWriter):
 
         # mesh
         inpfile = write_mesh.write_mesh(self)
+        try:
 
-        # element sets for materials and element geometry
-        write_femelement_matgeosets.write_femelement_matgeosets(inpfile, self)
+            # element sets for materials and element geometry
+            write_femelement_matgeosets.write_femelement_matgeosets(inpfile, self)
 
-        # some fluidsection objs need special treatment, mat_geo_sets are needed for this
-        inpfile = con_fluidsection.handle_fluidsection_liquid_inlet_outlet(inpfile, self)
+            # some fluidsection objs need special treatment, mat_geo_sets are needed for this
+            inpfile = con_fluidsection.handle_fluidsection_liquid_inlet_outlet(inpfile, self)
 
-        # element sets constraints
-        self.write_constraints_meshsets(inpfile, self.member.cons_centrif, con_centrif)
-        self.write_constraints_meshsets(
-            inpfile, self.member.cons_bodyheatsource, con_bodyheatsource
-        )
+            # element sets constraints
+            self.write_constraints_meshsets(inpfile, self.member.cons_centrif, con_centrif)
+            self.write_constraints_meshsets(
+                inpfile, self.member.cons_bodyheatsource, con_bodyheatsource
+            )
 
-        # node sets
-        self.write_constraints_meshsets(inpfile, self.member.cons_fixed, con_fixed)
-        self.write_constraints_meshsets(inpfile, self.member.cons_rigidbody, con_rigidbody)
-        self.write_constraints_meshsets(inpfile, self.member.cons_displacement, con_displacement)
-        self.write_constraints_meshsets(inpfile, self.member.cons_planerotation, con_planerotation)
-        self.write_constraints_meshsets(inpfile, self.member.cons_transform, con_transform)
-        self.write_constraints_meshsets(inpfile, self.member.cons_temperature, con_temperature)
-        self.write_constraints_meshsets(inpfile, self.member.cons_initialtemperature, con_itemp)
-        self.write_constraints_meshsets(
-            inpfile, self.member.cons_electricchargedensity, con_electricchargedensity
-        )
-        self.write_constraints_meshsets(inpfile, self.member.cons_electrostatic, con_electrostatic)
+            # node sets
+            self.write_constraints_meshsets(inpfile, self.member.cons_fixed, con_fixed)
+            self.write_constraints_meshsets(inpfile, self.member.cons_rigidbody, con_rigidbody)
+            self.write_constraints_meshsets(
+                inpfile, self.member.cons_displacement, con_displacement
+            )
+            self.write_constraints_meshsets(
+                inpfile, self.member.cons_planerotation, con_planerotation
+            )
+            self.write_constraints_meshsets(inpfile, self.member.cons_transform, con_transform)
+            self.write_constraints_meshsets(inpfile, self.member.cons_temperature, con_temperature)
+            self.write_constraints_meshsets(inpfile, self.member.cons_initialtemperature, con_itemp)
+            self.write_constraints_meshsets(
+                inpfile, self.member.cons_electricchargedensity, con_electricchargedensity
+            )
+            self.write_constraints_meshsets(
+                inpfile, self.member.cons_electrostatic, con_electrostatic
+            )
 
-        # surface sets
-        self.write_constraints_meshsets(inpfile, self.member.cons_contact, con_contact)
-        self.write_constraints_meshsets(inpfile, self.member.cons_tie, con_tie)
-        self.write_constraints_meshsets(inpfile, self.member.cons_sectionprint, con_sectionprint)
+            # surface sets
+            self.write_constraints_meshsets(inpfile, self.member.cons_contact, con_contact)
+            self.write_constraints_meshsets(inpfile, self.member.cons_tie, con_tie)
+            self.write_constraints_meshsets(
+                inpfile, self.member.cons_sectionprint, con_sectionprint
+            )
 
-        # materials and fem element types
-        write_femelement_material.write_femelement_material(inpfile, self)
-        self.write_constraints_propdata(inpfile, self.member.cons_initialtemperature, con_itemp)
-        write_femelement_geometry.write_femelement_geometry(inpfile, self)
+            # materials and fem element types
+            write_femelement_material.write_femelement_material(inpfile, self)
+            self.write_constraints_propdata(inpfile, self.member.cons_initialtemperature, con_itemp)
+            write_femelement_geometry.write_femelement_geometry(inpfile, self)
 
-        # constraints independent from steps
-        self.write_constraints_propdata(inpfile, self.member.cons_planerotation, con_planerotation)
-        self.write_constraints_propdata(inpfile, self.member.cons_contact, con_contact)
-        self.write_constraints_propdata(inpfile, self.member.cons_tie, con_tie)
-        self.write_constraints_propdata(inpfile, self.member.cons_transform, con_transform)
-        self.write_constraints_propdata(inpfile, self.member.cons_rigidbody, con_rigidbody)
+            # constraints independent from steps
+            self.write_constraints_propdata(
+                inpfile, self.member.cons_planerotation, con_planerotation
+            )
+            self.write_constraints_propdata(inpfile, self.member.cons_contact, con_contact)
+            self.write_constraints_propdata(inpfile, self.member.cons_tie, con_tie)
+            self.write_constraints_propdata(inpfile, self.member.cons_transform, con_transform)
+            self.write_constraints_propdata(inpfile, self.member.cons_rigidbody, con_rigidbody)
 
-        # amplitudes
-        write_amplitude.write_amplitude(inpfile, self)
+            # amplitudes
+            write_amplitude.write_amplitude(inpfile, self)
 
-        # step equation
-        write_step_equation.write_step_equation(inpfile, self)
+            # step equation
+            write_step_equation.write_step_equation(inpfile, self)
 
-        # constraints dependent from steps
-        self.write_constraints_propdata(inpfile, self.member.cons_fixed, con_fixed)
-        self.write_constraints_propdata(
-            inpfile, self.member.cons_rigidbody_step, con_rigidbody_step
-        )
-        self.write_constraints_propdata(inpfile, self.member.cons_displacement, con_displacement)
-        self.write_constraints_propdata(inpfile, self.member.cons_sectionprint, con_sectionprint)
-        self.write_constraints_propdata(inpfile, self.member.cons_selfweight, con_selfweight)
-        self.write_constraints_propdata(inpfile, self.member.cons_centrif, con_centrif)
-        self.write_constraints_propdata(
-            inpfile, self.member.cons_bodyheatsource, con_bodyheatsource
-        )
-        self.write_constraints_meshsets(inpfile, self.member.cons_force, con_force)
-        self.write_constraints_meshsets(inpfile, self.member.cons_pressure, con_pressure)
-        self.write_constraints_propdata(inpfile, self.member.cons_temperature, con_temperature)
-        self.write_constraints_propdata(inpfile, self.member.cons_finaltemperature, con_ftemp)
-        self.write_constraints_meshsets(inpfile, self.member.cons_heatflux, con_heatflux)
-        self.write_constraints_propdata(
-            inpfile, self.member.cons_electricchargedensity, con_electricchargedensity
-        )
-        self.write_constraints_propdata(inpfile, self.member.cons_electrostatic, con_electrostatic)
-        con_fluidsection.write_constraints_fluidsection(inpfile, self)
+            # constraints dependent from steps
+            self.write_constraints_propdata(inpfile, self.member.cons_fixed, con_fixed)
+            self.write_constraints_propdata(
+                inpfile, self.member.cons_rigidbody_step, con_rigidbody_step
+            )
+            self.write_constraints_propdata(
+                inpfile, self.member.cons_displacement, con_displacement
+            )
+            self.write_constraints_propdata(
+                inpfile, self.member.cons_sectionprint, con_sectionprint
+            )
+            self.write_constraints_propdata(inpfile, self.member.cons_selfweight, con_selfweight)
+            self.write_constraints_propdata(inpfile, self.member.cons_centrif, con_centrif)
+            self.write_constraints_propdata(
+                inpfile, self.member.cons_bodyheatsource, con_bodyheatsource
+            )
+            self.write_constraints_meshsets(inpfile, self.member.cons_force, con_force)
+            self.write_constraints_meshsets(inpfile, self.member.cons_pressure, con_pressure)
+            self.write_constraints_propdata(inpfile, self.member.cons_temperature, con_temperature)
+            self.write_constraints_propdata(inpfile, self.member.cons_finaltemperature, con_ftemp)
+            self.write_constraints_meshsets(inpfile, self.member.cons_heatflux, con_heatflux)
+            self.write_constraints_propdata(
+                inpfile, self.member.cons_electricchargedensity, con_electricchargedensity
+            )
+            self.write_constraints_propdata(
+                inpfile, self.member.cons_electrostatic, con_electrostatic
+            )
+            con_fluidsection.write_constraints_fluidsection(inpfile, self)
 
-        # output and step end
-        write_step_output.write_step_output(inpfile, self)
-        write_step_equation.write_step_end(inpfile, self)
+            # output and step end
+            write_step_output.write_step_output(inpfile, self)
+            write_step_equation.write_step_end(inpfile, self)
 
-        # footer
-        write_footer.write_footer(inpfile, self)
-
-        # close file
-        inpfile.close()
+            # footer
+            write_footer.write_footer(inpfile, self)
+        finally:
+            # a failing section must not leave the file open
+            inpfile.close()
 
         writetime = round((time.process_time() - time_start), 3)
         FreeCAD.Console.PrintMessage(f"Writing time CalculiX input file: {writetime} seconds.\n")
