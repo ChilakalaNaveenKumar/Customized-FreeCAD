@@ -245,6 +245,14 @@ TEST_F(DocumentObjectTest, movingOutOfBodyKeepsBodyFeatures)
     EXPECT_TRUE(Base::Interpreter().runStringObject("_result").isTrue());
 }
 
+// GH-30941: the Label tooltips do not show the string encoding
+TEST_F(DocumentObjectTest, labelDocumentationHasNoEncoding)
+{
+    auto obj = _doc->addObject("App::FeaturePython", "Obj");
+    EXPECT_STREQ(obj->Label.getDocumentation(), "User name of the object");
+    EXPECT_STREQ(obj->Label2.getDocumentation(), "User description of the object");
+}
+
 // GH-26351: removing a copied origin that lists the original datums keeps the original ones
 TEST_F(DocumentObjectTest, removingCopiedOriginKeepsSharedDatums)
 {
