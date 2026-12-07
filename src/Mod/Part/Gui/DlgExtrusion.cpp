@@ -472,7 +472,11 @@ void DlgExtrusion::autoSolid()
             if (leaf.IsNull()) {
                 return;
             }
-            if (leaf.ShapeType() == TopAbs_WIRE || leaf.ShapeType() == TopAbs_EDGE) {
+            if (leaf.ShapeType() == TopAbs_FACE) {
+                // a face always extrudes to a solid
+                cntClosedWires++;
+            }
+            else if (leaf.ShapeType() == TopAbs_WIRE || leaf.ShapeType() == TopAbs_EDGE) {
                 if (BRep_Tool::IsClosed(leaf)) {
                     cntClosedWires++;
                 }

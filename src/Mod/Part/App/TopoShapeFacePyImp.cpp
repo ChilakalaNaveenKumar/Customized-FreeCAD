@@ -57,6 +57,7 @@
 #include <Standard_Version.hxx>
 #include <TColgp_Array1OfPnt2d.hxx>
 #include <TopExp_Explorer.hxx>
+#include <ShapeFix_Face.hxx>
 #include <TopoDS.hxx>
 #include <TopoDS_Face.hxx>
 #include <TopoDS_Wire.hxx>
@@ -850,7 +851,10 @@ PyObject* TopoShapeFacePy::cutHoles(PyObject* args)
                     }
                 }
 
-                getTopoShapePtr()->setShape(mkFace.Face());
+                // holes with the same direction as the outer wire give an invalid face
+                ShapeFix_Face fixFace(mkFace.Face());
+                fixFace.FixOrientation();
+                getTopoShapePtr()->setShape(fixFace.Face());
                 Py_Return;
             }
             else {

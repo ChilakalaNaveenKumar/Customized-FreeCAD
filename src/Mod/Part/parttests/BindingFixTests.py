@@ -216,3 +216,16 @@ class PartScaleFailureTests(unittest.TestCase):
             self.assertIn("Invalid", scale.State)
         finally:
             FreeCAD.closeDocument(doc.Name)
+
+
+class PartFaceCutHolesTests(unittest.TestCase):
+    def test_cut_holes_same_direction(self):
+        def rect(x0, y0, x1, y1):
+            pts = [Base.Vector(x0, y0, 0), Base.Vector(x1, y0, 0), Base.Vector(x1, y1, 0)]
+            pts += [Base.Vector(x0, y1, 0), Base.Vector(x0, y0, 0)]
+            return Part.makePolygon(pts)
+
+        face = Part.Face(rect(0, 0, 30, 20))
+        face.cutHoles([rect(5, 5, 25, 15)])
+        self.assertTrue(face.isValid())
+        self.assertAlmostEqual(face.Area, 400, places=6)
