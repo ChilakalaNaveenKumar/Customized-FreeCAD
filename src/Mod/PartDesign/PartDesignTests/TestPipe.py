@@ -220,6 +220,42 @@ class TestPipe(unittest.TestCase):
         self.assertTrue(pipe.isValid())
         self.assertAlmostEqual(pipe.Shape.Volume / (120 * 25 * math.pi), 1.0, 2)
 
+    def testFirstFeaturePipeAgainstTheProfileNormalCanBeFilleted(self):
+        """A pipe swept against the profile normal is a forward solid for fillets (GH-21369)"""
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        profile = body.newObject("Sketcher::SketchObject", "Profile")
+        profile.AttachmentSupport = (self.Doc.XY_Plane, [""])
+        profile.MapMode = "FlatFace"
+        profile.addGeometry(Part.Circle(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(0, 0, 1), 3))
+        spine = body.newObject("Sketcher::SketchObject", "Spine")
+        spine.AttachmentSupport = (self.Doc.XZ_Plane, [""])
+        spine.MapMode = "FlatFace"
+        spine.addGeometry(Part.LineSegment(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(0, -30, 0)))
+        pipe = body.newObject("PartDesign::AdditivePipe", "Pipe")
+        pipe.Profile = profile
+        pipe.Spine = spine
+        self.Doc.recompute()
+        solid = pipe.AddSubShape.Solids[0]
+        # the shell had to be turned: the flip sits on the shell, not on the solid
+        self.assertEqual(solid.Shells[0].Orientation, "Reversed")
+        self.assertEqual(solid.Orientation, "Forward")
+        self.assertEqual(pipe.Shape.Solids[0].Orientation, "Forward")
+        volume = 30 * 9 * math.pi
+        self.assertAlmostEqual(pipe.Shape.Volume, volume, 3)
+        rims = [
+            f"Edge{i + 1}"
+            for i, edge in enumerate(pipe.Shape.Edges)
+            if abs(edge.Length - 6 * math.pi) < 1e-6
+        ]
+        fillet = body.newObject("PartDesign::Fillet", "Fillet")
+        fillet.Base = (pipe, rims[:1])
+        fillet.Radius = 0.5
+        self.Doc.recompute()
+        self.assertTrue(fillet.isValid(), fillet.getStatusString())
+        self.assertTrue(fillet.Shape.isValid())
+        self.assertLess(fillet.Shape.Volume, volume)
+        self.assertGreater(fillet.Shape.Volume, 0.99 * volume)
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestPipe")
