@@ -161,6 +161,35 @@ class DxfArcTest(unittest.TestCase):
         self.assertAlmostEqual(shape.Length, 5.0 * math.pi / 2.0, 3)
         self.assertAlmostEqual(shape.BoundBox.XMin, 10.0, 3)
 
+    def _ellipse(self, start, end):
+        return [
+            "0", "ELLIPSE", "8", "0",
+            "10", "0.0", "20", "0.0", "30", "0.0",
+            "11", "10.0", "21", "0.0", "31", "0.0",
+            "40", "0.5", "41", str(start), "42", str(end),
+        ]  # fmt: skip
+
+    def testEllipseArcKeepsItsStartAndEndAngle(self):
+        shapes = self._read(self._ellipse(0.0, math.pi / 2.0))
+        self.assertEqual(len(shapes), 1)
+        box = shapes[0].Shape.BoundBox
+        self.assertAlmostEqual(box.XMin, 0.0, 3)
+        self.assertAlmostEqual(box.XMax, 10.0, 3)
+        self.assertAlmostEqual(box.YMin, 0.0, 3)
+        self.assertAlmostEqual(box.YMax, 5.0, 3)
+
+    def testEllipseArcWrappingPastZeroSweepsCounterClockwise(self):
+        shapes = self._read(self._ellipse(3.0 * math.pi / 2.0, math.pi / 2.0))
+        box = shapes[0].Shape.BoundBox
+        self.assertAlmostEqual(box.XMin, 0.0, 3)
+        self.assertAlmostEqual(box.YMin, -5.0, 3)
+        self.assertAlmostEqual(box.YMax, 5.0, 3)
+
+    def testFullEllipseIsStillClosed(self):
+        shapes = self._read(self._ellipse(0.0, 2.0 * math.pi))
+        self.assertTrue(shapes[0].Shape.isClosed())
+        self.assertAlmostEqual(shapes[0].Shape.BoundBox.XMin, -10.0, 3)
+
     def testPolylineWithReversedExtrusionIsMirrored(self):
         polyline = [
             "0", "LWPOLYLINE", "8", "0", "90", "3", "70", "0",

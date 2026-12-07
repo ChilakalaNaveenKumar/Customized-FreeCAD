@@ -1220,8 +1220,8 @@ void ImpExpDxfRead::OnReadEllipse(
     double major_radius,
     double minor_radius,
     double rotation,
-    double /*start_angle*/,
-    double /*end_angle*/,
+    double start_angle,
+    double end_angle,
     bool dir
 )
 // NOLINTEND(bugprone-easily-swappable-parameters)
@@ -1242,7 +1242,14 @@ void ImpExpDxfRead::OnReadEllipse(
         return;
     }
 
-    TopoDS_Edge edge = BRepBuilderAPI_MakeEdge(ellipse).Edge();
+    // an elliptical arc keeps its parameter range, a full ellipse stays closed
+    const double fullTurn = 2.0 * std::numbers::pi;
+    if (end_angle < start_angle) {
+        end_angle += fullTurn;
+    }
+    bool isArc = end_angle - start_angle < fullTurn - 1e-9 && end_angle > start_angle;
+    TopoDS_Edge edge = isArc ? BRepBuilderAPI_MakeEdge(ellipse, start_angle, end_angle).Edge()
+                             : BRepBuilderAPI_MakeEdge(ellipse).Edge();
     GeometryBuilder builder(edge);  // Pass the shape to the builder
 
     switch (m_importMode) {
