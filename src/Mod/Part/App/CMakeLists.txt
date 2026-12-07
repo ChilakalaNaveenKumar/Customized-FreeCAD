@@ -243,8 +243,6 @@ SET(Features_SRCS
     PartFeatures.h
     PartFeature.cpp
     PartFeature.h
-    PartFeatureReference.cpp
-    PartFeatureReference.h
     Part2DObject.cpp
     Part2DObject.h
     PrimitiveFeature.cpp

@@ -189,8 +189,6 @@ SET(PartGui_SRCS
     ViewProviderDatum.h
     ViewProviderExt.cpp
     ViewProviderExt.h
-    ViewProviderReference.cpp
-    ViewProviderReference.h
     ViewProviderBox.cpp
     ViewProviderBox.h
     ViewProviderCompound.cpp
