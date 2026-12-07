@@ -2485,6 +2485,58 @@ def t_28656():
     log("GH-28656", res, "PASS" if ok else "FAIL")
 
 
+def t_33342():
+    # completion keeps a typed same-object qualifier: "VarSet.x" offers xLength (GH-33342)
+    from PySide6 import QtTest
+
+    doc = App.newDocument("T33342")
+    vs = doc.addObject("App::VarSet", "VarSet")
+    vs.addProperty("App::PropertyLength", "xLength")
+    vs.addProperty("App::PropertyLength", "yWidth")
+    vs.xLength = 20
+    doc.recompute()
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    pump(300)
+    spin = Gui.UiLoader().createWidget("Gui::QuantitySpinBox")
+    spin.setProperty("unit", "mm")
+    spin.setProperty("binding", doc.Name + "#VarSet.yWidth")
+    spin.show()
+    spin.setFocus()
+    QtTest.QTest.keyClicks(spin, "=")
+    pump(300)
+    res = {}
+    dlg = next(
+        (
+            w
+            for w in QtWidgets.QApplication.allWidgets()
+            if w.objectName() == "DlgExpressionInput" and w.isVisible()
+        ),
+        None,
+    )
+    res["dialog"] = dlg is not None
+    if dlg is not None:
+        expr = dlg.findChild(QtWidgets.QPlainTextEdit, "expression")
+        comp = expr.findChildren(QtWidgets.QCompleter)[0]
+        for prefix in ("VarSet.x", "VarSet.xL"):
+            expr.setPlainText(prefix)
+            cur = expr.textCursor()
+            cur.movePosition(QtGui.QTextCursor.End)
+            expr.setTextCursor(cur)
+            comp.slotUpdate(prefix, len(prefix))
+            model = comp.completionModel()
+            labels = [model.index(r, 0).data() for r in range(model.rowCount())]
+            res[prefix] = ("xLength" in labels, comp.splitPath(prefix))
+        dlg.reject()
+    spin.close()
+    spin.deleteLater()
+    pump(200)
+    mw.showMinimized()
+    App.closeDocument(doc.Name)
+    ok = res.get("dialog") and all(res.get(p, (False,))[0] for p in ("VarSet.x", "VarSet.xL"))
+    log("GH-33342", res, "PASS" if ok else "FAIL")
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 for t in [

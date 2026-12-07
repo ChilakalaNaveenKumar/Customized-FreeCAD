@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <string_view>
+#include <tuple>
 #include <fastsignals/connection.h>
 #include <QAbstractItemView>
 #include <QContextMenuEvent>
@@ -1221,6 +1222,29 @@ QStringList ExpressionCompleter::splitPath(const QString& input) const
             App::ObjectIdentifier ident = ObjectIdentifier::parse(currentObj.getObject(), path);
 
             std::vector<std::string> stringList = ident.getStringList();
+            if (!ident.isLocalProperty() && currentObj.getObject()
+                && ident.getDocumentObject() == currentObj.getObject()) {
+                try {
+                    // owner-relative parsing drops a typed own-object qualifier ("VarSet.x");
+                    // keep it when the rest of the path is the same (GH-33342)
+                    const auto literalIdent = ObjectIdentifier::parse(nullptr, path);
+                    auto literalPath = literalIdent.getStringList();
+                    if (literalPath.size() > stringList.size()
+                        && std::equal(stringList.rbegin(), stringList.rend(), literalPath.rbegin())) {
+                        if (!literalIdent.hasDocumentObjectName()) {
+                            // simple names lose label quoting; the lexer keeps the typed text
+                            const auto tokens = App::ExpressionParser::tokenize(path);
+                            if (!tokens.empty()) {
+                                literalPath.front() = std::get<2>(tokens.front());
+                            }
+                        }
+                        stringList = literalPath;
+                    }
+                }
+                catch (const Base::Exception&) {
+                    // this syntax needs an owner to parse: keep the resolved path
+                }
+            }
             if ((trailingDot || retry > 1) && !stringList.empty()) {
                 stringList.pop_back();
             }
