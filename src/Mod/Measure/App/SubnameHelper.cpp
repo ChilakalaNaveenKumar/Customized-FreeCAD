@@ -98,6 +98,9 @@ std::string SubnameHelper::pruneFirstTerm(const std::string& inString)
 std::string SubnameHelper::pruneLastTerm(const std::string& inString)
 {
     auto result {inString};
+    if (result.empty()) {
+        return result;
+    }
     if (result.back() == '.') {
         // remove the trailing dot
         result = result.substr(0, result.length() - 1);
@@ -126,30 +129,13 @@ std::string SubnameHelper::removeGeometryTerm(const std::string& longSubname)
         return longSubname;  // need a copy?
     }
 
-    // brute force check for geometry names in the last term
-    auto pos = lastTerm.find("Vertex");
-    if (pos != std::string::npos) {
-        return pruneLastTerm(longSubname);
-    }
-
-    pos = lastTerm.find("Edge");
-    if (pos != std::string::npos) {
-        return pruneLastTerm(longSubname);
-    }
-
-    pos = lastTerm.find("Face");
-    if (pos != std::string::npos) {
-        return pruneLastTerm(longSubname);
-    }
-
-    pos = lastTerm.find("Shell");
-    if (pos != std::string::npos) {
-        return pruneLastTerm(longSubname);
-    }
-
-    pos = lastTerm.find("Solid");
-    if (pos != std::string::npos) {
-        return pruneLastTerm(longSubname);
+    // a geometry term is a type name followed only by the element index
+    for (const char* type : {"Vertex", "Edge", "Face", "Shell", "Solid"}) {
+        const std::string prefix {type};
+        if (lastTerm.size() > prefix.size() && lastTerm.compare(0, prefix.size(), prefix) == 0
+            && lastTerm.find_first_not_of("0123456789", prefix.size()) == std::string::npos) {
+            return pruneLastTerm(longSubname);
+        }
     }
 
     return longSubname;

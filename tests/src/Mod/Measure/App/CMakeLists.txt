@@ -7,6 +7,7 @@ add_executable(Measure_tests_run
         MeasureLength.cpp
         MeasurePosition.cpp
         QuickMeasure.cpp
+        SubnameHelper.cpp
 )
 
 target_include_directories(Measure_tests_run PUBLIC
