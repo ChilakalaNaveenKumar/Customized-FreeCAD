@@ -31,7 +31,11 @@ from FreeCAD import Base
 
 App = FreeCAD
 
-from parttests.BindingFixTests import PartBindingFixTests, PartPythonFixTests
+from parttests.BindingFixTests import (
+    PartBindingFixTests,
+    PartPythonFixTests,
+    PartSewShapeToleranceTests,
+)
 from parttests.BRep_tests import BRepTests
 from parttests.Geom2d_tests import Geom2dTests
 from parttests.regression_tests import RegressionTests

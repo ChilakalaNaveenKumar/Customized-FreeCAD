@@ -150,3 +150,15 @@ class PartPythonFixTests(unittest.TestCase):
         obj = TF.makeToleranceSet("Tol")
         self.doc.recompute()
         self.assertIn("Invalid", obj.State)
+
+
+class PartSewShapeToleranceTests(unittest.TestCase):
+    def test_sew_shape_uses_tolerance(self):
+        f1 = Part.makePlane(1, 1)
+        f2 = Part.makePlane(1, 1, Base.Vector(1.01, 0, 0))
+        shell = Part.Shell([f1, f2])
+        tight = shell.copy()
+        tight.sewShape(1e-6)
+        loose = shell.copy()
+        loose.sewShape(0.1)
+        self.assertGreater(len(tight.Edges), len(loose.Edges))
