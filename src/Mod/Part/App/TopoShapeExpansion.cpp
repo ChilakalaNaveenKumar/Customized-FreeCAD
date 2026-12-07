@@ -2784,6 +2784,56 @@ TopoShape& TopoShape::makeElementOffsetFace(
     return makeElementCompound(res, "", SingleShapeCompoundCreationPolicy::returnShape);
 }
 
+namespace
+{
+// OCCT reports no offset vertex for a source vertex (Intersection join). Name the corner
+// between the offsets of the two edges that meet in a vertex after that vertex.
+struct MapperOffset2D: MapperMaker
+{
+    TopTools_IndexedDataMapOfShapeListOfShape vertexEdges;
+
+    MapperOffset2D(BRepBuilderAPI_MakeShape& maker, const std::vector<TopoShape>& wires)
+        : MapperMaker(maker)
+    {
+        for (const auto& wire : wires) {
+            TopExp::MapShapesAndAncestors(wire.getShape(), TopAbs_VERTEX, TopAbs_EDGE, vertexEdges);
+        }
+    }
+
+    const std::vector<TopoDS_Shape>& generated(const TopoDS_Shape& s) const override
+    {
+        MapperMaker::generated(s);
+        if (!_res.empty() || s.ShapeType() != TopAbs_VERTEX || !vertexEdges.Contains(s)) {
+            return _res;
+        }
+        const TopTools_ListOfShape& edges = vertexEdges.FindFromKey(s);
+        if (edges.Extent() != 2 || edges.First().IsSame(edges.Last())) {
+            return _res;
+        }
+        TopTools_MapOfShape firstVertices;
+        for (TopTools_ListIteratorOfListOfShape it(maker.Generated(edges.First())); it.More();
+             it.Next()) {
+            for (TopExp_Explorer xp(it.Value(), TopAbs_VERTEX); xp.More(); xp.Next()) {
+                firstVertices.Add(xp.Current());
+            }
+        }
+        TopTools_MapOfShape common;
+        for (TopTools_ListIteratorOfListOfShape it(maker.Generated(edges.Last())); it.More();
+             it.Next()) {
+            for (TopExp_Explorer xp(it.Value(), TopAbs_VERTEX); xp.More(); xp.Next()) {
+                if (firstVertices.Contains(xp.Current())) {
+                    common.Add(xp.Current());
+                }
+            }
+        }
+        if (common.Extent() == 1) {
+            _res.push_back(TopTools_MapIteratorOfMapOfShape(common).Key());
+        }
+        return _res;
+    }
+};
+}  // namespace
+
 TopoShape& TopoShape::makeElementOffset2D(
     const TopoShape& shape,
     double offset,
@@ -2948,7 +2998,14 @@ TopoShape& TopoShape::makeElementOffset2D(
 
             // Copying shape to fix strange orientation behavior, OCC7.0.0. See bug #2699
             //  https://tracker.freecad.org/view.php?id=2699
-            offsetShape = shape.makeElementShape(mkOffset, op).makeElementCopy();
+            offsetShape = TopoShape(0, shape.Hasher)
+                              .makeShapeWithElementMap(
+                                  mkOffset.Shape(),
+                                  MapperOffset2D(mkOffset, sourceWires),
+                                  {shape},
+                                  op
+                              )
+                              .makeElementCopy();
         }
         else {
             offsetShape = TopoShape(Tag, Hasher)

@@ -384,6 +384,34 @@ class RegressionTests(unittest.TestCase):
         self.assertAlmostEqual(plate.Area, 92.0)
         self.assertEqual(len(self._open_mesh_edges(plate)), 7)
 
+    def test_offset2d_names_corner_vertices_after_source_vertices(self):
+        """GH-27709: Intersection-join offset corners were named after the offset edges"""
+        plane = self.Doc.addObject("Part::Plane", "Plane")
+        plane.Length = 10
+        plane.Width = 6
+        offset = self.Doc.addObject("Part::Offset2D", "Offset")
+        offset.Source = plane
+        offset.Value = 1
+        offset.Join = "Intersection"
+        offset.Fill = False
+        self.Doc.recompute()
+        self.assertEqual(len(offset.Shape.Vertexes), 4)
+        names = offset.Shape.ElementReverseMap
+        for i, vertex in enumerate(offset.Shape.Vertexes):
+            name = names["Vertex%d" % (i + 1)]
+            if isinstance(name, list):
+                name = name[0]
+            source = name.split(";")[0]
+            self.assertTrue(source.startswith("Vertex"), name)
+            corner = plane.Shape.getElement(source).Point
+            # the offset corner lies diagonally 1 mm outside its source corner
+            self.assertAlmostEqual(vertex.Point.distanceToPoint(corner), 2**0.5, places=6)
+
+        # the names stay when the offset value changes
+        offset.Value = 2.5
+        self.Doc.recompute()
+        self.assertEqual(offset.Shape.ElementReverseMap, names)
+
     def tearDown(self):
         """Clean up our test, optionally preserving the test document"""
         # This flag allows doing something like this:
