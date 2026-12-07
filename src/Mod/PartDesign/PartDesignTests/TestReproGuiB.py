@@ -231,6 +231,36 @@ class TestPartDesignReproGuiB(unittest.TestCase):
         self.assertAlmostEqual(pocket.Shape.Volume, 8000 - 12 * 12 * 5, 6)
         self.assertNotIn("crosses itself", report.toPlainText()[before:])
 
+    # GH-26179
+    def test_new_sketch_through_a_link_keeps_the_body_placement(self):
+        """A new sketch made while the body is active through a link does not move the body"""
+        body = self.doc.addObject("PartDesign::Body", "target")
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
+        box.Length, box.Width, box.Height = 10, 10, 10
+        body.Placement.Base = FreeCAD.Vector(0, 0, 20)
+        link = self.doc.addObject("App::Link", "target001")
+        link.LinkedObject = body
+        link.Placement.Base = FreeCAD.Vector(50, 30, 0)
+        self.doc.recompute()
+        self.flush(50)
+        view = FreeCADGui.ActiveDocument.ActiveView
+        for activate in (False, True):
+            with self.subTest(activate=activate):
+                # with one body and no active body the command activates it through its link
+                view.setActiveObject("pdbody", link if activate else None)
+                FreeCADGui.Selection.clearSelection()
+                FreeCADGui.Selection.addSelection(link)
+                FreeCADGui.runCommand("PartDesign_NewSketch", 0)
+                self.flush(200)
+                self.assertEqual(body.Placement.Base, FreeCAD.Vector(0, 0, 20))
+                self.assertEqual(link.Placement.Base, FreeCAD.Vector(50, 30, 0))
+                gui_doc = FreeCADGui.getDocument(self.doc.Name)
+                if gui_doc.getInEdit():
+                    gui_doc.resetEdit()
+                if FreeCADGui.Control.activeDialog():
+                    FreeCADGui.Control.closeDialog()
+                self.flush(50)
+
     # GH-23505
     def test_new_pad_is_never_shown_finished_before_its_preview(self):
         """The finished pad is not on screen between its creation and the transparent preview"""

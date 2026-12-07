@@ -1000,14 +1000,8 @@ std::tuple<bool, PartDesign::Body*> SketchWorkflow::shouldCreateBody()
 
     // We need either an active Body, or for there to be no Body
     // objects (in which case, just make one) to make a new sketch.
-    // If we are inside a link, we need to use its placement.
-    App::DocumentObject* topParent;
-    PartDesign::Body* pdBody
-        = PartDesignGui::getBody(/* messageIfNot = */ false, true, true, &topParent);
-    if (pdBody && topParent->isLink()) {
-        auto* xLink = dynamic_cast<App::Link*>(topParent);
-        pdBody->Placement.setValue(xLink->Placement.getValue());
-    }
+    // A body active through a link keeps its own placement: the edit view follows the link.
+    PartDesign::Body* pdBody = PartDesignGui::getBody(/* messageIfNot = */ false, true, true);
     if (!pdBody) {
         if (appdocument->countObjectsOfType<PartDesign::Body>() == 0) {
             shouldMakeBody = true;
