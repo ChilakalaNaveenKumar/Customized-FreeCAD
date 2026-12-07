@@ -21,11 +21,13 @@
  ***************************************************************************/
 
 
+#include <algorithm>
 #include <QApplication>
 #include <QClipboard>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QString>
+#include <QTextCursor>
 
 
 #include "TextDocumentEditorView.h"
@@ -120,7 +122,15 @@ void TextDocumentEditorView::labelChanged()
 void TextDocumentEditorView::refresh()
 {
     QString text = QString::fromUtf8(textDocument->Text.getValue());
-    getEditor()->setPlainText(text);
+    auto editor = getEditor();
+    if (editor->toPlainText() == text) {
+        return;  // nothing changed: keep the cursor and the editor's undo history
+    }
+    const int position = editor->textCursor().position();
+    editor->setPlainText(text);
+    QTextCursor cursor = editor->textCursor();
+    cursor.setPosition(std::min(position, int(text.size())));
+    editor->setTextCursor(cursor);
 }
 
 void TextDocumentEditorView::saveToObject()
