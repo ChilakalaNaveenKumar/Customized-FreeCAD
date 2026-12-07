@@ -41,6 +41,7 @@ from PartDesignTests.TestActiveObject import TestActiveObject
 from PartDesignTests.TestSuppressed import TestSuppressedStrikethrough
 from PartDesignTests.TestFixesGui import TestPartDesignFixesGui  # noqa: F401
 from PartDesignTests.TestReproGui import TestPartDesignReproGui  # noqa: F401
+from PartDesignTests.TestReproGuiB import TestPartDesignReproGuiB  # noqa: F401
 from PartDesignTests.TestFixesGuiC import TestPartDesignFixesGuiC  # noqa: F401
 
 

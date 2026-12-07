@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+import os
+import unittest
+
+import FreeCAD
+import FreeCADGui
+import Part
+from PySide import QtCore, QtGui
+
+
+class TestPartDesignReproGuiB(unittest.TestCase):
+    """Window tests for PartDesign bugs rebuilt from issue reports (lane B)."""
+
+    def setUp(self):
+        self.doc = FreeCAD.newDocument("PartDesignReproGuiB")
+        FreeCADGui.activateWorkbench("PartDesignWorkbench")
+        # never leave a modal dialog on the screen
+        self.ticks = 0
+        self.watchdog = QtCore.QTimer()
+        self.watchdog.timeout.connect(self.closeModal)
+        self.watchdog.start(500)
+        self.flush(50)
+
+    def closeModal(self):
+        self.ticks += 1
+        modal = QtGui.QApplication.activeModalWidget()
+        if modal:
+            modal.close()
+        if self.ticks > 240:
+            os._exit(1)
+
+    def tearDown(self):
+        self.watchdog.stop()
+        gui_doc = FreeCADGui.getDocument(self.doc.Name)
+        if gui_doc.getInEdit():
+            gui_doc.resetEdit()
+        if FreeCADGui.Control.activeDialog():
+            FreeCADGui.Control.closeDialog()
+        self.flush(50)
+        FreeCAD.closeDocument(self.doc.Name)
+
+    def flush(self, ms=0):
+        QtGui.QApplication.processEvents()
+        FreeCADGui.updateGui()
+        if ms:
+            loop = QtCore.QEventLoop()
+            QtCore.QTimer.singleShot(ms, loop.quit)
+            loop.exec()
+
+    # GH-34593
+    def test_ok_during_a_recompute_keeps_the_dialog(self):
+        """OK pressed while the document recomputes does not close the dialog under it"""
+        body = self.doc.addObject("PartDesign::Body", "Body")
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.AttachmentSupport = (self.doc.getObject("XY_Plane"), [""])
+        sketch.MapMode = "FlatFace"
+        sketch.addGeometry(Part.Circle(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(0, 0, 1), 5))
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = sketch
+        pad.Length = 10
+        seen = []
+
+        class PressOk:
+            """Stands for the event loop that runs inside a long recompute"""
+
+            armed = False
+
+            def __init__(self, obj):
+                obj.Proxy = self
+
+            def execute(self, obj):
+                if not PressOk.armed:
+                    return
+                PressOk.armed = False
+                for box in FreeCADGui.getMainWindow().findChildren(QtGui.QDialogButtonBox):
+                    ok = box.button(QtGui.QDialogButtonBox.Ok)
+                    if ok and ok.isVisible():
+                        ok.click()
+                        seen.append(bool(FreeCADGui.Control.activeDialog()))
+
+        late = self.doc.addObject("Part::FeaturePython", "Late")
+        PressOk(late)
+        late.addProperty("App::PropertyLink", "Source")
+        late.Source = body
+        self.doc.recompute()
+        gui_doc = FreeCADGui.getDocument(self.doc.Name)
+        gui_doc.setEdit(pad.Name)
+        self.flush(300)
+        self.assertTrue(FreeCADGui.Control.activeDialog())
+        pad.Length = 12
+        late.touch()
+        PressOk.armed = True
+        self.doc.recompute()
+        self.flush(200)
+        self.assertEqual(seen, [True], "OK closed the dialog inside the recompute")
+        self.assertTrue(FreeCADGui.Control.activeDialog())
+        self.assertIsNotNone(gui_doc.getInEdit())
+        # outside the recompute OK works as usual
+        for box in FreeCADGui.getMainWindow().findChildren(QtGui.QDialogButtonBox):
+            ok = box.button(QtGui.QDialogButtonBox.Ok)
+            if ok and ok.isVisible():
+                ok.click()
+                break
+        self.flush(200)
+        self.assertFalse(FreeCADGui.Control.activeDialog())
+        self.assertTrue(pad.isValid())

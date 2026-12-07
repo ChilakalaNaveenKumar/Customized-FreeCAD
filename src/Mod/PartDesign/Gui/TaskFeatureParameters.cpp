@@ -196,6 +196,10 @@ TaskDlgFeatureParameters::~TaskDlgFeatureParameters() = default;
 bool TaskDlgFeatureParameters::accept()
 {
     App::DocumentObject* feature = getObject();
+    // events are processed during a long recompute: OK must not close the dialog under it
+    if (feature && feature->getDocument()->testStatus(App::Document::Recomputing)) {
+        return false;
+    }
     bool isUpdateBlocked = false;
     try {
         // Iterate over parameter dialogs and apply all parameters from them
