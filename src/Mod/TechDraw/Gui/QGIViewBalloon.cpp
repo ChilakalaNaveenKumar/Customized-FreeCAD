@@ -969,12 +969,11 @@ void QGIViewBalloon::drawBalloon(bool originDrag)
             else {
                 arAngle = 0;
             }
-            double radAngle = Base::toRadians(arAngle);
-            double sinAngle = sin(radAngle);
-            double cosAngle = cos(radAngle);
-            xAdj = Rez::guiX(arrowAdj * cosAngle);
-            yAdj = Rez::guiX(arrowAdj * sinAngle);
         }
+        // trim the line along the arrow axis so it does not overlap the arrow body
+        double radAngle = Base::toRadians(arAngle);
+        xAdj = Rez::guiX(arrowAdj * cos(radAngle));
+        yAdj = Rez::guiX(arrowAdj * sin(radAngle));
         arrow->setRotation(arAngle);
         arrow->show();
     }

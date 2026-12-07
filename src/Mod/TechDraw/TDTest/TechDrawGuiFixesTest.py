@@ -659,6 +659,66 @@ class TechDrawGuiFixesTest(unittest.TestCase):
         item.scene().sendEvent(item, event)
         wait(200)
 
+    def balloonLineGap(self, balloon):
+        """Distance between the arrow tip and the end of the balloon leader line"""
+        item = self.viewItem(balloon)
+        paths = [c for c in item.childItems() if isinstance(c, QtWidgets.QGraphicsPathItem)]
+        arrow = [c for c in paths if not c.pos().isNull()][0]
+        lines = [c for c in paths if c.pos().isNull() and c.path().elementCount() == 3]
+        gaps = []
+        for pi in lines:
+            path = pi.path()
+            last = path.elementAt(path.elementCount() - 1)
+            end = pi.mapToItem(item, QtCore.QPointF(last.x, last.y))
+            tip = arrow.pos()
+            gaps.append(((end.x() - tip.x()) ** 2 + (end.y() - tip.y()) ** 2) ** 0.5)
+        return gaps
+
+    def testBalloonLineTrimmedForEveryEndType(self):
+        """PIT-P0749: the balloon leader stops short of the arrow body for every arrow type, not only the pyramid"""
+        balloon = self.doc.addObject("TechDraw::DrawViewBalloon", "Balloon")
+        balloon.SourceView = self.view
+        self.page.addView(balloon)
+        balloon.OriginX = 5.0
+        balloon.OriginY = 5.0
+        balloon.X = 40.0
+        balloon.Y = 25.0
+        self.doc.recompute()
+        wait(300)
+        gap = {}
+        for name, end_type in (("tick", 2), ("open", 1), ("arrow", 0), ("triangle", 6)):
+            balloon.EndType = end_type
+            self.doc.recompute()
+            wait(300)
+            gaps = self.balloonLineGap(balloon)
+            self.assertEqual(len(gaps), 1, (name, gaps))
+            gap[name] = gaps[0]
+        self.assertAlmostEqual(gap["tick"], 0.0, delta=0.01)
+        self.assertGreater(gap["arrow"], 0.1)
+        self.assertAlmostEqual(gap["open"] * 5, gap["arrow"], delta=0.05 * gap["arrow"])
+        self.assertAlmostEqual(gap["triangle"], 2 * gap["arrow"], delta=0.05 * gap["arrow"])
+        # dragging the balloon keeps the trim and writes the new position to the balloon
+        balloon.EndType = 0
+        self.doc.recompute()
+        wait(300)
+        x0 = balloon.X.Value
+        item = self.viewItem(balloon)
+        label = [c for c in item.childItems() if not isinstance(c, QtWidgets.QGraphicsPathItem) and not c.pos().isNull()][0]
+        label.grabMouse()
+        label.setPos(label.pos() + QtCore.QPointF(60.0, 0.0))
+        event = QtWidgets.QGraphicsSceneMouseEvent(QtCore.QEvent.GraphicsSceneMouseRelease)
+        event.setButton(QtCore.Qt.LeftButton)
+        event.setButtons(QtCore.Qt.NoButton)
+        event.setScreenPos(QtCore.QPoint(60, 0))
+        event.setButtonDownScreenPos(QtCore.Qt.LeftButton, QtCore.QPoint(0, 0))
+        item.scene().sendEvent(label, event)
+        wait(300)
+        self.assertNotAlmostEqual(balloon.X.Value, x0, delta=1.0)
+        wait(300)
+        gaps = self.balloonLineGap(balloon)
+        self.assertEqual(len(gaps), 1)
+        self.assertAlmostEqual(gaps[0], gap["arrow"], delta=0.05 * gap["arrow"])
+
     def testDragWritesToTheViewsOwnDocumentAndUndoes(self):
         """PIT-P0750, GH-28298: a drag moves the view of a page in a background document, and undo reverts it"""
         other = FreeCAD.newDocument("TDGuiOther")
