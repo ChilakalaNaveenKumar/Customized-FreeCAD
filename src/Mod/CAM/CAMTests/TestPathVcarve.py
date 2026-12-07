@@ -30,6 +30,7 @@ import Part
 import Path
 import Path.Main.Job as PathJob
 import Path.Op.Vcarve as PathVcarve
+import hashlib
 import math
 from CAMTests.PathTestUtils import PathTestWithAssets
 
@@ -132,6 +133,106 @@ class TestPathVcarve(PathTestWithAssets):
         self.assertRoughly(10 - deepest + tip, 6 * (2 - math.sqrt(2)), 0.01)
         self.assertLess(tooWide, 0.01)
         self.assertLess(tooNarrow, 0.01)
+
+    def _carve(self, face, bit):
+        """Carve a face at z 10; return the commands, the outline and the cutter half angle"""
+        if hasattr(self, "doc"):
+            FreeCAD.closeDocument(self.doc.Name)
+        self.doc = FreeCAD.newDocument()
+        part = self.doc.addObject("Part::Feature", "Stock")
+        part.Shape = Part.makeBox(150, 150, 10, FreeCAD.Vector(-75, -75, 0))
+        outline = self.doc.addObject("Part::Feature", "Outline")
+        outline.Shape = face
+        job = PathJob.Create("Job", [part, outline])
+        toolbit = self.assets.get("toolbit://" + bit)
+        job.Tools.Group[0].Tool = toolbit.attach_to_doc(doc=job.Document)
+        op = PathVcarve.Create("TestVCarve")
+        op.BaseShapes = job.Model.Group[1]
+        op.Proxy.execute(op)
+        tool = job.Tools.Group[0].Tool
+        return op.Path.Commands, float(tool.TipDiameter) / 2, float(tool.CuttingEdgeAngle) / 2
+
+    @staticmethod
+    def _polygon(points):
+        points = [FreeCAD.Vector(x, y, 10) for x, y in points]
+        return Part.Face(Part.makePolygon(points + points[:1]))
+
+    @staticmethod
+    def _disc(radius, x=0):
+        return Part.Face(Part.Wire(Part.makeCircle(radius, FreeCAD.Vector(x, 4, 10))))
+
+    def testReflexCornersAreNotOvercut(self):
+        """Outlines with reflex corners are carved with no overcut at all (GH-31474)"""
+        shapes = {
+            "frame": self._polygon([(0, 0), (60, 0), (60, 40), (0, 40)]).cut(
+                self._polygon([(6, 6), (54, 6), (54, 34), (6, 34)])
+            ),
+            "L": self._polygon([(0, 0), (12, 0), (12, 4), (4, 4), (4, 20), (0, 20)]),
+            "T": self._polygon(
+                [(0, 0), (20, 0), (20, 4), (12, 4), (12, 20), (8, 20), (8, 4), (0, 4)]
+            ),
+        }
+        for bit in ("90degree_Vbit", "60degree_Vbit"):
+            for name, face in shapes.items():
+                commands, tip, half = self._carve(face, bit)
+                outline = Part.makeCompound(face.Edges)
+                x = y = z = None
+                overcut = 0.0
+                cuts = 0
+                for command in commands:
+                    x = command.Parameters.get("X", x)
+                    y = command.Parameters.get("Y", y)
+                    z = command.Parameters.get("Z", z)
+                    if command.Name == "G1" and z < 10:
+                        radius = tip + (10 - z) * math.tan(math.radians(half))
+                        point = Part.Vertex(FreeCAD.Vector(x, y, 10))
+                        overcut = max(overcut, radius - outline.distToShape(point)[0])
+                        cuts += 1
+                self.assertGreater(cuts, 10, f"{name} {bit}")
+                self.assertEqual(f"{overcut:.3f}", "0.000", f"{name} {bit}")
+
+    def testOutlinesWithoutReflexCornersKeepTheirGCode(self):
+        """The corner depth fix leaves the G-code of every other outline as it was"""
+        hexagon = [
+            (10 * math.cos(math.radians(60 * i)), 10 * math.sin(math.radians(60 * i)))
+            for i in range(6)
+        ]
+        slot = self._polygon([(0, 0), (30, 0), (30, 8), (0, 8)])
+        slot = slot.fuse(self._disc(4)).fuse(self._disc(4, 30)).removeSplitter()
+        shapes = {
+            "rectangle": self._polygon([(0, 0), (30, 0), (30, 12), (0, 12)]),
+            "triangle": self._polygon([(0, 0), (40, 0), (15, 25)]),
+            "hexagon": self._polygon(hexagon),
+            "disc": self._disc(8),
+            "slot": slot,
+        }
+        # sha256 of the commands (3 decimals) made by the code before the corner depth fix
+        expected = {
+            "90degree_Vbit": {
+                "rectangle": "ccc912c1bba1c4bc",
+                "triangle": "3a39d248595bee76",
+                "hexagon": "a4c34e9f74fec6bb",
+                "disc": "634ecccbcdbd9f5b",
+                "slot": "158f9f81231aa9f3",
+            },
+            "60degree_Vbit": {
+                "rectangle": "47bebd82871bf8a8",
+                "triangle": "cc97ba5fa82d0cab",
+                "hexagon": "60412e58d7d3a522",
+                "disc": "25f4720d7976675c",
+                "slot": "8f44d91e726539ad",
+            },
+        }
+        for bit, hashes in expected.items():
+            for name, face in shapes.items():
+                digest = hashlib.sha256()
+                for command in self._carve(face, bit)[0]:
+                    words = [
+                        "%s%.3f" % (key, command.Parameters[key] + 0.0)
+                        for key in sorted(command.Parameters)
+                    ]
+                    digest.update((command.Name + " " + " ".join(words) + "\n").encode())
+                self.assertEqual(digest.hexdigest()[:16], hashes[name], f"{name} {bit}")
 
     def test00(self):
         """Verify 90 deg depth calculation"""
