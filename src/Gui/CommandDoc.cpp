@@ -162,7 +162,6 @@ void StdCmdOpen::activated(int iMsg)
     for (const auto& type : filetypes) {
         allSupportedFormats.patterns.append(QStringLiteral("*.") + QString::fromStdString(type));
     }
-    allSupportedFormats.patterns.append("*.FCBak");
     formatList.append(allSupportedFormats);
 
     const auto importFilters = App::GetApplication().getImportFilters();
@@ -172,10 +171,11 @@ void StdCmdOpen::activated(int iMsg)
         if (const auto fc = it->first.find("*.FCStd"); fc != std::string::npos) {
             fcstdIt = it;
             QString fcstdFilter = QString::fromStdString(it->first);
-            if (!fcstdFilter.contains(QStringLiteral("*.FCBak"), Qt::CaseInsensitive)) {
-                fcstdFilter.replace(")", QStringLiteral(" *.FCBak)"));
-            }
             formatList.append(FileDialog::Filter::fromFilterString(fcstdFilter));
+            // backups get their own entry so they do not crowd the documents (GH-30047)
+            formatList.append(
+                FileDialog::Filter {QObject::tr("FreeCAD backup"), {QStringLiteral("*.FCBak")}}
+            );
             break;
         }
     }
