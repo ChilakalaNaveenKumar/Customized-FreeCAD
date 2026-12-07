@@ -103,10 +103,7 @@ QByteArray PythonOnlineHelp::loadFavicon() const
     }
     else {
         // fallback
-        res.reserve(navicon_data_len);
-        for (int i = 0; i < (int)navicon_data_len; i++) {
-            res[i] = navicon_data[i];
-        }
+        res = QByteArray(reinterpret_cast<const char*>(navicon_data), int(navicon_data_len));
     }
 
     return res;

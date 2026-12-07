@@ -21,6 +21,7 @@
  ***************************************************************************/
 
 
+#include <algorithm>
 #include <QApplication>
 #include <QDir>
 #include <QFileInfo>
@@ -241,18 +242,24 @@ bool NetworkRetriever::startDownload(const QString& startUrl)
     d->startUrl = startUrl;
 
     // proxy as environment variable
+    // drop any proxy set by an earlier download before applying the current one
+    QStringList env = wget->environment();
+    env.erase(
+        std::remove_if(
+            env.begin(),
+            env.end(),
+            [](const QString& var) {
+                return var.startsWith(QLatin1String("http_proxy="))
+                    || var.startsWith(QLatin1String("ftp_proxy="));
+            }
+        ),
+        env.end()
+    );
     if (!d->proxy.isEmpty()) {
-        QStringList env = wget->environment();
         env << QStringLiteral("http_proxy=%1").arg(d->proxy);
         env << QStringLiteral("ftp_proxy=%1").arg(d->proxy);
-        wget->setEnvironment(env);
     }
-    else {
-        QStringList env = wget->environment();
-        env.removeAll(QStringLiteral("http_proxy=%1").arg(d->proxy));
-        env.removeAll(QStringLiteral("ftp_proxy=%1").arg(d->proxy));
-        wget->setEnvironment(env);
-    }
+    wget->setEnvironment(env);
 
     QStringList wgetArguments;
 
