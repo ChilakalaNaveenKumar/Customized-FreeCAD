@@ -572,11 +572,22 @@ def test_solver_message_links_do_not_change_the_joint_dialog_selection():  # GH-
     settle(500)
     task = JointObject.activeTask
     check(task is not None and len(task.refs) == 2, "the joint dialog starts with two references")
+    clicked = 0
     for panel in solver_panels():
         for label in panel.findChildren(QtGui.QLabel):
-            for link in ("#redundant", "#conflicting", "#malformed", "#dofs"):
-                label.linkActivated.emit(link)
+            # the links are Gui::UrlLabel: they act on a mouse release, not on linkActivated
+            if label.metaObject().className() == "Gui::UrlLabel" and label.isVisible():
+                release = QtGui.QMouseEvent(
+                    QtCore.QEvent.MouseButtonRelease,
+                    QtCore.QPointF(3, 3),
+                    QtCore.Qt.LeftButton,
+                    QtCore.Qt.NoButton,
+                    QtCore.Qt.NoModifier,
+                )
+                QtGui.QApplication.sendEvent(label, release)
+                clicked += 1
         settle(300)
+    check(clicked > 0, "the solver messages panel shows a link to click (%d)" % clicked)
     check(
         task is not None and len(task.refs) == 2,
         "clicking the solver message links keeps the joint dialog references (%s)"
