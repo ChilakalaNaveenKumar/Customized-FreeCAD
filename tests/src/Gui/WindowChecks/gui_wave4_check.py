@@ -1244,6 +1244,35 @@ def t_34104():
     )
 
 
+def t_25053():
+    # Several files opened from Finder at once (one QFileOpenEvent each) all open (GH-25053)
+    paths = []
+    for i in range(3):
+        d = App.newDocument("multi%d" % i)
+        d.addObject("Part::Box", "Box")
+        d.recompute()
+        p = os.path.join(tmp, "multi%d.FCStd" % i)
+        d.saveAs(p)
+        App.closeDocument(d.Name)
+        paths.append(p)
+    pump(300)
+    app = QtWidgets.QApplication.instance()
+    for p in paths:
+        QtCore.QCoreApplication.postEvent(app, QtGui.QFileOpenEvent(p))
+    pump(3000)
+    opened = [d.FileName for d in App.listDocuments().values() if d.FileName in paths]
+    for d in list(App.listDocuments().values()):
+        if d.FileName in paths:
+            App.closeDocument(d.Name)
+    log(
+        "GH-25053 opened:",
+        len(opened),
+        "of",
+        len(paths),
+        "PASS" if len(opened) == len(paths) else "FAIL",
+    )
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 for t in [
