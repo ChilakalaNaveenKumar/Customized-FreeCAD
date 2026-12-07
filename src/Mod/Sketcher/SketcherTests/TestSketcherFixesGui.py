@@ -1693,3 +1693,38 @@ class TestSketcherFixesGui(SketcherGuiTestCase):
         self.assertIsInstance(shown[0], QtGui.QMenu, "no context menu was open")
         self.assertNotIn("SketcherFixesGui", FreeCAD.listDocuments())
         self.assertIsNone(QtGui.QApplication.activePopupWidget())
+
+    # GH-29514
+    def test_line_drawn_on_an_external_line_keeps_its_start_point(self):
+        V = FreeCAD.Vector
+        edge = self.doc.addObject("Part::Line", "Guide")
+        edge.X1, edge.Y1, edge.X2, edge.Y2 = -300, 0, 300, 0
+        self.doc.recompute()
+        self.sketch.addExternal("Guide", "Edge1")
+        # the right line, already drawn on the external line
+        right = self.sketch.addGeometry(Part.LineSegment(V(20, 0, 0), V(100, 0, 0)), False)
+        self.sketch.addConstraint(Sketcher.Constraint("PointOnObject", right, 1, -3))
+        self.sketch.addConstraint(Sketcher.Constraint("PointOnObject", right, 2, -3))
+        self.sketch.addConstraint(Sketcher.Constraint("Distance", right, 80))
+        self.edit_in_top_view()
+        FreeCADGui.runCommand("Sketcher_CreateLine")
+        self.flush_gui(150)
+        # the left line starts on the start of the right line and ends on the external line
+        start = self.world_pos(V(20, 0, 0))
+        end = self.world_pos(V(-60, 0, 0))
+        self.move(self.viewport, start)
+        self.move(self.viewport, start)
+        self.click(self.viewport, start)
+        self.move(self.viewport, end)
+        self.move(self.viewport, end)
+        self.click(self.viewport, end)
+        self.key_click(self.viewport, QtCore.Qt.Key_Escape)
+        self.flush_gui(150)
+        self.assertEqual(self.sketch.GeometryCount, 2)
+        coincident = [
+            {(c.First, c.FirstPos), (c.Second, c.SecondPos)}
+            for c in self.sketch.Constraints
+            if c.Type == "Coincident"
+        ]
+        self.assertIn({(0, 1), (1, 1)}, coincident, "the start point lost its constraint")
+        self.assertEqual(self.sketch.solve(), 0)
