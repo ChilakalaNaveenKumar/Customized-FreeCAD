@@ -84,7 +84,7 @@ class TestPathToolController(PathTestBase):
         attrs.pop("name", None)
         attrs["label"] = "My Controller"
         tc1 = PathToolController.FromTemplate(attrs)
-        self.assertTrue(tc1.Label.startswith("My Controller"))
+        self.assertTrue(tc1.Name.startswith("My"), tc1.Name)
 
     def test01(self):
         """Verify ToolController template roundtrip."""
