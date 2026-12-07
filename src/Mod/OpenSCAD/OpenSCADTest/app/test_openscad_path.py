@@ -53,6 +53,25 @@ class TestPipeTransfer(unittest.TestCase):
         self.assertEqual(self._export_format_used("stl"), "asciistl")
 
 
+class TestOwnModule(unittest.TestCase):
+    def test_add_on_module_with_the_same_name_does_not_shadow(self):
+        import sys
+        import OpenSCADUtils
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "OpenSCAD2Dgeom.py"), "w") as f:
+                f.write("marker = 'add-on copy'\n")
+            sys.path.insert(0, tmp)
+            try:
+                sys.modules.pop("OpenSCAD2Dgeom", None)
+                module = OpenSCADUtils.own_module("OpenSCAD2Dgeom")
+            finally:
+                sys.path.remove(tmp)
+                sys.modules.pop("OpenSCAD2Dgeom", None)
+        self.assertTrue(hasattr(module, "importDXFface"))
+        self.assertFalse(hasattr(module, "marker"))
+
+
 class TestOpenSCADPath(unittest.TestCase):
 
     def test_resolve_app_bundle(self):

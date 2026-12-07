@@ -123,7 +123,9 @@ class Edgestofaces:
         return FreeCADGui.Selection.countObjectsOfType('Part::Feature') > 0
 
     def Activated(self):
-        from OpenSCAD2Dgeom import edgestofaces,Overlappingfaces
+        from OpenSCADUtils import own_module
+        geom = own_module("OpenSCAD2Dgeom")
+        edgestofaces, Overlappingfaces = geom.edgestofaces, geom.Overlappingfaces
         selection=FreeCADGui.Selection.getSelectionEx()
         edges=[]
         for selobj in selection:

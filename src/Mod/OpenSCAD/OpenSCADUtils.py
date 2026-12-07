@@ -32,6 +32,8 @@ import subprocess
 import tempfile
 import time
 
+import importlib.util
+
 from exportCSG import mesh2polyhedron
 from OpenSCADPath import resolve_openscad_exe
 import FreeCAD
@@ -225,6 +227,19 @@ def call_openscad_with_pipes(input_filename, output_filename, output_extension, 
             outfile.write(stdoutd)
             return output_filename
 
+
+_own_modules = {}
+
+def own_module(name):
+    '''load a module that lives next to this file, even when an add-on folder earlier on
+    sys.path has a module of the same name (for example OpenSCAD2Dgeom)'''
+    if name not in _own_modules:
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py")
+        spec = importlib.util.spec_from_file_location("_openscad_" + name, path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _own_modules[name] = module
+    return _own_modules[name]
 
 def callopenscadstring(scadstr,outputext='csg'):
     '''create a tempfile and call the open scad binary
@@ -585,7 +600,7 @@ def process2D_ObjectsViaOpenSCADShape(ObjList, Operation, doc):
         (os.path.split(filename)[1], fnStr) for filename in filenames)
     #
     tmpfilename = callopenscadstring('%s(){%s}' % (Operation,dxfimports),'dxf')
-    from OpenSCAD2Dgeom import importDXFface
+    importDXFface = own_module("OpenSCAD2Dgeom").importDXFface
     # TBD: assure the given doc is active
     face = importDXFface(tmpfilename,None,None)
     #clean up

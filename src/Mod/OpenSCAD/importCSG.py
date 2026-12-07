@@ -918,7 +918,7 @@ def process_mesh_file(fname,ext):
 def processTextCmd(t):
     from OpenSCADUtils import callopenscadstring
     tmpfilename = callopenscadstring(t,'dxf')
-    from OpenSCAD2Dgeom import importDXFface
+    importDXFface = own_module("OpenSCAD2Dgeom").importDXFface
     face = importDXFface(tmpfilename,None,None)
     obj = doc.addObject('Part::Feature','text')
     obj.Shape = face
@@ -931,7 +931,7 @@ def processTextCmd(t):
 def processDXF(fname,layer):
     global doc
     global pathName
-    from OpenSCAD2Dgeom import importDXFface
+    importDXFface = own_module("OpenSCAD2Dgeom").importDXFface
     if printverbose: print("Process DXF file")
     if printverbose: print("File Name : "+fname)
     if printverbose: print("Layer : "+layer)
