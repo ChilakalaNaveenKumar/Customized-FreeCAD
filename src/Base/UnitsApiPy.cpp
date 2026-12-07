@@ -98,15 +98,16 @@ PyObject* UnitsApi::sSetSchema(PyObject* /*self*/, PyObject* args)
 {
     PyErr_Clear();
     int index {};
-    if (PyArg_ParseTuple(args, "i", &index) != 0) {
-
-        if (index < 0 || index >= static_cast<int>(count())) {
-            PyErr_SetString(PyExc_ValueError, "invalid schema value");
-            return nullptr;
-        }
-
-        schemas->select(index);
+    if (PyArg_ParseTuple(args, "i", &index) == 0) {
+        return nullptr;
     }
+
+    if (index < 0 || index >= static_cast<int>(count())) {
+        PyErr_SetString(PyExc_ValueError, "invalid schema value");
+        return nullptr;
+    }
+
+    schemas->select(index);
     Py_Return;
 }
 
