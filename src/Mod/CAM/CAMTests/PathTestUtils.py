@@ -41,6 +41,22 @@ from Path.Tool.shape.models.icon import ToolBitShapeSvgIcon, ToolBitShapePngIcon
 from FreeCAD import Vector
 
 
+def saveLogState():
+    """Returns a function that puts the global logging state back as it is now."""
+    state = (Path.Log._defaultLogLevel, Path.Log._useConsole, Path.Log._trackAll)
+    loggers = {
+        name: (logger._logLevel, logger._tracked)
+        for name, logger in Path.Log._moduleLoggers.items()
+    }
+
+    def restore():
+        Path.Log._defaultLogLevel, Path.Log._useConsole, Path.Log._trackAll = state
+        for name, logger in list(Path.Log._moduleLoggers.items()):
+            logger._logLevel, logger._tracked = loggers.get(name, (None, False))
+
+    return restore
+
+
 def MNVR(gcode, begin=None):
     """MNVR(gcode, begin=None) ... the Maneuver for commands separated by '/'."""
     pp = Path.Path([Path.Command(x) for x in gcode.split("/") if x != ""])

@@ -23,6 +23,7 @@
 
 import Path
 import unittest
+from CAMTests.PathTestUtils import saveLogState
 
 
 class TestPathLog(unittest.TestCase):
@@ -31,6 +32,7 @@ class TestPathLog(unittest.TestCase):
     MODULE = "TestPathLog"  # file name without extension
 
     def setUp(self):
+        self.addCleanup(saveLogState())
         Path.Log.setLevel(Path.Log.Level.RESET)
         Path.Log.untrackAllModules()
 
