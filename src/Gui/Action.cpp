@@ -22,6 +22,8 @@
 
 #include <QActionEvent>
 #include <QActionGroup>
+#include <array>
+
 #include <QApplication>
 #include <QEvent>
 #include <QFileInfo>
@@ -176,7 +178,27 @@ void Action::setVisible(bool visible)
 
 void Action::setShortcut(const QString& key)
 {
-    _action->setShortcut(key);
+    // Digits typed on the numpad carry KeypadModifier, which multi-key sequences do not
+    // match: also accept the numpad variant (GH-18331)
+    QKeySequence seq(key);
+    std::array<QKeyCombination, 4> keys;
+    keys.fill(QKeyCombination::fromCombined(0));
+    bool hasDigit = false;
+    for (int i = 0; i < seq.count(); ++i) {
+        keys[i] = seq[i];
+        if (keys[i].key() >= Qt::Key_0 && keys[i].key() <= Qt::Key_9
+            && !(keys[i].keyboardModifiers() & Qt::KeypadModifier)) {
+            keys[i] = QKeyCombination(keys[i].keyboardModifiers() | Qt::KeypadModifier, keys[i].key());
+            hasDigit = true;
+        }
+    }
+    if (hasDigit && seq.count() > 1) {
+        QKeySequence keypad(keys[0], keys[1], keys[2], keys[3]);
+        _action->setShortcuts({seq, keypad});
+    }
+    else {
+        _action->setShortcut(seq);
+    }
     setToolTip(_tooltip, _title);
 }
 
