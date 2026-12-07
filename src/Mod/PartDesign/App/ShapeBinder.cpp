@@ -82,6 +82,39 @@ bool sameEdges(const TopoDS_Shape& first, const TopoDS_Shape& second)
     return count == edges.Extent();
 }
 
+// Open wires cannot become faces, keep those that took no part in the faces
+Part::TopoShape addOpenWires(const Part::TopoShape& faces, const Part::TopoShape& wires)
+{
+    TopTools_MapOfShape faceEdges;
+    for (TopExp_Explorer exp(faces.getShape(), TopAbs_EDGE); exp.More(); exp.Next()) {
+        faceEdges.Add(exp.Current());
+    }
+
+    std::vector<Part::TopoShape> shapes;
+    if (faces.hasSubShape(TopAbs_FACE)) {
+        shapes.push_back(faces);
+    }
+    for (const auto& wire : wires.getSubTopoShapes(TopAbs_WIRE)) {
+        if (wire.isClosed()) {
+            continue;
+        }
+        bool used = false;
+        for (TopExp_Explorer exp(wire.getShape(), TopAbs_EDGE); exp.More() && !used; exp.Next()) {
+            used = faceEdges.Contains(exp.Current());
+        }
+        if (!used) {
+            shapes.push_back(wire);
+        }
+    }
+
+    if (shapes.size() < 2) {
+        return faces;
+    }
+    Part::TopoShape result(faces.Tag, faces.Hasher);
+    result.makeElementCompound(shapes);
+    return result;
+}
+
 // A face arrangement also returns the regions that fill the holes of other faces. Keep only the
 // faces of even nesting depth, as a Pad of the same wires would.
 Part::TopoShape removeFacesFillingHoles(const Part::TopoShape& shape)
@@ -1006,9 +1039,11 @@ void SubShapeBinder::update(SubShapeBinder::UpdateOption options)
                     // silently changing their generated topology on reopen.
                     const char* faceMaker = _Version.getValue() >= 3 ? "Part::FaceMakerBuildFace"
                                                                      : nullptr;
+                    const Part::TopoShape wires(result);
                     result = result.makeElementFace(nullptr, faceMaker);
                     if (faceMaker) {
                         result = removeFacesFillingHoles(result);
+                        result = addOpenWires(result, wires);
                     }
                 }
                 catch (...) {

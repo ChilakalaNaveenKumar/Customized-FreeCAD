@@ -98,6 +98,21 @@ class TestSubShapeBinder(unittest.TestCase):
         self.Doc.recompute()
         self.assertEqual([round(f.Area) for f in binder.Shape.Faces], [1200])
 
+    def testBinderWithMakeFaceKeepsOpenLines(self):
+        # GH-34630: an open line selected with a circle was dropped when MakeFace is on
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.AttachmentSupport = [(body.Origin.OriginFeatures[3], "")]
+        sketch.MapMode = "FlatFace"
+        sketch.addGeometry(Part.Circle(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(0, 0, 1), 5))
+        sketch.addGeometry(Part.LineSegment(FreeCAD.Vector(10, 0, 0), FreeCAD.Vector(20, 0, 0)))
+        binder = self.Doc.addObject("PartDesign::SubShapeBinder", "Binder")
+        binder.Support = [(sketch, ("Edge1", "Edge2"))]
+        binder.MakeFace = True
+        self.Doc.recompute()
+        self.assertEqual(len(binder.Shape.Faces), 1)
+        self.assertEqual(sorted(round(e.Length) for e in binder.Shape.Edges), [10, 31])
+
     def testBinderOfOverlappingWiresKeepsAllRegions(self):
         body = self.Doc.addObject("PartDesign::Body", "Body")
         sketch = body.newObject("Sketcher::SketchObject", "Sketch")
