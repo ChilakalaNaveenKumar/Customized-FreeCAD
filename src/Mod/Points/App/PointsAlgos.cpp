@@ -63,6 +63,18 @@ void PointsAlgos::Load(PointKernel& points, const char* FileName)
     if (File.hasExtension("asc")) {
         LoadAscii(points, FileName);
     }
+    else if (File.hasExtension({"ply", "pcd"})) {
+        // only the coordinates fit into a point kernel
+        std::unique_ptr<Reader> reader;
+        if (File.hasExtension("ply")) {
+            reader = std::make_unique<PlyReader>();
+        }
+        else {
+            reader = std::make_unique<PcdReader>();
+        }
+        reader->read(FileName);
+        points = reader->getPoints();
+    }
     else {
         throw Base::RuntimeError("Unknown ending");
     }
@@ -702,7 +714,8 @@ void PlyReader::read(const std::string& filename)
 
     if (hasData && hasColor) {
         colors.reserve(numPoints);
-        float a = 1.0;
+        // an 8-bit colour without alpha channel is fully opaque
+        float a = (types[red] == "uchar") ? 255.0F : 1.0F;
         if (types[red] == "uchar") {
             for (Eigen::Index i = 0; i < numPoints; i++) {
                 float r = static_cast<float>(data(i, red));

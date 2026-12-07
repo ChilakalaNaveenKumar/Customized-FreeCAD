@@ -122,9 +122,11 @@ void CmdPointsImport::activated(int iMsg)
                 auto ret = msgBox.exec();
 
                 if (ret == QMessageBox::Yes) {
+                    openCommand(QT_TRANSLATE_NOOP("Command", "Move points to origin"));
                     Points::PointKernel* kernel = pcFtr->Points.startEditing();
                     kernel->moveGeometry(-center);
                     pcFtr->Points.finishEditing();
+                    commitCommand();
                 }
             }
         }

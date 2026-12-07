@@ -307,7 +307,18 @@ private:
                 pcFeature->purgeTouched();
             }
             else {
-                auto* pcFeature = pcDoc->addObject<Points::Feature>(file.fileNamePure().c_str());
+                Points::Feature* pcFeature = nullptr;
+                if (reader->isStructured()) {
+                    auto* structured = pcDoc->addObject<Points::Structured>(
+                        file.fileNamePure().c_str()
+                    );
+                    structured->Width.setValue(reader->getWidth());
+                    structured->Height.setValue(reader->getHeight());
+                    pcFeature = structured;
+                }
+                else {
+                    pcFeature = pcDoc->addObject<Points::Feature>(file.fileNamePure().c_str());
+                }
                 pcFeature->Points.setValue(reader->getPoints());
                 pcDoc->recomputeFeature(pcFeature);
                 pcFeature->purgeTouched();
@@ -340,12 +351,19 @@ private:
         }
 
         Py::Sequence list(object);
+        bool exported = false;
         for (Py::Sequence::iterator it = list.begin(); it != list.end(); ++it) {
             PyObject* item = (*it).ptr();
             if (PyObject_TypeCheck(item, &(App::DocumentObjectPy::Type))) {
                 App::DocumentObject* obj
                     = static_cast<App::DocumentObjectPy*>(item)->getDocumentObjectPtr();
-                if (obj->isDerivedFrom<Points::Feature>()) {
+                if (exported && obj->isDerivedFrom<Points::Feature>()) {
+                    Base::Console().warning(
+                        "'{}' is not exported: only one point cloud is written to a file.\n",
+                        obj->Label.getValue()
+                    );
+                }
+                else if (obj->isDerivedFrom<Points::Feature>()) {
                     // get relative placement
                     Points::Feature* fea = static_cast<Points::Feature*>(obj);
                     Base::Placement globalPlacement = fea->globalPlacement();
@@ -403,7 +421,7 @@ private:
                     writer->setPlacement(globalPlacement);
                     writer->write(encodedName);
 
-                    break;
+                    exported = true;
                 }
                 else {
                     Base::Console().message(
