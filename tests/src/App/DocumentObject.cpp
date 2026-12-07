@@ -9,6 +9,7 @@
 #include <App/Document.h>
 #include <App/DocumentObject.h>
 #include <App/GeoFeatureGroupExtension.h>
+#include <App/GroupExtension.h>
 #include <Base/Interpreter.h>
 
 using namespace App;
@@ -153,6 +154,25 @@ TEST_F(DocumentObjectTest, getSubObjectList)
     EXPECT_EQ(sizesFlatten.size(), 2);
     EXPECT_EQ(sizesFlatten[0], 0);
     EXPECT_EQ(sizesFlatten[1], strlen(fuseName) + strlen(boxName) + 2);
+}
+
+// GH-19600: getFirstParent returns the group that holds the object, whatever the in-list order
+TEST_F(DocumentObjectTest, firstParentIsTheDirectGroup)
+{
+    auto part = _doc->addObject("App::Part");
+    auto group = _doc->addObject("App::DocumentObjectGroup");
+    auto obj = _doc->addObject("App::FeaturePython");
+    auto partGroup = part->getExtensionByType<GroupExtension>();
+    auto groupGroup = group->getExtensionByType<GroupExtension>();
+    partGroup->addObject(group);
+    groupGroup->addObject(obj);
+    EXPECT_EQ(obj->getFirstParent(), group);
+
+    // moving the group out and back reorders the in-list of obj
+    partGroup->removeObject(group);
+    partGroup->addObject(group);
+    EXPECT_EQ(obj->getFirstParent(), group);
+    EXPECT_EQ(group->getFirstParent(), part);
 }
 
 // NOLINTEND(readability-magic-numbers, cppcoreguidelines-avoid-magic-numbers)

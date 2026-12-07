@@ -1451,6 +1451,11 @@ DocumentObject::getParents(int depth) const
 
 App::DocumentObject* DocumentObject::getFirstParent() const
 {
+    // A plain group is the innermost holder: an enclosing App::Part lists our objects too,
+    // and which of the two comes first in the in-list depends on drag-and-drop history
+    if (auto group = GroupExtension::getGroupOfObject(this)) {
+        return group;
+    }
     for (auto obj : getInList()) {
         if (obj->hasExtension(App::GroupExtension::getExtensionClassTypeId(), true)) {
             return obj;
