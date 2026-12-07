@@ -29,6 +29,7 @@ add_executable(Gui_tests_run
         NativeGesturePinchTest.cpp
         NavigationStylePinchTest.cpp
         NavigationStyleWheelTest.cpp
+        PreferencePackTest.cpp
         QtCoinCompatibilityTest.cpp
         QuarterKeyboardTest.cpp
         SelectionTest.cpp

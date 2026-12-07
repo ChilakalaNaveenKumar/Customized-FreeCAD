@@ -74,9 +74,16 @@ PreferencePack::PreferencePack(const fs::path& path, const App::Metadata& metada
     auto cssPaths = QDir::searchPaths(QStringLiteral("css"));
     auto overlayPaths = QDir::searchPaths(QStringLiteral("overlay"));
 
-    qssPaths.append(QString::fromStdString(Base::FileInfo::pathToString(_path)));
-    cssPaths.append(QString::fromStdString(Base::FileInfo::pathToString(_path)));
-    overlayPaths.append(QString::fromStdString(Base::FileInfo::pathToString(_path) + "/overlay"));
+    // packs are re-created on every rescan, so add each path only once
+    auto appendOnce = [](QStringList& paths, const QString& path) {
+        if (!paths.contains(path)) {
+            paths.append(path);
+        }
+    };
+    const auto packPath = QString::fromStdString(Base::FileInfo::pathToString(_path));
+    appendOnce(qssPaths, packPath);
+    appendOnce(cssPaths, packPath);
+    appendOnce(overlayPaths, packPath + QStringLiteral("/overlay"));
 
     QDir::setSearchPaths(QStringLiteral("qss"), qssPaths);
     QDir::setSearchPaths(QStringLiteral("css"), cssPaths);
@@ -323,9 +330,8 @@ void Gui::PreferencePackManager::FindPreferencePacksInPackage(const fs::path& mo
 void PreferencePackManager::TryFindPreferencePacksInPackage(const std::filesystem::path& mod)
 {
     auto packageMetadataFile = mod / "package.xml";
-    static const auto modDirectory
-        = fs::path(Base::FileInfo::stringToPath(App::Application::getUserAppDataDir())) / "Mod"
-        / "SavedPreferencePacks";
+    // user-saved packs live in <UserAppData>/SavedPreferencePacks, not under Mod
+    const auto modDirectory = getSavedPrefPacksPath();
     static const auto resourcePath = getResourcePreferencePacksPath();
 
     if (fs::exists(packageMetadataFile) && fs::is_regular_file(packageMetadataFile)) {
