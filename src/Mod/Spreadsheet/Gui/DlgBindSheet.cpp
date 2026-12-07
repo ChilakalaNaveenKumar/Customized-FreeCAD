@@ -129,10 +129,7 @@ DlgBindSheet::DlgBindSheet(Sheet* sheet, const std::vector<Range>& ranges, QWidg
         if (doc == sheet->getDocument()) {
             continue;
         }
-        for (auto obj : sheet->getDocument()->getObjectsOfType<Sheet>()) {
-            if (obj == sheet) {
-                continue;
-            }
+        for (auto obj : doc->getObjectsOfType<Sheet>()) {
             std::string fullname = obj->getFullName();
             QString label;
             if (obj->Label.getStrValue() != obj->getNameInDocument()) {
@@ -163,9 +160,8 @@ void DlgBindSheet::accept()
 {
     bool commandActive = false;
     try {
-        const char* ref = ui->comboBox->itemData(ui->comboBox->currentIndex())
-                              .toByteArray()
-                              .constData();  // clazy:exclude=returning-data-from-temporary
+        const QByteArray refData = ui->comboBox->itemData(ui->comboBox->currentIndex()).toByteArray();
+        const char* ref = refData.constData();
         auto obj = sheet;
         if (ref[0]) {
             const char* sep = strchr(ref, '#');
