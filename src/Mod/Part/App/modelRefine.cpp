@@ -242,6 +242,10 @@ void FaceAdjacencySplitter::recursiveFind(const TopoDS_Face& face, FaceVectorTyp
     TopTools_ListIteratorOfListOfShape edgeIt;
     for (edgeIt.Initialize(edges); edgeIt.More(); edgeIt.Next()) {
         const TopTools_ListOfShape& faces = edgeToFaceMap.FindFromKey(edgeIt.Value());
+        // an edge of more than two faces must stay: without it the others would lie in a face
+        if (faces.Extent() > 2) {
+            continue;
+        }
         TopTools_ListIteratorOfListOfShape faceIt;
         for (faceIt.Initialize(faces); faceIt.More(); faceIt.Next()) {
             if (!facesInMap.Contains(faceIt.Value())) {

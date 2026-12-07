@@ -468,6 +468,24 @@ class RegressionTests(unittest.TestCase):
                 expected = lcs.Placement.Rotation.multVec(axis)
                 self.assertAlmostEqual(abs(normal.dot(expected)), 1.0, places=9, msg=label)
 
+    def test_refine_does_not_merge_faces_across_an_edge_of_four_faces(self):
+        """GH-29373: refine merged two coplanar faces whose common edge also carries two others"""
+        face = Part.Face(
+            Part.makePolygon([Vector(0, 0, 0), Vector(0, 1, 0), Vector(0, 0, 10), Vector(0, 0, 0)])
+        )
+        wedge1 = face.extrude(Vector(40, 0, 0))
+        wedge2 = wedge1.translated(Vector(0, 0, 10))
+        wall = Part.makeBox(39, 5, 20, Vector(1, -5, 0))
+        fused = wall.fuse(wedge1).fuse(wedge2)
+        fused.check(True)
+        refined = fused.removeSplitter()
+        self.assertTrue(refined.isValid())
+        self.assertAlmostEqual(refined.Volume, fused.Volume, places=6)
+        # raises if the BOP check finds a self-intersection
+        refined.check(True)
+        # the other coplanar faces are still merged
+        self.assertLess(len(refined.Faces), len(fused.Faces))
+
     def test_sub_element_lookup_of_a_large_compound_is_fast(self):
         """GH-32969: each lookup resized a never-filled cache as large as the shape"""
         import time
