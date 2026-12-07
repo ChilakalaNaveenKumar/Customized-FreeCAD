@@ -2689,6 +2689,76 @@ def t_29587():
     )
 
 
+def t_26295():
+    # the property editor keeps the selected Placement field when moving from a body to a link (GH-26295)
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    pump(1000)
+    for pv in mw.findChildren(QtWidgets.QWidget):
+        if pv.metaObject().className() == "Gui::PropertyView":
+            pv.hide()  # re-show so the view re-attaches to the selection after the minimised start
+            pv.show()
+    doc = App.newDocument("T26295")
+    body = doc.addObject("PartDesign::Body", "Body")
+    link = doc.addObject("App::Link", "Link")
+    link.setLink(body)
+    doc.recompute()
+    pump(500)
+
+    def editor():
+        eds = [
+            w
+            for w in mw.findChildren(QtWidgets.QTreeView)
+            if w.metaObject().className() == "Gui::PropertyEditor::PropertyEditor" and w.isVisible()
+        ]
+        return next((e for e in eds if e.model().rowCount()), None)
+
+    def path_of(e, idx):
+        names = []
+        while idx.isValid():
+            names.insert(0, e.model().data(idx.siblingAtColumn(0)))
+            idx = idx.parent()
+        return names
+
+    def find(e, names, parent=QtCore.QModelIndex()):
+        m = e.model()
+        for r in range(m.rowCount(parent)):
+            i = m.index(r, 0, parent)
+            if m.data(i) == names[0]:
+                if len(names) == 1:
+                    return i
+                e.expand(i)
+                return find(e, names[1:], i)
+        for r in range(m.rowCount(parent)):  # names[0] may sit below a group row
+            i = m.index(r, 0, parent)
+            if m.rowCount(i):
+                e.expand(i)
+                got = find(e, names, i)
+                if got is not None:
+                    return got
+        return None
+
+    res = {}
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(body)
+    pump(1000)
+    e = editor()
+    x = find(e, ["Placement", "Position", "x"]) if e else None
+    res["body field"] = None if x is None else path_of(e, x)
+    if x is not None:
+        e.setCurrentIndex(x.siblingAtColumn(1))
+        pump(200)
+        Gui.Selection.clearSelection()
+        Gui.Selection.addSelection(link)
+        pump(1000)
+        e = editor()
+        res["link field"] = path_of(e, e.currentIndex()) if e else None
+    mw.showMinimized()
+    App.closeDocument(doc.Name)
+    ok = res.get("link field") and res["link field"][-3:] == ["Placement", "Position", "x"]
+    log("GH-26295", res, "PASS" if ok else "FAIL")
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 for t in [

@@ -21,6 +21,7 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <algorithm>
 #include <limits>
 #include <boost/algorithm/string/predicate.hpp>
 
@@ -212,7 +213,22 @@ QModelIndex PropertyModel::propertyIndexFromPath(const QStringList& path) const
         return {};
     }
 
+    // the same property may sit in another group for another object type, e.g. a link's
+    // Placement is not in 'Base': fall back to the group holding it (GH-26295)
+    auto hasChild = [&path](PropertyItem* group) {
+        for (int i = 0, c = group->childCount(); i < c; ++i) {
+            if (group->child(i)->propertyName() == path[1]) {
+                return true;
+            }
+        }
+        return false;
+    };
     auto it = groupItems.find(path.front());
+    if (it == groupItems.end() || !hasChild(it->second.groupItem)) {
+        it = std::find_if(groupItems.begin(), groupItems.end(), [&hasChild](const auto& group) {
+            return group.second.groupItem && hasChild(group.second.groupItem);
+        });
+    }
     if (it == groupItems.end()) {
         return {};
     }
