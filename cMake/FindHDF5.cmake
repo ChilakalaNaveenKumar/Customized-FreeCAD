@@ -37,6 +37,7 @@ endif()
 # and the config/NO_MODULE files don't provide everything. Importing the latter first
 # can cause other packages like VTK to also get the incomplete/incorrect target set
 # as a result, and the import isn't retried because by then HDF5_FOUND is already set.
+set(_hdf5_find_mode "already found")
 if(NOT HDF5_FOUND)
     set(_cmake_module_path "${CMAKE_MODULE_PATH}")
     list(REMOVE_ITEM CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cMake")

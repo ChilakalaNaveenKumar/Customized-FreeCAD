@@ -42,12 +42,12 @@ endif()
 
 # Try CMake config/NO_MODULE first, and then legacy FindMEDFile.cmake failing that.
 set(_medfile_find_mode "config")
-find_package(MEDFile NO_MODULE)
+find_package(MEDFile NO_MODULE QUIET)
 if(NOT MEDFile_FOUND)
     set(_cmake_module_path "${CMAKE_MODULE_PATH}")
     list(REMOVE_ITEM CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cMake")
     set(_medfile_find_mode "module")
-    find_package(MEDFile)
+    find_package(MEDFile QUIET)
     set(CMAKE_MODULE_PATH "${_cmake_module_path}")
 endif()
 
