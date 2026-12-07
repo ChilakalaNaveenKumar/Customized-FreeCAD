@@ -335,3 +335,12 @@ TEST(BaseQuantity, ParsesSuperscriptExponentsAndNegativeFeetInches)
     EXPECT_NEAR(Base::Quantity::parse("10' 6\" + 3/8\"").getValue(), 3209.925, 1e-9);
     EXPECT_NEAR(Base::Quantity::parse("-1 m 20 cm").getValue(), -1200.0, 1e-9);
 }
+
+// GH-7125: an unterminated [comment] must not leave the lexer in its comment state
+TEST(BaseQuantity, unterminatedCommentDoesNotBreakNextParse)
+{
+    EXPECT_THROW(Base::Quantity::parse("["), Base::ParserError);
+    EXPECT_EQ(Base::Quantity::parse("1 mm"), Base::Quantity(1.0, Base::Unit::Length));
+    EXPECT_THROW(Base::Quantity::parse("2 mm [note"), Base::ParserError);
+    EXPECT_EQ(Base::Quantity::parse("3 mm"), Base::Quantity(3.0, Base::Unit::Length));
+}
