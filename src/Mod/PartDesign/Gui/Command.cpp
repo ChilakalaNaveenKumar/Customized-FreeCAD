@@ -2970,8 +2970,13 @@ void CmdPartDesignBoolean::activated(int iMsg)
         std::vector<App::DocumentObject*> bodies;
         for (auto& results : BodyFilter.Result) {
             for (auto& result : results) {
-                if (result.getObject() != pcActiveBody) {
-                    bodies.push_back(result.getObject());
+                auto* object = result.getObject();
+                // features of the active body are its own history, only its binders can be tools
+                const bool ownFeature = PartDesign::Body::findBodyOf(object) == pcActiveBody
+                    && !object->isDerivedFrom<PartDesign::SubShapeBinder>()
+                    && !object->isDerivedFrom<PartDesign::ShapeBinder>();
+                if (object != pcActiveBody && !ownFeature) {
+                    bodies.push_back(object);
                 }
             }
         }

@@ -535,3 +535,40 @@ class TestPartDesignReproGui(unittest.TestCase):
             self.flush(100)
             self.doc.removeObject(feature.Name)
             self.doc.recompute()
+
+    # GH-22810
+    def test_boolean_command_does_not_take_features_of_the_active_body_as_tools(self):
+        def pad_body(name, low, high, height):
+            body = self.doc.addObject("PartDesign::Body", name)
+            sketch = body.newObject("Sketcher::SketchObject", name + "Sketch")
+            sketch.AttachmentSupport = [(body.Origin.OriginFeatures[3], "")]
+            sketch.MapMode = "FlatFace"
+            points = [(low, low), (high, low), (high, high), (low, high)]
+            for start, end in zip(points, points[1:] + points[:1]):
+                sketch.addGeometry(
+                    Part.LineSegment(FreeCAD.Vector(*start, 0), FreeCAD.Vector(*end, 0))
+                )
+            self.doc.recompute()
+            pad = body.newObject("PartDesign::Pad", name + "Pad")
+            pad.Profile = sketch
+            pad.Length = height
+            self.doc.recompute()
+            return body, pad
+
+        bottom, _ = pad_body("Bottom", 0, 20, 5)
+        top, top_pad = pad_body("Top", 5, 15, 10)
+        binder = top.newObject("PartDesign::SubShapeBinder", "Binder")
+        binder.Support = [(bottom, "")]
+        self.doc.recompute()
+        FreeCADGui.ActiveDocument.ActiveView.setActiveObject("pdbody", top)
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(binder)
+        FreeCADGui.Selection.addSelection(top_pad)
+        FreeCADGui.runCommand("PartDesign_Boolean")
+        self.flush(200)
+        boolean = [o for o in self.doc.Objects if o.TypeId == "PartDesign::Boolean"][0]
+        self.assertEqual([tool.Name for tool in boolean.Group], [binder.Name])
+        self.assertEqual(boolean.BaseFeature, top_pad)
+        self.assertIn(top_pad, top.Group)
+        self.assertTrue(boolean.isValid())
+        self.assertAlmostEqual(boolean.Shape.Volume, 20 * 20 * 5 + 10 * 10 * 5)
