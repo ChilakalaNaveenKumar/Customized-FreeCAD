@@ -637,14 +637,20 @@ void ActionGroup::onToggled(bool check)
 void ActionGroup::onActivated(QAction* act)
 {
     int index = groupAction()->actions().indexOf(act);
-    this->setIcon(act->icon());
     if (_rememberLast) {
+        this->setIcon(act->icon());
         if (!this->_isMode) {
             this->action()->setToolTip(act->toolTip());
         }
         this->setProperty("defaultAction", QVariant(index));
     }
+    else if (dynamic_cast<GroupCommand*>(command())) {
+        // GroupCommand::setup() owns icon and tool tip of a group that keeps its default tool;
+        // the child tool tip is already formatted and would show the title twice (GH-29587)
+        this->setProperty("defaultAction", QVariant(0));
+    }
     else {
+        this->setIcon(act->icon());
         // for Std_RecentMacros and Std_RecentFiles
         if (!this->_isMode) {
             QString str = act->text();

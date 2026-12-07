@@ -2647,6 +2647,48 @@ def t_33445():
     log("GH-33445", res, "PASS" if ok else "FAIL")
 
 
+def t_29587():
+    # picking New Sketch from the PartDesign_CompSketches drop-down keeps one title in the tool tip (GH-29587)
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    start_wb = Gui.activeWorkbench().name()
+    Gui.activateWorkbench("PartDesignWorkbench")
+    doc = App.newDocument("T29587")
+    body = doc.addObject("PartDesign::Body", "Body")
+    doc.recompute()
+    pump(500)
+    group = mw.findChild(QtGui.QAction, "PartDesign_CompSketches")
+    kids = Gui.Command.get("PartDesign_CompSketches").getAction()
+    before = group.toolTip()
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(
+        body.Origin.OriginFeatures[3]
+    )  # XY plane: New Sketch opens its editor
+    # the drop-down entry is the child action whose text is the group's default (New Sketch)
+    child = next((k for k in kids if k.text().replace("&", "") == "New Sketch"), None)
+    res = {"child": child is not None}
+    if child is not None:
+        child.trigger()
+        pump(1500)
+        res["editing"] = Gui.ActiveDocument.getInEdit() is not None
+        after = group.toolTip()
+        res["titles before"] = before.count("<b>")
+        res["titles after"] = after.count("<b>")
+        if Gui.ActiveDocument.getInEdit() is not None:
+            Gui.ActiveDocument.resetEdit()
+    if Gui.Control.activeDialog():
+        Gui.Control.closeDialog()
+    pump(300)
+    mw.showMinimized()
+    App.closeDocument(doc.Name)
+    Gui.activateWorkbench(start_wb)
+    log(
+        "GH-29587",
+        res,
+        "PASS" if res.get("titles after") == 1 and res.get("titles before") == 1 else "FAIL",
+    )
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 for t in [
