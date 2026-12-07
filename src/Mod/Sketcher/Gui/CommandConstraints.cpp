@@ -1441,6 +1441,12 @@ public:
         Gui::Selection().rmvSelectionGate();
     }
 
+    void quit() override
+    {
+        removeUnusedExternalReferences();
+        DrawSketchHandler::quit();
+    }
+
     void deactivated() override
     {
         setViewerSelectionEnabled(sketchgui, false);
@@ -2017,6 +2023,7 @@ protected:
             if ((cmd->allowedSelSequences).at(token).at(seqIndex) & selectionType) {
                 if (seqIndex == (cmd->allowedSelSequences).at(token).size() - 1) {
                     cmd->applyConstraint(selSeq, token);
+                    addedExternalReferences.clear();  // now used by the constraint
 
                     selSeq.clear();
                     resetOngoingSequences();
@@ -2051,6 +2058,7 @@ protected:
                 addProjectedExternalReference(sketchgui->getSketchObject(), source, subName);
             commitCommand();
             if (externalGeoId != GeoEnum::GeoUndef) {
+                addedExternalReferences.emplace_back(source, subName);
                 return externalGeoId;
             }
         }
@@ -2067,6 +2075,33 @@ protected:
                          QT_TRANSLATE_NOOP("Notifications", "Failed to add external geometry"));
         return GeoEnum::GeoUndef;
     }
+
+    // External geometry created for a pick that never became part of a constraint
+    void removeUnusedExternalReferences()
+    {
+        if (addedExternalReferences.empty()) {
+            return;
+        }
+
+        Sketcher::SketchObject* obj = sketchgui->getSketchObject();
+        try {
+            openCommand(QT_TRANSLATE_NOOP("Command", "Remove unused external geometry"));
+            for (auto it = addedExternalReferences.rbegin(); it != addedExternalReferences.rend();
+                 ++it) {
+                const int geoId = findExternalReference(obj, it->first, it->second);
+                if (geoId != GeoEnum::GeoUndef) {
+                    Gui::cmdAppObjectArgs(obj, "delExternal(%d)", GeoEnum::RefExt - geoId);
+                }
+            }
+            commitCommand();
+        }
+        catch (const Base::Exception&) {
+            abortCommand();
+        }
+        addedExternalReferences.clear();
+    }
+
+    std::vector<std::pair<App::DocumentObject*, std::string>> addedExternalReferences;
 };
 
 void CmdSketcherConstraint::activated(int /*iMsg*/)
