@@ -273,3 +273,9 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
 
         directory = AssetOpenDialog._get_default_directory(None, ToolBit)
         self.assertEqual(directory.parts[-2:], ("Tools", "Bit"))
+
+    def test102_builtin_shape_with_hyphenated_file_name(self):
+        from Path.Tool.shape import ToolBitShapeVBit
+
+        self.assertTrue(ToolBitShapeVBit("v-bit").is_builtin)
+        self.assertFalse(ToolBitShapeVBit("my_custom_vbit").is_builtin)

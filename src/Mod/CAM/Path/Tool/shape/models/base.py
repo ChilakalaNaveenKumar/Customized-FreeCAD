@@ -125,7 +125,8 @@ class ToolBitShape(Asset):
         Returns:
             bool: True if the shape is built-in, False otherwise.
         """
-        return self.name.lower() == self.id
+        # built-in files are named v-bit.fcstd, thread-mill.fcstd for the VBit, ThreadMill classes
+        return self.name.lower() == self.id.replace("-", "").replace("_", "")
 
     @classmethod
     def _get_shape_class_from_doc(cls, doc: "FreeCAD.Document") -> Type["ToolBitShape"]:
