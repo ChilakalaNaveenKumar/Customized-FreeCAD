@@ -196,6 +196,8 @@ void DlgMaterialImp::reject()
 
 void DlgMaterialImp::setMaterial(const std::vector<App::DocumentObject*>& objects)
 {
+    // showing the material must not write it back to the selection
+    QSignalBlocker block(d->ui.widgetMaterial);
     for (auto it : objects) {
         if (auto prop = dynamic_cast<Materials::PropertyMaterial*>(it->getPropertyByName("ShapeMaterial"))) {
             try {

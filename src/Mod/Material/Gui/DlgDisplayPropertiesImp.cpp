@@ -314,6 +314,8 @@ void DlgDisplayPropertiesImp::slotChangedObject(const Gui::ViewProvider& obj,
             if (prop_name == "ShapeAppearance") {
                 auto& values = static_cast<const App::PropertyMaterialList&>(prop).getValues();
                 auto& material = values[0];
+                // showing the material must not write it back to the selection
+                QSignalBlocker block(d->ui.widgetMaterial);
                 d->ui.widgetMaterial->setMaterial(QString::fromStdString(material.uuid));
             }
         }
@@ -371,7 +373,9 @@ void DlgDisplayPropertiesImp::onButtonCustomAppearanceClicked()
             dlg.setDefaultMaterial(mat);
         }
     }
-    dlg.exec();
+    if (dlg.exec() != QDialog::Accepted) {
+        return;
+    }
     App::Material mat = dlg.getCustomMaterial();
     for (auto vp : Provider) {
         if (auto vpg = dynamic_cast<Gui::ViewProviderGeometryObject*>(vp)) {
@@ -572,6 +576,7 @@ void DlgDisplayPropertiesImp::setShapeAppearance(const std::vector<Gui::ViewProv
                 dynamic_cast<App::PropertyMaterialList*>(view->getPropertyByName("ShapeAppearance"))) {
             material = true;
             mat = prop->getValues()[0];
+            QSignalBlocker block(d->ui.widgetMaterial);
             d->ui.widgetMaterial->setMaterial(QString::fromStdString(mat.uuid));
             break;
         }
