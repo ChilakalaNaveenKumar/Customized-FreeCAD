@@ -236,3 +236,26 @@ FreeCADGui.addCommand("Test_TestWork", TestWorkbenchCmd())
 FreeCADGui.addCommand("Test_TestCreateMenu", TestCreateMenuCmd())
 FreeCADGui.addCommand("Test_TestDeleteMenu", TestDeleteMenuCmd())
 FreeCADGui.addCommand("Test_InsertFeature", TestInsertFeatureCmd())
+
+
+# ---------------------------------------------------------------------------
+# unit test for the insert command
+# ---------------------------------------------------------------------------
+
+import unittest
+
+
+class InsertFeatureCommandTest(unittest.TestCase):
+    def testWithoutDocumentOnlyReportsIt(self):
+        # PIT-P1435: the message goes to FreeCAD.Console, the module level function does not exist
+        for name in list(FreeCAD.listDocuments()):
+            FreeCAD.closeDocument(name)
+        FreeCADGui.runCommand("Test_InsertFeature")
+
+    def testWithDocumentInsertsAFeature(self):
+        doc = FreeCAD.newDocument("InsertFeature")
+        try:
+            FreeCADGui.runCommand("Test_InsertFeature")
+            self.assertEqual([o.TypeId for o in doc.Objects], ["App::FeatureTest"])
+        finally:
+            FreeCAD.closeDocument(doc.Name)
