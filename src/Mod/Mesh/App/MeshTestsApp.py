@@ -906,6 +906,30 @@ class MeshRobustnessCases(unittest.TestCase):
         finally:
             FreeCAD.closeDocument(doc.Name)
 
+    def _insertObj(self, name, text):
+        path = self._write(name, text)
+        doc = FreeCAD.newDocument("ObjNames")
+        try:
+            Mesh.insert(path, doc.Name)
+            return [o.Label for o in doc.Objects]
+        finally:
+            FreeCAD.closeDocument(doc.Name)
+
+    def testObjGroupNamesBecomeObjectLabels(self):
+        verts = "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nv 1 1 1\n"
+        labels = self._insertObj("groups.obj", verts + "g first\nf 1 2 3\ng second\nf 2 3 4\n")
+        self.assertEqual(labels, ["first", "second"])
+
+    def testObjObjectLinesSplitTheMesh(self):
+        verts = "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nv 1 1 1\n"
+        labels = self._insertObj("objects.obj", verts + "o Left\nf 1 2 3\no Right\nf 2 3 4\n")
+        self.assertEqual(labels, ["Left", "Right"])
+
+    def testObjFaceBeforeFirstGroupKeepsNames(self):
+        verts = "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nv 1 1 1\n"
+        labels = self._insertObj("early.obj", verts + "f 1 2 3\ng second\nf 2 3 4\n")
+        self.assertEqual(labels[1], "second")
+
     def testThreeMfKeepsCoordinatePrecision(self):
         mesh = Mesh.Mesh([(0.0, 0.0, 0.0), (12345.678, 0.0, 0.0), (0.0, 54321.123, 0.0)])
         path = join(self.tmp, "precision.3mf")

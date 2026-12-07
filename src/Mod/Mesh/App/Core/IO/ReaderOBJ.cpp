@@ -77,7 +77,7 @@ public:
         else if (MatchVertexWithColor(token_results)) {
             LoadVertexWithColor(token_results);
         }
-        else if (MatchGroup(token_results)) {
+        else if (MatchGroup(token_results) || MatchObject(token_results)) {
             LoadGroup(token_results);
         }
         else if (MatchLibrary(token_results)) {
@@ -127,7 +127,6 @@ private:
         return boost::starts_with(line, "vn ") ||
                boost::starts_with(line, "vt ") ||
                boost::starts_with(line, "s ") ||
-               boost::starts_with(line, "o ") ||
                boost::starts_with(line, "#");
         // clang-format on
     }
@@ -188,6 +187,11 @@ private:
         groupName = Base::Tools::escapedUnicodeToUtf8(tokens[1]);
     }
 
+    bool MatchObject(const string_list& tokens) const
+    {
+        return tokens[0] == "o" && tokens.size() == 2;
+    }
+
     bool MatchLibrary(const string_list& tokens) const
     {
         return tokens[0] == "mtllib" && tokens.size() == 2;
@@ -246,10 +250,8 @@ private:
     {
         // starts a new segment
         if (new_segment) {
-            if (!groupName.empty()) {
-                _groupNames.push_back(groupName);
-                groupName.clear();
-            }
+            _segmentNames.push_back(groupName);
+            groupName.clear();
             new_segment = false;
             segment++;
         }
@@ -276,6 +278,12 @@ public:
         return _materialNames;
     }
 
+    // name of each segment, indexed by the facet property minus one
+    const std::vector<std::string>& GetSegmentNames() const
+    {
+        return _segmentNames;
+    }
+
 private:
     string_list token_results;
     MeshIO::Binding rgb_value = MeshIO::OVERALL;
@@ -286,7 +294,7 @@ private:
     std::string groupName;
     std::string materialName;
     Material* _material;
-    std::vector<std::string> _groupNames;
+    std::vector<std::string> _segmentNames;
     std::vector<MaterialPerSegment> _materialNames;
 };
 
@@ -334,6 +342,17 @@ bool ReaderOBJ::Load(std::istream& str)
     MeshPointFacetAdjacency meshAdj(reader.meshPoints.size(), reader.meshFacets);
     meshAdj.SetFacetNeighbourhood();
     _kernel.Adopt(reader.meshPoints, reader.meshFacets);
+
+    // keep the names of the segments that still have facets
+    _groupNames.clear();
+    unsigned long last = 0;
+    for (const auto& facet : _kernel.GetFacets()) {
+        if (facet._ulProp != last && facet._ulProp >= 1
+            && facet._ulProp <= reader.GetSegmentNames().size()) {
+            _groupNames.push_back(reader.GetSegmentNames()[facet._ulProp - 1]);
+        }
+        last = facet._ulProp;
+    }
 
     return true;
 }
