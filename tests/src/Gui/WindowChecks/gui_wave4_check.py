@@ -2929,6 +2929,47 @@ def t_25059():
     log("GH-25059", res, "PASS" if ok else "FAIL")
 
 
+def t_25006():
+    # 'Docked' while a docked view is active docks the undocked view of another document (GH-25006)
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    d1 = App.newDocument("T25006a")
+    pump(300)
+    d2 = App.newDocument("T25006b")
+    pump(300)
+    Gui.getDocument(d1.Name).activeView()
+    mw.setActiveWindow(Gui.getDocument(d1.Name).mdiViewsOfType("Gui::View3DInventor")[0])
+    pump(300)
+    Gui.runCommand("Std_ViewDockUndockFullscreen", 1)  # undock the first document's view
+    pump(800)
+
+    def modes():
+        out = []
+        for d in (d1, d2):
+            for v in Gui.getDocument(d.Name).mdiViewsOfType("Gui::View3DInventor"):
+                out.append(v.graphicsView().window() is mw)
+        return out
+
+    res = {"after undock (in main window)": modes()}
+    mw.setActiveWindow(Gui.getDocument(d2.Name).mdiViewsOfType("Gui::View3DInventor")[0])
+    pump(300)
+    Gui.runCommand("Std_ViewDockUndockFullscreen", 0)  # Docked, from the menu
+    pump(1000)
+    res["after dock (in main window)"] = modes()
+    Gui.runCommand("Std_ViewDockUndockFullscreen", 0)  # nothing undocked: no change
+    pump(500)
+    res["again"] = modes()
+    mw.showMinimized()
+    App.closeDocument(d1.Name)
+    App.closeDocument(d2.Name)
+    ok = (
+        res["after undock (in main window)"].count(False) == 1
+        and all(res["after dock (in main window)"])
+        and all(res["again"])
+    )
+    log("GH-25006", res, "PASS" if ok else "FAIL")
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 

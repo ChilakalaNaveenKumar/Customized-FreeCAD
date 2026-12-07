@@ -2049,7 +2049,7 @@ void StdViewDockUndockFullscreen::activated(int iMsg)
         return;
     }
 
-    const auto oldmode = view->currentViewMode();
+    auto oldmode = view->currentViewMode();
     auto mode = (MDIView::ViewMode)iMsg;
 
     // Pressing the same button again toggles the view back to docked.
@@ -2058,7 +2058,23 @@ void StdViewDockUndockFullscreen::activated(int iMsg)
     }
 
     if (mode == oldmode) {
-        return;
+        // 'Docked' from the menu: the docked view is active, so dock the last undocked view
+        // of any document instead (GH-25006)
+        MDIView* undocked = nullptr;
+        for (auto appDoc : App::GetApplication().getDocuments()) {
+            if (auto guiDoc = Application::Instance->getDocument(appDoc)) {
+                for (auto v : guiDoc->getMDIViews()) {
+                    if (v->currentViewMode() != MDIView::Child) {
+                        undocked = v;
+                    }
+                }
+            }
+        }
+        if (mode != MDIView::Child || !undocked) {
+            return;
+        }
+        view = undocked;
+        oldmode = view->currentViewMode();
     }
 
     // Changing the view mode after an mdi view was already visible causes
