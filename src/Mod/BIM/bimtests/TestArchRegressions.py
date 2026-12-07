@@ -504,3 +504,19 @@ class TestArchRegressions(TestArchBase.TestArchBase):
         self.assertEqual([b[0] for b in space.Boundaries], [box2])
         space.Proxy.removeSubobjects(space, [box2])
         self.assertEqual(space.Boundaries, [])
+
+    def test_roof_default_run_of_a_non_planar_wire(self):
+        """A wire that does not lie in a plane gives the half diagonal as run."""
+        import Part
+        import ArchRoof
+
+        wire = Part.makePolygon(
+            [
+                App.Vector(0, 0, 0),
+                App.Vector(1000, 0, 0),
+                App.Vector(1000, 1000, 500),
+                App.Vector(0, 1000, 0),
+                App.Vector(0, 0, 0),
+            ]
+        )
+        self.assertAlmostEqual(ArchRoof.default_run(wire), wire.BoundBox.DiagonalLength / 2)

@@ -813,7 +813,7 @@ _COIN_SVG_BUSY = False
 def getCoinSVG(cutplane, objs, cameradata=None, linewidth=0.2, singleface=False, facecolor=None):
     """Render objs with an offscreen Coin viewer; refuse to re-enter (#24929): the viewer
     processes events, a page recompute calls back here and the nested recompute crashed."""
-    global _COIN_SVG_BUSY
+    global _COIN_SVG_BUSY, ISRENDERING
     if _COIN_SVG_BUSY:
         FreeCAD.Console.PrintWarning("ArchSectionPlane: Coin rendering already running, skipped\n")
         return ""
@@ -822,6 +822,8 @@ def getCoinSVG(cutplane, objs, cameradata=None, linewidth=0.2, singleface=False,
         return _getCoinSVG(cutplane, objs, cameradata, linewidth, singleface, facecolor)
     finally:
         _COIN_SVG_BUSY = False
+        # an exception in the renderer must not block the next run
+        ISRENDERING = False
 
 
 def _getCoinSVG(cutplane, objs, cameradata=None, linewidth=0.2, singleface=False, facecolor=None):

@@ -73,8 +73,11 @@ def adjust_list_len(lst, newLn, val):
 def default_run(wire):
     """Returns the inscribed radius of the wire (found by inward offsets),
     the run at which opposite slopes meet over its widest part"""
-    face = Part.Face(wire)
     lo, hi = 0.0, wire.BoundBox.DiagonalLength / 2
+    try:
+        face = Part.Face(wire)
+    except Part.OCCError:  # not planar
+        return hi
     while hi - lo > 1.0:
         mid = (lo + hi) / 2
         try:
