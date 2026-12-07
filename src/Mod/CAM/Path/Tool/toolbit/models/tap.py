@@ -54,13 +54,12 @@ class ToolBitTap(ToolBit, CuttingToolMixin, RotaryToolBitMixin):
         else:
             rotation = spindle_direction
 
-        if isinstance(pitch_raw, FreeCAD.Units.Quantity):
-            pitch_mm = pitch_raw.getValueAs("mm")
-        else:
-            pitch_mm = FreeCAD.Units.Quantity(str(pitch_raw)).getValueAs("mm")
-
         if pitch_raw:
             try:
+                if isinstance(pitch_raw, FreeCAD.Units.Quantity):
+                    pitch_mm = pitch_raw.getValueAs("mm")
+                else:
+                    pitch_mm = FreeCAD.Units.Quantity(str(pitch_raw)).getValueAs("mm")
                 if is_imperial_pitch(pitch_raw):
                     tpi = round(25.4 / pitch_mm, 2)
                     pitch = f"{int(tpi) if tpi == int(tpi) else tpi} TPI"

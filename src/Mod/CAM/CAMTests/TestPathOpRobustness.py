@@ -6,6 +6,8 @@ import FreeCAD
 
 import Part
 import Path
+from Path.Tool.toolbit import ToolBitEndmill
+from Path.Tool.shape import ToolBitShapeEndmill
 import Path.Main.Job as PathJob
 import PathScripts.PathUtils as PathUtils
 import Path.Op.Custom as PathCustom
@@ -119,3 +121,7 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
         angle = get_unset_value_for("App::PropertyAngle")
         self.assertEqual(angle.Unit, FreeCAD.Units.Angle)
         self.assertEqual(angle.Value, 0)
+
+    def test70_toolbit_property_label(self):
+        bit = ToolBitEndmill(ToolBitShapeEndmill("e1"), id="label_test")
+        self.assertEqual(bit.get_property_label_from_name("Diameter"), "Diameter")

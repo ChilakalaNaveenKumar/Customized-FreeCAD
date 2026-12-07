@@ -730,7 +730,7 @@ class ToolBit(Asset, ABC):
         return self.obj.setPropertyByName(name, value)
 
     def get_property_label_from_name(self, name: str):
-        return self.obj.getPropertyByName
+        return self._tool_bit_shape.get_parameter_label(name)
 
     def get_icon(self) -> Optional[ToolBitShapeIcon]:
         """
