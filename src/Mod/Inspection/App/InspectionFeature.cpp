@@ -648,6 +648,20 @@ void PropertyDistanceList::Save(Base::Writer& writer) const
 void PropertyDistanceList::Restore(Base::XMLReader& reader)
 {
     reader.readElement("FloatList");
+    if (!reader.hasAttribute("file")) {
+        // values written inline when the XML is forced
+        const auto count = reader.getAttribute<unsigned long>("count");
+        std::vector<float> values;
+        values.reserve(count);
+        for (unsigned long i = 0; i < count; i++) {
+            reader.readElement("F");
+            values.push_back(static_cast<float>(reader.getAttribute<double>("v")));
+        }
+        reader.readEndElement("FloatList");
+        setValues(values);
+        return;
+    }
+
     std::string file(reader.getAttribute<const char*>("file"));
 
     if (!file.empty()) {
@@ -977,6 +991,7 @@ App::DocumentObjectExecReturn* Feature::execute()
 
         for (unsigned int i = 0; i < count; i++) {
             res += fMap(i);
+            seq.next();
         }
     }
 
