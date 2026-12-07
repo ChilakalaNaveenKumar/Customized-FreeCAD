@@ -25,6 +25,8 @@
 
 #include <gtest/gtest.h>
 
+#include <limits>
+
 #include <FCConfig.h>
 
 #include <Base/Writer.h>
@@ -38,6 +40,7 @@
 #include <App/PropertyLinks.h>
 #include <App/PropertyPythonObject.h>
 #include <App/PropertyStandard.h>
+#include <App/PropertyUnits.h>
 #include <App/VarSet.h>
 
 #include <src/App/InitApplication.h>
@@ -1033,4 +1036,12 @@ TEST(PropertyFileIncludedPython, tupleWithFileObject)
     );
     Base::PyGILStateLocker lock;
     EXPECT_TRUE(Base::Interpreter().runStringObject("_fresult").isTrue());
+}
+
+// PIT-P0113: an unconstrained quantity has no lower bound (not the smallest positive double)
+TEST(PropertyQuantityConstraint, unconstrainedMinimumIsLowest)
+{
+    App::PropertyQuantityConstraint prop;
+    EXPECT_EQ(prop.getMinimum(), std::numeric_limits<double>::lowest());
+    EXPECT_EQ(prop.getMaximum(), std::numeric_limits<double>::max());
 }

@@ -1053,7 +1053,7 @@ PropertyPlacementLink::~PropertyPlacementLink() = default;
 
 App::Placement* PropertyPlacementLink::getPlacementObject() const
 {
-    if (_pcLink->isDerivedFrom<App::Placement>()) {
+    if (_pcLink && _pcLink->isDerivedFrom<App::Placement>()) {
         return dynamic_cast<App::Placement*>(_pcLink);
     }
     return nullptr;
