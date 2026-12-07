@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 #include <Base/Handle.h>
+#include <Base/PyExport.h>
 
 class Data: public Base::Handled
 {
@@ -69,4 +70,38 @@ TEST(Reference, TestRefHandle)
     EXPECT_EQ(data.getRefCount(), 2);
     data->unref();
     EXPECT_EQ(data.getRefCount(), 1);
+}
+
+namespace
+{
+struct Counted
+{
+    int refs {0};
+    bool released {false};
+    void IncRef()
+    {
+        ++refs;
+    }
+    void DecRef()
+    {
+        if (--refs == 0) {
+            released = true;
+        }
+    }
+};
+}  // namespace
+
+// PIT-P0190: self-assignment of the last PyHandle must not release the object
+TEST(PyHandle, SelfAssignmentKeepsObject)
+{
+    Counted object;
+    {
+        Base::PyHandle<Counted> handle(&object);
+        const Base::PyHandle<Counted>& alias = handle;
+        handle = alias;
+        EXPECT_EQ(object.refs, 1);
+        EXPECT_FALSE(object.released);
+        EXPECT_EQ(&*alias, &object);
+    }
+    EXPECT_EQ(object.refs, 0);
 }

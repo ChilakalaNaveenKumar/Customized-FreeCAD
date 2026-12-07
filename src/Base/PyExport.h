@@ -161,28 +161,21 @@ public:
     // assign operator from a pointer
     PyHandle<HandledType>& operator=(/*const*/ HandledType* other)
     {
+        // take the new reference first so assigning the same object cannot destroy it
+        if (other) {
+            other->IncRef();
+        }
         if (_pHandles) {
             _pHandles->DecRef();
         }
-        // FIXME: Should be without "->_pHandles", shouldn't it? (Werner)
-        _pHandles = other;  //_pHandles = other->_pHandles;
-        if (_pHandles) {
-            _pHandles->IncRef();
-        }
+        _pHandles = other;
         return *this;
     }
 
     // assign operator from a handle
     PyHandle<HandledType>& operator=(const PyHandle<HandledType>& other)
     {
-        if (_pHandles) {
-            _pHandles->DecRef();
-        }
-        _pHandles = other._pHandles;
-        if (_pHandles) {
-            _pHandles->IncRef();
-        }
-        return *this;
+        return *this = other._pHandles;
     }
 
     /// dereference operators
@@ -200,7 +193,7 @@ public:
     /// dereference operators
     const HandledType& operator*() const
     {
-        return _pHandles;
+        return *_pHandles;
     }
 
     /// dereference operators
