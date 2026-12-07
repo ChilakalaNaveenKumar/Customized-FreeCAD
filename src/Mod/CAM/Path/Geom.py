@@ -481,7 +481,7 @@ def edgeForCmd(cmd, startPoint):
         B = xy(endPoint - center)
         d = -B.x * A.y + B.y * A.x
 
-        if isRoughly(d, 0, 0.005):
+        if isRoughly(d, 0, 0.005) and A.dot(B) < 0:
             # Path.Log.debug(
             #    "Half circle arc at: (%.2f, %.2f, %.2f)" % (center.x, center.y, center.z)
             # )

@@ -1016,3 +1016,21 @@ class TestPathGeom(PathTestBase):
         self.assertRoughly(comb[1].Faces[0].Area, 36)
         self.assertRoughly(comb[2].Faces[0].Area, 20)  # face 2 absorbed by face 3
         self.assertRoughly(comb[3].Faces[0].Area, 25)
+
+    def test_edgeForCmd_very_short_arc_is_not_a_half_circle(self):
+        """A short arc on a big radius has a tiny cross product but is not half a circle."""
+        radius = 2.5
+        for name, sign in (("G3", 1), ("G2", -1)):
+            span = 0.0005 * sign
+            start = Vector(radius, 0, 0)
+            end = Vector(radius * math.cos(span), radius * math.sin(span), 0)
+            cmd = Path.Command(name, {"X": end.x, "Y": end.y, "Z": 0, "I": -radius, "J": 0, "K": 0})
+            edge = Path.Geom.edgeForCmd(cmd, start)
+            self.assertAlmostEqual(edge.Length, radius * abs(span), delta=1e-4, msg=name)
+
+    def test_edgeForCmd_half_circle_still_a_half_circle(self):
+        start = Vector(2.5, 0, 0)
+        for name in ("G2", "G3"):
+            cmd = Path.Command(name, {"X": -2.5, "Y": 0, "Z": 0, "I": -2.5, "J": 0, "K": 0})
+            edge = Path.Geom.edgeForCmd(cmd, start)
+            self.assertAlmostEqual(edge.Length, math.pi * 2.5, delta=1e-4, msg=name)
