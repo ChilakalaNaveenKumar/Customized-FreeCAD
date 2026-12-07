@@ -2103,8 +2103,13 @@ App::Range PropertySheet::getRange(const char* range, bool silent) const
     else {
         std::string addr(range, sep);
 
-        auto findCell = [this, &addr](CellAddress caddr, int r, int c) -> CellAddress {
-            if (!getValue(caddr)) {
+        // a cell that only carries a style is not part of an auto-extended range
+        auto isFilled = [this](CellAddress caddr) {
+            auto cell = getValue(caddr);
+            return cell && cell->getExpression();
+        };
+        auto findCell = [&addr, &isFilled](CellAddress caddr, int r, int c) -> CellAddress {
+            if (!isFilled(caddr)) {
                 return CellAddress();
             }
             if (addr == "-") {
@@ -2116,7 +2121,7 @@ App::Range PropertySheet::getRange(const char* range, bool silent) const
             for (;;) {
                 caddr.setRow(caddr.row() + r);
                 caddr.setCol(caddr.col() + c);
-                if (!caddr.isValid() || !getValue(caddr)) {
+                if (!caddr.isValid() || !isFilled(caddr)) {
                     break;
                 }
             }

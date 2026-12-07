@@ -2299,3 +2299,14 @@ class SpreadsheetCases(unittest.TestCase):
         self.doc.recompute()
         self.assertEqual(sheet.getBackground("A1"), (1.0, 0.0, 0.0, 1.0))
         self.assertEqual(sheet.getForeground("A1"), (0.0, 1.0, 0.0, 1.0))
+
+    def testAutoExtentStopsAtStyledEmptyCell(self):
+        """A range extended with '|' does not run on over cells that only carry a style"""
+        sheet = self.doc.addObject("Spreadsheet::Sheet", "Spreadsheet")
+        sheet.set("A1", "x")
+        sheet.set("A2", "y")
+        sheet.setStyle("A3", "bold")
+        sheet.setStyle("A4", "bold")
+        self.doc.recompute()
+        self.assertEqual(len(sheet.cells["A1:|"]), 2)
+        self.assertEqual(len(sheet.cells["|:A2"]), 2)
