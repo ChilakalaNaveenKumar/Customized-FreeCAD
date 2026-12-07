@@ -159,7 +159,9 @@ class _PropertyEditorInteger(_PropertyEditor):
     """Editor for integer values - uses a spin box."""
 
     def widget(self, parent):
-        return QtGui.QSpinBox(parent)
+        box = QtGui.QSpinBox(parent)
+        box.setRange(-2147483647, 2147483647)
+        return box
 
     def setEditorData(self, widget):
         value = self.propertyValue()
@@ -175,7 +177,10 @@ class _PropertyEditorFloat(_PropertyEditor):
     """Editor for float values - uses a double spin box."""
 
     def widget(self, parent):
-        return QtGui.QDoubleSpinBox(parent)
+        box = QtGui.QDoubleSpinBox(parent)
+        box.setRange(-1e9, 1e9)
+        box.setDecimals(6)
+        return box
 
     def setEditorData(self, widget):
         value = self.propertyValue()

@@ -268,5 +268,22 @@ class TestLabelPropertyEditorWidget(unittest.TestCase):
         # No assertions needed, just ensure it doesn't raise errors
 
 
+class TestPropertyEditorSpinBoxRanges(unittest.TestCase):
+    def test_integer_and_float_editors_do_not_clip_to_99(self):
+        from Path.Base.Gui import PropertyEditor, SetupSheetOpPrototype
+
+        for module, int_cls, float_cls in (
+            (PropertyEditor, "_PropertyEditorInteger", "_PropertyEditorFloat"),
+            (SetupSheetOpPrototype, "_PropertyIntegerEditor", "_PropertyFloatEditor"),
+        ):
+            with self.subTest(module=module.__name__):
+                int_box = object.__new__(getattr(module, int_cls)).widget(None)
+                float_box = object.__new__(getattr(module, float_cls)).widget(None)
+                self.assertGreater(int_box.maximum(), 100000)
+                self.assertLess(int_box.minimum(), 0)
+                self.assertGreater(float_box.maximum(), 100000)
+                self.assertLess(float_box.minimum(), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
