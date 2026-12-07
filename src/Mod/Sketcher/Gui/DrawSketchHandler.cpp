@@ -1552,9 +1552,7 @@ bool DrawSketchHandler::filterRedundantAutoConstraints(
                 int removeindex = redundantconstraintindex - lastsketchconstraintindex - 1;
                 autoConstraints.erase(std::next(autoConstraints.begin(), removeindex));
             }
-            else {
-                return false;
-            }
+            // else: the redundancy was already in the sketch, same as for conflicts below
         }
 
         // NOTE: If we removed all redundants in the list, then at this moment there are no
