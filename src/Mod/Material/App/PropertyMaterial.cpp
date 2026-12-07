@@ -27,9 +27,11 @@
 
 
 #include <App/Application.h>
+#include <Base/Console.h>
 #include <Base/Writer.h>
 #include <Gui/MetaTypes.h>
 
+#include "Exceptions.h"
 #include "MaterialManager.h"
 #include "MaterialPy.h"
 #include "PropertyMaterial.h"
@@ -93,7 +95,13 @@ void PropertyMaterial::Restore(Base::XMLReader& reader)
     // get the value of my Attribute
     auto uuid = reader.getAttribute<const char*>("uuid");
 
-    setValue(*MaterialManager::getManager().getMaterial(QString::fromLatin1(uuid)));
+    try {
+        setValue(*MaterialManager::getManager().getMaterial(QString::fromLatin1(uuid)));
+    }
+    catch (const MaterialNotFound&) {
+        // keep the document loadable when the card is no longer installed
+        Base::Console().warning("Material '{}' not found, keeping the default material\n", uuid);
+    }
 }
 
 const char* PropertyMaterial::getEditorName() const

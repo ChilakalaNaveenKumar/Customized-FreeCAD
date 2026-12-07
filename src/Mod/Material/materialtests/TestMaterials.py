@@ -26,7 +26,10 @@
 Test module for FreeCAD material cards and APIs
 """
 
+import os
+import tempfile
 import unittest
+import zipfile
 import FreeCAD
 import Materials
 import sys
@@ -266,6 +269,34 @@ class MaterialTestCases(unittest.TestCase):
         finally:
             FreeCAD.closeDocument(doc.Name)
             param.SetString("DefaultMaterial", saved)
+
+    def testMissingMaterialDoesNotBreakDocumentLoad(self):
+        """A document whose ShapeMaterial card is gone still opens cleanly"""
+        doc = FreeCAD.newDocument("MissingMaterialTest")
+        box = doc.addObject("Part::Box", "Box")
+        doc.recompute()
+        known = box.ShapeMaterial.UUID
+        folder = tempfile.mkdtemp()
+        good = os.path.join(folder, "good.FCStd")
+        bad = os.path.join(folder, "bad.FCStd")
+        doc.saveAs(good)
+        FreeCAD.closeDocument(doc.Name)
+        with zipfile.ZipFile(good) as zin, zipfile.ZipFile(bad, "w") as zout:
+            for name in zin.namelist():
+                data = zin.read(name)
+                if name == "Document.xml":
+                    data = data.replace(known.encode(), b"00000000-0000-0000-0000-0000000000aa")
+                zout.writestr(name, data)
+        reopened = FreeCAD.openDocument(bad)
+        try:
+            self.assertIsNotNone(reopened.getObject("Box"))
+            self.assertTrue(reopened.Box.ShapeMaterial.UUID)
+            self.assertNotIn("Restore", reopened.Box.State)
+        finally:
+            FreeCAD.closeDocument(reopened.Name)
+            os.remove(good)
+            os.remove(bad)
+            os.rmdir(folder)
 
     def testMaterialsWithModel(self):
         """
