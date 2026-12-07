@@ -4698,10 +4698,10 @@ TopoShape& TopoShape::makeElementPrism(const TopoShape& base, const gp_Vec& vec,
 }
 
 TopoShape& TopoShape::makeElementPrismUntil(
-    const TopoShape& _base,
+    const TopoShape& baseArg,
     const TopoShape& profile,
     const TopoShape& supportFace,
-    const TopoShape& __uptoface,
+    const TopoShape& upToFaceArg,
     const gp_Dir& direction,
     PrismMode Mode,
     Standard_Boolean checkLimits,
@@ -4715,26 +4715,26 @@ TopoShape& TopoShape::makeElementPrismUntil(
     BRepFeat_MakePrism PrismMaker;
 
     // don't remove limits of concave face
-    if (checkLimits && __uptoface.shapeType(true) == TopAbs_FACE) {
+    if (checkLimits && upToFaceArg.shapeType(true) == TopAbs_FACE) {
         Base::Vector3d vCog;
         profile.getCenterOfGravity(vCog);
         gp_Pnt pCog(vCog.x, vCog.y, vCog.z);
-        checkLimits = !Part::Tools::isConcave(TopoDS::Face(__uptoface.getShape()), pCog, direction);
+        checkLimits = !Part::Tools::isConcave(TopoDS::Face(upToFaceArg.getShape()), pCog, direction);
     }
 
-    TopoShape _uptoface(__uptoface);
-    if (checkLimits && _uptoface.shapeType(true) == TopAbs_FACE
-        && !BRep_Tool::NaturalRestriction(TopoDS::Face(_uptoface.getShape()))) {
+    TopoShape originalUpToFace(upToFaceArg);
+    if (checkLimits && originalUpToFace.shapeType(true) == TopAbs_FACE
+        && !BRep_Tool::NaturalRestriction(TopoDS::Face(originalUpToFace.getShape()))) {
         // When using the face with BRepFeat_MakePrism::Perform(const TopoDS_Shape& Until)
         // then the algorithm expects that the 'NaturalRestriction' flag is set in order
         // to work as expected.
         BRep_Builder builder;
-        _uptoface = _uptoface.makeElementCopy();
-        builder.NaturalRestriction(TopoDS::Face(_uptoface.getShape()), Standard_True);
+        originalUpToFace = originalUpToFace.makeElementCopy();
+        builder.NaturalRestriction(TopoDS::Face(originalUpToFace.getShape()), Standard_True);
     }
 
-    TopoShape uptoface(_uptoface);
-    TopoShape base(_base);
+    TopoShape upToFace(originalUpToFace);
+    TopoShape base(baseArg);
 
     if (base.isNull()) {
         Mode = PrismMode::None;
@@ -4743,8 +4743,8 @@ TopoShape& TopoShape::makeElementPrismUntil(
 
     // Check whether the face has limits or not. Unlimited faces have no wire
     // Note: Datum planes are always unlimited
-    if (checkLimits && uptoface.shapeType(true) == TopAbs_FACE && uptoface.hasSubShape(TopAbs_WIRE)) {
-        TopoDS_Face face = TopoDS::Face(uptoface.getShape());
+    if (checkLimits && upToFace.shapeType(true) == TopAbs_FACE && upToFace.hasSubShape(TopAbs_WIRE)) {
+        TopoDS_Face face = TopoDS::Face(upToFace.getShape());
         bool remove_limits = false;
         // Remove the limits of the upToFace so that the extrusion works even if profile is larger
         // than the upToFace
@@ -4763,7 +4763,7 @@ TopoShape& TopoShape::makeElementPrismUntil(
         // shape is not completely covered by the upToFace. See #0003141
         if (!remove_limits) {
             std::vector<TopoShape> wires;
-            uptoface.splitWires(&wires);
+            upToFace.splitWires(&wires);
             for (auto& w : wires) {
                 BRepProj_Projection proj(TopoDS::Wire(w.getShape()), profile.getShape(), -direction);
                 if (proj.More()) {
@@ -4782,32 +4782,33 @@ TopoShape& TopoShape::makeElementPrismUntil(
             loc = TopLoc_Location(adapt.Trsf());
             BRepBuilderAPI_MakeFace mkFace(adapt.Surface().Surface(), Precision::Confusion());
             if (mkFace.IsDone()) {
-                uptoface.setShape(located(mkFace.Shape(), loc), false);
+                upToFace.setShape(located(mkFace.Shape(), loc), false);
             }
         }
     }
 
-    TopoShape uptofaceCopy = uptoface;
+    TopoShape preparedUpToFace = upToFace;
     bool checkBase = false;
     auto retry = [&]() {
-        if (!uptoface.isSame(_uptoface)) {
+        if (!upToFace.isSame(originalUpToFace)) {
             // retry using the original up to face in case unnecessary failure
             // due to removing the limits
-            uptoface = _uptoface;
+            upToFace = originalUpToFace;
             return true;
         }
-        if ((!_base.isNull() && base.isSame(_base)) || (_base.isNull() && base.isSame(profile))) {
+        if ((!baseArg.isNull() && base.isSame(baseArg))
+            || (baseArg.isNull() && base.isSame(profile))) {
             // It is unclear under exactly what condition extrude up to face
             // can fail. Either the support face or the up to face must be part
             // of the base, or maybe some thing else.
             //
             // To deal with it, we retry again by disregard the supplied base,
             // and use up to face to extrude our own base. Later on, use the
-            // supplied base (i.e. _base) to calculate the final shape if the
+            // supplied base (i.e. baseArg) to calculate the final shape if the
             // mode is FuseWithBase or CutWithBase.
             checkBase = true;
-            uptoface = uptofaceCopy;
-            base.makeElementPrism(_uptoface, direction);
+            upToFace = preparedUpToFace;
+            base.makeElementPrism(originalUpToFace, direction);
             return true;
         }
         return false;
@@ -4834,15 +4835,15 @@ TopoShape& TopoShape::makeElementPrismUntil(
                     srcShapes.push_back(supportFace);
                 }
 
-                // DO NOT include uptoface for element mapping. Because OCCT
+                // DO NOT include upToFace for element mapping. Because OCCT
                 // BRepFeat_MakePrism will report all top extruded face being
-                // modified by the uptoface. If there are more than one face in
+                // modified by the upToFace. If there are more than one face in
                 // the profile, this will cause unnecessary duplicated element
                 // mapped name. And will also disrupte element history tracing
                 // back to the profile sketch.
                 //
-                // if (!uptoface.isNull() && !this->findShape(uptoface.getShape()))
-                //     srcShapes.push_back(uptoface);
+                // if (!upToFace.isNull() && !this->findShape(upToFace.getShape()))
+                //     srcShapes.push_back(upToFace);
 
                 srcShapes.push_back(result);
 
@@ -4860,13 +4861,13 @@ TopoShape& TopoShape::makeElementPrismUntil(
                 );
                 mode = PrismMode::FuseWithBase;
 
-                PrismMaker.Perform(uptoface.getShape());
+                PrismMaker.Perform(upToFace.getShape());
 
                 if (!PrismMaker.IsDone() || PrismMaker.Shape().IsNull()) {
                     FC_THROWM(Base::CADKernelError, "BRepFeat_MakePrism: extrusion failed");
                 }
 
-                result.makeElementShape(PrismMaker, srcShapes, uptoface, op);
+                result.makeElementShape(PrismMaker, srcShapes, upToFace, op);
             }
             break;
         }
@@ -4882,12 +4883,12 @@ TopoShape& TopoShape::makeElementPrismUntil(
         }
     }
 
-    if (!_base.isNull() && Mode != PrismMode::None) {
+    if (!baseArg.isNull() && Mode != PrismMode::None) {
         if (Mode == PrismMode::FuseWithBase) {
-            result.makeElementFuse({_base, result});
+            result.makeElementFuse({baseArg, result});
         }
         else {
-            result.makeElementCut({_base, result});
+            result.makeElementCut({baseArg, result});
         }
     }
 
