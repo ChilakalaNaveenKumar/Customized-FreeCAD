@@ -419,6 +419,44 @@ def test_project_setup_finds_the_ifc_project_of_the_document():  # GH-20290
     App.closeDocument(doc.Name)
 
 
+def test_ifc_switch_coin_reveals_hidden_children():  # PIT-P0120
+    from types import SimpleNamespace
+    from nativeifc import ifc_viewproviders
+
+    child = SimpleNamespace(ShapeMode="None", ViewObject=SimpleNamespace(DiffuseColor=[]))
+    vp = ifc_viewproviders.ifc_vp_object.__new__(ifc_viewproviders.ifc_vp_object)
+    vp.Object = SimpleNamespace(
+        ShapeMode="Coin",
+        OutListRecursive=[child],
+        Document=SimpleNamespace(recompute=lambda: None),
+        ViewObject=SimpleNamespace(DiffuseColor=[]),
+    )
+    vp.switchCoin()
+    check(
+        child.ShapeMode == "Coin",
+        "a child without representation is revealed (%r)" % child.ShapeMode,
+    )
+
+
+def test_ifc_expand_with_a_selection_leaves_the_document_alone():  # PIT-P0120
+    from nativeifc import ifc_commands, ifc_tools
+
+    path = os.path.join(tempfile.mkdtemp(), "expand.ifc")
+    _write_styled_ifc(path, 0.0)
+    doc = App.newDocument("IfcExpand")
+    ifc_tools.convert_document(doc, path, 1, 0, silent=True)  # only the project object
+    box = doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    names = sorted(o.Name for o in doc.Objects)
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(box)
+    ifc_commands.IFC_Expand().Activated()
+    after = sorted(o.Name for o in doc.Objects)
+    check(after == names, "expanding a selection without children adds nothing (%r)" % after)
+    Gui.Selection.clearSelection()
+    App.closeDocument(doc.Name)
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
