@@ -229,6 +229,10 @@ long NavlibInterface::GetSelectionExtents(navlib::box_t& extents) const
                       return 0l;
                   });
 
+    // an empty selection has no extents to report
+    if (!boundingBox.IsValid())
+        return navlib::make_result_code(navlib::navlib_errc::no_data_available);
+
     extents = {{boundingBox.MinX,
                 boundingBox.MinY,
                 boundingBox.MinZ},
