@@ -165,6 +165,14 @@ void AutoSaver::saveDocument(const std::string& name, AutoSaveProperty& saver)
         return;
     }
 
+    // Nothing to recover from a document without unsaved changes, e.g. one only
+    // loaded for its links (GH-21218): loading alone fires the change signals.
+    auto* guiDoc = Gui::Application::Instance ? Gui::Application::Instance->getDocument(doc)
+                                              : nullptr;
+    if (guiDoc && !guiDoc->isModified()) {
+        return;
+    }
+
     if (!doc->canWriteRecoverySnapshot() || !isGuiDocumentStableForAutoSave(doc)) {
         // Keep timer-triggered saves out of unstable document states. Instead
         // of trying to save during recompute or an open transaction, just keep
