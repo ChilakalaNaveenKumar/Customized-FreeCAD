@@ -356,6 +356,34 @@ class RegressionTests(unittest.TestCase):
         self.assertAlmostEqual(helix.Shape.Volume / 382, per_mm, delta=per_mm * 1e-3)
         self.assertLess(elapsed, 10.0, "long helix took %.1f s" % elapsed)
 
+    def _open_mesh_edges(self, shape, deflection=0.1):
+        points, facets = shape.copy().tessellate(deflection)
+        uses = {}
+        for facet in facets:
+            for i in range(3):
+                edge = tuple(sorted((facet[i], facet[(i + 1) % 3])))
+                uses[edge] = uses.get(edge, 0) + 1
+        return [edge for edge, count in uses.items() if count != 2]
+
+    def test_tessellation_of_solid_with_touching_wires_is_closed(self):
+        """GH-29811: a disc padded on a ring, tangent to both ring circles, meshed with a gap"""
+        outer = Part.Face(Part.Wire(Part.makeCircle(20)))
+        inner = Part.Face(Part.Wire(Part.makeCircle(10)))
+        ring = outer.cut(inner).extrude(Vector(0, 0, 5))
+        fused = ring.fuse(Part.makeCylinder(5, 5, Vector(15, 0, 5)))
+        self.assertTrue(fused.isValid())
+        self.assertEqual(self._open_mesh_edges(fused), [])
+        self.assertEqual(self._open_mesh_edges(fused.removeSplitter()), [])
+
+    def test_tessellation_keeps_a_triangular_hole_of_an_open_face(self):
+        """a three-sided hole in a face that is not part of a solid is not a mesh gap"""
+        hole = Part.makePolygon(
+            [Vector(2, 2, 0), Vector(6, 2, 0), Vector(4, 6, 0), Vector(2, 2, 0)]
+        )
+        plate = Part.makePlane(10, 10).cut(Part.Face(hole)).Faces[0]
+        self.assertAlmostEqual(plate.Area, 92.0)
+        self.assertEqual(len(self._open_mesh_edges(plate)), 7)
+
     def tearDown(self):
         """Clean up our test, optionally preserving the test document"""
         # This flag allows doing something like this:

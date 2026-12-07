@@ -26,6 +26,8 @@
 
 #include <TopoDS_Shape.hxx>
 #include <array>
+#include <map>
+#include <set>
 #include <cmath>
 #include <cstdlib>
 #include <sstream>
@@ -139,6 +141,7 @@
 #include <TopoDS_Solid.hxx>
 #include <TopoDS_Vertex.hxx>
 #include <TopExp.hxx>
+#include <TopTools_IndexedDataMapOfShapeListOfShape.hxx>
 #include <TopExp_Explorer.hxx>
 #include <TopTools_HSequenceOfShape.hxx>
 #include <Transfer_FinderProcess.hxx>
@@ -3685,6 +3688,78 @@ double TopoShape::getAccuracy() const
     return ComplexGeoData::getAccuracy();
 }
 
+namespace
+{
+// True if every edge of the shape is shared by two faces (or is a seam), i.e. the faces
+// form closed shells and their mesh must not have open edges.
+bool hasNoFreeEdges(const TopoDS_Shape& shape)
+{
+    TopTools_IndexedDataMapOfShapeListOfShape edgeFaces;
+    TopExp::MapShapesAndAncestors(shape, TopAbs_EDGE, TopAbs_FACE, edgeFaces);
+    if (edgeFaces.IsEmpty()) {
+        return false;
+    }
+    for (int i = 1; i <= edgeFaces.Extent(); ++i) {
+        const TopoDS_Edge& edge = TopoDS::Edge(edgeFaces.FindKey(i));
+        if (BRep_Tool::Degenerated(edge)) {
+            continue;
+        }
+        const TopTools_ListOfShape& faces = edgeFaces(i);
+        if (faces.Extent() == 2) {
+            continue;
+        }
+        if (faces.Extent() == 1 && BRep_Tool::IsClosed(edge, TopoDS::Face(faces.First()))) {
+            continue;
+        }
+        return false;
+    }
+    return true;
+}
+
+// OCCT can leave out a sliver triangle where two wires of a face touch in a point. In a mesh
+// that must be closed, fill every gap that is bounded by exactly three open edges.
+void fillTriangleGaps(std::vector<Data::ComplexGeoData::Facet>& facets)
+{
+    using Edge = std::pair<uint32_t, uint32_t>;
+    std::map<Edge, int> uses;
+    std::set<Edge> directed;
+    auto key = [](uint32_t a, uint32_t b) {
+        return a < b ? Edge(a, b) : Edge(b, a);
+    };
+    for (const auto& f : facets) {
+        const std::array<uint32_t, 3> v {f.I1, f.I2, f.I3};
+        for (int i = 0; i < 3; ++i) {
+            ++uses[key(v[i], v[(i + 1) % 3])];
+            directed.emplace(v[i], v[(i + 1) % 3]);
+        }
+    }
+    std::map<uint32_t, std::set<uint32_t>> open;
+    for (const auto& [edge, count] : uses) {
+        if (count == 1) {
+            open[edge.first].insert(edge.second);
+            open[edge.second].insert(edge.first);
+        }
+    }
+    for (auto& [a, neighbours] : open) {
+        // a gap triangle: exactly two open edges at each of its three corners
+        if (neighbours.size() != 2) {
+            continue;
+        }
+        const uint32_t b = *neighbours.begin();
+        const uint32_t c = *neighbours.rbegin();
+        if (a > b || a > c || open[b].size() != 2 || open[c].size() != 2 || !open[b].contains(c)) {
+            continue;
+        }
+        Data::ComplexGeoData::Facet gap;
+        // wind it against the neighbouring facet that uses the edge a-b
+        gap.I1 = a;
+        gap.I2 = directed.contains(Edge(a, b)) ? c : b;
+        gap.I3 = directed.contains(Edge(a, b)) ? b : c;
+        facets.push_back(gap);
+    }
+}
+}  // namespace
+
 void TopoShape::
     getFaces(std::vector<Base::Vector3d>& aPoints, std::vector<Facet>& aTopo, double accuracy, uint16_t /*flags*/) const
 {
@@ -3704,6 +3779,9 @@ void TopoShape::
     std::vector<Domain> domains;
     getDomains(domains);
     getFacesFromDomains(domains, aPoints, aTopo);
+    if (hasNoFreeEdges(this->_Shape)) {
+        fillTriangleGaps(aTopo);
+    }
 }
 
 void TopoShape::setFaces(
