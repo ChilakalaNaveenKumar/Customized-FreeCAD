@@ -74,6 +74,7 @@ void DlgCheckableMessageBox::showMessage(
 
     if (!checked) {
         auto mb = new DlgCheckableMessageBox(Gui::getMainWindow());
+        mb->setAttribute(Qt::WA_DeleteOnClose);
 
         mb->setWindowTitle(header);
         mb->setIconPixmap(getStandardIcon(mb, QStyle::SP_MessageBoxWarning));
@@ -103,6 +104,7 @@ void DlgCheckableMessageBox::showMessage(
 
     if (checked == entryDefault) {
         auto mb = new Gui::Dialog::DlgCheckableMessageBox(Gui::getMainWindow());
+        mb->setAttribute(Qt::WA_DeleteOnClose);
 
         mb->setWindowTitle(header);
         mb->setIconPixmap(getStandardIcon(mb, QStyle::SP_MessageBoxWarning));
