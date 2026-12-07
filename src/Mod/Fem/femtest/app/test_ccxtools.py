@@ -29,7 +29,7 @@ __author__ = "Bernd Hahnebach"
 __url__ = "https://www.freecad.org"
 
 import unittest
-from os.path import join
+from os.path import isfile, join
 
 import FreeCAD
 
@@ -222,8 +222,7 @@ class TestCcxTools(unittest.TestCase):
 
     # ********************************************************************************************
     def test_constraint_centrif(self):
-        # TODO does pass on my local machine, but not on ci
-        return
+        self.skipTest("passes on a local machine, but not on ci")
 
         from femexamples.constraint_centrif import setup
 
@@ -239,8 +238,7 @@ class TestCcxTools(unittest.TestCase):
 
     # ********************************************************************************************
     def test_constraint_contact_solid_solid(self):
-        # TODO does pass on my local machine, but not on ci
-        return
+        self.skipTest("passes on a local machine, but not on ci")
 
         from femexamples.constraint_contact_solid_solid import setup
 
@@ -372,8 +370,8 @@ class TestCcxTools(unittest.TestCase):
         inpfile_totest = join(analysis_dir, (self.mesh_name + ".inp"))
         fcc_print("Checking FEM inp file write...")
         fcc_print(f"Writing {inpfile_totest} for {base_name}")
-        error = fea.write_inp_file()
-        self.assertFalse(error, "Writing failed")
+        fea.write_inp_file()
+        self.assertTrue(isfile(inpfile_totest), "Writing failed")
 
         fcc_print(f"Comparing {inpfile_given} to {inpfile_totest}")
         ret = testtools.compare_inp_files(inpfile_given, inpfile_totest)

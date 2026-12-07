@@ -404,6 +404,11 @@ SET(FemTestsApp_SRCS
     femtest/app/test_gmsh.py
 )
 
+SET(FemTestsFunction_SRCS
+    femtest/function_tests/__init__.py
+    femtest/function_tests/test_support_utils.py
+)
+
 SET(FemTestsFiles_SRCS
     femtest/data/__init__.py
 )
@@ -624,6 +629,7 @@ SET(FemAllScripts
     ${FemSolverZ88_SRCS}
     ${FemTests_SRCS}
     ${FemTestsApp_SRCS}
+    ${FemTestsFunction_SRCS}
     ${FemTestsFiles_SRCS}
     ${FemTestsCcx_SRCS}
     ${FemTestsElmer_SRCS}
@@ -664,6 +670,7 @@ INSTALL(FILES ${FemSolverMystran_SRCS} DESTINATION Mod/Fem/femsolver/mystran)
 INSTALL(FILES ${FemSolverZ88_SRCS} DESTINATION Mod/Fem/femsolver/z88)
 INSTALL(FILES ${FemTests_SRCS} DESTINATION Mod/Fem/femtest)
 INSTALL(FILES ${FemTestsApp_SRCS} DESTINATION Mod/Fem/femtest/app)
+INSTALL(FILES ${FemTestsFunction_SRCS} DESTINATION Mod/Fem/femtest/function_tests)
 INSTALL(FILES ${FemTestsFiles_SRCS} DESTINATION Mod/Fem/femtest/data)
 INSTALL(FILES ${FemTestsCcx_SRCS} DESTINATION Mod/Fem/femtest/data/calculix)
 INSTALL(FILES ${FemTestsElmer_SRCS} DESTINATION Mod/Fem/femtest/data/elmer)

@@ -38,6 +38,15 @@ from .support_utils import fcc_print
 from .support_utils import get_namefromdef
 
 
+def _pynastran_available():
+    try:
+        import pyNastran  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+@unittest.skipUnless(_pynastran_available(), "pyNastran is not installed")
 class TestSolverMystran(unittest.TestCase):
     fcc_print("import TestSolverMystran")
 
