@@ -49,6 +49,7 @@ from parttests.BindingFixTests import (
     PartSewShapeToleranceTests,
     PartEmptyShapeRestoreTests,
     PartMeasureSplineCircleTests,
+    PartSurfaceToAnalyticTests,
     PartAttachAcrossContainersTests,
 )
 from parttests.AttachFrameTests import PartAttachContainerFrameTests, PartAttachWarningNameTests

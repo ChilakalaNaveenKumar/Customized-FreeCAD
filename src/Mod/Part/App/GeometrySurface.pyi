@@ -37,6 +37,13 @@ class GeometrySurface(Geometry):
         """
 
     @constmethod
+    def toAnalytic(self, Tol: float = 1e-6, /) -> Any:
+        """
+        Returns the equivalent plane, cylinder, cone, sphere or torus within the
+        tolerance, or None if the surface is none of them.
+        """
+
+    @constmethod
     def toShell(self, Bounds: tuple = ..., Segment: bool = ...) -> Any:
         """
         Make a shell of the surface.

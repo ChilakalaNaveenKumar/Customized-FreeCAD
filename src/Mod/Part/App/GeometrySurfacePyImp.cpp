@@ -31,6 +31,7 @@
 #include <GeomAPI_IntSS.hxx>
 #include <GeomAPI_ProjectPointOnSurf.hxx>
 #include <GeomConvert_ApproxSurface.hxx>
+#include <GeomConvert_SurfToAnaSurf.hxx>
 #include <GeomLib_IsPlanarSurface.hxx>
 #include <GeomLProp_SLProps.hxx>
 #include <gp_Dir.hxx>
@@ -846,6 +847,31 @@ PyObject* GeometrySurfacePy::toBSpline(PyObject* args, PyObject* kwds) const
     }
 
     return nullptr;
+}
+
+PyObject* GeometrySurfacePy::toAnalytic(PyObject* args) const
+{
+    double tol = 1e-6;
+    if (!PyArg_ParseTuple(args, "|d", &tol)) {
+        return nullptr;
+    }
+    try {
+        Handle(Geom_Surface) surf = Handle(Geom_Surface)::DownCast(getGeometryPtr()->handle());
+        GeomConvert_SurfToAnaSurf convert(surf);
+        Handle(Geom_Surface) analytic = convert.ConvertToAnalytical(tol);
+        if (analytic.IsNull()) {
+            Py_Return;
+        }
+        std::unique_ptr<GeomSurface> geom = makeFromSurface(analytic);
+        if (!geom) {
+            Py_Return;
+        }
+        return geom->getPyObject();
+    }
+    catch (Standard_Failure& e) {
+        PyErr_SetString(PartExceptionOCCError, e.GetMessageString());
+        return nullptr;
+    }
 }
 
 PyObject* GeometrySurfacePy::getCustomAttributes(const char* /*attr*/) const

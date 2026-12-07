@@ -457,3 +457,23 @@ class PartAttachAcrossContainersTests(unittest.TestCase):
         doc.recompute()
         self.assertTrue(plane.getGlobalPlacement().Base.isEqual(Base.Vector(100, 50, 30), 1e-9))
         self.assertEqual(plane.Placement.Base, Base.Vector(130, 40, 23))
+
+
+class PartSurfaceToAnalyticTests(unittest.TestCase):
+    # GH-34604
+    def test_bspline_cylinder_converts_to_an_analytic_cylinder(self):
+        cylinder = Part.Cylinder()
+        cylinder.Radius = 10
+        face = cylinder.toShape(0, 3.0, 0, 20)
+        spline = face.toNurbs().Faces[0].Surface
+        self.assertEqual(type(spline).__name__, "BSplineSurface")
+        analytic = spline.toAnalytic(1e-4)
+        self.assertEqual(type(analytic).__name__, "Cylinder")
+        self.assertAlmostEqual(analytic.Radius, 10, places=3)
+        self.assertAlmostEqual(abs(analytic.Axis.z), 1.0, places=6)
+
+    def test_free_form_surface_has_no_analytic_equivalent(self):
+        poles = [[Base.Vector(x, y, (x * y) % 3) for y in range(4)] for x in range(4)]
+        spline = Part.BSplineSurface()
+        spline.buildFromPolesMultsKnots(poles, [4, 4], [4, 4], [0, 1], [0, 1], False, False, 3, 3)
+        self.assertIsNone(spline.toAnalytic(1e-6))
