@@ -366,6 +366,13 @@ int AssemblyObject::solve(bool enableRedo)
         return -1;
     }
 
+    // Conflicting joints can make the solver move a grounded part: reject such a solve.
+    if (!validateNewPlacements()) {
+        lastSolverStatus = -1;
+        updateSolveStatus();
+        return -1;
+    }
+
     setNewPlacements();
     updateRigidPlacementCache();
     refreshMeasures();
@@ -746,7 +753,7 @@ bool AssemblyObject::validateNewPlacements()
     // First we check if a grounded object has moved. It can happen that they flip.
     auto groundedParts = getGroundedParts();
     for (auto* obj : groundedParts) {
-        auto* propPlacement = obj->getPlacementProperty();
+        auto* propPlacement = obj ? obj->getPlacementProperty() : nullptr;
         if (propPlacement) {
             Base::Placement oldPlc = propPlacement->getValue();
 

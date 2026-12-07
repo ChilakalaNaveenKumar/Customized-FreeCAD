@@ -321,6 +321,27 @@ class TestCore(AssemblyTestBase):
         self.assertTrue(grounded.Placement.isSame(before, 1e-6))
         self.assertTrue(other.Placement.isSame(grounded.Placement, 1e-6))
 
+    def test_conflicting_fixed_joints_do_not_move_the_grounded_part(self):  # GH-29588
+        plate = self.assembly.newObject("Part::Box", "Plate")
+        plate.Length, plate.Width, plate.Height = 60, 40, 2
+        plate.Placement = App.Placement(App.Vector(5, 6, 7), App.Rotation())
+        servo = self.assembly.newObject("Part::Box", "Servo")
+        servo.Length, servo.Width, servo.Height = 32, 12, 3
+        servo.Placement = App.Placement(App.Vector(100, 50, 30), App.Rotation(30, 40, 50))
+        self.doc.recompute()
+        ground = self.jointgroup.newObject("App::FeaturePython", "GroundedJoint")
+        JointObject.GroundedJoint(ground, plate)
+        before = App.Placement(plate.Placement)
+        # Two Fixed joints on opposite corners of boxes of different size cannot both hold.
+        for corner in ("Vertex2", "Vertex8"):
+            joint = self.jointgroup.newObject("App::FeaturePython", "Fixed")
+            JointObject.Joint(joint, 0)
+            joint.Proxy.setJointConnectors(
+                joint, [[servo, ["Face6", corner]], [plate, ["Face6", corner]]]
+            )
+            self.assembly.solve()
+            self.assertTrue(plate.Placement.isSame(before, 1e-6), corner)
+
     def test_cylinder_stored_as_bspline_seats_on_its_real_axis(self):  # GH-34604
         import Part
 
