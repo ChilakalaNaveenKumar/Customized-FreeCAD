@@ -3078,6 +3078,47 @@ def t_20533():
     log("GH-20533 Selectable doc:", repr(text[:60]), "PASS" if "linked object" in text else "FAIL")
 
 
+def t_33911():
+    # no two top-level menus of a workbench share an Alt accelerator letter (GH-33911)
+    import re
+
+    mw = Gui.getMainWindow()
+    start_wb = Gui.activeWorkbench().name()
+    clashes = {}
+
+    def close_modal():
+        # first-run dialogs of some workbenches (e.g. the BIM welcome screen)
+        w = QtWidgets.QApplication.activeModalWidget()
+        if w is not None:
+            w.close()
+
+    closer = QtCore.QTimer()
+    closer.timeout.connect(close_modal)
+    closer.start(500)
+    for name in sorted(Gui.listWorkbenches()):
+        if name in ("NoneWorkbench",):
+            continue
+        _watchdog.start(120000)  # each workbench gets its own 120 s
+        try:
+            Gui.activateWorkbench(name)
+        except Exception:
+            continue
+        pump(200)
+        letters = {}
+        for a in mw.menuBar().actions():
+            if not a.isVisible():
+                continue
+            m = re.search(r"&([^&])", a.text())
+            if m:
+                letters.setdefault(m.group(1).lower(), []).append(a.text())
+        dup = {k: v for k, v in letters.items() if len(v) > 1}
+        if dup:
+            clashes[name] = dup
+    closer.stop()
+    Gui.activateWorkbench(start_wb)
+    log("GH-33911 accelerator clashes:", clashes, "PASS" if not clashes else "FAIL")
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 
