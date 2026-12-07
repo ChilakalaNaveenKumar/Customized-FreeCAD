@@ -524,8 +524,10 @@ def copyTC(tc, job):
 def FromTemplate(template, assignViewProvider=True):
     Path.Log.track()
 
-    name = template.get(ToolControllerTemplate.Name, ToolControllerTemplate.Label)
-    obj = Create(name, assignViewProvider=True, assignTool=False)
+    name = template.get(
+        ToolControllerTemplate.Name, template.get(ToolControllerTemplate.Label, "TC")
+    )
+    obj = Create(name, assignViewProvider=assignViewProvider, assignTool=False)
     obj.Proxy.setFromTemplate(obj, template)
     if obj.Tool:
         return obj

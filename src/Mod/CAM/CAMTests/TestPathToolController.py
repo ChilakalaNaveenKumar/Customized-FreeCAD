@@ -77,6 +77,15 @@ class TestPathToolController(PathTestBase):
 
         return tc
 
+    def test01b_template_without_a_name_uses_its_label(self):
+        """A template without a name takes the label, not the word 'label'."""
+        tc0 = self.test00()
+        attrs = tc0.Proxy.templateAttrs(tc0)
+        attrs.pop("name", None)
+        attrs["label"] = "My Controller"
+        tc1 = PathToolController.FromTemplate(attrs)
+        self.assertTrue(tc1.Label.startswith("My Controller"))
+
     def test01(self):
         """Verify ToolController template roundtrip."""
 
