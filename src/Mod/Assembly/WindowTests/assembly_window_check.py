@@ -538,6 +538,57 @@ def test_leaving_edit_restores_what_isolation_changed():  # GH-33478
     App.closeDocument(doc.Name)
 
 
+def test_solver_message_links_do_not_change_the_joint_dialog_selection():  # GH-34738
+    import JointObject
+
+    doc = App.newDocument("ALinkClick")
+    asm = doc.addObject("Assembly::AssemblyObject", "Assembly")
+    jg = asm.newObject("Assembly::JointGroup", "Joints")
+    b1 = asm.newObject("Part::Box", "Box1")
+    b2 = asm.newObject("Part::Box", "Box2")
+    b2.Placement.Base = App.Vector(30, 0, 0)
+    doc.recompute()
+    ground = jg.newObject("App::FeaturePython", "Ground")
+    JointObject.GroundedJoint(ground, b1)
+    for name in ("FixedA", "FixedB"):  # two identical joints are redundant
+        j = jg.newObject("App::FeaturePython", name)
+        JointObject.Joint(j, JointObject.JointTypes.index("Fixed"))
+        JointObject.ViewProviderJoint(j.ViewObject)
+        j.Proxy.setJointConnectors(j, [[b1, ["Face1", "Vertex1"]], [b2, ["Face1", "Vertex1"]]])
+    asm.solve()
+    doc.recompute()
+    App.setActiveDocument(doc.Name)
+    Gui.ActiveDocument = Gui.getDocument(doc.Name)
+    Gui.activateWorkbench("AssemblyWorkbench")
+    settle(300)
+    Gui.ActiveDocument.setEdit(asm)
+    settle(300)
+    asm.solve()
+    settle(300)
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc.Name, "Assembly", "Box1.Edge1", 0, 0, 0)
+    Gui.Selection.addSelection(doc.Name, "Assembly", "Box2.Edge1", 5, 0, 0)
+    Gui.runCommand("Assembly_CreateJointRevolute")
+    settle(500)
+    task = JointObject.activeTask
+    check(task is not None and len(task.refs) == 2, "the joint dialog starts with two references")
+    for panel in solver_panels():
+        for label in panel.findChildren(QtGui.QLabel):
+            for link in ("#redundant", "#conflicting", "#malformed", "#dofs"):
+                label.linkActivated.emit(link)
+        settle(300)
+    check(
+        task is not None and len(task.refs) == 2,
+        "clicking the solver message links keeps the joint dialog references (%s)"
+        % (len(task.refs) if task else None,),
+    )
+    if task:
+        task.reject()
+    settle(200)
+    Gui.ActiveDocument.resetEdit()
+    App.closeDocument(doc.Name)
+
+
 _modal_timer.start(200)
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:

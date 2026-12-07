@@ -23,6 +23,7 @@
  ***************************************************************************/
 
 #include <Gui/Application.h>
+#include <Gui/Control.h>
 #include <Gui/BitmapFactory.h>
 #include <Gui/Command.h>
 // #include <Mod/Assembly/App/AssemblyObject.h>
@@ -73,6 +74,10 @@ void TaskAssemblyMessages::updateToolTip(const QString& link)
 
 void TaskAssemblyMessages::onLabelStatusLinkClicked(const QString& str)
 {
+    if (Gui::Control().activeDialog()) {
+        // selecting joints here would replace the selection a joint dialog works on
+        return;
+    }
     if (str == QStringLiteral("#conflicting")) {
         Gui::Application::Instance->commandManager().runCommandByName(
             "Assembly_SelectConflictingConstraints"
