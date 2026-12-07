@@ -1500,13 +1500,17 @@ class AreaCalculator:
 
     def _flattenFace(self, face):
         """Fallback projection: drop Z from the discretized wires (planar, non-vertical faces only).
-        Coordinates are rounded: sub-nanometre noise from the roof solver makes OCC reject the face."""
+        Coordinates are rounded: sub-nanometre noise from the roof solver makes OCC reject the face.
+        """
         import Part
 
         try:
             wires = []
             for w in face.Wires:
-                pts = [FreeCAD.Vector(round(p.x, 4), round(p.y, 4), 0) for p in w.discretize(Deflection=0.1)]
+                pts = [
+                    FreeCAD.Vector(round(p.x, 4), round(p.y, 4), 0)
+                    for p in w.discretize(Deflection=0.1)
+                ]
                 if (pts[0] - pts[-1]).Length > 1e-6:
                     pts.append(pts[0])
                 wires.append(Part.makePolygon(pts))

@@ -990,6 +990,7 @@ mdiArea = mw.findChild(mdiAreaClass) if mdiAreaClass else None
 if mdiArea:
     mdiArea.subWindowActivated.connect(onActiveWindowChanged)
 
+
 def reconnectSignals():
     """Connect the menu signals that are not connected (any more).
     PySide 6.8 drops them when the Preferences dialog closes on macOS (#24880)."""

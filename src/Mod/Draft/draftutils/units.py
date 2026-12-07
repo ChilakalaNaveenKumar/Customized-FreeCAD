@@ -149,9 +149,22 @@ _QTY_UNITS = (
     "Nm Nmm VAs CV Ws kWh eV keV MeV cal kcal ° deg rad gon M ′ AS ″"
 ).split()
 _QTY_FUNCS = {
-    "acos": "acos", "asin": "asin", "atan": "atan", "abs": "fabs", "exp": "exp", "log": "log",
-    "log10": "log10", "sin": "sin", "sinh": "sinh", "tan": "tan", "tanh": "tanh",
-    "sqrt": "sqrt", "cos": "cos", "atan2": None, "mod": None, "pow": None,
+    "acos": "acos",
+    "asin": "asin",
+    "atan": "atan",
+    "abs": "fabs",
+    "exp": "exp",
+    "log": "log",
+    "log10": "log10",
+    "sin": "sin",
+    "sinh": "sinh",
+    "tan": "tan",
+    "tanh": "tanh",
+    "sqrt": "sqrt",
+    "cos": "cos",
+    "atan2": None,
+    "mod": None,
+    "pow": None,
 }
 _QTY_DIMS = {}
 
@@ -165,7 +178,9 @@ def _qty_dims(sym):
 def _qty_tokens(text):
     import re
 
-    nums = [re.compile(p + r"([eE][-+]?\d+)?") for p in (r"\d+\.?\d*", r"\.\d+", r"\d+,?\d*", r",\d+")]
+    nums = [
+        re.compile(p + r"([eE][-+]?\d+)?") for p in (r"\d+\.?\d*", r"\.\d+", r"\d+,?\d*", r",\d+")
+    ]
     words = sorted(_QTY_UNITS + list(_QTY_FUNCS) + ["pi", "e"], key=len, reverse=True)
     out, i = [], 0
     while i < len(text):
@@ -377,5 +392,6 @@ def safe_parse_quantity(text):
     """App.Units.parseQuantity(text) that refuses unsafe strings with ValueError."""
     check_quantity_string(text)
     return App.Units.parseQuantity(text)
+
 
 ## @}

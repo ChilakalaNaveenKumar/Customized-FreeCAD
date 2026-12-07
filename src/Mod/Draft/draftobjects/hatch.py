@@ -258,7 +258,9 @@ class Hatch(DraftObject):
         with open(pat_file, newline="") as f:
             text = f.read()
         lines = text.splitlines()
-        fixed = [l + ", " + l[1:].strip() if l.startswith("*") and "," not in l else l for l in lines]
+        fixed = [
+            l + ", " + l[1:].strip() if l.startswith("*") and "," not in l else l for l in lines
+        ]
         if fixed == lines and "\r" not in text:
             return pat_file
         tmp = os.path.join(tempfile.gettempdir(), "draft_hatch_" + os.path.basename(pat_file))

@@ -65,9 +65,7 @@ def export(objectslist, filename):
 
     # header
     filestream.write('<?xml version="1.0"?>\n')
-    filestream.write(
-        "<!-- Exported by FreeCAD %s -->\n" % ".".join(FreeCAD.Version()[0:3])
-    )
+    filestream.write("<!-- Exported by FreeCAD %s -->\n" % ".".join(FreeCAD.Version()[0:3]))
     filestream.write("<gbXML\n")
     filestream.write('  xmlns="http://www.gbxml.org/schema"\n')
     filestream.write('  xmlns:xhtml="http://www.w3.org/1999/xhtml"\n')
@@ -176,13 +174,16 @@ def export(objectslist, filename):
                     for v in face.OuterWire.Vertexes:
                         filestream.write("                        <CartesianPoint>\n")
                         filestream.write(
-                            "                            <Coordinate>%f</Coordinate>\n" % (v.Point.x / 1000)
+                            "                            <Coordinate>%f</Coordinate>\n"
+                            % (v.Point.x / 1000)
                         )
                         filestream.write(
-                            "                            <Coordinate>%f</Coordinate>\n" % (v.Point.y / 1000)
+                            "                            <Coordinate>%f</Coordinate>\n"
+                            % (v.Point.y / 1000)
                         )
                         filestream.write(
-                            "                            <Coordinate>%f</Coordinate>\n" % (v.Point.z / 1000)
+                            "                            <Coordinate>%f</Coordinate>\n"
+                            % (v.Point.z / 1000)
                         )
                         filestream.write("                        </CartesianPoint>\n")
                     filestream.write("                    </PolyLoop>\n")

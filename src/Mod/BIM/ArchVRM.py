@@ -511,7 +511,9 @@ class Renderer:
                         fs = fs.removeSplitter()
                     except Part.OCCError:
                         print("shape fusion failed")
-                        objs.append([o.Shape, o.ViewObject.DiffuseColor[0] if o.ViewObject else NOGUI_COLOR])
+                        objs.append(
+                            [o.Shape, o.ViewObject.DiffuseColor[0] if o.ViewObject else NOGUI_COLOR]
+                        )
                     else:
                         s = fs
                 objs.append([s, col])

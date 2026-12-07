@@ -608,7 +608,9 @@ class BIM_Library_TaskPanel:
                             + "\n"
                         )
                     else:
-                        path = CadExchangerIO.insert(path, FreeCAD.ActiveDocument.Name, returnpath=True)
+                        path = CadExchangerIO.insert(
+                            path, FreeCAD.ActiveDocument.Name, returnpath=True
+                        )
                         self.place(path)
                 else:
                     path = importerIL.insert(path, FreeCAD.ActiveDocument.Name)

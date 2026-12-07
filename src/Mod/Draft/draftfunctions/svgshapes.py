@@ -94,7 +94,9 @@ def getProj(vec, plane=None):
 def get_discretized(edge, plane):
     """Get a discretized edge on a plane."""
     # "svgDiscretization" is hidden from Preferences but still honoured if set (max segment length, mm)
-    seg = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Draft").GetFloat("svgDiscretization", 0.0)
+    seg = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Draft").GetFloat(
+        "svgDiscretization", 0.0
+    )
     if seg > 0:
         points = edge.discretize(Number=max(2, int(edge.Length / seg) + 1))
     else:

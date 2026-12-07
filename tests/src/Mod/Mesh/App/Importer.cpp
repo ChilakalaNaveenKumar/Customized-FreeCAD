@@ -59,10 +59,10 @@ TEST_F(ImporterTest, TestOBJPolygons)
 {
     std::stringstream str;
     str << "v 0 0 0\nv 1 0 0\nv 2 1 0\nv 1 2 0\nv 0 2 0\nv -1 1 0\n"
-        << "f 1 2 3 4 5 6\n"            // hexagon: fan of 4 triangles
-        << "f 1//1 2//1 3//1 4//1\n"    // quad with normals: 2 triangles
-        << "f 1/1/1 2/2/1 3/3/1\n"      // triangle with texture and normal
-        << "f -6 -5 -4 -3 -2\n";        // pentagon with relative indices: 3 triangles
+        << "f 1 2 3 4 5 6\n"          // hexagon: fan of 4 triangles
+        << "f 1//1 2//1 3//1 4//1\n"  // quad with normals: 2 triangles
+        << "f 1/1/1 2/2/1 3/3/1\n"    // triangle with texture and normal
+        << "f -6 -5 -4 -3 -2\n";      // pentagon with relative indices: 3 triangles
 
     MeshCore::MeshKernel kernel;
     MeshCore::ReaderOBJ reader(kernel, nullptr);

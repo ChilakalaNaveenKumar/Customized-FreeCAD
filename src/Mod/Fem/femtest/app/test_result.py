@@ -226,6 +226,7 @@ class TestResult(unittest.TestCase):
         results = read_frd_result(frd_file)["Results"]
         self.assertEqual([r["number"] for r in results], [1, 2, 3, 4])
         self.assertEqual([r["time"] for r in results], frequencies)
+
     # ********************************************************************************************
     def test_frd_open_without_analysis(self):
         """

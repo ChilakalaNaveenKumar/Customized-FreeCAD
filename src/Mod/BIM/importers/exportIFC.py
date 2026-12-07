@@ -844,7 +844,12 @@ def export(exportList, filename, colors=None, preferences=None):
                     if not shapesIntersect(o, addobj):
                         continue
                     r3, p3, _ = getRepresentation(
-                        ifcfile, context, o, subtraction=True, colors=colors, preferences=preferences
+                        ifcfile,
+                        context,
+                        o,
+                        subtraction=True,
+                        colors=colors,
+                        preferences=preferences,
                     )
                     prod3 = ifcfile.createIfcOpeningElement(
                         ifcopenshell.guid.new(), history, l, None, None, p3, r3, None
@@ -2674,7 +2679,8 @@ def getRepresentation(
 
 def isPlainExtrusion(obj):
     """Tells if extruding the base of a Part::Extrusion along Dir by LengthFwd gives its shape.
-    Reversed, symmetric, two-length, tapered or moved extrusions do not: they need a Brep (#30614)"""
+    Reversed, symmetric, two-length, tapered or moved extrusions do not: they need a Brep (#30614)
+    """
 
     import Part
 

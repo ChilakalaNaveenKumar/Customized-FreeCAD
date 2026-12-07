@@ -44,9 +44,7 @@ def footprint(obj):
     z = shape.BoundBox.ZMin
     tol = 1e-6
     low = [
-        f
-        for f in shape.Faces
-        if abs(f.BoundBox.ZMin - z) < tol and abs(f.BoundBox.ZMax - z) < tol
+        f for f in shape.Faces if abs(f.BoundBox.ZMin - z) < tol and abs(f.BoundBox.ZMax - z) < tol
     ]
     if not low:
         raise ValueError("no horizontal bottom face under " + ", ".join(o.Label for o in objs))

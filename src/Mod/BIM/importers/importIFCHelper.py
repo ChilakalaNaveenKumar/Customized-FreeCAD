@@ -997,7 +997,9 @@ def getFreeCADClass(value):
     import os
     import re
 
-    match = re.fullmatch(r"(?:<class ')?((?:[A-Za-z_]\w*\.)+)([A-Za-z_]\w*)(?:'>)?", str(value).strip())
+    match = re.fullmatch(
+        r"(?:<class ')?((?:[A-Za-z_]\w*\.)+)([A-Za-z_]\w*)(?:'>)?", str(value).strip()
+    )
     if not match:
         return None
     modname, claname = match.group(1)[:-1], match.group(2)
