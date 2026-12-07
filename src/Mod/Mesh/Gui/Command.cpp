@@ -509,6 +509,7 @@ void CmdMeshFromGeometry::activated(int)
     std::vector<App::DocumentObject*> geo = Gui::Selection().getObjectsOfType(
         App::GeoFeature::getClassTypeId()
     );
+    openCommand(QT_TRANSLATE_NOOP("Command", "Mesh from geometry"));
     for (auto it : geo) {
         if (!it->isDerivedFrom<Mesh::Feature>()) {
             // exclude meshes
@@ -533,6 +534,7 @@ void CmdMeshFromGeometry::activated(int)
             mf->Mesh.setValue(mesh.getKernel());
         }
     }
+    commitCommand();
 }
 
 bool CmdMeshFromGeometry::isActive()
