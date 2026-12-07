@@ -430,3 +430,38 @@ class TestSubShapeBinderEmptySupport(unittest.TestCase):
         self.doc.recompute()
         self.assertAlmostEqual(binder.Shape.Volume, 1000)
         self.assertAlmostEqual(template.Shape.Volume, 1500)
+
+    def testCopyOnChangeBindersOfSeveralBodiesOfOnePart(self):
+        """Each binder of a body inside one Part follows its own copy (GH-24715)"""
+        part = self.doc.addObject("App::Part", "Original")
+        part.addProperty("App::PropertyLength", "Radius")
+        part.Radius = 5
+        part.setPropertyStatus("Radius", "CopyOnChange")
+        varset = self.doc.addObject("App::VarSet", "VarSet")
+        part.addObject(varset)
+        varset.addProperty("App::PropertyLength", "R")
+        varset.setExpression("R", "href(Original.Radius)")
+        binders = []
+        for i, name in enumerate(("Inner", "Outer", "Crown")):
+            body = self.doc.addObject("PartDesign::Body", "Body" + name)
+            part.addObject(body)
+            cylinder = body.newObject("PartDesign::AdditiveCylinder", "Cylinder" + name)
+            cylinder.Height = 10 * (i + 1)
+            cylinder.setExpression("Radius", "VarSet.R")
+            binder = self.doc.addObject("PartDesign::SubShapeBinder", "Binder" + name)
+            binder.Support = [(part, body.Name + ".")]
+            binder.BindCopyOnChange = "Enabled"
+            binders.append(binder)
+        self.doc.recompute()
+        for i, (binder, radius) in enumerate(zip(binders, (7, 8, 9))):
+            binder.Radius = radius
+            self.doc.recompute()
+            self.assertTrue(binder.isValid(), binder.getStatusString())
+            self.assertFalse(binder.Shape.isNull(), binder.Name)
+            self.assertAlmostEqual(binder.Shape.Volume, math.pi * radius**2 * 10 * (i + 1), 3)
+        # the earlier binders kept their own values, a later change still arrives
+        self.assertAlmostEqual(binders[0].Shape.Volume, math.pi * 49 * 10, 3)
+        binders[1].Radius = 3
+        self.doc.recompute()
+        self.assertAlmostEqual(binders[1].Shape.Volume, math.pi * 9 * 20, 3)
+        self.assertAlmostEqual(binders[2].Shape.Volume, math.pi * 81 * 30, 3)

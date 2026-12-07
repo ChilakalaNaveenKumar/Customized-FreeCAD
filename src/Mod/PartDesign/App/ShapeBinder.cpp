@@ -711,6 +711,48 @@ void SubShapeBinder::clearCopiedObjects()
     }
 }
 
+// The copies share one temporary document, so a second copy of the same objects is renamed:
+// name the copied objects in the sub-names (Body. -> Body001.)
+static std::vector<std::string> subNamesInCopy(
+    App::DocumentObject* original,
+    const std::vector<App::DocumentObjectT>& copies,
+    std::vector<std::string> subs
+)
+{
+    // copyObject() returns the copies in the order of this list
+    auto deps = App::Document::getDependencyList(
+        {original},
+        App::Document::DepNoXLinked | App::Document::DepSort
+    );
+    if (deps.size() != copies.size()) {
+        return subs;
+    }
+    std::map<std::string, std::string> names;
+    for (std::size_t i = 0; i < deps.size(); ++i) {
+        auto copy = copies[copies.size() - 1 - i].getObject();
+        if (!copy || copy->getTypeId() != deps[i]->getTypeId()) {
+            return subs;
+        }
+        if (strcmp(copy->getNameInDocument(), deps[i]->getNameInDocument()) != 0) {
+            names[deps[i]->getNameInDocument()] = copy->getNameInDocument();
+        }
+    }
+    if (names.empty()) {
+        return subs;
+    }
+    for (auto& sub : subs) {
+        std::string renamed;
+        std::string::size_type start = 0;
+        for (auto dot = sub.find('.'); dot != std::string::npos; dot = sub.find('.', start)) {
+            auto it = names.find(sub.substr(start, dot - start));
+            renamed += (it != names.end() ? it->second : sub.substr(start, dot - start)) + ".";
+            start = dot + 1;
+        }
+        sub = renamed + sub.substr(start);
+    }
+    return subs;
+}
+
 void SubShapeBinder::update(SubShapeBinder::UpdateOption options)
 {
     Part::TopoShape result;
@@ -890,8 +932,8 @@ void SubShapeBinder::update(SubShapeBinder::UpdateOption options)
                         copyPropertyValues(false);
                     }
                 }
+                _CopiedLink.setValue(copied, subNamesInCopy(obj, _CopiedObjs, l.getSubValues(false)));
                 obj = copied;
-                _CopiedLink.setValue(copied, l.getSubValues(false));
                 if (copyerror) {
                     FC_THROWM(
                         Base::RuntimeError,
