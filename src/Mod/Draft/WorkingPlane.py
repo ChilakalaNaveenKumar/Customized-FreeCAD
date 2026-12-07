@@ -1894,7 +1894,9 @@ class PlaneGui(PlaneBase):
             return
 
         max_len = 10  # Max. length of data_list.
-        self._history["data_list"] = self._history["data_list"][(idx - (max_len - 2)) : (idx + 1)]
+        self._history["data_list"] = self._history["data_list"][
+            max(0, idx - (max_len - 2)) : (idx + 1)
+        ]
         self._history["data_list"].append(data)
         self._history["idx"] = len(self._history["data_list"]) - 1
 

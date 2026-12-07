@@ -82,12 +82,12 @@ def getpoint(data):
             if data[1][0] == "R":
                 return objects[data[0]].add(objects[data[1]])
             elif data[1][0] == "C":
-                # Error: DraftGeomUtils.findProjection()
-                # doesn't exist
-                return DraftGeomUtils.findProjection(objects[data[0]], objects[data[1]])
+                # nearest point of the curve to the point
+                curve = objects[data[1]].toShape()
+                return curve.distToShape(Part.Vertex(objects[data[0]]))[1][0][0]
     elif data[0][0] == "C":
         if objects[data[0]]:
-            p1 = objects[data[0]].Curve.Position
+            p1 = objects[data[0]].Curve.Center
             if len(data) == 1:
                 return p1
             else:
@@ -166,9 +166,7 @@ def getarc(data):
         if rad:
             c.Radius = rad
         else:
-            # Error: DraftVecUtils.new()
-            # doesn't exist
-            c.Radius = DraftVecUtils.new(verts[0], verts[1]).Length
+            c.Radius = verts[1].sub(verts[0]).Length
     elif data[0][0] == "L":
         # 2-lines circle
         lines = []

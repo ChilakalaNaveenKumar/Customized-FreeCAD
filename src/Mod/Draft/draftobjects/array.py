@@ -540,7 +540,7 @@ def circ_placements(
         rc = xcount * r_distance
         trans = App.Vector(direction).multiply(rc)
         c = 2 * rc * math.pi
-        n = math.floor(c / tan_distance)
+        n = math.floor(c / tan_distance) if tan_distance else 0
         n = int(math.floor(n / symmetry) * symmetry)
         if n == 0:
             continue

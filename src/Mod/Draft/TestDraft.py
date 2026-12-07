@@ -120,6 +120,8 @@ from drafttests.test_regressions import DraftGeoUtilsRegressions as DraftTest12
 from drafttests.test_regressions import DraftUtilsRegressions as DraftTest13
 from drafttests.test_regressions import DraftFunctionRegressions as DraftTest14
 from drafttests.test_regressions import DraftSvgRegressions as DraftTest15
+from drafttests.test_regressions import DraftWorkingPlaneRegressions as DraftTest16
+from drafttests.test_regressions import DraftParamsRegressions as DraftTest17
 
 # Use the modules so that code checkers don't complain (flake8)
 True if DraftTest01 else False
@@ -138,3 +140,5 @@ True if DraftTest12 else False
 True if DraftTest13 else False
 True if DraftTest14 else False
 True if DraftTest15 else False
+True if DraftTest16 else False
+True if DraftTest17 else False

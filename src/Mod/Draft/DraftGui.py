@@ -2267,7 +2267,7 @@ class FacebinderTaskPanel:
                             flist = self.obj.Faces
                             found = False
                             for face in flist:
-                                if face[0] == obj.Name:
+                                if face[0] == obj:
                                     if isinstance(face[1], tuple):
                                         for subf in face[1]:
                                             if subf == elt:

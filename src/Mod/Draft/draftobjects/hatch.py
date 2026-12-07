@@ -191,54 +191,55 @@ class Hatch(DraftObject):
             old_allow_crazy_edge = param_grp.GetBool("allowCrazyEdge")
         param_grp.SetBool("allowCrazyEdge", True)
 
-        shapes = []
-        for face in faces:
-            if face.findPlane():  # Only planar faces.
-                face = face.copy()
-                if obj.Translate:
-                    mtx = None
-                    w = face.normalAt(0, 0)
-                    # Try to base a matrix on the first straight edge with
-                    # a reasonable length (> 0.001):
-                    for e in face.Edges:
-                        if geomType(e) == "Line":
-                            sta = e.firstVertex().Point
-                            end = e.lastVertex().Point
-                            u = end.sub(sta)
-                            if u.Length > 0.001:
-                                u = u.normalize()
-                                v = w.cross(u)
-                                # fmt: off
-                                mtx = App.Matrix(u.x, v.x, w.x, sta.x,
-                                                 u.y, v.y, w.y, sta.y,
-                                                 u.z, v.z, w.z, sta.z,
-                                                 0.0, 0.0, 0.0, 1.0)
-                                # fmt: on
-                                break
-                    # If no suitable straight edge was found use a default matrix:
-                    if not mtx:
-                        cen = face.CenterOfMass
-                        rot = App.Rotation(App.Vector(0, 0, 1), w)
-                        mtx = App.Placement(cen, rot).Matrix
-                    face = face.transformShape(mtx.inverse()).Faces[0]
-                if obj.Rotation.Value:
-                    face.rotate(App.Vector(), App.Vector(0, 0, 1), -obj.Rotation)
+        try:
+            shapes = []
+            for face in faces:
+                if face.findPlane():  # Only planar faces.
+                    face = face.copy()
+                    if obj.Translate:
+                        mtx = None
+                        w = face.normalAt(0, 0)
+                        # Try to base a matrix on the first straight edge with
+                        # a reasonable length (> 0.001):
+                        for e in face.Edges:
+                            if geomType(e) == "Line":
+                                sta = e.firstVertex().Point
+                                end = e.lastVertex().Point
+                                u = end.sub(sta)
+                                if u.Length > 0.001:
+                                    u = u.normalize()
+                                    v = w.cross(u)
+                                    # fmt: off
+                                    mtx = App.Matrix(u.x, v.x, w.x, sta.x,
+                                                     u.y, v.y, w.y, sta.y,
+                                                     u.z, v.z, w.z, sta.z,
+                                                     0.0, 0.0, 0.0, 1.0)
+                                    # fmt: on
+                                    break
+                        # If no suitable straight edge was found use a default matrix:
+                        if not mtx:
+                            cen = face.CenterOfMass
+                            rot = App.Rotation(App.Vector(0, 0, 1), w)
+                            mtx = App.Placement(cen, rot).Matrix
+                        face = face.transformShape(mtx.inverse()).Faces[0]
+                    if obj.Rotation.Value:
+                        face.rotate(App.Vector(), App.Vector(0, 0, 1), -obj.Rotation)
 
-                shape = TechDraw.makeGeomHatch(face, obj.Scale, obj.Pattern.strip(), pat_file)
-                if shape is None:
-                    _err(obj.Label + ": " + translate("draft", "Pattern not found in PAT file"))
-                    continue
+                    shape = TechDraw.makeGeomHatch(face, obj.Scale, obj.Pattern.strip(), pat_file)
+                    if shape is None:
+                        _err(obj.Label + ": " + translate("draft", "Pattern not found in PAT file"))
+                        continue
 
-                if obj.Rotation.Value:
-                    shape.rotate(App.Vector(), App.Vector(0, 0, 1), obj.Rotation)
-                if obj.Translate:
-                    shape = shape.transformShape(mtx)
-                shapes.append(shape)
-
-        if old_allow_crazy_edge is None:
-            param_grp.RemBool("allowCrazyEdge")
-        else:
-            param_grp.SetBool("allowCrazyEdge", old_allow_crazy_edge)
+                    if obj.Rotation.Value:
+                        shape.rotate(App.Vector(), App.Vector(0, 0, 1), obj.Rotation)
+                    if obj.Translate:
+                        shape = shape.transformShape(mtx)
+                    shapes.append(shape)
+        finally:
+            if old_allow_crazy_edge is None:
+                param_grp.RemBool("allowCrazyEdge")
+            else:
+                param_grp.SetBool("allowCrazyEdge", old_allow_crazy_edge)
 
         if shapes:
             obj.Shape = Part.makeCompound(shapes)
@@ -253,6 +254,7 @@ class Hatch(DraftObject):
     def normalized_pat_file(self, pat_file):
         """Return a PAT file the TechDraw reader accepts: headers without a description
         ("*name", from pattycake.io and others) or CRLF endings break it (#34731)."""
+        import hashlib
         import tempfile
 
         with open(pat_file, newline="") as f:
@@ -263,7 +265,10 @@ class Hatch(DraftObject):
         ]
         if fixed == lines and "\r" not in text:
             return pat_file
-        tmp = os.path.join(tempfile.gettempdir(), "draft_hatch_" + os.path.basename(pat_file))
+        key = hashlib.sha1(os.path.abspath(pat_file).encode("utf-8")).hexdigest()[:8]
+        tmp = os.path.join(
+            tempfile.gettempdir(), "draft_hatch_" + key + "_" + os.path.basename(pat_file)
+        )
         with open(tmp, "w", newline="\n") as f:
             f.write("\n".join(fixed) + "\n")
         return tmp

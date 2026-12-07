@@ -373,7 +373,9 @@ def _param_from_PrefQuantitySpinBox(widget):
         if "name" in elem.keys():
             att_name = elem.attrib["name"]
             if att_name == "rawValue":  # Can be missing.
-                value = elem.find("double").text.rstrip(".0")
+                value = elem.find("double").text
+                if "." in value:
+                    value = value.rstrip("0").rstrip(".")
             elif att_name == "unit":
                 unit = elem.find("string").text
             elif att_name == "prefEntry":

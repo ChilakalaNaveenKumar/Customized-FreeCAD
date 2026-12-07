@@ -115,7 +115,7 @@ class Fillet(DraftObject):
         This should automatically recalculate the new fillet
         based on the new value of `FilletRadius`.
         """
-        if prop in "FilletRadius":
+        if prop == "FilletRadius":
             self._update_radius(obj, obj.FilletRadius)
 
 

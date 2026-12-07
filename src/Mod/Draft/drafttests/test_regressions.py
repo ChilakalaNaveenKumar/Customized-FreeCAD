@@ -101,6 +101,44 @@ class DraftGeoUtilsRegressions(test_base.DraftTestCaseNoDoc):
             self.assertIn("circles_incomplete as geo_circles_incomplete", source)
 
 
+class DraftWorkingPlaneRegressions(test_base.DraftTestCaseNoDoc):
+    """Working plane history."""
+
+    def test_history_slice_near_the_start(self):
+        """Going back to a small index and adding a plane keeps the history."""
+        import types
+        import WorkingPlane
+
+        plane = types.SimpleNamespace(
+            auto=False,
+            _history={"idx": 2, "data_list": [{"auto": False, "n": i} for i in range(10)]},
+        )
+        plane.get_parameters = lambda: {"auto": False, "n": "new"}
+        WorkingPlane.PlaneGui._update_history(plane)
+        history = plane._history
+        self.assertEqual([d["n"] for d in history["data_list"]], [0, 1, 2, "new"])
+        self.assertEqual(history["idx"], 3)
+
+
+class DraftParamsRegressions(test_base.DraftTestCaseNoDoc):
+    """Preference helpers."""
+
+    def test_quantity_spinbox_default_keeps_trailing_zeros(self):
+        """The default 10.0 is read as 10, not 1."""
+        import xml.etree.ElementTree as ET
+        from draftutils import params
+
+        xml = (
+            '<widget><property name="rawValue"><double>{}</double></property>'
+            '<property name="unit"><string>mm</string></property>'
+            '<property name="prefEntry"><cstring>E</cstring></property>'
+            '<property name="prefPath"><cstring>P</cstring></property></widget>'
+        )
+        for text, expected in (("10.0", "10 mm"), ("100", "100 mm"), ("0.5", "0.5 mm")):
+            widget = ET.fromstring(xml.format(text))
+            self.assertEqual(params._param_from_PrefQuantitySpinBox(widget)[2], expected)
+
+
 class DraftUtilsRegressions(test_base.DraftTestCaseDoc):
     """Helpers in draftutils."""
 
@@ -192,6 +230,32 @@ class DraftFunctionRegressions(test_base.DraftTestCaseDoc):
         self.doc.recompute()
         Draft.offset(circle, Vector(1, 0, 0), copy=True, bind=True, sym=True)
 
+    def test_circular_array_zero_tangential_distance(self):
+        """A zero tangential distance does not divide by zero."""
+        from draftobjects.array import circ_placements
+
+        placements = circ_placements(App.Placement(), 10, 0, Vector(0, 0, 1), Vector(), 3, 1)
+        self.assertEqual(len(placements), 1)
+
+    def test_hatch_pat_copies_do_not_collide(self):
+        """Normalised copies of PAT files with the same name stay apart."""
+        from draftobjects.hatch import Hatch
+
+        with tempfile.TemporaryDirectory() as folder:
+            copies = []
+            for name in ("a", "b"):
+                os.mkdir(os.path.join(folder, name))
+                path = os.path.join(folder, name, "x.pat")
+                with open(path, "w", newline="") as f:
+                    f.write("*{}\n0, 0,0, 0,1\n".format(name))
+                copies.append(Hatch.normalized_pat_file(None, path))
+            self.assertNotEqual(copies[0], copies[1])
+            with open(copies[0]) as f1, open(copies[1]) as f2:
+                self.assertIn("a", f1.read())
+                self.assertIn("b", f2.read())
+            for tmp in copies:
+                os.remove(tmp)
+
     def test_dxf_annotation_text(self):
         """The DXF export of an App::Annotation lists its text."""
         from draftfunctions import dxf
@@ -220,6 +284,23 @@ class DraftSvgRegressions(test_base.DraftTestCaseDoc):
                 f.write(svg)
             result = importSVG.replace_use_with_reference(path)
         self.assertNotIn("<use", result)
+
+    def test_svg_text_keeps_unicode(self):
+        """Imported text is not reduced to latin-1 bytes."""
+        import importSVG
+
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20">'
+            '<text x="1" y="5" font-size="3">Caf\u00e9 \u2713</text></svg>'
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "text.svg")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(svg)
+            importSVG.insert(path, self.doc.Name)
+        texts = [o for o in self.doc.Objects if o.isDerivedFrom("App::Annotation")]
+        self.assertEqual(len(texts), 1)
+        self.assertEqual(texts[0].LabelText, ["Caf\u00e9 \u2713"])
 
     def test_svg_path_compact_arc_flags(self):
         """Arc flags written without separators are read one digit each."""
