@@ -229,3 +229,53 @@ class PartFaceCutHolesTests(unittest.TestCase):
         face.cutHoles([rect(5, 5, 25, 15)])
         self.assertTrue(face.isValid())
         self.assertAlmostEqual(face.Area, 400, places=6)
+
+
+class PartMoreFixTests(unittest.TestCase):
+    def setUp(self):
+        self.doc = FreeCAD.newDocument("PartMoreFixTests")
+
+    def tearDown(self):
+        FreeCAD.closeDocument(self.doc.Name)
+
+    def test_surface_intersect_does_not_leak_references(self):
+        import sys
+
+        surf = Part.Plane()
+        line = Part.Line(Base.Vector(0, 0, -1), Base.Vector(0, 0, 1))
+        before = sys.getrefcount(surf)
+        for _ in range(5):
+            surf.intersect(line)
+        self.assertEqual(sys.getrefcount(surf), before)
+
+    def test_multi_common_without_shapes_fails_gracefully(self):
+        common = self.doc.addObject("Part::MultiCommon", "Common")
+        self.doc.recompute()
+        self.assertIn("Invalid", common.State)
+
+    def test_mirror_of_placed_source_keeps_element_map(self):
+        box = self.doc.addObject("Part::Box", "Box")
+        box.Placement = Base.Placement(
+            Base.Vector(10, 0, 0), Base.Rotation(Base.Vector(0, 0, 1), 30)
+        )
+        mirror = self.doc.addObject("Part::Mirroring", "Mirror")
+        mirror.Source = box
+        mirror.Normal = Base.Vector(1, 0, 0)
+        self.doc.recompute()
+        self.assertGreater(mirror.Shape.ElementMapSize, 0)
+
+    def test_show_compound_from_points_without_points(self):
+        from BasicShapes import Utils
+
+        class Dummy:
+            Label = "dummy"
+
+            def getPropertyOfGeometry(self):
+                return None
+
+        self.assertIsNone(Utils.showCompoundFromPoints(Dummy()))
+
+    def test_attachment_editor_imports_without_gui(self):
+        import AttachmentEditor.TaskAttachmentEditor as TaskAttachmentEditor
+
+        self.assertTrue(hasattr(TaskAttachmentEditor, "AttachmentEditorTaskPanel"))

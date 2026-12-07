@@ -265,3 +265,27 @@ TEST_F(FeaturePartTest, lineShapeFollowsOwnBaseDirection)
     EXPECT_TRUE(lineShapeDirection(origin->getY()).IsEqual(gp::DY(), Precision::Angular()));
     EXPECT_TRUE(lineShapeDirection(origin->getZ()).IsEqual(gp::DZ(), Precision::Angular()));
 }
+
+namespace
+{
+class ElementCacheFeature: public Part::Feature
+{
+public:
+    using Part::Feature::registerElementCache;
+};
+}  // namespace
+
+TEST(FeatureElementCacheTest, unregisterPrefixThatIsNotFirst)
+{
+    tests::initApplication();
+    ElementCacheFeature feature;
+    Part::PropertyPartShape first;
+    Part::PropertyPartShape second;
+    feature.registerElementCache("first", &first);
+    feature.registerElementCache("second", &second);
+
+    // used to spin forever when the prefix is not the first entry
+    feature.registerElementCache("second", nullptr);
+    feature.registerElementCache("first", nullptr);
+    SUCCEED();
+}
