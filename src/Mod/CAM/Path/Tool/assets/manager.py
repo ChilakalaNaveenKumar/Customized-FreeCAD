@@ -46,7 +46,29 @@ from .uri import AssetUri
 from .cache import AssetCache, CacheKey
 
 logger = logging.getLogger(__name__)
-logging.basicConfig(level=logging.ERROR)
+
+
+def run_sync(coro):
+    """Run a coroutine to completion, also when the caller is inside a running event loop."""
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(coro)
+
+    outcome = {}
+
+    def runner():
+        try:
+            outcome["value"] = asyncio.run(coro)
+        except BaseException as e:
+            outcome["error"] = e
+
+    worker = threading.Thread(target=runner, name="AssetManagerRunSync")
+    worker.start()
+    worker.join()
+    if "error" in outcome:
+        raise outcome["error"]
+    return outcome["value"]
 
 
 @dataclass
@@ -400,12 +422,11 @@ class AssetManager:
             logger.info(
                 f"TOOLBIT GET: Direct request for toolbit '{asset_uri_obj.asset_id}' with depth={depth} from stores {stores_list}"
             )
-            # Add stack trace to see who's calling this
-            import traceback
+            if logger.isEnabledFor(logging.DEBUG):
+                import traceback
 
-            stack = traceback.format_stack()
-            caller_info = "".join(stack[-3:-1])  # Get the 2 frames before this one
-            logger.info(f"TOOLBIT GET CALLER:\n{caller_info}")
+                caller_info = "".join(traceback.format_stack()[-3:-1])
+                logger.debug(f"TOOLBIT GET CALLER:\n{caller_info}")
 
         logger.debug(
             f"AssetManager.get(uri='{uri}', stores='{stores_list}', depth='{depth}') called from thread: {calling_thread_name}"
@@ -425,7 +446,7 @@ class AssetManager:
             logger.debug(
                 f"Get: Starting asyncio.run for data fetching of '{asset_uri_obj}', depth {depth}."
             )
-            all_construction_data = asyncio.run(
+            all_construction_data = run_sync(
                 self._fetch_asset_construction_data_recursive_async(
                     asset_uri_obj, stores_list, set(), depth
                 )
@@ -532,7 +553,7 @@ class AssetManager:
         )
 
         try:
-            return asyncio.run(self.get_raw_async(uri, stores_list))
+            return run_sync(self.get_raw_async(uri, stores_list))
         except Exception as e:
             logger.error(
                 f"GetRaw: Error during asyncio.run for '{uri}': {e}",
@@ -599,7 +620,7 @@ class AssetManager:
 
         try:
             logger.debug("GetBulk: Starting bulk data fetching")
-            all_construction_data_list = asyncio.run(_fetch_all_construction_data_bulk_async())
+            all_construction_data_list = run_sync(_fetch_all_construction_data_bulk_async())
             logger.debug("GetBulk: bulk data fetching completed")
         except Exception as e:  # Should ideally not happen if gather returns exceptions
             logger.error(
@@ -710,7 +731,7 @@ class AssetManager:
 
         stores_list = [store] if isinstance(store, str) else store
         try:
-            return asyncio.run(_exists_async(stores_list))
+            return run_sync(_exists_async(stores_list))
         except Exception as e:
             logger.error(
                 f"AssetManager.exists: Error during asyncio.run for '{uri}': {e}",
@@ -772,7 +793,7 @@ class AssetManager:
         # If listing from multiple stores is needed, this needs to be updated.
         # For now, list from the first store.
         list_store = stores_list[0] if stores_list else "local"
-        return asyncio.run(self.list_assets_async(asset_type, limit, offset, list_store))
+        return run_sync(self.list_assets_async(asset_type, limit, offset, list_store))
 
     async def list_assets_async(
         self,
@@ -807,7 +828,7 @@ class AssetManager:
         # If counting across multiple stores is needed, this needs to be updated.
         # For now, count from the first store.
         count_store = stores_list[0] if stores_list else "local"
-        return asyncio.run(self.count_assets_async(asset_type, count_store))
+        return run_sync(self.count_assets_async(asset_type, count_store))
 
     async def count_assets_async(
         self,
@@ -855,7 +876,7 @@ class AssetManager:
         logger.debug(
             f"Add: Adding {type(obj).__name__} to store '{store}' from T:{threading.current_thread().name}"
         )
-        return asyncio.run(self.add_async(obj, store))
+        return run_sync(self.add_async(obj, store))
 
     async def add_raw_async(
         self, asset_type: str, asset_id: str, data: bytes, store: str = "local"
@@ -893,7 +914,7 @@ class AssetManager:
             f"AddRaw: type='{asset_type}', id='{asset_id}', store='{store}' from T:{threading.current_thread().name}"
         )
         try:
-            return asyncio.run(self.add_raw_async(asset_type, asset_id, data, store))
+            return run_sync(self.add_raw_async(asset_type, asset_id, data, store))
         except Exception as e:
             logger.error(
                 f"AddRaw: Error for type='{asset_type}', id='{asset_id}': {e}",
@@ -942,7 +963,7 @@ class AssetManager:
         dest_store.
         If the destination already exists it should be silently overwritten.
         """
-        return asyncio.run(self.copy_async(src, dest_store, store, dest))
+        return run_sync(self.copy_async(src, dest_store, store, dest))
 
     async def deepcopy_async(
         self,
@@ -1079,7 +1100,7 @@ class AssetManager:
         logger.debug(
             f"Deepcopy URI '{src}' from store '{store}' to '{dest_store}'" f" with dest '{dest}'"
         )
-        return asyncio.run(self.deepcopy_async(src, dest_store, store, dest))
+        return run_sync(self.deepcopy_async(src, dest_store, store, dest))
 
     def add_file(
         self,
@@ -1104,7 +1125,7 @@ class AssetManager:
             if store in self._cacheable_stores:
                 self.asset_cache.invalidate_for_uri(str(asset_uri_obj))
 
-        asyncio.run(_do_delete_async())
+        run_sync(_do_delete_async())
 
     async def delete_async(self, uri: Union[AssetUri, str], store: str = "local") -> None:
         logger.debug(f"DeleteAsync URI '{uri}' from store '{store}'")
@@ -1131,7 +1152,7 @@ class AssetManager:
             f"IsEmpty: type='{asset_type}', store='{store}' from T:{threading.current_thread().name}"
         )
         try:
-            return asyncio.run(self.is_empty_async(asset_type, store))
+            return run_sync(self.is_empty_async(asset_type, store))
         except Exception as e:
             logger.error(
                 f"IsEmpty: Error for type='{asset_type}', store='{store}': {e}",
@@ -1172,7 +1193,7 @@ class AssetManager:
             f"ListVersions: uri='{uri}', stores='{stores_list}' from T:{threading.current_thread().name}"
         )
         try:
-            return asyncio.run(self.list_versions_async(uri, stores_list))
+            return run_sync(self.list_versions_async(uri, stores_list))
         except Exception as e:
             logger.error(
                 f"ListVersions: Error for uri='{uri}', stores='{stores_list}': {e}",

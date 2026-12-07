@@ -228,6 +228,23 @@ class TestPathToolAssetManager(unittest.TestCase):
                 manager.get(non_registered_uri)
             self.assertIn("No asset class registered for URI:", str(cm.exception))
 
+    def test_sync_methods_work_inside_a_running_event_loop(self):
+        """The synchronous getters must not fail when the caller already runs a loop."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            manager = AssetManager()
+            manager.register_store(FileStore("local", pathlib.Path(tmpdir)))
+            manager.register_asset(MockAsset, DummyAssetSerializer)
+            uri = manager.add_raw(
+                asset_type=MockAsset.asset_type, asset_id="inloop", data=b"payload", store="local"
+            )
+
+            async def caller():
+                return manager.get_raw(uri), manager.exists(uri)
+
+            raw, exists = asyncio.run(caller())
+            self.assertEqual(raw, b"payload")
+            self.assertTrue(exists)
+
     def test_delete(self):
         # Setup AssetManager with a real LocalStore
         with tempfile.TemporaryDirectory() as tmpdir:
