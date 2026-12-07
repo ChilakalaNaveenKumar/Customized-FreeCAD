@@ -22,10 +22,11 @@
  *                                                                         *
  ***************************************************************************/
 
-//! DrawLeaderLine - a class for storing leader line attributes and providing methods to apply transformations on leader geometry.
-//! Waypoints are to be stored as displacements from the first Waypoint in printed page coordinates (mm, conventional
-//! X and Y axes, (0, 0) at lower left).  The first Waypoint is set to (0,0) after the displacements are calculated.
-//! The leader's X,Y position is relative to the parent's origin.  The X,Y position is unrotated and unscaled.
+//! DrawLeaderLine - a class for storing leader line attributes and providing methods to apply
+//! transformations on leader geometry. Waypoints are to be stored as displacements from the first
+//! Waypoint in printed page coordinates (mm, conventional X and Y axes, (0, 0) at lower left).  The
+//! first Waypoint is set to (0,0) after the displacements are calculated. The leader's X,Y position
+//! is relative to the parent's origin.  The X,Y position is unrotated and unscaled.
 
 
 #include <App/Document.h>
@@ -53,53 +54,75 @@ using DU = DrawUtil;
 
 PROPERTY_SOURCE(TechDraw::DrawLeaderLine, TechDraw::DrawView)
 
-//TODO: share this between DrawViewBalloon, DrawLeaderLine, QGIArrow, Prefs, etc
-//const char* DrawLeaderLine::ArrowTypeEnums[]= {
-//                               "FILLED_ARROW",
-//                               "OPEN_ARROW",
-//                               "TICK",
-//                               "DOT",
-//                               "OPEN_CIRCLE",
-//                               "FORK",
-//                               "FILLED_TRIANGLE",
-//                               "NONE"
-//                               NULL};
-//const char* DrawLeaderLine::ArrowTypeEnums2[]= {
-//                               "FILLED_ARROW",
-//                               "OPEN_ARROW",
-//                               "TICK",
-//                               "DOT",
-//                               "OPEN_CIRCLE",
-//                               "FORK",
-//                               "FILLED_TRIANGLE",
-//                               "NONE"
-//                               NULL};
+// TODO: share this between DrawViewBalloon, DrawLeaderLine, QGIArrow, Prefs, etc
+// const char* DrawLeaderLine::ArrowTypeEnums[]= {
+//                                "FILLED_ARROW",
+//                                "OPEN_ARROW",
+//                                "TICK",
+//                                "DOT",
+//                                "OPEN_CIRCLE",
+//                                "FORK",
+//                                "FILLED_TRIANGLE",
+//                                "NONE"
+//                                NULL};
+// const char* DrawLeaderLine::ArrowTypeEnums2[]= {
+//                                "FILLED_ARROW",
+//                                "OPEN_ARROW",
+//                                "TICK",
+//                                "DOT",
+//                                "OPEN_CIRCLE",
+//                                "FORK",
+//                                "FILLED_TRIANGLE",
+//                                "NONE"
+//                                NULL};
 
 DrawLeaderLine::DrawLeaderLine()
 {
-    static const char *group = "Leader";
+    static const char* group = "Leader";
 
-    constexpr long int FilledArrow{0l};
-    constexpr long int NoEnd{7l};
+    constexpr long int FilledArrow {0l};
+    constexpr long int NoEnd {7l};
 
-    ADD_PROPERTY_TYPE(LeaderParent, (nullptr), group, (App::PropertyType)(App::Prop_None),
-                      "View to which this leader is attached");
+    ADD_PROPERTY_TYPE(
+        LeaderParent,
+        (nullptr),
+        group,
+        (App::PropertyType)(App::Prop_None),
+        "View to which this leader is attached"
+    );
     LeaderParent.setScope(App::LinkScope::Global);
-    ADD_PROPERTY_TYPE(WayPoints, (Base::Vector3d()) ,group, App::Prop_None,
-                      "Intermediate points for Leader line");
+    ADD_PROPERTY_TYPE(
+        WayPoints,
+        (Base::Vector3d()),
+        group,
+        App::Prop_None,
+        "Intermediate points for Leader line"
+    );
 
     StartSymbol.setEnums(ArrowPropEnum::ArrowTypeEnums);
-    ADD_PROPERTY(StartSymbol, (FilledArrow));              //filled arrow
+    ADD_PROPERTY(StartSymbol, (FilledArrow));  // filled arrow
 
     EndSymbol.setEnums(ArrowPropEnum::ArrowTypeEnums);
-    ADD_PROPERTY(EndSymbol, (NoEnd));                //no symbol
+    ADD_PROPERTY(EndSymbol, (NoEnd));  // no symbol
 
-    ADD_PROPERTY_TYPE(Scalable ,(false), group, App::Prop_None, "Scale line with LeaderParent");
-    ADD_PROPERTY_TYPE(AutoHorizontal ,(getDefAuto()), group, App::Prop_None, "Forces last line segment to be horizontal");
-    ADD_PROPERTY_TYPE(RotatesWithParent ,(true), group, App::Prop_None,
-                      "If true, leader rotates around parent.  If false, only first segment of leader changes with parent rotation.");
+    ADD_PROPERTY_TYPE(Scalable, (false), group, App::Prop_None, "Scale line with LeaderParent");
+    ADD_PROPERTY_TYPE(
+        AutoHorizontal,
+        (getDefAuto()),
+        group,
+        App::Prop_None,
+        "Forces last line segment to be horizontal"
+    );
+    ADD_PROPERTY_TYPE(
+        RotatesWithParent,
+        (true),
+        group,
+        App::Prop_None,
+        "If true, leader rotates around parent.  If false, only first segment of leader changes "
+        "with parent rotation."
+    );
 
-    //hide the DrawView properties that don't apply to Leader
+    // hide the DrawView properties that don't apply to Leader
     ScaleType.setStatus(App::Property::ReadOnly, true);
     ScaleType.setStatus(App::Property::Hidden, true);
     Scale.setStatus(App::Property::ReadOnly, true);
@@ -130,9 +153,9 @@ short DrawLeaderLine::mustExecute() const
     return DrawView::mustExecute();
 }
 
-App::DocumentObjectExecReturn *DrawLeaderLine::execute()
+App::DocumentObjectExecReturn* DrawLeaderLine::execute()
 {
-     // Base::Console().message("DLL::execute()\n");
+    // Base::Console().message("DLL::execute()\n");
     if (!keepUpdated()) {
         return App::DocumentObject::StdReturn;
     }
@@ -168,7 +191,7 @@ bool DrawLeaderLine::keepUpdated()
 
 double DrawLeaderLine::getBaseScale() const
 {
-//    Base::Console().message("DLL::getBaseScale()\n");
+    //    Base::Console().message("DLL::getBaseScale()\n");
     DrawView* parent = getBaseView();
     if (!parent) {
         return 1.0;
@@ -178,7 +201,7 @@ double DrawLeaderLine::getBaseScale() const
 
 double DrawLeaderLine::getScale() const
 {
-//    Base::Console().message("DLL::getScale()\n");
+    //    Base::Console().message("DLL::getScale()\n");
     if (!Scalable.getValue()) {
         return 1.0;
     }
@@ -188,24 +211,23 @@ double DrawLeaderLine::getScale() const
 
 Base::Vector3d DrawLeaderLine::getAttachPoint()
 {
-    return Base::Vector3d(
-        X.getValue(),
-        Y.getValue(),
-        0.0
-    );
+    return Base::Vector3d(X.getValue(), Y.getValue(), 0.0);
 }
 
-//! unit agnostic conversion of last segment to horizontal.  need to do this at drawing time otherwise
-//! we just realign the canonical form.
-std::vector<Base::Vector3d> DrawLeaderLine::horizLastSegment(const std::vector<Base::Vector3d>& inDeltas, double rotationDeg)
+//! unit agnostic conversion of last segment to horizontal.  need to do this at drawing time
+//! otherwise we just realign the canonical form.
+std::vector<Base::Vector3d> DrawLeaderLine::horizLastSegment(
+    const std::vector<Base::Vector3d>& inDeltas,
+    double rotationDeg
+)
 {
 
-    Base::Vector3d stdX{1, 0, 0};
+    Base::Vector3d stdX {1, 0, 0};
 
     std::vector<Base::Vector3d> wp = inDeltas;
     if (wp.size() > 1) {
         size_t iLast = wp.size() - 1;
-        size_t iPen  = wp.size() - 2;
+        size_t iPen = wp.size() - 2;
         Base::Vector3d last = wp.at(iLast);
         Base::Vector3d penUlt = wp.at(iPen);
 
@@ -233,7 +255,7 @@ std::vector<Base::Vector3d> DrawLeaderLine::getTransformedWayPoints() const
 {
     auto doScale = Scalable.getValue();
     auto doRotate = RotatesWithParent.getValue();
-    auto vPoints =  getScaledAndRotatedPoints(doScale, doRotate);
+    auto vPoints = getScaledAndRotatedPoints(doScale, doRotate);
     if (AutoHorizontal.getValue()) {
         vPoints = DrawLeaderLine::horizLastSegment(vPoints, getBaseView()->Rotation.getValue());
     }
@@ -266,7 +288,7 @@ Base::Vector3d DrawLeaderLine::getKinkPoint() const
     return Base::Vector3d();
 }
 
-//end of last line segment
+// end of last line segment
 Base::Vector3d DrawLeaderLine::getTailPoint() const
 {
     std::vector<Base::Vector3d> wp = getTransformedWayPoints();
@@ -281,11 +303,12 @@ Base::Vector3d DrawLeaderLine::getTailPoint() const
 Base::Vector3d DrawLeaderLine::lastSegmentDirection() const
 {
     std::vector<Base::Vector3d> wp = getTransformedWayPoints();
-    if (wp.empty()) {
-        return Base::Vector3d(1,0,0);
+    if (wp.size() < 2) {
+        return Base::Vector3d(1, 0, 0);
     }
     // this direction is in conventional coords? Y+ up?
-    // vertical segment will be small negative Y - large negative Y  -> a positive Y but we want a negative Y
+    // vertical segment will be small negative Y - large negative Y  -> a positive Y but we want a
+    // negative Y
     auto tailPoint = DU::invertY(wp.rbegin()[0]);
     auto kinkPoint = DU::invertY(wp.rbegin()[1]);
     auto direction = kinkPoint - tailPoint;  // from kink to tail
@@ -296,29 +319,64 @@ Base::Vector3d DrawLeaderLine::lastSegmentDirection() const
 
 //! create a new leader feature from parameters.  Used by python method makeLeader.
 //! pagePoints are in mm from bottom left of page.
-DrawLeaderLine* DrawLeaderLine::makeLeader(DrawViewPart* parent, std::vector<Base::Vector3d> pagePoints, int iStartSymbol, int iEndSymbol)
+DrawLeaderLine* DrawLeaderLine::makeLeader(
+    DrawViewPart* parent,
+    std::vector<Base::Vector3d> pagePoints,
+    int iStartSymbol,
+    int iEndSymbol
+)
 {
-    Base::Console().message("DLL::makeLeader({}, {}, {}, {})\n", parent->getNameInDocument(), pagePoints.size(), iStartSymbol, iEndSymbol);
+    Base::Console().message(
+        "DLL::makeLeader({}, {}, {}, {})\n",
+        parent->getNameInDocument(),
+        pagePoints.size(),
+        iStartSymbol,
+        iEndSymbol
+    );
     if (pagePoints.size() < 2) {
         Base::Console().message("DLL::makeLeader - not enough pagePoints\n");
         return {};
     }
 
     // this is +/- the same code as in TaskLeaderLine::createLeaderFeature()
-    const std::string objectName{"LeaderLine"};
+    const std::string objectName {"LeaderLine"};
     const std::string leaderType = "TechDraw::DrawLeaderLine";
     std::string leaderName = parent->getDocument()->getUniqueObjectName(objectName.c_str());
-    std::string pageName = parent->findParentPage()->getNameInDocument();
+    DrawPage* parentPage = parent->findParentPage();
+    if (!parentPage) {
+        Base::Console().message("DLL::makeLeader - parent view is not on a page\n");
+        return {};
+    }
+    std::string pageName = parentPage->getNameInDocument();
     std::string parentName = parent->getNameInDocument();
+    std::string docExpr = std::string("App.getDocument('") + parent->getDocument()->getName() + "')";
 
-    Base::Interpreter().runStringArg("App.activeDocument().addObject('%s', '%s')",
-                                     leaderType.c_str(), leaderName.c_str());
-    Base::Interpreter().runStringArg("App.activeDocument().%s.translateLabel('DrawLeaderLine', 'LeaderLine', '%s')",
-                                     leaderName.c_str(), leaderName.c_str());
-    Base::Interpreter().runStringArg("App.activeDocument().%s.addView(App.activeDocument().%s)",
-                                     pageName.c_str(), leaderName.c_str());
-    Base::Interpreter().runStringArg("App.activeDocument().%s.LeaderParent = App.activeDocument().%s",
-                                     leaderName.c_str(), parentName.c_str());
+    Base::Interpreter().runStringArg(
+        "%s.addObject('%s', '%s')",
+        docExpr.c_str(),
+        leaderType.c_str(),
+        leaderName.c_str()
+    );
+    Base::Interpreter().runStringArg(
+        "%s.%s.translateLabel('DrawLeaderLine', 'LeaderLine', '%s')",
+        docExpr.c_str(),
+        leaderName.c_str(),
+        leaderName.c_str()
+    );
+    Base::Interpreter().runStringArg(
+        "%s.%s.addView(%s.%s)",
+        docExpr.c_str(),
+        pageName.c_str(),
+        docExpr.c_str(),
+        leaderName.c_str()
+    );
+    Base::Interpreter().runStringArg(
+        "%s.%s.LeaderParent = %s.%s",
+        docExpr.c_str(),
+        leaderName.c_str(),
+        docExpr.c_str(),
+        parentName.c_str()
+    );
     // we assume here that the caller will handle AutoHorizontal, Scalable and Rotatable as required
 
 
@@ -329,9 +387,9 @@ DrawLeaderLine* DrawLeaderLine::makeLeader(DrawViewPart* parent, std::vector<Bas
 
     // set leader x,y position
     auto leaderFeature = static_cast<TechDraw::DrawLeaderLine*>(obj);
-    Base::Vector3d parentPagePos{ parent->X.getValue(), parent->Y.getValue(), 0.0};
+    Base::Vector3d parentPagePos {parent->X.getValue(), parent->Y.getValue(), 0.0};
     Base::Vector3d leaderPagePos = pagePoints.front() - parentPagePos;
-    bool force = true;   // update position even though leaders default to locked.
+    bool force = true;  // update position even though leaders default to locked.
     leaderFeature->setPosition(leaderPagePos.x, leaderPagePos.y, force);
 
     // page positions to deltas
@@ -361,7 +419,7 @@ DrawLeaderLine* DrawLeaderLine::makeLeader(DrawViewPart* parent, std::vector<Bas
 
 //! return scaled and rotated copies of the WayPoints (page position deltas from 1st point)
 //! used by QGILL.
-std::vector<Base::Vector3d>  DrawLeaderLine::getScaledAndRotatedPoints(bool doScale, bool doRotate) const
+std::vector<Base::Vector3d> DrawLeaderLine::getScaledAndRotatedPoints(bool doScale, bool doRotate) const
 {
     auto dvp = getBaseView();
     if (!dvp) {
@@ -370,12 +428,12 @@ std::vector<Base::Vector3d>  DrawLeaderLine::getScaledAndRotatedPoints(bool doSc
         return {};
     }
 
-    double scale{1.0};
+    double scale {1.0};
     if (Scalable.getValue() && doScale) {
         scale = dvp->getScale();
     }
 
-    double rotationRad{0.0};
+    double rotationRad {0.0};
     if (doRotate) {
         rotationRad = dvp->Rotation.getValue() * std::numbers::pi / DegreesHalfCircle;
     }
@@ -394,24 +452,24 @@ std::vector<Base::Vector3d>  DrawLeaderLine::getScaledAndRotatedPoints(bool doSc
     return result;
 }
 
-//! return unscaled and unrotated versions of the input points. input is expected to in mm (Rez::appX()),
-//! and conventional Y axis (+ up)
-//! used by QGILL.
-std::vector<Base::Vector3d>
-DrawLeaderLine::makeCanonicalPoints(const std::vector<Base::Vector3d>& inPoints,
-                                    bool doScale,
-                                    bool doRotate) const
+//! return unscaled and unrotated versions of the input points. input is expected to in mm
+//! (Rez::appX()), and conventional Y axis (+ up) used by QGILL.
+std::vector<Base::Vector3d> DrawLeaderLine::makeCanonicalPoints(
+    const std::vector<Base::Vector3d>& inPoints,
+    bool doScale,
+    bool doRotate
+) const
 {
     auto dvp = getBaseView();
 
-    double scale{1.0};
+    double scale {1.0};
     if (Scalable.getValue() && doScale) {
         scale = dvp->getScale();
     }
 
-    double rotationRad{0.0};
+    double rotationRad {0.0};
     if (doRotate) {
-        rotationRad = - dvp->Rotation.getValue() * std::numbers::pi / DegreesHalfCircle;
+        rotationRad = -dvp->Rotation.getValue() * std::numbers::pi / DegreesHalfCircle;
     }
 
     std::vector<Base::Vector3d> result;
@@ -427,10 +485,11 @@ DrawLeaderLine::makeCanonicalPoints(const std::vector<Base::Vector3d>& inPoints,
 }
 
 //! as makeCanonicalPoints, but accepts and returns inverted points
-std::vector<Base::Vector3d>
-DrawLeaderLine::makeCanonicalPointsInverted(const std::vector<Base::Vector3d>& inPoints,
-                                    bool doScale,
-                                    bool doRotate) const
+std::vector<Base::Vector3d> DrawLeaderLine::makeCanonicalPointsInverted(
+    const std::vector<Base::Vector3d>& inPoints,
+    bool doScale,
+    bool doRotate
+) const
 {
     std::vector<Base::Vector3d> conventionalPoints;
     conventionalPoints.reserve(inPoints.size());
@@ -454,7 +513,7 @@ bool DrawLeaderLine::isParentReady() const
 {
     TechDraw::DrawView* parent = getBaseView();
     auto dvp = dynamic_cast<TechDraw::DrawViewPart*>(parent);
-    if (!parent || (dvp && !dvp->hasGeometry()))  {
+    if (!parent || (dvp && !dvp->hasGeometry())) {
         // still restoring or
         // we are attached to a dvp that has no geometry, so don't bother trying to draw yet
         Base::Console().message("DLL:: - no parent or geometry\n");
@@ -468,7 +527,7 @@ bool DrawLeaderLine::getDefAuto() const
     return Preferences::getPreferenceGroup("LeaderLine")->GetBool("AutoHorizontal", true);
 }
 
-void DrawLeaderLine::dumpWaypoints(const std::vector<Base::Vector3d> &points, const std::string &label)
+void DrawLeaderLine::dumpWaypoints(const std::vector<Base::Vector3d>& points, const std::string& label)
 {
     Base::Console().message("DLL::dumpWaypoints - {}\n", label);
     for (auto& p : points) {
@@ -477,7 +536,7 @@ void DrawLeaderLine::dumpWaypoints(const std::vector<Base::Vector3d> &points, co
 }
 
 
-PyObject *DrawLeaderLine::getPyObject()
+PyObject* DrawLeaderLine::getPyObject()
 {
     if (PythonObject.is(Py::_None())) {
         // ref counter is set to 1
@@ -488,10 +547,13 @@ PyObject *DrawLeaderLine::getPyObject()
 
 // Python Drawing feature ---------------------------------------------------------
 
-namespace App {
+namespace App
+{
 /// @cond DOXERR
 PROPERTY_SOURCE_TEMPLATE(TechDraw::DrawLeaderLinePython, TechDraw::DrawLeaderLine)
-template<> const char* TechDraw::DrawLeaderLinePython::getViewProviderName() const {
+template<>
+const char* TechDraw::DrawLeaderLinePython::getViewProviderName() const
+{
     return "TechDrawGui::ViewProviderLeader";
 }
 template<>
@@ -507,5 +569,4 @@ PyObject* TechDraw::DrawLeaderLinePython::getPyObject()
 
 // explicit template instantiation
 template class TechDrawExport FeaturePythonT<TechDraw::DrawLeaderLine>;
-}
-
+}  // namespace App

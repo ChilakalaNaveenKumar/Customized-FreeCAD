@@ -184,6 +184,7 @@ SET(TDTest_SRCS
     TDTest/DrawViewAnnotationTest.py
     TDTest/DrawViewImageTest.py
     TDTest/PythonFeatureTest.py
+    TDTest/TechDrawFixesTest.py
     TDTest/DrawViewSymbolTest.py
     TDTest/DrawViewDimensionTest.py
     TDTest/DrawViewPartTest.py

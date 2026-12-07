@@ -22,7 +22,7 @@
 #   USA                                                                   *
 # **************************************************************************
 
-#tests that do not require Gui
+# tests that do not require Gui
 from TDTest.DrawHatchTest import DrawHatchTest  # noqa: F401
 from TDTest.DrawViewAnnotationTest import DrawViewAnnotationTest  # noqa: F401
 from TDTest.DrawViewBalloonTest import DrawViewBalloonTest  # noqa: F401
@@ -31,4 +31,4 @@ from TDTest.DrawViewSymbolTest import DrawViewSymbolTest  # noqa: F401
 from TDTest.DrawProjectionGroupTest import DrawProjectionGroupTest  # noqa: F401
 from TDTest.DrawViewScaleTypeTest import DrawViewScaleTypeTest  # noqa: F401
 from TDTest.PythonFeatureTest import PythonFeatureTest  # noqa: F401
-
+from TDTest.TechDrawFixesTest import TechDrawFixesTest  # noqa: F401
