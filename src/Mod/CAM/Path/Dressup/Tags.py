@@ -790,7 +790,7 @@ class PathData:
                 edge = Edges[i]
                 distance = (edge.LastParameter - edge.FirstParameter) / counter
                 for j in range(counter):
-                    tag = edge.Curve.value((j + 0.5) * distance)
+                    tag = edge.Curve.value(edge.FirstParameter + (j + 0.5) * distance)
                     tags.append(Tag(j, tag.x, tag.y, W, H, A, R, True))
 
         return tags
