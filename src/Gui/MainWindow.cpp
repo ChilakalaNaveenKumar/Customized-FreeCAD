@@ -2923,6 +2923,9 @@ void MainWindow::showStatus(int type, const QString& message)
         case MainWindow::Wrn:
             statusBar()->setStyleSheet(d->status->wrn);
             break;
+        case MainWindow::Critical:
+            statusBar()->setStyleSheet(d->status->critical);
+            break;
         case MainWindow::Pane:
             statusBar()->setStyleSheet(QStringLiteral("#statusBar{}"));
             break;
