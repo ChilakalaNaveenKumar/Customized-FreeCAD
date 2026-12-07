@@ -656,7 +656,9 @@ void initInterpreter(int argc, char* argv[])
     PyConfig config;
     PyConfig_InitIsolatedConfig(&config);
     config.isolated = 0;
-    config.user_site_directory = 1;
+    // like CPython: a non-empty PYTHONNOUSERSITE keeps the user site-packages off sys.path
+    const char* noUserSite = getenv("PYTHONNOUSERSITE");
+    config.user_site_directory = (noUserSite && noUserSite[0] != '\0') ? 0 : 1;
 
     status = PyConfig_SetBytesArgv(&config, argc, argv);
     if (PyStatus_Exception(status)) {
