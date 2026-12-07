@@ -2123,7 +2123,7 @@ App::Range PropertySheet::getRange(const char* range, bool silent) const
 
         if (addr == "-" || addr == "|") {
             to = getCellAddress(sep + 1, silent);
-            return Range(findCell(to, -1, -1), from);
+            return Range(findCell(to, -1, -1), to);
         }
         else {
             from = getCellAddress(addr.c_str(), silent);
