@@ -540,3 +540,26 @@ class TestArchLaneRegressions(TestArchBase.TestArchBase):
         self.document.recompute()
         self.assertEqual(len(view_of_axis.Shape.Edges), 2)
         self.assertEqual(len(view_of_system.Shape.Edges), 5)
+
+    def test_ifc_export_writes_a_non_window_subtraction_as_brep(self):  # OUR-BIM-07 GH-30614
+        import os
+        import tempfile
+        import ifcopenshell
+        from importers import exportIFC
+
+        line = Draft.make_line(App.Vector(0, 0, 0), App.Vector(4000, 0, 0))
+        wall = Arch.makeWall(line, width=200, height=3000)
+        rect = Draft.make_rectangle(1000, 1000)
+        rect.Placement = App.Placement(
+            App.Vector(1000, -300, 500), App.Rotation(App.Vector(1, 0, 0), 90)
+        )
+        hole = Arch.makeStructure(rect, height=600)
+        wall.Subtractions = [hole]
+        self.document.recompute()
+        path = os.path.join(tempfile.mkdtemp(), "hole.ifc")
+        exportIFC.export([wall], path)
+        openings = ifcopenshell.open(path).by_type("IfcOpeningElement")
+        self.assertEqual(len(openings), 1)
+        kinds = [r.RepresentationType for r in openings[0].Representation.Representations]
+        self.assertIn("Brep", kinds)
+        self.assertNotIn("SweptSolid", kinds)

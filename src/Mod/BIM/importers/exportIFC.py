@@ -823,8 +823,15 @@ def export(exportList, filename, colors=None, preferences=None):
                             guests.append(o)
         if hasattr(obj, "Subtractions") and (shapetype in ["extrusion", "no shape"]):
             for o in obj.Subtractions + guests:
+                # viewers do not show extruded openings of other objects: write them as Brep
                 r2, p2, c2 = getRepresentation(
-                    ifcfile, context, o, subtraction=True, colors=colors, preferences=preferences
+                    ifcfile,
+                    context,
+                    o,
+                    forcebrep=Draft.getType(o) not in ["Window", "Door"],
+                    subtraction=True,
+                    colors=colors,
+                    preferences=preferences,
                 )
                 if preferences["DEBUG"]:
                     print("      subtracting ", c2, " : ", o.Label)
