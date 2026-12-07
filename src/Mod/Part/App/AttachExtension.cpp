@@ -483,9 +483,37 @@ App::DocumentObjectExecReturn* AttachExtension::extensionExecute()
     return App::DocumentObjectExtension::extensionExecute();
 }
 
+// A datum inside a local coordinate system is placed relative to that system: refer to it as
+// (LCS, "Datum.") so the attachment follows the LCS placement and depends on it.
+static bool referLcsDatumsThroughLcs(App::PropertyLinkSubList& support, const App::DocumentObject* owner)
+{
+    auto objs = support.getValues();
+    auto subs = support.getSubValues();
+    bool changed = false;
+    for (std::size_t i = 0; i < objs.size() && i < subs.size(); ++i) {
+        auto datum = dynamic_cast<App::DatumElement*>(objs[i]);
+        auto lcs = datum ? datum->getLCS() : nullptr;
+        if (!lcs || lcs->isOrigin() || lcs == owner || !datum->isAttachedToDocument()) {
+            continue;
+        }
+        subs[i] = std::string(datum->getNameInDocument()) + "." + subs[i];
+        objs[i] = lcs;
+        changed = true;
+    }
+    if (changed) {
+        support.setValues(objs, subs);
+    }
+    return changed;
+}
+
 void AttachExtension::extensionOnChanged(const App::Property* prop)
 {
     if (!getExtendedObject()->isRestoring()) {
+        if (prop == &AttachmentSupport
+            && referLcsDatumsThroughLcs(AttachmentSupport, getExtendedObject())) {
+            // the support was set again with the datums addressed through their LCS
+            return;
+        }
         // If we change anything that affects our position, update it immediately so you can see it
         // interactively.
         if ((prop == &AttachmentSupport || prop == &MapMode || prop == &MapPathParameter

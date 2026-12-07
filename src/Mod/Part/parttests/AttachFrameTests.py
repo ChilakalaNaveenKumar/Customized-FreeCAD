@@ -113,3 +113,53 @@ class PartAttachWarningNameTests(unittest.TestCase):
             printed = out.read().decode(errors="replace")
         self.assertIn("second derivative", printed)
         self.assertIn("Marker", printed)
+
+
+class PartAttachLcsDatumTests(unittest.TestCase):
+    """GH-19571 (second report): a sketch attached to a plane of a moved LCS"""
+
+    def setUp(self):
+        self.doc = FreeCAD.newDocument("PartAttachLcsDatum")
+
+    def tearDown(self):
+        FreeCAD.closeDocument(self.doc.Name)
+
+    def test_plane_of_a_moved_lcs_places_the_sketch_in_the_lcs(self):
+        doc = self.doc
+        body = doc.addObject("PartDesign::Body", "Body")
+        lcs = doc.addObject("Part::LocalCoordinateSystem", "LCS")
+        body.addObject(lcs)
+        lcs.AttachmentOffset = FreeCAD.Placement(
+            FreeCAD.Vector(1, 0, 0), FreeCAD.Rotation(FreeCAD.Vector(0, 0, 1), 30)
+        )
+        lcs.AttachmentSupport = [(body.Origin.OriginFeatures[3], "")]
+        lcs.MapMode = "FlatFace"
+        plane = [o for o in lcs.OriginFeatures if o.Role == "XZ_Plane"][0]
+        sketch = doc.addObject("Sketcher::SketchObject", "Sketch")
+        body.addObject(sketch)
+        sketch.AttachmentSupport = [(plane, "")]
+        sketch.MapMode = "FlatFace"
+        doc.recompute()
+
+        # the plane is addressed through its LCS, so the LCS placement counts
+        self.assertEqual(sketch.AttachmentSupport, [(lcs, (plane.Name + ".",))])
+        expected = lcs.Placement * plane.Placement
+        self.assertTrue(sketch.Placement.isSame(expected, 1e-7), str(sketch.Placement))
+
+        lcs.AttachmentOffset = FreeCAD.Placement(
+            FreeCAD.Vector(5, 0, 0), FreeCAD.Rotation(FreeCAD.Vector(0, 0, 1), 60)
+        )
+        doc.recompute()
+        expected = lcs.Placement * plane.Placement
+        self.assertTrue(sketch.Placement.isSame(expected, 1e-7), str(sketch.Placement))
+
+    def test_plane_of_the_body_origin_is_referenced_as_before(self):
+        doc = self.doc
+        body = doc.addObject("PartDesign::Body", "Body")
+        plane = body.Origin.OriginFeatures[3]
+        sketch = doc.addObject("Sketcher::SketchObject", "Sketch")
+        body.addObject(sketch)
+        sketch.AttachmentSupport = [(plane, "")]
+        sketch.MapMode = "FlatFace"
+        doc.recompute()
+        self.assertEqual(sketch.AttachmentSupport, [(plane, ("",))])

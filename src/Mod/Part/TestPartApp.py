@@ -53,7 +53,11 @@ from parttests.BindingFixTests import (
     PartOffset2DOuterWireTests,
     PartAttachAcrossContainersTests,
 )
-from parttests.AttachFrameTests import PartAttachContainerFrameTests, PartAttachWarningNameTests
+from parttests.AttachFrameTests import (
+    PartAttachContainerFrameTests,
+    PartAttachWarningNameTests,
+    PartAttachLcsDatumTests,
+)
 from parttests.StepWriteTests import PartStepWriteTests
 from parttests.BRep_tests import BRepTests
 from parttests.Geom2d_tests import Geom2dTests
