@@ -75,7 +75,15 @@ class TestImportCSG(unittest.TestCase):
     def setUp(self):
         self.test_dir = join(FreeCAD.getHomePath(), "Mod", "OpenSCAD", "OpenSCADTest", "data")
 
+    def require_openscad(self):
+        # .scad files are converted by the OpenSCAD program: without it these tests are skipped
+        import OpenSCADUtils
+
+        if not OpenSCADUtils.getopenscadexe():
+            self.skipTest("the OpenSCAD executable is not installed or not set in the preferences")
+
     def test_open_scad(self):
+        self.require_openscad()
         testfile = join(self.test_dir, "CSG.scad")
         doc = importCSG.open(testfile)
 
@@ -119,6 +127,7 @@ class TestImportCSG(unittest.TestCase):
         FreeCAD.closeDocument(doc.Name)
 
     def utility_create_scad(self, scadCode, name):
+        self.require_openscad()
         filename = self.temp_dir.name + os.path.sep + name + ".scad"
         print (f"Creating {filename}")
         f = open(filename,"w+")
