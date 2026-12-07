@@ -60,6 +60,7 @@
 #include <Base/Converter.h>
 #include <Base/ServiceProvider.h>
 #include <Base/Vector3D.h>
+#include <Base/Writer.h>
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
 #include <Gui/CommandT.h>
@@ -4184,6 +4185,25 @@ bool ViewProviderSketch::setEdit(int ModNum)
 
     // entering edit mode alone (visibility automation, solve) must not mark the document modified
     const bool documentWasModified = getDocument()->isModified();
+    const bool sketchWasTouched = getObject()->isTouched();
+    auto savedSketchContent = [this]() {
+        Base::StringWriter writer;
+        getSketchObject()->Geometry.Save(writer);
+        getSketchObject()->Constraints.Save(writer);
+        getSketchObject()->ExternalGeometry.Save(writer);
+        getSketchObject()->ExternalGeo.Save(writer);
+        return writer.getString();
+    };
+    std::string contentBefore;
+    bool comparable = !sketchWasTouched;
+    if (comparable) {
+        try {
+            contentBefore = savedSketchContent();
+        }
+        catch (const Base::Exception&) {
+            comparable = false;
+        }
+    }
 
     // Make a backup of the sketch object in case the user cancel editing.
     sketchBackup.str("");
@@ -4354,7 +4374,12 @@ bool ViewProviderSketch::setEdit(int ModNum)
     // property to be updated with the solver information, including solver extensions, and triggers
     // a draw(true) via ViewProvider::UpdateData.
     try {
+        // a solve that changes nothing must not leave the sketch touched: leaving the editor
+        // would then recompute it and everything built on it (GH-26457)
         getSketchObject()->solve(true);
+        if (comparable && savedSketchContent() == contentBefore) {
+            getSketchObject()->purgeTouched();
+        }
 
         // Enable solver initial solution update while dragging.
         getSketchObject()->setRecalculateInitialSolutionWhileMovingPoint(

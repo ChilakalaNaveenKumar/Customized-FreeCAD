@@ -1542,3 +1542,42 @@ class TestSketcherFixesGui(SketcherGuiTestCase):
         self.assertEqual(self.sketch.RedundantConstraints, [], kinds)
         self.assertEqual(self.sketch.PartiallyRedundantConstraints, [], kinds)
         self.assertEqual(self.sketch.ConflictingConstraints, [], kinds)
+
+    # GH-26457
+    def test_leaving_an_unchanged_sketch_recomputes_nothing(self):
+        V = FreeCAD.Vector
+        points = [V(0, 0, 0), V(30, 0, 0), V(30, 20, 0), V(0, 20, 0)]
+        for i in range(4):
+            self.sketch.addGeometry(Part.LineSegment(points[i], points[(i + 1) % 4]), False)
+        for i in range(4):
+            self.sketch.addConstraint(Sketcher.Constraint("Coincident", i, 2, (i + 1) % 4, 1))
+        self.sketch.addConstraint(Sketcher.Constraint("DistanceX", 0, 1, 0, 2, 30))
+        solid = self.doc.addObject("Part::Extrusion", "Extrude")
+        solid.Base = self.sketch
+        solid.Dir = V(0, 0, 10)
+        solid.Solid = True
+        self.doc.recompute()
+
+        class Observer:
+            def __init__(self):
+                self.recomputed = []
+
+            def slotRecomputedObject(self, obj):
+                self.recomputed.append(obj.Name)
+
+        observer = Observer()
+        FreeCAD.addDocumentObserver(observer)
+        self.addCleanup(FreeCAD.removeDocumentObserver, observer)
+        FreeCADGui.ActiveDocument.setEdit(self.sketch.Name)
+        self.flush_gui(200)
+        FreeCADGui.ActiveDocument.resetEdit()
+        self.flush_gui(200)
+        self.assertEqual(observer.recomputed, [], "looking at a sketch recomputed the model")
+        # a real change still recomputes the sketch and what depends on it
+        FreeCADGui.ActiveDocument.setEdit(self.sketch.Name)
+        self.flush_gui(200)
+        self.sketch.setDatum(4, 40)
+        FreeCADGui.ActiveDocument.resetEdit()
+        self.flush_gui(200)
+        self.assertIn("Extrude", observer.recomputed)
+        self.assertAlmostEqual(solid.Shape.BoundBox.XLength, 40)
