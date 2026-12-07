@@ -370,6 +370,49 @@ class TestThickness(unittest.TestCase):
         self.assertTrue(box.isValid())
         self._assert_one_valid_solid(self._add_thickness_on_bottom_face(body, box, -8.0))
 
+    def testThicknessOfFilletedConeIsValidOrAnError(self):
+        """Arc join on a filleted tapered pad must not hand a broken solid to the next feature
+        (GH-27755); the Intersection join works"""
+        for join in ("Arc", "Intersection"):
+            with self.subTest(join=join):
+                body = self.Doc.addObject("PartDesign::Body", "Body")
+                sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+                sketch.addGeometry(
+                    Part.Circle(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(0, 0, 1), 20)
+                )
+                pad = body.newObject("PartDesign::Pad", "Pad")
+                pad.Profile = sketch
+                pad.Length = 30
+                pad.TaperAngle = 10
+                self.Doc.recompute()
+                rim = [
+                    "Edge%d" % (i + 1)
+                    for i, edge in enumerate(pad.Shape.Edges)
+                    if abs(edge.BoundBox.ZMin - 30) < 1e-6
+                ]
+                fillet = body.newObject("PartDesign::Fillet", "Fillet")
+                fillet.Base = (pad, rim)
+                fillet.Radius = 3
+                self.Doc.recompute()
+                bottom = [
+                    "Face%d" % (i + 1)
+                    for i, face in enumerate(fillet.Shape.Faces)
+                    if abs(face.BoundBox.ZMax) < 1e-6
+                ]
+                thickness = body.newObject("PartDesign::Thickness", "Thickness")
+                thickness.Base = (fillet, bottom)
+                thickness.Value = 2
+                thickness.Join = join
+                self.Doc.recompute()
+                if thickness.isValid():
+                    self.assertTrue(thickness.Shape.isValid())
+                    self.assertEqual(len(thickness.Shape.Solids), 1)
+                    self.assertLess(thickness.Shape.Volume, fillet.Shape.Volume + 1e-6)
+                else:
+                    self.assertIn("invalid shape", thickness.getStatusString())
+                if join == "Intersection":
+                    self.assertTrue(thickness.isValid(), thickness.getStatusString())
+
     def tearDown(self):
         FreeCAD.closeDocument("PartDesignTestThickness")
 
