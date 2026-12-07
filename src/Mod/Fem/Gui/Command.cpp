@@ -2909,22 +2909,6 @@ void CmdFemPostPipelineFromResult::activated(int)
 
     */
 
-    // go through active document change some Visibility
-    Gui::Document* doc = Gui::Application::Instance->activeDocument();
-    App::Document* app = doc->getDocument();
-    const std::vector<App::DocumentObject*> obj = app->getObjectsOfType(
-        App::DocumentObject::getClassTypeId()
-    );
-
-    for (auto it : obj) {
-        doCommand(
-            Gui,
-            "Gui.getDocument(\"%s\").getObject(\"%s\").Visibility=False",
-            app->getName(),
-            it->getNameInDocument()
-        );
-    }
-
     // we need single result object to attach the pipeline to
     std::vector<Fem::FemResultObject*> results
         = getSelection().getObjectsOfType<Fem::FemResultObject>();
@@ -2944,6 +2928,23 @@ void CmdFemPostPipelineFromResult::activated(int)
         }
         // create the pipeline object
         openCommand(QT_TRANSLATE_NOOP("Command", "Create pipeline from result"));
+
+        // hide all other objects, inside the transaction and only when a pipeline is created
+        Gui::Document* doc = Gui::Application::Instance->activeDocument();
+        App::Document* app = doc->getDocument();
+        const std::vector<App::DocumentObject*> obj = app->getObjectsOfType(
+            App::DocumentObject::getClassTypeId()
+        );
+
+        for (auto it : obj) {
+            doCommand(
+                Gui,
+                "Gui.getDocument(\"%s\").getObject(\"%s\").Visibility=False",
+                app->getName(),
+                it->getNameInDocument()
+            );
+        }
+
         if (foundAnalysis) {
             pcAnalysis->addObject<Fem::FemPostPipeline>(FeatName.c_str());
         }
