@@ -499,6 +499,38 @@ class RegressionTests(unittest.TestCase):
         self.assertEqual(types.count("Part::GeomCylinder"), 1)
         self.assertEqual(len(refined.Faces), 8)
 
+    def test_refine_of_a_triangulated_solid_is_not_quadratic(self):
+        """GH-28996: refining a solid made from a mesh compared every pair of its planar faces"""
+        try:
+            import Mesh
+        except ImportError:
+            self.skipTest("needs the Mesh module")
+        import time
+
+        def refine_time(sampling):
+            mesh = Mesh.createSphere(10, sampling)
+            shape = Part.Shape()
+            shape.makeShapeFromMesh(mesh.Topology, 0.01)
+            solid = Part.Solid(Part.Shell(shape.Faces))
+            best = None
+            for _ in range(2):
+                start = time.perf_counter()
+                refined = solid.removeSplitter()
+                elapsed = time.perf_counter() - start
+                best = elapsed if best is None else min(best, elapsed)
+            return best, len(solid.Faces), len(refined.Faces)
+
+        small, small_faces, small_refined = refine_time(40)
+        large, large_faces, large_refined = refine_time(80)
+        self.assertEqual((small_faces, small_refined), (3120, 2512))
+        self.assertEqual((large_faces, large_refined), (12640, 11248))
+        # four times the faces: about 4x when linear, 12x and more when every pair is compared
+        self.assertLess(large / small, 8.0)
+
+        box = Part.Shape()
+        box.makeShapeFromMesh(Mesh.createBox(10, 10, 10, 1).Topology, 0.01)
+        self.assertEqual(len(Part.Solid(Part.Shell(box.Faces)).removeSplitter().Faces), 6)
+
     def test_closest_parameter_of_a_point_on_the_axis_of_a_circle(self):
         """GH-18723: the closest parameter of a circle for its own centre raised an OCC error"""
         circle = Part.Circle(Vector(1, 2, 0), Vector(0, 0, 1), 5)

@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <numbers>
 #include <iterator>
+#include <map>
 #include <Bnd_Box.hxx>
 #include <BRep_Builder.hxx>
 #include <BRep_Tool.hxx>
@@ -316,18 +317,51 @@ void FaceTypedBase::boundarySplit(
     }
 }
 
+static Handle(Geom_Plane) getGeomPlane(const TopoDS_Face& faceIn);
+
 std::vector<FaceVectorType> FaceTypedBase::splitEqual(const FaceVectorType& faces) const
 {
     std::vector<FaceVectorType> groups;
-    for (const auto& face : faces) {
-        auto it = std::ranges::find_if(groups, [&, this](auto& g) {
-            return isEqual(g.front(), face);
-        });
-        if (it != groups.end()) {
-            it->push_back(face);
+    if (getType() == GeomAbs_Plane) {
+        // Same groups as below, but a face is only compared with the groups whose normal can
+        // be parallel to its own: a solid made from a mesh no longer compares every pair.
+        const gp_Dir probe(0.37, 0.59, 0.72);
+        const double window = 2.0 * Precision::Confusion();
+        std::multimap<double, std::size_t> groupsByNormal;
+        for (const auto& face : faces) {
+            Handle(Geom_Plane) plane = getGeomPlane(face);
+            if (plane.IsNull()) {
+                continue;  // equal to nothing
+            }
+            const double key = std::abs(plane->Pln().Position().Direction().Dot(probe));
+            std::size_t found = groups.size();
+            for (auto it = groupsByNormal.lower_bound(key - window);
+                 it != groupsByNormal.end() && it->first <= key + window;
+                 ++it) {
+                if (it->second < found && isEqual(groups[it->second].front(), face)) {
+                    found = it->second;
+                }
+            }
+            if (found < groups.size()) {
+                groups[found].push_back(face);
+            }
+            else {
+                groupsByNormal.emplace(key, groups.size());
+                groups.push_back({face});
+            }
         }
-        else {
-            groups.push_back({face});
+    }
+    else {
+        for (const auto& face : faces) {
+            auto it = std::ranges::find_if(groups, [&, this](auto& g) {
+                return isEqual(g.front(), face);
+            });
+            if (it != groups.end()) {
+                it->push_back(face);
+            }
+            else {
+                groups.push_back({face});
+            }
         }
     }
     auto pred = ([](auto& g) { return g.size() < 2; });
