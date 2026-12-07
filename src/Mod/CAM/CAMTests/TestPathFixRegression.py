@@ -420,3 +420,26 @@ class TestPathFixRegression(PathTestUtils.PathTestBase):
                 if formatted:
                     found.append("%s:%d" % (os.path.relpath(path, folder), node.lineno))
         self.assertEqual(found, [])
+
+    def test_adaptive_rapid_warning_follows_the_command(self):  # PIT-P1004
+        from Path.Post import UtilsArguments, UtilsParse
+
+        values = {}
+        UtilsArguments.init_shared_values(values)
+        values["OUTPUT_ADAPTIVE"] = True
+        values["OUTPUT_LINE_NUMBERS"] = False
+        op = SimpleNamespace(
+            Name="Adaptive001",
+            Label="Adaptive",
+            ToolController=SimpleNamespace(HorizRapid=0, VertRapid=0),
+            Path=Path.Path([Path.Command("G0 X1 Y2"), Path.Command("G0 X3 Y2")]),
+        )
+        for modal in (False, True):
+            with self.subTest(modal=modal):
+                values["MODAL"] = modal
+                gcode = []
+                UtilsParse.parse_a_path(values, gcode, op)
+                for line in gcode:
+                    self.assertFalse(line.lstrip().startswith("("), line)
+                self.assertTrue(gcode[0].startswith("G0 X1.000 Y2.000"), gcode)
+                self.assertTrue(gcode[0].endswith("(Tool Controller Rapid Values are unset)"))
