@@ -328,11 +328,13 @@ def slotselect():
         FreeCAD.Console.PrintWarning("Slot Cutter Select Mode\n")
 
 
+class SURFACEGate:
+    def allow(self, doc, obj, sub):
+        return MESHGate().allow(doc, obj, sub) or FACEGate().allow(doc, obj, sub)
+
+
 def surfaceselect():
-    gate = False
-    if MESHGate() or FACEGate():
-        gate = True
-    FreeCADGui.Selection.addSelectionGate(gate)
+    FreeCADGui.Selection.addSelectionGate(SURFACEGate())
     if not Path.Preferences.suppressSelectionModeWarning():
         FreeCAD.Console.PrintWarning("Surfacing Select Mode\n")
 

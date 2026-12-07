@@ -303,3 +303,10 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
         self.assertEqual(len(result), 1)
         self.assertAlmostEqual(face.BoundBox.ZMin, 5.0)
         self.assertAlmostEqual(result[0].BoundBox.ZMin, 0.0)
+
+    def test106_surface_selection_gate_filters(self):
+        import Path.Op.Gui.Selection as PathSelection
+
+        gate = PathSelection.SURFACEGate()
+        self.assertTrue(gate.allow(self.doc, self.box, "Face1"))
+        self.assertFalse(gate.allow(self.doc, self.box, "Edge1"))
