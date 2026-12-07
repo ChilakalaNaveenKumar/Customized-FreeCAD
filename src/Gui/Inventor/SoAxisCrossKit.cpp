@@ -70,6 +70,12 @@ SoShapeScale::SoShapeScale()
     SO_KIT_ADD_CATALOG_ENTRY(scale, SoScale, false, topSeparator, shape, false);
 
     SO_KIT_INIT_INSTANCE();
+
+    // the scale is recomputed in every traversal, see updateScale()
+    if (auto sep = static_cast<SoSeparator*>(getAnyPart(SbName("topSeparator"), true))) {
+        sep->renderCaching = SoSeparator::OFF;
+        sep->boundingBoxCaching = SoSeparator::OFF;
+    }
 }
 
 // Destructor.
@@ -127,9 +133,13 @@ void SoShapeScale::updateScale(SoState* state)
 
         sf *= SoDevicePixelRatioElement::get(state);
 
+        // A node shared by several views or link instances gets a different size in each:
+        // writing it with notification on makes them redraw each other forever (GH-18430).
         SbVec3f v(sf, sf, sf);
         if (scale->scaleFactor.getValue() != v) {
+            bool notify = scale->scaleFactor.enableNotify(false);
             scale->scaleFactor = v;
+            scale->scaleFactor.enableNotify(notify);
         }
     }
 }
