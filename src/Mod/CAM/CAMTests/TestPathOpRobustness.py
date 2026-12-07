@@ -445,6 +445,9 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
 
         self.assertEqual(OCL_Tool(FakeOcl, op).getOclTool(), "cone")
         self.assertEqual(len(calls), 1)
+        # OCL takes the half angle in radians, the tool bit stores the full angle in degrees
+        angle = float(op.ToolController.Tool.CuttingEdgeAngle)
+        self.assertAlmostEqual(calls[0][1], math.radians(angle / 2))
 
     def test119_full_circle_arc_with_coinciding_end_points(self):
         """A G2/G3 whose end is its start is a full circle, also for odd centre offsets."""
