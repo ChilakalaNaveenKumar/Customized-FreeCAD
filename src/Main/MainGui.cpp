@@ -55,42 +55,11 @@
 #include <Gui/Application.h>
 #include <Gui/ProgramInformation.h>
 
-
-void PrintInitHelp();
-
 const auto sBanner = std::format(
     "(C) 2001-{} FreeCAD contributors\n"
     "FreeCAD is free and open-source software licensed under the terms of LGPL2+ license.\n\n",
     Base::FCVersionInfo::CopyrightYear()
 );
-
-
-class Redirection
-{
-public:
-    Redirection(FILE* f)
-        : fi(Base::FileInfo::getTempFileName())
-        , file(f)
-    {
-#ifdef WIN32
-        FILE* ptr = _wfreopen(fi.toStdWString().c_str(), L"w", file);
-#else
-        FILE* ptr = freopen(fi.filePath().c_str(), "w", file);
-#endif
-        if (!ptr) {
-            std::cerr << "Failed to reopen file" << std::endl;
-        }
-    }
-    ~Redirection()
-    {
-        fclose(file);
-        fi.deleteFile();
-    }
-
-private:
-    Base::FileInfo fi;
-    FILE* file;
-};
 
 static bool inGuiMode()
 {
