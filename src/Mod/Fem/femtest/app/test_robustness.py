@@ -151,6 +151,16 @@ class TestWriters(unittest.TestCase):
         Flowwriter(writer([]), None).handleFlowConstants()
         self.assertEqual(calls, [(0.0, 0.0, -1.0, 9.81), (0.0, -1.0, 0.0, 9.81)])
 
+    def test_elmer_body_and_boundary_names_must_differ(self):
+        from femsolver.elmer import sifio
+
+        builder = sifio.Builder()
+        builder.material("Solid1", "Density", 1.0)
+        builder.boundary("Face1", "Potential", 1.0)
+        self.assertEqual(builder.getDuplicateNames(), [])
+        builder.boundary("solid1", "Potential", 0.0)
+        self.assertEqual(sorted(builder.getDuplicateNames()), ["Solid1", "solid1"])
+
     def test_elmer_flux_is_solved_after_the_equation_it_reads(self):
         import ObjectsFem
 

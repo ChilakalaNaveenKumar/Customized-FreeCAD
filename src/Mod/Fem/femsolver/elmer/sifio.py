@@ -124,6 +124,13 @@ class Builder:
     def getBodyNames(self):
         return self._bodies.keys()
 
+    def getDuplicateNames(self):
+        # Elmer maps body and boundary names case insensitive through mesh.names
+        names = {}
+        for name in [*self._bodies, *self._boundaries]:
+            names.setdefault(name.casefold(), []).append(name)
+        return [n for group in names.values() if len(group) > 1 for n in group]
+
     def simulation(self, key, attr):
         self._simulation[key] = attr
 

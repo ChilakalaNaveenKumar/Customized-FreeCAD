@@ -125,6 +125,13 @@ class Writer:
 
     def write_solver_input(self):
         self._writeBlocks()
+        duplicates = self._builder.getDuplicateNames()
+        if duplicates:
+            raise WriteError(
+                "Body and boundary names are not unique: {}. Elmer cannot map them in "
+                "mesh.names, a constraint probably refers to a solid or to an object "
+                "that was not meshed.".format(", ".join(sorted(set(duplicates))))
+            )
         self._writeSif()
         self._writeStartinfo()
 
