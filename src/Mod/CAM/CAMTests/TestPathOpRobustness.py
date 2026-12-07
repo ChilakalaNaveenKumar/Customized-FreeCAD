@@ -179,3 +179,11 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
                 self.assertEqual(os.listdir(tmp), [])
             finally:
                 os.chdir(cwd)
+
+    def test92_dynapath_4060_legacy_m3_without_speed(self):
+        """An M3 without an S word uses the last spindle speed instead of failing."""
+        module = importlib.import_module("Path.Post.scripts.dynapath_4060_legacy_post")
+        obj = self.doc.addObject("Path::Feature", "Dynapath")
+        obj.Path = Path.Path([Path.Command("M3")])
+        module.SPINDLE_SPEED = 0
+        self.assertIn("M3", module.parse(obj))

@@ -213,6 +213,7 @@ def export(objectslist, filename, argstring):
     global UNIT_FORMAT
     global UNIT_SPEED_FORMAT
     global XYZ_MOVE_PENDING
+    global SPINDLE_SPEED
     global LINENR
 
     XYZ_MOVE_PENDING = False
@@ -345,6 +346,7 @@ def parse(pathobj):
     global RETRACT_MODE
     global DWELL_TIME
     global XYZ_MOVE_PENDING
+    global SPINDLE_SPEED
 
     lastX = 0
     lastY = 0
