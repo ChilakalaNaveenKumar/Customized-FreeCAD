@@ -128,6 +128,7 @@
 #include "DrawViewPartPy.h"
 #include "DrawUtil.h"
 #include "GeometryObject.h"
+#include "ShapeExtractor.h"
 #include "ShapeUtils.h"
 
 using namespace TechDraw;
@@ -627,10 +628,8 @@ TopoDS_Wire DrawComplexSection::makeProfileWire(App::DocumentObject* toolObj)
         return {};
     }
 
-    TopoDS_Shape toolShape = Part::Feature::getShape(
-        toolObj,
-        Part::ShapeOption::ResolveLink | Part::ShapeOption::Transform
-    );
+    // a profile inside a body must follow the placement of the body
+    TopoDS_Shape toolShape = ShapeExtractor::getLocatedShape(toolObj);
     if (toolShape.IsNull()) {
         return {};
     }
@@ -756,10 +755,7 @@ TopoDS_Wire DrawComplexSection::makeSectionLineWire()
     App::DocumentObject* toolObj = CuttingToolWireObject.getValue();
     auto* baseDvp = freecad_cast<DrawViewPart*>(BaseView.getValue());
     if (baseDvp) {
-        TopoDS_Shape toolShape = Part::Feature::getShape(
-            toolObj,
-            Part::ShapeOption::ResolveLink | Part::ShapeOption::Transform
-        );
+        TopoDS_Shape toolShape = ShapeExtractor::getLocatedShape(toolObj);
         if (toolShape.IsNull()) {
             // CuttingToolWireObject is likely still restoring and has no shape yet
             return {};
@@ -1025,10 +1021,7 @@ bool DrawComplexSection::canBuild(gp_Ax2 sectionCS, App::DocumentObject* profile
         return false;
     }
 
-    TopoDS_Shape shape = Part::Feature::getShape(
-        profileObject,
-        Part::ShapeOption::ResolveLink | Part::ShapeOption::Transform
-    );
+    TopoDS_Shape shape = ShapeExtractor::getLocatedShape(profileObject);
     if (BRep_Tool::IsClosed(shape)) {
         // closed profiles don't have a profile vector but should always make a section?
         return true;
@@ -1679,7 +1672,7 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawComplexSection::sketchNormalAndX(
         return {Base::Vector3d(0, 0, 0), Base::Vector3d(0, 0, 0)};
     }
 
-    auto plm = sketch->Placement.getValue();
+    auto plm = sketch->globalPlacement();
     Base::Rotation rot = plm.getRotation();
 
     Base::Vector3d stdZ {0.0, 0.0, 1.0};
