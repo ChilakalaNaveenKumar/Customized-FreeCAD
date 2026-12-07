@@ -297,6 +297,7 @@ void PropertyPythonObject::setValue(const Py::Object& py)
     Base::PyGILStateLocker lock;
     aboutToSetValue();
     this->object = py;
+    unrestored.clear();
     hasSetValue();
 }
 
@@ -315,6 +316,7 @@ void PropertyPythonObject::setPyObject(PyObject* obj)
     Base::PyGILStateLocker lock;
     aboutToSetValue();
     this->object = obj;
+    unrestored.clear();
     hasSetValue();
 }
 
@@ -514,6 +516,10 @@ void PropertyPythonObject::restoreObject(Base::XMLReader& reader)
 
 void PropertyPythonObject::Save(Base::Writer& writer) const
 {
+    if (!unrestored.empty()) {
+        writer.Stream() << writer.ind() << "<Python" << unrestored << "/>" << std::endl;
+        return;
+    }
     std::string repr = this->toString();
     repr = Base::base64_encode((const unsigned char*)repr.c_str(), repr.size());
     std::string val = /*encodeValue*/ (repr);
@@ -551,6 +557,7 @@ void PropertyPythonObject::Restore(Base::XMLReader& reader)
         reader.addFile(file.c_str(), this);
     }
     else {
+        unrestored.clear();
         bool load_json = false;
         bool load_failed = false;
         std::string buffer = reader.getAttribute<const char*>("value");
@@ -601,6 +608,16 @@ void PropertyPythonObject::Restore(Base::XMLReader& reader)
             e.reportException();
             this->object = Py::None();
             load_failed = true;
+            // keep the stored state so that saving this document does not lose it (PIT-P0109)
+            std::string encoded = Base::base64_encode(
+                reinterpret_cast<const unsigned char*>(buffer.c_str()), buffer.size());
+            unrestored = " value=\"" + encoded + "\" encoded=\"yes\"";
+            for (const char* attr : {"module", "class", "object", "vobject"}) {
+                if (reader.hasAttribute(attr)) {
+                    unrestored += std::string(" ") + attr + "=\""
+                        + encodeAttribute(reader.getAttribute<const char*>(attr)) + "\"";
+                }
+            }
         }
 
         aboutToSetValue();
@@ -647,6 +664,7 @@ Property* PropertyPythonObject::Copy() const
     PropertyPythonObject* p = new PropertyPythonObject();
     Base::PyGILStateLocker lock;
     p->object = this->object;
+    p->unrestored = unrestored;
     return p;
 }
 
@@ -656,6 +674,7 @@ void PropertyPythonObject::Paste(const Property& from)
         Base::PyGILStateLocker lock;
         aboutToSetValue();
         this->object = static_cast<const PropertyPythonObject&>(from).object;
+        unrestored = static_cast<const PropertyPythonObject&>(from).unrestored;
         hasSetValue();
     }
 }

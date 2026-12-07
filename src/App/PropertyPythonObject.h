@@ -78,6 +78,8 @@ private:
     std::string encodeValue(const std::string& str) const;
     std::string decodeValue(const std::string& str) const;
     Py::Object object;
+    // attributes of a stored object that could not be restored, written back unchanged on save
+    std::string unrestored;
 };
 
 
