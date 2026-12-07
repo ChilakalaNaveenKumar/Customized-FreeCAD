@@ -222,7 +222,11 @@ QVariant ButtonModel::data(const QModelIndex& index, int role) const
 void ButtonModel::insertButtonRows(int number)
 {
     int buttonCount = spaceballButtonGroup()->GetGroups().size();
-    beginInsertRows(QModelIndex(), buttonCount, number - buttonCount + 1);
+    if (number < buttonCount) {
+        return;
+    }
+    // rows buttonCount..number are added, so number is the last row
+    beginInsertRows(QModelIndex(), buttonCount, number);
     for (int index = buttonCount; index < number + 1; ++index) {
         QString groupName;
         groupName.setNum(index);
@@ -875,10 +879,12 @@ void DlgCustomizeSpaceball::goClear()
 
 void DlgCustomizeSpaceball::goPrint()
 {
-    auto view = new QTableView(this);
-    auto model = new PrintModel(this, buttonModel, commandModel);
+    // local view and model: they only live for this print
+    PrintModel model(this, buttonModel, commandModel);
+    QTableView printView;
+    auto view = &printView;
     view->horizontalHeader()->setSectionResizeMode(QHeaderView::Fixed);
-    view->setModel(model);
+    view->setModel(&model);
     view->horizontalHeader()->resizeSection(0, 150);
     view->horizontalHeader()->resizeSection(1, 300);
     view->resize(600, 600);
