@@ -1381,6 +1381,45 @@ TEST(ElementReference, mergedFaceFollowsItsRemainingSource)
     EXPECT_TRUE(Base::Interpreter().runStringObject("_result").isTrue());
 }
 
+// OUR-LINK-REBIND-01: a reference to a deleted face stays missing instead of moving to the
+// same-numbered face of another source
+TEST(ElementReference, deletedFaceIsNotRescuedFromAnotherSource)
+{
+    tests::initApplication();
+    Base::Interpreter().runString(
+        "import FreeCAD, Part\n"
+        "from BOPTools import SplitFeatures\n"
+        "_d = FreeCAD.newDocument('DeletedFace')\n"
+        "_a = _d.addObject('Part::Box', 'A')\n"
+        "_bx = _d.addObject('Part::Box', 'B')\n"
+        "_bx.Placement.Base = FreeCAD.Vector(5, 0, 0)\n"
+        "_c = []\n"
+        "for _y in (3, 7):\n"
+        "    _cy = _d.addObject('Part::Cylinder', 'C')\n"
+        "    _cy.Radius = 1\n"
+        "    _cy.Placement.Base = FreeCAD.Vector(12, _y, 0)\n"
+        "    _c.append(_cy)\n"
+        "_holes = _d.addObject('Part::Compound', 'Holes')\n"
+        "_holes.Links = _c\n"
+        "_cut = _d.addObject('Part::Cut', 'Cut')\n"
+        "_cut.Base = _bx\n"
+        "_cut.Tool = _holes\n"
+        "_bf = SplitFeatures.makeBooleanFragments('BF')\n"
+        "_bf.Objects = [_a, _cut]\n"
+        "_d.recompute()\n"
+        "_n = len(_bf.Shape.Faces)\n"
+        "_ref = _d.addObject('App::FeaturePython', 'Ref')\n"
+        "_ref.addProperty('App::PropertyLinkSub', 'Reference')\n"
+        "_ref.Reference = (_bf, 'Face%d' % _n)\n"
+        "_holes.Links = _c[:1]\n"
+        "_d.recompute()\n"
+        "_result = _ref.Reference[1][0].startswith('?')\n"
+        "FreeCAD.closeDocument(_d.Name)\n"
+    );
+    Base::PyGILStateLocker lock;
+    EXPECT_TRUE(Base::Interpreter().runStringObject("_result").isTrue());
+}
+
 // GH-23339, GH-27709: a sketch's external edge from a binder follows the binder's Offset turning
 // on and off, although the edge names gain or lose the offset postfix
 TEST(ElementReference, followsBinderOffsetPostfix)
