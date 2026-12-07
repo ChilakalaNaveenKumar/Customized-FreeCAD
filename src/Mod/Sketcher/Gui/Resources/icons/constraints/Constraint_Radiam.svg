@@ -360,13 +360,6 @@
        d="m -68.63752,-13.499999 a 27,27 0 0 1 4.290803,-5.591884"
        sodipodi:open="true" />
     <path
-       cx="-45.254833"
-       cy="2.8284273e-07"
-       r="26"
-       transform="rotate(-135)"
-       id="path866"
-       style="fill:none;stroke:#280000;stroke-width:8;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:10.80000019;stroke-opacity:1" />
-    <path
        transform="rotate(-135)"
        id="circle868"
        style="fill:none;stroke:#280000;stroke-width:8;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:10.80000019;stroke-opacity:1"
@@ -392,13 +385,6 @@
        sodipodi:end="3.1415927"
        sodipodi:open="true"
        d="M -19.254833,2.8284273e-7 A 26,26 0 0 1 -32.254834,22.516661 a 26,26 0 0 1 -26,-10e-7 A 26,26 0 0 1 -71.254833,-9.2382264e-7" />
-    <path
-       r="27"
-       cy="7.0710698e-08"
-       cx="-45.254833"
-       transform="rotate(-135)"
-       id="path874"
-       style="fill:none;stroke:#ef2929;stroke-width:1.99999988;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:10.80000019;stroke-opacity:1" />
     <path
        transform="rotate(-135)"
        id="circle878"

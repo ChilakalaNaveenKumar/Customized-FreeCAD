@@ -154,15 +154,6 @@
        cy="0.77428854"
        r="26.210501"
        transform="translate(0,32)" />
-    <path
-       d=""
-       id="path8660"
-       style="color:#000000;display:inline;overflow:visible;visibility:visible;opacity:0.141176;fill:url(#radialGradient8668);fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:1.22131;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;marker:none;marker-start:none;marker-mid:none;marker-end:none"
-       cx="24.837126"
-       cy="36.421127"
-       rx="15.644737"
-       ry="8.3968935"
-       transform="translate(0,32)" />
     <circle
        id="path881-9"
        style="fill:none;fill-rule:evenodd;stroke:url(#linearGradient921);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;paint-order:markers fill stroke"
