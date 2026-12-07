@@ -175,3 +175,25 @@ class TestArchLaneRegressions(TestArchBase.TestArchBase):
         square = _square(0, 100)
         wire = handler._get_offset_wire(square, True)
         self.assertEqual(len(wire.Edges), 4)
+
+    def _wall_on_line(self):
+        line = Draft.make_line(App.Vector(0, 0, 0), App.Vector(2000, 0, 0))
+        wall = Arch.makeWall(line, width=200, height=3000)
+        self.document.recompute()
+        return line, wall
+
+    def test_typed_wall_placement_moves_the_base_when_move_base_is_on(self):  # OUR-UP-06 GH-21958
+        line, wall = self._wall_on_line()
+        wall.MoveBase = True
+        wall.Placement.Base = App.Vector(0, 0, 3000)
+        self.document.recompute()
+        self.assertAlmostEqual(line.Placement.Base.z, 3000, places=3)
+        self.assertAlmostEqual(wall.Shape.BoundBox.ZMin, 3000, places=3)
+
+    def test_typed_wall_placement_leaves_the_base_when_move_base_is_off(self):  # OUR-UP-06 GH-21958
+        line, wall = self._wall_on_line()
+        wall.MoveBase = False
+        wall.Placement.Base = App.Vector(0, 0, 3000)
+        self.document.recompute()
+        self.assertAlmostEqual(line.Placement.Base.z, 0, places=3)
+        self.assertAlmostEqual(wall.Shape.BoundBox.ZMin, 3000, places=3)

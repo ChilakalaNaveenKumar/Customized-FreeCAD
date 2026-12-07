@@ -506,6 +506,24 @@ class Component(ArchIFC.IfcProduct):
                         )
                     if deltap:
                         child.Placement.move(deltap)
+                self.moveBaseWithPlacement(obj)
+
+    def moveBaseWithPlacement(self, obj):
+        """Move the Base instead of the object when its Placement was typed and MoveBase is on."""
+
+        if not getattr(obj, "MoveBase", False) or not getattr(obj, "Base", None):
+            return
+        if "Recompute" in obj.State or obj.Document.Restoring or obj.Document.Importing:
+            return
+        if getattr(self, "movingBase", False) or not hasattr(obj.Base, "Placement"):
+            return
+        delta = obj.Placement.multiply(self.oldPlacement.inverse())
+        self.movingBase = True
+        try:
+            obj.Base.Placement = delta.multiply(obj.Base.Placement)
+            obj.Placement = self.oldPlacement
+        finally:
+            self.movingBase = False
 
     def getMovableChildren(self, obj):
         """Find the component's children set to move with their host.
