@@ -462,6 +462,7 @@ resize(newsize = [0,0,10], auto = [0,0,0]) {
         # but by using the OpenSCAD executable to create a CSG file it's converted
         # into a path name relative to the output filename.
         # In order to open the CAG file correctly the cwd must be temporarily changed
+        self.require_openscad()
         with tempfile.TemporaryDirectory() as temp_dir:
             cwd = os.getcwd()
             os.chdir(temp_dir)
