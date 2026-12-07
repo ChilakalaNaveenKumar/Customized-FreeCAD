@@ -790,9 +790,319 @@ def t_23741():
     )
 
 
+def _gate_doc():
+    doc = App.newDocument("TGate")
+    import Part
+
+    box = doc.addObject("Part::Feature", "Box")
+    box.Shape = Part.makeBox(1, 1, 1)
+    doc.recompute()
+    return doc, box
+
+
+def _allows(doc, sub):
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc.Name, "Box", sub)
+    ok = len(Gui.Selection.getSelectionEx()) > 0
+    Gui.Selection.clearSelection()
+    return ok
+
+
+def t_16938():
+    # a user filter survives a task gate that is added and removed (GH-16938)
+    class AllowAll:
+        def allow(self, doc, obj, sub):
+            return True
+
+    doc, box = _gate_doc()
+    Gui.Selection.addSelectionGate("SELECT Part::Feature SUBELEMENT Edge")
+    before = (_allows(doc, "Face1"), _allows(doc, "Edge1"))
+    Gui.Selection.addSelectionGate(AllowAll())
+    during = _allows(doc, "Face1")
+    Gui.Selection.removeSelectionGate()
+    after = (_allows(doc, "Face1"), _allows(doc, "Edge1"))
+    Gui.Selection.removeSelectionGate()
+    cleared = _allows(doc, "Face1")
+    App.closeDocument(doc.Name)
+    ok = before == (False, True) and during and after == (False, True) and cleared
+    log(
+        "GH-16938 before",
+        before,
+        "task gate",
+        during,
+        "after",
+        after,
+        "cleared",
+        cleared,
+        "PASS" if ok else "FAIL",
+    )
+
+
+def t_26645():
+    # the Fillet task panel gives the user's selection filter back when it closes (GH-26645)
+    Gui.activateWorkbench("PartDesignWorkbench")
+    doc = App.newDocument("T26645")
+    body = doc.addObject("PartDesign::Body", "Body")
+    box = doc.addObject("PartDesign::AdditiveBox", "Box")
+    body.addObject(box)
+    doc.recompute()
+    Gui.ActiveDocument.ActiveView.viewIsometric()
+    Gui.Selection.addSelectionGate("SELECT Part::Feature SUBELEMENT Edge")
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc.Name, "Body", "Box.Edge1")
+    Gui.runCommand("PartDesign_Fillet")
+    pump(1500)
+    opened = Gui.Control.activeDialog() is not None
+    Gui.Control.closeDialog()
+    pump(800)
+
+    def face_ok():
+        Gui.Selection.clearSelection()
+        Gui.Selection.addSelection(doc.Name, "Body", "Box.Face1")
+        r = len(Gui.Selection.getSelectionEx()) > 0
+        Gui.Selection.clearSelection()
+        return r
+
+    face = face_ok()
+    Gui.Selection.removeSelectionGate()
+    App.closeDocument(doc.Name)
+    log(
+        "GH-26645 panel opened",
+        opened,
+        "face selectable after panel",
+        face,
+        "PASS" if opened and not face else "FAIL",
+    )
+
+
+def tree_widget():
+    return [
+        w
+        for w in Gui.getMainWindow().findChildren(QtWidgets.QTreeWidget)
+        if w.metaObject().className() == "Gui::TreeWidget"
+    ][0]
+
+
+def tree_item(tree, label, nth=0):
+    it = QtWidgets.QTreeWidgetItemIterator(tree)
+    found = []
+    while it.value():
+        if it.value().text(0) == label:
+            found.append(it.value())
+        it += 1
+    return found[nth]
+
+
+def tree_drop(src_label, target_label, target_nth=0):
+    # select the source row and drop it on the target row like a mouse drag would
+    tree = tree_widget()
+    tree.expandAll()
+    pump(300)
+    tree.clearSelection()
+    tree_item(tree, src_label).setSelected(True)
+    tgt = tree_item(tree, target_label, target_nth)
+    pos = tree.visualItemRect(tgt).center()
+    ev = QtGui.QDropEvent(
+        QtCore.QPointF(pos),
+        QtCore.Qt.MoveAction,
+        QtCore.QMimeData(),
+        QtCore.Qt.LeftButton,
+        QtCore.Qt.NoModifier,
+    )
+    tree.dropEvent(ev)
+    pump(500)
+
+
+def t_19659():
+    # sync placement also applies when dropping into a Group inside a Part (GH-19659)
+    p = App.ParamGet("User parameter:BaseApp/Preferences/TreeView")
+    old = p.GetBool("SyncPlacement", False)
+    p.SetBool("SyncPlacement", True)
+    doc = App.newDocument("T19659")
+    part = doc.addObject("App::Part", "Part")
+    part.Placement = App.Placement(App.Vector(100, 0, 0), App.Rotation())
+    grp = doc.addObject("App::DocumentObjectGroup", "Group")
+    part.addObject(grp)
+    import Part
+
+    box = doc.addObject("Part::Feature", "Box")
+    box.Shape = Part.makeBox(1, 1, 1)
+    box.Placement = App.Placement(App.Vector(10, 0, 0), App.Rotation())
+    doc.recompute()
+    pump(800)
+    tree_drop("Box", "Group")
+    world = box.getGlobalPlacement().Base
+    local = box.Placement.Base
+    dropped = box in grp.Group
+    p.SetBool("SyncPlacement", old)
+    App.closeDocument(doc.Name)
+    log(
+        "GH-19659 dropped into group:",
+        dropped,
+        "world:",
+        world,
+        "local:",
+        local,
+        "PASS" if dropped and world.isEqual(App.Vector(10, 0, 0), 1e-6) else "FAIL",
+    )
+
+
+def t_23824():
+    # dragging a Body between a Part's children and its Origin leaves its Placement alone (GH-23824)
+    p = App.ParamGet("User parameter:BaseApp/Preferences/TreeView")
+    old = p.GetBool("SyncPlacement", False)
+    res = {}
+    for sync in (True, False):
+        p.SetBool("SyncPlacement", sync)
+        doc = App.newDocument("T23824")
+        part = doc.addObject("App::Part", "Part")
+        part.Placement = App.Placement(App.Vector(100, 0, 0), App.Rotation())
+        body = doc.addObject("PartDesign::Body", "Body")
+        part.addObject(body)
+        body.Placement = App.Placement(App.Vector(0, 50, 0), App.Rotation())
+        doc.recompute()
+        pump(800)
+        before = App.Placement(body.Placement)
+        tree_drop("Body", "Origin", 0)
+        res[sync] = (before.Base, App.Vector(body.Placement.Base), body in part.Group)
+        App.closeDocument(doc.Name)
+    p.SetBool("SyncPlacement", old)
+    ok = all(b.isEqual(a, 1e-6) and inside for b, a, inside in res.values())
+    log("GH-23824 sync->(before, after, in part):", res, "PASS" if ok else "FAIL")
+
+
+def t_16824():
+    # a modifier released outside the key events ends rotation instead of one more step (GH-16824)
+    from PySide6 import QtOpenGLWidgets
+
+    doc = App.newDocument("T16824")
+    doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    view = Gui.ActiveDocument.ActiveView
+    view.viewIsometric()
+    view.fitAll()
+    old = view.getNavigationType()
+    view.setNavigationType("Gui::TouchpadNavigationStyle")
+    Gui.getMainWindow().resize(1200, 800)
+    pump(1500)
+    gl = max(
+        (
+            w
+            for w in Gui.getMainWindow().findChildren(QtOpenGLWidgets.QOpenGLWidget)
+            if w.isVisible()
+        ),
+        key=lambda w: w.width() * w.height(),
+    )
+    c = gl.rect().center()
+    alt = QtCore.Qt.AltModifier
+    none = QtCore.Qt.NoModifier
+
+    def key(t, mod):
+        QtWidgets.QApplication.sendEvent(gl, QtGui.QKeyEvent(t, QtCore.Qt.Key_Alt, mod))
+        pump(100)
+
+    def move(dx, mod):
+        p = QtCore.QPointF(c.x() + dx, c.y())
+        ev = QtGui.QMouseEvent(
+            QtCore.QEvent.MouseMove,
+            p,
+            gl.mapToGlobal(p),
+            QtCore.Qt.NoButton,
+            QtCore.Qt.NoButton,
+            mod,
+        )
+        QtWidgets.QApplication.sendEvent(gl, ev)
+        pump(150)
+        return view.getCameraOrientation().Q
+
+    q0 = move(0, none)
+    key(QtCore.QEvent.KeyPress, alt)
+    move(10, alt)
+    q1 = move(60, alt)
+    q2 = move(120, none)
+    key(QtCore.QEvent.KeyRelease, none)
+    view.setNavigationType(old)
+    App.closeDocument(doc.Name)
+    rotated = q1 != q0
+    log(
+        "GH-16824 orientation while Alt held:",
+        q1,
+        "after release:",
+        q2,
+        "rotated:",
+        rotated,
+        "PASS" if rotated and q1 == q2 else "FAIL",
+    )
+
+
+def t_34623():
+    # the VarSet fields of the expression dialog are as tall as ordinary input fields (GH-34623)
+    doc = App.newDocument("T34623")
+    doc.addObject("Part::Box", "Box")
+    doc.addObject("App::VarSet", "VarSet")
+    doc.recompute()
+    editor = property_editor()
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc.Name, "Box")
+    pump(1500)
+    editor.expand(find_row(editor.model(), ["Box"]))
+    idx = find_row(editor.model(), ["Box", "Length"])
+    editor.setCurrentIndex(idx.siblingAtColumn(1))
+    editor.edit(idx.siblingAtColumn(1))
+    pump(300)
+    lines = [w for w in editor.viewport().findChildren(QtWidgets.QLineEdit) if w.isVisible()]
+    QtWidgets.QApplication.sendEvent(
+        lines[-1].parentWidget(),
+        QtGui.QKeyEvent(QtCore.QEvent.KeyPress, QtCore.Qt.Key_Equal, QtCore.Qt.NoModifier, "="),
+    )
+    pump(800)
+    dlg = next(
+        (
+            w
+            for w in QtWidgets.QApplication.topLevelWidgets()
+            if w.objectName() == "DlgExpressionInput" and w.isVisible()
+        ),
+        None,
+    )
+    cb = dlg.findChild(QtWidgets.QCheckBox, "checkBoxVarSets")
+    cb.setChecked(True)
+    pump(500)
+    name = dlg.findChild(QtWidgets.QLineEdit, "lineEditPropNew")
+    combo = dlg.findChild(QtWidgets.QComboBox, "comboBoxGroup")
+    ref = QtWidgets.QLineEdit(dlg).sizeHint().height()
+    fm = QtGui.QFontMetrics(name.font())
+    res = (
+        name.height(),
+        combo.height(),
+        dlg.findChild(QtWidgets.QComboBox, "comboBoxVarSet").height(),
+        ref,
+        fm.height(),
+    )
+    dlg._expected = True
+    dlg.reject()
+    App.closeDocument(doc.Name)
+    log(
+        "GH-34623 heights name/group/varset/ref/font:",
+        res,
+        "PASS" if min(res[:3]) >= ref else "FAIL",
+    )
+
+
 # the property view detaches from the selection while the window is minimised (macOS cannot
 # restore it from a script), so these run first with the window shown
-NEEDS_WINDOW = {"t_22847", "t_22847v", "t_30992", "t_17603", "t_30841", "t_29011", "t_23741"}
+NEEDS_WINDOW = {
+    "t_22847",
+    "t_22847v",
+    "t_30992",
+    "t_17603",
+    "t_30841",
+    "t_29011",
+    "t_23741",
+    "t_19659",
+    "t_23824",
+    "t_16824",
+    "t_34623",
+}
 names = os.environ.get("TESTS", "").split()
 tests = [n for n in sorted(globals()) if n.startswith("t_") and (not names or n in names)]
 for n in sorted(tests, key=lambda n: n not in NEEDS_WINDOW):

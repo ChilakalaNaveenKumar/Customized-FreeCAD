@@ -310,6 +310,9 @@ public:
      * literal into QT_TR_NOOP() for translatability.
      */
     std::string notAllowedReason;
+
+    /// A filter the user picked (toolbar, macro): kept and restored when a task panel's gate ends.
+    bool restoreAfterReplace {false};
 };
 
 /** SelectionGateFilterExternal
@@ -452,8 +455,15 @@ public:
 
     /// add a SelectionGate to control what is selectable
     void addSelectionGate(Gui::SelectionGate* gate, ResolveMode resolve = ResolveMode::OldStyleElement);
-    /// remove the active SelectionGate
+    /**
+     * Remove the active SelectionGate and bring back a user filter it replaced. A user filter
+     * itself is left alone here: panels call this on teardown, whether or not they own the gate.
+     */
     void rmvSelectionGate();
+    /// remove the active SelectionGate and any user filter it replaced
+    void clearSelectionGate();
+    /// the user filter that a task panel's gate replaced, if any
+    const Gui::SelectionGate* getSuspendedSelectionGate() const;
 
     /** @brief get the pointer to the selection gate
      * It will be nullptr when no selection filter active
@@ -902,8 +912,12 @@ protected:
     float hx {0.0f}, hy {0.0f}, hz {0.0f};
     SelectionChanges CurrentPreselection;
 
+    void removeActiveGate();
+
     Gui::SelectionGate* ActiveGate {nullptr};
     ResolveMode gateResolve;
+    Gui::SelectionGate* SuspendedGate {nullptr};
+    ResolveMode suspendedResolve {ResolveMode::OldStyleElement};
 
     int logDisabled {0};
     bool logHasSelection {false};

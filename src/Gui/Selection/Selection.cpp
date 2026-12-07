@@ -1190,8 +1190,19 @@ const SelectionChanges& SelectionSingleton::getPreselection() const
 // add a SelectionGate to control what is selectable
 void SelectionSingleton::addSelectionGate(Gui::SelectionGate* gate, ResolveMode resolve)
 {
-    if (ActiveGate) {
-        rmvSelectionGate();
+    if (ActiveGate && ActiveGate->restoreAfterReplace && gate && !gate->restoreAfterReplace) {
+        delete SuspendedGate;
+        SuspendedGate = ActiveGate;
+        suspendedResolve = gateResolve;
+        ActiveGate = nullptr;
+    }
+    else if (ActiveGate) {
+        removeActiveGate();
+    }
+
+    if (gate && gate->restoreAfterReplace) {
+        delete SuspendedGate;
+        SuspendedGate = nullptr;
     }
 
     ActiveGate = gate;
@@ -1203,8 +1214,34 @@ const Gui::SelectionGate* SelectionSingleton::getSelectionGate(const App::Docume
     return ActiveGate;
 }
 
-// remove the active SelectionGate
+const Gui::SelectionGate* SelectionSingleton::getSuspendedSelectionGate() const
+{
+    return SuspendedGate;
+}
+
 void SelectionSingleton::rmvSelectionGate()
+{
+    if (ActiveGate && ActiveGate->restoreAfterReplace) {
+        return;
+    }
+
+    removeActiveGate();
+    if (SuspendedGate) {
+        ActiveGate = SuspendedGate;
+        gateResolve = suspendedResolve;
+        SuspendedGate = nullptr;
+    }
+}
+
+void SelectionSingleton::clearSelectionGate()
+{
+    removeActiveGate();
+    delete SuspendedGate;
+    SuspendedGate = nullptr;
+}
+
+// remove the active SelectionGate
+void SelectionSingleton::removeActiveGate()
 {
     if (ActiveGate) {
         delete ActiveGate;
@@ -2841,7 +2878,9 @@ PyObject* SelectionSingleton::sAddSelectionGate(PyObject* /*self*/, PyObject* ar
     if (PyArg_ParseTuple(args, "s|i", &filter, &resolve)) {
         PY_TRY
         {
-            Selection().addSelectionGate(new SelectionFilterGate(filter), toEnum(resolve));
+            auto gate = new SelectionFilterGate(filter);
+            gate->restoreAfterReplace = true;
+            Selection().addSelectionGate(gate, toEnum(resolve));
             Py_Return;
         }
         PY_CATCH;
@@ -2852,10 +2891,9 @@ PyObject* SelectionSingleton::sAddSelectionGate(PyObject* /*self*/, PyObject* ar
     if (PyArg_ParseTuple(args, "O!|i", SelectionFilterPy::type_object(), &filterPy, &resolve)) {
         PY_TRY
         {
-            Selection().addSelectionGate(
-                new SelectionFilterGatePython(SelectionFilterPy::cast(filterPy)),
-                toEnum(resolve)
-            );
+            auto gate = new SelectionFilterGatePython(SelectionFilterPy::cast(filterPy));
+            gate->restoreAfterReplace = true;
+            Selection().addSelectionGate(gate, toEnum(resolve));
             Py_Return;
         }
         PY_CATCH;
@@ -2888,7 +2926,13 @@ PyObject* SelectionSingleton::sRemoveSelectionGate(PyObject* /*self*/, PyObject*
 
     PY_TRY
     {
-        Selection().rmvSelectionGate();
+        auto active = Selection().getSelectionGate(nullptr);
+        if (active && active->restoreAfterReplace) {
+            Selection().clearSelectionGate();  // the user asks to drop their own filter
+        }
+        else {
+            Selection().rmvSelectionGate();
+        }
         Py_Return;
     }
     PY_CATCH;
