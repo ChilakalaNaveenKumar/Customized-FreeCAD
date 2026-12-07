@@ -6,6 +6,12 @@ set(Import_LIBS
     ${OCC_OCAF_DEBUG_LIBRARIES}
 )
 
+# An OCCT built with TBB defines HAVE_TBB, and ImportOCAF.cpp then calls TBB directly
+find_package(TBB QUIET CONFIG)
+if(TBB_FOUND)
+    list(APPEND Import_LIBS TBB::tbb)
+endif()
+
 SET(Import_SRCS
     AppImport.cpp
     AppImportPy.cpp
