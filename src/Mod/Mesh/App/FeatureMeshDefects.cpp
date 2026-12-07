@@ -78,6 +78,9 @@ App::DocumentObjectExecReturn* HarmonizeNormals::execute()
         mesh->harmonizeNormals();
         this->Mesh.setValuePtr(mesh.release());
     }
+    else {
+        return new App::DocumentObjectExecReturn("Linked object has no mesh");
+    }
 
     return App::DocumentObject::StdReturn;
 }
@@ -101,6 +104,9 @@ App::DocumentObjectExecReturn* FlipNormals::execute()
         *mesh = kernel->getValue();
         mesh->flipNormals();
         this->Mesh.setValuePtr(mesh.release());
+    }
+    else {
+        return new App::DocumentObjectExecReturn("Linked object has no mesh");
     }
 
     return App::DocumentObject::StdReturn;
@@ -126,6 +132,9 @@ App::DocumentObjectExecReturn* FixNonManifolds::execute()
         mesh->removeNonManifolds();
         this->Mesh.setValuePtr(mesh.release());
     }
+    else {
+        return new App::DocumentObjectExecReturn("Linked object has no mesh");
+    }
 
     return App::DocumentObject::StdReturn;
 }
@@ -149,6 +158,9 @@ App::DocumentObjectExecReturn* FixDuplicatedFaces::execute()
         *mesh = kernel->getValue();
         mesh->removeDuplicatedFacets();
         this->Mesh.setValuePtr(mesh.release());
+    }
+    else {
+        return new App::DocumentObjectExecReturn("Linked object has no mesh");
     }
 
     return App::DocumentObject::StdReturn;
@@ -174,6 +186,9 @@ App::DocumentObjectExecReturn* FixDuplicatedPoints::execute()
         mesh->removeDuplicatedPoints();
         this->Mesh.setValuePtr(mesh.release());
     }
+    else {
+        return new App::DocumentObjectExecReturn("Linked object has no mesh");
+    }
 
     return App::DocumentObject::StdReturn;
 }
@@ -197,6 +212,9 @@ App::DocumentObjectExecReturn* FixDegenerations::execute()
         *mesh = kernel->getValue();
         mesh->validateDegenerations(static_cast<float>(Epsilon.getValue()));
         this->Mesh.setValuePtr(mesh.release());
+    }
+    else {
+        return new App::DocumentObjectExecReturn("Linked object has no mesh");
     }
 
     return App::DocumentObject::StdReturn;
@@ -226,6 +244,9 @@ App::DocumentObjectExecReturn* FixDeformations::execute()
         mesh->validateDeformations(maxAngle, static_cast<float>(Epsilon.getValue()));
         this->Mesh.setValuePtr(mesh.release());
     }
+    else {
+        return new App::DocumentObjectExecReturn("Linked object has no mesh");
+    }
 
     return App::DocumentObject::StdReturn;
 }
@@ -249,6 +270,9 @@ App::DocumentObjectExecReturn* FixIndices::execute()
         *mesh = kernel->getValue();
         mesh->validateIndices();
         this->Mesh.setValuePtr(mesh.release());
+    }
+    else {
+        return new App::DocumentObjectExecReturn("Linked object has no mesh");
     }
 
     return App::DocumentObject::StdReturn;
@@ -280,6 +304,9 @@ App::DocumentObjectExecReturn* FillHoles::execute()
         mesh->fillupHoles(FillupHolesOfLength.getValue(), 1, cTria);
         this->Mesh.setValuePtr(mesh.release());
     }
+    else {
+        return new App::DocumentObjectExecReturn("Linked object has no mesh");
+    }
 
     return App::DocumentObject::StdReturn;
 }
@@ -306,6 +333,9 @@ App::DocumentObjectExecReturn* RemoveComponents::execute()
         *mesh = kernel->getValue();
         mesh->removeComponents(RemoveCompOfSize.getValue());
         this->Mesh.setValuePtr(mesh.release());
+    }
+    else {
+        return new App::DocumentObjectExecReturn("Linked object has no mesh");
     }
 
     return App::DocumentObject::StdReturn;

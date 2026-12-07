@@ -35,6 +35,27 @@
 
 using namespace Mesh;
 
+namespace
+{
+// Ends the edit of the mesh property even when the operation throws
+struct MeshEditGuard
+{
+    explicit MeshEditGuard(PropertyMeshKernel& property)
+        : property {property}
+        , mesh {property.startEditing()}
+    {}
+    MeshEditGuard(const MeshEditGuard&) = delete;
+    MeshEditGuard& operator=(const MeshEditGuard&) = delete;
+    ~MeshEditGuard()
+    {
+        property.finishEditing();
+    }
+
+    PropertyMeshKernel& property;
+    MeshObject* mesh;
+};
+}  // namespace
+
 
 // returns a string which represent the object e.g. when printed in python
 std::string MeshFeaturePy::representation() const
@@ -63,9 +84,9 @@ PyObject* MeshFeaturePy::harmonizeNormals(PyObject* args)
 
     PY_TRY
     {
-        Mesh::MeshObject* mesh = getFeaturePtr()->Mesh.startEditing();
+        MeshEditGuard guard(getFeaturePtr()->Mesh);
+        Mesh::MeshObject* mesh = guard.mesh;
         mesh->harmonizeNormals();
-        getFeaturePtr()->Mesh.finishEditing();
     }
     PY_CATCH;
 
@@ -83,9 +104,9 @@ PyObject* MeshFeaturePy::smooth(PyObject* args)
     PY_TRY
     {
         Mesh::Feature* obj = getFeaturePtr();
-        MeshObject* kernel = obj->Mesh.startEditing();
+        MeshEditGuard guard(obj->Mesh);
+        MeshObject* kernel = guard.mesh;
         kernel->smooth(iter, d_max);
-        obj->Mesh.finishEditing();
     }
     PY_CATCH;
 
@@ -100,9 +121,9 @@ PyObject* MeshFeaturePy::decimate(PyObject* args)
         PY_TRY
         {
             Mesh::Feature* obj = getFeaturePtr();
-            MeshObject* kernel = obj->Mesh.startEditing();
+            MeshEditGuard guard(obj->Mesh);
+            MeshObject* kernel = guard.mesh;
             kernel->decimate(fTol, fRed);
-            obj->Mesh.finishEditing();
         }
         PY_CATCH;
 
@@ -115,9 +136,9 @@ PyObject* MeshFeaturePy::decimate(PyObject* args)
         PY_TRY
         {
             Mesh::Feature* obj = getFeaturePtr();
-            MeshObject* kernel = obj->Mesh.startEditing();
+            MeshEditGuard guard(obj->Mesh);
+            MeshObject* kernel = guard.mesh;
             kernel->decimate(targetSize);
-            obj->Mesh.finishEditing();
         }
         PY_CATCH;
 
@@ -137,9 +158,9 @@ PyObject* MeshFeaturePy::removeNonManifolds(PyObject* args)
         return nullptr;
     }
     Mesh::Feature* obj = getFeaturePtr();
-    MeshObject* kernel = obj->Mesh.startEditing();
+    MeshEditGuard guard(obj->Mesh);
+    MeshObject* kernel = guard.mesh;
     kernel->removeNonManifolds();
-    obj->Mesh.finishEditing();
     Py_Return;
 }
 
@@ -149,9 +170,9 @@ PyObject* MeshFeaturePy::removeNonManifoldPoints(PyObject* args)
         return nullptr;
     }
     Mesh::Feature* obj = getFeaturePtr();
-    MeshObject* kernel = obj->Mesh.startEditing();
+    MeshEditGuard guard(obj->Mesh);
+    MeshObject* kernel = guard.mesh;
     kernel->removeNonManifoldPoints();
-    obj->Mesh.finishEditing();
     Py_Return;
 }
 
@@ -164,9 +185,9 @@ PyObject* MeshFeaturePy::fixIndices(PyObject* args)
     PY_TRY
     {
         Mesh::Feature* obj = getFeaturePtr();
-        MeshObject* kernel = obj->Mesh.startEditing();
+        MeshEditGuard guard(obj->Mesh);
+        MeshObject* kernel = guard.mesh;
         kernel->validateIndices();
-        obj->Mesh.finishEditing();
     }
     PY_CATCH;
 
@@ -183,9 +204,9 @@ PyObject* MeshFeaturePy::fixDegenerations(PyObject* args)
     PY_TRY
     {
         Mesh::Feature* obj = getFeaturePtr();
-        MeshObject* kernel = obj->Mesh.startEditing();
+        MeshEditGuard guard(obj->Mesh);
+        MeshObject* kernel = guard.mesh;
         kernel->validateDegenerations(fEpsilon);
-        obj->Mesh.finishEditing();
     }
     PY_CATCH;
 
@@ -201,9 +222,9 @@ PyObject* MeshFeaturePy::removeDuplicatedFacets(PyObject* args)
     PY_TRY
     {
         Mesh::Feature* obj = getFeaturePtr();
-        MeshObject* kernel = obj->Mesh.startEditing();
+        MeshEditGuard guard(obj->Mesh);
+        MeshObject* kernel = guard.mesh;
         kernel->removeDuplicatedFacets();
-        obj->Mesh.finishEditing();
     }
     PY_CATCH;
 
@@ -219,9 +240,9 @@ PyObject* MeshFeaturePy::removeDuplicatedPoints(PyObject* args)
     PY_TRY
     {
         Mesh::Feature* obj = getFeaturePtr();
-        MeshObject* kernel = obj->Mesh.startEditing();
+        MeshEditGuard guard(obj->Mesh);
+        MeshObject* kernel = guard.mesh;
         kernel->removeDuplicatedPoints();
-        obj->Mesh.finishEditing();
     }
     PY_CATCH;
 
@@ -235,9 +256,9 @@ PyObject* MeshFeaturePy::fixSelfIntersections(PyObject* args)
     }
     try {
         Mesh::Feature* obj = getFeaturePtr();
-        MeshObject* kernel = obj->Mesh.startEditing();
+        MeshEditGuard guard(obj->Mesh);
+        MeshObject* kernel = guard.mesh;
         kernel->removeSelfIntersections();
-        obj->Mesh.finishEditing();
     }
     catch (const Base::Exception& e) {
         e.setPyException();
@@ -253,9 +274,9 @@ PyObject* MeshFeaturePy::removeFoldsOnSurface(PyObject* args)
     }
     try {
         Mesh::Feature* obj = getFeaturePtr();
-        MeshObject* kernel = obj->Mesh.startEditing();
+        MeshEditGuard guard(obj->Mesh);
+        MeshObject* kernel = guard.mesh;
         kernel->removeFoldsOnSurface();
-        obj->Mesh.finishEditing();
     }
     catch (const Base::Exception& e) {
         e.setPyException();
@@ -271,9 +292,9 @@ PyObject* MeshFeaturePy::removeInvalidPoints(PyObject* args)
     }
     try {
         Mesh::Feature* obj = getFeaturePtr();
-        MeshObject* kernel = obj->Mesh.startEditing();
+        MeshEditGuard guard(obj->Mesh);
+        MeshObject* kernel = guard.mesh;
         kernel->removeInvalidPoints();
-        obj->Mesh.finishEditing();
     }
     catch (const Base::Exception& e) {
         e.setPyException();

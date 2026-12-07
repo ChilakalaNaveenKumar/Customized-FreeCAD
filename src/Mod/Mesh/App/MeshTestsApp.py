@@ -817,3 +817,32 @@ class MeshRobustnessCases(unittest.TestCase):
         with self.assertRaises(IndexError):
             mesh.meshFromSegment([-1])
         self.assertEqual(mesh.CountFacets, 12)
+
+    def testSetOperationsRespectPlacement(self):
+        doc = FreeCAD.newDocument("MeshSetOps")
+        try:
+            first = doc.addObject("Mesh::Feature", "First")
+            first.Mesh = Mesh.createBox(1.0, 1.0, 1.0)
+            second = doc.addObject("Mesh::Feature", "Second")
+            second.Mesh = Mesh.createBox(1.0, 1.0, 1.0)
+            second.Placement = FreeCAD.Placement(Base.Vector(0.5, 0.25, 0.1), Base.Rotation())
+            op = doc.addObject("Mesh::SetOperations", "Union")
+            op.Source1 = first
+            op.Source2 = second
+            op.OperationType = "intersection"
+            doc.recompute()
+            # overlap of the two unit boxes: 0.5 * 0.75 * 0.9
+            self.assertAlmostEqual(op.Mesh.Volume, 0.3375, 3)
+        finally:
+            FreeCAD.closeDocument(doc.Name)
+
+    def testDefectFeatureWithoutMeshReportsError(self):
+        doc = FreeCAD.newDocument("MeshDefectNoMesh")
+        try:
+            source = doc.addObject("App::FeaturePython", "NoMesh")
+            fix = doc.addObject("Mesh::HarmonizeNormals", "Harmonize")
+            fix.Source = source
+            doc.recompute()
+            self.assertFalse(fix.isValid())
+        finally:
+            FreeCAD.closeDocument(doc.Name)

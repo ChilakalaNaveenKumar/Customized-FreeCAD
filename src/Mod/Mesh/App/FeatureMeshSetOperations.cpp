@@ -94,13 +94,13 @@ App::DocumentObjectExecReturn* SetOperations::execute()
             );
         }
 
-        MeshCore::SetOperations setOp(
-            meshKernel1.getKernel(),
-            meshKernel2.getKernel(),
-            pcKernel->getKernel(),
-            type,
-            1.0e-5F
-        );
+        // the operation works in world coordinates, so apply the placements first
+        MeshCore::MeshKernel kernel1 = meshKernel1.getKernel();
+        kernel1.Transform(meshKernel1.getTransform());
+        MeshCore::MeshKernel kernel2 = meshKernel2.getKernel();
+        kernel2.Transform(meshKernel2.getTransform());
+
+        MeshCore::SetOperations setOp(kernel1, kernel2, pcKernel->getKernel(), type, 1.0e-5F);
         setOp.Do();
         Mesh.setValuePtr(pcKernel.release());
     }

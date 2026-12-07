@@ -99,7 +99,13 @@ App::DocumentObjectExecReturn* SegmentByMesh::execute()
 
 
     const MeshKernel& rMeshKernel = kernel->getValue().getKernel();
-    const MeshKernel& rToolMesh = toolmesh->getValue().getKernel();
+
+    // bring the tool mesh into the coordinate system of the source mesh
+    Base::Matrix4D toLocal = kernel->getValue().getTransform();
+    toLocal.inverse();
+    toLocal = toLocal * toolmesh->getValue().getTransform();
+    MeshKernel rToolMesh = toolmesh->getValue().getKernel();
+    rToolMesh.Transform(toLocal);
 
     // check if the toolmesh is a solid
     if (!MeshEvalSolid(rToolMesh).Evaluate()) {
@@ -158,6 +164,7 @@ App::DocumentObjectExecReturn* SegmentByMesh::execute()
 
     std::unique_ptr<MeshObject> pcKernel(new MeshObject);
     pcKernel->addFacets(aFaces);
+    pcKernel->setTransform(kernel->getValue().getTransform());
     Mesh.setValuePtr(pcKernel.release());
 
     return App::DocumentObject::StdReturn;
