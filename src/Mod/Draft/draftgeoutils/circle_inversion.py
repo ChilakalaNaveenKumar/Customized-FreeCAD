@@ -32,7 +32,7 @@ http://en.wikipedia.org/wiki/Inversive_geometry
 # \ingroup draftgeoutils
 # \brief Provides various functions for inversive geometry operations.
 
-import lazy_loader.lazy_loader as lz
+import freecad_lazy_loader as lz
 
 import FreeCAD as App
 import DraftVecUtils

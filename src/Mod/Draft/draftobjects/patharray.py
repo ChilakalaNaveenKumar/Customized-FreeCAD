@@ -66,7 +66,7 @@ a single property of type `App::PropertyLinkSub`.
 # \ingroup draftobjects
 # \brief Provides the object code for the PathArray object.
 
-import lazy_loader.lazy_loader as lz
+import freecad_lazy_loader as lz
 from PySide.QtCore import QT_TRANSLATE_NOOP
 
 import FreeCAD as App

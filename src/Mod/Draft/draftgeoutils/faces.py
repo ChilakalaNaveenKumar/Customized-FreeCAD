@@ -29,7 +29,7 @@
 # \ingroup draftgeoutils
 # \brief Provides various functions to work with faces.
 
-import lazy_loader.lazy_loader as lz
+import freecad_lazy_loader as lz
 
 import DraftVecUtils
 from FreeCAD import Base

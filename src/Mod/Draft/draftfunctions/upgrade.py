@@ -34,7 +34,7 @@ See also the `downgrade` function.
 
 import math
 import re
-import lazy_loader.lazy_loader as lz
+import freecad_lazy_loader as lz
 
 import FreeCAD as App
 from draftfunctions import draftify

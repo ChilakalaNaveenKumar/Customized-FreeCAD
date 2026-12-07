@@ -39,7 +39,7 @@ two straight lines.
 # \brief Provides GUI tools to create dimension objects.
 
 import math
-import lazy_loader.lazy_loader as lz
+import freecad_lazy_loader as lz
 from PySide.QtCore import QT_TRANSLATE_NOOP
 
 import FreeCAD as App

@@ -31,7 +31,7 @@
 
 import math
 import sys
-import lazy_loader.lazy_loader as lz
+import freecad_lazy_loader as lz
 
 import FreeCAD as App
 import DraftVecUtils

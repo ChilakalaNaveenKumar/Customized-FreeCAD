@@ -37,7 +37,7 @@ See https://forum.freecad.org/viewtopic.php?f=23&t=49617
 # \ingroup draftgeoutils
 # \brief Provides various functions to work with arrays.
 
-import lazy_loader.lazy_loader as lz
+import freecad_lazy_loader as lz
 
 import FreeCAD as App
 from draftutils.messages import _msg

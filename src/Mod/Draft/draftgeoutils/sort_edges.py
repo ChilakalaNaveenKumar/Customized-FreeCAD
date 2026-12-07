@@ -29,7 +29,7 @@
 # \ingroup draftgeoutils
 # \brief Provides various functions to sort lists of edges.
 
-import lazy_loader.lazy_loader as lz
+import freecad_lazy_loader as lz
 
 from draftgeoutils.general import geomType
 from draftgeoutils.edges import findMidpoint, isLine, invert

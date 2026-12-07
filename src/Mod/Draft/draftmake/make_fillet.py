@@ -31,7 +31,7 @@ This creates a `Part::Part2DObjectPython`, and then assigns the Proxy class
 # \ingroup draftmake
 # \brief Provides functions to create Fillet objects between two lines.
 
-import lazy_loader.lazy_loader as lz
+import freecad_lazy_loader as lz
 
 import FreeCAD as App
 from draftgeoutils import fillets as geo_fillets

@@ -30,7 +30,7 @@
 # \brief Provides functions to return the SVG representation of shapes.
 
 import math
-import lazy_loader.lazy_loader as lz
+import freecad_lazy_loader as lz
 
 import FreeCAD as App
 import DraftVecUtils

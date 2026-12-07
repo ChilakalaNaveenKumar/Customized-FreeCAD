@@ -31,7 +31,7 @@
 ## \addtogroup draftfunctions
 # @{
 
-import lazy_loader.lazy_loader as lz
+import freecad_lazy_loader as lz
 
 import FreeCAD as App
 from draftgeoutils import general as geo_general

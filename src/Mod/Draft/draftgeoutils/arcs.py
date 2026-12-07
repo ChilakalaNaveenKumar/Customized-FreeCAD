@@ -30,7 +30,7 @@
 # \brief Provides various functions to work with arcs.
 
 import math
-import lazy_loader.lazy_loader as lz
+import freecad_lazy_loader as lz
 
 import FreeCAD as App
 import DraftVecUtils

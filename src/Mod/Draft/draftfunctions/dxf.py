@@ -28,7 +28,7 @@
 # \ingroup draftfunctions
 # \brief Provides functions to return the DXF representation of shapes.
 
-import lazy_loader.lazy_loader as lz
+import freecad_lazy_loader as lz
 
 import FreeCAD as App
 import DraftVecUtils

@@ -48,7 +48,7 @@ and an outer circle.
 
 import cmath
 import math
-import lazy_loader.lazy_loader as lz
+import freecad_lazy_loader as lz
 
 import FreeCAD as App
 
