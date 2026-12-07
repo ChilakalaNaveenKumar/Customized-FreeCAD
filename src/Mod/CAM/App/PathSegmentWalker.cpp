@@ -281,7 +281,7 @@ void PathSegmentWalker::walk(PathSegmentVisitor& cb, const Base::Vector3d& start
 
             int segments = std::max(
                 ARC_MIN_SEGMENTS,
-                3.0 / (deviation / std::max(angle, amax))
+                3.0 / (deviation / std::max(angle, Base::toRadians(amax)))
             );  // we use a rather simple rule here, provisorily
             double dZ = (next.*pz - last.*pz) / segments;  // How far each segment will helix in Z
 
