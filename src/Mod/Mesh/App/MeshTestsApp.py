@@ -938,6 +938,25 @@ class MeshRobustnessCases(unittest.TestCase):
         self.assertAlmostEqual(back.BoundBox.XMax, 12345.678, 2)
         self.assertAlmostEqual(back.BoundBox.YMax, 54321.123, 2)
 
+    def testThreeMfUnitIsConvertedToMillimetres(self):
+        import zipfile
+
+        mesh = Mesh.Mesh([(0.0, 0.0, 0.0), (2.0, 0.0, 0.0), (0.0, 1.0, 0.0)])
+        plain = join(self.tmp, "plain.3mf")
+        mesh.write(plain)
+        inch = join(self.tmp, "inch.3mf")
+        with zipfile.ZipFile(plain) as zin, zipfile.ZipFile(inch, "w") as zout:
+            for item in zin.infolist():
+                data = zin.read(item.filename)
+                if item.filename.endswith(".model"):
+                    text = data.decode("utf-8")
+                    text = text.replace('unit="millimeter"', "")
+                    text = text.replace("<model ", '<model unit="inch" ', 1)
+                    data = text.encode("utf-8")
+                zout.writestr(item, data)
+        self.assertAlmostEqual(Mesh.read(inch).BoundBox.XLength, 2.0 * 25.4, 3)
+        self.assertAlmostEqual(Mesh.read(plain).BoundBox.XLength, 2.0, 3)
+
     def testPlyPolygonsAreTriangulated(self):
         import struct
 

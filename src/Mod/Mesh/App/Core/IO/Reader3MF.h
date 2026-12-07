@@ -119,6 +119,7 @@ private:
     void LoadMesh(XERCES_CPP_NAMESPACE::DOMNodeList*, int id, const Component&, const std::string& name);
     void LoadVertices(XERCES_CPP_NAMESPACE::DOMNodeList*, MeshPointArray&);
     void ReadVertices(XERCES_CPP_NAMESPACE::DOMNodeList*, MeshPointArray&);
+    static float UnitScaleToMillimetre(const XMLCh* unit);
     void LoadTriangles(XERCES_CPP_NAMESPACE::DOMNodeList*, MeshFacetArray&);
     void ReadTriangles(XERCES_CPP_NAMESPACE::DOMNodeList*, MeshFacetArray&);
     bool LoadMeshFromComponents();
@@ -126,6 +127,7 @@ private:
 
 private:
     std::vector<Component> components;
+    float unitScale {1.0F};
     struct MeshKernelAndTransform
     {
         MeshKernel kernel;

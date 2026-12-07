@@ -150,6 +150,7 @@ bool Reader3MF::LoadModel(DOMDocument& xmlDocument, const Component& comp)
 
 bool Reader3MF::LoadResourcesAndBuild(DOMElement* node, const Component& comp)
 {
+    unitScale = UnitScaleToMillimetre(node->getAttribute(XStrLiteral("unit").unicodeForm()));
     bool resource
         = LoadResources(node->getElementsByTagName(XStrLiteral("resources").unicodeForm()), comp);
     bool build = LoadBuild(node->getElementsByTagName(XStrLiteral("build").unicodeForm()));
@@ -355,8 +356,14 @@ bool Reader3MF::LoadObject(DOMNodeList* nodes, const Component& comp)
 bool Reader3MF::LoadMeshFromComponents()
 {
     for (const auto& it : components) {
+        if (it.path.empty()) {
+            continue;
+        }
         std::string path = it.path.substr(1);
         zip.reset(file->getInputStream(path));
+        if (!zip) {
+            continue;  // the component's model file is not in the archive
+        }
         LoadModel(*zip, it);
     }
 
@@ -470,6 +477,28 @@ void Reader3MF::LoadVertices(DOMNodeList* nodes, MeshPointArray& points)
     }
 }
 
+// The model's unit attribute names the unit of all coordinates; millimetre is the default
+float Reader3MF::UnitScaleToMillimetre(const XMLCh* unit)
+{
+    const std::string name = StrX(unit).c_str();
+    if (name == "micron") {
+        return 0.001F;
+    }
+    if (name == "centimeter") {
+        return 10.0F;
+    }
+    if (name == "meter") {
+        return 1000.0F;
+    }
+    if (name == "inch") {
+        return 25.4F;
+    }
+    if (name == "foot") {
+        return 304.8F;
+    }
+    return 1.0F;
+}
+
 void Reader3MF::ReadVertices(DOMNodeList* vertexList, MeshPointArray& points)
 {
     XMLSize_t numVertices = vertexList->getLength();
@@ -483,9 +512,9 @@ void Reader3MF::ReadVertices(DOMNodeList* vertexList, MeshPointArray& points)
             DOMNode* zAttr = attr->getNamedItem(XStrLiteral("z").unicodeForm());
             if (xAttr && yAttr && zAttr) {
                 // NOLINTBEGIN
-                float x = std::stof(StrX(xAttr->getNodeValue()).c_str());
-                float y = std::stof(StrX(yAttr->getNodeValue()).c_str());
-                float z = std::stof(StrX(zAttr->getNodeValue()).c_str());
+                float x = std::stof(StrX(xAttr->getNodeValue()).c_str()) * unitScale;
+                float y = std::stof(StrX(yAttr->getNodeValue()).c_str()) * unitScale;
+                float z = std::stof(StrX(zAttr->getNodeValue()).c_str()) * unitScale;
                 points.emplace_back(x, y, z);
                 // NOLINTEND
             }
