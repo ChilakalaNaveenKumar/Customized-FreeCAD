@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
+#include <limits>
 #include <sstream>
 #include <string_view>
 
@@ -939,16 +940,27 @@ bool MeshInput::Load3MF(std::istream& input)
 
         // like OBJ groups: each 3MF object becomes a named segment, so insert keeps them apart
         _groupNames.clear();
-        auto markObject = [this, &reader](const MeshKernel& mesh, std::size_t index, int id) {
+        std::vector<Base::Color> colors;
+        bool anyColor = false;
+        auto markObject = [&](const MeshKernel& mesh, std::size_t index, int id) {
+            const auto& own = reader.GetColors(id);
+            anyColor = anyColor || !own.empty();
+            if (own.size() == mesh.CountFacets()) {
+                colors.insert(colors.end(), own.begin(), own.end());
+            }
+            else {
+                colors.insert(colors.end(), mesh.CountFacets(), Base::Color(0.8F, 0.8F, 0.8F));
+            }
+            if (index == std::numeric_limits<std::size_t>::max()) {
+                return;
+            }
             for (const auto& facet : mesh.GetFacets()) {
                 facet.SetProperty(index + 1);
             }
             const std::string& objName = reader.GetName(id);
             _groupNames.push_back(objName.empty() ? "Object" + std::to_string(id) : objName);
         };
-        if (ids.size() > 1) {
-            markObject(compound, 0, topLevel);
-        }
+        markObject(compound, ids.size() > 1 ? 0 : std::numeric_limits<std::size_t>::max(), topLevel);
 
         for (std::size_t index = 1; index < ids.size(); index++) {
             MeshKernel mesh = reader.GetMesh(ids[index]);
@@ -957,6 +969,10 @@ bool MeshInput::Load3MF(std::istream& input)
             compound.Merge(mesh);
         }
 
+        if (_material && anyColor && colors.size() == compound.CountFacets()) {
+            _material->binding = MeshIO::PER_FACE;
+            _material->diffuseColor = std::move(colors);
+        }
         _rclMesh = compound;
         return true;
     }

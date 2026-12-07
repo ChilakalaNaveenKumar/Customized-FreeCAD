@@ -25,6 +25,7 @@
 #include <boost/tokenizer.hpp>
 #include <memory>
 #include <numeric>
+#include <optional>
 #include <ostream>
 #include <sstream>
 #include <xercesc/dom/DOM.hpp>
@@ -172,6 +173,7 @@ bool Reader3MF::LoadResources(DOMNodeList* nodes, const Component& comp)
         DOMNode* node = nodes->item(i);
         if (node->getNodeType() == DOMNode::ELEMENT_NODE) {
             auto elem = static_cast<DOMElement*>(node);
+            LoadColorGroups(elem);
             DOMNodeList* objectList = elem->getElementsByTagName(XStrLiteral("object").unicodeForm());
             return LoadObject(objectList, comp);
         }
@@ -317,6 +319,74 @@ std::optional<Base::Matrix4D> Reader3MF::ReadTransform(DOMNode* transformAttr)
     return {};
 }
 
+// "#RRGGBB" or "#RRGGBBAA" of basematerials/base and colorgroup/color
+static std::optional<Base::Color> ParseColor(const DOMNode* attr)
+{
+    if (!attr) {
+        return std::nullopt;
+    }
+    const std::string text = StrX(attr->getNodeValue()).c_str();
+    if ((text.size() != 7 && text.size() != 9) || text[0] != '#'
+        || text.find_first_not_of("0123456789abcdefABCDEF", 1) != std::string::npos) {
+        return std::nullopt;
+    }
+    auto channel = [&text](std::size_t pos) {
+        return static_cast<float>(std::stoi(text.substr(pos, 2), nullptr, 16)) / 255.0F;
+    };
+    return Base::Color(channel(1), channel(3), channel(5), text.size() == 9 ? channel(7) : 1.0F);
+}
+
+void Reader3MF::LoadColorGroups(DOMElement* resources)
+{
+    // the materials extension prefix is free ("m:colorgroup" is only the usual one)
+    auto localName = [](const DOMNode* node) {
+        std::string name = StrX(node->getNodeName()).c_str();
+        return name.substr(name.find(':') + 1);
+    };
+    for (DOMNode* group = resources->getFirstChild(); group; group = group->getNextSibling()) {
+        if (group->getNodeType() != DOMNode::ELEMENT_NODE) {
+            continue;
+        }
+        const std::string kind = localName(group);
+        const char* entry = kind == "basematerials" ? "base"
+            : kind == "colorgroup"                  ? "color"
+                                                    : nullptr;
+        DOMNode* idAttr = group->getAttributes()->getNamedItem(XStrLiteral("id").unicodeForm());
+        if (!entry || !idAttr) {
+            continue;
+        }
+        const char* attrName = kind == "basematerials" ? "displaycolor" : "color";
+        std::vector<std::optional<Base::Color>> colors;
+        for (DOMNode* item = group->getFirstChild(); item; item = item->getNextSibling()) {
+            if (item->getNodeType() == DOMNode::ELEMENT_NODE && localName(item) == entry) {
+                colors.push_back(
+                    ParseColor(item->getAttributes()->getNamedItem(XStr(attrName).unicodeForm()))
+                );
+            }
+        }
+        colorGroups[StrX(idAttr->getNodeValue()).c_str()] = std::move(colors);
+    }
+}
+
+std::optional<Base::Color> Reader3MF::FindColor(const DOMNode* pid, const DOMNode* pindex) const
+{
+    if (!pid) {
+        return std::nullopt;
+    }
+    auto group = colorGroups.find(StrX(pid->getNodeValue()).c_str());
+    if (group == colorGroups.end()) {
+        return std::nullopt;
+    }
+    std::size_t index = 0;
+    try {
+        index = pindex ? std::stoul(StrX(pindex->getNodeValue()).c_str()) : 0;
+    }
+    catch (const std::exception&) {
+        return std::nullopt;
+    }
+    return index < group->second.size() ? group->second[index] : std::nullopt;
+}
+
 bool Reader3MF::LoadObject(DOMNodeList* nodes, const Component& comp)
 {
     if (!nodes) {
@@ -338,6 +408,8 @@ bool Reader3MF::LoadObject(DOMNodeList* nodes, const Component& comp)
                 }
                 DOMNodeList* meshNode = elem->getElementsByTagName(XStrLiteral("mesh").unicodeForm());
                 if (meshNode->getLength() > 0) {
+                    objectPid = attrs->getNamedItem(XStrLiteral("pid").unicodeForm());
+                    objectPindex = attrs->getNamedItem(XStrLiteral("pindex").unicodeForm());
                     LoadMesh(meshNode, id, comp, name);
                 }
                 else if (comp.objectId < 0) {
@@ -442,9 +514,21 @@ void Reader3MF::LoadMesh(DOMNodeList* nodes, int id, const Component& comp, cons
             MeshPointArray points;
             MeshFacetArray facets;
             LoadVertices(elem->getElementsByTagName(XStrLiteral("vertices").unicodeForm()), points);
-            LoadTriangles(elem->getElementsByTagName(XStrLiteral("triangles").unicodeForm()), facets);
+            Material material;
+            material.binding = MeshIO::PER_FACE;
+            LoadTriangles(
+                elem->getElementsByTagName(XStrLiteral("triangles").unicodeForm()),
+                facets,
+                material.diffuseColor
+            );
 
             MeshCleanup meshCleanup(points, facets);
+            if (material.diffuseColor.size() == facets.size()) {
+                meshCleanup.SetMaterial(&material);
+            }
+            else {
+                material.diffuseColor.clear();
+            }
             meshCleanup.RemoveInvalids();
             MeshPointFacetAdjacency meshAdj(points.size(), facets);
             meshAdj.SetFacetNeighbourhood();
@@ -454,6 +538,7 @@ void Reader3MF::LoadMesh(DOMNodeList* nodes, int id, const Component& comp, cons
             kernelTrsf.kernel.Adopt(points, facets);
             kernelTrsf.name = name;
             kernelTrsf.objectId = id;
+            kernelTrsf.colors = std::move(material.diffuseColor);
             meshes.push_back(kernelTrsf);
         }
     }
@@ -522,7 +607,7 @@ void Reader3MF::ReadVertices(DOMNodeList* vertexList, MeshPointArray& points)
     }
 }
 
-void Reader3MF::LoadTriangles(DOMNodeList* nodes, MeshFacetArray& facets)
+void Reader3MF::LoadTriangles(DOMNodeList* nodes, MeshFacetArray& facets, std::vector<Base::Color>& colors)
 {
     if (!nodes) {
         return;
@@ -536,14 +621,23 @@ void Reader3MF::LoadTriangles(DOMNodeList* nodes, MeshFacetArray& facets)
                 XStrLiteral("triangle").unicodeForm()
             );
             if (triangleList) {
-                ReadTriangles(triangleList, facets);
+                ReadTriangles(triangleList, facets, colors);
             }
         }
     }
 }
 
-void Reader3MF::ReadTriangles(DOMNodeList* triangleList, MeshFacetArray& facets)
+void Reader3MF::ReadTriangles(
+    DOMNodeList* triangleList,
+    MeshFacetArray& facets,
+    std::vector<Base::Color>& colors
+)
 {
+    // one colour per triangle (its p1, else the object's), or none when nothing is coloured
+    const Base::Color unset(0.8F, 0.8F, 0.8F);
+    const auto objectColor = FindColor(objectPid, objectPindex);
+    std::vector<Base::Color> found;
+    bool anyColor = false;
     XMLSize_t numTriangles = triangleList->getLength();
     facets.reserve(numTriangles);
     for (XMLSize_t j = 0; j < numTriangles; j++) {
@@ -558,7 +652,16 @@ void Reader3MF::ReadTriangles(DOMNodeList* triangleList, MeshFacetArray& facets)
                 PointIndex v2 = std::stoul(StrX(v2Attr->getNodeValue()).c_str());
                 PointIndex v3 = std::stoul(StrX(v3Attr->getNodeValue()).c_str());
                 facets.emplace_back(v1, v2, v3);
+
+                DOMNode* pid = attr->getNamedItem(XStrLiteral("pid").unicodeForm());
+                DOMNode* p1 = attr->getNamedItem(XStrLiteral("p1").unicodeForm());
+                auto color = p1 ? FindColor(pid ? pid : objectPid, p1) : objectColor;
+                anyColor = anyColor || color.has_value();
+                found.push_back(color.value_or(unset));
             }
         }
+    }
+    if (anyColor) {
+        colors.insert(colors.end(), found.begin(), found.end());
     }
 }

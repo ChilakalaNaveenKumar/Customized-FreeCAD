@@ -27,9 +27,13 @@
 
 #include <Mod/Mesh/App/Core/MeshKernel.h>
 #include <Mod/Mesh/MeshGlobal.h>
+#include <Base/Color.h>
 #include <iosfwd>
+#include <map>
 #include <memory>
 #include <optional>
+#include <string>
+#include <vector>
 #include <xercesc/util/XercesDefs.hpp>
 
 namespace XERCES_CPP_NAMESPACE
@@ -38,6 +42,8 @@ class DOMDocument;
 class DOMElement;
 class DOMNode;
 class DOMNodeList;
+class DOMElement;
+class DOMNode;
 class DOMNamedNodeMap;
 class XercesDOMParser;
 }  // namespace XERCES_CPP_NAMESPACE
@@ -88,6 +94,11 @@ public:
     {
         return meshes.at(id).name;
     }
+    /// One colour per facet of the mesh, or empty when the object has no colours.
+    const std::vector<Base::Color>& GetColors(int id) const
+    {
+        return meshes.at(id).colors;
+    }
 
 private:
     struct Component
@@ -120,8 +131,13 @@ private:
     void LoadVertices(XERCES_CPP_NAMESPACE::DOMNodeList*, MeshPointArray&);
     void ReadVertices(XERCES_CPP_NAMESPACE::DOMNodeList*, MeshPointArray&);
     static float UnitScaleToMillimetre(const XMLCh* unit);
-    void LoadTriangles(XERCES_CPP_NAMESPACE::DOMNodeList*, MeshFacetArray&);
-    void ReadTriangles(XERCES_CPP_NAMESPACE::DOMNodeList*, MeshFacetArray&);
+    void LoadTriangles(XERCES_CPP_NAMESPACE::DOMNodeList*, MeshFacetArray&, std::vector<Base::Color>&);
+    void ReadTriangles(XERCES_CPP_NAMESPACE::DOMNodeList*, MeshFacetArray&, std::vector<Base::Color>&);
+    void LoadColorGroups(XERCES_CPP_NAMESPACE::DOMElement*);
+    std::optional<Base::Color> FindColor(
+        const XERCES_CPP_NAMESPACE::DOMNode* pid,
+        const XERCES_CPP_NAMESPACE::DOMNode* pindex
+    ) const;
     bool LoadMeshFromComponents();
     std::optional<Base::Matrix4D> ReadTransform(XERCES_CPP_NAMESPACE::DOMNode*);
 
@@ -134,8 +150,12 @@ private:
         Base::Matrix4D transform;
         std::string name;
         int objectId = -1;
+        std::vector<Base::Color> colors;
     };
     std::vector<MeshKernelAndTransform> meshes;
+    std::map<std::string, std::vector<std::optional<Base::Color>>> colorGroups;
+    const XERCES_CPP_NAMESPACE::DOMNode* objectPid {nullptr};
+    const XERCES_CPP_NAMESPACE::DOMNode* objectPindex {nullptr};
     std::unique_ptr<zipios::FileCollection> file;
     std::unique_ptr<std::istream> zip;
 };

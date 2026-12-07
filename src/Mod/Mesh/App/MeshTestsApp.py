@@ -990,6 +990,84 @@ class MeshRobustnessCases(unittest.TestCase):
         finally:
             FreeCAD.closeDocument(doc.Name)
 
+    def _writeThreeMf(self, name, resources):
+        import zipfile
+
+        path = join(self.tmp, name)
+        model = (
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<model unit="millimeter" xml:lang="en-US"'
+            ' xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"'
+            ' xmlns:m="http://schemas.microsoft.com/3dmanufacturing/material/2015/02">\n'
+            f"<resources>{resources}</resources>\n"
+            '<build><item objectid="5"/></build>\n</model>\n'
+        )
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8"?>\n'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels"'
+                ' ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="model"'
+                ' ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>',
+            )
+            archive.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>\n'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Target="/3D/3dmodel.model" Id="rel0"'
+                ' Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>'
+                "</Relationships>",
+            )
+            archive.writestr("3D/3dmodel.model", model)
+        return path
+
+    THREE_MF_VERTICES = (
+        '<vertices><vertex x="0" y="0" z="0"/><vertex x="1" y="0" z="0"/>'
+        '<vertex x="0" y="1" z="0"/><vertex x="0" y="0" z="1"/></vertices>'
+    )
+
+    def _insertedFaceColors(self, path):
+        doc = FreeCAD.newDocument("ThreeMfColour")
+        try:
+            Mesh.insert(path, doc.Name)
+            (feature,) = [o for o in doc.Objects if o.isDerivedFrom("Mesh::Feature")]
+            self.assertEqual(feature.Mesh.CountFacets, 4)
+            self.assertIn("FaceColors", feature.PropertiesList)
+            return [tuple(round(c, 2) for c in colour[:3]) for colour in feature.FaceColors]
+        finally:
+            FreeCAD.closeDocument(doc.Name)
+
+    def testThreeMfTriangleColoursAreRead(self):
+        # PIT-P1322: colours of a colour group, per triangle, with the object's as fallback
+        path = self._writeThreeMf(
+            "colour.3mf",
+            '<m:colorgroup id="2"><m:color color="#FF0000"/><m:color color="#0000FF80"/>'
+            '<m:color color="#00FF00FF"/></m:colorgroup>'
+            f'<object id="5" type="model" pid="2" pindex="2"><mesh>{self.THREE_MF_VERTICES}'
+            '<triangles><triangle v1="0" v2="2" v3="1" pid="2" p1="0"/>'
+            '<triangle v1="0" v2="1" v3="3" pid="2" p1="1"/>'
+            '<triangle v1="1" v2="2" v3="3"/>'
+            '<triangle v1="0" v2="3" v3="2" p1="0"/></triangles></mesh></object>',
+        )
+        self.assertEqual(
+            self._insertedFaceColors(path),
+            [(1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0)],
+        )
+
+    def testThreeMfBaseMaterialColoursTheObject(self):
+        path = self._writeThreeMf(
+            "material.3mf",
+            '<basematerials id="1"><base name="a" displaycolor="#000000"/>'
+            '<base name="b" displaycolor="#FF8000"/></basematerials>'
+            f'<object id="5" type="model" pid="1" pindex="1"><mesh>{self.THREE_MF_VERTICES}'
+            '<triangles><triangle v1="0" v2="2" v3="1"/><triangle v1="0" v2="1" v3="3"/>'
+            '<triangle v1="1" v2="2" v3="3"/><triangle v1="0" v2="3" v3="2"/></triangles>'
+            "</mesh></object>",
+        )
+        self.assertEqual(self._insertedFaceColors(path), [(1.0, 0.5, 0.0)] * 4)
+
     def testThreeMfKeepsCoordinatePrecision(self):
         mesh = Mesh.Mesh([(0.0, 0.0, 0.0), (12345.678, 0.0, 0.0), (0.0, 54321.123, 0.0)])
         path = join(self.tmp, "precision.3mf")
