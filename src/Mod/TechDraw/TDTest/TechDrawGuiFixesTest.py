@@ -356,6 +356,35 @@ class TechDrawGuiFixesTest(unittest.TestCase):
         self.assertEqual(after, typed)
         FreeCADGui.Control.closeDialog()
 
+    def selectedEdgeCount(self, view):
+        import TechDrawGui
+
+        scene = TechDrawGui.getSceneForPage(self.page)
+        items = [i for i in scene.items() if i.data(0) == "QGIV" and i.data(1) == view.Name]
+        self.assertEqual(len(items), 1)
+        edges = [c for c in items[0].childItems() if c.type() == 65536 + 19]
+        return sum(c.isSelected() for c in edges)
+
+    def testSectionEdgeSelectionIsShown(self):
+        """GH-31885: an edge of a section selected from Python is selected in the scene"""
+        section = self.doc.addObject("TechDraw::DrawViewSection", "Section")
+        self.page.addView(section)
+        section.Source = [self.box]
+        section.BaseView = self.view
+        section.Direction = (0.0, 1.0, 0.0)
+        section.SectionNormal = (0.0, 1.0, 0.0)
+        section.SectionOrigin = (5.0, 5.0, 5.0)
+        self.doc.recompute()
+        self.waitForViews()
+        for view in (self.view, section):
+            FreeCADGui.Selection.clearSelection()
+            wait(200)
+            self.assertEqual(self.selectedEdgeCount(view), 0)
+            FreeCADGui.Selection.addSelection(self.doc.Name, view.Name, "Edge0")
+            wait(300)
+            self.assertEqual(self.selectedEdgeCount(view), 1, view.Name)
+        FreeCADGui.Selection.clearSelection()
+
 
 if __name__ == "__main__":
     unittest.main()
