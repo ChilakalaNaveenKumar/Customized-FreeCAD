@@ -65,43 +65,43 @@ void DlgCustomizeSpNavSettings::setupConnections()
             this, &DlgCustomizeSpNavSettings::on_CBRotations_clicked);
     connect(ui->CBTranslations, &QCheckBox::clicked,
             this, &DlgCustomizeSpNavSettings::on_CBTranslations_clicked);
-    connect(ui->SliderGlobal, &QSlider::sliderReleased,
+    connect(ui->SliderGlobal, &QSlider::valueChanged,
             this, &DlgCustomizeSpNavSettings::on_SliderGlobal_sliderReleased);
     connect(ui->CBEnablePanLR, &QCheckBox::clicked,
             this, &DlgCustomizeSpNavSettings::on_CBEnablePanLR_clicked);
     connect(ui->CBReversePanLR, &QCheckBox::clicked,
             this, &DlgCustomizeSpNavSettings::on_CBReversePanLR_clicked);
-    connect(ui->SliderPanLR, &QSlider::sliderReleased,
+    connect(ui->SliderPanLR, &QSlider::valueChanged,
             this, &DlgCustomizeSpNavSettings::on_SliderPanLR_sliderReleased);
     connect(ui->CBEnablePanUD, &QCheckBox::clicked,
             this, &DlgCustomizeSpNavSettings::on_CBEnablePanUD_clicked);
     connect(ui->CBReversePanUD, &QCheckBox::clicked,
             this, &DlgCustomizeSpNavSettings::on_CBReversePanUD_clicked);
-    connect(ui->SliderPanUD, &QSlider::sliderReleased,
+    connect(ui->SliderPanUD, &QSlider::valueChanged,
             this, &DlgCustomizeSpNavSettings::on_SliderPanUD_sliderReleased);
     connect(ui->CBEnableZoom, &QCheckBox::clicked,
             this, &DlgCustomizeSpNavSettings::on_CBEnableZoom_clicked);
     connect(ui->CBReverseZoom, &QCheckBox::clicked,
             this, &DlgCustomizeSpNavSettings::on_CBReverseZoom_clicked);
-    connect(ui->SliderZoom, &QSlider::sliderReleased,
+    connect(ui->SliderZoom, &QSlider::valueChanged,
             this, &DlgCustomizeSpNavSettings::on_SliderZoom_sliderReleased);
     connect(ui->CBEnableTilt, &QCheckBox::clicked,
             this, &DlgCustomizeSpNavSettings::on_CBEnableTilt_clicked);
     connect(ui->CBReverseTilt, &QCheckBox::clicked,
             this, &DlgCustomizeSpNavSettings::on_CBReverseTilt_clicked);
-    connect(ui->SliderTilt, &QSlider::sliderReleased,
+    connect(ui->SliderTilt, &QSlider::valueChanged,
             this, &DlgCustomizeSpNavSettings::on_SliderTilt_sliderReleased);
     connect(ui->CBEnableRoll, &QCheckBox::clicked,
             this, &DlgCustomizeSpNavSettings::on_CBEnableRoll_clicked);
     connect(ui->CBReverseRoll, &QCheckBox::clicked,
             this, &DlgCustomizeSpNavSettings::on_CBReverseRoll_clicked);
-    connect(ui->SliderRoll, &QSlider::sliderReleased,
+    connect(ui->SliderRoll, &QSlider::valueChanged,
             this, &DlgCustomizeSpNavSettings::on_SliderRoll_sliderReleased);
     connect(ui->CBEnableSpin, &QCheckBox::clicked,
             this, &DlgCustomizeSpNavSettings::on_CBEnableSpin_clicked);
     connect(ui->CBReverseSpin, &QCheckBox::clicked,
             this, &DlgCustomizeSpNavSettings::on_CBReverseSpin_clicked);
-    connect(ui->SliderSpin, &QSlider::sliderReleased,
+    connect(ui->SliderSpin, &QSlider::valueChanged,
             this, &DlgCustomizeSpNavSettings::on_SliderSpin_sliderReleased);
     connect(ui->ButtonDefaultSpNavMotions, &QPushButton::clicked,
             this, &DlgCustomizeSpNavSettings::on_ButtonDefaultSpNavMotions_clicked);
