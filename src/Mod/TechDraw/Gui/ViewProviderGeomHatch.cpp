@@ -68,7 +68,9 @@ ViewProviderGeomHatch::~ViewProviderGeomHatch()
 
 bool ViewProviderGeomHatch::setEdit(int ModNum)
 {
-    Q_UNUSED(ModNum);
+    if (ModNum != ViewProvider::Default) {
+        return Gui::ViewProviderDocumentObject::setEdit(ModNum);
+    }
     Gui::TaskView::TaskDialog *dlg = Gui::Control().activeDialog();
     TaskDlgGeomHatch *projDlg = qobject_cast<TaskDlgGeomHatch *>(dlg);
     if (projDlg && (projDlg->getViewProvider() != this))
