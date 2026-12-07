@@ -252,6 +252,7 @@ def t_p0220():
     for i in range(12):
         Gui.activateWorkbench(wbs[i % len(wbs)])
         pump(200)
+        QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
         counts.append(len(mb.findChildren(QtWidgets.QMenu)))
     log("PIT-P0220 QMenu counts:", counts, "PASS" if counts[-3:] == counts[2:5] else "FAIL")
 
@@ -292,10 +293,14 @@ def pref_texts(group, index, names):
         if w is None:
             QtCore.QTimer.singleShot(300, guarded(read))
             return
+        res["dialog"] = w.metaObject().className()
         for n in names:
             c = w.findChild(QtWidgets.QWidget, n)
             res[n] = (c.text() if hasattr(c, "text") else "") + " | " + c.toolTip() if c else None
-        w.reject()
+        while w is not None:
+            w.reject()
+            pump(200)
+            w = QtWidgets.QApplication.activeModalWidget()
 
     QtCore.QTimer.singleShot(800, guarded(read))
     Gui.showPreferences(group, index)
@@ -305,13 +310,13 @@ def pref_texts(group, index, names):
 def t_docs():
     # GH-27799 compression wording, GH-34811 macOS touchpad tooltip
     r = pref_texts("General", 1, ["textLabel1", "prefCompression"])
-    ok1 = all(v and "slowest save" in v for v in r.values())
+    ok1 = all(r.get(k) and "slowest save" in r[k] for k in ("textLabel1", "prefCompression"))
     log("GH-27799", r, "PASS" if ok1 else "FAIL")
     nav = [i for i in range(6)]
     found = None
     for i in nav:
         r = pref_texts("Display", i, ["checkBoxTouchpadScrollPans"])
-        if r.get("checkBoxTouchpadScrollPans"):
+        if r.get("checkBoxTouchpadScrollPans") is not None:
             found = r["checkBoxTouchpadScrollPans"]
             break
     log("GH-34811", found, "PASS" if found and "Magic Mouse" in found else "FAIL")
@@ -368,7 +373,7 @@ def t_p0205():
     field.show()
     pump(200)
     start = doc.UndoCount
-    for t in ("1", "12", "12 ", "12 m", "12 mm"):
+    for t in ("Box.Width", "Box.Width*", "Box.Width*2"):
         field.setText(t)
         pump(50)
     typing = doc.UndoCount - start
@@ -878,6 +883,7 @@ def t_29740():
         if mw.dockWidgetArea(d) == QtCore.Qt.BottomDockWidgetArea
     ]
     report = mw.findChild(QtWidgets.QDockWidget, "Report view")
+    mw.showNormal()
     for d in bottom:
         d.hide()
     pump(1500)
@@ -885,6 +891,7 @@ def t_29740():
     report.show()
     pump(1500)
     after_open = btn.isChecked() if btn else None
+    mw.showMinimized()
     log(
         "GH-29740 button checked after closing all:",
         after_close,
@@ -896,7 +903,7 @@ def t_29740():
 
 def t_33204():
     # Space presses a focused button even when objects are selected (GH-33204)
-    from PySide import QtTest
+    from PySide6 import QtTest
 
     doc = App.newDocument("T33204")
     box = doc.addObject("Part::Box", "Box")
@@ -930,7 +937,7 @@ def t_33204():
 
 def t_33598():
     # A command run after a multi-key wait leaves no armed shortcut: one Escape closes its dialog (GH-33598)
-    from PySide import QtTest
+    from PySide6 import QtTest
 
     res = {"escapes": 0, "closed": False}
 
@@ -977,6 +984,94 @@ def t_33598():
     pump(3500)
     mw.showMinimized()
     log("GH-33598", res, "PASS" if res["closed"] and res["escapes"] == 1 else "FAIL")
+
+
+def t_31408():
+    # The pop-up notifications tooltip wraps instead of spanning the screen (GH-31408)
+    res = {}
+
+    def read():
+        w = QtWidgets.QApplication.activeModalWidget()
+        if w is None:
+            QtCore.QTimer.singleShot(300, guarded(read))
+            return
+        try:
+            box = w.findChild(QtWidgets.QGroupBox, "NonIntrusiveNotificationsEnabled")
+            QtWidgets.QToolTip.showText(box.mapToGlobal(QtCore.QPoint(5, 5)), box.toolTip(), box)
+            pump(500)
+            tip = next(
+                t
+                for t in QtWidgets.QApplication.topLevelWidgets()
+                if t.metaObject().className() == "QTipLabel" and t.isVisible()
+            )
+            res["width"] = tip.width()
+            res["screen"] = box.screen().geometry().width()
+            QtWidgets.QToolTip.hideText()
+        finally:
+            w.reject()
+
+    QtCore.QTimer.singleShot(800, guarded(read))
+    Gui.showPreferences("General", 5)
+    log("GH-31408", res, "PASS" if res and res["width"] < res["screen"] / 2 else "FAIL")
+
+
+def t_33717():
+    # A datum preselected from the tree keeps its own transparency (GH-33717)
+    from pivy import coin
+
+    doc = App.newDocument("T33717")
+    body = doc.addObject("PartDesign::Body", "Body")
+    doc.recompute()
+    plane = body.Origin.OriginFeatures[3]
+    plane.ViewObject.Visibility = True
+    pump(500)
+    view = Gui.getDocument(doc.Name).activeView()
+    root = view.getViewer().getSoRenderManager().getSceneGraph()
+    Gui.Selection.setPreselection(plane)
+    pump(500)
+    sa = coin.SoSearchAction()
+    sa.setName("GroupOnTopPreSelNoOverride")
+    sa.setInterest(coin.SoSearchAction.FIRST)
+    sa.apply(root)
+    path = sa.getPath()
+    count = path.getTail().getNumChildren() if path else None
+    Gui.Selection.clearPreselection()
+    App.closeDocument(doc.Name)
+    log("GH-33717 datum in the no-override preselection group:", count, "PASS" if count else "FAIL")
+
+
+def t_32910():
+    # Places added to the non-native file dialog sidebar are kept for the next dialog (GH-32910)
+    grp = App.ParamGet("User parameter:BaseApp/Preferences/Dialog")
+    old = grp.GetBool("DontUseNativeDialog", False)
+    grp.SetBool("DontUseNativeDialog", True)
+    place = QtCore.QUrl.fromLocalFile(tmp)
+    seen = []
+
+    def first():
+        w = QtWidgets.QApplication.activeModalWidget()
+        if not isinstance(w, QtWidgets.QFileDialog):
+            QtCore.QTimer.singleShot(300, guarded(first))
+            return
+        w.setSidebarUrls(w.sidebarUrls() + [place])
+        w.reject()
+
+    def second():
+        w = QtWidgets.QApplication.activeModalWidget()
+        if not isinstance(w, QtWidgets.QFileDialog):
+            QtCore.QTimer.singleShot(300, guarded(second))
+            return
+        seen.append(place in w.sidebarUrls())
+        w.reject()
+
+    QtCore.QTimer.singleShot(500, guarded(first))
+    Gui.runCommand("Std_Open", 0)
+    pump(500)
+    QtCore.QTimer.singleShot(500, guarded(second))
+    Gui.runCommand("Std_Open", 0)
+    pump(500)
+    grp.SetBool("DontUseNativeDialog", old)
+    log("GH-32910 added place shown again:", seen, "PASS" if seen == [True] else "FAIL")
 
 
 Gui.getMainWindow().showMinimized()
