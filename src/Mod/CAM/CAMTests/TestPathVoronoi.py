@@ -218,3 +218,12 @@ class TestPathVoronoi(PathTestUtils.PathTestBase):
         self.assertTrue(all(e.Color == 0 for e in d.Edges))
         self.assertTrue(all(v.Color == 0 for v in d.Vertices))
         self.assertTrue(all(c.Color == 0 for c in d.Cells))
+
+    def test72(self):
+        """addPoint and addSegment report wrong arguments as Python errors"""
+
+        d = Path.Voronoi.Diagram()
+        with self.assertRaises(TypeError):
+            d.addPoint()
+        with self.assertRaises(TypeError):
+            d.addSegment(FreeCAD.Vector(0, 0))

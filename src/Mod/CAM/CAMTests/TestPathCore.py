@@ -319,3 +319,11 @@ G0 Z0.500000
             self.assertEqual(doc.P.Path.Size, 3)
         finally:
             FreeCAD.closeDocument(doc.Name)
+
+    def test_inch_gcode_scales_k(self):
+        """G20 input is converted to millimetres for I, J and K alike."""
+        path = Path.Path("G20\nG2 X1 Y0 I0.5 J0.25 K0.1")
+        arc = path.Commands[-1]
+        self.assertAlmostEqual(arc.Parameters["I"], 12.7)
+        self.assertAlmostEqual(arc.Parameters["J"], 6.35)
+        self.assertAlmostEqual(arc.Parameters["K"], 2.54)

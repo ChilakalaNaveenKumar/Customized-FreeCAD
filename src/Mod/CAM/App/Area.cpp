@@ -690,10 +690,10 @@ private:
     }
 
 public:
-    ClearedAreaSegmentVisitor(double maxZ, double radius, Base::BoundBox3d bbox)
+    ClearedAreaSegmentVisitor(double maxZ, double radius, Base::BoundBox3d box)
         : maxZ(maxZ)
         , radius(radius)
-        , bbox(bbox)
+        , bbox(box)
     {
         bbox.Enlarge(radius);
     }
@@ -4228,6 +4228,7 @@ void Area::toPath(
                         && (arcPlane == currentArcPlane || arc_plane == ArcPlaneVariable)) {
                         if (arcPlane != currentArcPlane) {
                             addGCode(path, cmd);
+                            currentArcPlane = arcPlane;
                         }
 
                         if (reversed) {

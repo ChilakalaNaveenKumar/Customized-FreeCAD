@@ -383,6 +383,7 @@ void Command::scaleBy(double factor)
             case 'Z':
             case 'I':
             case 'J':
+            case 'K':
             case 'R':
             case 'Q':
             case 'F':

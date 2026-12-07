@@ -88,9 +88,10 @@ Voronoi::point_type getPointFromPy(PyObject* obj)
 PyObject* VoronoiPy::addPoint(PyObject* args)
 {
     PyObject* obj = nullptr;
-    if (PyArg_ParseTuple(args, "O", &obj)) {
-        getVoronoiPtr()->addPoint(getPointFromPy(obj));
+    if (!PyArg_ParseTuple(args, "O", &obj)) {
+        return nullptr;
     }
+    getVoronoiPtr()->addPoint(getPointFromPy(obj));
     Py_INCREF(Py_None);
     return Py_None;
 }
@@ -100,11 +101,12 @@ PyObject* VoronoiPy::addSegment(PyObject* args)
     PyObject* objBegin = nullptr;
     PyObject* objEnd = nullptr;
 
-    if (PyArg_ParseTuple(args, "OO", &objBegin, &objEnd)) {
-        auto p0 = getPointFromPy(objBegin);
-        auto p1 = getPointFromPy(objEnd);
-        getVoronoiPtr()->addSegment(Voronoi::segment_type(p0, p1));
+    if (!PyArg_ParseTuple(args, "OO", &objBegin, &objEnd)) {
+        return nullptr;
     }
+    auto p0 = getPointFromPy(objBegin);
+    auto p1 = getPointFromPy(objEnd);
+    getVoronoiPtr()->addSegment(Voronoi::segment_type(p0, p1));
     Py_INCREF(Py_None);
     return Py_None;
 }
