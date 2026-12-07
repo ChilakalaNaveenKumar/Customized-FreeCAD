@@ -419,6 +419,24 @@ def test_edit_adds_a_point_on_the_fillet_edge_of_a_wire():  # PIT-P0381
     App.closeDocument(doc.Name)
 
 
+def test_edit_scale_panel_without_a_selection():  # PIT-P0410
+    import Draft
+    from drafttaskpanels import task_scale
+
+    doc = App.newDocument("ScaleEdit")
+    box = doc.addObject("Part::Box", "Box")
+    clone = Draft.make_clone(box)
+    doc.recompute()
+    Gui.Selection.clearSelection()
+    panel = task_scale.ScaleTaskPanelEdit(clone)
+    try:
+        panel.scale_ghost(2, 2, 2)
+        check(panel.ghost is None, "with nothing selected the panel shows no preview")
+    except IndexError as e:
+        check(False, "scale_ghost without a selection raised %r" % (e,))
+    App.closeDocument(doc.Name)
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
