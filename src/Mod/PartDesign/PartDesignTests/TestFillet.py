@@ -245,6 +245,33 @@ class TestFillet(unittest.TestCase):
         self.assertEqual(len(dress.Shape.Solids), 2)
         self.assertLess(dress.Shape.Volume, 2000.0)
 
+    def testFilletMovedBeforeItsEdgeIsCreatedGivesAnError(self):
+        """A fillet moved before the feature that made its edge names the missing reference (GH-33838)."""
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
+        box.Length = box.Width = box.Height = 20
+        self.Doc.recompute()
+        cut = body.newObject("PartDesign::SubtractiveCylinder", "Cut")
+        cut.Radius = 3
+        cut.Height = 30
+        cut.Placement.Base = FreeCAD.Vector(10, 10, -5)
+        self.Doc.recompute()
+        edge = [
+            i
+            for i, e in enumerate(cut.Shape.Edges, 1)
+            if e.Curve.__class__.__name__ == "Circle" and abs(e.CenterOfMass.z - 20) < 1e-6
+        ][0]
+        fillet = body.newObject("PartDesign::Fillet", "Fillet")
+        fillet.Base = (cut, ["Edge%d" % edge])
+        fillet.Radius = 1
+        self.Doc.recompute()
+        self.assertTrue(fillet.isValid())
+        body.removeObject(fillet)
+        body.insertObject(fillet, box, True)
+        self.Doc.recompute()
+        self.assertIn("Invalid", fillet.State)
+        self.assertIn("not found in", fillet.getStatusString())
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestFillet")

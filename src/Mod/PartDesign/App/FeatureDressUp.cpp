@@ -286,6 +286,12 @@ void DressUp::dressSolidsSeparately(
     result.makeElementCompound(parts);
 }
 
+std::string DressUp::referenceOwnerLabel() const
+{
+    auto* owner = Base.getValue();
+    return owner ? owner->Label.getValue() : std::string("the base feature");
+}
+
 std::vector<TopoShape> DressUp::getContinuousEdges(const TopoShape& shape)
 {
     std::vector<TopoShape> ret;
@@ -323,7 +329,10 @@ std::vector<TopoShape> DressUp::getContinuousEdges(const TopoShape& shape)
         const TopoDS_Shape subshape = shape.getSubShape(ref.c_str(), true);
 
         if (subshape.IsNull()) {
-            FC_THROWM(Base::CADKernelError, "Invalid edge link: " << ref);
+            FC_THROWM(
+                Base::CADKernelError,
+                "reference " << ref << " not found in " << referenceOwnerLabel()
+            );
         }
 
         switch (subshape.ShapeType()) {
@@ -372,7 +381,9 @@ std::vector<TopoShape> DressUp::getFaces(const TopoShape& shape)
 
         if (subshape.isNull()) {
             FC_ERR(getFullName() << ": invalid face reference '" << ref << "'");
-            throw Part::NullShapeException("Invalid Invalid face link");
+            throw Part::NullShapeException(
+                "reference " + ref + " not found in " + referenceOwnerLabel()
+            );
         }
 
         if (subshape.shapeType() != TopAbs_FACE) {

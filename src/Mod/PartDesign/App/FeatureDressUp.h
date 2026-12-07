@@ -71,6 +71,8 @@ public:
     void updatePreviewShape() override;
 
 protected:
+    std::string referenceOwnerLabel() const;
+
     using SolidDressUp = std::function<
         void(TopoShape& result, const TopoShape& solid, const std::vector<TopoShape>& edges)>;
     // Dress each solid of a compound on its own; solids that own no edge stay unchanged.
