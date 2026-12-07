@@ -321,7 +321,11 @@ bool DrawUtil::isWithinRange(double actualAngleIn, double targetAngleIn, double 
         targetAngleDeg = targetAngleDeg - DegreesPerRevolution;
     }
 
+    // the difference around the circle never exceeds half a revolution
     double actualError = fabs(targetAngleDeg - actualAngleDeg);
+    if (actualError > DegreesPerHalfRevolution) {
+        actualError = DegreesPerRevolution - actualError;
+    }
     if (actualError <= allowableError) {
         return true;
     }
@@ -1129,6 +1133,7 @@ Base::Color DrawUtil::pyTupleToColor(PyObject* pColor)
 
     int tSize = (int)PyTuple_Size(pColor);
     if (tSize > 2) {
+        alpha = 1.0;  // opaque unless the tuple has an alpha
         PyObject* pRed = PyTuple_GetItem(pColor, 0);
         red = PyFloat_AsDouble(pRed);
         PyObject* pGreen = PyTuple_GetItem(pColor, 1);

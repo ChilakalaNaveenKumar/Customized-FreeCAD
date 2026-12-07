@@ -189,6 +189,11 @@ class TechDrawFixesTest(unittest.TestCase):
         for value in values:
             self.assertRegex(value, r"^[0-9., ]+$")
 
+    def testDecorateLineWithUnknownEdge(self):
+        """decorateLine reports an unknown edge instead of crashing"""
+        with self.assertRaises(ValueError):
+            self.view.decorateLine("Edge9999", 1, 0.5, (0.0, 0.0, 0.0, 1.0), True)
+
     def testSpreadsheetViewEscapesText(self):
         """PIT-P0720: markup characters in the label and cells are escaped in the SVG"""
         sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")

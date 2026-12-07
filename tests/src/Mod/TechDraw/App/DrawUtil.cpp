@@ -2,6 +2,8 @@
 
 #include <gtest/gtest.h>
 
+#include <Base/Interpreter.h>
+
 #include <BRepBuilderAPI_MakeEdge.hxx>
 #include <TopoDS_Edge.hxx>
 #include <gp_Pnt.hxx>
@@ -56,4 +58,27 @@ TEST_F(TestDrawUtil, arcAngleIsMeasuredFromTheCentre)
     );
 
     EXPECT_NEAR(angle, M_PI / 2.0, 1e-9);
+}
+
+TEST_F(TestDrawUtil, angleRangeWrapsAroundTheCircle)
+{
+    EXPECT_TRUE(TechDraw::DrawUtil::isWithinRange(5.0, 355.0, 10.0));
+    EXPECT_TRUE(TechDraw::DrawUtil::isWithinRange(170.0, 190.0, 25.0));
+    EXPECT_FALSE(TechDraw::DrawUtil::isWithinRange(170.0, 190.0, 15.0));
+}
+
+// a colour tuple without alpha is opaque
+TEST_F(TestDrawUtil, rgbTupleIsOpaque)
+{
+    Base::PyGILStateLocker lock;
+    PyObject* rgb = Py_BuildValue("(ddd)", 0.1, 0.2, 0.3);
+    PyObject* rgba = Py_BuildValue("(dddd)", 0.1, 0.2, 0.3, 0.5);
+
+    auto colorRgb = TechDraw::DrawUtil::pyTupleToColor(rgb);
+    auto colorRgba = TechDraw::DrawUtil::pyTupleToColor(rgba);
+    Py_DECREF(rgb);
+    Py_DECREF(rgba);
+
+    EXPECT_FLOAT_EQ(colorRgb.a, 1.0F);
+    EXPECT_FLOAT_EQ(colorRgba.a, 0.5F);
 }
