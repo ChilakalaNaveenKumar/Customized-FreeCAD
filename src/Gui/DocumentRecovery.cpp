@@ -269,7 +269,6 @@ void DocumentRecovery::accept()
                 filenames.emplace_back(info.fileName.toUtf8().constData());
                 labels.emplace_back(info.label.toUtf8().constData());
                 indices.push_back(index);
-                ++index;
             }
             catch (const std::exception& e) {
                 errorInfo = QString::fromUtf8(e.what());
@@ -290,6 +289,7 @@ void DocumentRecovery::accept()
                 }
                 d->writeRecoveryInfo(info);
             }
+            ++index;
         }
 
         auto docs = App::GetApplication().openDocuments(filenames, &paths, &labels, &errs);
