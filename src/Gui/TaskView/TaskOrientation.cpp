@@ -22,6 +22,7 @@
  **************************************************************************/
 
 #include <QDialog>
+#include <cmath>
 #include <map>
 
 #include <Base/Tools.h>
@@ -110,8 +111,18 @@ void TaskOrientation::restore(const Base::Placement& plm)
     Base::Vector3d pos = plm.getPosition();
 
     double prec = 1.0e-5;
+    bool matched = false;
     for (const auto& it : rotations) {
         if (rot.isSame(it.second, prec)) {
+            // an in-plane shift cannot be shown as an offset, so keep such placements as they are
+            const bool inPlaneShift = (it.first == Camera::Top || it.first == Camera::Bottom)
+                ? (std::abs(pos.x) > prec || std::abs(pos.y) > prec)
+                : (it.first == Camera::Front || it.first == Camera::Rear)
+                ? (std::abs(pos.x) > prec || std::abs(pos.z) > prec)
+                : (std::abs(pos.y) > prec || std::abs(pos.z) > prec);
+            if (inPlaneShift) {
+                break;
+            }
             if (it.first == Camera::Top || it.first == Camera::Bottom) {
                 ui->XY_radioButton->setChecked(true);
                 ui->Offset_doubleSpinBox->setValue(pos.z);
@@ -125,13 +136,16 @@ void TaskOrientation::restore(const Base::Placement& plm)
                 ui->Offset_doubleSpinBox->setValue(pos.x);
             }
 
-            if (isReversed(it.first)) {
-                ui->Reverse_checkBox->setChecked(true);
-            }
+            ui->Reverse_checkBox->setChecked(isReversed(it.first));
+            matched = true;
+            break;
         }
     }
 
-    onPreview();
+    // a placement this panel cannot express is left untouched
+    if (matched) {
+        onPreview();
+    }
 }
 
 void TaskOrientation::updatePlacement()
