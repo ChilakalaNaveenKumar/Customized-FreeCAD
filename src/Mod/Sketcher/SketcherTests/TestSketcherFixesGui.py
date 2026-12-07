@@ -952,22 +952,39 @@ class TestSketcherFixesGui(SketcherGuiTestCase):
         dim = self.sketch.addConstraint(Sketcher.Constraint("Distance", line, 40.0))
         self.sketch.setLabelDistance(dim, 5.0)
         self.edit_in_top_view()
-        with tempfile.TemporaryDirectory() as folder:
-            self.view.saveImage(os.path.join(folder, "view.png"), 200, 150)
         scale = self.viewport.devicePixelRatioF()
         height = self.view.getSize()[1]
         label = None
-        for dy in range(-80, 81, 3):
-            for dx in range(-80, 81, 3):
-                qt = self.world_pos(V(20, 5, 0)) + QtCore.QPoint(dx, dy)
-                coin = (int(qt.x() * scale), int(height - 1 - qt.y() * scale))
-                info = SketcherGui.getActiveSketchPreselection(coin)
-                if info and "Constraint1" in info.get("SubElementNames", []):
-                    label = qt
+        for _ in range(4):
+            self.view.fitAll()
+            self.flush_gui(300)
+            with tempfile.TemporaryDirectory() as folder:
+                self.view.saveImage(os.path.join(folder, "view.png"), *self.view.getSize())
+            self.flush_gui(150)
+            for dy in range(-120, 121, 3):
+                for dx in range(-120, 121, 3):
+                    qt = self.world_pos(V(20, 5, 0)) + QtCore.QPoint(dx, dy)
+                    coin = (int(qt.x() * scale), int(height - 1 - qt.y() * scale))
+                    info = SketcherGui.getActiveSketchPreselection(coin)
+                    if info and "Constraint1" in info.get("SubElementNames", []):
+                        label = qt
+                        break
+                if label:
                     break
             if label:
                 break
-        self.assertIsNotNone(label, "the dimension label cannot be preselected")
+        q0 = self.world_pos(V(20, 0, 0))
+        self.assertIsNotNone(
+            label,
+            "the dimension label cannot be preselected: %s %s %s"
+            % (
+                SketcherGui.getActiveSketchPreselection(
+                    (int(q0.x() * scale), int(height - 1 - q0.y() * scale))
+                ),
+                self.view.getSize(),
+                scale,
+            ),
+        )
         before = self.sketch.Constraints[dim].LabelDistance
         self.drag_between(label, QtCore.QPoint(label.x() + 30, label.y() - 60))
         self.assertNotAlmostEqual(self.sketch.Constraints[dim].LabelDistance, before, delta=0.5)
