@@ -154,11 +154,26 @@ class TestWriters(unittest.TestCase):
             ),
             member=types.SimpleNamespace(geos_fluidsection=[object()]),
             split_inpfile=False,
+            analysis_type="static",
             femmesh=mesh,
             file_name=FreeCAD.getTempPath() + "ccx_write_mesh_network.inp",
         )
         write_mesh.write_mesh(writer).close()
         self.assertEqual(mesh.kwargs["edgeVariant"], "network")
+
+    def test_ccx_reduced_integration_warning_for_thermal_hexa(self):
+        import Fem
+        from femsolver.calculix.write_mesh import get_reduced_integration_warning
+
+        mesh = Fem.FemMesh()
+        for i, p in enumerate(
+            [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1)]
+        ):
+            mesh.addNode(*p, i + 1)
+        mesh.addVolume([1, 2, 3, 4, 5, 6, 7, 8])
+        self.assertTrue(get_reduced_integration_warning("thermomech", True, mesh))
+        self.assertEqual(get_reduced_integration_warning("static", True, mesh), "")
+        self.assertEqual(get_reduced_integration_warning("thermomech", False, mesh), "")
 
     def test_elmer_material_without_references(self):
         from femsolver.elmer.writer import Writer

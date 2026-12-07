@@ -30,7 +30,28 @@ __url__ = "https://www.freecad.org"
 
 from os.path import join
 
+import FreeCAD
+
 from femmesh import meshtools
+
+
+def get_reduced_integration_warning(analysis_type, is_reduced, femmesh):
+    """CalculiX heat transfer has no hourglass control for first order reduced elements."""
+    if not is_reduced or analysis_type != "thermomech":
+        return ""
+    if femmesh.HexaCount:
+        ids = femmesh.Volumes
+    elif femmesh.QuadrangleCount and not femmesh.VolumeCount:
+        ids = femmesh.Faces
+    else:
+        return ""
+    if not any(len(femmesh.getElementNodes(i)) in (4, 8) for i in ids):
+        return ""
+    return (
+        "Reduced integration with first order hexahedra or quadrilaterals gives "
+        "wrong temperatures in CalculiX thermal and coupled analyses (no hourglass "
+        "control). Disable ReducedIntegration of the solver or use second order elements.\n"
+    )
 
 
 def write_mesh(ccxwriter):
@@ -39,6 +60,11 @@ def write_mesh(ccxwriter):
     group_param = False  # do not write mesh group data
 
     is_reduced = ccxwriter.solver_obj.ReducedIntegration
+    warning = get_reduced_integration_warning(
+        ccxwriter.analysis_type, is_reduced, ccxwriter.femmesh
+    )
+    if warning:
+        FreeCAD.Console.PrintWarning(warning)
 
     # Use reduced integration solid/beam elements or replace beams with trusses if these settings are enabled in the ccx solver
     vol_variant = "reduced" if is_reduced else "standard"
