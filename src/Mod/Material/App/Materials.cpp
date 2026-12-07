@@ -21,6 +21,7 @@
  *                                                                         *
  **************************************************************************/
 
+#include <algorithm>
 #include <format>
 
 #include <QDir>
@@ -1770,7 +1771,12 @@ App::Material Material::getMaterialAppearance() const
         custom = true;
     }
     if (hasAppearanceProperty(QStringLiteral("Transparency"))) {
-        material.transparency = getAppearanceProperty(QStringLiteral("Transparency"))->getFloat();
+        // cards hold a fraction; a value above 1 was written as a percentage
+        float transparency = getAppearanceProperty(QStringLiteral("Transparency"))->getFloat();
+        if (transparency > 1.0F) {
+            transparency /= 100.0F;
+        }
+        material.transparency = std::clamp(transparency, 0.0F, 1.0F);
         custom = true;
     }
     if (hasAppearanceProperty(QStringLiteral("TextureImage"))) {

@@ -209,3 +209,30 @@ class MaterialEditorGuiCases(unittest.TestCase):
         ok_enabled, still_open = results[0]
         self.assertEqual(ok_enabled, [False])
         self.assertTrue(still_open)
+
+
+class MaterialTransparencyGuiCases(unittest.TestCase):
+    def setUp(self):
+        FreeCADGui.activateWorkbench("PartWorkbench")
+        self.doc = FreeCAD.newDocument("MaterialTransparency")
+        self.box = self.doc.addObject("Part::Box", "Box")
+        self.doc.recompute()
+
+    def tearDown(self):
+        FreeCAD.closeDocument(self.doc.Name)
+
+    def percentAfterApplying(self, value):
+        import Materials
+
+        material = Materials.Material()
+        material.addAppearanceModel("f006c7e4-35b7-43d5-bbf9-c5d572309e6e")
+        material.setAppearanceValue("Transparency", value)
+        self.box.ShapeMaterial = material
+        return self.box.ViewObject.Transparency
+
+    def testTransparencyOfACardStaysInRange(self):
+        # GH-21271: a card that wrote 80 instead of 0.8 showed 8000 percent
+        self.assertEqual(self.percentAfterApplying("0.25"), 25)
+        self.assertEqual(self.percentAfterApplying("80"), 80)
+        self.assertEqual(self.percentAfterApplying("-3"), 0)
+        self.assertEqual(self.percentAfterApplying("150"), 100)
