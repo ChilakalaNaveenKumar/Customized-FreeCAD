@@ -143,6 +143,27 @@ class TestToolBitListWidget(PathTestWithAssets):
         self.widget.setCurrentItem(None)
         self.assertIsNone(self.widget.get_selected_toolbit_uri())
 
+    def test_insert_toolbit_position(self):
+        toolbit1 = cast(ToolBit, self.assets.get("toolbit://5mm_Endmill"))
+        toolbit2 = cast(ToolBit, self.assets.get("toolbit://slittingsaw"))
+
+        self.widget.add_toolbit(toolbit1, 1)
+        self.widget.insert_toolbit(0, toolbit2, 2)
+
+        self.assertEqual(self.widget.count(), 2)
+        self.assertEqual(self.widget.item(0).data(ToolBitUriRole), str(toolbit2.get_uri()))
+        self.assertEqual(self.widget.item(1).data(ToolBitUriRole), str(toolbit1.get_uri()))
+
+    def test_cell_text_is_escaped_and_blank_search_ignored(self):
+        cell = TwoLineTableCell()
+        cell.set_upper_text("A <b> & B")
+        self.assertIn("A &lt;b&gt; &amp; B", cell.label_upper.text())
+
+        cell.highlight("  ")
+        self.assertNotIn("<font", cell.label_upper.text())
+        cell.highlight("b")
+        self.assertIn("<font", cell.label_upper.text())
+
 
 if __name__ == "__main__":
     unittest.main()

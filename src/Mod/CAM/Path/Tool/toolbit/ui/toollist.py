@@ -82,7 +82,9 @@ class ToolBitListWidget(QtGui.QListWidget):
         drag.exec_(QtCore.Qt.CopyAction | QtCore.Qt.MoveAction)
         Path.Log.debug("startDrag: Drag executed.")
 
-    def _create_toolbit_item(self, toolbit: ToolBit, tool_no: int | None = None):
+    def _create_toolbit_item(
+        self, toolbit: ToolBit, tool_no: int | None = None, row: int | None = None
+    ):
         """
         Creates a QListWidgetItem and populates it with ToolBit data.
         """
@@ -94,7 +96,9 @@ class ToolBitListWidget(QtGui.QListWidget):
             final_tool_no = tool_no
 
         # Add item to this widget
-        item = QtGui.QListWidgetItem(self)
+        # Add the item at the requested row (default: the end).
+        item = QtGui.QListWidgetItem()
+        self.insertItem(self.count() if row is None else row, item)
         cell = TwoLineTableCell(self)
 
         # Populate the cell widget
@@ -121,8 +125,7 @@ class ToolBitListWidget(QtGui.QListWidget):
             tool_no (int | None): The tool number associated with the ToolBit,
                                   or None if not applicable.
         """
-        item = self._create_toolbit_item(toolbit, tool_no)
-        self.addItem(item)
+        self._create_toolbit_item(toolbit, tool_no)
 
     def insert_toolbit(self, row: int, toolbit: ToolBit, tool_no: int | None = None):
         """
@@ -134,8 +137,7 @@ class ToolBitListWidget(QtGui.QListWidget):
             tool_no (int | None): The tool number associated with the ToolBit,
                                   or None if not applicable.
         """
-        item = self._create_toolbit_item(toolbit, tool_no)
-        self.insertItem(row, item)
+        self._create_toolbit_item(toolbit, tool_no, row)
 
     def clear_list(self):
         """Removes all items from the list."""
@@ -204,7 +206,9 @@ class CompactToolBitListWidget(ToolBitListWidget):
     CompactTwoLineTableCell widgets.
     """
 
-    def _create_toolbit_item(self, toolbit: ToolBit, tool_no: int | None = None):
+    def _create_toolbit_item(
+        self, toolbit: ToolBit, tool_no: int | None = None, row: int | None = None
+    ):
         """
         Creates a QListWidgetItem and populates it with ToolBit data
         using CompactTwoLineTableCell.
@@ -216,7 +220,9 @@ class CompactToolBitListWidget(ToolBitListWidget):
         elif tool_no is not None:
             final_tool_no = tool_no
 
-        item = QtGui.QListWidgetItem(self)
+        # Add the item at the requested row (default: the end).
+        item = QtGui.QListWidgetItem()
+        self.insertItem(self.count() if row is None else row, item)
         cell = CompactTwoLineTableCell(self)
 
         # Populate the cell widget

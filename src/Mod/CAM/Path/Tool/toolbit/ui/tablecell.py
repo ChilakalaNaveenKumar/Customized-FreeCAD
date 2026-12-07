@@ -20,6 +20,7 @@
 # *   USA                                                                   *
 # *                                                                         *
 # ***************************************************************************
+import html
 import re
 from PySide import QtGui, QtCore
 import FreeCAD
@@ -63,6 +64,7 @@ class TwoLineTableCell(QtGui.QWidget):
         style = "margin-bottom: 8px; color: {};".format(color.name())
         self.label_lower = QtGui.QLabel()
         self.label_lower.setStyleSheet(style)
+        self.label_lower.setTextFormat(QtCore.Qt.RichText)
         self.label_lower.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents)
         self.vbox.addWidget(self.label_upper)
         self.vbox.addWidget(self.label_lower)
@@ -92,10 +94,12 @@ class TwoLineTableCell(QtGui.QWidget):
         self.setLayout(self.hbox)
 
     def _highlight(self, text):
-        if not self.search_highlight:
+        text = html.escape(str(text))
+        terms = [html.escape(t) for t in self.search_highlight.split(" ") if t]
+        if not terms:
             return text
         highlight_fmt = r'<font style="background: yellow; color: black">\1</font>'
-        return isub(text, self.search_highlight.split(" "), highlight_fmt)
+        return isub(text, terms, highlight_fmt)
 
     def _update(self):
         # Handle tool number display

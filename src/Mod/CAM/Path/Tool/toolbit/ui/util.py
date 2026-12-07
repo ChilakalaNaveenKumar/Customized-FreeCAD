@@ -25,9 +25,9 @@ import re
 
 def natural_sort_key(s, _nsre=re.compile(r"(\d+[\.,]?\d*)")):
     def try_convert(text):
-        try:
+        # only digit chunks become numbers; float() would also accept 'nan' or 'inf'
+        if _nsre.fullmatch(text):
             return float(text.replace(",", "."))
-        except ValueError:
-            return text.lower()
+        return text.lower()
 
     return [try_convert(text) for text in _nsre.split(s)]

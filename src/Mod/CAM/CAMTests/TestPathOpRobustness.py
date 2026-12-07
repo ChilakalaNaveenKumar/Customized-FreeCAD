@@ -10,6 +10,7 @@ import Path.Main.Job as PathJob
 import PathScripts.PathUtils as PathUtils
 import Path.Op.Custom as PathCustom
 import Path.Op.Probe as PathProbe
+from Path.Tool.toolbit.ui.util import natural_sort_key
 import CAMTests.PathTestUtils as PathTestUtils
 
 
@@ -80,11 +81,18 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
 
     def test30_area_sections_drop_duplicate_top_heights(self):
         """Explicit heights that all land on the top give one section, not several."""
-        area = Path.Area()
-        area.add(Part.makeBox(10, 10, 10))
-        sections = area.makeSections(mode=0, heights=[10.0, 10.00001, 5.0])
-        self.assertEqual(len(sections), 2)
+        for _ in range(20):
+            area = Path.Area()
+            area.setPlane(Part.makeCircle(5))
+            area.add(Part.makeBox(10, 10, 10))
+            sections = area.makeSections(mode=0, heights=[10.0, 10.00001, 5.0])
+            self.assertEqual(len(sections), 2)
 
     def test31_area_set_default_params_rejects_positional_args(self):
         with self.assertRaises(ValueError):
             Path.Area.setDefaultParams(1)
+
+    def test40_natural_sort_key_with_nan_and_inf_text(self):
+        names = ["inf drill", "nan", "5 mm endmill", "10 mm endmill"]
+        ordered = sorted(names, key=natural_sort_key)
+        self.assertEqual(ordered.index("5 mm endmill") < ordered.index("10 mm endmill"), True)
