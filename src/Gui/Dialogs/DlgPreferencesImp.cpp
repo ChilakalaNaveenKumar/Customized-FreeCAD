@@ -1028,6 +1028,23 @@ void DlgPreferencesImp::restartIfRequired()
     }
 }
 
+// the search popup is a separate top-level window: keep it at the search box (GH-22289)
+void DlgPreferencesImp::moveEvent(QMoveEvent* event)
+{
+    QDialog::moveEvent(event);
+    if (m_searchController) {
+        m_searchController->updateSearchResultsListPosition();
+    }
+}
+
+void DlgPreferencesImp::resizeEvent(QResizeEvent* event)
+{
+    QDialog::resizeEvent(event);
+    if (m_searchController) {
+        m_searchController->updateSearchResultsListPosition();
+    }
+}
+
 void DlgPreferencesImp::showEvent(QShowEvent* ev)
 {
     QDialog::showEvent(ev);
@@ -1849,6 +1866,13 @@ int PreferencesSearchController::calculatePopupHeight(int popupWidth) const
     }
 
     return qMax(50, totalHeight);  // Minimum 50px height
+}
+
+void PreferencesSearchController::updateSearchResultsListPosition()
+{
+    if (isPopupVisible()) {
+        configurePopupSize();
+    }
 }
 
 void PreferencesSearchController::configurePopupSize()
