@@ -163,6 +163,12 @@ public:
 
     bool allowOverride(const App::DocumentObject&) const override;
 
+    /// The material node of the faces: one value per face when the faces differ
+    const SoMaterial* getFaceMaterialNode() const
+    {
+        return pcShapeMaterial;
+    }
+
     void setFaceHighlightActive(bool active)
     {
         faceHighlightActive = active;

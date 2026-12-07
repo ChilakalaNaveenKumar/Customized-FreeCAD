@@ -658,3 +658,59 @@ class PartFixesGuiTest(unittest.TestCase):
         self.assertEqual(spin.text(), "1.5")
         spin.setValue(1.25)
         self.assertEqual(spin.text(), "1.25")
+
+    def _view_colour_at(self, view, point):
+        """Colour of the pixel showing a 3D point, from an image of the view."""
+        import os
+        import tempfile
+
+        vw, vh = view.getSize()
+        width, height = max(vw // 4, 100), max(vh // 4, 100)
+        path = os.path.join(tempfile.mkdtemp(), "view.png")
+        view.saveImage(path, width, height, "White")
+        image = QtGui.QImage(path)
+        os.remove(path)
+        px, py = view.getPointOnViewport(point)
+        x = min(int(px * width / vw), width - 1)
+        y = min(int(height - 1 - py * height / vh), height - 1)
+        colour = QtGui.QColor(image.pixel(x, y))
+        return colour.red(), colour.green(), colour.blue()
+
+    def test_emissive_and_specular_colour_per_face(self):
+        """GH-15181: only the faces that have an emissive colour glow"""
+        box = self.doc.addObject("Part::Box", "Box")
+        self.doc.recompute()
+        dark = FreeCAD.Material()
+        dark.DiffuseColor = (0.0, 0.0, 0.3, 1.0)
+        dark.AmbientColor = (0.0, 0.0, 0.0, 1.0)
+        dark.SpecularColor = (0.0, 0.0, 0.0, 1.0)
+        glow = FreeCAD.Material()
+        glow.DiffuseColor = (0.0, 0.0, 0.3, 1.0)
+        glow.AmbientColor = (0.0, 0.0, 0.0, 1.0)
+        glow.SpecularColor = (0.0, 0.0, 0.0, 1.0)
+        glow.EmissiveColor = (1.0, 1.0, 0.0, 1.0)
+        view = FreeCADGui.ActiveDocument.ActiveView
+        view.viewIsometric()
+        view.fitAll()
+        FreeCADGui.updateGui()
+        # isometric view: Face2 (+X), Face3 (-Y) and Face6 (top) are visible
+        on_x = FreeCAD.Vector(10, 5, 5)
+        on_front = FreeCAD.Vector(5, 0, 5)
+
+        # the glowing face is the first one (not visible): the others must stay dark
+        box.ViewObject.ShapeAppearance = (glow,) + (dark,) * 5
+        FreeCADGui.updateGui()
+        for point in (on_x, on_front):
+            r, g, b = self._view_colour_at(view, point)
+            self.assertLess(r, 60, (r, g, b))
+            self.assertLess(g, 60, (r, g, b))
+
+        # the glowing face is the second one (+X): it is yellow, the front is not
+        box.ViewObject.ShapeAppearance = (dark, glow) + (dark,) * 4
+        FreeCADGui.updateGui()
+        r, g, b = self._view_colour_at(view, on_x)
+        self.assertGreater(r, 200, (r, g, b))
+        self.assertGreater(g, 200, (r, g, b))
+        r, g, b = self._view_colour_at(view, on_front)
+        self.assertLess(r, 60, (r, g, b))
+        self.assertLess(g, 60, (r, g, b))

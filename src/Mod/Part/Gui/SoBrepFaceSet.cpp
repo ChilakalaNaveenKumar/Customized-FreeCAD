@@ -43,6 +43,7 @@
 #include <Inventor/elements/SoPolygonOffsetElement.h>
 #include <Inventor/errors/SoDebugError.h>
 #include <Inventor/misc/SoState.h>
+#include <Inventor/nodes/SoMaterial.h>
 
 #include <Base/Profiler.h>
 
@@ -152,6 +153,106 @@ static void renderOverlayFaces(
     faceSet->GLRender(action);
 
     state->pop();
+}
+
+// Adds the emitted and specular light of some faces on top of what is already drawn. Coin
+// knows only one emissive and one specular colour per shape, so faces that differ get a pass.
+static void renderFaceLightOverlay(
+    SoGLRenderAction* action,
+    SoIndexedFaceSet* faceSet,
+    const std::vector<int32_t>& coordIndex,
+    const SbColor& emissive,
+    const SbColor& specular,
+    float shininess
+)
+{
+    if (!action || !faceSet || coordIndex.empty()) {
+        return;
+    }
+
+    auto state = action->getState();
+    state->push();
+
+    static const SbColor black(0.0f, 0.0f, 0.0f);
+    SoTextureEnabledElement::set(state, faceSet, false);
+    SoMaterialBindingElement::set(state, SoMaterialBindingElement::OVERALL);
+    SoOverrideElement::setMaterialBindingOverride(state, faceSet, true);
+    SoPolygonOffsetElement::set(state, faceSet, -0.00001f, -1.0f, SoPolygonOffsetElement::FILLED, TRUE);
+    SoDepthBufferElement::set(state, TRUE, FALSE, SoDepthBufferElement::LEQUAL, SbVec2f(0.0f, 1.0f));
+    SoShapeStyleElement::setTransparencyType(state, SoGLRenderAction::ADD);
+    SoLazyElement::setTransparencyType(state, SoGLRenderAction::ADD);
+
+    SoLazyElement::setAmbient(state, &black);
+    SoLazyElement::setEmissive(state, &emissive);
+    SoLazyElement::setSpecular(state, &specular);
+    SoLazyElement::setShininess(state, shininess);
+    // black and almost opaque: additive blending then adds only the emitted and specular light
+    const uint32_t packed = black.getPackedValue(0.004f);
+    SoLazyElement::setPacked(state, faceSet, 1, &packed, true);
+
+    faceSet->coordIndex.setNum(static_cast<int32_t>(coordIndex.size()));
+    faceSet->coordIndex.setValues(0, static_cast<int32_t>(coordIndex.size()), coordIndex.data());
+    faceSet->GLRender(action);
+
+    state->pop();
+}
+
+namespace
+{
+struct FaceLight
+{
+    SbColor emissive;
+    SbColor specular;
+    float shininess;
+    std::set<int> parts;
+};
+}  // namespace
+
+// Faces grouped by emissive/specular colour, when the faces of the shape differ in them.
+static std::vector<FaceLight> collectFaceLights(const SoMaterial* material, int partCount, SoState* state)
+{
+    std::vector<FaceLight> lights;
+    if (!material || partCount < 2 || material->emissiveColor.getNum() != partCount
+        || material->specularColor.getNum() != partCount
+        || SoMaterialBindingElement::get(state) != SoMaterialBindingElement::PER_PART) {
+        return lights;
+    }
+    const SbColor* emissive = material->emissiveColor.getValues(0);
+    const SbColor* specular = material->specularColor.getValues(0);
+    // only when this material node is the one in effect (not an override)
+    if (SoLazyElement::getEmissive(state) != emissive[0]
+        || SoLazyElement::getSpecular(state) != specular[0]) {
+        return lights;
+    }
+    bool differ = false;
+    for (int i = 1; i < partCount && !differ; ++i) {
+        differ = emissive[i] != emissive[0] || specular[i] != specular[0];
+    }
+    if (!differ) {
+        return lights;
+    }
+    const bool hasShininess = material->shininess.getNum() == partCount;
+    const SbColor black(0.0f, 0.0f, 0.0f);
+    for (int i = 0; i < partCount; ++i) {
+        if (emissive[i] == black && specular[i] == black) {
+            continue;
+        }
+        const float shininess = hasShininess ? material->shininess[i] : material->shininess[0];
+        auto it = std::find_if(lights.begin(), lights.end(), [&](const FaceLight& light) {
+            return light.emissive == emissive[i] && light.specular == specular[i]
+                && light.shininess == shininess;
+        });
+        if (it == lights.end()) {
+            lights.push_back({emissive[i], specular[i], shininess, {}});
+            it = std::prev(lights.end());
+        }
+        it->parts.insert(i);
+    }
+    if (lights.empty()) {
+        // all faces dark except the first value Coin would apply to every face
+        lights.push_back({black, black, 0.0f, {}});
+    }
+    return lights;
 }
 
 static void expandPartMaterialIndexToFaceMaterialIndex(
@@ -709,6 +810,13 @@ void SoBrepFaceSet::GLRender(SoGLRenderAction* action)
         return;
     }
 
+    // Coin applies the first emissive/specular colour to all faces: draw the faces without
+    // them and add the light of each group of faces afterwards.
+    const auto faceLights = collectFaceLights(
+        viewProvider ? viewProvider->getFaceMaterialNode() : nullptr,
+        partIndex.getNum(),
+        state
+    );
     SoMaterialBundle mb(action);
     mb.sendFirst();
     const bool pushed = overrideMaterialBinding(action, ctx, ctx2);
@@ -719,9 +827,40 @@ void SoBrepFaceSet::GLRender(SoGLRenderAction* action)
         return;
     }
 
+    if (!faceLights.empty()) {
+        static const SbColor black(0.0f, 0.0f, 0.0f);
+        state->push();
+        SoLazyElement::setEmissive(state, &black);
+        SoLazyElement::setSpecular(state, &black);
+    }
     inherited::GLRender(action);
+    if (!faceLights.empty()) {
+        state->pop();
+    }
     if (pushed) {
         state->pop();
+    }
+    for (const auto& light : faceLights) {
+        if (light.parts.empty()) {
+            continue;
+        }
+        buildOverlayCoordIndex(
+            overlayCoordIndex,
+            coordIndex.getValues(0),
+            coordIndex.getNum(),
+            partIndex.getValues(0),
+            partIndex.getNum(),
+            light.parts,
+            false
+        );
+        renderFaceLightOverlay(
+            action,
+            overlayFaceSet,
+            overlayCoordIndex,
+            light.emissive,
+            light.specular,
+            light.shininess
+        );
     }
 
     if (!pushed) {
