@@ -1805,6 +1805,9 @@ class TaskPanel:
         return False
 
     def updateSelection(self):
+        if self.form is None:  # dialog closed without accept/reject: stop observing
+            FreeCADGui.Selection.removeObserver(self)
+            return
         # Remove Job object if present in Selection: source of phantom paths
         if self.obj in FreeCADGui.Selection.getSelection():
             FreeCADGui.Selection.removeSelection(self.obj)
