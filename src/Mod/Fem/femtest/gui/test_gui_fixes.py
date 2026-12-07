@@ -495,3 +495,19 @@ class TestFemGuiFixes(unittest.TestCase):
             timer.stop()
         self.assertEqual(boxes, [])
         panel.reject()
+
+    def test_extraction_summary_warns_without_source(self):
+        """PIT-P1125: a summary whose data source was deleted shows the warning text"""
+        from PySide import QtGui
+
+        from femguiutils.extract_link_view import _SummaryWidget
+
+        icon = QtGui.QIcon()
+        extractor = _Stub(
+            Label="Extractor",
+            Proxy=_Stub(get_representive_fieldname=lambda obj: "Field"),
+            ViewObject=_Stub(Icon=icon, Proxy=_Stub(get_preview=lambda: (icon, "Preview"))),
+        )
+        widget = _SummaryWidget(None, extractor, None)
+        self.assertIn("Extractor", widget.warning.text())
+        self.assertIn("not available", widget.warning.text())
