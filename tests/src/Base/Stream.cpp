@@ -362,3 +362,15 @@ TEST(BufferStreambuf, bufferOut)
     stream.write("EOF", 3);
     EXPECT_TRUE(stream.fail());
 }
+
+// PIT-P0129: a byte >= 0x80 can be put back after reading it
+TEST(StreambufTest, PutBackHighByte)
+{
+    const std::string data("\xff\x41", 2);
+    Base::Streambuf sbuf(data);
+    std::istream in(&sbuf);
+    char ch {};
+    ASSERT_TRUE(in.get(ch));
+    EXPECT_TRUE(in.putback(ch));
+    EXPECT_EQ(in.get(), 0xff);
+}
