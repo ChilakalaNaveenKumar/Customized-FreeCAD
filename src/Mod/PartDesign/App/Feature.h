@@ -114,6 +114,7 @@ public:
     }
 
     void onChanged(const App::Property* prop) override;
+    void unsetupObject() override;
 
     enum class BaseFeatureChange
     {

@@ -294,6 +294,16 @@ bool Feature::relinkToMatchingSubelements(
     return true;
 }
 
+void Feature::unsetupObject()
+{
+    // deleted without Body.removeObject(): the next feature and the Tip must not lose their base
+    auto* body = Body::findBodyOf(this);
+    if (body && !body->testStatus(App::ObjectStatus::Remove)) {
+        body->removeObject(this);
+    }
+    Part::Feature::unsetupObject();
+}
+
 void Feature::onChanged(const App::Property* prop)
 {
     if (!this->isRestoring() && this->getDocument()

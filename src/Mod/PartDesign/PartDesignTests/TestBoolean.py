@@ -463,6 +463,42 @@ class TestBoolean(unittest.TestCase):
         self.assertNotIn(tool, group.Group)
         self.assertIn(tool, boolean.Group)
 
+    def testFeatureDeletedFromTheDocumentKeepsTheChain(self):
+        """Document.removeObject of a feature reroutes the next feature and the Tip (GH-25283)"""
+        self.Doc.UndoMode = 1
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        base = body.newObject("PartDesign::AdditiveBox", "Base")
+        base.Length = base.Width = 40
+        conduit = body.newObject("PartDesign::AdditiveCylinder", "Conduit")
+        conduit.Radius = 3
+        conduit.Height = 30
+        conduit.Placement.Base = FreeCAD.Vector(30, 30, -5)
+        tool = self.Doc.addObject("PartDesign::Body", "Tool")
+        toolBox = tool.newObject("PartDesign::AdditiveBox", "ToolBox")
+        toolBox.Height = 30
+        toolBox.Placement.Base = FreeCAD.Vector(5, 5, -5)
+        self.Doc.recompute()
+        boolean = body.newObject("PartDesign::Boolean", "Boolean")
+        boolean.Type = "Cut"
+        boolean.setObjects([tool])
+        self.Doc.recompute()
+        withConduit = boolean.Shape.Volume
+        self.Doc.openTransaction("Delete")
+        self.Doc.removeObject("Conduit")
+        self.Doc.commitTransaction()
+        self.Doc.recompute()
+        self.assertEqual(boolean.BaseFeature, base)
+        self.assertTrue(boolean.isValid(), boolean.getStatusString())
+        self.assertAlmostEqual(boolean.Shape.Volume, 40 * 40 * 10 - 10 * 10 * 10)
+        self.Doc.undo()
+        self.Doc.recompute()
+        self.assertEqual(boolean.BaseFeature, self.Doc.getObject("Conduit"))
+        self.assertAlmostEqual(boolean.Shape.Volume, withConduit)
+        # the Tip moves back when the last feature goes
+        self.Doc.removeObject("Boolean")
+        self.Doc.recompute()
+        self.assertEqual(body.Tip, self.Doc.getObject("Conduit"))
+
     def tearDown(self):
         if hasattr(App, "KeepTestDoc") and App.KeepTestDoc:
             return
