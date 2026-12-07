@@ -84,6 +84,7 @@ void ViewProviderTrajectory::attach(App::DocumentObject* pcObj)
     SoBaseColor* basecol = new SoBaseColor;
     basecol->rgb.setValue(1.0f, 0.5f, 0.0f);
     linesep->addChild(basecol);
+    linesep->addChild(pcDrawStyle);
     linesep->addChild(pcCoords);
     linesep->addChild(pcLines);
 

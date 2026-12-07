@@ -184,8 +184,8 @@ void ViewProviderRobotObject::updateData(const App::Property* prop)
             if (node) {
                 pcRobotRoot->addChild(node);
             }
-            pcRobotRoot->addChild(pcTcpRoot);
         }
+        pcRobotRoot->addChild(pcTcpRoot);
         // search for the connection points +++++++++++++++++++++++++++++++++++++++++++++++++
         Axis1Node = Axis2Node = Axis3Node = Axis4Node = Axis5Node = Axis6Node = nullptr;
         SoSearchAction searchAction;

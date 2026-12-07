@@ -50,4 +50,7 @@ bool ViewProviderEdge2TracObject::setEdit(int)
 }
 
 void ViewProviderEdge2TracObject::unsetEdit(int)
-{}
+{
+    // when pressing ESC make sure to close the dialog
+    Gui::Control().closeDialog();
+}

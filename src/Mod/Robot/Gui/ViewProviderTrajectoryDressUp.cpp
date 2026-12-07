@@ -61,7 +61,9 @@ void ViewProviderTrajectoryDressUp::unsetEdit(int)
 std::vector<App::DocumentObject*> ViewProviderTrajectoryDressUp::claimChildren() const
 {
     std::vector<App::DocumentObject*> temp;
-    temp.push_back(getObject<Robot::TrajectoryDressUpObject>()->Source.getValue());
+    if (auto* source = getObject<Robot::TrajectoryDressUpObject>()->Source.getValue()) {
+        temp.push_back(source);
+    }
 
     return temp;
 }
