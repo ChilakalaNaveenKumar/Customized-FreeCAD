@@ -37,6 +37,7 @@
 #include <QComboBox>
 #include <QLineEdit>
 #include <QTextStream>
+#include <QDir>
 #include <QFileInfo>
 #include <QFileOpenEvent>
 #include <QSessionManager>
@@ -86,7 +87,21 @@ bool Gui::restartApplication(const QStringList& extraArgs)
     if (auto single = qobject_cast<GUISingleApplication*>(qApp)) {
         single->stopServer();
     }
-    if (!QProcess::startDetached(QApplication::applicationFilePath(), args)) {
+    bool started = false;
+#ifdef Q_OS_MACOS
+    // Relaunch the .app bundle through LaunchServices to keep the Dock icon and bundle identity
+    QDir bundle(QApplication::applicationDirPath());
+    if (bundle.cdUp() && bundle.cdUp() && bundle.absolutePath().endsWith(QLatin1String(".app"))) {
+        started = QProcess::startDetached(
+            QStringLiteral("open"),
+            QStringList {QStringLiteral("-n"), bundle.absolutePath(), QStringLiteral("--args")} + args
+        );
+    }
+#endif
+    if (!started) {
+        started = QProcess::startDetached(QApplication::applicationFilePath(), args);
+    }
+    if (!started) {
         Base::Console().error("Failed to start a new FreeCAD process\n");
     }
     // queued, so that it also works before the event loop runs
