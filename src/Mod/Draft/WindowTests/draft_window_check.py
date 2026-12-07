@@ -276,6 +276,29 @@ def test_layer_manager_cancelled_colour_dialog_keeps_the_colour():  # PIT-P0386
         QtWidgets.QColorDialog.getColor = real
 
 
+class _ShapeTypedProxy:
+    Type = "Shape"
+
+
+def test_draft_view_provider_icon_and_children_quirks():  # PIT-P0393
+    from draftviewproviders import view_base
+
+    doc = App.newDocument("VpQuirks")
+    obj = doc.addObject("Part::FeaturePython", "Shapey")
+    obj.Proxy = _ShapeTypedProxy()
+    obj.addProperty("App::PropertyLink", "Base")
+    vp = view_base.ViewProviderDraft.__new__(view_base.ViewProviderDraft)
+    vp.Object = obj
+    icon = vp.getIcon()
+    check(
+        icon == ":/icons/Draft_Draft.svg",
+        "a 'Shape' type is not given the ShapeString icon (%r)" % icon,
+    )
+    kids = vp.claimChildren()
+    check(None not in kids, "an empty Base is not claimed as a child (%r)" % kids)
+    App.closeDocument(doc.Name)
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
