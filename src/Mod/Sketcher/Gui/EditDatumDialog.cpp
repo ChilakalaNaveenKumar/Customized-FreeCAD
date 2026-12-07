@@ -113,6 +113,8 @@ int EditDatumDialog::exec(bool atCursor)
                     "sketch contains conflicting constraints"
                 )
             );
+            // close the caller's transaction so undo stays available (keeps any change in it)
+            Gui::Command::commitCommand(transactionID);
             return QDialog::Rejected;
         }
 

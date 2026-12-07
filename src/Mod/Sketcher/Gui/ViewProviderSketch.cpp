@@ -1692,6 +1692,17 @@ std::vector<int> ViewProviderSketch::getConnectedEdges(int clickedGeoId, bool in
         return {};
     }
 
+    // a wire selection stays on one kind of geometry: normal, construction or external
+    enum class Kind { Normal, Construction, External };
+    auto kindOf = [obj](int geoId) {
+        if (geoId < 0) {
+            return Kind::External;
+        }
+        return GeometryFacade::getConstruction(obj->getGeometry(geoId)) ? Kind::Construction
+                                                                       : Kind::Normal;
+    };
+    const Kind clickedKind = kindOf(clickedGeoId);
+
     struct CandidateEdge {
         int geoId;
         Base::Vector3d pStart;
@@ -1702,7 +1713,7 @@ std::vector<int> ViewProviderSketch::getConnectedEdges(int clickedGeoId, bool in
                            + (includeExternal ? obj->getExternalGeometryCount() : 0));
 
     auto addCandidate = [&](int geoId) {
-        if (!isOpenCurve(obj->getGeometry(geoId))) {
+        if (!isOpenCurve(obj->getGeometry(geoId)) || kindOf(geoId) != clickedKind) {
             return;
         }
         Base::Vector3d p1 = obj->getPoint(geoId, PointPos::start);
@@ -1729,29 +1740,21 @@ std::vector<int> ViewProviderSketch::getConnectedEdges(int clickedGeoId, bool in
     connectedEdges.push_back(*itClicked);
     candidateEdges.erase(itClicked);
 
-    bool partHasBeenAdded = true;
-    while (partHasBeenAdded) {
-        partHasBeenAdded = false;
+    auto touches = [](const CandidateEdge& a, const CandidateEdge& b) {
+        return (a.pStart - b.pStart).Length() < Precision::Confusion()
+            || (a.pStart - b.pEnd).Length() < Precision::Confusion()
+            || (a.pEnd - b.pStart).Length() < Precision::Confusion()
+            || (a.pEnd - b.pEnd).Length() < Precision::Confusion();
+    };
 
-        for (auto it = candidateEdges.begin(); it != candidateEdges.end(); ++it) {
-            bool connected = false;
-            for (const auto& conEdge : connectedEdges) {
-                if ((it->pStart - conEdge.pStart).Length() < Precision::Confusion()
-                    || (it->pStart - conEdge.pEnd).Length() < Precision::Confusion()
-                    || (it->pEnd - conEdge.pStart).Length() < Precision::Confusion()
-                    || (it->pEnd - conEdge.pEnd).Length() < Precision::Confusion()) {
-                    connected = true;
-                    break;
-                }
-            }
-
-            if (connected) {
-                connectedEdges.push_back(*it);
-                candidateEdges.erase(it);
-                partHasBeenAdded = true;
-                break;
-            }
-        }
+    // queue walk: each connected edge is visited once and pulls in the candidates touching it
+    for (size_t next = 0; next < connectedEdges.size() && !candidateEdges.empty(); ++next) {
+        const CandidateEdge current = connectedEdges[next];
+        auto touching = std::ranges::partition(candidateEdges, [&](const CandidateEdge& edge) {
+            return !touches(edge, current);
+        });
+        connectedEdges.insert(connectedEdges.end(), touching.begin(), touching.end());
+        candidateEdges.erase(touching.begin(), touching.end());
     }
 
     std::vector<int> result;
@@ -4177,6 +4180,9 @@ bool ViewProviderSketch::setEdit(int ModNum)
         return PartGui::ViewProvider2DObject::setEdit(ModNum);
     }
 
+    // entering edit mode alone (visibility automation, solve) must not mark the document modified
+    const bool documentWasModified = getDocument()->isModified();
+
     // Make a backup of the sketch object in case the user cancel editing.
     sketchBackup.str("");
     sketchBackup.clear();
@@ -4345,13 +4351,8 @@ bool ViewProviderSketch::setEdit(int ModNum)
     // In order to have updated solver information, solve must take "true", this cause the Geometry
     // property to be updated with the solver information, including solver extensions, and triggers
     // a draw(true) via ViewProvider::UpdateData.
-    // entering edit mode alone must not mark the document as modified
-    const bool documentWasModified = getDocument()->isModified();
     try {
         getSketchObject()->solve(true);
-        if (!documentWasModified) {
-            getDocument()->setModified(false);
-        }
 
         // Enable solver initial solution update while dragging.
         getSketchObject()->setRecalculateInitialSolutionWhileMovingPoint(
@@ -4365,6 +4366,10 @@ bool ViewProviderSketch::setEdit(int ModNum)
     }
 
     setupActiveAndInEdit();
+
+    if (!documentWasModified) {
+        getDocument()->setModified(false);
+    }
 
     return true;
 }

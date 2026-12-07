@@ -169,7 +169,8 @@ inline const QStringList editModeToolbarNames()
 
 inline const QStringList nonEditModeToolbarNames()
 {
-    return QStringList {QStringLiteral("Structure"), QStringLiteral("Sketcher")};
+    // "Structure" stays: Std_VarSet in it is usable while a sketch is edited
+    return QStringList {QStringLiteral("Sketcher")};
 }
 }  // namespace
 

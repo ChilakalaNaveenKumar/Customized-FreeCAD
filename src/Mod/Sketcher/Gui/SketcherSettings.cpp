@@ -768,7 +768,6 @@ void SketcherSettingsAppearance::saveSettings()
 
     ui->CursorTextColor->onSave();
     ui->CursorCrosshairColor->onSave();
-    ui->CreateLineColor->onSave();
 
     ui->EdgeWidth->onSave();
     ui->ConstructionWidth->onSave();
@@ -845,7 +844,6 @@ void SketcherSettingsAppearance::loadSettings()
 
     ui->CursorTextColor->onRestore();
     ui->CursorCrosshairColor->onRestore();
-    ui->CreateLineColor->onRestore();
 
     ui->EdgeWidth->onRestore();
     ui->ConstructionWidth->onRestore();

@@ -5101,7 +5101,8 @@ CmdSketcherConstrainCoincidentUnified::CmdSketcherConstrainCoincidentUnified(con
 
     ParameterGrp::handle hGrp = App::GetApplication().GetParameterGroupByPath(
         "User parameter:BaseApp/Preferences/Mod/Sketcher/Constraints");
-    sAccel = hGrp->GetBool("UnifiedCoincident", true) ? "C" :"C,O";
+    // in the non-unified mode "C" and "O" belong to Coincident and PointOnObject
+    sAccel = hGrp->GetBool("UnifiedCoincident", true) ? "C" : "";
 
     eType = ForEdit;
 
@@ -10423,6 +10424,7 @@ void CmdSketcherConstrainGroup::activated(int iMsg)
         Gui::TranslatedUserWarning(getActiveGuiDocument()->getDocument(),
                                    QObject::tr("Wrong selection"),
                                    std::move(strError));
+        return;
     }
 
     // get the needed lists and objects
@@ -10458,6 +10460,22 @@ void CmdSketcherConstrainGroup::activated(int iMsg)
     if (elts.size() < 2) {
         Base::Console().warning("Cannot create group : minimum 2 geometries must be selected.\n");
         return;
+    }
+
+    // a group or a text is itself a group; nesting them is not supported
+    for (const auto* constr : Obj->Constraints.getValues()) {
+        if (constr->Type != Sketcher::Group && constr->Type != Sketcher::Text) {
+            continue;
+        }
+        for (size_t i = 0; i < constr->getElementsSize(); ++i) {
+            const int member = constr->getGeoId(i);
+            if (std::ranges::any_of(elts, [member](const auto& elt) { return elt.GeoId == member; })) {
+                Gui::TranslatedUserWarning(Obj,
+                                           QObject::tr("Wrong selection"),
+                                           QObject::tr("Grouping a group or a text is not supported"));
+                return;
+            }
+        }
     }
 
     openCommand(QT_TRANSLATE_NOOP("Command", "Add Group constraint"));

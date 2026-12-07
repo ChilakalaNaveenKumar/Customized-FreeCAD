@@ -24,6 +24,7 @@
 
 #include <FCConfig.h>
 
+#include <format>
 #include <memory>
 #include <set>
 
@@ -437,12 +438,29 @@ void CmdSketcherPaste::activated(int iMsg)
 
    openCommand(QT_TRANSLATE_NOOP("Command", "Paste in Sketcher"));
 
+    const int firstNewGeoId = obj->getHighestCurveIndex() + 1;
     Gui::Command::doCommand(Gui::Command::Doc, data.c_str());
 
     obj->solve(true);
     vp->draw(false, false);
 
     commitCommand();
+
+    // select what was pasted so it can be moved or deleted right away
+    Gui::Selection().clearSelection();
+    for (int geoId = firstNewGeoId; geoId <= obj->getHighestCurveIndex(); ++geoId) {
+        const Part::Geometry* geo = obj->getGeometry(geoId);
+        if (!geo || GeometryFacade::isInternalAligned(geo)) {
+            continue;
+        }
+        if (geo->is<Part::GeomPoint>()) {
+            const int vertex = obj->getVertexIndexGeoPos(geoId, Sketcher::PointPos::start);
+            vp->addSelection2(std::format("Vertex{}", vertex + 1));
+        }
+        else {
+            vp->addSelection2(std::format("Edge{}", geoId + 1));
+        }
+    }
 }
 
 bool CmdSketcherPaste::isActive()
