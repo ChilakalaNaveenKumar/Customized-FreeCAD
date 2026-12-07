@@ -325,6 +325,38 @@ class TestThickness(unittest.TestCase):
         self._assert_one_valid_solid(thickness)
         self.assertLess(thickness.Shape.Volume, pattern.Shape.Volume / 2)
 
+    def testThicknessUnhollowedResultIsAnError(self):
+        # GH-33974: with the Arc join OCC returned the full solid here, reported as valid
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
+        box.Length, box.Width, box.Height = 60.0, 20.0, 10.0
+        sphere = body.newObject("PartDesign::SubtractiveSphere", "Sphere")
+        sphere.Radius = 3.0
+        sphere.Placement = FreeCAD.Placement(FreeCAD.Vector(10, 10, 10), FreeCAD.Rotation())
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch001")
+        sketch.AttachmentSupport = [(self.Doc.getObject("XY_Plane"), "")]
+        sketch.MapMode = "FlatFace"
+        sketch.addGeometry(Part.LineSegment(FreeCAD.Vector(10, 10, 0), FreeCAD.Vector(50, 10, 0)))
+        pattern = body.newObject("PartDesign::PathPattern", "PathPattern")
+        pattern.Originals = [sphere]
+        pattern.Path = (sketch, ["Edge1"])
+        pattern.SpacingMode = "Fixed count and spacing"
+        pattern.Count = 2
+        pattern.Spacing = 20.0
+        self.Doc.recompute()
+        self.assertTrue(pattern.isValid(), pattern.getStatusString())
+        thickness = self._add_thickness_on_bottom_face(body, pattern, 0.0, "Intersection")
+        self._assert_one_valid_solid(thickness)
+        hollow = thickness.Shape.Volume
+        self.assertLess(hollow, pattern.Shape.Volume / 2)
+        thickness.Join = "Arc"
+        self.Doc.recompute()
+        if thickness.isValid():
+            self.assertLess(thickness.Shape.Volume, pattern.Shape.Volume / 2)
+        else:
+            self.assertIn("invalid shape", thickness.getStatusString())
+            self.assertAlmostEqual(thickness.Shape.Volume, hollow, 6)
+
     def testThicknessOnSphereFollowedByPlacedFeature(self):
         # GH-33974, port of upstream PR 34030
         body, sphere = self._create_box_with_sphere(FreeCAD.Vector())

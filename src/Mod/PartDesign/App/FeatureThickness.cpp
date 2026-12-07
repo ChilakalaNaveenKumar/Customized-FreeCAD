@@ -27,7 +27,9 @@
 #include <string>
 #include <vector>
 
+#include <BRepGProp.hxx>
 #include <BRepOffset_Mode.hxx>
+#include <GProp_GProps.hxx>
 #include <Precision.hxx>
 #include <ShapeUpgrade_RemoveLocations.hxx>
 #include <TopoDS.hxx>
@@ -106,6 +108,20 @@ Part::TopoShape makeRectoVersoThickness(
         throw Base::CADKernelError("Recto-verso thickness produced an invalid solid");
     }
     return result;
+}
+
+// True if the offset left the volume of the solid unchanged, i.e. no wall was made
+bool isUnhollowed(const Part::TopoShape& solid, const Part::TopoShape& result)
+{
+    if (result.isNull()) {
+        return true;
+    }
+    GProp_GProps before;
+    GProp_GProps after;
+    BRepGProp::VolumeProperties(solid.getShape(), before);
+    BRepGProp::VolumeProperties(result.getShape(), after);
+    const double volume = std::abs(before.Mass());
+    return std::abs(std::abs(after.Mass()) - volume) <= 1e-9 * volume;
 }
 }  // namespace
 
@@ -253,6 +269,12 @@ App::DocumentObjectExecReturn* Thickness::execute()
                         mode,
                         joinType
                     );
+                    // OCC can hand back the untouched solid instead of a wall (GH-33974)
+                    if (mode == BRepOffset_Skin && !faces->empty() && isUnhollowed(solid, res)) {
+                        return new App::DocumentObjectExecReturn(
+                            QT_TRANSLATE_NOOP("Exception", "Thickness produced an invalid shape")
+                        );
+                    }
                 }
                 shapes.push_back(res);
             }
