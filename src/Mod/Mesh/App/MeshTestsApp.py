@@ -967,6 +967,29 @@ class MeshRobustnessCases(unittest.TestCase):
         finally:
             FreeCAD.closeDocument(doc.Name)
 
+    def testThreeMfObjectsStaySeparateOnInsert(self):
+        # PIT-P1322: all objects of a 3MF file were merged into one mesh
+        doc = FreeCAD.newDocument("ThreeMfOut")
+        path = join(self.tmp, "two.3mf")
+        try:
+            first = doc.addObject("Mesh::Feature", "First")
+            first.Mesh = Mesh.createBox(1, 1, 1)
+            second = doc.addObject("Mesh::Feature", "Second")
+            second.Mesh = Mesh.createSphere(1, 10)
+            second.Placement.Base = FreeCAD.Vector(5, 0, 0)
+            Mesh.export([first, second], path)
+        finally:
+            FreeCAD.closeDocument(doc.Name)
+        doc = FreeCAD.newDocument("ThreeMfIn")
+        try:
+            Mesh.insert(path, doc.Name)
+            meshes = [o for o in doc.Objects if o.isDerivedFrom("Mesh::Feature")]
+            self.assertEqual(len(meshes), 2)
+            counts = sorted(o.Mesh.CountFacets for o in meshes)
+            self.assertEqual(counts[0], 12)
+        finally:
+            FreeCAD.closeDocument(doc.Name)
+
     def testThreeMfKeepsCoordinatePrecision(self):
         mesh = Mesh.Mesh([(0.0, 0.0, 0.0), (12345.678, 0.0, 0.0), (0.0, 54321.123, 0.0)])
         path = join(self.tmp, "precision.3mf")

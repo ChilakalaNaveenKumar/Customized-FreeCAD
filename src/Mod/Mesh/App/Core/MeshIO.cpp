@@ -937,9 +937,23 @@ bool MeshInput::Load3MF(std::istream& input)
             _objectName = name;
         }
 
+        // like OBJ groups: each 3MF object becomes a named segment, so insert keeps them apart
+        _groupNames.clear();
+        auto markObject = [this, &reader](const MeshKernel& mesh, std::size_t index, int id) {
+            for (const auto& facet : mesh.GetFacets()) {
+                facet.SetProperty(index + 1);
+            }
+            const std::string& objName = reader.GetName(id);
+            _groupNames.push_back(objName.empty() ? "Object" + std::to_string(id) : objName);
+        };
+        if (ids.size() > 1) {
+            markObject(compound, 0, topLevel);
+        }
+
         for (std::size_t index = 1; index < ids.size(); index++) {
             MeshKernel mesh = reader.GetMesh(ids[index]);
             mesh.Transform(reader.GetTransform(ids[index]));
+            markObject(mesh, index, ids[index]);
             compound.Merge(mesh);
         }
 
