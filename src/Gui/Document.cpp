@@ -3239,6 +3239,15 @@ void Document::handleChildren3D(ViewProvider* viewProvider, bool deleting)
                                 // are not anymore part of the toplevel inventor node. we need to
                                 // check for that.
                                 activeView->getViewer()->removeViewProvider(ChildViewProvider);
+                                // an object moved into a group while it is edited keeps its
+                                // editing (e.g. the Transform dragger) in the viewer (GH-31215)
+                                if (ChildViewProvider == d->_editViewProvider
+                                    && !activeView->getViewer()->isEditingViewProvider()) {
+                                    activeView->getViewer()->setEditingViewProvider(
+                                        ChildViewProvider,
+                                        d->_editMode
+                                    );
+                                }
                             }
                         }
                     }

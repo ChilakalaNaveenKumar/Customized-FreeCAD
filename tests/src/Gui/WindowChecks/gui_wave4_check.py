@@ -1663,6 +1663,50 @@ def t_23537():
     )
 
 
+def t_31215():
+    # Moving an object into a Part while its Transform task is open keeps the dragger (GH-31215)
+    from pivy import coin
+
+    doc = App.newDocument("T31215")
+    box = doc.addObject("Part::Box", "Box")
+    part = doc.addObject("App::Part", "Part")
+    part.Placement.Base = App.Vector(20, 0, 0)
+    doc.recompute()
+    gdoc = Gui.getDocument(doc.Name)
+    view = gdoc.activeView()
+    gdoc.setEdit(box, 1)
+    pump(500)
+    root = view.getViewer().getSoRenderManager().getSceneGraph()
+
+    def draggers():
+        sa = coin.SoSearchAction()
+        sa.setType(coin.SoType.fromName("SoTransformDragger"))
+        sa.setInterest(coin.SoSearchAction.ALL)
+        sa.apply(root)
+        return sa.getPaths().getLength()
+
+    before = draggers()
+    part.addObject(box)
+    doc.recompute()
+    pump(800)
+    after = draggers()
+    in_edit = gdoc.getInEdit() is not None
+    dialog = Gui.Control.activeDialog()
+    gdoc.resetEdit()
+    Gui.Control.closeDialog()
+    App.closeDocument(doc.Name)
+    log(
+        "GH-31215 draggers before/after move into Part:",
+        before,
+        after,
+        "in edit:",
+        in_edit,
+        "task open:",
+        dialog,
+        "PASS" if before and (after or not (in_edit or dialog)) else "FAIL",
+    )
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 for t in [
