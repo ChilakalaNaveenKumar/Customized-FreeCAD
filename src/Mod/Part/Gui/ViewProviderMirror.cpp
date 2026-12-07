@@ -275,7 +275,7 @@ void ViewProviderFillet::updateData(const App::Property* prop)
                 auto colBase
                     = static_cast<PartGui::ViewProviderPart*>(vpBase)->ShapeAppearance.getValues();
                 std::vector<App::Material> colFill;
-                colFill.resize(fillMap.Extent(), colBase[0]);
+                colFill.resize(fillMap.Extent(), colBase.empty() ? App::Material() : colBase[0]);
                 applyTransparency(
                     static_cast<PartGui::ViewProviderPart*>(vpBase)->Transparency.getValue(),
                     colBase
@@ -396,7 +396,7 @@ void ViewProviderChamfer::updateData(const App::Property* prop)
                 auto colBase
                     = static_cast<PartGui::ViewProviderPart*>(vpBase)->ShapeAppearance.getValues();
                 std::vector<App::Material> colCham;
-                colCham.resize(chamMap.Extent(), colBase[0]);
+                colCham.resize(chamMap.Extent(), colBase.empty() ? App::Material() : colBase[0]);
                 applyTransparency(
                     static_cast<PartGui::ViewProviderPart*>(vpBase)->Transparency.getValue(),
                     colBase
@@ -630,8 +630,8 @@ bool ViewProviderOffset::onDelete(const std::vector<std::string>&)
     // get the support and Sketch
     Part::Offset* offset = getObject<Part::Offset>();
     App::DocumentObject* source = offset->Source.getValue();
-    if (source) {
-        Gui::Application::Instance->getViewProvider(source)->show();
+    if (auto* vp = source ? Gui::Application::Instance->getViewProvider(source) : nullptr) {
+        vp->show();
     }
 
     return true;
@@ -730,8 +730,8 @@ bool ViewProviderThickness::onDelete(const std::vector<std::string>&)
     // get the support and Sketch
     Part::Thickness* thickness = getObject<Part::Thickness>();
     App::DocumentObject* source = thickness->Faces.getValue();
-    if (source) {
-        Gui::Application::Instance->getViewProvider(source)->show();
+    if (auto* vp = source ? Gui::Application::Instance->getViewProvider(source) : nullptr) {
+        vp->show();
     }
 
     return true;
