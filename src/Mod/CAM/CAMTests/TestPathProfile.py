@@ -596,6 +596,34 @@ class TestPathOpenProfile(PathTestBase):
             msg=f"Arc length ({arc_total:.2f}) should equal radius × angle ({expected_arc_length:.2f})",
         )
 
+    def _cut_passes_by_depth(self):
+        """Number of cutting passes per Z level (every pass of the triangle profile has one arc)."""
+        passes = {}
+        for cmd in self.profile.Path.Commands:
+            if cmd.Name in ("G2", "G3"):
+                z = round(cmd.Parameters["Z"], 3)
+                passes[z] = passes.get(z, 0) + 1
+        return passes
+
+    def testFinishingOneStepDownOnOpenEdges(self):
+        """FinishingOneStepDown cuts the finishing offset of open edges only at the final depth."""
+        profile = self.profile
+        saved = (profile.StepDown.Value, profile.FinishingPasses, profile.FinishingOneStepDown)
+        try:
+            profile.StepDown.Value = 4
+            profile.FinishingPasses = 1
+            profile.FinishingOneStepDown = False
+            self.doc.recompute()
+            every_step = self._cut_passes_by_depth()
+            profile.FinishingOneStepDown = True
+            self.doc.recompute()
+            one_step = self._cut_passes_by_depth()
+        finally:
+            profile.StepDown.Value, profile.FinishingPasses, profile.FinishingOneStepDown = saved
+            self.doc.recompute()
+        self.assertEqual(every_step, {6.0: 2, 2.0: 2, 0.0: 2})
+        self.assertEqual(one_step, {6.0: 1, 2.0: 1, 0.0: 2})
+
 
 def _addViewProvider(profileOp):
     if FreeCAD.GuiUp:

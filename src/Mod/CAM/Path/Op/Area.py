@@ -386,13 +386,15 @@ class ObjectOp(PathOp.ObjectOp):
         self.setParamsDebug(obj, "AreaParams", areaParamsDebug)
         return commands
 
-    def _buildProfileOpenEdges(self, obj, shape, linkingArgs):
+    def _buildProfileOpenEdges(self, obj, shape, linkingArgs, finishing=False):
         """_buildPathArea(obj, shape, linkingArgs) ... returns commands for open wires.
         shape: Part.Wire or Part.Compound contains wires"""
         Path.Log.track()
 
         commands = []
         heights = [i for i in self.depthparams]
+        if finishing and getattr(obj, "FinishingOneStepDown", False):
+            heights = heights[-1:]
         Path.Log.debug("depths: {}".format(heights))
         for height in heights:
             for openWire in shape.Wires:
@@ -495,7 +497,8 @@ class ObjectOp(PathOp.ObjectOp):
             if len(shp) == 2:
                 rshapes.append((shp[0], shp[1], "otherOp"))
             elif len(shp) == 3 and isinstance(shp[1], list):  # unpack open wires
-                rshapes.extend((s, False, "OpenEdge") for s in shp[1])
+                tag = shp[2] if shp[2] == "OpenEdgeFinish" else "OpenEdge"
+                rshapes.extend((s, False, tag) for s in shp[1])
             else:
                 rshapes.append(shp)
 
@@ -527,8 +530,10 @@ class ObjectOp(PathOp.ObjectOp):
 
         for shape, isHole, sub in shapes:
             try:
-                if sub == "OpenEdge":
-                    ppCmds = self._buildProfileOpenEdges(obj, shape, linkingArgs)
+                if sub in ("OpenEdge", "OpenEdgeFinish"):
+                    ppCmds = self._buildProfileOpenEdges(
+                        obj, shape, linkingArgs, sub == "OpenEdgeFinish"
+                    )
                 else:
                     ppCmds = self._buildPathArea(obj, shape, isHole, linkingArgs)
             except Exception as e:

@@ -472,6 +472,42 @@ class TestPathPocket(PathTestBase):
             f"Line pocket should have at most {expected_num_lines + 1} lines, got {actual_num_lines}",
         )
 
+    def _line_cut_x_signs(self, cut_mode):
+        """Sign of every X-direction cutting move of a Line pocket (Angle 0)."""
+        outer = Part.makeBox(60, 40, 20)
+        inner = Part.makeBox(50, 30, 1, FreeCAD.Vector(5, 5, 19))
+        part_obj = FreeCAD.ActiveDocument.addObject("Part::Feature", "LineDirPart")
+        part_obj.Shape = outer.cut(inner)
+        pocket = self.createPocketOperation(
+            part_obj,
+            19.0,
+            "pocket_line_dir",
+            5.0,
+            StepOver=50,
+            ClearingPattern="Line",
+            StartAt="Edge",
+            Angle=0,
+            CutMode=cut_mode,
+        )
+        signs = set()
+        x = y = z = None
+        for cmd in pocket.Path.Commands:
+            p = cmd.Parameters
+            nx, ny, nz = p.get("X", x), p.get("Y", y), p.get("Z", z)
+            if cmd.Name == "G1" and nz is not None and abs(nz - 19.0) < 0.01:
+                if x is not None and nx is not None and abs(nx - x) > 1.0 and abs(ny - y) < 1e-6:
+                    signs.add(1 if nx > x else -1)
+            x, y, z = nx, ny, nz
+        return signs
+
+    def test_pocket_line_cuts_one_direction(self):
+        """Line clearing cuts every pass in one X direction, Climb and Conventional opposite."""
+        climb = self._line_cut_x_signs("Climb")
+        conventional = self._line_cut_x_signs("Conventional")
+        self.assertEqual(len(climb), 1, climb)
+        self.assertEqual(len(conventional), 1, conventional)
+        self.assertNotEqual(climb, conventional)
+
     def test_pocket_square_grid(self):
         """test_pocket_square_grid() Verify pocket operation with Grid clearing pattern."""
 

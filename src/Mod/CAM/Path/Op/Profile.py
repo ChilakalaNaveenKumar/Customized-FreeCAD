@@ -655,15 +655,20 @@ class ObjectProfile(PathAreaOp.ObjectOp):
         self._addDebugObject("FlatWire", flatWire)
 
         openWires = []
+        finishWires = []
         passOffsets = self.areaOpAreaParams(obj, False)["Offset"]
-        for po in passOffsets:
+        firstFinish = len(passOffsets) - getattr(obj, "FinishingPasses", 0)
+        for i, po in enumerate(passOffsets):
             self.ofstRadius = po
             if cutShp := self._getCutAreaCrossSection(obj, base, origWire, flatWire):
-                openWires.extend(self._extractPathWire(obj, base, flatWire, cutShp))
+                wires = self._extractPathWire(obj, base, flatWire, cutShp)
+                (finishWires if i >= firstFinish else openWires).extend(wires)
             else:
                 Path.Log.error(self.inaccessibleMsg)
         if openWires:
             shapeTups.append((openWires[0], openWires, "OpenEdge"))
+        if finishWires:
+            shapeTups.append((finishWires[0], finishWires, "OpenEdgeFinish"))
 
         return shapeTups
 
