@@ -304,9 +304,76 @@ def t_30992():
     )
 
 
+def t_17603():
+    # typing 10/2 into a length row logs no unit error for the intermediate '10/' (GH-17603)
+    doc = App.newDocument("T17603")
+    c = doc.addObject("Part::Cylinder", "Cyl")
+    doc.recompute()
+    pump(500)
+    editor = property_editor()
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc.Name, "Cyl")
+    pump(1500)
+
+    rv = Gui.getMainWindow().findChild(QtWidgets.QTextEdit, "Report view")
+    before = rv.toPlainText() if rv else ""
+    ok = edit_row(editor, ["Cylinder", "Radius"], "10/2", QtCore.Qt.Key_Return)
+    pump(500)
+    after = rv.toPlainText() if rv else ""
+    new = after[len(before) :]
+    radius = c.Radius.Value
+    App.closeDocument(doc.Name)
+    log(
+        "GH-17603 edited:",
+        ok,
+        "radius:",
+        radius,
+        "report:",
+        repr(new[-200:]),
+        "report view found:",
+        rv is not None,
+        (
+            "PASS"
+            if ok and abs(radius - 5) < 1e-9 and "Not matching Unit" not in new and rv is not None
+            else "FAIL"
+        ),
+    )
+
+
+def t_30841():
+    # the parent Position row: typing a whole vector either applies it or the field is read-only (GH-30841)
+    doc = App.newDocument("T30841")
+    b = doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    pump(500)
+    editor = property_editor()
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc.Name, "Box")
+    pump(1500)
+    idx = find_row(editor.model(), ["Base", "Placement", "Position"])
+    editor.expand(find_row(editor.model(), ["Base", "Placement"]))
+    editor.setCurrentIndex(idx.siblingAtColumn(1))
+    editor.edit(idx.siblingAtColumn(1))
+    pump(300)
+    lines = [w for w in editor.viewport().findChildren(QtWidgets.QLineEdit) if w.isVisible()]
+    ro = [l.isReadOnly() for l in lines]
+    ok = edit_row(editor, ["Base", "Placement", "Position"], "[5 mm, 0 mm, 0 mm]")
+    pos = b.Placement.Base
+    App.closeDocument(doc.Name)
+    log(
+        "GH-30841 read-only:",
+        ro,
+        "typed:",
+        ok,
+        "position:",
+        pos,
+        "PASS" if (ro and all(ro)) or pos.isEqual(App.Vector(5, 0, 0), 1e-9) else "FAIL",
+    )
+
+
 # the property view detaches from the selection while the window is minimised (macOS cannot
 # restore it from a script), so these run first with the window shown
-NEEDS_WINDOW = {"t_22847", "t_22847v", "t_30992"}
+NEEDS_WINDOW = {"t_22847", "t_22847v", "t_30992", "t_17603", "t_30841"}
 names = os.environ.get("TESTS", "").split()
 tests = [n for n in sorted(globals()) if n.startswith("t_") and (not names or n in names)]
 for n in sorted(tests, key=lambda n: n not in NEEDS_WINDOW):

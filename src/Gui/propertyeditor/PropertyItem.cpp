@@ -1532,6 +1532,17 @@ public:
 
         return false;
     }
+
+protected:
+    // The vector is edited in its x/y/z rows; ExpLineEdit makes a field without expression
+    // writable again, and text typed there would be dropped (GH-30841)
+    void changeEvent(QEvent* event) override
+    {
+        ExpLineEdit::changeEvent(event);
+        if (event->type() == QEvent::ReadOnlyChange && !isReadOnly()) {
+            setReadOnly(true);
+        }
+    }
 };
 }  // namespace Gui::PropertyEditor
 
