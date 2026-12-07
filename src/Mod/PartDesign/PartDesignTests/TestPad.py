@@ -381,6 +381,30 @@ class TestPad(unittest.TestCase):
         self.assertIn("Invalid", pad.State)
         self.assertIn("please select faces", pad.getStatusString())
 
+    def testPadToFirstFaceOnlyPartlyOverProfile(self):
+        # GH-16297: the face the profile overlaps does not lie under the profile centre
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+
+        def circles(name, z, *circles):
+            sketch = body.newObject("Sketcher::SketchObject", name)
+            sketch.AttachmentSupport = [(body.Origin.OriginFeatures[3], "")]
+            sketch.MapMode = "FlatFace"
+            sketch.AttachmentOffset = FreeCAD.Placement(Base.Vector(0, 0, z), FreeCAD.Rotation())
+            for x, radius in circles:
+                sketch.addGeometry(Part.Circle(Base.Vector(x, 0, 0), Base.Vector(0, 0, 1), radius))
+            return sketch
+
+        ring = body.newObject("PartDesign::Pad", "Ring")
+        ring.Profile = circles("RingSketch", 20, (0, 30), (0, 29))
+        ring.Length = 1
+        self.Doc.recompute()
+        boss = body.newObject("PartDesign::Pad", "Boss")
+        boss.Profile = circles("BossSketch", 0, (27, 3))
+        boss.Type = "UpToFirst"
+        self.Doc.recompute()
+        self.assertNotIn("Invalid", boss.State)
+        self.assertAlmostEqual(boss.Shape.Volume - ring.Shape.Volume, 9 * 20 * 3.141592653589793, 3)
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestPad")

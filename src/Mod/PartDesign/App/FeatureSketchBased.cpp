@@ -36,11 +36,14 @@
 #include <BRepBuilderAPI_Copy.hxx>
 #include <BRepBuilderAPI_MakeEdge.hxx>
 #include <BRepBuilderAPI_MakeFace.hxx>
+#include <BRepAlgoAPI_Common.hxx>
+#include <BRepPrimAPI_MakePrism.hxx>
 #include <BRepExtrema_DistShapeShape.hxx>
 #include <BRepGProp.hxx>
 #include <BRepGProp_Face.hxx>
 #include <BRepLProp_SLProps.hxx>
 #include <BRepProj_Projection.hxx>
+#include <BRepTools.hxx>
 #include <Extrema_ExtCC.hxx>
 #include <Extrema_POnCurv.hxx>
 #include <gp_Circ.hxx>
@@ -1000,6 +1003,63 @@ void ProfileBased::getFaceFromLinkSub(TopoDS_Face& upToFace, const App::Property
 }
 
 
+namespace
+{
+// the line through the profile centre can miss a face the profile only overlaps partly
+std::vector<Part::cutTopoShapeFaces> findFacesHitByProfile(
+    const TopoShape& support,
+    const TopoShape& profile,
+    const gp_Dir& dir
+)
+{
+    std::vector<Part::cutTopoShapeFaces> result;
+    if (!profile.hasSubShape(TopAbs_FACE)) {
+        return result;
+    }
+    Bnd_Box box;
+    BRepBndLib::Add(support.getShape(), box);
+    BRepBndLib::Add(profile.getShape(), box);
+    if (box.IsVoid()) {
+        return result;
+    }
+    const double length = 2.0 * std::sqrt(box.SquareExtent()) + 1.0;
+    BRepPrimAPI_MakePrism prism(profile.getShape(), gp_Vec(dir) * length);
+    if (!prism.IsDone()) {
+        return result;
+    }
+    for (const auto& face : support.getSubTopoShapes(TopAbs_FACE)) {
+        BRepAlgoAPI_Common common(face.getShape(), prism.Shape());
+        if (!common.IsDone() || common.Shape().IsNull()) {
+            continue;
+        }
+        TopExp_Explorer piece(common.Shape(), TopAbs_FACE);
+        if (!piece.More()) {
+            continue;
+        }
+        // faces running along the direction are never reached
+        const TopoDS_Face pieceFace = TopoDS::Face(piece.Current());
+        double u1 = 0, u2 = 0, v1 = 0, v2 = 0;
+        BRepTools::UVBounds(pieceFace, u1, u2, v1, v2);
+        gp_Pnt point;
+        gp_Vec normal;
+        BRepGProp_Face(pieceFace).Normal((u1 + u2) / 2, (v1 + v2) / 2, point, normal);
+        if (normal.Magnitude() < Precision::Confusion()
+            || std::fabs(normal.Normalized().Dot(gp_Vec(dir))) < 1e-3) {
+            continue;
+        }
+        BRepExtrema_DistShapeShape dist(profile.getShape(), common.Shape());
+        if (!dist.IsDone() || dist.Value() < Precision::Confusion()) {
+            continue;
+        }
+        Part::cutTopoShapeFaces hit;
+        hit.face = face;
+        hit.distsq = dist.Value() * dist.Value();
+        result.push_back(hit);
+    }
+    return result;
+}
+}  // namespace
+
 void ProfileBased::getUpToFace(
     TopoShape& upToFace,
     const TopoShape& support,
@@ -1011,6 +1071,9 @@ void ProfileBased::getUpToFace(
     if ((method == "UpToLast") || (method == "UpToFirst")) {
         std::vector<Part::cutTopoShapeFaces> cfaces
             = Part::findAllFacesCutBy(support, sketchshape, dir);
+        if (cfaces.empty()) {
+            cfaces = findFacesHitByProfile(support, sketchshape, dir);
+        }
         if (cfaces.empty()) {
             throw Base::ValueError("SketchBased: No faces found in this direction");
         }
