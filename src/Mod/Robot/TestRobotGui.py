@@ -7,6 +7,7 @@ import FreeCAD
 try:
     import FreeCADGui
     from PySide import QtCore, QtWidgets
+    from pivy import coin
 except ImportError:
     FreeCADGui = None
 
@@ -142,3 +143,18 @@ class TestRobotGui(unittest.TestCase):
         self.pump()
         seen = self.runWithModalRejected("Robot_ExportKukaFull")
         self.assertTrue(seen, "no file dialog was opened")
+
+    def testTrajectoryViewHasADrawStyleNode(self):
+        # PIT-P1389: the trajectory lines are drawn with their own draw style
+        search = coin.SoSearchAction()
+        search.setType(coin.SoDrawStyle.getClassTypeId())
+        search.setInterest(coin.SoSearchAction.ALL)
+        search.apply(self.trajectory.ViewObject.RootNode)
+        self.assertGreaterEqual(search.getPaths().getLength(), 1)
+
+    def testDressUpWithoutSourceDoesNotCrash(self):
+        # PIT-P1391: claiming the children of a dress-up object that has no source
+        dress = self.doc.addObject("Robot::TrajectoryDressUpObject", "DressUp")
+        self.doc.recompute()
+        self.pump()
+        self.assertIsNotNone(dress.ViewObject)
