@@ -65,7 +65,21 @@ class ToolBitRecomputeObserver:
         # Process any queued visual updates
         if self.toolbit_proxy and hasattr(self.toolbit_proxy, "_process_queued_visual_update"):
             Path.Log.debug("Document recompute finished, processing queued visual update")
-            self.toolbit_proxy._process_queued_visual_update()
+            if FreeCAD.GuiUp:
+                # the update deletes the old BitBody; the tree still walks the recomputed objects
+                # after this signal, so run it once the signal is done (GH-27781)
+                from PySide import QtCore
+
+                QtCore.QTimer.singleShot(0, self._process)
+            else:
+                self.toolbit_proxy._process_queued_visual_update()
+
+    def _process(self):
+        try:
+            self.toolbit_proxy.obj.Document
+        except ReferenceError:
+            return
+        self.toolbit_proxy._process_queued_visual_update()
 
 
 PropertyGroupShape = "Shape"
