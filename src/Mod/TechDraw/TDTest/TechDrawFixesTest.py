@@ -216,6 +216,14 @@ class TechDrawFixesTest(unittest.TestCase):
             with self.assertRaises(Exception):
                 call()
 
+    def testCenterLineAndVertexCloneCopy(self):
+        """clone() and copy() of centre lines and cosmetic vertices return new objects"""
+        centerLine = self.view.getCenterLine(self.view.makeCenterLine(["Edge0", "Edge2"], 0))
+        vertex = self.view.getCosmeticVertex(self.view.makeCosmeticVertex(FreeCAD.Vector(1, 1, 0)))
+        for original in (centerLine, vertex):
+            for dup in (original.clone(), original.copy()):
+                self.assertIsInstance(dup, type(original))
+
     def testSpreadsheetViewEscapesText(self):
         """PIT-P0720: markup characters in the label and cells are escaped in the SVG"""
         sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")

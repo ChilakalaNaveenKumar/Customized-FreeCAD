@@ -42,11 +42,13 @@ std::string CosmeticVertexPy::representation() const
     return "<CosmeticVertex object>";
 }
 
-PyObject *CosmeticVertexPy::PyMake(struct _typeobject *, PyObject *, PyObject *)  // Python wrapper
+PyObject* CosmeticVertexPy::PyMake(struct _typeobject*, PyObject*, PyObject*)  // Python wrapper
 {
     // never create such objects with the constructor
-    PyErr_SetString(PyExc_RuntimeError,
-        "You cannot create an instance of the abstract class 'CosmeticVertex'.");
+    PyErr_SetString(
+        PyExc_RuntimeError,
+        "You cannot create an instance of the abstract class 'CosmeticVertex'."
+    );
     return nullptr;
 }
 
@@ -56,60 +58,23 @@ int CosmeticVertexPy::PyInit(PyObject* /*args*/, PyObject* /*kwd*/)
     return 0;
 }
 
-PyObject* CosmeticVertexPy::clone(PyObject *args) const
+PyObject* CosmeticVertexPy::clone(PyObject* args) const
 {
-    if (!PyArg_ParseTuple(args, ""))
-        return nullptr;
-
-    TechDraw::CosmeticVertex* geom = this->getCosmeticVertexPtr();
-//    geom->dump("CEPYI::clone");
-    PyTypeObject* type = this->GetType();
-    PyObject* cpy = nullptr;
-    // let the type object decide
-    if (type->tp_new)
-        cpy = type->tp_new(type, const_cast<CosmeticVertexPy*>(this), nullptr);
-    if (!cpy) {
-        PyErr_SetString(PyExc_TypeError, "failed to create clone of CosmeticVertex");
+    if (!PyArg_ParseTuple(args, "")) {
         return nullptr;
     }
 
-    TechDraw::CosmeticVertexPy* geompy = static_cast<TechDraw::CosmeticVertexPy*>(cpy);
-    // the PyMake function must have created the corresponding instance of the 'CosmeticVertex' subclass
-    // so delete it now to avoid a memory leak
-    if (geompy->_pcTwinPointer) {
-        TechDraw::CosmeticVertex* clone = static_cast<TechDraw::CosmeticVertex*>(geompy->_pcTwinPointer);
-        delete clone;
-    }
-    geompy->_pcTwinPointer = geom->clone();
-    return cpy;
+    // PyMake always refuses, so wrap the new twin directly
+    return new CosmeticVertexPy(this->getCosmeticVertexPtr()->clone());
 }
 
-PyObject* CosmeticVertexPy::copy(PyObject *args) const
+PyObject* CosmeticVertexPy::copy(PyObject* args) const
 {
-    if (!PyArg_ParseTuple(args, ""))
-        return nullptr;
-
-    TechDraw::CosmeticVertex* geom = this->getCosmeticVertexPtr();
-//    geom->dump("CEPYI::copy");
-    PyTypeObject* type = this->GetType();
-    PyObject* cpy = nullptr;
-    // let the type object decide
-    if (type->tp_new)
-        cpy = type->tp_new(type, const_cast<CosmeticVertexPy*>(this), nullptr);
-    if (!cpy) {
-        PyErr_SetString(PyExc_TypeError, "failed to create copy of CosmeticVertex");
+    if (!PyArg_ParseTuple(args, "")) {
         return nullptr;
     }
 
-    TechDraw::CosmeticVertexPy* geompy = static_cast<TechDraw::CosmeticVertexPy*>(cpy);
-    // the PyMake function must have created the corresponding instance of the 'CosmeticVertex' subclass
-    // so delete it now to avoid a memory leak
-    if (geompy->_pcTwinPointer) {
-        TechDraw::CosmeticVertex* copy = static_cast<TechDraw::CosmeticVertex*>(geompy->_pcTwinPointer);
-        delete copy;
-    }
-    geompy->_pcTwinPointer = geom->copy();
-    return cpy;
+    return new CosmeticVertexPy(this->getCosmeticVertexPtr()->copy());
 }
 
 Py::String CosmeticVertexPy::getTag() const
@@ -130,13 +95,11 @@ void CosmeticVertexPy::setPoint(Py::Object arg)
     PyObject* p = arg.ptr();
     if (PyObject_TypeCheck(p, &(Base::VectorPy::Type))) {
         Base::Vector3d point = static_cast<Base::VectorPy*>(p)->value();
-        getCosmeticVertexPtr()->permaPoint =
-                DrawUtil::invertY(point);
+        getCosmeticVertexPtr()->permaPoint = DrawUtil::invertY(point);
     }
     else if (PyObject_TypeCheck(p, &PyTuple_Type)) {
         Base::Vector3d point = Base::getVectorFromTuple<double>(p);
-        getCosmeticVertexPtr()->permaPoint =
-                DrawUtil::invertY(point);
+        getCosmeticVertexPtr()->permaPoint = DrawUtil::invertY(point);
     }
     else {
         std::string error = std::string("type must be 'Vector', not ");
@@ -157,7 +120,8 @@ void CosmeticVertexPy::setShow(Py::Boolean arg)
     if (PyBool_Check(p)) {
         if (p == Py_True) {
             getCosmeticVertexPtr()->visible = true;
-        } else {
+        }
+        else {
             getCosmeticVertexPtr()->visible = false;
         }
     }
@@ -179,7 +143,8 @@ void CosmeticVertexPy::setColor(Py::Object arg)
         c = DrawUtil::pyTupleToColor(pTuple);
         CosmeticVertex* cv = getCosmeticVertexPtr();
         cv->color = c;
-    } else {
+    }
+    else {
         Base::Console().error("CEPI::setColor - not a tuple!\n");
         std::string error = std::string("type must be 'tuple', not ");
         error += pTuple->ob_type->tp_name;
@@ -201,9 +166,11 @@ void CosmeticVertexPy::setSize(Py::Object arg)
     PyObject* p = arg.ptr();
     if (PyFloat_Check(p)) {
         size = PyFloat_AsDouble(p);
-    } else if (PyLong_Check(p)) {
-        size = (double) PyLong_AsLong(p);
-    } else {
+    }
+    else if (PyLong_Check(p)) {
+        size = (double)PyLong_AsLong(p);
+    }
+    else {
         throw Py::TypeError("expected (float)");
     }
     CosmeticVertex* cv = getCosmeticVertexPtr();
@@ -214,7 +181,7 @@ Py::Object CosmeticVertexPy::getStyle() const
 {
     CosmeticVertex* cv = getCosmeticVertexPtr();
     double style = cv->style;
-    PyObject* pStyle = PyLong_FromLong((long) style);
+    PyObject* pStyle = PyLong_FromLong((long)style);
     return Py::asObject(pStyle);
 }
 
@@ -223,15 +190,16 @@ void CosmeticVertexPy::setStyle(Py::Object arg)
     int style = 1;
     PyObject* p = arg.ptr();
     if (PyLong_Check(p)) {
-        style = (int) PyLong_AsLong(p);
-    } else {
+        style = (int)PyLong_AsLong(p);
+    }
+    else {
         throw Py::TypeError("expected (float)");
     }
     CosmeticVertex* cv = getCosmeticVertexPtr();
     cv->style = style;
 }
 
-PyObject *CosmeticVertexPy::getCustomAttributes(const char* /*attr*/) const
+PyObject* CosmeticVertexPy::getCustomAttributes(const char* /*attr*/) const
 {
     return nullptr;
 }

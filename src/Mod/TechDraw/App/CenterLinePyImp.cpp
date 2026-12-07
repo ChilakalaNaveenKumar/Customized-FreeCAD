@@ -39,11 +39,10 @@ std::string CenterLinePy::representation() const
     return sStream.str();
 }
 
-PyObject *CenterLinePy::PyMake(struct _typeobject *, PyObject *, PyObject *)  // Python wrapper
+PyObject* CenterLinePy::PyMake(struct _typeobject*, PyObject*, PyObject*)  // Python wrapper
 {
     // never create such objects with the constructor
-    PyErr_SetString(PyExc_RuntimeError,
-        "Cannot create an instance of the abstract class 'CenterLine'.");
+    PyErr_SetString(PyExc_RuntimeError, "Cannot create an instance of the abstract class 'CenterLine'.");
     return nullptr;
 }
 
@@ -53,63 +52,28 @@ int CenterLinePy::PyInit(PyObject* /*args*/, PyObject* /*kwd*/)
     return 0;
 }
 
-PyObject* CenterLinePy::clone(PyObject *args) const
+PyObject* CenterLinePy::clone(PyObject* args) const
 {
-    if (!PyArg_ParseTuple(args, ""))
-        return nullptr;
-
-    TechDraw::CenterLine* geom = this->getCenterLinePtr();
-    PyTypeObject* type = this->GetType();
-    PyObject* cpy = nullptr;
-    // let the type object decide
-    if (type->tp_new)
-        cpy = type->tp_new(type, const_cast<CenterLinePy*>(this), nullptr);
-    if (!cpy) {
-        PyErr_SetString(PyExc_RuntimeError, "failed to create clone of CenterLine");
+    if (!PyArg_ParseTuple(args, "")) {
         return nullptr;
     }
 
-    TechDraw::CenterLinePy* geompy = static_cast<TechDraw::CenterLinePy*>(cpy);
-    // the PyMake function must have created the corresponding instance of the 'CenterLine' subclass
-    // so delete it now to avoid a memory leak
-    if (geompy->_pcTwinPointer) {
-        TechDraw::CenterLine* clone = static_cast<TechDraw::CenterLine*>(geompy->_pcTwinPointer);
-        delete clone;
-    }
-    geompy->_pcTwinPointer = geom->clone();
-    return cpy;
+    // PyMake always refuses, so wrap the new twin directly
+    return new CenterLinePy(this->getCenterLinePtr()->clone());
 }
 
-PyObject* CenterLinePy::copy(PyObject *args) const
+PyObject* CenterLinePy::copy(PyObject* args) const
 {
-    if (!PyArg_ParseTuple(args, ""))
-        return nullptr;
-
-    TechDraw::CenterLine* geom = this->getCenterLinePtr();
-    PyTypeObject* type = this->GetType();
-    PyObject* cpy = nullptr;
-    // let the type object decide
-    if (type->tp_new)
-        cpy = type->tp_new(type, const_cast<CenterLinePy*>(this), nullptr);
-    if (!cpy) {
-        PyErr_SetString(PyExc_RuntimeError, "failed to create copy of CenterLine");
+    if (!PyArg_ParseTuple(args, "")) {
         return nullptr;
     }
 
-    TechDraw::CenterLinePy* geompy = static_cast<TechDraw::CenterLinePy*>(cpy);
-    // the PyMake function must have created the corresponding instance of the 'CenterLine' subclass
-    // so delete it now to avoid a memory leak
-    if (geompy->_pcTwinPointer) {
-        TechDraw::CenterLine* copy = static_cast<TechDraw::CenterLine*>(geompy->_pcTwinPointer);
-        delete copy;
-    }
-    geompy->_pcTwinPointer = geom->copy();
-    return cpy;
+    return new CenterLinePy(this->getCenterLinePtr()->copy());
 }
 
 Py::Dict CenterLinePy::getFormat() const
 {
-    TechDraw::LineFormat* format= &(this->getCenterLinePtr()->m_format);
+    TechDraw::LineFormat* format = &(this->getCenterLinePtr()->m_format);
     Py::Dict dict;
 
     dict.setItem("style", Py::Long(format->getStyle()));
@@ -128,10 +92,22 @@ void CenterLinePy::setFormat(Py::Dict arg)
     double weight = 0.5;
     PyObject* pColor = color.ptr();
     PyObject* visible = Py_True;
-    static const std::array<const char *, 5> kw{"style", "weight", "color", "visible", nullptr};
-    if (!Base::Wrapped_ParseTupleAndKeywords(dummy.ptr(), arg.ptr(), "|idO!O!", kw,
-        &style, &weight, &PyTuple_Type, &pColor, &PyBool_Type, &visible)) {
-        throw Py::ValueError("Expected {'style':int, 'weight':float, 'color':tuple, 'visible':bool} dict");
+    static const std::array<const char*, 5> kw {"style", "weight", "color", "visible", nullptr};
+    if (!Base::Wrapped_ParseTupleAndKeywords(
+            dummy.ptr(),
+            arg.ptr(),
+            "|idO!O!",
+            kw,
+            &style,
+            &weight,
+            &PyTuple_Type,
+            &pColor,
+            &PyBool_Type,
+            &visible
+        )) {
+        throw Py::ValueError(
+            "Expected {'style':int, 'weight':float, 'color':tuple, 'visible':bool} dict"
+        );
     }
 
     TechDraw::LineFormat* format = &(this->getCenterLinePtr()->m_format);
@@ -169,12 +145,12 @@ void CenterLinePy::setMode(Py::Long arg)
 Py::Float CenterLinePy::getHorizShift() const
 {
     double shift = getCenterLinePtr()->getHShift();
-    return  Py::Float(shift);
+    return Py::Float(shift);
 }
 
 void CenterLinePy::setHorizShift(Py::Float arg)
 {
-    double hshift =  static_cast<double>(arg);
+    double hshift = static_cast<double>(arg);
     double vshift = getCenterLinePtr()->getVShift();
     getCenterLinePtr()->setShifts(hshift, vshift);
 }
@@ -182,12 +158,12 @@ void CenterLinePy::setHorizShift(Py::Float arg)
 Py::Float CenterLinePy::getVertShift() const
 {
     double shift = getCenterLinePtr()->getVShift();
-    return  Py::Float(shift);
+    return Py::Float(shift);
 }
 
 void CenterLinePy::setVertShift(Py::Float arg)
 {
-    double vshift =  static_cast<double>(arg);
+    double vshift = static_cast<double>(arg);
     double hshift = getCenterLinePtr()->getHShift();
     getCenterLinePtr()->setShifts(hshift, vshift);
 }
@@ -195,7 +171,7 @@ void CenterLinePy::setVertShift(Py::Float arg)
 Py::Float CenterLinePy::getRotation() const
 {
     double rot = getCenterLinePtr()->getRotate();
-    return  Py::Float(rot);
+    return Py::Float(rot);
 }
 
 void CenterLinePy::setRotation(Py::Float arg)
@@ -207,7 +183,7 @@ void CenterLinePy::setRotation(Py::Float arg)
 Py::Float CenterLinePy::getExtension() const
 {
     double rot = getCenterLinePtr()->getExtend();
-    return  Py::Float(rot);
+    return Py::Float(rot);
 }
 
 void CenterLinePy::setExtension(Py::Float arg)
@@ -239,16 +215,17 @@ void CenterLinePy::setFlip(Py::Boolean arg)
 static std::vector<std::string> setGeom(const Py::List& arg)
 {
     std::vector<std::string> temp;
-    for (const auto& it: arg) {
+    for (const auto& it : arg) {
         if (PyUnicode_Check(it.ptr())) {
             temp.push_back(PyUnicode_AsUTF8(it.ptr()));
         }
         else {
-            std::string error = "Type in list must be str, not " + std::string(Py_TYPE(it.ptr())->tp_name);
+            std::string error = "Type in list must be str, not "
+                + std::string(Py_TYPE(it.ptr())->tp_name);
             throw Py::TypeError(error);
         }
     }
-    return  temp;
+    return temp;
 }
 
 static Py::List getGeom(const std::vector<std::string>& arg)
@@ -269,7 +246,7 @@ Py::List CenterLinePy::getEdges() const
 
 void CenterLinePy::setEdges(Py::List arg)
 {
-    TechDraw::CenterLine* cLine= this->getCenterLinePtr();
+    TechDraw::CenterLine* cLine = this->getCenterLinePtr();
     cLine->m_edges = setGeom(arg);
 }
 
@@ -280,7 +257,7 @@ Py::List CenterLinePy::getFaces() const
 
 void CenterLinePy::setFaces(Py::List arg)
 {
-    TechDraw::CenterLine* cLine= this->getCenterLinePtr();
+    TechDraw::CenterLine* cLine = this->getCenterLinePtr();
     cLine->m_faces = setGeom(arg);
 }
 
@@ -291,11 +268,11 @@ Py::List CenterLinePy::getPoints() const
 
 void CenterLinePy::setPoints(Py::List arg)
 {
-    TechDraw::CenterLine* cLine= this->getCenterLinePtr();
+    TechDraw::CenterLine* cLine = this->getCenterLinePtr();
     cLine->m_verts = setGeom(arg);
 }
 
-PyObject *CenterLinePy::getCustomAttributes(const char* /*attr*/) const
+PyObject* CenterLinePy::getCustomAttributes(const char* /*attr*/) const
 {
     return nullptr;
 }
