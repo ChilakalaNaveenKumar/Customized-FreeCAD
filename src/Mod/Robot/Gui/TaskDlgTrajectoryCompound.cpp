@@ -84,13 +84,13 @@ bool TaskDlgTrajectoryCompound::accept()
 bool TaskDlgTrajectoryCompound::reject()
 {
     select->reject();
-    TrajectoryCompound->execute();
+    // abort first: leaving the edit mode commits the transaction of the edit session
+    if (auto* cmdDoc = Gui::Application::Instance->activeDocument()) {
+        cmdDoc->abortCommand();
+    }
     Gui::Document* doc = Gui::Application::Instance->activeDocument();
     if (doc) {
         doc->resetEdit();
-    }
-    if (auto* cmdDoc = Gui::Application::Instance->activeDocument()) {
-        cmdDoc->abortCommand();
     }
     return true;
 }

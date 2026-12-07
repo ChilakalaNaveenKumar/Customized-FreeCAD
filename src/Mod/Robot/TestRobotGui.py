@@ -71,3 +71,40 @@ class TestRobotGui(unittest.TestCase):
         self.doc.undo()
         self.assertEqual(self.robot.Axis1, before)
         FreeCADGui.Control.closeDialog()
+
+    def pressTaskButton(self, role):
+        for box in FreeCADGui.getMainWindow().findChildren(QtWidgets.QDialogButtonBox):
+            button = box.button(role)
+            if button is not None and button.isEnabled():
+                button.click()
+                self.pump()
+                return True
+        return False
+
+    def testCompoundDialogCommitsOnOkAndAbortsOnCancel(self):
+        # PIT-P1383: the edit dialogs open and close their transaction
+        self.doc.clearUndos()
+        count = len(self.doc.Objects)
+
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.runCommand("Robot_TrajectoryCompound")
+        self.pump()
+        self.assertEqual(len(self.doc.Objects), count + 1)
+        self.assertTrue(FreeCADGui.Control.activeDialog())
+        self.assertTrue(self.pressTaskButton(QtWidgets.QDialogButtonBox.Cancel))
+        self.assertFalse(FreeCADGui.Control.activeDialog())
+        self.assertEqual(
+            [o.Name for o in self.doc.Objects if o.Name not in ("Box", "Robot", "Trajectory")], []
+        )
+        self.assertEqual(self.doc.UndoCount, 0)
+
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.runCommand("Robot_TrajectoryCompound")
+        self.pump()
+        self.select(self.trajectory)
+        self.pump()
+        self.assertTrue(self.pressTaskButton(QtWidgets.QDialogButtonBox.Ok))
+        self.assertEqual(len(self.doc.Objects), count + 1)
+        self.assertEqual(self.doc.UndoCount, 1)
+        self.doc.undo()
+        self.assertEqual(len(self.doc.Objects), count)
