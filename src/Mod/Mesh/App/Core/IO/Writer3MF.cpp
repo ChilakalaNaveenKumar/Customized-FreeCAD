@@ -22,6 +22,7 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <limits>
 #include <ostream>
 #include <sstream>
 
@@ -129,13 +130,15 @@ bool Writer3MF::SaveObject(std::ostream& str, int id, const MeshKernel& mesh, co
     str << ">\n";
     str << Base::blanks(3) << "<mesh>\n";
 
-    // vertices
+    // vertices, with enough digits to restore a float exactly
+    const auto oldPrecision = str.precision(std::numeric_limits<float>::max_digits10);
     str << Base::blanks(4) << "<vertices>\n";
     for (const auto& rPoint : rPoints) {
         str << Base::blanks(5) << "<vertex x=\"" << rPoint.x << "\" y=\"" << rPoint.y << "\" z=\""
             << rPoint.z << "\" />\n";
     }
     str << Base::blanks(4) << "</vertices>\n";
+    str.precision(oldPrecision);
 
     // facet indices
     str << Base::blanks(4) << "<triangles>\n";
@@ -174,6 +177,7 @@ std::string Writer3MF::DumpMatrix(const Base::Matrix4D& mat)
     // 3D Manufacturing Format / Core Specification & Reference Guide v1.2.3
     // Chapter: 3.3 3D Matrices (page 9)
     std::stringstream str;
+    str.precision(std::numeric_limits<double>::max_digits10);
     str << mat[0][0] << " " << mat[1][0] << " " << mat[2][0] << " " << mat[0][1] << " " << mat[1][1]
         << " " << mat[2][1] << " " << mat[0][2] << " " << mat[1][2] << " " << mat[2][2] << " "
         << mat[0][3] << " " << mat[1][3] << " " << mat[2][3];

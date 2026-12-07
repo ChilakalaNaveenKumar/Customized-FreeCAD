@@ -458,27 +458,30 @@ bool ReaderPLY::ReadVertexes(std::istream& input)
 
 bool ReaderPLY::ReadFaces(std::istream& input)
 {
-    constexpr const std::size_t count_props = 4;
     std::string line;
     for (std::size_t i = 0; i < f_count && std::getline(input, line); i++) {
         std::istringstream str(line);
         str.unsetf(std::ios_base::skipws);
         str >> std::ws;
 
-        std::array<int, count_props> v_indices {};
-        std::size_t index = count_props;
+        // the number of corners followed by the corner indices, polygons become a fan
+        std::size_t num = 0;
+        str >> num;
+        if (str.fail() || num < 3) {
+            return false;
+        }
+
+        std::vector<int> v_indices(num);
         for (int& vt : v_indices) {
-            str >> vt >> std::ws;
-            if (--index > 0 && str.eof()) {
+            str >> std::ws >> vt;
+            if (str.fail()) {
                 return false;
             }
         }
 
-        if (v_indices[0] != 3) {
-            return false;
+        for (std::size_t j = 2; j < num; j++) {
+            meshFacets.push_back(MeshFacet(v_indices[0], v_indices[j - 1], v_indices[j]));
         }
-
-        meshFacets.push_back(MeshFacet(v_indices[1], v_indices[2], v_indices[3]));
     }
 
     return true;
@@ -577,15 +580,20 @@ bool ReaderPLY::ReadVertexes(Base::InputStream& is)
 bool ReaderPLY::ReadFaces(Base::InputStream& is)
 {
     unsigned char num {};
-    uint32_t f1 {};
-    uint32_t f2 {};
-    uint32_t f3 {};
+    std::vector<uint32_t> corners;
     for (std::size_t i = 0; i < f_count; i++) {
         is >> num;
-        if (num == 3) {
-            is >> f1 >> f2 >> f3;
-            if (f1 < v_count && f2 < v_count && f3 < v_count) {
-                meshFacets.push_back(MeshFacet(f1, f2, f3));
+        {
+            // read all corners so that polygons do not desynchronise the stream, and
+            // triangulate them as a fan
+            corners.assign(num, 0);
+            for (auto& corner : corners) {
+                is >> corner;
+            }
+            for (std::size_t j = 2; j < corners.size(); j++) {
+                if (corners[0] < v_count && corners[j - 1] < v_count && corners[j] < v_count) {
+                    meshFacets.push_back(MeshFacet(corners[0], corners[j - 1], corners[j]));
+                }
             }
             for (auto it : face_props) {
                 switch (it) {

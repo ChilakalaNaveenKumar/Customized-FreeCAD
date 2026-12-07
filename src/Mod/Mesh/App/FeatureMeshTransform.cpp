@@ -23,6 +23,8 @@
  ***************************************************************************/
 
 
+#include <memory>
+
 #include <Base/Matrix.h>
 
 #include "FeatureMeshTransform.h"
@@ -42,18 +44,14 @@ Transform::Transform()
 
 App::DocumentObjectExecReturn* Transform::execute()
 {
-    /*
-        Feature* pcFirst = freecad_cast<Feature*>(Source.getValue());
-        if (!pcFirst || pcFirst->isError())
-            return new App::DocumentObjectExecReturn("Unknown Error");
+    auto* source = freecad_cast<Feature*>(Source.getValue());
+    if (!source || source->isError()) {
+        return new App::DocumentObjectExecReturn("No valid source mesh");
+    }
 
-        Matrix4D Matrix = Position.getValue();
+    auto result = std::make_unique<MeshObject>(source->Mesh.getValue());
+    result->transformGeometry(Position.getValue());
+    Mesh.setValuePtr(result.release());
 
-
-        MeshCore::MeshKernel* pcKernel =
-            new MeshCore::MeshKernel(pcFirst->Mesh.getValue());// Result Meshkernel
-        pcKernel->Transform(Matrix);
-        Mesh.setValue(pcKernel);
-    */
     return App::DocumentObject::StdReturn;
 }

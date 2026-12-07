@@ -877,3 +877,50 @@ class MeshRobustnessCases(unittest.TestCase):
                 self.assertAlmostEqual(op.Mesh.Volume, volume, 3, kind)
         finally:
             FreeCAD.closeDocument(doc.Name)
+
+    def testTransformFeatureMovesTheMesh(self):
+        doc = FreeCAD.newDocument("MeshTransformFeature")
+        try:
+            source = doc.addObject("Mesh::Feature", "Source")
+            source.Mesh = Mesh.createBox(1.0, 1.0, 1.0)
+            move = Base.Matrix()
+            move.move(Base.Vector(10, 0, 0))
+            feature = doc.addObject("Mesh::Transform", "Moved")
+            feature.Source = source
+            feature.Position = move
+            doc.recompute()
+            self.assertTrue(feature.isValid())
+            self.assertAlmostEqual(feature.Mesh.BoundBox.XMin, 9.5, 4)
+        finally:
+            FreeCAD.closeDocument(doc.Name)
+
+    def testThreeMfKeepsCoordinatePrecision(self):
+        mesh = Mesh.Mesh([(0.0, 0.0, 0.0), (12345.678, 0.0, 0.0), (0.0, 54321.123, 0.0)])
+        path = join(self.tmp, "precision.3mf")
+        mesh.write(path)
+        back = Mesh.read(path)
+        self.assertAlmostEqual(back.BoundBox.XMax, 12345.678, 2)
+        self.assertAlmostEqual(back.BoundBox.YMax, 54321.123, 2)
+
+    def testPlyPolygonsAreTriangulated(self):
+        import struct
+
+        verts = [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (1.0, 1.0, 0.0), (0.0, 1.0, 0.0)]
+        header = (
+            "ply\nformat {}\nelement vertex 4\nproperty float x\nproperty float y\n"
+            "property float z\nelement face 1\nproperty list uchar uint vertex_indices\n"
+            "end_header\n"
+        )
+        binary = join(self.tmp, "quad_binary.ply")
+        with open(binary, "wb") as f:
+            f.write(header.format("binary_little_endian 1.0").encode())
+            for v in verts:
+                f.write(struct.pack("<3f", *v))
+            f.write(struct.pack("<B4I", 4, 0, 1, 2, 3))
+        self.assertEqual(Mesh.read(binary).CountFacets, 2)
+
+        body = ["0 0 0", "1 0 0", "1 1 0", "0 1 0", "4 0 1 2 3"]
+        ascii_file = self._write(
+            "quad_ascii.ply", header.format("ascii 1.0") + "\n".join(body) + "\n"
+        )
+        self.assertEqual(Mesh.read(ascii_file).CountFacets, 2)
