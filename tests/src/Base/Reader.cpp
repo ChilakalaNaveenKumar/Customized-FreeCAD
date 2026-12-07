@@ -640,3 +640,20 @@ TEST_F(ReaderTest, documentWithoutTypeDeclarationAccepted)
 
     EXPECT_TRUE(xml.Reader()->isValid());
 }
+
+// PIT-P0189: "false" is false, and a malformed number is an XML attribute error, not std::
+TEST_F(ReaderTest, attributeConversions)
+{
+    ReaderXML xml;
+    xml.givenDataAsXMLStream(
+        "<data a='false' b='0' c='1' d='true' n='abc' big='99999999999999999999'/>"
+    );
+    xml.Reader()->readElement("data");
+    EXPECT_FALSE(xml.Reader()->getAttribute<bool>("a"));
+    EXPECT_FALSE(xml.Reader()->getAttribute<bool>("b"));
+    EXPECT_TRUE(xml.Reader()->getAttribute<bool>("c"));
+    EXPECT_TRUE(xml.Reader()->getAttribute<bool>("d"));
+    EXPECT_THROW(xml.Reader()->getAttribute<long>("n"), Base::XMLAttributeError);
+    EXPECT_THROW(xml.Reader()->getAttribute<int>("big"), Base::XMLAttributeError);
+    EXPECT_THROW(xml.Reader()->getAttribute<double>("n", 1.0), Base::XMLAttributeError);
+}

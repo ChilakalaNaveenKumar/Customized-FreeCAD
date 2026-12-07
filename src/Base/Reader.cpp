@@ -25,6 +25,7 @@
 #include <map>
 #include <vector>
 #include <iostream>
+#include <stdexcept>
 #include <string>
 #include <xercesc/sax2/XMLReaderFactory.hpp>
 #include <xercesc/sax2/Attributes.hpp>
@@ -132,7 +133,22 @@ T readerCast(const char* value)
         return stod(value, nullptr);
     }
     if constexpr (std::is_same_v<T, bool>) {
-        return std::string_view(value) != "0";
+        std::string_view text(value);
+        return text != "0" && text != "false" && text != "False";
+    }
+}
+
+// Malformed numbers from a file must surface as an XML error, not as std::invalid_argument
+template<typename T>
+T convertAttribute(const char* name, const char* value)
+{
+    try {
+        return readerCast<T>(value);
+    }
+    catch (const std::logic_error&) {
+        throw Base::XMLAttributeError(
+            std::string("XML Attribute: \"") + name + "\" has an invalid value \"" + value + "\""
+        );
     }
 }
 }  // anonymous namespace
@@ -146,7 +162,7 @@ T Base::XMLReader::getAttribute(const char* AttrName, T defaultValue) const
         return defaultValue;
     }
     const char* rawValue = pos->second.c_str();
-    return readerCast<T>(rawValue);
+    return convertAttribute<T>(AttrName, rawValue);
 }
 
 template<typename T>
@@ -160,7 +176,7 @@ T Base::XMLReader::getAttribute(const char* AttrName) const
         throw Base::XMLAttributeError(msg);
     }
     const char* rawValue = pos->second.c_str();
-    return readerCast<T>(rawValue);
+    return convertAttribute<T>(AttrName, rawValue);
 }
 
 // Explicit template instantiation
