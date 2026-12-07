@@ -164,3 +164,20 @@ class TestPathFixRegression(PathTestUtils.PathTestBase):
                 self.assertEqual(points[1], second)
                 self.assertTrue(corners <= set(points))
                 self.assertEqual(points[0], points[-1])
+
+    def test_variable_arc_plane_switches_back_to_g17(self):  # PIT-P0878
+        V = FreeCAD.Vector
+        arcs = [
+            Part.Arc(V(0, 0, 0), V(5, 0, 5), V(10, 0, 0)),
+            Part.Arc(V(10, 0, 0), V(15, 5, 0), V(20, 0, 0)),
+            Part.Arc(V(20, 0, 0), V(25, 0, 5), V(30, 0, 0)),
+        ]
+        wire = Part.Wire([a.toShape() for a in arcs])
+        path, _ = Path.fromShapes(shapes=[wire], start=V(-1, 0, 0), arc_plane=5, return_end=True)
+        plane, planes = None, []
+        for c in path.Commands:
+            if c.Name in ("G17", "G18", "G19"):
+                plane = c.Name
+            elif c.Name in ("G2", "G3"):
+                planes.append(plane)
+        self.assertEqual(planes, ["G18", "G17", "G18"])
