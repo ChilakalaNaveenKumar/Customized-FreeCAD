@@ -154,6 +154,9 @@ void PagePrinter::printAll(QPrinter* printer, App::Document* doc)
     std::vector<App::DocumentObject*> docObjs = doc->getObjectsOfType(
         TechDraw::DrawPage::getClassTypeId()
     );
+    if (docObjs.empty()) {
+        return;
+    }
     auto firstPage = docObjs.front();
 
     auto dPage = static_cast<TechDraw::DrawPage*>(firstPage);
@@ -182,8 +185,9 @@ void PagePrinter::printAll(QPrinter* printer, App::Document* doc)
         auto dPage = static_cast<TechDraw::DrawPage*>(obj);
         double width = A4Heightmm;  // default to A4 Landscape 297 x 210
         double height = A4Widthmm;
+        // Qt cannot change the page layout once the printer is active, so every page
+        // is printed with the layout of the first page
         makePageLayout(dPage, pageLayout, width, height);
-        printer->setPageLayout(pageLayout);
 
         if (!firstTime) {
             printer->newPage();
@@ -237,6 +241,9 @@ void PagePrinter::printAllPdf(QPrinter* printer, App::Document* doc)
     std::vector<App::DocumentObject*> docObjs = doc->getObjectsOfType(
         TechDraw::DrawPage::getClassTypeId()
     );
+    if (docObjs.empty()) {
+        return;
+    }
     auto firstPage = docObjs.front();
 
     auto dPage = static_cast<TechDraw::DrawPage*>(firstPage);
