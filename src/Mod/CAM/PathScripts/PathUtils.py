@@ -421,7 +421,7 @@ def getOffsetArea(
     offset,
     removeHoles=False,
     # Default: XY plane
-    plane=Part.makeCircle(10),
+    plane=None,
     tolerance=1e-4,
 ):
     """Make an offset area of a shape, projected onto a plane.
@@ -430,6 +430,8 @@ def getOffsetArea(
     based on notes by @sliptonic at this webpage:
     https://github.com/sliptonic/FreeCAD/wiki/PathArea-notes."""
     Path.Log.debug("getOffsetArea()")
+    if plane is None:
+        plane = Part.makeCircle(10)
 
     areaParams = {}
     areaParams["Offset"] = offset
@@ -467,6 +469,11 @@ def reverseEdge(e):
         stpt = e.valueAt(e.FirstParameter)
         endpt = e.valueAt(e.LastParameter)
         newedge = Part.makeLine(endpt, stpt)
+    else:
+        curve = e.Curve.copy()
+        curve.reverse()
+        span = curve.FirstParameter + curve.LastParameter
+        newedge = Part.Edge(curve, span - e.LastParameter, span - e.FirstParameter)
 
     return newedge
 
@@ -611,6 +618,9 @@ def sort_locations(locations, keys, attractors=None):
         attractors = []
 
     attractors = attractors or [keys[0]]
+    locations = list(locations)
+    if not locations:
+        return []
 
     def sqdist(a, b):
         """square Euclidean distance"""
@@ -952,6 +962,11 @@ def RtoIJ(startpoint, command):
 
     endpoint = command.Placement.Base
     radius = command.Parameters["R"]
+    # The center lies right of the chord for G2 and left for G3; a negative R takes the other side.
+    side = 1 if command.Name in ["G2", "G02"] else -1
+    if radius < 0:
+        side = -side
+        radius = -radius
 
     # calculate the IJ
     # we take a vector between the start and endpoints
@@ -963,7 +978,7 @@ def RtoIJ(startpoint, command):
     # use pythagoras to get the perp length
     plength = math.sqrt(radius**2 - (chord.Length / 2) ** 2)
     perp.normalize()
-    perp.scale(plength, plength, plength)
+    perp.scale(side * plength, side * plength, side * plength)
 
     # Calculate the relative center
     relativecenter = chord.scale(0.5, 0.5, 0.5).add(perp)

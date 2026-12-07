@@ -4,7 +4,10 @@
 
 import FreeCAD
 
+import Part
+import Path
 import Path.Main.Job as PathJob
+import PathScripts.PathUtils as PathUtils
 import Path.Op.Custom as PathCustom
 import Path.Op.Probe as PathProbe
 import CAMTests.PathTestUtils as PathTestUtils
@@ -38,3 +41,39 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
         self.assertEqual(points, [5.0])
         self.assertEqual(list(PathProbe.ObjectProbing.nextpoint(None, 0.0, 10.0, 0)), [])
         self.assertEqual(list(PathProbe.ObjectProbing.nextpoint(None, 0.0, 10.0, 3)), [0, 5, 10])
+
+    def test20_reverse_edge_of_bspline(self):
+        """reverseEdge handles curve types other than lines and circles."""
+        pts = [FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(1, 2, 0), FreeCAD.Vector(3, 1, 0)]
+        curve = Part.BSplineCurve()
+        curve.interpolate(pts)
+        edge = curve.toShape()
+        rev = PathUtils.reverseEdge(edge)
+        self.assertTrue(
+            rev.valueAt(rev.FirstParameter).isEqual(edge.valueAt(edge.LastParameter), 1e-6)
+        )
+        self.assertTrue(
+            rev.valueAt(rev.LastParameter).isEqual(edge.valueAt(edge.FirstParameter), 1e-6)
+        )
+
+    def test21_sort_locations_keeps_input_and_accepts_empty(self):
+        locations = [{"x": 5, "y": 0}, {"x": 1, "y": 0}, {"x": 3, "y": 0}]
+        out = PathUtils.sort_locations(locations, ["x", "y"])
+        self.assertEqual([p["x"] for p in out], [1, 3, 5])
+        self.assertEqual(len(locations), 3)
+        self.assertEqual(PathUtils.sort_locations([], ["x", "y"]), [])
+
+    def test22_RtoIJ_honours_direction_and_sign(self):
+        """G2 (CW) puts the center right of the chord, G3 left; negative R flips it."""
+        start = FreeCAD.Vector(0, 0, 0)
+
+        def center(name, r):
+            cmd = Path.Command(name, {"X": 2.0, "Y": 0.0, "R": r})
+            ij = PathUtils.RtoIJ(start, cmd)
+            return ij.Parameters["I"], ij.Parameters["J"]
+
+        self.assertRoughly(center("G2", 5.0)[1], -(24**0.5))
+        self.assertRoughly(center("G3", 5.0)[1], 24**0.5)
+        self.assertRoughly(center("G2", -5.0)[1], 24**0.5)
+        self.assertRoughly(center("G3", -5.0)[1], -(24**0.5))
+        self.assertRoughly(center("G3", 5.0)[0], 1.0)
