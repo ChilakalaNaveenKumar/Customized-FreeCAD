@@ -238,3 +238,34 @@ class SectionCutTestCases(unittest.TestCase):
 
     def tearDown(self):
         FreeCAD.closeDocument("SectionCut")
+
+
+class SplitFeaturesGuiTestCases(unittest.TestCase):
+    def setUp(self):
+        self.Doc = FreeCAD.newDocument("SplitFeatures")
+
+    def testDatumOperandsStayVisible(self):
+        """GH-32651: Slice, Boolean fragments and XOR hid the datum plane used for the cut"""
+        import BOPTools.SplitFeatures as SplitFeatures
+
+        commands = (
+            (SplitFeatures.cmdCreateSliceFeature, {"name": "Slice", "mode": "Split"}),
+            (SplitFeatures.cmdCreateBooleanFragmentsFeature, {"name": "BF", "mode": "Standard"}),
+            (SplitFeatures.cmdCreateXORFeature, {"name": "XOR"}),
+        )
+        for command, arguments in commands:
+            box = self.Doc.addObject("Part::Box", "Box")
+            datum = self.Doc.addObject("Part::DatumPlane", "DatumPlane")
+            datum.Placement.Base = FreeCAD.Vector(0, 0, 5)
+            self.Doc.recompute()
+            FreeCADGui.Selection.clearSelection()
+            FreeCADGui.Selection.addSelection(box)
+            FreeCADGui.Selection.addSelection(datum)
+            command(**arguments)
+            self.Doc.recompute()
+            self.assertFalse(box.ViewObject.Visibility, arguments["name"])
+            self.assertTrue(datum.ViewObject.Visibility, arguments["name"])
+
+    def tearDown(self):
+        FreeCADGui.Selection.clearSelection()
+        FreeCAD.closeDocument("SplitFeatures")

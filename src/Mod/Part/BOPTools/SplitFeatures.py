@@ -58,6 +58,18 @@ def getIconPath(icon_dot_svg):
 # -------------------------- BooleanFragments ---------------------------------
 
 
+def hideOperands(feature):
+    """Hides the operands of a split feature. Datum and origin objects stay visible:
+    they are reference geometry, usually picked again for the next cut."""
+    for obj in feature.ViewObject.Proxy.claimChildren():
+        if not (
+            obj.isDerivedFrom("App::DatumElement")
+            or obj.isDerivedFrom("App::LocalCoordinateSystem")
+            or obj.isDerivedFrom("Part::Datum")
+        ):
+            obj.ViewObject.hide()
+
+
 def makeBooleanFragments(name):
     """makeBooleanFragments(name): makes an BooleanFragments object."""
     obj = FreeCAD.ActiveDocument.addObject("Part::FeaturePython", name)
@@ -206,9 +218,7 @@ def cmdCreateBooleanFragmentsFeature(name, mode):
             FreeCAD.ActiveDocument.abortTransaction()
             return
 
-    FreeCADGui.doCommand(
-        "for obj in j.ViewObject.Proxy.claimChildren():\n" "    obj.ViewObject.hide()"
-    )
+    FreeCADGui.doCommand("BOPTools.SplitFeatures.hideOperands(j)")
 
     FreeCAD.ActiveDocument.commitTransaction()
 
@@ -421,9 +431,7 @@ def cmdCreateSliceFeature(name, mode, transaction=True):
                 FreeCAD.ActiveDocument.abortTransaction()
             return False
 
-    FreeCADGui.doCommand(
-        "for obj in f.ViewObject.Proxy.claimChildren():\n" "    obj.ViewObject.hide()"
-    )
+    FreeCADGui.doCommand("BOPTools.SplitFeatures.hideOperands(f)")
 
     if transaction:
         FreeCAD.ActiveDocument.commitTransaction()
@@ -662,9 +670,7 @@ def cmdCreateXORFeature(name):
             FreeCAD.ActiveDocument.abortTransaction()
             return
 
-    FreeCADGui.doCommand(
-        "for obj in j.ViewObject.Proxy.claimChildren():\n" "    obj.ViewObject.hide()"
-    )
+    FreeCADGui.doCommand("BOPTools.SplitFeatures.hideOperands(j)")
 
     FreeCAD.ActiveDocument.commitTransaction()
 
