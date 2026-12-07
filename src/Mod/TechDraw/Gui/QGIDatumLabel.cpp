@@ -46,9 +46,11 @@
 using namespace TechDraw;
 using Format = DimensionFormatter::Format;
 
-namespace TechDrawGui {
+namespace TechDrawGui
+{
 
-QGIDatumLabel::QGIDatumLabel() : m_dragState(DragState::NoDrag)
+QGIDatumLabel::QGIDatumLabel()
+    : m_dragState(DragState::NoDrag)
 {
     verticalSep = false;
 
@@ -85,9 +87,17 @@ QGIDatumLabel::QGIDatumLabel() : m_dragState(DragState::NoDrag)
     m_ctrl = false;
 }
 
+QGIDatumLabel::~QGIDatumLabel()
+{
+    // an unframed label's frame has no parent item to delete it
+    if (m_frame && !m_frame->parentItem()) {
+        delete m_frame;
+    }
+}
+
 void QGIDatumLabel::setFramed(bool framed)
 {
-    if(framed) {
+    if (framed) {
         m_frame->setVisible(true);
         m_frame->setParentItem(this);
     }
@@ -106,7 +116,7 @@ QVariant QGIDatumLabel::itemChange(GraphicsItemChange change, const QVariant& va
         else {
             setPrettyNormal();
             if (m_dragState == DragState::Dragging) {
-                //stop the drag if we are no longer selected.
+                // stop the drag if we are no longer selected.
                 m_dragState = DragState::NoDrag;
                 Q_EMIT dragFinished();
             }
@@ -114,7 +124,7 @@ QVariant QGIDatumLabel::itemChange(GraphicsItemChange change, const QVariant& va
     }
     else if (change == ItemPositionHasChanged && scene()) {
         if (!(QApplication::keyboardModifiers() & Qt::AltModifier)) {
-            QPointF newPos = value.toPointF();    //position within parent!
+            QPointF newPos = value.toPointF();  // position within parent!
             if (!m_inhibitSnapOnPosChange) {
                 // we don't want to snap if snap caused this position change
                 snapPosition(newPos);
@@ -142,7 +152,7 @@ void QGIDatumLabel::snapPosition(QPointF& pos)
 
     // We only have snap for distances constraints
     std::string type = dim->Type.getValueAsString();
-    if(type != "Distance" && type != "DistanceX" && type != "DistanceY") {
+    if (type != "Distance" && type != "DistanceX" && type != "DistanceY") {
         return;
     }
 
@@ -196,7 +206,9 @@ void QGIDatumLabel::snapPosition(QPointF& pos)
         if (dvp) {
             std::vector<TechDraw::DrawViewDimension*> dims = dvp->getDimensions();
             for (auto& d : dims) {
-                if (d == dim) { continue; }
+                if (d == dim) {
+                    continue;
+                }
 
                 std::string typei = d->Type.getValueAsString();
                 if (typei != "Distance" && typei != "DistanceX" && typei != "DistanceY") {
@@ -219,16 +231,24 @@ void QGIDatumLabel::snapPosition(QPointF& pos)
                 Base::Vector2d idir = ip2 - ip1;
 
                 if (fabs(dir.x * idir.y - dir.y * idir.x) > Precision::Confusion()) {
-                    //dimensions not parallel
+                    // dimensions not parallel
                     continue;
                 }
 
-                auto* vp = freecad_cast<ViewProviderDimension*>(Gui::Application::Instance->getViewProvider(d));
-                if (!vp) { continue; }
+                auto* vp = freecad_cast<ViewProviderDimension*>(
+                    Gui::Application::Instance->getViewProvider(d)
+                );
+                if (!vp) {
+                    continue;
+                }
                 auto* qgivDi(dynamic_cast<QGIViewDimension*>(vp->getQView()));
-                if (!qgivDi) { continue; }
+                if (!qgivDi) {
+                    continue;
+                }
                 auto labeli = qgivDi->getDatumLabel();
-                if (!labeli) { continue; }
+                if (!labeli) {
+                    continue;
+                }
                 QPointF posi = labeli->pos();
                 Base::Vector2d toCenteri = labeli->getPosToCenterVec();
                 Base::Vector2d posVi = Base::Vector2d(posi.x(), posi.y()) + toCenteri;
@@ -243,7 +263,9 @@ void QGIDatumLabel::snapPosition(QPointF& pos)
                     pos.setY(posV.y - toCenter.y);
                     break;
                 }
-                else if (fabs((projPnt2 - posV).Length() - fabs(dimSpacing)) < dimSpacing * snapChainPercent) {
+                else if (
+                    fabs((projPnt2 - posV).Length() - fabs(dimSpacing)) < dimSpacing * snapChainPercent
+                ) {
                     posV = projPnt2 + (posV - projPnt2).Normalize() * dimSpacing;
                     pos.setX(posV.x - toCenter.x);
                     pos.setY(posV.y - toCenter.y);
@@ -288,7 +310,8 @@ void QGIDatumLabel::mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event)
     }
 
     auto ViewProvider = freecad_cast<ViewProviderDimension*>(
-        qgivDimension->getViewProvider(qgivDimension->getViewObject()));
+        qgivDimension->getViewProvider(qgivDimension->getViewObject())
+    );
     if (!ViewProvider) {
         qWarning() << "QGIDatumLabel::mouseDoubleClickEvent: No valid view provider";
         return;
@@ -348,7 +371,8 @@ QRectF QGIDatumLabel::tightBoundingRect() const
     return totalRect.adjusted(-paddingLeft, -paddingTop, paddingRight, paddingBottom);
 }
 
-void QGIDatumLabel::updateFrameRect() {
+void QGIDatumLabel::updateFrameRect()
+{
     prepareGeometryChange();
     m_frame->setRect(tightBoundingRect());
 }
@@ -372,8 +396,7 @@ void QGIDatumLabel::setFrameColor(QColor color)
     m_frame->setPen(pen);
 }
 
-void QGIDatumLabel::paint(QPainter* painter, const QStyleOptionGraphicsItem* option,
-                          QWidget* widget)
+void QGIDatumLabel::paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget)
 {
     Q_UNUSED(widget);
     Q_UNUSED(painter);
@@ -386,7 +409,7 @@ void QGIDatumLabel::paint(QPainter* painter, const QStyleOptionGraphicsItem* opt
 
 void QGIDatumLabel::setPosFromCenter(const double& xCenter, const double& yCenter)
 {
-    //set label's Qt position(top, left) given boundingRect center point
+    // set label's Qt position(top, left) given boundingRect center point
     Base::Vector2d centerOffset = getPosToCenterVec();
     double xTopLeft = xCenter - centerOffset.x;
     double yTopLeft = yCenter - centerOffset.y;
@@ -409,22 +432,23 @@ void QGIDatumLabel::updateChildren()
     double right = labelBox.right();
     double middle = labelBox.center().y();
 
-    //set unit position
+    // set unit position
     QRectF unitBox = m_unitText->alignmentRect();
     double unitWidth = unitBox.width();
     double unitRight = right + unitWidth;
     // Set the m_unitText font *baseline* at same height as the m_dimText font baseline
     m_unitText->setPos(right, 0.0);
 
-    //set tolerance position
+    // set tolerance position
     QRectF overBox = m_tolTextOver->alignmentRect();
-    double tolLeft  = unitRight;
+    double tolLeft = unitRight;
 
     // Adjust for difference in tight and original bounding box sizes, note the y-coord down system
     QPointF tol_adj = m_tolTextOver->tightBoundingAdjust();
-    m_tolTextOver->justifyLeftAt(tolLeft + tol_adj.x(), middle + tol_adj.y()/2.0, false);
+    m_tolTextOver->justifyLeftAt(tolLeft + tol_adj.x(), middle + tol_adj.y() / 2.0, false);
     tol_adj = m_tolTextUnder->tightBoundingAdjust();
-    m_tolTextUnder->justifyLeftAt(tolLeft + tol_adj.x(), middle + overBox.height() + tol_adj.y()/2.0, false);
+    m_tolTextUnder
+        ->justifyLeftAt(tolLeft + tol_adj.x(), middle + overBox.height() + tol_adj.y() / 2.0, false);
 }
 
 Base::Vector2d QGIDatumLabel::getPosToCenterVec() const
@@ -471,7 +495,7 @@ void QGIDatumLabel::setToleranceString()
 
     // skip regular 2 line tolerance formatting when it does not apply
     if (!dim->hasOverUnderTolerance() || dim->EqualTolerance.getValue()
-             || dim->TheoreticalExact.getValue()) {
+        || dim->TheoreticalExact.getValue()) {
         m_tolTextOver->hide();
         m_tolTextUnder->hide();
         // we must explicitly empty the text otherwise the frame drawn for
@@ -486,14 +510,15 @@ void QGIDatumLabel::setToleranceString()
     std::pair<std::string, std::string> labelTexts;
 
     if (dim->ArbitraryTolerances.getValue()) {
-        labelTexts = dim->getFormattedToleranceValues(Format::FORMATTED);//copy tolerance spec
+        labelTexts = dim->getFormattedToleranceValues(Format::FORMATTED);  // copy tolerance spec
     }
     else {
         if (dim->isMultiValueSchema()) {
-            labelTexts = dim->getFormattedToleranceValues(Format::UNALTERED);//don't format multis
+            labelTexts = dim->getFormattedToleranceValues(Format::UNALTERED);  // don't format multis
         }
         else {
-            labelTexts = dim->getFormattedToleranceValues(Format::FORMATTED);// prefix value [unit] postfix
+            labelTexts = dim->getFormattedToleranceValues(Format::FORMATTED);  // prefix value
+                                                                               // [unit] postfix
         }
     }
 
@@ -501,10 +526,9 @@ void QGIDatumLabel::setToleranceString()
         m_tolTextUnder->hide();
     }
     else {
-        if (dim->UnderTolerance.getValue() == 0 &&
-            (labelTexts.first.at(0) == '+' ||
-             labelTexts.first.at(0) == '-')) {
-             labelTexts.first.at(0) = ' ';
+        if (dim->UnderTolerance.getValue() == 0
+            && (labelTexts.first.at(0) == '+' || labelTexts.first.at(0) == '-')) {
+            labelTexts.first.at(0) = ' ';
         }
         m_tolTextUnder->setPlainText(QString::fromUtf8(labelTexts.first.c_str()));
         m_tolTextUnder->show();
@@ -514,10 +538,9 @@ void QGIDatumLabel::setToleranceString()
         m_tolTextOver->hide();
     }
     else {
-        if (dim->OverTolerance.getValue() == 0 &&
-            (labelTexts.second.at(0) == '+' ||
-             labelTexts.second.at(0) == '-')) {
-             labelTexts.second.at(0) = ' ';
+        if (dim->OverTolerance.getValue() == 0
+            && (labelTexts.second.at(0) == '+' || labelTexts.second.at(0) == '-')) {
+            labelTexts.second.at(0) = ' ';
         }
         m_tolTextOver->setPlainText(QString::fromUtf8(labelTexts.second.c_str()));
         m_tolTextOver->show();
@@ -526,7 +549,6 @@ void QGIDatumLabel::setToleranceString()
     updateFrameRect();
     boundingRectChanged();
 }
-
 
 
 int QGIDatumLabel::getPrecision()
