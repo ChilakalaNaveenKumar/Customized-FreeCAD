@@ -50,7 +50,8 @@ find ${conda_env} -type l ! -exec test -e {} \; -delete
 
 mv ${conda_env}/bin ${conda_env}/bin_tmp
 mkdir ${conda_env}/bin
-cp ${conda_env}/bin_tmp/freecad ${conda_env}/bin/
+# keep the mixed case: Qt names the application menu after basename(argv[0])
+cp ${conda_env}/bin_tmp/freecad ${conda_env}/bin/FreeCAD
 cp ${conda_env}/bin_tmp/freecadcmd ${conda_env}/bin
 cp ${conda_env}/bin_tmp/ccx ${conda_env}/bin/
 cp ${conda_env}/bin_tmp/python ${conda_env}/bin/
