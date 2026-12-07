@@ -1243,6 +1243,7 @@ void DlgPreferencesImp::restorePageDefaults(PreferencesPageItem* item)
         auto currentWidgetIndex = groupPageStack->currentIndex();
 
         groupPageStack->removeWidget(page);
+        page->deleteLater();  // removeWidget() keeps the old page alive as a hidden child
         groupPageStack->insertWidget(replacedWidgetIndex, newPage);
 
         item->setWidget(newPage);
