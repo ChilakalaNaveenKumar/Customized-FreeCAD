@@ -754,7 +754,8 @@ void ObjectIdentifier::Component::toString(std::ostream& ss, bool toPython) cons
 {
     switch (type) {
         case Component::SIMPLE:
-            ss << name.getString();
+            // a quoted name (e.g. a constraint named with spaces or a unit) stays quoted
+            ss << (name.isRealString() && !toPython ? name.toString() : name.getString());
             break;
         case Component::MAP:
             ss << "[" << name.toString(toPython) << "]";

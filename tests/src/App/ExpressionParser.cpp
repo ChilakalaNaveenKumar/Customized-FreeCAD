@@ -18,6 +18,7 @@
 #include "App/Expression.h"
 #include "App/ExpressionParser.h"
 #include "App/PropertyUnits.h"
+#include <Base/Interpreter.h>
 
 #include "src/App/InitApplication.h"
 
@@ -266,6 +267,34 @@ TEST_F(ExpressionParserTest, compoundUnitWithProduct)
     EXPECT_THAT(parseExpr("1mm * 3"), IsQuantity(mm(3))) << "a factor still multiplies";
     EXPECT_THAT(parseExpr("pow(2, 3) * mm^3"), IsQuantity(mm3(8)))
         << "combining dimensionless math with explicit units";
+}
+
+// GH-5750, GH-5770: a quoted path component (a name with spaces or that is a unit) parses
+// and keeps its quotes when the expression is written back
+TEST_F(ExpressionParserTest, quotedPathComponent)
+{
+    Base::Interpreter().runString(
+        "import FreeCAD, Part, Sketcher\n"
+        "_d = FreeCAD.newDocument('QuotedPath')\n"
+        "_s = _d.addObject('Sketcher::SketchObject', 'Sketch')\n"
+        "_s.addGeometry(Part.LineSegment(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(10, 0, 0)))\n"
+        "_s.addGeometry(Part.LineSegment(FreeCAD.Vector(0, 5, 0), FreeCAD.Vector(4, 5, 0)))\n"
+        "_s.addConstraint(Sketcher.Constraint('Distance', 0, 10))\n"
+        "_s.renameConstraint(0, 'Shelf Depth')\n"
+        "_s.addConstraint(Sketcher.Constraint('Distance', 1, 4))\n"
+        "_s.renameConstraint(1, 'mm')\n"
+        "_d.recompute()\n"
+        "_v = _d.addObject('App::VarSet', 'Vars')\n"
+        "_v.addProperty('App::PropertyLength', 'L')\n"
+        "_v.setExpression('L', 'Sketch.Constraints.<<Shelf Depth>> * 2 + "
+        "Sketch.Constraints.<<mm>>')\n"
+        "_d.recompute()\n"
+        "_result = abs(_v.L.Value - 24) < 1e-9 and _v.ExpressionEngine[0][1] == "
+        "'Sketch.Constraints.<<Shelf Depth>> * 2 + Sketch.Constraints.<<mm>>'\n"
+        "FreeCAD.closeDocument(_d.Name)\n"
+    );
+    Base::PyGILStateLocker lock;
+    EXPECT_TRUE(Base::Interpreter().runStringObject("_result").isTrue());
 }
 
 TEST_F(ExpressionParserTest, expressionUserInputKeepsGroupingSeparateFromDecimals)

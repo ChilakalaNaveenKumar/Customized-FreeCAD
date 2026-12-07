@@ -197,6 +197,7 @@ iden
                                                 $$.resolveAmbiguity();
                                             }
     | iden '.' IDENTIFIER                   { $$= std::move($1); $$.addComponent(ObjectIdentifier::SimpleComponent($3)); }
+    | iden '.' STRING                       { $$= std::move($1); $$.addComponent(ObjectIdentifier::SimpleComponent(ObjectIdentifier::String(std::move($3), true))); }
     ;
 
 indexer

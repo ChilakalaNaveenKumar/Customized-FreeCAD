@@ -494,16 +494,16 @@ union yyalloc
 /* YYFINAL -- State number of the termination state.  */
 #define YYFINAL  40
 /* YYLAST -- Last index in YYTABLE.  */
-#define YYLAST   406
+#define YYLAST   401
 
 /* YYNTOKENS -- Number of terminals.  */
 #define YYNTOKENS  42
 /* YYNNTS -- Number of nonterminals.  */
 #define YYNNTS  18
 /* YYNRULES -- Number of rules.  */
-#define YYNRULES  78
+#define YYNRULES  79
 /* YYNSTATES -- Number of states.  */
-#define YYNSTATES  142
+#define YYNSTATES  143
 
 /* YYMAXUTOK -- Last valid token kind.  */
 #define YYMAXUTOK   281
@@ -561,8 +561,8 @@ static const yytype_uint8 yyrline[] =
      115,   118,   119,   120,   121,   123,   124,   125,   126,   127,
      128,   131,   135,   136,   138,   139,   140,   141,   142,   143,
      144,   147,   148,   152,   153,   157,   158,   162,   167,   172,
-     178,   185,   192,   199,   203,   204,   205,   206,   207,   208,
-     209,   210,   214,   215,   216,   220,   221,   225,   226
+     178,   185,   192,   199,   200,   204,   205,   206,   207,   208,
+     209,   210,   211,   215,   216,   217,   221,   222,   226,   227
 };
 #endif
 
@@ -601,7 +601,7 @@ yysymbol_name (yysymbol_kind_t yysymbol)
 #define yypact_value_is_default(Yyn) \
   ((Yyn) == YYPACT_NINF)
 
-#define YYTABLE_NINF (-79)
+#define YYTABLE_NINF (-80)
 
 #define yytable_value_is_error(Yyn) \
   0
@@ -611,20 +611,20 @@ yysymbol_name (yysymbol_kind_t yysymbol)
 static const yytype_int16 yypact[] =
 {
      105,    19,   -38,   -38,   -30,   -38,   -38,   -38,   -38,   -38,
-     -37,    19,    19,   105,    40,    17,   -38,   369,     7,   -38,
-     -38,   102,     2,    23,    33,    66,    31,    50,    19,   369,
-      62,   -38,     9,   -38,   -38,   325,    21,   -38,    67,   -38,
+     -37,    19,    19,   105,    40,    17,   -38,   370,     7,   -38,
+     -38,   126,    21,    20,    25,    66,    27,    33,    19,   370,
+      62,   -38,     9,   -38,   -38,   326,   124,   -38,    50,   -38,
      -38,    19,    19,    19,    19,    19,    19,    19,    19,    19,
-     105,   105,    19,    19,     7,   116,    86,     7,     7,    12,
-     158,   -38,   121,   126,   -38,    44,    84,   -38,    19,    19,
-      -3,     7,   -38,    -3,   375,   375,   375,   375,   375,   375,
-     109,   349,   109,    91,    86,    91,    86,    91,   -38,   133,
-      86,    86,   -38,   -38,    57,   -38,   169,   185,   -38,   -38,
-     -38,   -38,    96,   104,   -38,   369,   -38,   369,   -38,   -38,
-      86,   -38,    19,   -38,   -38,    19,   205,     1,   -38,    85,
-      -3,   369,   245,    19,   -38,    19,   -38,   225,   107,   -38,
-     -38,   -38,   265,   285,    19,   -38,    -3,   -38,   -38,   305,
-     -38,   -38
+     105,   105,    19,    19,     7,   117,    39,     7,     7,    12,
+     159,   -38,    34,    99,   -38,    44,    84,   -38,    19,    19,
+      -3,     7,   -38,    -3,   106,   106,   106,   106,   106,   106,
+     113,   350,   113,    86,    39,    86,    39,    86,   -38,   110,
+      39,    39,   -38,   -38,    52,   -38,   170,   186,   -38,   -38,
+     -38,   -38,   -38,    91,    92,   -38,   370,   -38,   370,   -38,
+     -38,    39,   -38,    19,   -38,   -38,    19,   206,     1,   -38,
+      85,    -3,   370,   246,    19,   -38,    19,   -38,   226,   100,
+     -38,   -38,   -38,   266,   286,    19,   -38,    -3,   -38,   -38,
+     306,   -38,   -38
 };
 
 /* YYDEFACT[STATE-NUM] -- Default reduction number in state STATE-NUM.
@@ -638,22 +638,22 @@ static const yytype_int8 yydefact[] =
        0,    36,    55,    11,    12,     0,     0,    53,     0,    58,
        1,     0,     0,     0,     0,     0,     0,     0,     0,     0,
        0,     0,     0,     0,     0,    45,     4,     0,     0,     0,
-       0,    72,     0,     0,    73,     0,     0,    28,     0,     0,
+       0,    73,     0,     0,    74,     0,     0,    28,     0,     0,
        0,    30,    50,     0,    21,    22,    23,    24,    25,    26,
       14,     0,    13,    15,    18,    16,    19,    17,    20,     0,
-      47,    46,    52,    51,     0,    48,     0,     0,    63,    74,
-      77,    78,     0,     0,    60,    37,    39,    38,    40,    41,
-       5,    57,     0,     6,    49,     0,     0,     0,    64,     0,
-       0,    29,     0,     0,    66,     0,    65,     0,     0,    61,
-      59,    67,     0,     0,     0,    68,     0,    70,    69,     0,
-      62,    71
+      47,    46,    52,    51,     0,    48,     0,     0,    63,    64,
+      75,    78,    79,     0,     0,    60,    37,    39,    38,    40,
+      41,     5,    57,     0,     6,    49,     0,     0,     0,    65,
+       0,     0,    29,     0,     0,    67,     0,    66,     0,     0,
+      61,    59,    68,     0,     0,     0,    69,     0,    71,    70,
+       0,    62,    72
 };
 
 /* YYPGOTO[NTERM-NUM].  */
 static const yytype_int8 yypgoto[] =
 {
-     -38,   -38,   -38,    32,    93,   -38,    -9,     0,   -38,    36,
-      52,    -1,   -38,   -38,   125,   -38,   -38,    87
+     -38,   -38,   -38,    32,    94,   -38,   -20,     0,   -38,    36,
+      53,    -1,   -38,   -38,   121,   -38,   -38,    95
 };
 
 /* YYDEFGOTO[NTERM-NUM].  */
@@ -668,47 +668,47 @@ static const yytype_int8 yydefgoto[] =
    number is the opposite.  If YYTABLE_NINF, syntax error.  */
 static const yytype_int16 yytable[] =
 {
-      32,   -77,   -75,    37,     1,     2,     3,     4,     9,   -76,
+      32,   -78,   -76,    37,     1,     2,     3,     4,     9,   -77,
        7,     8,     9,    39,     5,     6,    92,    40,    55,    10,
-      11,    93,     1,     2,     3,     4,   125,    12,     7,     8,
+      11,    93,     1,     2,     3,     4,   126,    12,     7,     8,
        9,    94,    17,    29,    70,    28,    21,    10,    11,    14,
-     -78,    54,   126,    33,    34,    12,    37,   -78,    57,    58,
-      37,     9,    59,    28,    56,     9,    72,    14,    38,   106,
-     108,    92,   100,    60,   101,   104,    93,    32,    32,   109,
-      65,    62,   111,    74,    75,    76,    77,    78,    79,    80,
-      81,    82,    83,    85,    87,    88,    84,    86,    66,   113,
+      98,    54,   127,    33,    34,    12,    37,   -79,   107,   109,
+      37,     9,    99,    28,    56,     9,    92,    14,    38,   -79,
+      60,    93,   101,    62,   102,   105,    65,    32,    32,   110,
+      59,    66,   112,    74,    75,    76,    77,    78,    79,    80,
+      81,    82,    83,    85,    87,    88,    84,    86,    73,   114,
       37,    37,    97,    90,    91,     9,     9,    67,    68,    69,
-     105,   107,   103,   128,    63,    73,    60,   110,     1,     2,
-       3,     4,     5,     6,     7,     8,     9,    59,   129,   130,
-       2,     3,    53,    10,    11,     7,     8,    98,   116,    57,
-      58,    12,    99,    59,   119,   140,    50,    51,    52,    13,
-      53,     6,   120,    14,   121,   136,   114,   122,    89,   127,
-      64,     0,   102,     0,     0,   132,     0,   133,     0,     0,
-       0,     1,     2,     3,     4,     0,   139,     7,     8,     9,
-       0,     0,     1,     2,     3,     4,    10,    11,     7,     8,
-       9,     0,     0,    96,    12,     0,     0,    10,    11,     0,
-       0,     0,    28,     0,   115,    12,    14,    41,    42,    43,
-      44,    45,    46,    28,    47,     0,     0,    14,     0,    48,
-     117,    49,    50,    51,    52,     0,    53,    41,    42,    43,
-      44,    45,    46,     0,    47,     0,   118,     0,     0,    48,
-     123,    49,    50,    51,    52,     0,    53,    41,    42,    43,
-      44,    45,    46,     0,    47,     0,   124,     0,     0,    48,
-     134,    49,    50,    51,    52,     0,    53,    41,    42,    43,
-      44,    45,    46,     0,    47,     0,   135,     0,     0,    48,
-       0,    49,    50,    51,    52,     0,    53,    41,    42,    43,
-      44,    45,    46,     0,    47,     0,   131,     0,     0,    48,
-       0,    49,    50,    51,    52,     0,    53,    41,    42,    43,
-      44,    45,    46,     0,    47,     0,   137,     0,     0,    48,
-       0,    49,    50,    51,    52,     0,    53,    41,    42,    43,
-      44,    45,    46,     0,    47,     0,   138,     0,     0,    48,
-       0,    49,    50,    51,    52,     0,    53,    41,    42,    43,
-      44,    45,    46,     0,    47,     0,   141,     0,     0,    48,
-       0,    49,    50,    51,    52,     0,    53,     0,     0,     0,
-      71,    41,    42,    43,    44,    45,    46,     0,    47,     0,
-       0,     0,     0,    48,   112,    49,    50,    51,    52,     0,
-      53,    41,    42,    43,    44,    45,    46,     0,    47,     0,
-       0,     0,     0,    48,    47,    49,    50,    51,    52,     0,
-      53,    49,    50,    51,    52,     0,    53
+     106,   108,   104,   129,    63,   100,    60,   111,     1,     2,
+       3,     4,     5,     6,     7,     8,     9,    53,     6,   130,
+     131,     2,     3,    10,    11,    47,     7,     8,   117,   120,
+     121,    12,    49,    50,    51,    52,   141,    53,   137,    13,
+      50,    51,    52,    14,    53,   122,    64,   115,   123,    89,
+     128,    57,    58,    57,    58,    59,   133,    59,   134,    72,
+     103,     0,     1,     2,     3,     4,     0,   140,     7,     8,
+       9,     0,     0,     1,     2,     3,     4,    10,    11,     7,
+       8,     9,     0,     0,    96,    12,     0,     0,    10,    11,
+       0,     0,     0,    28,     0,   116,    12,    14,    41,    42,
+      43,    44,    45,    46,    28,    47,     0,     0,    14,     0,
+      48,   118,    49,    50,    51,    52,     0,    53,    41,    42,
+      43,    44,    45,    46,     0,    47,     0,   119,     0,     0,
+      48,   124,    49,    50,    51,    52,     0,    53,    41,    42,
+      43,    44,    45,    46,     0,    47,     0,   125,     0,     0,
+      48,   135,    49,    50,    51,    52,     0,    53,    41,    42,
+      43,    44,    45,    46,     0,    47,     0,   136,     0,     0,
+      48,     0,    49,    50,    51,    52,     0,    53,    41,    42,
+      43,    44,    45,    46,     0,    47,     0,   132,     0,     0,
+      48,     0,    49,    50,    51,    52,     0,    53,    41,    42,
+      43,    44,    45,    46,     0,    47,     0,   138,     0,     0,
+      48,     0,    49,    50,    51,    52,     0,    53,    41,    42,
+      43,    44,    45,    46,     0,    47,     0,   139,     0,     0,
+      48,     0,    49,    50,    51,    52,     0,    53,    41,    42,
+      43,    44,    45,    46,     0,    47,     0,   142,     0,     0,
+      48,     0,    49,    50,    51,    52,     0,    53,     0,     0,
+       0,    71,    41,    42,    43,    44,    45,    46,     0,    47,
+       0,     0,     0,     0,    48,   113,    49,    50,    51,    52,
+       0,    53,    41,    42,    43,    44,    45,    46,     0,    47,
+       0,     0,     0,     0,    48,     0,    49,    50,    51,    52,
+       0,    53
 };
 
 static const yytype_int16 yycheck[] =
@@ -717,43 +717,43 @@ static const yytype_int16 yycheck[] =
        9,    10,    11,    14,     7,     8,     4,     0,    18,    18,
       19,     9,     3,     4,     5,     6,    25,    26,     9,    10,
       11,    19,     0,     1,    25,    34,     0,    18,    19,    38,
-      38,    34,    41,    11,    12,    26,     6,    38,    27,    28,
-       6,    11,    31,    34,    18,    11,    35,    38,    18,    68,
-      69,     4,    18,    40,    65,    66,     9,    68,    69,    70,
-      39,    38,    73,    41,    42,    43,    44,    45,    46,    47,
+       6,    34,    41,    11,    12,    26,     6,    38,    68,    69,
+       6,    11,    18,    34,    18,    11,     4,    38,    18,    38,
+      40,     9,    18,    38,    65,    66,    39,    68,    69,    70,
+      31,    38,    73,    41,    42,    43,    44,    45,    46,    47,
       48,    49,    50,    51,    52,    53,    50,    51,    38,    89,
        6,     6,    60,    57,    58,    11,    11,    35,    36,    37,
-      68,    69,    18,    18,    38,    38,    40,    71,     3,     4,
-       5,     6,     7,     8,     9,    10,    11,    31,   119,   120,
-       4,     5,    31,    18,    19,     9,    10,     6,    96,    27,
-      28,    26,     6,    31,    38,   136,    27,    28,    29,    34,
-      31,     8,    38,    38,   112,    38,    94,   115,    55,   117,
-      25,    -1,    65,    -1,    -1,   123,    -1,   125,    -1,    -1,
-      -1,     3,     4,     5,     6,    -1,   134,     9,    10,    11,
-      -1,    -1,     3,     4,     5,     6,    18,    19,     9,    10,
-      11,    -1,    -1,    25,    26,    -1,    -1,    18,    19,    -1,
-      -1,    -1,    34,    -1,    25,    26,    38,    12,    13,    14,
-      15,    16,    17,    34,    19,    -1,    -1,    38,    -1,    24,
-      25,    26,    27,    28,    29,    -1,    31,    12,    13,    14,
-      15,    16,    17,    -1,    19,    -1,    41,    -1,    -1,    24,
-      25,    26,    27,    28,    29,    -1,    31,    12,    13,    14,
-      15,    16,    17,    -1,    19,    -1,    41,    -1,    -1,    24,
-      25,    26,    27,    28,    29,    -1,    31,    12,    13,    14,
-      15,    16,    17,    -1,    19,    -1,    41,    -1,    -1,    24,
-      -1,    26,    27,    28,    29,    -1,    31,    12,    13,    14,
-      15,    16,    17,    -1,    19,    -1,    41,    -1,    -1,    24,
-      -1,    26,    27,    28,    29,    -1,    31,    12,    13,    14,
-      15,    16,    17,    -1,    19,    -1,    41,    -1,    -1,    24,
-      -1,    26,    27,    28,    29,    -1,    31,    12,    13,    14,
-      15,    16,    17,    -1,    19,    -1,    41,    -1,    -1,    24,
-      -1,    26,    27,    28,    29,    -1,    31,    12,    13,    14,
-      15,    16,    17,    -1,    19,    -1,    41,    -1,    -1,    24,
-      -1,    26,    27,    28,    29,    -1,    31,    -1,    -1,    -1,
-      35,    12,    13,    14,    15,    16,    17,    -1,    19,    -1,
-      -1,    -1,    -1,    24,    25,    26,    27,    28,    29,    -1,
-      31,    12,    13,    14,    15,    16,    17,    -1,    19,    -1,
-      -1,    -1,    -1,    24,    19,    26,    27,    28,    29,    -1,
-      31,    26,    27,    28,    29,    -1,    31
+      68,    69,    18,    18,    38,     6,    40,    71,     3,     4,
+       5,     6,     7,     8,     9,    10,    11,    31,     8,   120,
+     121,     4,     5,    18,    19,    19,     9,    10,    96,    38,
+      38,    26,    26,    27,    28,    29,   137,    31,    38,    34,
+      27,    28,    29,    38,    31,   113,    25,    94,   116,    55,
+     118,    27,    28,    27,    28,    31,   124,    31,   126,    35,
+      65,    -1,     3,     4,     5,     6,    -1,   135,     9,    10,
+      11,    -1,    -1,     3,     4,     5,     6,    18,    19,     9,
+      10,    11,    -1,    -1,    25,    26,    -1,    -1,    18,    19,
+      -1,    -1,    -1,    34,    -1,    25,    26,    38,    12,    13,
+      14,    15,    16,    17,    34,    19,    -1,    -1,    38,    -1,
+      24,    25,    26,    27,    28,    29,    -1,    31,    12,    13,
+      14,    15,    16,    17,    -1,    19,    -1,    41,    -1,    -1,
+      24,    25,    26,    27,    28,    29,    -1,    31,    12,    13,
+      14,    15,    16,    17,    -1,    19,    -1,    41,    -1,    -1,
+      24,    25,    26,    27,    28,    29,    -1,    31,    12,    13,
+      14,    15,    16,    17,    -1,    19,    -1,    41,    -1,    -1,
+      24,    -1,    26,    27,    28,    29,    -1,    31,    12,    13,
+      14,    15,    16,    17,    -1,    19,    -1,    41,    -1,    -1,
+      24,    -1,    26,    27,    28,    29,    -1,    31,    12,    13,
+      14,    15,    16,    17,    -1,    19,    -1,    41,    -1,    -1,
+      24,    -1,    26,    27,    28,    29,    -1,    31,    12,    13,
+      14,    15,    16,    17,    -1,    19,    -1,    41,    -1,    -1,
+      24,    -1,    26,    27,    28,    29,    -1,    31,    12,    13,
+      14,    15,    16,    17,    -1,    19,    -1,    41,    -1,    -1,
+      24,    -1,    26,    27,    28,    29,    -1,    31,    -1,    -1,
+      -1,    35,    12,    13,    14,    15,    16,    17,    -1,    19,
+      -1,    -1,    -1,    -1,    24,    25,    26,    27,    28,    29,
+      -1,    31,    12,    13,    14,    15,    16,    17,    -1,    19,
+      -1,    -1,    -1,    -1,    24,    -1,    26,    27,    28,    29,
+      -1,    31
 };
 
 /* YYSTOS[STATE-NUM] -- The symbol kind of the accessing symbol of
@@ -769,12 +769,12 @@ static const yytype_int8 yystos[] =
       40,    56,    38,    38,    56,    39,    38,    35,    36,    37,
       25,    35,    35,    38,    45,    45,    45,    45,    45,    45,
       45,    45,    45,    45,    51,    45,    51,    45,    45,    46,
-      51,    51,     4,     9,    19,    52,    25,    45,     6,     6,
-      18,    53,    59,    18,    53,    45,    48,    45,    48,    53,
-      51,    53,    25,    49,    52,    25,    45,    25,    41,    38,
-      38,    45,    45,    25,    41,    25,    41,    45,    18,    53,
-      53,    41,    45,    45,    25,    41,    38,    41,    41,    45,
-      53,    41
+      51,    51,     4,     9,    19,    52,    25,    45,     6,    18,
+       6,    18,    53,    59,    18,    53,    45,    48,    45,    48,
+      53,    51,    53,    25,    49,    52,    25,    45,    25,    41,
+      38,    38,    45,    45,    25,    41,    25,    41,    45,    18,
+      53,    53,    41,    45,    45,    25,    41,    38,    41,    41,
+      45,    53,    41
 };
 
 /* YYR1[RULE-NUM] -- Symbol kind of the left-hand side of rule RULE-NUM.  */
@@ -786,8 +786,8 @@ static const yytype_int8 yyr1[] =
       45,    46,    46,    46,    46,    47,    47,    47,    47,    47,
       47,    48,    49,    50,    51,    51,    51,    51,    51,    51,
       51,    52,    52,    53,    53,    54,    54,    55,    55,    55,
-      55,    55,    55,    55,    56,    56,    56,    56,    56,    56,
-      56,    56,    57,    57,    57,    58,    58,    59,    59
+      55,    55,    55,    55,    55,    56,    56,    56,    56,    56,
+      56,    56,    56,    57,    57,    57,    58,    58,    59,    59
 };
 
 /* YYR2[RULE-NUM] -- Number of symbols on the right-hand side of rule RULE-NUM.  */
@@ -799,8 +799,8 @@ static const yytype_int8 yyr2[] =
        3,     1,     1,     1,     1,     1,     1,     3,     3,     3,
        3,     3,     1,     1,     1,     1,     3,     3,     3,     4,
        3,     1,     1,     1,     1,     1,     1,     4,     2,     5,
-       3,     5,     7,     3,     3,     4,     4,     5,     5,     6,
-       6,     7,     2,     2,     3,     1,     1,     1,     1
+       3,     5,     7,     3,     3,     3,     4,     4,     5,     5,
+       6,     6,     7,     2,     2,     3,     1,     1,     1,     1
 };
 
 
@@ -1711,98 +1711,104 @@ yyreduce:
 #line 1709 "Expression.tab.c"
     break;
 
-  case 64: /* indexer: '[' exp ']'  */
-#line 203 "Expression.y"
-                                            { (yyval.component) = Expression::createComponent((yyvsp[-1].expr));   }
+  case 64: /* iden: iden '.' STRING  */
+#line 200 "Expression.y"
+                                            { (yyval.path)= std::move((yyvsp[-2].path)); (yyval.path).addComponent(ObjectIdentifier::SimpleComponent(ObjectIdentifier::String(std::move((yyvsp[0].string)), true))); }
 #line 1715 "Expression.tab.c"
     break;
 
-  case 65: /* indexer: '[' exp ':' ']'  */
+  case 65: /* indexer: '[' exp ']'  */
 #line 204 "Expression.y"
-                                            { (yyval.component) = Expression::createComponent((yyvsp[-2].expr),0,0,true); }
+                                            { (yyval.component) = Expression::createComponent((yyvsp[-1].expr));   }
 #line 1721 "Expression.tab.c"
     break;
 
-  case 66: /* indexer: '[' ':' exp ']'  */
+  case 66: /* indexer: '[' exp ':' ']'  */
 #line 205 "Expression.y"
-                                            { (yyval.component) = Expression::createComponent(0,(yyvsp[-1].expr)); }
+                                            { (yyval.component) = Expression::createComponent((yyvsp[-2].expr),0,0,true); }
 #line 1727 "Expression.tab.c"
     break;
 
-  case 67: /* indexer: '[' ':' ':' exp ']'  */
+  case 67: /* indexer: '[' ':' exp ']'  */
 #line 206 "Expression.y"
-                                            { (yyval.component) = Expression::createComponent(0,0,(yyvsp[-1].expr)); }
+                                            { (yyval.component) = Expression::createComponent(0,(yyvsp[-1].expr)); }
 #line 1733 "Expression.tab.c"
     break;
 
-  case 68: /* indexer: '[' exp ':' exp ']'  */
+  case 68: /* indexer: '[' ':' ':' exp ']'  */
 #line 207 "Expression.y"
-                                            { (yyval.component) = Expression::createComponent((yyvsp[-3].expr),(yyvsp[-1].expr));}
+                                            { (yyval.component) = Expression::createComponent(0,0,(yyvsp[-1].expr)); }
 #line 1739 "Expression.tab.c"
     break;
 
-  case 69: /* indexer: '[' exp ':' ':' exp ']'  */
+  case 69: /* indexer: '[' exp ':' exp ']'  */
 #line 208 "Expression.y"
-                                            { (yyval.component) = Expression::createComponent((yyvsp[-4].expr),0,(yyvsp[-1].expr)); }
+                                            { (yyval.component) = Expression::createComponent((yyvsp[-3].expr),(yyvsp[-1].expr));}
 #line 1745 "Expression.tab.c"
     break;
 
-  case 70: /* indexer: '[' ':' exp ':' exp ']'  */
+  case 70: /* indexer: '[' exp ':' ':' exp ']'  */
 #line 209 "Expression.y"
-                                            { (yyval.component) = Expression::createComponent(0,(yyvsp[-3].expr),(yyvsp[-1].expr)); }
+                                            { (yyval.component) = Expression::createComponent((yyvsp[-4].expr),0,(yyvsp[-1].expr)); }
 #line 1751 "Expression.tab.c"
     break;
 
-  case 71: /* indexer: '[' exp ':' exp ':' exp ']'  */
+  case 71: /* indexer: '[' ':' exp ':' exp ']'  */
 #line 210 "Expression.y"
-                                            { (yyval.component) = Expression::createComponent((yyvsp[-5].expr),(yyvsp[-3].expr),(yyvsp[-1].expr));}
+                                            { (yyval.component) = Expression::createComponent(0,(yyvsp[-3].expr),(yyvsp[-1].expr)); }
 #line 1757 "Expression.tab.c"
     break;
 
-  case 72: /* indexable: identifier indexer  */
-#line 214 "Expression.y"
-                                            { (yyval.expr) = new VariableExpression(DocumentObject,(yyvsp[-1].path)); (yyval.expr)->addComponent((yyvsp[0].component)); }
+  case 72: /* indexer: '[' exp ':' exp ':' exp ']'  */
+#line 211 "Expression.y"
+                                            { (yyval.component) = Expression::createComponent((yyvsp[-5].expr),(yyvsp[-3].expr),(yyvsp[-1].expr));}
 #line 1763 "Expression.tab.c"
     break;
 
-  case 73: /* indexable: indexable indexer  */
+  case 73: /* indexable: identifier indexer  */
 #line 215 "Expression.y"
-                                            { (yyvsp[-1].expr)->addComponent(std::move((yyvsp[0].component))); (yyval.expr) = (yyvsp[-1].expr); }
+                                            { (yyval.expr) = new VariableExpression(DocumentObject,(yyvsp[-1].path)); (yyval.expr)->addComponent((yyvsp[0].component)); }
 #line 1769 "Expression.tab.c"
     break;
 
-  case 74: /* indexable: indexable '.' IDENTIFIER  */
+  case 74: /* indexable: indexable indexer  */
 #line 216 "Expression.y"
-                                            { (yyvsp[-2].expr)->addComponent(Expression::createComponent((yyvsp[0].string))); (yyval.expr) = (yyvsp[-2].expr); }
+                                            { (yyvsp[-1].expr)->addComponent(std::move((yyvsp[0].component))); (yyval.expr) = (yyvsp[-1].expr); }
 #line 1775 "Expression.tab.c"
     break;
 
-  case 75: /* document: STRING  */
-#line 220 "Expression.y"
-                                            { (yyval.string_or_identifier) = ObjectIdentifier::String(std::move((yyvsp[0].string)), true); }
+  case 75: /* indexable: indexable '.' IDENTIFIER  */
+#line 217 "Expression.y"
+                                            { (yyvsp[-2].expr)->addComponent(Expression::createComponent((yyvsp[0].string))); (yyval.expr) = (yyvsp[-2].expr); }
 #line 1781 "Expression.tab.c"
     break;
 
-  case 76: /* document: IDENTIFIER  */
+  case 76: /* document: STRING  */
 #line 221 "Expression.y"
-                                            { (yyval.string_or_identifier) = ObjectIdentifier::String(std::move((yyvsp[0].string)), false, true);}
+                                            { (yyval.string_or_identifier) = ObjectIdentifier::String(std::move((yyvsp[0].string)), true); }
 #line 1787 "Expression.tab.c"
     break;
 
-  case 77: /* object: STRING  */
-#line 225 "Expression.y"
-                                            { (yyval.string_or_identifier) = ObjectIdentifier::String(std::move((yyvsp[0].string)), true); }
+  case 77: /* document: IDENTIFIER  */
+#line 222 "Expression.y"
+                                            { (yyval.string_or_identifier) = ObjectIdentifier::String(std::move((yyvsp[0].string)), false, true);}
 #line 1793 "Expression.tab.c"
     break;
 
-  case 78: /* object: id_or_cell  */
+  case 78: /* object: STRING  */
 #line 226 "Expression.y"
-                                            { (yyval.string_or_identifier) = ObjectIdentifier::String(std::move((yyvsp[0].string)), false);}
+                                            { (yyval.string_or_identifier) = ObjectIdentifier::String(std::move((yyvsp[0].string)), true); }
 #line 1799 "Expression.tab.c"
     break;
 
+  case 79: /* object: id_or_cell  */
+#line 227 "Expression.y"
+                                            { (yyval.string_or_identifier) = ObjectIdentifier::String(std::move((yyvsp[0].string)), false);}
+#line 1805 "Expression.tab.c"
+    break;
 
-#line 1803 "Expression.tab.c"
+
+#line 1809 "Expression.tab.c"
 
       default: break;
     }
@@ -1995,5 +2001,5 @@ yyreturnlab:
   return yyresult;
 }
 
-#line 229 "Expression.y"
+#line 230 "Expression.y"
 
