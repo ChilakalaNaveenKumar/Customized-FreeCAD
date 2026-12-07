@@ -270,6 +270,29 @@ class MaterialTestCases(unittest.TestCase):
             FreeCAD.closeDocument(doc.Name)
             param.SetString("DefaultMaterial", saved)
 
+    def testNoMaterialLibrariesDoesNotBreakNewShapes(self):
+        """New shapes can be created when no material library is installed"""
+        param = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Material/Resources")
+        names = (
+            "UseBuiltInMaterials",
+            "UseMaterialsFromWorkbenches",
+            "UseMaterialsFromConfigDir",
+            "UseMaterialsFromCustomDir",
+        )
+        saved = {name: param.GetBool(name, True) for name in names}
+        for name in names:
+            param.SetBool(name, False)
+        self.MaterialManager.refresh()
+        doc = FreeCAD.newDocument("NoLibrariesTest")
+        try:
+            box = doc.addObject("Part::Box", "Box")
+            self.assertIsNotNone(box.ShapeMaterial)
+        finally:
+            FreeCAD.closeDocument(doc.Name)
+            for name in names:
+                param.SetBool(name, saved[name])
+            self.MaterialManager.refresh()
+
     def testMissingMaterialDoesNotBreakDocumentLoad(self):
         """A document whose ShapeMaterial card is gone still opens cleanly"""
         doc = FreeCAD.newDocument("MissingMaterialTest")

@@ -191,7 +191,14 @@ std::shared_ptr<Material> MaterialManager::defaultMaterial()
         material = getManager().getMaterial(defaultMaterialUUID());
     }
     catch (const MaterialNotFound&) {
-        material = getManager().getMaterial(QStringLiteral("7f9fd73b-50c9-41d8-b7b2-575a030c1eeb"));
+        try {
+            material =
+                getManager().getMaterial(QStringLiteral("7f9fd73b-50c9-41d8-b7b2-575a030c1eeb"));
+        }
+        catch (const MaterialNotFound&) {
+            // no material libraries installed at all
+            material = std::make_shared<Material>();
+        }
     }
     // work on a copy so the colours do not change the cached library material
     material = std::make_shared<Material>(*material);
