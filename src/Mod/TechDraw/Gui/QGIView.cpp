@@ -1222,8 +1222,11 @@ int QGIView::exactFontSize(std::string fontFamily, double nominalSize)
 
     QFontMetricsF fm(font);
     double capHeight = fm.capHeight();
+    if (capHeight <= 0.0) {
+        return static_cast<int>(sceneSize);
+    }
     double ratio = sceneSize / capHeight;
-    return (int)sceneSize * ratio;
+    return static_cast<int>(sceneSize * ratio);
 }
 
 void QGIView::makeMark(double xPos, double yPos, QColor color)
