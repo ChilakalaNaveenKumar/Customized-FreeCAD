@@ -47,9 +47,7 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return (
-        header
-        + """
+    return header + """
 
 To run the example from Python console use:
 from femexamples.constraint_selfweight_cantilever import setup
@@ -64,7 +62,6 @@ l = 32 m, yields just from self weight, means max sigma around 235 n/mm2
 max deformation = 576.8 mm
 
 """
-    )
 
 
 def setup(doc=None, solvertype="ccxtools", test_mode=False):
@@ -102,6 +99,7 @@ def setup(doc=None, solvertype="ccxtools", test_mode=False):
             "Unknown or unsupported solver type: {}. "
             "No solver object was created.\n".format(solvertype)
         )
+        solver_obj = None
     if solvertype == "ccxtools":
         solver_obj.SplitInputWriter = False
         solver_obj.AnalysisType = "static"
@@ -109,7 +107,8 @@ def setup(doc=None, solvertype="ccxtools", test_mode=False):
         solver_obj.ThermoMechSteadyState = False
         solver_obj.MatrixSolverType = "default"
         solver_obj.IterationsControlParameterTimeUse = False
-    analysis.addObject(solver_obj)
+    if solver_obj is not None:
+        analysis.addObject(solver_obj)
 
     # material
     material_obj = ObjectsFem.makeMaterialSolid(doc, "FemMaterial")

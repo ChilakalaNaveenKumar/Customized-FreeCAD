@@ -59,9 +59,7 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return (
-        header
-        + """
+    return header + """
 
 To run the example from Python console use:
 from femexamples.material_nl_platewithhole import setup
@@ -85,7 +83,6 @@ TODO nonlinear material: give more information, use values from harry
 TODO compare results with example from HarryvL
 
 """
-    )
 
 
 def setup(doc=None, solvertype="ccxtools"):
@@ -130,6 +127,7 @@ def setup(doc=None, solvertype="ccxtools"):
             "Unknown or unsupported solver type: {}. "
             "No solver object was created.\n".format(solvertype)
         )
+        solver_obj = None
     if solvertype == "ccxtools":
         solver_obj.SplitInputWriter = False
         solver_obj.AnalysisType = "static"
@@ -138,7 +136,8 @@ def setup(doc=None, solvertype="ccxtools"):
         solver_obj.IterationsControlParameterTimeUse = False
         solver_obj.GeometricalNonlinearity = True
         solver_obj.MaterialNonlinearity = True
-    analysis.addObject(solver_obj)
+    if solver_obj is not None:
+        analysis.addObject(solver_obj)
 
     # linear material
     material_obj = ObjectsFem.makeMaterialSolid(doc, "Material_lin")

@@ -49,9 +49,7 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return (
-        header
-        + """
+    return header + """
 
 To run the example from Python console use:
 from femexamples.equation_magnetodynamics_2D_elmer import setup
@@ -60,7 +58,6 @@ setup()
 Magnetodynamic2D equation - Elmer solver
 
 """
-    )
 
 
 def setup(doc=None, solvertype="elmer"):
@@ -137,11 +134,13 @@ def setup(doc=None, solvertype="elmer"):
             "Unknown or unsupported solver type: {}. "
             "No solver object was created.\n".format(solvertype)
         )
+        solver_obj = None
         return doc
 
     # analysis
     analysis = ObjectsFem.makeAnalysis(doc, "Analysis")
-    analysis.addObject(solver_obj)
+    if solver_obj is not None:
+        analysis.addObject(solver_obj)
 
     # materials
     mat_manager = Materials.MaterialManager()
@@ -215,6 +214,7 @@ def setup(doc=None, solvertype="elmer"):
     doc.recompute()
     if FreeCAD.GuiUp:
         import FemGui
+
         shell.ViewObject.Transparency = 50
         shell.ViewObject.Document.activeView().fitAll()
         FemGui.setActiveAnalysis(analysis)

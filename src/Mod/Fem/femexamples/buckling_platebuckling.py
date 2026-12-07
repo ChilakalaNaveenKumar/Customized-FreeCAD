@@ -47,9 +47,7 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return (
-        header
-        + """
+    return header + """
 
 To run the example from Python console use:
 from femexamples.buckling_platebuckling import setup
@@ -60,7 +58,6 @@ See forum topic post:
 https://forum.freecad.org/viewtopic.php?f=18&t=20217&start=110#p509935
 
 """
-    )
 
 
 def setup(doc=None, solvertype="ccxtools"):
@@ -94,6 +91,7 @@ def setup(doc=None, solvertype="ccxtools"):
             "Unknown or unsupported solver type: {}. "
             "No solver object was created.\n".format(solvertype)
         )
+        solver_obj = None
     if solvertype == "ccxtools":
         solver_obj.SplitInputWriter = False
         solver_obj.AnalysisType = "buckling"
@@ -103,7 +101,8 @@ def setup(doc=None, solvertype="ccxtools"):
         solver_obj.MatrixSolverType = "default"
         solver_obj.IterationsControlParameterTimeUse = False
         solver_obj.BucklingFactors = 1
-    analysis.addObject(solver_obj)
+    if solver_obj is not None:
+        analysis.addObject(solver_obj)
 
     # shell thickness
     thickness_obj = ObjectsFem.makeElementGeometry2D(doc, 50, "Thickness")

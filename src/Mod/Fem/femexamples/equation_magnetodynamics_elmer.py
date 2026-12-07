@@ -50,9 +50,7 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return (
-        header
-        + """
+    return header + """
 
 To run the example from Python console use:
 from femexamples.equation_magnetodynamics_elmer import setup
@@ -61,7 +59,6 @@ setup()
 Magnetodynamic equation - Elmer solver
 
 """
-    )
 
 
 def setup(doc=None, solvertype="elmer"):
@@ -122,7 +119,9 @@ def setup(doc=None, solvertype="elmer"):
             "Unknown or unsupported solver type: {}. "
             "No solver object was created.\n".format(solvertype)
         )
-    analysis.addObject(solver_obj)
+        solver_obj = None
+    if solver_obj is not None:
+        analysis.addObject(solver_obj)
 
     # material
 

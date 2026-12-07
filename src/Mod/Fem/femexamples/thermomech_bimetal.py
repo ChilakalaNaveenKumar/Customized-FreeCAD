@@ -30,7 +30,6 @@ setup()
 
 """
 
-
 import FreeCAD
 from FreeCAD import Rotation
 from FreeCAD import Vector
@@ -59,9 +58,7 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return (
-        header
-        + """
+    return header + """
 
 To run the example from Python console use:
 from femexamples.thermomech_bimetal import setup
@@ -78,7 +75,6 @@ this file has 7.15 mm max deflection
 
 
 """
-    )
 
 
 def setup(doc=None, solvertype="ccxtools", test_mode=False):
@@ -142,6 +138,7 @@ def setup(doc=None, solvertype="ccxtools", test_mode=False):
             "Unknown or unsupported solver type: {}. "
             "No solver object was created.\n".format(solvertype)
         )
+        solver_obj = None
     if solvertype == "ccxtools":
         solver_obj.AnalysisType = "thermomech"
         solver_obj.GeometricalNonlinearity = False
@@ -151,7 +148,8 @@ def setup(doc=None, solvertype="ccxtools", test_mode=False):
         solver_obj.SplitInputWriter = False
         solver_obj.IncrementsMaximum = 2000
         # solver_obj.IterationsControlParameterTimeUse = True  # thermomech spine
-    analysis.addObject(solver_obj)
+    if solver_obj is not None:
+        analysis.addObject(solver_obj)
 
     # material
     material_obj_bottom = ObjectsFem.makeMaterialSolid(doc, "MaterialCopper")

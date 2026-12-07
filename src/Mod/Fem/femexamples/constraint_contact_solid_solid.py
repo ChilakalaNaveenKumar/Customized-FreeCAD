@@ -52,9 +52,7 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return (
-        header
-        + """
+    return header + """
 
 To run the example from Python console use:
 from femexamples.constraint_contact_solid_solid import setup
@@ -66,7 +64,6 @@ https://forum.freecad.org/viewtopic.php?f=18&t=20276
 constraint contact for solid to solid mesh
 
 """
-    )
 
 
 def setup(doc=None, solvertype="ccxtools"):
@@ -131,6 +128,7 @@ def setup(doc=None, solvertype="ccxtools"):
             "Unknown or unsupported solver type: {}. "
             "No solver object was created.\n".format(solvertype)
         )
+        solver_obj = None
     if solvertype == "ccxtools":
         solver_obj.AnalysisType = "static"
         solver_obj.GeometricalNonlinearity = False
@@ -148,7 +146,8 @@ def setup(doc=None, solvertype="ccxtools"):
         solver_obj.TimeEnd = 1.0
         solver_obj.IterationsUserDefinedIncrementations = True  # parameter DIRECT
         """
-    analysis.addObject(solver_obj)
+    if solver_obj is not None:
+        analysis.addObject(solver_obj)
 
     # material
     material_obj = ObjectsFem.makeMaterialSolid(doc, "MechanicalMaterial")

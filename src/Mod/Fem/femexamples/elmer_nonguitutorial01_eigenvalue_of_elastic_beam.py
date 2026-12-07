@@ -47,9 +47,7 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return (
-        header
-        + """
+    return header + """
 
 To run the example from Python console use:
 from femexamples.elmer_nonguitutorial01_eigenvalue_of_elastic_beam import setup
@@ -60,7 +58,6 @@ See forum topic post:
 https://forum.freecad.org/viewtopic.php?t=56590
 
 """
-    )
 
 
 def setup(doc=None, solvertype="elmer"):
@@ -101,6 +98,7 @@ def setup(doc=None, solvertype="elmer"):
             "Unknown or unsupported solver type: {}. "
             "No solver object was created.\n".format(solvertype)
         )
+        solver_obj = None
     if solvertype == "ccxtools":
         solver_obj.AnalysisType = "frequency"
         solver_obj.GeometricalNonlinearity = False
@@ -110,7 +108,8 @@ def setup(doc=None, solvertype="elmer"):
         solver_obj.EigenmodesCount = 5
         solver_obj.EigenmodeHighLimit = 1000000.0
         solver_obj.EigenmodeLowLimit = 0.01
-    analysis.addObject(solver_obj)
+    if solver_obj is not None:
+        analysis.addObject(solver_obj)
 
     # material
     material_obj = ObjectsFem.makeMaterialSolid(doc, "MechanicalMaterial")

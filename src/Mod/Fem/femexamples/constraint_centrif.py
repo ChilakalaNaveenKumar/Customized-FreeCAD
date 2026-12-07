@@ -51,9 +51,7 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return (
-        header
-        + """
+    return header + """
 
 To run the example from Python console use:
 from femexamples.constraint_centrif import setup
@@ -66,7 +64,6 @@ https://forum.freecad.org/viewtopic.php?f=18&t=57770
 constraint centrif, concerning CENTRIF label from ccx's *DLOAD card
 
 """
-    )
 
 
 def setup(doc=None, solvertype="ccxtools"):
@@ -143,6 +140,7 @@ def setup(doc=None, solvertype="ccxtools"):
             "Unknown or unsupported solver type: {}. "
             "No solver object was created.\n".format(solvertype)
         )
+        solver_obj = None
     if solvertype == "ccxtools":
         solver_obj.AnalysisType = "static"
         solver_obj.GeometricalNonlinearity = False
@@ -150,7 +148,8 @@ def setup(doc=None, solvertype="ccxtools"):
         solver_obj.MatrixSolverType = "default"
         solver_obj.IterationsControlParameterTimeUse = False
         solver_obj.SplitInputWriter = False
-    analysis.addObject(solver_obj)
+    if solver_obj is not None:
+        analysis.addObject(solver_obj)
 
     # materials
     material_obj_scotty = ObjectsFem.makeMaterialSolid(doc, "Steel_Scotty")

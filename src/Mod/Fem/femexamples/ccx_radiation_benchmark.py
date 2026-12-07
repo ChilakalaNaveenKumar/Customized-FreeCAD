@@ -44,9 +44,7 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return (
-        header
-        + """
+    return header + """
 
 To run the example from Python console use:
 from femexamples.ccx_radiation_benchmark import setup
@@ -57,7 +55,6 @@ Based on standard NAFEMS benchmark T2
 Analytical solution - 927 K at the end with radiation heat flux
 
 """
-    )
 
 
 def setup(doc=None, solvertype="calculix"):
@@ -96,9 +93,11 @@ def setup(doc=None, solvertype="calculix"):
             "Unknown or unsupported solver type: {}. "
             "No solver object was created.\n".format(solvertype)
         )
+        solver_obj = None
         return doc
 
-    analysis.addObject(solver_obj)
+    if solver_obj is not None:
+        analysis.addObject(solver_obj)
 
     # material
     material_obj = ObjectsFem.makeMaterialSolid(doc, "MechanicalMaterial")
@@ -114,7 +113,7 @@ def setup(doc=None, solvertype="calculix"):
     material_obj.Material = mat
     material_obj.References = [(cylinder, "Solid1")]
     analysis.addObject(material_obj)
-    
+
     # initial temperature
     con_inittemp = ObjectsFem.makeConstraintInitialTemperature(doc, "InitialTemperature")
     con_inittemp.InitialTemperature = 273.0

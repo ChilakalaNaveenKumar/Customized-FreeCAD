@@ -50,9 +50,7 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return (
-        header
-        + """
+    return header + """
 
 To run the example from Python console use:
 from femexamples.constraint_section_print import setup
@@ -65,7 +63,6 @@ https://forum.freecad.org/viewtopic.php?t=43044
 constraint section print with volume elements
 
 """
-    )
 
 
 def setup(doc=None, solvertype="ccxtools", test_mode=False):
@@ -79,18 +76,18 @@ def setup(doc=None, solvertype="ccxtools", test_mode=False):
     manager.add_explanation_obj(doc, get_explanation(manager.get_header(get_information())))
 
     # geometric objects. Create curves by points
-    p1 = Vector(-105, 0, 0);
-    p2 = Vector(47, 0, 0);
-    p3 = Vector(67, 0, 0);
-    p4 = Vector(-19, 65, 0);
-    p5 = Vector(0, 47, 0);
+    p1 = Vector(-105, 0, 0)
+    p2 = Vector(47, 0, 0)
+    p3 = Vector(67, 0, 0)
+    p4 = Vector(-19, 65, 0)
+    p5 = Vector(0, 47, 0)
     base_curves = [
         Part.ArcOfCircle(p1, p4, p3),
         Part.ArcOfCircle(-p2, p5, p2),
         Part.LineSegment(p1, -p2),
-        Part.LineSegment(p2, p3)
+        Part.LineSegment(p2, p3),
     ]
-    sorted_edges, = Part.sortEdges(tuple(map(Part.Edge, base_curves)))
+    (sorted_edges,) = Part.sortEdges(tuple(map(Part.Edge, base_curves)))
     base_wire = Part.Wire(sorted_edges)
     face = Part.makeFace(base_wire)
     # split face with edge and retrieve faces
@@ -126,6 +123,7 @@ def setup(doc=None, solvertype="ccxtools", test_mode=False):
             "Unknown or unsupported solver type: {}. "
             "No solver object was created.\n".format(solvertype)
         )
+        solver_obj = None
     if solvertype == "ccxtools":
         solver_obj.SplitInputWriter = False
         solver_obj.AnalysisType = "static"
@@ -133,7 +131,8 @@ def setup(doc=None, solvertype="ccxtools", test_mode=False):
         solver_obj.ThermoMechSteadyState = False
         solver_obj.MatrixSolverType = "default"
         solver_obj.IterationsControlParameterTimeUse = False
-    analysis.addObject(solver_obj)
+    if solver_obj is not None:
+        analysis.addObject(solver_obj)
 
     # material
     mat_manager = Materials.MaterialManager()

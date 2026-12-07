@@ -71,6 +71,7 @@ def setup_cantilever_base_face(doc=None, solvertype="ccxtools"):
             "Unknown or unsupported solver type: {}. "
             "No solver object was created.\n".format(solvertype)
         )
+        solver_obj = None
     if solvertype == "ccxtools":
         solver_obj.AnalysisType = "static"
         solver_obj.GeometricalNonlinearity = False
@@ -78,7 +79,8 @@ def setup_cantilever_base_face(doc=None, solvertype="ccxtools"):
         solver_obj.MatrixSolverType = "default"
         solver_obj.IterationsControlParameterTimeUse = False
         solver_obj.SplitInputWriter = False
-    analysis.addObject(solver_obj)
+    if solver_obj is not None:
+        analysis.addObject(solver_obj)
 
     # shell thickness
     thickness_obj = ObjectsFem.makeElementGeometry2D(doc, 1000, "Thickness")

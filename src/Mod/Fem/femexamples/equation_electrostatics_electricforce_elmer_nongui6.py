@@ -49,9 +49,7 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return (
-        header
-        + """
+    return header + """
 
 To run the example from Python console use:
 from femexamples.equation_electrostatics_electricforce_elmer_nongui6 import setup
@@ -64,7 +62,6 @@ https://forum.freecad.org/viewtopic.php?f=18&t=41488&start=40#p373292
 Electrostatics equation in FreeCAD FEM-Elmer
 
 """
-    )
 
 
 def setup(doc=None, solvertype="elmer"):
@@ -117,7 +114,9 @@ def setup(doc=None, solvertype="elmer"):
             "Unknown or unsupported solver type: {}. "
             "No solver object was created.\n".format(solvertype)
         )
-    analysis.addObject(solver_obj)
+        solver_obj = None
+    if solver_obj is not None:
+        analysis.addObject(solver_obj)
 
     # material
     mat_manager = Materials.MaterialManager()
@@ -166,6 +165,7 @@ def setup(doc=None, solvertype="elmer"):
     doc.recompute()
     if FreeCAD.GuiUp:
         import FemGui
+
         FemGui.setActiveAnalysis(analysis)
         fusion.ViewObject.Document.activeView().viewAxonometric()
         fusion.ViewObject.Document.activeView().fitAll()

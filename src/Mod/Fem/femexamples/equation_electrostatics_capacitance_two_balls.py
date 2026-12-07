@@ -51,9 +51,7 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return (
-        header
-        + """
+    return header + """
 
 To run the example from Python console use:
 from femexamples.equation_electrostatics_capacitance_two_balls import setup
@@ -66,7 +64,6 @@ https://forum.freecad.org/viewtopic.php?f=18&t=41488&start=90#p412047
 Electrostatics equation in FreeCAD FEM-Elmer
 
 """
-    )
 
 
 def setup(doc=None, solvertype="elmer"):
@@ -123,7 +120,9 @@ def setup(doc=None, solvertype="elmer"):
             "Unknown or unsupported solver type: {}. "
             "No solver object was created.\n".format(solvertype)
         )
-    analysis.addObject(solver_obj)
+        solver_obj = None
+    if solver_obj is not None:
+        analysis.addObject(solver_obj)
 
     # material
     material_obj = ObjectsFem.makeMaterialFluid(doc, "Air")

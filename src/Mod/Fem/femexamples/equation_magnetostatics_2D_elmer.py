@@ -50,9 +50,7 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return (
-        header
-        + """
+    return header + """
 
 To run the example from Python console use:
 from femexamples.equation_magnetostatics_2D_elmer import setup
@@ -61,7 +59,6 @@ setup()
 Magnetodynamic2D equation - Elmer solver
 
 """
-    )
 
 
 def setup(doc=None, solvertype="elmer"):
@@ -185,7 +182,12 @@ def setup(doc=None, solvertype="elmer"):
     Cut.recompute(True)
 
     # shell object to combine cut with rod
-    Shape = Part.makeShell(Horseshoe_lower.Shape.Faces + Horseshoe_U.Shape.Faces + Horseshoe_upper.Shape.Faces + Cut.Shape.Faces)
+    Shape = Part.makeShell(
+        Horseshoe_lower.Shape.Faces
+        + Horseshoe_U.Shape.Faces
+        + Horseshoe_upper.Shape.Faces
+        + Cut.Shape.Faces
+    )
     Shell = doc.addObject("Part::Feature", "Shell")
     Shell.Shape = Shape
 
@@ -213,8 +215,10 @@ def setup(doc=None, solvertype="elmer"):
             "Unknown or unsupported solver type: {}. "
             "No solver object was created.\n".format(solvertype)
         )
+        solver_obj = None
         return doc
-    analysis.addObject(solver_obj)
+    if solver_obj is not None:
+        analysis.addObject(solver_obj)
 
     # materials
 

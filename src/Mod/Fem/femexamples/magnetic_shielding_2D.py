@@ -27,7 +27,6 @@ from femexamples.magnetic_shielding_2D import setup
 setup()
 """
 
-
 import sys
 import FreeCAD
 
@@ -52,9 +51,7 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return (
-        header
-        + """
+    return header + """
 
 To run the example from Python console use:
 from femexamples.magnetic_shielding_2D import setup
@@ -63,7 +60,6 @@ setup()
 Magnetostatic equation - Elmer solver
 
 """
-    )
 
 
 def setup(doc=None, solvertype="elmer"):
@@ -111,7 +107,9 @@ def setup(doc=None, solvertype="elmer"):
             "Unknown or unsupported solver type: {}. "
             "No solver object was created.\n".format(solvertype)
         )
-    analysis.addObject(solver_obj)
+        solver_obj = None
+    if solver_obj is not None:
+        analysis.addObject(solver_obj)
 
     # material
     mat_manager = Materials.MaterialManager()
@@ -125,7 +123,7 @@ def setup(doc=None, solvertype="elmer"):
     iron_obj.UUID = iron.UUID
     iron_obj.Material = iron.Properties
 
-    air_obj.References = [(shell, ("Face1","Face3"))]
+    air_obj.References = [(shell, ("Face1", "Face3"))]
     iron_obj.References = [(shell, ("Face2",))]
     analysis.addObject(air_obj)
     analysis.addObject(iron_obj)

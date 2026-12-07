@@ -52,9 +52,7 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return (
-        header
-        + """
+    return header + """
 
 To run the example from Python console use:
 from femexamples.constraint_tie import setup
@@ -67,7 +65,6 @@ https://forum.freecad.org/viewtopic.php?f=18&t=42783
 constraint tie, bond two surfaces together (solid mesh only)
 
 """
-    )
 
 
 def setup(doc=None, solvertype="ccxtools"):
@@ -120,6 +117,7 @@ def setup(doc=None, solvertype="ccxtools"):
             "Unknown or unsupported solver type: {}. "
             "No solver object was created.\n".format(solvertype)
         )
+        solver_obj = None
     if solvertype == "ccxtools":
         solver_obj.AnalysisType = "static"
         solver_obj.GeometricalNonlinearity = False
@@ -127,7 +125,8 @@ def setup(doc=None, solvertype="ccxtools"):
         solver_obj.MatrixSolverType = "default"
         solver_obj.IterationsControlParameterTimeUse = False
         solver_obj.SplitInputWriter = False
-    analysis.addObject(solver_obj)
+    if solver_obj is not None:
+        analysis.addObject(solver_obj)
 
     # material
     material_obj = ObjectsFem.makeMaterialSolid(doc, "MechanicalMaterial")

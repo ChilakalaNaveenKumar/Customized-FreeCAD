@@ -46,9 +46,7 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return (
-        header
-        + """
+    return header + """
 
 To run the example from Python console use:
 from femexamples.spark_gap import setup
@@ -57,7 +55,6 @@ setup()
 Spark gap - Axisymmetric model
 The electrodes are represented by their profiles
 """
-    )
 
 
 def setup(doc=None, solvertype="elmer"):
@@ -78,10 +75,10 @@ def setup(doc=None, solvertype="elmer"):
     p1 = Vector(0.0, 0.0, 0.0)
     p2 = Vector(10.0, 20.0, 0.0)
     p3 = Vector(2.0, 20.0, 0.0)
-    p4 = Vector(2, (r_border**2 - 2**2)**0.5, 0.0)
-    
-    # ground points    
-    p5 = Vector(2, -(r_border**2 - 2**2)**0.5, 0.0)
+    p4 = Vector(2, (r_border**2 - 2**2) ** 0.5, 0.0)
+
+    # ground points
+    p5 = Vector(2, -((r_border**2 - 2**2) ** 0.5), 0.0)
     p6 = Vector(0, -d, 0.0)
     p7 = Vector(30, -d, 0.0)
     p8 = Vector(30, -d - 5, 0.0)
@@ -95,7 +92,7 @@ def setup(doc=None, solvertype="elmer"):
     shape = Part.makeFace(Part.Wire([contour, border]))
     face = FreeCAD.ActiveDocument.addObject("Part::Feature", "Face")
     face.Shape = shape
-    
+
     # analysis
     analysis = ObjectsFem.makeAnalysis(doc, "Analysis")
 
@@ -117,9 +114,11 @@ def setup(doc=None, solvertype="elmer"):
             "Unknown or unsupported solver type: {}. "
             "No solver object was created.\n".format(solvertype)
         )
+        solver_obj = None
         return doc
 
-    analysis.addObject(solver_obj)
+    if solver_obj is not None:
+        analysis.addObject(solver_obj)
 
     # materials
     mat_manager = Materials.MaterialManager()
@@ -179,6 +178,7 @@ def setup(doc=None, solvertype="elmer"):
     doc.recompute()
     if FreeCAD.GuiUp:
         import FemGui
+
         face.ViewObject.Transparency = 50
         face.ViewObject.Document.activeView().fitAll()
         FemGui.setActiveAnalysis(analysis)

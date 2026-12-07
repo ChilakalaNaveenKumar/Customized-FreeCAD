@@ -42,16 +42,14 @@ def get_information():
         "meshtype": "face",
         "meshelement": "Quad4",
         "constraints": ["fixed", "force"],
-        "solvers": ["ccxtools", "mystran"], # elmer disabled until mesh has groups
+        "solvers": ["ccxtools", "mystran"],  # elmer disabled until mesh has groups
         "material": "solid",
         "equations": ["mechanical"],
     }
 
 
 def get_explanation(header=""):
-    return (
-        header
-        + """
+    return header + """
 
 To run the example from Python console use:
 from femexamples.buckling_platebuckling import setup
@@ -69,7 +67,6 @@ one each mesh node on one edge 100 N tension force
 Does not work on Z88 because Z88 does not support quad4 elements
 
 """
-    )
 
 
 def setup(doc=None, solvertype="ccxtools"):
@@ -136,6 +133,7 @@ def setup(doc=None, solvertype="ccxtools"):
             "Unknown or unsupported solver type: {}. "
             "No solver object was created.\n".format(solvertype)
         )
+        solver_obj = None
 
     if solvertype == "ccxtools":
         solver_obj.SplitInputWriter = False
@@ -144,7 +142,8 @@ def setup(doc=None, solvertype="ccxtools"):
         solver_obj.ThermoMechSteadyState = False
         solver_obj.MatrixSolverType = "default"
         solver_obj.IterationsControlParameterTimeUse = False
-    analysis.addObject(solver_obj)
+    if solver_obj is not None:
+        analysis.addObject(solver_obj)
 
     # shell thickness
     thickness_obj = ObjectsFem.makeElementGeometry2D(doc, 0.3, "Thickness")

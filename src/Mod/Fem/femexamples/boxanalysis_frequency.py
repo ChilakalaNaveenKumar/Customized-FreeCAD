@@ -24,6 +24,8 @@
 # *                                                                         *
 # ***************************************************************************
 
+import FreeCAD
+
 import ObjectsFem
 
 from . import manager
@@ -44,9 +46,7 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return (
-        header
-        + """
+    return header + """
 
 To run the example from Python console use:
 from femexamples.boxanalysis_frequency import setup
@@ -57,7 +57,6 @@ See forum topic post:
 ...
 
 """
-    )
 
 
 def setup(doc=None, solvertype="ccxtools", test_mode=False):
@@ -86,7 +85,12 @@ def setup(doc=None, solvertype="ccxtools", test_mode=False):
         solver_obj.EigenmodesCount = 10
         solver_obj.EigenmodeHighLimit = 1000000.0
         solver_obj.EigenmodeLowLimit = 0.01
-    analysis.addObject(solver_obj)
+        analysis.addObject(solver_obj)
+    else:
+        FreeCAD.Console.PrintWarning(
+            "Unknown or unsupported solver type: {}. "
+            "No solver object was created.\n".format(solvertype)
+        )
 
     doc.recompute()
     return doc

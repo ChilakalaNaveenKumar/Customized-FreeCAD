@@ -51,9 +51,7 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return (
-        header
-        + """
+    return header + """
 
 To run the example from Python console use:
 from femexamples.constraint_contact_shell_shell import setup
@@ -67,7 +65,6 @@ based on https://forum.freecad.org/viewtopic.php?f=18&t=42228#p359488
 contact example shell to shell elements
 
 """
-    )
 
 
 def setup(doc=None, solvertype="ccxtools"):
@@ -150,6 +147,7 @@ def setup(doc=None, solvertype="ccxtools"):
             "Unknown or unsupported solver type: {}. "
             "No solver object was created.\n".format(solvertype)
         )
+        solver_obj = None
     if solvertype == "ccxtools":
         solver_obj.AnalysisType = "static"
         solver_obj.Output3d = True
@@ -159,7 +157,8 @@ def setup(doc=None, solvertype="ccxtools"):
         solver_obj.MatrixSolverType = "default"
         solver_obj.IterationsControlParameterTimeUse = False
         solver_obj.SplitInputWriter = False
-    analysis.addObject(solver_obj)
+    if solver_obj is not None:
+        analysis.addObject(solver_obj)
 
     # shell thickness
     shell_thick = ObjectsFem.makeElementGeometry2D(doc, 0.5, "ShellThickness")

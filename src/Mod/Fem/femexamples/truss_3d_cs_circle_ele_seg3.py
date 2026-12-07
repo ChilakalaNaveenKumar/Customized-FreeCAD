@@ -51,9 +51,7 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return (
-        header
-        + """
+    return header + """
 
 # To run the example from Python console use,
 # (works even after an edit without restart of FreeCAD):
@@ -74,7 +72,6 @@ Z88 official example 2, crane beam
 - max deflection Mystran : x.xx mm
 - max deflection Z88 : 8.19 mm  # one seg2 truss element foreach bar
 """
-    )
 
 
 def setup(doc=None, solvertype="ccxtools"):
@@ -415,6 +412,7 @@ def setup(doc=None, solvertype="ccxtools"):
             "Unknown or unsupported solver type: {}. "
             "No solver object was created.\n".format(solvertype)
         )
+        solver_obj = None
     if solvertype == "ccxtools":
         solver_obj.SplitInputWriter = False
         solver_obj.AnalysisType = "static"
@@ -422,7 +420,8 @@ def setup(doc=None, solvertype="ccxtools"):
         solver_obj.ThermoMechSteadyState = False
         solver_obj.MatrixSolverType = "default"
         solver_obj.IterationsControlParameterTimeUse = False
-    analysis.addObject(solver_obj)
+    if solver_obj is not None:
+        analysis.addObject(solver_obj)
 
     # beam section
     beamsection_obj = ObjectsFem.makeElementGeometry1D(

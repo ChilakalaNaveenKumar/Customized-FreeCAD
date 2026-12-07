@@ -51,9 +51,7 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return (
-        header
-        + """
+    return header + """
 
 To run the example from Python console use:
 from femexamples.material_multiple_tensionrod_twoboxes import setup
@@ -64,7 +62,6 @@ See forum topic post:
 ...
 
 """
-    )
 
 
 def setup(doc=None, solvertype="ccxtools"):
@@ -123,6 +120,7 @@ def setup(doc=None, solvertype="ccxtools"):
             "Unknown or unsupported solver type: {}. "
             "No solver object was created.\n".format(solvertype)
         )
+        solver_obj = None
     if solvertype == "ccxtools":
         solver_obj.SplitInputWriter = False
         solver_obj.AnalysisType = "static"
@@ -130,7 +128,8 @@ def setup(doc=None, solvertype="ccxtools"):
         solver_obj.ThermoMechSteadyState = False
         solver_obj.MatrixSolverType = "default"
         solver_obj.IterationsControlParameterTimeUse = False
-    analysis.addObject(solver_obj)
+    if solver_obj is not None:
+        analysis.addObject(solver_obj)
 
     # materials
     material_obj_low = ObjectsFem.makeMaterialSolid(doc, "MechanicalMaterialLow")

@@ -47,9 +47,7 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return (
-        header
-        + """
+    return header + """
 
 To run the example from Python console use:
 from femexamples.frequency_beamsimple import setup
@@ -62,7 +60,6 @@ https://forum.freecad.org/viewtopic.php?f=18&t=58959#p506565
 simple frequency analysis
 
 """
-    )
 
 
 def setup(doc=None, solvertype="ccxtools"):
@@ -97,6 +94,7 @@ def setup(doc=None, solvertype="ccxtools"):
             "Unknown or unsupported solver type: {}. "
             "No solver object was created.\n".format(solvertype)
         )
+        solver_obj = None
     if solvertype == "ccxtools":
         solver_obj.SplitInputWriter = False
         solver_obj.AnalysisType = "frequency"
@@ -107,7 +105,8 @@ def setup(doc=None, solvertype="ccxtools"):
         solver_obj.EigenmodesCount = 10
         solver_obj.EigenmodeHighLimit = 1000000.0
         solver_obj.EigenmodeLowLimit = 0.01
-    analysis.addObject(solver_obj)
+    if solver_obj is not None:
+        analysis.addObject(solver_obj)
 
     # material
     material_obj = analysis.addObject(ObjectsFem.makeMaterialSolid(doc, "MechanicalMaterial"))[0]

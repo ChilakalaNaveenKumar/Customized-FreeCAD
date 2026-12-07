@@ -26,7 +26,6 @@
 
 import FreeCAD
 
-
 # ************************************************************************************************
 # setup and run examples by Python
 
@@ -60,7 +59,7 @@ def run_all():
     run_example("buckling_platebuckling", run_solver=True)
     run_example("ccx_buckling_flexuralbuckling", run_solver=True)
     run_example("ccx_cantilever_faceload", run_solver=True)
-    run_example("ccx_cantilever_hexa20faceload", run_solver=True)
+    run_example("ccx_cantilever_ele_hexa20", run_solver=True)
     run_example("ccx_cantilever_nodeload", run_solver=True)
     run_example("ccx_cantilever_prescribeddisplacement", run_solver=True)
     run_example("constraint_contact_shell_shell", run_solver=True)
@@ -78,8 +77,8 @@ def run_all():
     run_example("equation_flow_turbulent_elmer_2D", run_solver=True)
     run_example("equation_flux_elmer", run_solver=True)
     run_example("equation_magnetodynamics_elmer", run_solver=True)
-    run_example("equation_magnetodynamics_2D_elmer.py", run_solver=True)
-    run_example("equation_magnetostatics_2D_elmer.py", run_solver=True)
+    run_example("equation_magnetodynamics_2D_elmer", run_solver=True)
+    run_example("equation_magnetostatics_2D_elmer", run_solver=True)
     run_example("frequency_beamsimple", run_solver=True)
     run_example("material_multiple_bendingbeam_fiveboxes", run_solver=True)
     run_example("material_multiple_bendingbeam_fivefaces", run_solver=True)
@@ -101,7 +100,7 @@ def setup_all():
     run_example("buckling_platebuckling")
     run_example("ccx_buckling_flexuralbuckling")
     run_example("ccx_cantilever_faceload")
-    run_example("ccx_cantilever_hexa20faceload")
+    run_example("ccx_cantilever_ele_hexa20")
     run_example("ccx_cantilever_nodeload")
     run_example("ccx_cantilever_prescribeddisplacement")
     run_example("constraint_contact_shell_shell")
@@ -119,8 +118,8 @@ def setup_all():
     run_example("equation_flow_turbulent_elmer_2D")
     run_example("equation_flux_elmer")
     run_example("equation_magnetodynamics_elmer")
-    run_example("equation_magnetodynamics_2D_elmer.py")
-    run_example("equation_magnetostatics_2D_elmer.py")
+    run_example("equation_magnetodynamics_2D_elmer")
+    run_example("equation_magnetostatics_2D_elmer")
     run_example("frequency_beamsimple")
     run_example("material_multiple_bendingbeam_fiveboxes")
     run_example("material_multiple_bendingbeam_fivefaces")
@@ -170,8 +169,8 @@ def run_mesh_generation(doc, analysis=None):
 
         # make geometry invisible, and mesh visible, like in the other examples
         if FreeCAD.GuiUp:
-            gmsh.ViewObject.Visibility=True
-            gmsh.Shape.ViewObject.Visibility=False
+            gmsh.ViewObject.Visibility = True
+            gmsh.Shape.ViewObject.Visibility = False
 
     for netgen in netgen_generators:
         if netgen.FemMesh.NodeCount > 0:
@@ -182,7 +181,7 @@ def run_mesh_generation(doc, analysis=None):
         tool.compute()
 
 
-def run_analysis(doc, base_name, analysis=None, filepath="", run_solver=False,  blocking=True):
+def run_analysis(doc, base_name, analysis=None, filepath="", run_solver=False, blocking=True):
 
     from os.path import join, exists
     from os import makedirs
@@ -267,7 +266,7 @@ def run_example(example, solver=None, base_name=None, run_solver=False, blocking
     # find all analysis
     analysis = []
     for obj in doc.Objects:
-        if obj.isDerivedFrom('Fem::FemAnalysis'):
+        if obj.isDerivedFrom("Fem::FemAnalysis"):
             analysis.append(obj)
 
     if not analysis:
@@ -302,9 +301,7 @@ def get_meshname():
 def get_header(information):
     return """{name}
 
-{information}""".format(
-        name=information["name"], information=print_info_dict(information)
-    )
+{information}""".format(name=information["name"], information=print_info_dict(information))
 
 
 def print_info_dict(information):

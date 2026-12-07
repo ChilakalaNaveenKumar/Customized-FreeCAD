@@ -47,9 +47,7 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return (
-        header
-        + """
+    return header + """
 
 To run the example from Python console use:
 from femexamples.buckling_lateraltorsionalbuckling import setup
@@ -70,7 +68,6 @@ flange load for a buckling factor of 1.00:
 43280000 Nmm / 278.6 mm = 155348 N
 
 """
-    )
 
 
 def setup(doc=None, solvertype="ccxtools"):
@@ -120,6 +117,7 @@ def setup(doc=None, solvertype="ccxtools"):
             "Unknown or unsupported solver type: {}. "
             "No solver object was created.\n".format(solvertype)
         )
+        solver_obj = None
     if solvertype == "ccxtools":
         solver_obj.SplitInputWriter = False
         solver_obj.AnalysisType = "buckling"
@@ -128,7 +126,8 @@ def setup(doc=None, solvertype="ccxtools"):
         solver_obj.MatrixSolverType = "default"
         solver_obj.IterationsControlParameterTimeUse = False
         solver_obj.BucklingFactors = 1
-    analysis.addObject(solver_obj)
+    if solver_obj is not None:
+        analysis.addObject(solver_obj)
 
     # shell thicknesses
     thickness_flanges = ObjectsFem.makeElementGeometry2D(doc, 10.7, "Thickness_Flanges")

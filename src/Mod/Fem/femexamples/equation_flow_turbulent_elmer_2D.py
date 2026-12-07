@@ -53,9 +53,7 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return (
-        header
-        + """
+    return header + """
 
 To run the example from Python console use:
 from femexamples.equation_flow_turbulent_elmer_2D import setup
@@ -64,7 +62,6 @@ setup()
 Flow and Heat equation in turbulent flow - Elmer solver
 
 """
-    )
 
 
 def setup(doc=None, solvertype="elmer"):
@@ -112,8 +109,10 @@ def setup(doc=None, solvertype="elmer"):
             "Unknown or unsupported solver type: {}. "
             "No solver object was created.\n".format(solvertype)
         )
+        solver_obj = None
         return doc
-    analysis.addObject(solver_obj)
+    if solver_obj is not None:
+        analysis.addObject(solver_obj)
 
     # solver settings
     equation_flow.IdrsParameter = 3
@@ -225,6 +224,7 @@ def setup(doc=None, solvertype="elmer"):
     doc.recompute()
     if FreeCAD.GuiUp:
         import FemGui
+
         shell.ViewObject.Transparency = 50
         shell.ViewObject.Document.activeView().fitAll()
         FemGui.setActiveAnalysis(analysis)
