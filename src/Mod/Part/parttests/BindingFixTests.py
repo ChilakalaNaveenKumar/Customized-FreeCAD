@@ -329,3 +329,13 @@ class PartRefineFeatureTests(unittest.TestCase):
             self.assertGreater(refine.Shape.ElementMapSize, 0)
         finally:
             FreeCAD.closeDocument(doc.Name)
+
+
+class PartGeom2dErrorTests(unittest.TestCase):
+    def test_bspline2d_knot_errors_are_occ_errors(self):
+        curve = Part.Geom2d.BSplineCurve2d()
+        curve.buildFromPoles([Base.Vector2d(0, 0), Base.Vector2d(1, 1), Base.Vector2d(2, 0)])
+        with self.assertRaises(Part.OCCError):
+            curve.getKnot(100)
+        with self.assertRaises(Part.OCCError):
+            curve.setKnot(100, 0.5)

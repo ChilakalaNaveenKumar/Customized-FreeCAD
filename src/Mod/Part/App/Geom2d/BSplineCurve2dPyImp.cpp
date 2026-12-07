@@ -281,13 +281,19 @@ PyObject* BSplineCurve2dPy::setKnot(PyObject* args)
         return nullptr;
     }
 
-    Handle(Geom2d_BSplineCurve)
-        curve = Handle(Geom2d_BSplineCurve)::DownCast(getGeometry2dPtr()->handle());
-    if (M == -1) {
-        curve->SetKnot(Index, K);
+    try {
+        Handle(Geom2d_BSplineCurve)
+            curve = Handle(Geom2d_BSplineCurve)::DownCast(getGeometry2dPtr()->handle());
+        if (M == -1) {
+            curve->SetKnot(Index, K);
+        }
+        else {
+            curve->SetKnot(Index, K, M);
+        }
     }
-    else {
-        curve->SetKnot(Index, K, M);
+    catch (Standard_Failure& e) {
+        PyErr_SetString(PartExceptionOCCError, e.GetMessageString());
+        return nullptr;
     }
 
     Py_Return;
@@ -300,11 +306,17 @@ PyObject* BSplineCurve2dPy::getKnot(PyObject* args)
         return nullptr;
     }
 
-    Handle(Geom2d_BSplineCurve)
-        curve = Handle(Geom2d_BSplineCurve)::DownCast(getGeometry2dPtr()->handle());
-    double M = curve->Knot(Index);
+    try {
+        Handle(Geom2d_BSplineCurve)
+            curve = Handle(Geom2d_BSplineCurve)::DownCast(getGeometry2dPtr()->handle());
+        double M = curve->Knot(Index);
 
-    return Py_BuildValue("d", M);
+        return Py_BuildValue("d", M);
+    }
+    catch (Standard_Failure& e) {
+        PyErr_SetString(PartExceptionOCCError, e.GetMessageString());
+        return nullptr;
+    }
 }
 
 PyObject* BSplineCurve2dPy::setKnots(PyObject* args)
