@@ -246,8 +246,8 @@ class ifc_vp_object:
             changed.append(self.Object.ViewObject)
         # reveal children
         for child in self.Object.OutListRecursive:
-            if getattr(child, "ShapeMode", 0) == 2:
-                child.ShapeMode = 1
+            if getattr(child, "ShapeMode", None) == "None":
+                child.ShapeMode = "Coin"
                 changed.append(child.ViewObject)
         self.Object.Document.recompute()
         for vobj in changed:

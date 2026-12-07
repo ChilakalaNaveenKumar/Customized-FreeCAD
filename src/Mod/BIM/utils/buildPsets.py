@@ -52,7 +52,7 @@ class PropertyDefHandler(xml.sax.ContentHandler):
 
     def __init__(self, pset):
         super().__init__()
-        self.line = pset.strip(".xml") + ";"
+        self.line = (pset[:-4] if pset.endswith(".xml") else pset) + ";"
         self.currentprop = None
         self.currenttype = None
         self.charbuffer = []

@@ -259,6 +259,12 @@ def api_run(*args, **kwargs):
     if len(args) > 1:
         ifcfile = args[1]
         for d in FreeCAD.listDocuments().values():
+            # in locked mode the ifcfile belongs to the document itself
+            if (
+                hasattr(d, "Modified")
+                and getattr(getattr(d, "Proxy", None), "ifcfile", None) == ifcfile
+            ):
+                d.Modified = True
             for o in d.Objects:
                 if hasattr(o, "Proxy") and hasattr(o.Proxy, "ifcfile"):
                     if o.Proxy.ifcfile == ifcfile:
@@ -477,6 +483,11 @@ def get_project(obj):
     proj_types = ("IfcProject", "IfcProjectLibrary")
     if isinstance(obj, ifcopenshell.file):
         for d in FreeCAD.listDocuments().values():
+            if (
+                hasattr(d, "IfcFilePath")
+                and getattr(getattr(d, "Proxy", None), "ifcfile", None) == obj
+            ):
+                return d
             for o in d.Objects:
                 if hasattr(o, "Proxy") and hasattr(o.Proxy, "ifcfile"):
                     if o.Proxy.ifcfile == obj:

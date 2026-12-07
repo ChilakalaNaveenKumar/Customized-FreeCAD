@@ -78,17 +78,17 @@ class IFC_Expand:
 
     def Activated(self):
         ns = []
+        document = FreeCAD.ActiveDocument
         for obj in FreeCADGui.Selection.getSelection():
             if hasattr(obj.ViewObject, "Proxy"):
                 if hasattr(obj.ViewObject.Proxy, "hasChildren"):
                     if obj.ViewObject.Proxy.hasChildren(obj):
                         no = obj.ViewObject.Proxy.expandChildren(obj)
                         ns.extend(no)
-        else:
+        if not FreeCADGui.Selection.getSelection():
             from . import ifc_generator
             from . import ifc_tools
 
-            document = FreeCAD.ActiveDocument
             ifc_generator.delete_ghost(document)
             ifcfile = ifc_tools.get_ifcfile(document)
             if ifcfile:

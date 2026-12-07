@@ -242,3 +242,29 @@ class TestArchRegressions(TestArchBase.TestArchBase):
         Arch.removeComponents(box)
         self.document.recompute()
         self.assertNotIn(box, wall.Additions)
+
+    def test_native_ifc_locked_document_is_flagged_modified(self):
+        """An IFC change in a locked document marks the document as modified."""
+        from nativeifc import ifc_tools
+
+        ifc_tools.convert_document(self.document, None, 1, 0)
+        ifcfile = self.document.Proxy.ifcfile
+        self.document.Modified = False
+        self.assertEqual(ifc_tools.get_project(ifcfile), self.document)
+        ifc_tools.api_run("root.create_entity", ifcfile, ifc_class="IfcWall")
+        self.assertTrue(self.document.Modified)
+
+    def test_native_ifc_regrouping_an_element(self):
+        """Moving an element from one IFC group to another works."""
+        import ifcopenshell
+        import ifcopenshell.api
+        from nativeifc import ifc_tools
+
+        ifcfile = ifcopenshell.api.run("project.create_file", version="IFC4")
+        wall = ifcopenshell.api.run("root.create_entity", ifcfile, ifc_class="IfcWall")
+        group1 = ifcopenshell.api.run("group.add_group", ifcfile, name="One")
+        group2 = ifcopenshell.api.run("group.add_group", ifcfile, name="Two")
+        ifcopenshell.api.run("group.assign_group", ifcfile, products=[wall], group=group1)
+        ifc_tools.create_relationship(None, None, group2, wall, ifcfile)
+        groups = [a.RelatingGroup for a in wall.HasAssignments if a.RelatedObjects]
+        self.assertEqual(groups, [group2])
