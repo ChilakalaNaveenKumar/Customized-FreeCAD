@@ -753,3 +753,55 @@ class TestWriterBase(unittest.TestCase):
         writer = writerbase.FemInputWriter(analysis, solver, None, member, None, None)
         self.assertIsNone(writer.femmesh)
         self.assertFalse(writer.split_inpfile)
+
+
+class TestNastran95Read(unittest.TestCase):
+    def read_mesh(self, cards):
+        import os
+
+        import Fem
+
+        path = os.path.join(FreeCAD.getTempPath(), "robustness_nastran95.inp")
+        with open(path, "w") as f:
+            f.write("\n".join(cards) + "\n")
+        mesh = Fem.read(path)
+        os.remove(path)
+        return mesh
+
+    @staticmethod
+    def grid(number, x, y, z):
+        return "GRID    " + str(number).ljust(16) + str(x).ljust(8) + str(y).ljust(8) + str(z)
+
+    @staticmethod
+    def card(name, number, nodes):
+        return (
+            name.ljust(8)
+            + str(number).ljust(8)
+            + "200".ljust(8)
+            + "".join(str(n).ljust(8) for n in nodes)
+        )
+
+    def test_tetra_is_a_volume(self):
+        cards = [
+            self.grid(1, 0, 0, 0),
+            self.grid(2, 1, 0, 0),
+            self.grid(3, 0, 1, 0),
+            self.grid(4, 0, 0, 1),
+            self.card("CTETRA", 1, [1, 2, 3, 4]),
+        ]
+        mesh = self.read_mesh(cards)
+        self.assertEqual(mesh.VolumeCount, 1)
+        self.assertEqual(mesh.FaceCount, 0)
+
+    def test_wedge_is_a_penta(self):
+        cards = [
+            self.grid(1, 0, 0, 0),
+            self.grid(2, 1, 0, 0),
+            self.grid(3, 0, 1, 0),
+            self.grid(4, 0, 0, 1),
+            self.grid(5, 1, 0, 1),
+            self.grid(6, 0, 1, 1),
+            self.card("CWEDGE", 1, [1, 2, 3, 4, 5, 6]),
+        ]
+        mesh = self.read_mesh(cards)
+        self.assertEqual(mesh.VolumeCount, 1)

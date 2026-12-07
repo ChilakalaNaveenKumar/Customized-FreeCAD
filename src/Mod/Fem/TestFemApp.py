@@ -61,6 +61,7 @@ from femtest.app.test_robustness import TestFormulaParser as FemTest33
 from femtest.app.test_robustness import TestGeomTools as FemTest34
 from femtest.app.test_robustness import TestFemMeshToMesh as FemTest35
 from femtest.app.test_robustness import TestWriterBase as FemTest36
+from femtest.app.test_robustness import TestNastran95Read as FemTest37
 
 # dummy usage to get flake8 and lgtm quiet
 False if FemTest01.__name__ else True
@@ -98,3 +99,4 @@ False if FemTest33.__name__ else True
 False if FemTest34.__name__ else True
 False if FemTest35.__name__ else True
 False if FemTest36.__name__ else True
+False if FemTest37.__name__ else True

@@ -1240,7 +1240,7 @@ class CTETRANastran95Element: public NastranElement
     }
     void addToMesh(SMESHDS_Mesh* meshds) override
     {
-        meshds->AddFaceWithID(elements[0], elements[1], elements[2], elements[3], element_id);
+        meshds->AddVolumeWithID(elements[0], elements[1], elements[2], elements[3], element_id);
     }
 };
 
@@ -1477,7 +1477,7 @@ void FemMesh::readNastran95(const std::string& Filename)
         }
 
         // 1D
-        else if (line1.substr(0, 6) == "CBAR") {
+        else if (line1.substr(0, 4) == "CBAR") {
             elem = std::make_shared<CBARElement>();
             elem->read(line1, "");
         }
@@ -1511,7 +1511,7 @@ void FemMesh::readNastran95(const std::string& Filename)
         else if (line1.find("CWEDGE") != std::string::npos) {
             // d011121a.inp
             // CWEDGE  11      200     6       17      16      106     117     116
-            elem = std::make_shared<CTETRANastran95Element>();
+            elem = std::make_shared<CWEDGEElement>();
             elem->read(line1, "");
         }
         else if (line1.find("CHEXA1") != std::string::npos) {
