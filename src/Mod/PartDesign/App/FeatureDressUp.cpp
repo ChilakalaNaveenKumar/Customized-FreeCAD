@@ -23,10 +23,13 @@
  ***************************************************************************/
 
 #include <charconv>
+#include <map>
+#include <unordered_map>
 #include <utility>
 
 #include <BRep_Builder.hxx>
 #include <BRep_Tool.hxx>
+#include <Standard_Failure.hxx>
 #include <TopExp.hxx>
 #include <TopoDS.hxx>
 #include <TopoDS_Edge.hxx>
@@ -284,6 +287,71 @@ void DressUp::dressSolidsSeparately(
         FC_THROWM(Base::CADKernelError, "edge does not belong to a solid of the shape");
     }
     result.makeElementCompound(parts);
+}
+
+bool DressUp::dressEdgeGroupsSeparately(
+    TopoShape& result,
+    const TopoShape& base,
+    const std::vector<TopoShape>& edges,
+    const SolidDressUp& dressUp
+)
+{
+    // edges that share a vertex belong to one group
+    std::vector<std::size_t> group(edges.size());
+    std::unordered_map<TopoDS_Shape, std::size_t, Part::ShapeHasher, Part::ShapeHasher> owner;
+    const auto root = [&group](std::size_t i) {
+        while (group[i] != i) {
+            i = group[i] = group[group[i]];
+        }
+        return i;
+    };
+    for (std::size_t i = 0; i < edges.size(); ++i) {
+        group[i] = i;
+        for (TopExp_Explorer xp(edges[i].getShape(), TopAbs_VERTEX); xp.More(); xp.Next()) {
+            auto found = owner.emplace(xp.Current(), i);
+            if (!found.second) {
+                group[root(i)] = root(found.first->second);
+            }
+        }
+    }
+    std::map<std::size_t, std::vector<TopoShape>> groups;
+    for (std::size_t i = 0; i < edges.size(); ++i) {
+        groups[root(i)].push_back(edges[i]);
+    }
+    if (groups.size() < 2) {
+        return false;
+    }
+    try {
+        TopoShape current = base;
+        bool first = true;
+        for (const auto& [id, members] : groups) {
+            std::vector<TopoShape> own;
+            for (const auto& edge : members) {
+                // the earlier steps rebuilt the solid: find the same edge again by geometry
+                auto same = first ? std::vector<TopoShape> {edge}
+                                  : current.findSubShapesWithSharedVertex(edge);
+                if (same.size() != 1) {
+                    return false;
+                }
+                own.push_back(same.front());
+            }
+            TopoShape step(0, result.Hasher);
+            dressUp(step, current, own);
+            if (step.isNull()) {
+                return false;
+            }
+            current = step;
+            first = false;
+        }
+        result = current;
+        return true;
+    }
+    catch (const Standard_Failure&) {
+        return false;
+    }
+    catch (const Base::Exception&) {
+        return false;
+    }
 }
 
 std::string DressUp::referenceOwnerLabel() const

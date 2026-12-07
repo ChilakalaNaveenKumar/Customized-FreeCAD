@@ -82,6 +82,14 @@ protected:
         const std::vector<TopoShape>& edges,
         const SolidDressUp& dressUp
     );
+    // Dress the groups of connected edges one after the other (an OCC blend of
+    // separate groups at once can fail); false if that is not possible.
+    static bool dressEdgeGroupsSeparately(
+        TopoShape& result,
+        const TopoShape& base,
+        const std::vector<TopoShape>& edges,
+        const SolidDressUp& dressUp
+    );
 
     void onChanged(const App::Property* prop) override;
     void onBaseFeatureRerouted(

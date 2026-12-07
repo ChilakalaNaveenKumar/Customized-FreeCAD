@@ -126,12 +126,14 @@ App::DocumentObjectExecReturn* Fillet::execute()
             fillet(shape, baseShape, edges);
         }
         catch (...) {
+            shape = TopoShape(0, getDocument()->getStringHasher());
             // solids that only touch each other cannot be dressed as one compound
-            if (baseShape.countSubShapes(TopAbs_SOLID) < 2) {
+            if (baseShape.countSubShapes(TopAbs_SOLID) >= 2) {
+                dressSolidsSeparately(shape, baseShape, edges, fillet);
+            }
+            else if (!dressEdgeGroupsSeparately(shape, baseShape, edges, fillet)) {
                 throw;
             }
-            shape = TopoShape(0, getDocument()->getStringHasher());
-            dressSolidsSeparately(shape, baseShape, edges, fillet);
         }
         if (shape.isNull()) {
             return new App::DocumentObjectExecReturn(
@@ -155,7 +157,17 @@ App::DocumentObjectExecReturn* Fillet::execute()
         this->rawShape = shape;
         shape = refineShapeIfActive(shape);
         // a valid solid must not become an invalid one (e.g. size above a neighbouring blend)
-        if (baseShape.isValid() && !shape.isValid()) {
+        const auto invalid = [&](const TopoShape& result) {
+            return baseShape.isValid() && !result.isValid();
+        };
+        if (invalid(shape)) {
+            TopoShape retry(0, getDocument()->getStringHasher());
+            if (dressEdgeGroupsSeparately(retry, baseShape, edges, fillet)) {
+                this->rawShape = retry;
+                shape = refineShapeIfActive(retry);
+            }
+        }
+        if (invalid(shape)) {
             return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP(
                 "Exception",
                 "Fillet produced an invalid shape, the size is probably too large for the "

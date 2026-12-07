@@ -323,3 +323,55 @@ class TestFillet(unittest.TestCase):
         self.Doc.recompute()
         self.assertNotIn("Invalid", fillet.State)
         self.assertTrue(fillet.Shape.isValid())
+
+    def testFilletOnFacesOfSeparatePillars(self):
+        # GH-33432: side faces of two pillars on one plate dress together like one by one
+        import Part
+
+        V = FreeCAD.Vector
+
+        def rect(sketch, x, y, w, h):
+            p = [V(x, y, 0), V(x + w, y, 0), V(x + w, y + h, 0), V(x, y + h, 0)]
+            for i in range(4):
+                sketch.addGeometry(Part.LineSegment(p[i], p[(i + 1) % 4]))
+
+        body = self.Doc.addObject("PartDesign::Body", "PillarBody")
+        plate = body.newObject("Sketcher::SketchObject", "PlateSketch")
+        plate.AttachmentSupport = [(body.Origin.OriginFeatures[3], "")]
+        plate.MapMode = "FlatFace"
+        rect(plate, 0, 0, 100, 60)
+        pad = body.newObject("PartDesign::Pad", "Plate")
+        pad.Profile = plate
+        pad.Length = 5
+        pillars = body.newObject("Sketcher::SketchObject", "PillarSketch")
+        pillars.AttachmentSupport = [(body.Origin.OriginFeatures[3], "")]
+        pillars.MapMode = "FlatFace"
+        pillars.AttachmentOffset = FreeCAD.Placement(V(0, 0, 5), FreeCAD.Rotation())
+        for x in (10, 40, 70):
+            rect(pillars, x, 10, 10, 10)
+        pad2 = body.newObject("PartDesign::Pad", "Pillars")
+        pad2.Profile = pillars
+        pad2.Length = 30
+        self.Doc.recompute()
+        faces = [
+            "Face%d" % (i + 1)
+            for i, f in enumerate(pad2.Shape.Faces)
+            if f.CenterOfMass.z > 6 and abs(f.normalAt(0, 0).y + 1) < 1e-6
+        ]
+        self.assertEqual(len(faces), 3)
+        one = body.newObject("PartDesign::Fillet", "One")
+        one.Base = (pad2, faces[:1])
+        one.Radius = 1
+        self.Doc.recompute()
+        self.assertTrue(one.isValid())
+        removed = pad2.Shape.Volume - one.Shape.Volume
+        body.removeObject(one)
+        self.Doc.removeObject(one.Name)
+        dressUp = body.newObject("PartDesign::Fillet", "AllThree")
+        dressUp.Base = (pad2, faces)
+        dressUp.Radius = 1
+        self.Doc.recompute()
+        self.assertTrue(dressUp.isValid(), dressUp.getStatusString())
+        self.assertTrue(dressUp.Shape.isValid())
+        self.assertEqual(len(dressUp.Shape.Solids), 1)
+        self.assertAlmostEqual(pad2.Shape.Volume - dressUp.Shape.Volume, 3 * removed, 4)

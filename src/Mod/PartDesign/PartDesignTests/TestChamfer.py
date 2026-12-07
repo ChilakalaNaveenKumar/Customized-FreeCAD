@@ -186,3 +186,58 @@ class TestChamfer(unittest.TestCase):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestChamfer")
         # print ("omit closing document for debugging")
+
+    def testChamferOnPillarFacesIsRightOrAnError(self):
+        # GH-33432: side faces of pillars on a plate, edges that meet in convex and concave corners
+        import Part
+
+        V = FreeCAD.Vector
+
+        def rect(sketch, x, y, w, h):
+            p = [V(x, y, 0), V(x + w, y, 0), V(x + w, y + h, 0), V(x, y + h, 0)]
+            for i in range(4):
+                sketch.addGeometry(Part.LineSegment(p[i], p[(i + 1) % 4]))
+
+        body = self.Doc.addObject("PartDesign::Body", "PillarBody")
+        plate = body.newObject("Sketcher::SketchObject", "PlateSketch")
+        plate.AttachmentSupport = [(body.Origin.OriginFeatures[3], "")]
+        plate.MapMode = "FlatFace"
+        rect(plate, 0, 0, 100, 60)
+        pad = body.newObject("PartDesign::Pad", "Plate")
+        pad.Profile = plate
+        pad.Length = 5
+        pillars = body.newObject("Sketcher::SketchObject", "PillarSketch")
+        pillars.AttachmentSupport = [(body.Origin.OriginFeatures[3], "")]
+        pillars.MapMode = "FlatFace"
+        pillars.AttachmentOffset = FreeCAD.Placement(V(0, 0, 5), FreeCAD.Rotation())
+        for x in (10, 40, 70):
+            rect(pillars, x, 10, 10, 10)
+        pad2 = body.newObject("PartDesign::Pad", "Pillars")
+        pad2.Profile = pillars
+        pad2.Length = 30
+        self.Doc.recompute()
+        faces = [
+            "Face%d" % (i + 1)
+            for i, f in enumerate(pad2.Shape.Faces)
+            if f.CenterOfMass.z > 6 and abs(f.normalAt(0, 0).y + 1) < 1e-6
+        ]
+        self.assertEqual(len(faces), 3)
+        # OCC cannot chamfer every such corner: the result is right or an error, never a wrong solid
+        removed = None
+        for chosen in ([faces[0]], [faces[1]], [faces[2]], faces):
+            dressUp = body.newObject("PartDesign::Chamfer", "Chamfer")
+            dressUp.Base = (pad2, chosen)
+            dressUp.Size = 1
+            self.Doc.recompute()
+            if dressUp.isValid():
+                self.assertTrue(dressUp.Shape.isValid())
+                self.assertGreater(dressUp.Shape.BoundBox.ZMin, -1e-6)
+                volume = pad2.Shape.Volume - dressUp.Shape.Volume
+                if removed is None:
+                    removed = volume
+                self.assertAlmostEqual(volume, len(chosen) * removed, 3)
+            else:
+                self.assertIn("Chamfer", dressUp.getStatusString())
+            body.removeObject(dressUp)
+            self.Doc.removeObject(dressUp.Name)
+        self.assertAlmostEqual(removed, 29.391, 2)

@@ -180,12 +180,14 @@ App::DocumentObjectExecReturn* Chamfer::execute()
             chamfer(shape, TopShape, edges);
         }
         catch (...) {
+            shape = TopoShape(0, getDocument()->getStringHasher());
             // solids that only touch each other cannot be dressed as one compound
-            if (TopShape.countSubShapes(TopAbs_SOLID) < 2) {
+            if (TopShape.countSubShapes(TopAbs_SOLID) >= 2) {
+                dressSolidsSeparately(shape, TopShape, edges, chamfer);
+            }
+            else if (!dressEdgeGroupsSeparately(shape, TopShape, edges, chamfer)) {
                 throw;
             }
-            shape = TopoShape(0, getDocument()->getStringHasher());
-            dressSolidsSeparately(shape, TopShape, edges, chamfer);
         }
         if (shape.isNull()) {
             return new App::DocumentObjectExecReturn(
@@ -209,7 +211,17 @@ App::DocumentObjectExecReturn* Chamfer::execute()
         this->rawShape = shape;
         shape = refineShapeIfActive(shape);
         // a valid solid must not become an invalid one (e.g. size above a neighbouring blend)
-        if (TopShape.isValid() && !shape.isValid()) {
+        const auto invalid = [&](const TopoShape& result) {
+            return TopShape.isValid() && !result.isValid();
+        };
+        if (invalid(shape)) {
+            TopoShape retry(0, getDocument()->getStringHasher());
+            if (dressEdgeGroupsSeparately(retry, TopShape, edges, chamfer)) {
+                this->rawShape = retry;
+                shape = refineShapeIfActive(retry);
+            }
+        }
+        if (invalid(shape)) {
             return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP(
                 "Exception",
                 "Chamfer produced an invalid shape, the size is probably too large for the "
