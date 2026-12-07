@@ -58,6 +58,7 @@ static PyObject* areaSetParams(PyObject*, PyObject* args, PyObject* kwd)
 
     if (args && PySequence_Size(args) > 0) {
         PyErr_SetString(PyExc_ValueError, "Non-keyword argument is not supported");
+        return nullptr;
     }
 
     // Declare variables defined in the NAME field of the CONF parameter list
@@ -556,7 +557,7 @@ else {
 
 std::shared_ptr<Area> restArea = getAreaPtr()->getRestArea(clearedAreas, diameter);
 if (!restArea) {
-    return Py_None;
+    Py_RETURN_NONE;
 }
 auto pyRestArea = Py::asObject(new AreaPy(new Area(*restArea, true)));
 return Py::new_reference_to(pyRestArea);

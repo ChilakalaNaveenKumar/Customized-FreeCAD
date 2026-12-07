@@ -77,3 +77,14 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
         self.assertRoughly(center("G2", -5.0)[1], 24**0.5)
         self.assertRoughly(center("G3", -5.0)[1], -(24**0.5))
         self.assertRoughly(center("G3", 5.0)[0], 1.0)
+
+    def test30_area_sections_drop_duplicate_top_heights(self):
+        """Explicit heights that all land on the top give one section, not several."""
+        area = Path.Area()
+        area.add(Part.makeBox(10, 10, 10))
+        sections = area.makeSections(mode=0, heights=[10.0, 10.00001, 5.0])
+        self.assertEqual(len(sections), 2)
+
+    def test31_area_set_default_params_rejects_positional_args(self):
+        with self.assertRaises(ValueError):
+            Path.Area.setDefaultParams(1)
