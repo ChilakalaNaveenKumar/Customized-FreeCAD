@@ -4956,6 +4956,22 @@ QString PropertyLinkItem::toString(const QVariant& prop) const
 
 QVariant PropertyLinkItem::data(int column, int role) const
 {
+    // an external link whose target is missing keeps it: show it marked (GH-20046)
+    if (!propertyItems.empty() && column == 1
+        && (role == Qt::DisplayRole || role == Qt::ForegroundRole)) {
+        auto xlink = dynamic_cast<const App::PropertyXLink*>(propertyItems[0]);
+        if (xlink && !xlink->getValue() && !Base::Tools::isNullOrEmpty(xlink->getObjectName())) {
+            if (role == Qt::ForegroundRole) {
+                return QVariant::fromValue(QColor(0xff, 0, 0));  // NOLINT
+            }
+            const char* path = xlink->getFilePath();
+            return tr("%1#%2 (missing)")
+                .arg(
+                    QString::fromUtf8(Base::Tools::isNullOrEmpty(path) ? "" : path),
+                    QString::fromUtf8(xlink->getObjectName())
+                );
+        }
+    }
     if (!propertyItems.empty() && column == 1
         && (role == Qt::ForegroundRole || role == Qt::ToolTipRole)) {
         if (auto propLink = dynamic_cast<const App::PropertyLinkBase*>(propertyItems[0])) {

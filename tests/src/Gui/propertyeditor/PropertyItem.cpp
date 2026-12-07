@@ -4,10 +4,13 @@
 #include <QDebug>
 #include <QDoubleSpinBox>
 #include <QLineEdit>
+#include <QTemporaryDir>
 #include <QtTest/QTest>
 
 #include <App/Application.h>
 #include <App/Document.h>
+#include <App/DocumentObject.h>
+#include <App/PropertyLinks.h>
 #include <App/PropertyUnits.h>
 #include <Base/Quantity.h>
 
@@ -87,6 +90,39 @@ private Q_SLOTS:
         QCOMPARE(editor.value(), 5.0e9);
         floatItem->setEditorData(&editor, QVariant(-5.0e9));
         QCOMPARE(editor.value(), -5.0e9);
+    }
+
+    // GH-20046: an external link whose file is missing still shows its stored target
+    void test_missingExternalLinkShowsStoredTarget()  // NOLINT
+    {
+        auto doc = App::GetApplication().newDocument("GH20046");
+        auto obj = doc->addObject("App::DocumentObjectGroup", "Owner");
+        auto prop = freecad_cast<App::PropertyXLink*>(
+            obj->addDynamicProperty("App::PropertyXLink", "Ext")
+        );
+        QVERIFY(prop);
+        QTemporaryDir dir;
+        doc->saveAs(dir.filePath(QStringLiteral("Main.FCStd")).toUtf8().constData());
+        try {
+            prop->setValue(std::string("/nonexistent/gh20046/one.FCStd"), std::string("Body"), {});
+        }
+        catch (const Base::Exception& e) {
+            QFAIL(e.what());
+        }
+        QVERIFY(!prop->getValue());
+        std::unique_ptr<Gui::PropertyEditor::PropertyLinkItem> linkItem(
+            static_cast<Gui::PropertyEditor::PropertyLinkItem*>(
+                Gui::PropertyEditor::PropertyLinkItem::create()
+            )
+        );
+        linkItem->setPropertyData({prop});
+        Gui::PropertyEditor::PropertyItem* base = linkItem.get();  // data() is public there
+        const QString text = base->data(1, Qt::DisplayRole).toString();
+        QVERIFY2(text.contains(QLatin1String("Body")), qPrintable(text));
+        QVERIFY2(text.contains(QLatin1String("one.FCStd")), qPrintable(text));
+        QCOMPARE(base->data(1, Qt::ForegroundRole).value<QColor>(), QColor(0xff, 0, 0));
+        linkItem.reset();
+        App::GetApplication().closeDocument(doc->getName());
     }
 
     void test_camelCaseSplitsTwoWords()  // NOLINT
