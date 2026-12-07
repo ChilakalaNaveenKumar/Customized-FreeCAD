@@ -277,6 +277,12 @@ void NavlibInterface::enableNavigation()
 
     PutFrameTimingSource(TimingSource::SpaceMouse);
 
+#if defined(Q_OS_MAC)
+    // the macOS driver only sends motion to an active, focused connection (GH-33467)
+    Write(navlib::active_k, true);
+    Write(navlib::focus_k, true);
+#endif
+
     Gui::Application::Instance->signalActivateView.connect(
         boost::bind(&NavlibInterface::onViewChanged, this, boost::placeholders::_1));
 
@@ -292,6 +298,12 @@ void NavlibInterface::enableNavigation()
 
 void NavlibInterface::disableNavigation()
 {
+#if defined(Q_OS_MAC)
+    if (IsEnabled()) {
+        Write(navlib::focus_k, false);
+        Write(navlib::active_k, false);
+    }
+#endif
     CNav3D::EnableNavigation(false, errorCode);
 }
 
