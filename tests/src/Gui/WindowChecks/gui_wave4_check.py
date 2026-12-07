@@ -1774,6 +1774,93 @@ def t_32237():
     log("GH-32237 camera before/after MMB drag:", before, after, "PASS" if panned else "FAIL")
 
 
+def t_11637():
+    # "Show on edit" overlay shows a task dialog opened without setEdit (GH-11637)
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    doc = App.newDocument("T11637")
+    pump(500)
+    tv = next(
+        w for w in mw.findChildren(QtWidgets.QWidget) if w.inherits("Gui::TaskView::TaskView")
+    )
+    dock = tv
+    while dock is not None and not isinstance(dock, QtWidgets.QDockWidget):
+        dock = dock.parentWidget()
+    dock.show()
+    dock.raise_()
+
+    def overlay_of(w):
+        while w is not None and not w.inherits("Gui::OverlayTabWidget"):
+            w = w.parentWidget()
+        return w
+
+    toggles = 0
+    for _ in range(2):  # the first toggle may switch off overlays a profile already set
+        Gui.runCommand("Std_DockOverlayAll", 0)
+        toggles += 1
+        pump(800)
+        tw = overlay_of(dock)
+        if tw is not None:
+            break
+    res = {"overlay": tw is not None}
+    if tw is None:
+        chain, w = [], dock
+        while w is not None:
+            chain.append(w.metaObject().className() + ":" + w.objectName())
+            w = w.parentWidget()
+        log("GH-11637 chain", chain, dock.isVisible(), dock.isFloating())
+
+    def set_mode(name):
+        # the auto-mode button opens a popup menu; pick the entry from that menu
+        def pick():
+            m = QtWidgets.QApplication.activePopupWidget()
+            if m is None:
+                return
+            a = next((a for a in m.actions() if a.data() == "OBTN " + name), None)
+            if a is None:
+                m.close()
+                return
+            m.setActiveAction(a)
+            QtWidgets.QApplication.sendEvent(
+                m,
+                QtGui.QKeyEvent(QtCore.QEvent.KeyPress, QtCore.Qt.Key_Return, QtCore.Qt.NoModifier),
+            )
+
+        QtCore.QTimer.singleShot(400, guarded(pick))
+        next(a for a in tw.actions() if a.data() == "OBTN AutoMode").trigger()
+        pump(300)
+
+    if tw is not None:
+        set_mode("EditShow")
+        QtGui.QCursor.setPos(mw.geometry().center())
+        pump(1500)
+        res["shown idle"] = tw.isVisible()
+
+        class Panel:
+            def __init__(self):
+                self.form = QtWidgets.QLabel("GH-11637 panel")
+
+            def accept(self):
+                return True
+
+            def reject(self):
+                return True
+
+        Gui.Control.showDialog(Panel())
+        pump(1500)
+        res["shown with dialog"] = tw.isVisible()
+        Gui.Control.closeDialog()
+        pump(800)
+        set_mode("TaskShow")
+    for _ in range(toggles):
+        Gui.runCommand("Std_DockOverlayAll", 0)
+        pump(500)
+    mw.showMinimized()
+    App.closeDocument(doc.Name)
+    ok = res.get("overlay") and not res.get("shown idle") and res.get("shown with dialog")
+    log("GH-11637", res, "PASS" if ok else "FAIL")
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 for t in [
