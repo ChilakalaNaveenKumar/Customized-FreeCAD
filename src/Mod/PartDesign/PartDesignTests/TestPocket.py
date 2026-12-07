@@ -250,16 +250,18 @@ class TestPocket(unittest.TestCase):
         self.Body.addObject(self.Pocket001)
         self.Pocket001.Profile = self.PocketSketch1
         self.Pocket001.Type = 3
-        # Handle face-naming inconsistency in OCC < 7
-        self.FaceNumber = 7
-        self.Pocket001.UpToFace = (self.Pocket, ["Face" + str(self.FaceNumber)])
+        # the target is the pocket's side wall at y = 2.5, found by geometry, not by index
+        walls = [
+            i + 1
+            for i, f in enumerate(self.Pocket.Shape.Faces)
+            if f.Surface.__class__.__name__ == "Plane"
+            and abs(abs(f.normalAt(0, 0).y) - 1) < 1e-9
+            and abs(f.CenterOfMass.y - 2.5) < 1e-9
+        ]
+        self.assertEqual(len(walls), 1)
+        self.Pocket001.UpToFace = (self.Pocket, ["Face%d" % walls[0]])
         self.Doc.recompute()
-        while (
-            "Invalid" in self.Pocket001.State or round(self.Pocket001.Shape.Volume, 7) != 50.0
-        ) and self.FaceNumber < 11:
-            self.FaceNumber += 1
-            self.Pocket001.UpToFace = (self.Pocket, ["Face" + str(self.FaceNumber)])
-            self.Doc.recompute()
+        self.assertNotIn("Invalid", self.Pocket001.State)
         self.assertAlmostEqual(self.Pocket001.Shape.Volume, 50.0)
 
     def testPocketWithoutBaseIsAnError(self):

@@ -113,7 +113,7 @@ class TestHelix(unittest.TestCase):
         TestSketcherApp.CreateRectangleSketch(gearSketch, (0, 0), (5, 5))
         self.Doc.recompute()
 
-        # xz_plane = body.Origin.OriginFeatures[4]
+        # xz_plane = the body's XZ plane
         # coneSketch.AttachmentSupport = xz_plane
         # coneSketch.MapMode = 'FlatFace'
         helix = self.Doc.addObject("PartDesign::AdditiveHelix", "AdditiveHelix")
@@ -157,7 +157,7 @@ class TestHelix(unittest.TestCase):
             TestSketcherApp.CreateRectangleSketch(
                 gearSketch, (10 * (10**exponent), 0), (1 * (10**exponent), 1 * (10**exponent))
             )
-            xz_plane = body.Origin.OriginFeatures[4]
+            xz_plane = [f for f in body.Origin.OriginFeatures if f.Role == "XZ_Plane"][0]
             gearSketch.AttachmentSupport = xz_plane
             gearSketch.MapMode = "FlatFace"
             self.Doc.recompute()
@@ -215,7 +215,7 @@ class TestHelix(unittest.TestCase):
             TestSketcherApp.CreateRectangleSketch(
                 gearSketch, (10 * (10**exponent), 0), (1 * (10**exponent), 1 * (10**exponent))
             )
-            xz_plane = body.Origin.OriginFeatures[4]
+            xz_plane = [f for f in body.Origin.OriginFeatures if f.Role == "XZ_Plane"][0]
             gearSketch.AttachmentSupport = xz_plane
             gearSketch.MapMode = "FlatFace"
             self.Doc.recompute()
@@ -282,7 +282,7 @@ class TestHelix(unittest.TestCase):
             TestSketcherApp.CreateRectangleSketch(
                 gearSketch, (10 * (10**exponent), 0), (1 * (10**exponent), 1 * (10**exponent))
             )
-            xz_plane = body.Origin.OriginFeatures[4]
+            xz_plane = [f for f in body.Origin.OriginFeatures if f.Role == "XZ_Plane"][0]
             gearSketch.AttachmentSupport = xz_plane
             gearSketch.MapMode = "FlatFace"
             self.Doc.recompute()
@@ -361,7 +361,7 @@ class TestHelix(unittest.TestCase):
         conList.append(Sketcher.Constraint("DistanceX", 1, 10))
         coneSketch.addConstraint(conList)
 
-        xz_plane = body.Origin.OriginFeatures[4]
+        xz_plane = [f for f in body.Origin.OriginFeatures if f.Role == "XZ_Plane"][0]
         coneSketch.AttachmentSupport = xz_plane
         coneSketch.MapMode = "FlatFace"
         helix = self.Doc.addObject("PartDesign::AdditiveHelix", "AdditiveHelix")
@@ -411,7 +411,7 @@ class TestHelix(unittest.TestCase):
         conList.append(Sketcher.Constraint("DistanceX", 1, 10))
         coneSketch.addConstraint(conList)
 
-        xz_plane = body.Origin.OriginFeatures[4]
+        xz_plane = [f for f in body.Origin.OriginFeatures if f.Role == "XZ_Plane"][0]
         coneSketch.AttachmentSupport = xz_plane
         coneSketch.MapMode = "FlatFace"
         helix = self.Doc.addObject("PartDesign::AdditiveHelix", "AdditiveHelix")

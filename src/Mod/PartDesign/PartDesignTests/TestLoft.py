@@ -450,13 +450,12 @@ class TestLoft(unittest.TestCase):
         coneTopSketch.Visibility = False
         self.Doc.recompute()
 
-        pad = body.newObject("PartDesign::Pad", "Pad")
-        pad.Profile = (
-            cone,
-            [
-                "Face3",
-            ],
+        top = max(
+            (i for i, f in enumerate(cone.Shape.Faces) if f.Surface.__class__.__name__ == "Plane"),
+            key=lambda i: cone.Shape.Faces[i].CenterOfMass.z,
         )
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = (cone, ["Face%d" % (top + 1)])
         pad.Length = 10.000000
         pad.TaperAngle = 0.000000
         pad.UseCustomVector = 0
@@ -505,8 +504,14 @@ class TestLoft(unittest.TestCase):
         bottomArea = math.pi * (outerConeBottomRadius**2) - math.pi * (innerConeBottomRadius**2)
         padVolume = topArea * padHeight
         self.assertEqual(len(cone.Shape.Faces), 4)  # Bottom, Inner, Top, Outer
-        self.assertAlmostEqual(cone.Shape.Faces[2].Area, topArea)
-        self.assertAlmostEqual(cone.Shape.Faces[0].Area, bottomArea)
+        # pick the caps by their height, not by their index
+        caps = sorted(
+            (f for f in cone.Shape.Faces if f.Surface.__class__.__name__ == "Plane"),
+            key=lambda f: f.CenterOfMass.z,
+        )
+        self.assertEqual(len(caps), 2)
+        self.assertAlmostEqual(caps[1].Area, topArea)
+        self.assertAlmostEqual(caps[0].Area, bottomArea)
         self.assertAlmostEqual(cone.Shape.Volume, frustumVolume)
         self.assertAlmostEqual(
             pad.Shape.Volume, frustumVolume + padVolume

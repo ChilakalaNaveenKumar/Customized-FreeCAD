@@ -2465,6 +2465,9 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         self.create_t_sketch()
         self.assertEqual(self.Doc.Sketch.Shape.ElementMapSize, 18)
         filename = tempfile.gettempdir() + os.sep + self.Doc.Name
+        self.addCleanup(
+            lambda: os.path.exists(filename + ".FCStd") and os.remove(filename + ".FCStd")
+        )
         # Act
         self.Doc.saveAs(filename)
         App.closeDocument(self.Doc.Name)
