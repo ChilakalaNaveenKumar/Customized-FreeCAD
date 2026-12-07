@@ -30,6 +30,7 @@
 #include <Approx_Curve3d.hxx>
 #include <BRepAdaptor_CompCurve.hxx>
 #include <BRepAdaptor_Curve.hxx>
+#include <boost/algorithm/string/predicate.hpp>
 #include <BRepBuilderAPI_MakeEdge.hxx>
 #include <BRepBuilderAPI_MakeFace.hxx>
 #include <BRepBuilderAPI_MakeVertex.hxx>
@@ -471,6 +472,25 @@ void ImpExpDxfRead::StartImport()
 
 bool ImpExpDxfRead::ReadEntitiesSection()
 {
+    // The active layout's paper space is in ENTITIES; every other layout keeps its entities in a
+    // *Paper_Space<n> block that no INSERT uses, so draw those directly.
+    {
+        DrawingEntityCollector layoutCollector(*this);
+        for (auto it = Blocks.begin(); it != Blocks.end();) {
+            if (!isPaperSpaceLayout(it->first)) {
+                ++it;
+                continue;
+            }
+            for (const auto& [attributes, builders] : it->second.GeometryBuilders) {
+                m_entityAttributes = attributes;
+                for (const auto& builder : builders) {
+                    Collector->AddGeometry(builder);
+                }
+            }
+            it = Blocks.erase(it);
+        }
+    }
+
     // After parsing the BLOCKS section, compose all block definitions
     // into FreeCAD objects before processing the ENTITIES section.
     ComposeBlocks();
@@ -892,6 +912,12 @@ void ImpExpDxfRead::FinishImport()
     CDxfRead::FinishImport();
 }
 
+bool ImpExpDxfRead::isPaperSpaceLayout(const std::string& name) const
+{
+    return m_importPaperSpaceEntities && name.size() > 12
+        && boost::iequals(name.substr(0, 12), "*Paper_Space");
+}
+
 bool ImpExpDxfRead::OnReadBlock(const std::string& name, int flags)
 {
     // Step 1: Check for external references first. This is a critical check.
@@ -919,7 +945,8 @@ bool ImpExpDxfRead::OnReadBlock(const std::string& name, int flags)
             m_stats.systemBlockCounts["Other System Blocks"]++;
         }
 
-        if (!m_importHiddenBlocks) {
+        // other layouts' paper space lives in *Paper_Space<n> blocks; keep them when importing it
+        if (!m_importHiddenBlocks && !isPaperSpaceLayout(name)) {
             return SkipBlockContents();
         }
     }

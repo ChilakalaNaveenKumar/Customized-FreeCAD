@@ -71,6 +71,7 @@ public:
 
     // CDxfRead's virtual functions
     bool OnReadBlock(const std::string& name, int flags) override;
+    bool isPaperSpaceLayout(const std::string& name) const;
     void OnReadLine(const Base::Vector3d& start, const Base::Vector3d& end, bool hidden) override;
     void OnReadPoint(const Base::Vector3d& start) override;
     void OnReadText(

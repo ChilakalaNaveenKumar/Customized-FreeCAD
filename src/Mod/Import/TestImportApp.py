@@ -329,6 +329,39 @@ class DxfArcTest(unittest.TestCase):
         self.assertAlmostEqual(shape.Length, 5.0 * math.pi / 2.0, 3)
         self.assertAlmostEqual(shape.BoundBox.XMin, 10.0, 3)
 
+    def testEveryPaperSpaceLayoutIsImported(self):
+        """Only the active layout's paper space was imported, not the *Paper_Space<n> blocks (#22214)"""
+
+        def line(x, paper):
+            return ["0", "LINE", "8", "0"] + (["67", "1"] if paper else []) + [
+                "10", str(x), "20", "0", "11", str(x), "21", "5"]  # fmt: skip
+
+        lines = ["0", "SECTION", "2", "BLOCKS",
+                 "0", "BLOCK", "8", "0", "2", "*Paper_Space", "70", "0",
+                 "10", "0", "20", "0", "30", "0", "3", "*Paper_Space", "0", "ENDBLK",
+                 "0", "BLOCK", "8", "0", "2", "*Paper_Space0", "70", "0",
+                 "10", "0", "20", "0", "30", "0", "3", "*Paper_Space0"] + line(3, False) + [
+                 "0", "ENDBLK", "0", "ENDSEC",
+                 "0", "SECTION", "2", "ENTITIES"] + line(1, False) + line(2, True) + [
+                 "0", "ENDSEC", "0", "EOF"]  # fmt: skip
+        path = os.path.join(self.tmp, "layouts.dxf")
+        with open(path, "w") as f:
+            f.write("\n".join(lines) + "\n")
+        param = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Draft")
+        old = param.GetBool("dxflayout", False)
+        param.SetBool("dxflayout", True)
+        try:
+            doc = App.newDocument("DxfLayouts")
+            Import.readDXF(path, doc.Name)
+            xs = sorted(
+                round(o.Shape.BoundBox.XMin)
+                for o in doc.Objects
+                if hasattr(o, "Shape") and not o.Shape.isNull()
+            )
+            self.assertEqual(xs, [1, 2, 3])
+        finally:
+            param.SetBool("dxflayout", old)
+
     def testArcAndCircleFollowAnyExtrusionDirection(self):
         """Arcs and circles are mapped through the full OCS, not only (0,0,-1) (OUR-MSO-02)"""
         arc = [
