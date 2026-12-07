@@ -299,6 +299,7 @@ def test_drag_on_gear_joint_of_straight_edges():  # GH-33405
     Gui.ActiveDocument.setEdit(asm)
     pump()
     try:
+        out.write("solve result of the gear joint of two straight edges: %r\n" % (asm.solve(),))
         drag_part(view, "Box2", 12, 8)
         check(True, "dragging a part held by a gear joint of two straight edges does not crash")
     finally:
