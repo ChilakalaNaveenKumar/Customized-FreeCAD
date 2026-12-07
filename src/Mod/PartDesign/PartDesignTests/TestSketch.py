@@ -54,7 +54,7 @@ class TestSketch(unittest.TestCase):
 
         self.assertEqual(sketch.InList, [body])
         self.assertEqual(sketch.OutList, [plane])
-        sketch.AttachmentSupport == [(plane, ("",))]
+        self.assertEqual(sketch.AttachmentSupport, [(plane, ("",))])
 
         self.doc.undo()  # undo renaming
         self.doc.undo()  # undo body creation

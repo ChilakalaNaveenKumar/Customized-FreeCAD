@@ -129,7 +129,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         # Act
         self.Doc.recompute()
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         reverseMap = sketch.Shape.ElementReverseMap
         reverseFaces = [name for name in reverseMap.keys() if name.startswith("Face")]
         edges = [name for name in reverseMap.keys() if name.startswith("Edge")]
@@ -183,7 +183,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         # Act
         self.Doc.recompute()
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         reverseMap = pad.Shape.ElementReverseMap
         faces = [name for name in reverseMap.keys() if name.startswith("Face")]
         edges = [name for name in reverseMap.keys() if name.startswith("Edge")]
@@ -200,7 +200,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         body = self.Doc.addObject("PartDesign::Body", "Body")
         box = self.Doc.addObject("PartDesign::AdditiveBox", "Box")
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         # Act / Assert
         self.assertEqual(len(box.Shape.childShapes()), 0)
         self.Doc.recompute()
@@ -217,7 +217,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         body = self.Doc.addObject("PartDesign::Body", "Body")
         cylinder = self.Doc.addObject("PartDesign::AdditiveCylinder", "Cylinder")
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         # Act / Assert
         self.assertEqual(len(cylinder.Shape.childShapes()), 0)
         self.Doc.recompute()
@@ -242,7 +242,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         body = self.Doc.addObject("PartDesign::Body", "Body")
         sphere = self.Doc.addObject("PartDesign::AdditiveSphere", "Sphere")
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         # Act / Assert
         self.assertEqual(len(sphere.Shape.childShapes()), 0)
         self.Doc.recompute()
@@ -267,7 +267,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         body = self.Doc.addObject("PartDesign::Body", "Body")
         cone = self.Doc.addObject("PartDesign::AdditiveCone", "Cone")
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         # Act / Assert
         self.assertEqual(len(cone.Shape.childShapes()), 0)
         self.Doc.recompute()
@@ -292,7 +292,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         body = self.Doc.addObject("PartDesign::Body", "Body")
         ellipsoid = self.Doc.addObject("PartDesign::AdditiveEllipsoid", "Ellipsoid")
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         # Act / Assert
         self.assertEqual(len(ellipsoid.Shape.childShapes()), 0)
         self.Doc.recompute()
@@ -317,7 +317,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         body = self.Doc.addObject("PartDesign::Body", "Body")
         torus = self.Doc.addObject("PartDesign::AdditiveTorus", "Torus")
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         # Act / Assert
         self.assertEqual(len(torus.Shape.childShapes()), 0)
         self.Doc.recompute()
@@ -342,7 +342,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         body = self.Doc.addObject("PartDesign::Body", "Body")
         prism = self.Doc.addObject("PartDesign::AdditivePrism", "Prism")
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         # Act / Assert
         self.assertEqual(len(prism.Shape.childShapes()), 0)
         self.Doc.recompute()
@@ -367,7 +367,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         body = self.Doc.addObject("PartDesign::Body", "Body")
         wedge = self.Doc.addObject("PartDesign::AdditiveWedge", "Wedge")
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         # Act / Assert
         self.assertEqual(len(wedge.Shape.childShapes()), 0)
         self.Doc.recompute()
@@ -398,7 +398,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         box.Height = 20
         body.addObject(box)
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         # Act
         subbox = self.Doc.addObject("PartDesign::SubtractiveBox", "Box")
         subbox.BaseFeature = box
@@ -417,7 +417,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         box.Height = 20
         body.addObject(box)
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         # Act
         subcylinder = self.Doc.addObject("PartDesign::SubtractiveCylinder", "Cylinder")
         subcylinder.BaseFeature = box
@@ -436,7 +436,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         box.Height = 20
         body.addObject(box)
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         # Act
         subsphere = self.Doc.addObject("PartDesign::SubtractiveSphere", "Sphere")
         subsphere.BaseFeature = box
@@ -455,7 +455,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         box.Height = 20
         body.addObject(box)
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         # Act
         subcone = self.Doc.addObject("PartDesign::SubtractiveCone", "Cone")
         subcone.BaseFeature = box
@@ -474,7 +474,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         box.Height = 20
         body.addObject(box)
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         # Act
         subellipsoid = self.Doc.addObject("PartDesign::SubtractiveEllipsoid", "Ellipsoid")
         subellipsoid.BaseFeature = box
@@ -493,7 +493,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         box.Height = 20
         body.addObject(box)
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         # Act
         subtorus = self.Doc.addObject("PartDesign::SubtractiveTorus", "Torus")
         subtorus.BaseFeature = box
@@ -512,7 +512,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         box.Height = 20
         body.addObject(box)
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         # Act
         subprism = self.Doc.addObject("PartDesign::SubtractivePrism", "Prism")
         subprism.BaseFeature = box
@@ -531,7 +531,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         box.Height = 20
         body.addObject(box)
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         # Act
         subwedge = self.Doc.addObject("PartDesign::SubtractiveWedge", "Wedge")
         subwedge.BaseFeature = box
@@ -547,7 +547,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         sketch = self.Doc.addObject("Sketcher::SketchObject", "Sketch")
         TestSketcherApp.CreateRectangleSketch(sketch, (0, 0), (1, 1))
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         # Act
         pad = self.Doc.addObject("PartDesign::Pad", "Pad")
         pad.Profile = sketch
@@ -726,7 +726,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         TestSketcherApp.CreateRectangleSketch(sketch2, (0, 0), (2, 2))
         sketch2.Placement.move(App.Vector(0, 0, 3))
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         # Act
         loft = self.Doc.addObject("PartDesign::AdditiveLoft", "Loft")
         loft.Profile = sketch
@@ -761,7 +761,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         )
         # Need to set sketch2 placement?
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         # Act
         pipe = self.Doc.addObject("PartDesign::AdditivePipe", "Pipe")
         pipe.Profile = sketch
@@ -792,7 +792,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         sketch = self.Doc.addObject("Sketcher::SketchObject", "Sketch")
         TestSketcherApp.CreateRectangleSketch(sketch, (0, 0), (1, 1))
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         # Act
         helix = self.Doc.addObject("PartDesign::AdditiveHelix", "Helix")
         helix.Profile = sketch
@@ -831,7 +831,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         sketch.MapMode = "FlatFace"
         TestSketcherApp.CreateRectangleSketch(sketch, (1, 1), (1, 1))
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         # Act
         pocket = self.Doc.addObject("PartDesign::Pocket", "Pocket")
         pocket.Profile = sketch
@@ -867,7 +867,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         sketch.MapMode = "FlatFace"
         TestSketcherApp.CreateCircleSketch(sketch, (5, 5), 1)
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         # Act
         hole = self.Doc.addObject("PartDesign::Hole", "Hole")
         hole.Profile = sketch
@@ -903,7 +903,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         groove.Base = App.Vector(0, 0, 0)
         self.Doc.recompute()
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         # Assert
         revMap = groove.Shape.ElementReverseMap  # body.Shape.childShapes()[0].ElementReverseMap
         self.assertEqual(self.countFacesEdgesVertexes(revMap), (5, 9, 6))
@@ -921,7 +921,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         TestSketcherApp.CreateRectangleSketch(sketch2, (1, 1), (2, 2))
         sketch2.Placement.move(App.Vector(0, 0, 3))
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         # Act
         loft = self.Doc.addObject("PartDesign::SubtractiveLoft", "SubLoft")
         loft.Profile = sketch
@@ -929,7 +929,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         body.addObject(loft)
         self.Doc.recompute()
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         # Assert
         revMap = loft.Shape.ElementReverseMap  # body.Shape.childShapes()[0].ElementReverseMap
         self.assertEqual(self.countFacesEdgesVertexes(revMap), (11, 24, 16))
@@ -951,7 +951,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         )
         # Need to set sketch2 placement?
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         # Act
         pipe = self.Doc.addObject("PartDesign::SubtractivePipe", "SubPipe")
         pipe.Profile = sketch
@@ -981,7 +981,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         sketch = self.Doc.addObject("Sketcher::SketchObject", "Sketch")
         TestSketcherApp.CreateRectangleSketch(sketch, (5, 5), (1, 1))
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         # Act
         helix = self.Doc.addObject("PartDesign::SubtractiveHelix", "SubHelix")
         helix.Profile = sketch
@@ -1004,7 +1004,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         body = self.Doc.addObject("PartDesign::Body", "Body")
         box = self.Doc.addObject("PartDesign::AdditiveBox", "Box")
         if body.Shape.ElementMapVersion == "":  # Skip without element maps.
-            return
+            self.skipTest("Element maps are not available")
         chamfer = self.Doc.addObject("PartDesign::Chamfer", "Chamfer")
         chamfer.Base = (
             box,
@@ -1046,7 +1046,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         body = self.Doc.addObject("PartDesign::Body", "Body")
         box = self.Doc.addObject("PartDesign::AdditiveBox", "Box")
         if body.Shape.ElementMapVersion == "":  # Skip without element maps.
-            return
+            self.skipTest("Element maps are not available")
         fillet = self.Doc.addObject("PartDesign::Fillet", "Fillet")
         fillet.Base = (
             box,
@@ -1085,7 +1085,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         body = self.Doc.addObject("PartDesign::Body", "Body")
         box = self.Doc.addObject("PartDesign::AdditiveBox", "Box")
         if body.Shape.ElementMapVersion == "":  # Skip without element maps.
-            return
+            self.skipTest("Element maps are not available")
         multitransform = self.Doc.addObject("PartDesign::MultiTransform", "MultiTransform")
         scaled = self.Doc.addObject("PartDesign::Scaled", "Scaled")
         scaled.Factor = 2
@@ -1108,7 +1108,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         box = self.Doc.addObject("PartDesign::AdditiveBox", "Box")
         shapebinder = self.Doc.addObject("PartDesign::ShapeBinder", "ShapeBinder")
         if body.Shape.ElementMapVersion == "":  # Skip without element maps.
-            return
+            self.skipTest("Element maps are not available")
         # Act / Assert
         body.addObject(box)
         body.addObject(shapebinder)
@@ -1123,7 +1123,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         box = self.Doc.addObject("PartDesign::AdditiveBox", "Box")
         subshapebinder = self.Doc.addObject("PartDesign::SubShapeBinder", "SubShapeBinder")
         if body.Shape.ElementMapVersion == "":  # Skip without element maps.
-            return
+            self.skipTest("Element maps are not available")
         # Act / Assert
         body.addObject(box)
         body.addObject(subshapebinder)
@@ -1145,7 +1145,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         body.addObject(pad)
         self.Doc.recompute()
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         # Assert
         self.assertEqual(sketch.Shape.ElementMapSize, 12)
         self.assertEqual(pad.Shape.ElementMapSize, 30)  # The sketch plus the pad in the map
@@ -1163,7 +1163,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         pad.Profile = plane
         self.Doc.recompute()
         if pad.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         # Assert
         self.assertEqual(plane.Shape.ElementMapSize, 0)
         self.assertEqual(pad.Shape.ElementMapSize, 26)
@@ -1274,7 +1274,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         doc.recompute()
         # Assert
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         self.assertEqual(body.Shape.BoundBox.XMin, 0)
         self.assertEqual(body.Shape.BoundBox.YMin, 0)
         self.assertEqual(body.Shape.BoundBox.ZMin, 0)
@@ -1360,7 +1360,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
 
         # Assert
         if body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         self.assertAlmostEqual(body.Shape.BoundBox.XMin, 0)
         self.assertAlmostEqual(body.Shape.BoundBox.YMin, 0)
         self.assertAlmostEqual(body.Shape.BoundBox.ZMin, 0)
@@ -1540,7 +1540,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         doc.recompute()
         # Assert
         if self.Body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         self.assertEqual(self.Body.Shape.BoundBox.XMin, 0)
         self.assertEqual(self.Body.Shape.BoundBox.YMin, 0)
         self.assertEqual(self.Body.Shape.BoundBox.ZMin, 0)
@@ -1715,7 +1715,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         doc.recompute()
         # Assert
         if self.Body.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         self.assertEqual(self.Body.Shape.BoundBox.XMin, 0)
         self.assertEqual(self.Body.Shape.BoundBox.YMin, 0)
         self.assertEqual(self.Body.Shape.BoundBox.ZMin, 0)
@@ -1798,7 +1798,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         volume4 = body.Shape.Volume
         # Assert
         if body.Shape.ElementMapVersion == "":  # Skip without element maps.
-            return
+            self.skipTest("Element maps are not available")
         reverseMap = body.Shape.childShapes()[0].ElementReverseMap
         faces = [name for name in reverseMap.keys() if name.startswith("Face")]
         edges = [name for name in reverseMap.keys() if name.startswith("Edge")]
@@ -1892,7 +1892,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         volume4 = body.Shape.Volume
         # Assert
         if body.Shape.ElementMapVersion == "":  # Skip without element maps.
-            return
+            self.skipTest("Element maps are not available")
         reverseMap = body.Shape.childShapes()[0].ElementReverseMap
         faces = [name for name in reverseMap.keys() if name.startswith("Face")]
         edges = [name for name in reverseMap.keys() if name.startswith("Edge")]
@@ -2375,43 +2375,43 @@ class TestTopologicalNamingProblem(unittest.TestCase):
 
     def testPD_TNPSketchPadSketchConstructionChange(self):
         """Prove that a sketch attached to a padded sketch shape does not have a problem when the initial sketch has geometry changed from Construction"""
-        pass  # TODO
+        self.skipTest("Not written yet")
 
     def testPD_TNPSketchPadSketchTrim(self):
         """Prove that a sketch attached to a padded sketch shape does not have a problem when the initial sketch has geometry trimmed"""
-        pass  # TODO
+        self.skipTest("Not written yet")
 
     def testPD_TNPSketchPadSketchExternal(self):
         """Prove that a sketch attached to a padded sketch shape does not have a problem when the initial sketch has external geometry changed"""
-        pass  # TODO
+        self.skipTest("Not written yet")
 
     def testPD_TNPSketchPadSketchTransform(self):
         """Prove that a sketch attached to a padded sketch shape does not have a problem when the initial sketch has a transformation applied"""
-        pass  # TODO
+        self.skipTest("Not written yet")
 
     def testPD_TNPSketchPadSketchSymmetry(self):
         """Prove that a sketch attached to a padded sketch shape does not have a problem when the initial sketch has Symmetry applied"""
-        pass  # TODO
+        self.skipTest("Not written yet")
 
     def testPD_TNPSketchPadSketchBSpline(self):
         """Prove that a sketch attached to a padded sketch shape does not have a problem when the initial sketch has BSpline changed"""
-        pass  # TODO
+        self.skipTest("Not written yet")
 
     def testPD_TNPSketchRotSketchMove(self):
         """Prove that a sketch attached to a rotated sketch shape does not have a problem when the initial sketch has geometry moved"""
-        pass  # TODO
+        self.skipTest("Not written yet")
 
     def testPD_TNPSketchPocketSketchMove(self):
         """Prove that a sketch attached to a pocketed sketch shape does not have a problem when the initial sketch has geometry moved"""
-        pass  # TODO
+        self.skipTest("Not written yet")
 
     def testPD_TNPSketchLoftSketchMove(self):
         """Prove that a sketch attached to a lofted sketch shape does not have a problem when the initial sketch has geometry moved"""
-        pass  # TODO
+        self.skipTest("Not written yet")
 
     def testPD_TNPSketchPipeSketchMove(self):
         """Prove that a sketch attached to a piped sketch shape does not have a problem when the initial sketch has geometry moved"""
-        pass  # TODO
+        self.skipTest("Not written yet")
 
     def testSubelementNames(self):
         # Arrange
@@ -2450,7 +2450,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         # Act
         self.Doc.recompute()
         if pad.Shape.ElementMapVersion == "":  # Should be '4' as of Mar 2023.
-            return
+            self.skipTest("Element maps are not available")
         map = pad.Shape.ElementMap
         # Assert
         self.assertGreater(pad.Shape.ElementMapSize, 0)

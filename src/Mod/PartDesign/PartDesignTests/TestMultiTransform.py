@@ -145,7 +145,7 @@ class TestMultiTransform(unittest.TestCase):
         self.assertAlmostEqual(abs(Link.Shape.Volume), volume, 6)
 
     def testMultiTransformBody(self):
-        pass
+        self.skipTest("Not written yet: needs the 'Transform body' mode of MultiTransform")
         # TODO:  Someone who understands the second mode added to transform needs to
         #  write a test here.  Maybe close to  testMultiTransform but with
         #  self.Mirrored.TransformMode="Transform body"  instead of
