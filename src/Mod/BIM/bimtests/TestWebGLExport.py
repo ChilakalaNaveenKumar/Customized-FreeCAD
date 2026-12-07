@@ -121,6 +121,48 @@ class TestWebGLExport(TestArchBase):
                 result = importWebGL.getHTMLTemplate()
                 self.assertIsNone(result)
 
+    def test_face_mapping_of_a_large_shape_is_fast_and_complete(self):
+        """GH-29450: facet-to-face mapping scanned every shape vertex/facet per face and hung"""
+        import json
+        import time
+        import FreeCAD
+        import Part
+
+        self.printTestMessage("Testing facet-to-face mapping of a large revolved shape")
+        V = FreeCAD.Vector
+        pts = [V(800, 0, 0), V(800, 0, 120), V(600, 0, 240), V(440, 0, 600), V(400, 0, 1400)]
+        pts += [V(520, 0, 1560), V(600, 0, 1600), V(600, 0, 2000)]
+        prof = Part.BSplineCurve()
+        prof.interpolate(pts)
+        edges = [Part.LineSegment(V(0, 0, 0), pts[0]).toShape(), prof.toShape()]
+        edges += [Part.LineSegment(pts[-1], V(0, 0, 2000)).toShape()]
+        edges += [Part.LineSegment(V(0, 0, 2000), V(0, 0, 0)).toShape()]
+        solid = Part.Face(Part.Wire(edges)).revolve(V(), V(0, 0, 1), 360)
+        for i in range(8):
+            box = Part.makeBox(800, 120, 240, V(0, -60, 1800))
+            box.rotate(V(), V(0, 0, 1), i * 45.0)
+            solid = solid.cut(box)
+        obj = self.document.addObject("Part::Feature", "Rook")
+        obj.Shape = solid
+        nfacets = len(solid.tessellate(0.5)[1])
+        out = os.path.join(self.test_dir, "rook.html")
+        tpl = os.path.join(self.test_dir, "data.html")
+        with open(tpl, "w", encoding="utf-8") as f:
+            f.write("$data")
+        params = {"useCustomWebGLExportTemplate": True, "WebGLTemplateCustomPath": tpl}
+        with patch("BIM.importers.importWebGL.params.get_param") as mock_params:
+            mock_params.side_effect = lambda param, path=None: params.get(param, False)
+            with patch("BIM.importers.importWebGL.disableCompression", True):
+                start = time.time()
+                self.assertTrue(importWebGL.export([obj], out))
+                elapsed = time.time() - start
+        with open(out, encoding="utf-8") as f:
+            data = json.loads(f.read())
+        mapping = data["objects"][0]["facesToFacets"]
+        self.assertEqual(len(mapping), len(solid.Faces))
+        self.assertEqual(sorted(i for face in mapping for i in face), list(range(nfacets)))
+        self.assertLess(elapsed, 30.0, f"export of {nfacets} facets took {elapsed:.1f} s")
+
 
 if __name__ == "__main__":
     # Allow running tests directly
