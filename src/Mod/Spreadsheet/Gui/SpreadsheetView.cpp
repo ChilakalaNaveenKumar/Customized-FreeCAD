@@ -33,6 +33,7 @@
 #include <App/Application.h>
 #include <App/DocumentObject.h>
 #include <App/Range.h>
+#include <Base/Exception.h>
 #include <Base/Tools.h>
 #include <Gui/Application.h>
 #include <Gui/Command.h>
@@ -725,48 +726,59 @@ Py::Object SheetViewPy::selectedCells(const Py::Tuple& args)
     return list;
 }
 
-Py::Object SheetViewPy::select(const Py::Tuple& _args)
+namespace
+{
+// Selection flags arrive as an int or as a PySide enum flag, which has no int conversion
+QItemSelectionModel::SelectionFlags selectionFlags(const Py::Object& flags)
+{
+    Py::Object value = flags;
+    if (!PyLong_Check(value.ptr()) && value.hasAttr("value")) {
+        value = value.getAttr("value");
+    }
+    if (!PyLong_Check(value.ptr())) {
+        throw Py::TypeError("Expects QItemSelectionModel.SelectionFlags as the last argument");
+    }
+    return QItemSelectionModel::SelectionFlags(static_cast<int>(Py::Long(value).as_long()));
+}
+
+App::CellAddress cellAddress(const Py::Object& name)
+{
+    try {
+        return App::CellAddress(Py::String(name).as_std_string("utf-8").c_str());
+    }
+    catch (const Base::Exception& e) {
+        throw Py::ValueError(e.what());
+    }
+}
+}  // namespace
+
+Py::Object SheetViewPy::select(const Py::Tuple& args)
 {
     SheetView* sheetView = getSheetViewPtr();
 
-    Py::Sequence args(_args.ptr());
-
-    const char* cell;
-    const char* topLeft;
-    const char* bottomRight;
-    int flags = 0;
-    if (args.size() == 2 && PyArg_ParseTuple(_args.ptr(), "si", &cell, &flags)) {
-        sheetView->select(
-            App::CellAddress(cell),
-            static_cast<QItemSelectionModel::SelectionFlags>(flags)
+    if (args.size() == 2 && Py::Object(args[0]).isString()) {
+        sheetView->select(cellAddress(args[0]), selectionFlags(args[1]));
+    }
+    else if (args.size() == 3 && Py::Object(args[0]).isString() && Py::Object(args[1]).isString()) {
+        sheetView->select(cellAddress(args[0]), cellAddress(args[1]), selectionFlags(args[2]));
+    }
+    else if (args.size() == 2) {
+        throw Py::TypeError(
+            "Expects the arguments to be a cell name (e.g. 'A1') and "
+            "QItemSelectionModel.SelectionFlags"
         );
     }
-    else if (args.size() == 3 && PyArg_ParseTuple(_args.ptr(), "ssi", &topLeft, &bottomRight, &flags)) {
-        sheetView->select(
-            App::CellAddress(topLeft),
-            App::CellAddress(bottomRight),
-            static_cast<QItemSelectionModel::SelectionFlags>(flags)
+    else if (args.size() == 3) {
+        throw Py::TypeError(
+            "Expects the arguments to be a cell name (e.g. 'A1'), a second "
+            "cell name (e.g. 'B5'), and QItemSelectionModel.SelectionFlags"
         );
     }
     else {
-        if (args.size() == 2) {
-            throw Base::TypeError(
-                "Expects the arguments to be a cell name (e.g. 'A1') and "
-                "QItemSelectionModel.SelectionFlags"
-            );
-        }
-        else if (args.size() == 3) {
-            throw Base::TypeError(
-                "Expects the arguments to be a cell name (e.g. 'A1'), a second "
-                "cell name (e.g. 'B5'), and QItemSelectionModel.SelectionFlags"
-            );
-        }
-        else {
-            throw Base::TypeError(
-                "Wrong arguments to select: specify either a cell, or two cells "
-                "(for a range), and QItemSelectionModel.SelectionFlags"
-            );
-        }
+        throw Py::TypeError(
+            "Wrong arguments to select: specify either a cell, or two cells "
+            "(for a range), and QItemSelectionModel.SelectionFlags"
+        );
     }
     return Py::None();
 }
@@ -787,9 +799,10 @@ Py::Object SheetViewPy::setCurrentIndex(const Py::Tuple& args)
     SheetView* sheetView = getSheetViewPtr();
 
     const char* cell;
-    if (PyArg_ParseTuple(args.ptr(), "s", &cell)) {
-        sheetView->setCurrentIndex(App::CellAddress(cell));
+    if (!PyArg_ParseTuple(args.ptr(), "s", &cell)) {
+        throw Py::Exception();
     }
+    sheetView->setCurrentIndex(cellAddress(args[0]));
     return Py::None();
 }
 

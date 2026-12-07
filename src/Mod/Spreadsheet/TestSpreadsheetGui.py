@@ -80,6 +80,17 @@ class SpreadsheetGuiCases(unittest.TestCase):
         self.doc.recompute()
         self.assertEqual(self.sheet.get("A1"), self.sheet.get("E5"))
 
+    def testSelectRejectsBadArgumentsCleanly(self):
+        # OUR-MSO-04: a failed argument parse left a Python error set and broke the caller
+        self.view_provider.doubleClicked()
+        view = self.getTableView()
+        with self.assertRaises(TypeError):
+            view.select("A1", "not a flag")
+        with self.assertRaises(ValueError):
+            view.select("not a cell", QtCore.QItemSelectionModel.SelectCurrent)
+        view.select("B2", int(QtCore.QItemSelectionModel.SelectCurrent.value))
+        self.assertEqual(view.selectedCells(), ["B2"])
+
     def getTable(self):
         self.view_provider.doubleClicked()
         for widget in QtWidgets.QApplication.allWidgets():
