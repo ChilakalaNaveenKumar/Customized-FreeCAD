@@ -858,17 +858,20 @@ def t_22289():
             pump(500)
             after = p.pos() - search.mapToGlobal(QtCore.QPoint(0, 0))
             res["offsets"] = ((before.x(), before.y()), (after.x(), after.y()))
+            # the popup sits right of the search box, or below it when that would leave the screen
+            res["right_of_box"] = (search.width(), 0)
             res["below_box"] = (0, search.height())
         w.reject()
 
     QtCore.QTimer.singleShot(800, guarded(drive))
     Gui.showPreferences("General", 0)
     o = res.get("offsets")
-    log(
-        "GH-22289",
-        res,
-        "PASS" if o and abs(o[1][0]) <= 2 and abs(o[1][1] - res["below_box"][1]) <= 4 else "FAIL",
-    )
+
+    def near(p, q):
+        return abs(p[0] - q[0]) <= 4 and abs(p[1] - q[1]) <= 4
+
+    ok = o and (near(o[1], res["right_of_box"]) or near(o[1], res["below_box"]))
+    log("GH-22289", res, "PASS" if ok else "FAIL")
 
 
 def t_34728():
