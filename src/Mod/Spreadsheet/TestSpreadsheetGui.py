@@ -155,3 +155,49 @@ class SpreadsheetGuiCases(unittest.TestCase):
             sheet = doc.Objects[0]
             self.assertEqual(sheet.get("B1"), "b")
             self.assertEqual(sheet.get("C2"), 3)
+
+    def testConfigurationTableTakesTheRangeTypedIntoTheDialog(self):
+        # GH-15247: the Start and End fields of the dialog decide the bound range
+        for i in range(1, 8):
+            self.sheet.set(f"A{i}", f"v{i}")
+        self.sheet.set("B1", "first configuration")
+        self.doc.recompute()
+        table = self.getTable()
+        index = table.model().index(0, 0)
+        table.setCurrentIndex(index)
+        table.selectionModel().select(
+            QtCore.QItemSelection(index, table.model().index(2, 0)),
+            QtCore.QItemSelectionModel.ClearAndSelect,
+        )
+        seen = []
+        messages = []
+
+        def drive_dialog():
+            dialog = QtWidgets.QApplication.activeModalWidget()
+            if dialog is None:
+                return
+            if isinstance(dialog, QtWidgets.QMessageBox):
+                messages.append(dialog.text())
+                dialog.accept()
+                return
+            if seen:
+                return
+            seen.append(dialog)
+            edits = {w.objectName(): w for w in dialog.findChildren(QtWidgets.QLineEdit)}
+            edits["lineEditEnd"].setText("A5")
+            edits["lineEditProp"].setText(self.sheet.Name + ".Config")
+            QtCore.QTimer.singleShot(50, dialog.accept)
+
+        timer = QtCore.QTimer()
+        timer.setInterval(30)
+        timer.timeout.connect(drive_dialog)
+        timer.start()
+        QtCore.QTimer.singleShot(5000, drive_dialog)
+        try:
+            QtCore.QMetaObject.invokeMethod(table, "onConfSetup")
+        finally:
+            timer.stop()
+        self.assertTrue(seen, "the configuration table dialog did not open")
+        self.assertEqual(messages, [])
+        bound = [str(path) for path, _ in self.sheet.ExpressionEngine]
+        self.assertIn(".cells.Bind.A2.A5", bound)
