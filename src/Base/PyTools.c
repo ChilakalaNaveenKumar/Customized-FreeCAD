@@ -287,10 +287,12 @@ void PP_Fetch_Error_Text()
         PP_last_error_trace[MAX-1] = '\0';
         free(tempstr);  /* it's a strdup */
     }
+    else if (!PyEval_GetFrame()) {
+        /* no traceback and no Python frame: still store this error, not keep the previous one */
+        PP_last_error_trace[0] = '\0';
+    }
     else {
         PyFrameObject* frame = PyEval_GetFrame();
-        if(!frame)
-            return;
         int line = PyFrame_GetLineNumber(frame);
 #if PY_VERSION_HEX < 0x030b0000
         const char *file = PyUnicode_AsUTF8(frame->f_code->co_filename);
