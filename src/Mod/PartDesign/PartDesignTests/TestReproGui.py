@@ -235,3 +235,52 @@ class TestPartDesignReproGui(unittest.TestCase):
             FreeCADGui.Selection.addSelection(self.doc.Name, body.Name, f"Origin.{plane.Name}.")
             self.flush(200)
             self.assertEqual(mirrored.MirrorPlane[0], plane)
+
+    # GH-34086
+    def test_all_edges_dressup_with_lost_edge_opens_for_edit(self):
+        for kind in ("Chamfer", "Fillet"):
+            with self.subTest(kind=kind):
+                body = self.doc.addObject("PartDesign::Body", "Body")
+                sketch = body.newObject("Sketcher::SketchObject", "Profile")
+                pts = [(0, 0), (20, 0), (20, 15), (15, 20), (0, 20)]
+                sketch.addGeometry(
+                    [
+                        Part.LineSegment(FreeCAD.Vector(*a, 0), FreeCAD.Vector(*b, 0))
+                        for a, b in zip(pts, pts[1:] + pts[:1])
+                    ],
+                    False,
+                )
+                pad = body.newObject("PartDesign::Pad", "Pad")
+                pad.Profile = sketch
+                pad.Length = 10
+                pad.Refine = True
+                self.doc.recompute()
+                diagonal = [
+                    i
+                    for i, e in enumerate(pad.Shape.Edges, 1)
+                    if all(abs(v.Point.z - 10) < 1e-7 for v in e.Vertexes)
+                    and abs(e.Vertexes[0].Point.x - e.Vertexes[1].Point.x) > 1e-7
+                    and abs(e.Vertexes[0].Point.y - e.Vertexes[1].Point.y) > 1e-7
+                ][0]
+                feature = body.newObject("PartDesign::" + kind, kind)
+                feature.Base = (pad, [f"Edge{diagonal}"])
+                setattr(feature, "Size" if kind == "Chamfer" else "Radius", 0.5)
+                feature.UseAllEdges = True
+                self.doc.recompute()
+                # replace the diagonal by a corner: the stored edge reference is lost
+                sketch.delGeometry(2)
+                sketch.addGeometry(
+                    [
+                        Part.LineSegment(FreeCAD.Vector(20, 15, 0), FreeCAD.Vector(20, 20, 0)),
+                        Part.LineSegment(FreeCAD.Vector(20, 20, 0), FreeCAD.Vector(15, 20, 0)),
+                    ],
+                    False,
+                )
+                self.doc.recompute()
+                self.assertTrue(feature.Base[1][0].startswith("?"))
+                FreeCADGui.activeView().setActiveObject("pdbody", body)
+                self.assertTrue(FreeCADGui.ActiveDocument.setEdit(feature.Name))
+                self.flush(100)
+                self.assertIsNotNone(FreeCADGui.Control.activeTaskDialog())
+                FreeCADGui.Control.activeTaskDialog().reject()
+                self.flush(100)
