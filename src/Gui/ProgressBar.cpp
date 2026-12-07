@@ -26,6 +26,7 @@
 #include <QKeyEvent>
 #include <QMessageBox>
 #include <QMetaObject>
+#include <QPointer>
 #include <QThread>
 #include <QTime>
 #include <QTimer>
@@ -60,6 +61,9 @@ struct ProgressBarPrivate
     int minimumDuration;
     int observeEventFilter;
     bool userEnabled {true};
+    // mouse release swallowed while busy; delivered afterwards so that a drag can end
+    QPointer<QObject> releaseTarget;
+    std::unique_ptr<QEvent> pendingRelease;
 
     bool isModalDialog(QObject* o) const
     {
@@ -617,6 +621,10 @@ void ProgressBar::leaveControlEvents(bool release)
         return;
     }
     qApp->removeEventFilter(this);
+    if (d->pendingRelease && d->releaseTarget) {
+        QCoreApplication::postEvent(d->releaseTarget, d->pendingRelease.release());
+    }
+    d->pendingRelease.reset();
 
 #if defined(Q_OS_LINUX)
     Q_UNUSED(release)
@@ -686,8 +694,16 @@ bool ProgressBar::eventFilter(QObject* o, QEvent* e)
             case QEvent::KeyRelease:
             case QEvent::Enter:
             case QEvent::Leave:
+            case QEvent::MouseButtonRelease: {
+                if (!d->isModalDialog(o)) {
+                    if (!d->pendingRelease) {
+                        d->releaseTarget = o;
+                        d->pendingRelease.reset(e->clone());
+                    }
+                    return true;
+                }
+            } break;
             case QEvent::MouseButtonDblClick:
-            case QEvent::MouseButtonRelease:
             case QEvent::MouseMove:
             case QEvent::NativeGesture:
             case QEvent::ContextMenu: {
