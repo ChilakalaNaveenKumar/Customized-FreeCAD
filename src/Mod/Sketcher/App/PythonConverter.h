@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <set>
 #include <string>
 #include <vector>
 
@@ -38,6 +39,7 @@ class Geometry;
 namespace Sketcher
 {
 class Constraint;
+class SketchObject;
 
 /** @brief      Class for generating python code
  *  @details
@@ -92,6 +94,20 @@ public:
     );
 
     static std::vector<std::string> multiLine(std::string&& singlestring);
+
+    /// Statements setting the expressions of the named constraints constraintIds whose references
+    /// all point to other named constraints of the same set
+    static std::string convertConstraintExpressions(
+        const std::string& doc,
+        const Sketcher::SketchObject* sketch,
+        const std::vector<int>& constraintIds
+    );
+
+    /// Renames the constraints created by a copied script that clash with existingNames (name_1...)
+    static std::string makeConstraintNamesUnique(
+        const std::string& script,
+        const std::set<std::string>& existingNames
+    );
 
     /// True if the script only holds the statements produced by convert() for a sketch copy
     static bool isSafeClipboardScript(const std::string& script);

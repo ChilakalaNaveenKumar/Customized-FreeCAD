@@ -493,6 +493,15 @@ private:
                     ) {
                         newConstr->First = firstIndexi;
                     }
+                    else if (cstr->Type == Group || cstr->Type == Text) {
+                        if (!remapElementsToCopy(
+                                *newConstr,
+                                listOfGeoIds,
+                                firstCurveCreated + size * static_cast<int>(copyIndex)
+                            )) {
+                            continue;
+                        }
+                    }
                     else {
                         continue;
                     }

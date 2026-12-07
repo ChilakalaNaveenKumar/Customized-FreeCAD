@@ -507,6 +507,15 @@ private:
                     else if ((cstr->Type == Block) && firstIndex >= 0) {
                         newConstr->First = firstIndexi;
                     }
+                    else if (cstr->Type == Group || cstr->Type == Text) {
+                        if (!remapElementsToCopy(
+                                *newConstr,
+                                listOfGeoIds,
+                                firstCurveCreated + static_cast<int>(size * i)
+                            )) {
+                            continue;
+                        }
+                    }
                     else {
                         continue;
                     }

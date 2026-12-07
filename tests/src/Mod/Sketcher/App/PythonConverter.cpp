@@ -4,9 +4,12 @@
 
 #include <memory>
 
+#include <App/Expression.h>
+#include <App/ObjectIdentifier.h>
 #include <Mod/Part/App/Geometry.h>
 #include <Mod/Sketcher/App/Constraint.h>
 #include <Mod/Sketcher/App/GeometryFacade.h>
+#include <Mod/Sketcher/App/SketchObject.h>
 #include <Mod/Sketcher/App/PythonConverter.h>
 #include "SketcherTestHelpers.h"
 
@@ -141,4 +144,92 @@ TEST_F(PythonConverterTest, clipboardScriptRoundTripAcceptsEveryGeometryAndConst
         + PythonConverter::convert("objectStr", cstrs, PythonConverter::GeoIdMode::AddLastGeoIdToGeoIds);
 
     EXPECT_TRUE(PythonConverter::isSafeClipboardScript(script)) << script;
+}
+
+class PythonConverterNamesTest: public SketchObjectTest
+{
+protected:
+    void SetUp() override
+    {
+        SketchObjectTest::SetUp();
+        auto* obj = getObject();
+        Part::GeomLineSegment l1;
+        l1.setPoints(Base::Vector3d(0, 0, 0), Base::Vector3d(10, 0, 0));
+        Part::GeomLineSegment l2;
+        l2.setPoints(Base::Vector3d(0, 5, 0), Base::Vector3d(10, 5, 0));
+        obj->addGeometry(&l1);
+        obj->addGeometry(&l2);
+        for (int geo = 0; geo < 2; ++geo) {
+            auto* c = new Sketcher::Constraint();
+            c->Type = Sketcher::Distance;
+            c->First = geo;
+            c->setValue(10.0);
+            c->Name = geo == 0 ? "Length" : "Width";
+            obj->addConstraint(c);
+            delete c;
+        }
+        obj->setExpression(
+            obj->Constraints.createPath(1),
+            App::Expression::parse(obj, ".Constraints.Length * 2")
+        );
+    }
+
+    std::string copyScript(const std::vector<int>& ids)
+    {
+        auto* obj = getObject();
+        std::vector<Sketcher::Constraint*> cstrs;
+        for (int id : ids) {
+            cstrs.push_back(obj->Constraints[id]->copy());
+        }
+        std::string script = "# Copied from sketcher.\n"
+            + PythonConverter::convert("objectStr", cstrs, PythonConverter::GeoIdMode::AddLastGeoIdToGeoIds)
+            + PythonConverter::convertConstraintExpressions("objectStr", obj, ids);
+        for (auto* c : cstrs) {
+            delete c;
+        }
+        return script;
+    }
+};
+
+TEST_F(PythonConverterNamesTest, copyCarriesNamesAndExpressionsBetweenCopiedConstraints)
+{
+    std::string script = copyScript({0, 1});
+
+    EXPECT_NE(
+        script.find("objectStr.renameConstraint(lastConstraintId + 0, 'Length')"),
+        std::string::npos
+    );
+    EXPECT_NE(
+        script.find("objectStr.renameConstraint(lastConstraintId + 1, 'Width')"),
+        std::string::npos
+    );
+    EXPECT_NE(
+        script.find("objectStr.setExpression('.Constraints.Width', '.Constraints.Length * 2')"),
+        std::string::npos
+    ) << script;
+    EXPECT_TRUE(PythonConverter::isSafeClipboardScript(script)) << script;
+}
+
+TEST_F(PythonConverterNamesTest, copyDropsExpressionsReferringToConstraintsThatAreNotCopied)
+{
+    std::string script = copyScript({1});
+
+    EXPECT_NE(script.find("renameConstraint(lastConstraintId + 0, 'Width')"), std::string::npos);
+    EXPECT_EQ(script.find("setExpression"), std::string::npos) << script;
+}
+
+TEST_F(PythonConverterNamesTest, pasteGivesClashingNamesTheNextFreeSuffix)
+{
+    std::string script = copyScript({0, 1});
+
+    std::string unique = PythonConverter::makeConstraintNamesUnique(script, {"Length", "Length_1"});
+
+    EXPECT_NE(unique.find("lastConstraintId + 0, 'Length_2')"), std::string::npos) << unique;
+    EXPECT_NE(unique.find("'Width')"), std::string::npos);
+    EXPECT_NE(
+        unique.find("setExpression('.Constraints.Width', '.Constraints.Length_2 * 2')"),
+        std::string::npos
+    ) << unique;
+    EXPECT_TRUE(PythonConverter::isSafeClipboardScript(unique));
+    EXPECT_EQ(PythonConverter::makeConstraintNamesUnique(script, {"Other"}), script);
 }

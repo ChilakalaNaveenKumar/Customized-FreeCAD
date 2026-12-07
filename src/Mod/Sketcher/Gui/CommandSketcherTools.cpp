@@ -25,6 +25,7 @@
 #include <FCConfig.h>
 
 #include <memory>
+#include <set>
 
 #include <QApplication>
 #include <QClipboard>
@@ -256,7 +257,10 @@ bool copySelectionToClipboard(Sketcher::SketchObject* obj)
     }
 
     std::vector<std::unique_ptr<Sketcher::Constraint>> shapeConstraints;
+    std::vector<int> copiedConstraintIds;
+    int constraintIndex = -1;
     for (auto constr : obj->Constraints.getValues()) {
+        ++constraintIndex;
 
         auto isSelectedGeoOrAxis = [](const std::vector<int>& vec, int value) {
             return (std::ranges::find(vec, value) != vec.end())
@@ -288,6 +292,7 @@ bool copySelectionToClipboard(Sketcher::SketchObject* obj)
             }
         }
         shapeConstraints.push_back(std::move(temp));
+        copiedConstraintIds.push_back(constraintIndex);
     }
     std::vector<Sketcher::Constraint*> rawCstrs;
     rawCstrs.reserve(shapeConstraints.size());
@@ -298,6 +303,10 @@ bool copySelectionToClipboard(Sketcher::SketchObject* obj)
         "objectStr",
         rawCstrs,
         Sketcher::PythonConverter::GeoIdMode::AddLastGeoIdToGeoIds);
+    cstrAsStr += Sketcher::PythonConverter::convertConstraintExpressions(
+        "objectStr",
+        obj,
+        copiedConstraintIds);
 
     std::string exportedData = "# Copied from sketcher. From:\n#objectStr = ";
     exportedData.append(Gui::Command::getObjectCmd(obj));
@@ -417,6 +426,13 @@ void CmdSketcherPaste::activated(int iMsg)
         Base::Console().warning("Sketcher: the clipboard does not hold copied sketch elements\n");
         return;
     }
+    std::set<std::string> existingNames;
+    for (auto* constraint : obj->Constraints.getValues()) {
+        if (!constraint->Name.empty()) {
+            existingNames.insert(constraint->Name);
+        }
+    }
+    data = Sketcher::PythonConverter::makeConstraintNamesUnique(data, existingNames);
     data = "objectStr = " + Gui::Command::getObjectCmd(obj) +"\n" + data;
 
    openCommand(QT_TRANSLATE_NOOP("Command", "Paste in Sketcher"));

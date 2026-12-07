@@ -26,10 +26,15 @@
 #include <array>
 #include <cctype>
 #include <format>
+#include <map>
+#include <regex>
 #include <string_view>
 #include <boost/algorithm/string/regex.hpp>
 #include <boost/format.hpp>
 
+#include <App/Expression.h>
+#include <App/ObjectIdentifier.h>
+#include <Base/Console.h>
 #include <Base/Exception.h>
 #include <Mod/Sketcher/App/Constraint.h>
 #include <Mod/Sketcher/App/GeometryFacade.h>
@@ -47,6 +52,24 @@ bool hasInternalGeometry(const Part::Geometry* geo)
     return geo->is<Part::GeomEllipse>() || geo->is<Part::GeomArcOfEllipse>()
         || geo->is<Part::GeomArcOfHyperbola>() || geo->is<Part::GeomArcOfParabola>()
         || geo->is<Part::GeomBSplineCurve>();
+}
+
+std::string escapeForPython(const std::string& input)
+{
+    std::string result;
+    result.reserve(input.length());
+    for (char c : input) {
+        if (c == '\\') {
+            result += "\\\\";
+        }
+        else if (c == '\'') {
+            result += "\\'";
+        }
+        else {
+            result += c;
+        }
+    }
+    return result;
 }
 }  // namespace
 
@@ -180,10 +203,28 @@ std::string PythonConverter::convert(
     GeoIdMode geoIdMode
 )
 {
+    // names are only carried when pasting into a sketch (lastConstraintId is the first new id)
+    const bool carryNames = geoIdMode == GeoIdMode::AddLastGeoIdToGeoIds;
+    auto nameStatements = [&]() {
+        std::string statements;
+        for (size_t i = 0; carryNames && i < constraints.size(); ++i) {
+            if (!constraints[i]->Name.empty()) {
+                statements += boost::str(
+                    boost::format("%s.renameConstraint(lastConstraintId + %d, '%s')\n") % doc % i
+                    % escapeForPython(constraints[i]->Name)
+                );
+            }
+        }
+        return statements;
+    };
+    const std::string idStatement = carryNames
+        ? "lastConstraintId = len(ActiveSketch.Constraints)\n"
+        : "";
+
     if (constraints.size() == 1) {
         auto cg = convert(constraints[0], geoIdMode);
 
-        return boost::str(boost::format("%s.%s\n") % doc % cg);
+        return idStatement + boost::str(boost::format("%s.%s\n") % doc % cg) + nameStatements();
     }
 
     std::string constraintlist = "constraintList = []";
@@ -201,9 +242,147 @@ std::string PythonConverter::convert(
             boost::format("%s\n%s.addConstraint(constraintList)\ndel constraintList\n")
             % constraintlist % doc
         );
+        constraintlist = idStatement + constraintlist + nameStatements();
     }
 
     return constraintlist;
+}
+
+std::string PythonConverter::convertConstraintExpressions(
+    const std::string& doc,
+    const Sketcher::SketchObject* sketch,
+    const std::vector<int>& constraintIds
+)
+{
+    std::set<std::string> copiedNames;
+    for (int id : constraintIds) {
+        const auto& name = sketch->Constraints[id]->Name;
+        if (!name.empty()) {
+            copiedNames.insert(name);
+        }
+    }
+
+    std::string statements;
+    for (int id : constraintIds) {
+        const auto& name = sketch->Constraints[id]->Name;
+        if (name.empty()) {
+            continue;
+        }
+        auto path = sketch->Constraints.createPath(id);
+        auto info = sketch->getExpression(path);
+        if (!info.expression) {
+            continue;
+        }
+
+        bool insideCopy = true;
+        for (const auto& [ident, hidden] : info.expression->getIdentifiers()) {
+            (void)hidden;
+            // only simple references to a copied named constraint of this sketch are kept
+            if (ident.getDocumentObject() != sketch || ident.getPropertyName() != "Constraints"
+                || ident.numSubComponents() != 2 || !ident.getPropertyComponent(1).isSimple()
+                || !copiedNames.contains(ident.getPropertyComponent(1).getName())) {
+                insideCopy = false;
+                break;
+            }
+        }
+        if (!insideCopy) {
+            Base::Console().message(
+                "Sketcher: the expression of constraint '{}' refers to elements that are not "
+                "copied "
+                "and is not copied\n",
+                name
+            );
+            continue;
+        }
+
+        std::string text = info.expression->toString();
+        // relative form: the pasted expression must refer to the sketch it is pasted in
+        for (const std::string& own :
+             {std::string(sketch->getNameInDocument()) + ".Constraints.",
+              "<<" + std::string(sketch->Label.getValue()) + ">>.Constraints."}) {
+            size_t pos = 0;
+            while ((pos = text.find(own, pos)) != std::string::npos) {
+                text.replace(pos, own.size(), ".Constraints.");
+                pos += std::string(".Constraints.").size();
+            }
+        }
+        statements += boost::str(
+            boost::format("%s.setExpression('.Constraints.%s', '%s')\n") % doc
+            % escapeForPython(name) % escapeForPython(text)
+        );
+    }
+    return statements;
+}
+
+std::string PythonConverter::makeConstraintNamesUnique(
+    const std::string& script,
+    const std::set<std::string>& existingNames
+)
+{
+    static const std::regex renameLine(
+        R"(^objectStr\.renameConstraint\(lastConstraintId \+ \d+, '((?:[^'\\]|\\.)*)'\)$)"
+    );
+
+    std::set<std::string> taken = existingNames;
+    std::map<std::string, std::string> renamed;
+    size_t pos = 0;
+    while (pos < script.size()) {
+        size_t end = script.find('\n', pos);
+        if (end == std::string::npos) {
+            end = script.size();
+        }
+        std::string line = script.substr(pos, end - pos);
+        std::smatch match;
+        if (std::regex_match(line, match, renameLine)) {
+            const std::string name = match[1];
+            std::string unique = name;
+            for (int k = 1; taken.contains(unique); ++k) {
+                unique = name + "_" + std::to_string(k);
+            }
+            taken.insert(unique);
+            if (unique != name) {
+                renamed[name] = unique;
+            }
+        }
+        pos = end + 1;
+    }
+    if (renamed.empty()) {
+        return script;
+    }
+
+    std::string result;
+    pos = 0;
+    while (pos < script.size()) {
+        size_t end = script.find('\n', pos);
+        std::string line = script.substr(pos, end == std::string::npos ? end : end - pos);
+        std::smatch match;
+        if (line.starts_with("objectStr.renameConstraint(")
+            || line.starts_with("objectStr.setExpression(")) {
+            for (const auto& [from, to] : renamed) {
+                if (line.starts_with("objectStr.renameConstraint(")) {
+                    std::string quoted = "'" + from + "')";
+                    if (line.ends_with(quoted)) {
+                        line = line.substr(0, line.size() - quoted.size()) + "'" + to + "')";
+                    }
+                }
+                else {
+                    std::regex ref(
+                        "\\.Constraints\\."
+                        + std::regex_replace(from, std::regex(R"([.^$|()\[\]{}*+?\\])"), R"(\$&)")
+                        + R"((?![A-Za-z0-9_]))"
+                    );
+                    line = std::regex_replace(line, ref, ".Constraints." + to);
+                }
+            }
+        }
+        result += line;
+        if (end == std::string::npos) {
+            break;
+        }
+        result += '\n';
+        pos = end + 1;
+    }
+    return result;
 }
 
 template<typename T>
@@ -604,23 +783,6 @@ std::string PythonConverter::process(const Sketcher::Constraint* constraint, Geo
                 res = "Group', " + list;
             }
             else {
-                auto escapeForPython = [](const std::string& input) {
-                    std::string result;
-                    result.reserve(input.length());
-                    for (char c : input) {
-                        if (c == '\\') {
-                            result += "\\\\";
-                        }
-                        else if (c == '\'') {
-                            result += "\\'";
-                        }
-                        else {
-                            result += c;
-                        }
-                    }
-                    return result;
-                };
-
                 res = "Text', " + list + ", '" + escapeForPython(constraint->getText()) + "', '"
                     + escapeForPython(constraint->getFont()) + "', "
                     + (constraint->getIsTextHeight() ? "True" : "False");
@@ -647,30 +809,13 @@ namespace
 {
 bool isSafeExpression(std::string_view expr)
 {
-    static constexpr std::array<std::string_view, 24> allowedNames = {
-        "Part",
-        "App",
-        "Sketcher",
-        "Vector",
-        "LineSegment",
-        "ArcOfCircle",
-        "Circle",
-        "Point",
-        "Ellipse",
-        "ArcOfEllipse",
-        "Hyperbola",
-        "ArcOfHyperbola",
-        "Parabola",
-        "ArcOfParabola",
-        "BSplineCurve",
-        "Constraint",
-        "True",
-        "False",
-        "lastGeoId",
-        "geoList",
-        "constrGeoList",
-        "constraintList",
-        "exposeInternalGeometry",
+    static constexpr std::array<std::string_view, 25> allowedNames = {
+        "Part",        "App",           "Sketcher",       "Vector",
+        "LineSegment", "ArcOfCircle",   "Circle",         "Point",
+        "Ellipse",     "ArcOfEllipse",  "Hyperbola",      "ArcOfHyperbola",
+        "Parabola",    "ArcOfParabola", "BSplineCurve",   "Constraint",
+        "True",        "False",         "lastGeoId",      "lastConstraintId",
+        "geoList",     "constrGeoList", "constraintList", "exposeInternalGeometry",
         "len",
     };
 
@@ -723,8 +868,9 @@ bool isSafeLine(std::string_view line)
         return true;
     }
 
-    static constexpr std::array<std::string_view, 7> exactLines = {
+    static constexpr std::array<std::string_view, 8> exactLines = {
         "lastGeoId = len(ActiveSketch.Geometry)",
+        "lastConstraintId = len(ActiveSketch.Constraints)",
         "geoList = []",
         "constrGeoList = []",
         "constraintList = []",
@@ -736,13 +882,15 @@ bool isSafeLine(std::string_view line)
         return true;
     }
 
-    static constexpr std::array<std::string_view, 6> callPrefixes = {
+    static constexpr std::array<std::string_view, 8> callPrefixes = {
         "geoList.append(",
         "constrGeoList.append(",
         "constraintList.append(",
         "objectStr.addGeometry(",
         "objectStr.addConstraint(",
         "objectStr.exposeInternalGeometry(",
+        "objectStr.renameConstraint(",
+        "objectStr.setExpression(",
     };
     for (auto prefix : callPrefixes) {
         if (line.starts_with(prefix) && line.ends_with(')')) {

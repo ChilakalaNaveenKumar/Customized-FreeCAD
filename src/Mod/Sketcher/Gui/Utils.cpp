@@ -1008,6 +1008,24 @@ int SketcherGui::indexOfGeoId(const std::vector<int>& vec, int elem)
     return -1;
 }
 
+bool SketcherGui::remapElementsToCopy(
+    Sketcher::Constraint& constraint,
+    const std::vector<int>& listOfGeoIds,
+    int firstGeoIdOfCopy
+)
+{
+    for (int i = 0; constraint.hasElement(i); ++i) {
+        if (indexOfGeoId(listOfGeoIds, constraint.getGeoId(i)) < 0) {
+            return false;
+        }
+    }
+    for (int i = 0; constraint.hasElement(i); ++i) {
+        int index = indexOfGeoId(listOfGeoIds, constraint.getGeoId(i));
+        constraint.setGeoId(i, firstGeoIdOfCopy + index);
+    }
+    return true;
+}
+
 Gui::TreeWidget* SketcherGui::findModelTreeWidget()
 {
     // The target dock's name depends on the tree mode

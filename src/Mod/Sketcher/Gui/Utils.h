@@ -52,6 +52,7 @@ class Geometry;
 namespace Sketcher
 {
 enum class PointPos : int;
+class Constraint;
 class SketchObject;
 
 bool isCircle(const Part::Geometry&);
@@ -225,6 +226,14 @@ bool areCollinear(const Base::Vector2d& p1, const Base::Vector2d& p2, const Base
 // Returns the index of the element in the vector, GeoUndef if the element is GeoUndef and -1 if not
 // found
 int indexOfGeoId(const std::vector<int>& vec, int elem);
+
+/// Points every element of a Group or Text constraint at the copy of its geometry (copy k of the
+/// selection starts at firstGeoIdOfCopy); false if an element is not in the selection
+bool remapElementsToCopy(
+    Sketcher::Constraint& constraint,
+    const std::vector<int>& listOfGeoIds,
+    int firstGeoIdOfCopy
+);
 
 inline void scrollTo(QListWidget* list, int i, bool select)
 {
