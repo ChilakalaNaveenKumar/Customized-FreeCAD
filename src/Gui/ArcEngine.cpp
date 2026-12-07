@@ -107,7 +107,7 @@ void ArcEngine::evaluate()
     }
 
     // Get Midpoint
-    float a = angle / 2;
+    float a = this->angle.getValue() / 2;  // signed, unlike the local angle
     SbRotation rot(SbVec3f(0.0, 0.0, 1.0), a);
     SbVec3f midPnt(1.0, 0.0, 0.0);
     rot.multVec(midPnt, midPnt);

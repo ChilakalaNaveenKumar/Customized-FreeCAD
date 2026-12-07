@@ -1648,7 +1648,7 @@ PyObject* ApplicationPy::sDoCommandSkip(PyObject* /*self*/, PyObject* args)
 
     Gui::Command::printPyCaller();
     Gui::Application::Instance->macroManager()->addLine(MacroManager::App, sCmd);
-    return Py::None().ptr();
+    Py_Return;
 }
 
 PyObject* ApplicationPy::sAddModule(PyObject* /*self*/, PyObject* args)

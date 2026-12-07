@@ -5,6 +5,7 @@ add_subdirectory(propertyeditor)
 
 # Standard C++ GTest tests
 add_executable(Gui_tests_run
+        ArcEngineTest.cpp
         Assistant.cpp
         Camera.cpp
         ColorScaleOverlayTest.cpp

@@ -161,31 +161,35 @@ Clipping::Clipping(Gui::View3DInventor* view, App::Document* showOn, QWidget* pa
         float lenx, leny, lenz;
         box.getSize(lenx, leny, lenz);
         int steps = 100;
+        // flat boxes have a zero extent; log10(0) would be -inf
+        auto stepExponent = [](float len) {
+            return len > 0.0F ? static_cast<int>(log10(len)) : 0;
+        };
         float minlen = std::min<float>(lenx, std::min<float>(leny, lenz));
 
         // determine the single step values
         {
             minlen = minlen / steps;
-            int dim = static_cast<int>(log10(minlen));
+            int dim = stepExponent(minlen);
             double singleStep = pow(10.0, dim);
             d->ui.clipView->setSingleStep(singleStep);
             minDecimals = std::max(minDecimals, -dim);
         }
         {
             lenx = lenx / steps;
-            int dim = static_cast<int>(log10(lenx));
+            int dim = stepExponent(lenx);
             double singleStep = pow(10.0, dim);
             d->ui.clipX->setSingleStep(singleStep);
         }
         {
             leny = leny / steps;
-            int dim = static_cast<int>(log10(leny));
+            int dim = stepExponent(leny);
             double singleStep = pow(10.0, dim);
             d->ui.clipY->setSingleStep(singleStep);
         }
         {
             lenz = lenz / steps;
-            int dim = static_cast<int>(log10(lenz));
+            int dim = stepExponent(lenz);
             double singleStep = pow(10.0, dim);
             d->ui.clipZ->setSingleStep(singleStep);
         }

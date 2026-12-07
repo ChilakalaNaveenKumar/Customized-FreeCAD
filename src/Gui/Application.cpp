@@ -1766,7 +1766,9 @@ void Application::viewClosed(MDIView* pcView)
 
 void Application::updateActive()
 {
-    activeDocument()->onUpdate();
+    if (auto doc = activeDocument()) {
+        doc->onUpdate();
+    }
 }
 
 void Application::updateActions(bool delay)
