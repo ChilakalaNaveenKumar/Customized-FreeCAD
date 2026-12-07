@@ -20,6 +20,7 @@
  *                                                                         *
  ***************************************************************************/
 
+#include "Application.h"
 #include "Workbench.h"
 #include "WorkbenchManager.h"
 
@@ -70,7 +71,11 @@ PyObject* WorkbenchPy::activate(PyObject* args)
     PY_TRY
     {
         std::string name = getWorkbenchPtr()->name();
-        WorkbenchManager::instance()->activate(name, getWorkbenchPtr()->getTypeId().getName());
+        // go through the application so the Activated/Deactivated hooks and signals run
+        auto app = Application::Instance;
+        if (!app || !app->activateWorkbench(name.c_str())) {
+            WorkbenchManager::instance()->activate(name, getWorkbenchPtr()->getTypeId().getName());
+        }
         Py_Return;
     }
     PY_CATCH;
