@@ -1823,6 +1823,12 @@ void ImpExpDxfWrite::setOptions()
 
 void ImpExpDxfWrite::exportShape(const TopoDS_Shape input)
 {
+    // vertices that are not part of an edge (e.g. Draft points) become POINT entities
+    for (TopExp_Explorer xp(input, TopAbs_VERTEX, TopAbs_EDGE); xp.More(); xp.Next()) {
+        gp_Pnt pnt = BRep_Tool::Pnt(TopoDS::Vertex(xp.Current()));
+        double location[3] = {pnt.X(), pnt.Y(), pnt.Z()};
+        writePoint(location);
+    }
     // export Edges
     TopExp_Explorer edges(input, TopAbs_EDGE);
     for (; edges.More(); edges.Next()) {

@@ -54,6 +54,11 @@
 #include <App/Application.h>
 #include <App/Document.h>
 #include <App/DocumentObjectPy.h>
+#include <App/FeaturePython.h>
+#include <App/PropertyGeo.h>
+#include <App/PropertyLinks.h>
+#include <App/PropertyStandard.h>
+#include <Base/Quantity.h>
 #include <Base/Console.h>
 #include <Base/PyWrapParseTupleAndKeywords.h>
 #include <Mod/Part/App/ImportIges.h>
@@ -74,6 +79,90 @@
 
 namespace Import
 {
+
+namespace
+{
+// The DXF layer of an object: the Draft layer or group holding it, else layer "0"
+std::string dxfLayerName(App::DocumentObject* obj)
+{
+    std::string group;
+    // Draft layers hold their members in a hidden link list, which does not appear in InList
+    for (auto parent : obj->getDocument()->getObjects()) {
+        auto members = dynamic_cast<App::PropertyLinkList*>(parent->getPropertyByName("Group"));
+        if (!members) {
+            continue;
+        }
+        const auto& values = members->getValues();
+        if (std::ranges::find(values, obj) == values.end()) {
+            continue;
+        }
+        // Draft layers are Python features; prefer them over plain groups
+        if (parent->isDerivedFrom<App::FeaturePython>()) {
+            return parent->Label.getValue();
+        }
+        if (group.empty()) {
+            group = parent->Label.getValue();
+        }
+    }
+    return group.empty() ? std::string("0") : group;
+}
+
+// Draft texts (Text + Placement) and linear dimensions (Start, End, Dimline) have no shape
+bool exportDxfAnnotation(ImpExpDxfWrite& writer, App::DocumentObject* obj)
+{
+    auto text = dynamic_cast<App::PropertyStringList*>(obj->getPropertyByName("Text"));
+    auto placement = dynamic_cast<App::PropertyPlacement*>(obj->getPropertyByName("Placement"));
+    if (text && placement) {
+        double height = App::GetApplication()
+                            .GetParameterGroupByPath("User parameter:BaseApp/Preferences/Mod/Draft")
+                            ->GetFloat("textheight", 3.5);
+        const Base::Placement& plm = placement->getValue();
+        Base::Vector3d down;
+        plm.getRotation().multVec(Base::Vector3d(0, -1.5 * height, 0), down);
+        Base::Vector3d position = plm.getPosition();
+        for (const auto& line : text->getValues()) {
+            writer.exportText(line.c_str(), position, position, height, 0);
+            position += down;
+        }
+        return true;
+    }
+    auto start = dynamic_cast<App::PropertyVector*>(obj->getPropertyByName("Start"));
+    auto end = dynamic_cast<App::PropertyVector*>(obj->getPropertyByName("End"));
+    auto dimline = dynamic_cast<App::PropertyVector*>(obj->getPropertyByName("Dimline"));
+    if (start && end && dimline) {
+        Base::Vector3d p1 = start->getValue();
+        Base::Vector3d p2 = end->getValue();
+        Base::Vector3d line = dimline->getValue();
+        // the dimension line runs through Dimline parallel to Start-End
+        Base::Vector3d dir = p2 - p1;
+        Base::Vector3d mid = (p1 + p2) / 2.0;
+        if (dir.Length() > 0.0) {
+            Base::Vector3d unit = dir;
+            unit.Normalize();
+            mid += (line - p1) - unit * ((line - p1) * unit);
+        }
+        std::string label = Base::Quantity(dir.Length(), Base::Unit::Length).getUserString();
+        writer.exportLinearDim(mid, line, p1, p2, label.data(), 0);
+        return true;
+    }
+    return false;
+}
+
+void exportDxfObject(ImpExpDxfWrite& writer, App::DocumentObject* obj)
+{
+    writer.setLayerName(dxfLayerName(obj));
+    if (SketchExportHelper::isSketch(obj)) {
+        // project sketch along sketch Z via hlrProjector to get geometry on XY plane
+        writer.exportShape(SketchExportHelper::getFlatSketchXY(obj));
+    }
+    else if (auto part = dynamic_cast<Part::Feature*>(obj)) {
+        writer.exportShape(part->Shape.getValue());
+    }
+    else if (!exportDxfAnnotation(writer, obj)) {
+        Base::Console().log("DXF export: {} has nothing to export\n", obj->getFullName());
+    }
+}
+}  // namespace
 
 class Module: public Py::ExtensionModule<Module>
 {
@@ -608,25 +697,12 @@ private:
                 writer.init();
                 Py::Sequence list(docObj);
                 for (Py::Sequence::iterator it = list.begin(); it != list.end(); ++it) {
-                    if (PyObject_TypeCheck((*it).ptr(), &(Part::PartFeaturePy::Type))) {
+                    if (PyObject_TypeCheck((*it).ptr(), &(App::DocumentObjectPy::Type))) {
                         PyObject* item = (*it).ptr();
-                        App::DocumentObject* obj
-                            = static_cast<App::DocumentObjectPy*>(item)->getDocumentObjectPtr();
-                        layerName = obj->getNameInDocument();
-                        writer.setLayerName(layerName);
-                        TopoDS_Shape shapeToExport;
-                        if (SketchExportHelper::isSketch(obj)) {
-                            // project sketch along sketch Z via hlrProjector to get geometry on XY
-                            // plane
-                            shapeToExport = SketchExportHelper::getFlatSketchXY(obj);
-                        }
-                        else {
-                            // do we know that obj is a Part::Feature? is this checked somewhere
-                            // before this? this should be a located shape??
-                            Part::Feature* part = static_cast<Part::Feature*>(obj);
-                            shapeToExport = part->Shape.getValue();
-                        }
-                        writer.exportShape(shapeToExport);
+                        exportDxfObject(
+                            writer,
+                            static_cast<App::DocumentObjectPy*>(item)->getDocumentObjectPtr()
+                        );
                     }
                 }
                 writer.endRun();
@@ -679,22 +755,11 @@ private:
                 writer.init();
                 App::DocumentObject* obj
                     = static_cast<App::DocumentObjectPy*>(docObj)->getDocumentObjectPtr();
-                layerName = obj->getNameInDocument();
-                writer.setLayerName(layerName);
-                TopoDS_Shape shapeToExport;
-                if (SketchExportHelper::isSketch(obj)) {
-                    // project sketch along sketch Z via hlrProjector to get geometry on XY plane
-                    shapeToExport = SketchExportHelper::getFlatSketchXY(obj);
+                if (!SketchExportHelper::isSketch(obj) && !obj->isDerivedFrom<Part::Feature>()
+                    && !obj->getPropertyByName("Text") && !obj->getPropertyByName("Dimline")) {
+                    throw Py::TypeError("object has no shape to export");
                 }
-                else {
-                    // TODO: this should be a located shape??
-                    if (!obj->isDerivedFrom<Part::Feature>()) {
-                        throw Py::TypeError("object has no shape to export");
-                    }
-                    Part::Feature* part = static_cast<Part::Feature*>(obj);
-                    shapeToExport = part->Shape.getValue();
-                }
-                writer.exportShape(shapeToExport);
+                exportDxfObject(writer, obj);
                 writer.endRun();
                 return Py::None();
             }

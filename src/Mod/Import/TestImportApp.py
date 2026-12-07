@@ -187,6 +187,44 @@ class StepExportNamingTest(unittest.TestCase):
         self.assertAlmostEqual(shape.BoundBox.XLength, 25.4, 6)
 
 
+class DxfExportDraftContentTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.doc = App.newDocument()
+
+    def tearDown(self):
+        App.closeDocument(self.doc.Name)
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def testTextsPointsDimensionsAndLayersAreWritten(self):
+        """The C++ DXF writer dropped Draft texts, points and dimensions (OUR-BIM-05)"""
+        import Draft
+
+        line = Draft.make_line(App.Vector(0, 0, 0), App.Vector(10, 0, 0))
+        layer = Draft.make_layer("Walls")
+        layer.Group = [line]
+        text = Draft.make_text(["Hello", "World"], App.Vector(1, 2, 0))
+        point = Draft.make_point(5, 5, 0)
+        dim = Draft.make_linear_dimension(
+            App.Vector(0, 0, 0), App.Vector(10, 0, 0), App.Vector(5, 4, 0)
+        )
+        self.doc.recompute()
+        path = os.path.join(self.dir, "draft.dxf")
+        Import.writeDXFObject([line, text, point, dim], path)
+        with open(path) as f:
+            lines = [l.strip() for l in f]
+        pairs = list(zip(lines[::2], lines[1::2]))
+        entities = [v for c, v in pairs if c == "0"]
+        self.assertIn("POINT", entities)
+        self.assertIn("DIMENSION", entities)
+        self.assertEqual(
+            [v for c, v in pairs if c == "1" and v in ("Hello", "World")], ["Hello", "World"]
+        )
+        layers = {v for c, v in pairs if c == "8"}
+        self.assertIn("Walls", layers)
+        self.assertNotIn(line.Name, layers)
+
+
 class StepZTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
