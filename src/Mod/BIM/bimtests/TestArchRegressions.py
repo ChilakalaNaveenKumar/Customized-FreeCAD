@@ -563,3 +563,30 @@ class TestArchRegressions(TestArchBase.TestArchBase):
             ArchCommands.makeFace(wire)
         with self.assertRaises(ValueError):
             ArchCommands.makeFace([wire])
+
+    def test_view_provider_is_restored_for_headless_files(self):
+        """A component without view provider gets its own class attached when the GUI is up."""
+        import types
+        from unittest import mock
+
+        import ArchComponent
+        import ArchWall
+
+        calls = []
+
+        def init(self, vobj):
+            calls.append(vobj)
+
+        fake = type("FakeViewProvider", (ArchComponent.ViewProviderComponent,), {"__init__": init})
+        wall = Arch.makeWall(None, length=2000, width=200, height=2500)
+        obj = types.SimpleNamespace(ViewObject=types.SimpleNamespace(Proxy=None))
+        with mock.patch.object(ArchWall, "_ViewProviderWall", fake):
+            with mock.patch.object(App, "GuiUp", False):
+                wall.Proxy.restoreViewProvider(obj)
+            self.assertEqual(calls, [])
+            with mock.patch.object(App, "GuiUp", True):
+                wall.Proxy.restoreViewProvider(obj)
+                self.assertEqual(calls, [obj.ViewObject])
+                obj.ViewObject.Proxy = object()
+                wall.Proxy.restoreViewProvider(obj)
+                self.assertEqual(len(calls), 1)

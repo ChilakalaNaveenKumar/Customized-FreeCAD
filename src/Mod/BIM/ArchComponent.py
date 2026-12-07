@@ -383,6 +383,24 @@ class Component(ArchIFC.IfcProduct):
             The component object.
         """
         Component.setProperties(self, obj)
+        self.restoreViewProvider(obj)
+
+    def restoreViewProvider(self, obj):
+        """Attach the view provider of this class when the file was saved without the GUI."""
+        if not FreeCAD.GuiUp:
+            return
+        vobj = getattr(obj, "ViewObject", None)
+        if vobj is None or getattr(vobj, "Proxy", None):
+            return
+        import sys
+
+        module = sys.modules.get(type(self).__module__)
+        name = type(self).__name__.lstrip("_")
+        for vpname in ("_ViewProvider" + name, "ViewProvider" + name):
+            vpclass = getattr(module, vpname, None)
+            if isinstance(vpclass, type) and issubclass(vpclass, ViewProviderComponent):
+                vpclass(vobj)
+                return
 
     def execute(self, obj):
         """Method run when the object is recomputed.
