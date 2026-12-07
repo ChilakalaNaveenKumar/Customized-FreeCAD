@@ -48,6 +48,50 @@ class TechDrawFixesTest(unittest.TestCase):
         for name in list(FreeCAD.listDocuments()):
             FreeCAD.closeDocument(name)
 
+    def testDxfDimensionLineSideIgnoresReferenceOrder(self):
+        """GH-25452: the exported dimension line is on the same side of its text for either reference order"""
+        import tempfile, os, TechDraw
+
+        verts = self.view.getVisibleVertexes()
+        left = min(range(len(verts)), key=lambda i: (verts[i].x, verts[i].y))
+        right = max(range(len(verts)), key=lambda i: (verts[i].x, verts[i].y))
+        cases = (
+            ("DistanceX", [f"Vertex{left}", f"Vertex{right}"]),
+            ("DistanceX", [f"Vertex{right}", f"Vertex{left}"]),
+            ("DistanceY", [f"Vertex{left}", f"Vertex{right}"]),
+            ("DistanceY", [f"Vertex{right}", f"Vertex{left}"]),
+        )
+        for n, (kind, refs) in enumerate(cases):
+            dim = self.doc.addObject("TechDraw::DrawViewDimension", f"Dim{n}")
+            dim.Type = kind
+            dim.References2D = [(self.view, r) for r in refs]
+            self.page.addView(dim)
+            dim.X, dim.Y = 3.0 + n, 12.0 + n
+        self.doc.recompute()
+        _wait()
+        path = os.path.join(tempfile.mkdtemp(), "page.dxf")
+        TechDraw.writeDXFPage(self.page, path)
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            lines = [ln.strip() for ln in fh]
+        found = {}
+        for i, ln in enumerate(lines):
+            if ln == "DIMENSION" and lines[i - 1] == "0":
+                codes = {}
+                k = i + 1
+                while k + 1 < len(lines) and lines[k] != "0":
+                    codes.setdefault(lines[k], lines[k + 1])
+                    k += 2
+                found[codes["8"]] = [float(codes[c]) for c in ("10", "20", "11", "21")]
+        self.assertEqual(sorted(found), ["Dim0", "Dim1", "Dim2", "Dim3"])
+        for name in ("Dim0", "Dim1"):
+            line_x, line_y, text_x, text_y = found[name]
+            self.assertLess(line_y, text_y, name)
+            self.assertAlmostEqual(line_x, text_x, 6, name)
+        for name in ("Dim2", "Dim3"):
+            line_x, line_y, text_x, text_y = found[name]
+            self.assertGreater(line_x, text_x, name)
+            self.assertAlmostEqual(line_y, text_y, 6, name)
+
     def testFindParentPage(self):
         """PIT-P0721: findParentPage returns None for an orphan view and the page otherwise"""
         orphan = self.doc.addObject("TechDraw::DrawViewPart", "Orphan")

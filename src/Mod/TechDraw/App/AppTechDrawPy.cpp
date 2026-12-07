@@ -778,10 +778,22 @@ private:
                             Base::Vector3d textLocn(dvd->X.getValue() + parentX, dvd->Y.getValue() + parentY, 0.0);
                             Base::Vector3d lineLocn(dvd->X.getValue() + parentX, dvd->Y.getValue() + parentY, 0.0);
                             pointPair pts = dvd->getLinearPoints();
-                            Base::Vector3d dimLine = pts.first() - pts.second();
-                            Base::Vector3d norm(-dimLine.y, dimLine.x, 0.0);
-                            norm.Normalize();
-                            lineLocn = lineLocn + (norm * gap);
+                            // The text sits above its dimension line, whatever the order of the points.
+                            Base::Vector3d textUp(0.0, 1.0, 0.0);
+                            if (dvd->Type.isValue("DistanceY")) {
+                                textUp = Base::Vector3d(-1.0, 0.0, 0.0);
+                            }
+                            else if (dvd->Type.isValue("Distance")) {
+                                Base::Vector3d dimLine = pts.second() - pts.first();
+                                Base::Vector3d norm(dimLine.y, dimLine.x, 0.0);  // page Y is up
+                                if (norm.Length() > 1e-7) {
+                                    norm.Normalize();
+                                    bool flip = norm.y < -1e-7
+                                        || (std::abs(norm.y) <= 1e-7 && norm.x > 0.0);
+                                    textUp = flip ? norm * -1.0 : norm;
+                                }
+                            }
+                            lineLocn = lineLocn - (textUp * gap);
                             Base::Vector3d extLine1Start = Base::Vector3d(pts.first().x, - pts.first().y, 0.0) +
                                                            Base::Vector3d(parentX, parentY, 0.0);
                             Base::Vector3d extLine2Start = Base::Vector3d(pts.second().x, - pts.second().y, 0.0) +
