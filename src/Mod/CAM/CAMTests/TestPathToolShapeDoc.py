@@ -90,7 +90,8 @@ class TestPathToolShapeDoc(unittest.TestCase):
         """Test get_object_properties extracts existing properties."""
         setattr(mock_obj, "Diameter", "10 mm")
         setattr(mock_obj, "Length", "50 mm")
-        params = doc.get_object_properties(mock_obj, ["Diameter", "Length"])
+        with patch("Path.Log.warning") as warning:
+            params = doc.get_object_properties(mock_obj, ["Diameter", "Length"])
         # Expecting just the values, not tuples
         self.assertEqual(
             params,
@@ -99,7 +100,7 @@ class TestPathToolShapeDoc(unittest.TestCase):
                 "Length": ("50 mm", "App::PropertyString"),
             },
         )
-        mock_freecad.Console.PrintWarning.assert_not_called()
+        warning.assert_not_called()
 
     def test_doc_get_object_properties_missing(self):
         """Test get_object_properties handles missing properties with warning."""
