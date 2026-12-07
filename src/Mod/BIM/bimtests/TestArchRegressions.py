@@ -320,3 +320,31 @@ class TestArchRegressions(TestArchBase.TestArchBase):
         import ArchNesting
 
         self.assertIsNone(ArchNesting.Nester().getPlacements())
+
+    def test_ifc_export_of_a_site_that_is_not_an_arch_site(self):
+        """An object with IfcType Site but no site properties still exports."""
+        import ifcopenshell
+        from importers import exportIFC
+
+        obj = Arch.makeStructure(length=300, width=300, height=1000)
+        obj.IfcType = "Site"
+        ifcfile = ifcopenshell.file(schema="IFC4")
+        preferences = {"SCHEMA": "IFC4", "SCALE_FACTOR": 0.001}
+        product = exportIFC.createProduct(
+            ifcfile, obj, "IfcSite", ifcopenshell.guid.new(), None, "S", "", None, None, preferences
+        )
+        self.assertTrue(product.is_a("IfcSite"))
+
+    def test_obj_export_skips_objects_without_geometry(self):
+        """An object without shape or mesh does not repeat the data of the previous object."""
+        from importers import importOBJ
+
+        box = self.document.addObject("Part::Box", "Box")
+        plain = self.document.addObject("App::FeaturePython", "Plain")
+        self.document.recompute()
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "out.obj")
+            importOBJ.export([box, plain], path)
+            with open(path, encoding="utf-8") as f:
+                lines = f.read().splitlines()
+        self.assertEqual([line for line in lines if line.startswith("o ")], ["o Box"])

@@ -1936,11 +1936,11 @@ def exportIfcAttributes(obj, kwargs, scale=0.001):
 
 def buildAddress(obj, ifcfile):
 
-    a = obj.Address or None
-    p = obj.PostalCode or None
-    t = obj.City or None
-    r = obj.Region or None
-    c = obj.Country or None
+    a = getattr(obj, "Address", None) or None
+    p = getattr(obj, "PostalCode", None) or None
+    t = getattr(obj, "City", None) or None
+    r = getattr(obj, "Region", None) or None
+    c = getattr(obj, "Country", None) or None
     if a or p or t or r or c:
         addr = ifcfile.createIfcPostalAddress(
             "SITE", "Site Address", "", None, [a], None, t, r, p, c
@@ -2867,15 +2867,16 @@ def createProduct(
         "Representation": representation,
     }
     if ifctype == "IfcSite":
-        kwargs.update(
-            {
-                "RefLatitude": dd2dms(obj.Latitude),
-                "RefLongitude": dd2dms(obj.Longitude),
-                "RefElevation": obj.Elevation.Value * preferences["SCALE_FACTOR"],
-                "SiteAddress": buildAddress(obj, ifcfile),
-                "CompositionType": "ELEMENT",
-            }
-        )
+        # the IfcType "Site" can also be set on objects that are not an Arch Site
+        if hasattr(obj, "Latitude") and hasattr(obj, "Longitude") and hasattr(obj, "Elevation"):
+            kwargs.update(
+                {
+                    "RefLatitude": dd2dms(obj.Latitude),
+                    "RefLongitude": dd2dms(obj.Longitude),
+                    "RefElevation": obj.Elevation.Value * preferences["SCALE_FACTOR"],
+                }
+            )
+        kwargs.update({"SiteAddress": buildAddress(obj, ifcfile), "CompositionType": "ELEMENT"})
     if preferences["SCHEMA"] == "IFC2X3":
         kwargs = exportIFC2X3Attributes(obj, kwargs, preferences["SCALE_FACTOR"])
     else:
