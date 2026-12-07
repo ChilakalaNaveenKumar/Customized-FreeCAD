@@ -240,8 +240,10 @@ class TaskAssemblyInsertLink(QtCore.QObject):
                     if obj == self.assembly:
                         continue  # Skip current assembly
 
-                    if obj in self.assembly.InListRecursive:
-                        continue  # Prevent dependency loop.
+                    if obj in self.assembly.InListRecursive and not obj.isDerivedFrom(
+                        "App::DocumentObjectGroup"
+                    ):
+                        continue  # Prevent dependency loop. A group holding the assembly is fine.
                         # For instance if asm1/asm2 with asm2 active, we don't want to have asm1 in the list
 
                     if not obj.ViewObject.ShowInTree and not self.showHidden:

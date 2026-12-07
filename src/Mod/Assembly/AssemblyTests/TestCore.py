@@ -311,6 +311,26 @@ class TestCore(AssemblyTestBase):
         self.assertTrue(grounded.Placement.isSame(before, 1e-6))
         self.assertTrue(other.Placement.isSame(grounded.Placement, 1e-6))
 
+    def test_joint_gate_accepts_datum_from_another_document(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            parts = App.newDocument("GatePartsDoc")
+            try:
+                body = parts.addObject("PartDesign::Body", "Body")
+                body.newObject("PartDesign::AdditiveBox", "Box")
+                body.newObject("App::LocalCoordinateSystem", "LCS")
+                parts.recompute()
+                parts.saveAs(os.path.join(tmp, "Parts.FCStd"))
+                self.doc.saveAs(os.path.join(tmp, "Assembly.FCStd"))
+                link = self.assembly.newObject("App::Link", "ExternalBody")
+                link.LinkedObject = body
+                self.doc.recompute()
+
+                gate = JointObject.MakeJointSelGate(None, self.assembly)
+
+                self.assertTrue(gate.allow(self.doc, self.assembly, "ExternalBody.LCS."))
+            finally:
+                App.closeDocument(parts.Name)
+
     def test_create_assembly(self):
         """Create an assembly."""
         operation = "Create Assembly Object"
