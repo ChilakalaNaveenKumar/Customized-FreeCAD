@@ -268,12 +268,20 @@ AssemblyObject::AssemblyObject()
     , lastSolverStatus(0)
 {
     mbdAssembly->externalSystem->freecadAssemblyObject = this;
+    // A child's visibility change must not re-solve the assembly (as in PartDesign::Body)
+    _GroupTouched.setStatus(App::Property::Output, true);
 
     lastDoF = numberOfComponents() * 6;
     signalSolverUpdate();
 }
 
 AssemblyObject::~AssemblyObject() = default;
+
+void AssemblyObject::onDocumentRestored()
+{
+    App::Part::onDocumentRestored();
+    _GroupTouched.setStatus(App::Property::Output, true);
+}
 
 PyObject* AssemblyObject::getPyObject()
 {

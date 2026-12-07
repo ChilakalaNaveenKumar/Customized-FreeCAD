@@ -110,6 +110,16 @@ class TestCore(AssemblyTestBase):
         self.doc.recompute()
         self.assertEqual(UtilsAssembly.number_of_components_in(self.assembly), 3)
 
+    def test_child_visibility_does_not_touch_assembly(self):
+        """GH-34523: hiding a component must not mark the assembly for a re-solve."""
+        box1 = self.assembly.newObject("Part::Box", "Box1")
+        box2 = self.assembly.newObject("Part::Box", "Box2")
+        box2.Placement.Base.x = 20
+        self.doc.recompute()
+        box2.Visibility = False
+        self.assertNotIn("Touched", self.assembly.State)
+        self.assertEqual(self.doc.recompute(), 0)
+
     def test_generated_array_is_one_component(self):
         source = self.doc.addObject("Part::Box", "ArraySource")
         array = self.assembly.newObject("Part::LinkArrayLinear", "Array")
