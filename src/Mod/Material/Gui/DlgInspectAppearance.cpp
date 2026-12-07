@@ -133,6 +133,14 @@ void DlgInspectAppearance::OnChange(Gui::SelectionSingleton::SubjectType& rCalle
 
 void DlgInspectAppearance::update(std::vector<Gui::ViewProvider*>& views)
 {
+    // drop what the previous selection showed; only a single object refills it
+    ui->editObjectLabel->clear();
+    ui->editObjectName->clear();
+    ui->editSubShape->clear();
+    ui->editSubShapeType->clear();
+    ui->editShapeType->clear();
+    ui->tabAppearance->clear();
+
     App::Document* doc = App::GetApplication().getActiveDocument();
     if (doc) {
         ui->editDocument->setText(QString::fromUtf8(doc->Label.getValue()));

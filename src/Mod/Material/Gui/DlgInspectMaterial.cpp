@@ -146,6 +146,17 @@ void DlgInspectMaterial::update(std::vector<Gui::ViewProvider*>& views)
 {
     clipboardText = QStringLiteral("");
     clipboardIndent = 0;
+
+    // drop what the previous selection showed; only a single object refills it
+    ui->editObjectLabel->clear();
+    ui->editObjectName->clear();
+    ui->editSubShape->clear();
+    ui->editSubShapeType->clear();
+    ui->editShapeType->clear();
+    if (auto model = qobject_cast<QStandardItemModel*>(ui->treeMaterials->model())) {
+        model->clear();
+    }
+
     App::Document* doc = App::GetApplication().getActiveDocument();
     if (doc) {
         appendClip(tr("Document: ") + QString::fromUtf8(doc->Label.getValue()));
