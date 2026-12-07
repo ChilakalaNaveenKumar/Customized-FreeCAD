@@ -184,6 +184,17 @@ TEST_F(ParameterManagerTest, ParameterListing)
     EXPECT_EQ(paramNames.count("BaseSize"), 1);
 }
 
+// PIT-P0292: the listing must show the same (most important) value as parameter()
+TEST_F(ParameterManagerTest, ParameterListingUsesMostImportantValue)
+{
+    for (const auto& param : manager.parameters()) {
+        if (param.name == "BaseSize") {
+            EXPECT_EQ(param.value, manager.parameter("BaseSize")->value);
+            EXPECT_EQ(param.value, "16px");
+        }
+    }
+}
+
 // Test expression retrieval
 TEST_F(ParameterManagerTest, ExpressionRetrieval)
 {
