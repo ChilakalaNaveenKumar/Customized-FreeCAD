@@ -310,6 +310,25 @@ class TechDrawGuiFixesTest(unittest.TestCase):
         TechDrawGui.export([self.page], target)
         self.assertTrue(os.path.isfile(target))
 
+    def testRichTextEditorShowsDefaultSize(self):
+        """PIT-P0763: the rich text editor's size box shows a real size for text without its own size"""
+        anno = self.doc.addObject("TechDraw::DrawRichAnno", "RichAnno")
+        anno.AnnoText = "<p>text</p>"
+        self.page.addView(anno)
+        self.doc.recompute()
+        wait(300)
+        FreeCADGui.getDocument(self.doc).setEdit(anno.Name)
+        wait(300)
+        boxes = [
+            b
+            for b in FreeCADGui.getMainWindow().findChildren(QtWidgets.QComboBox, "f_fontsize")
+            if b.count()
+        ]
+        self.assertTrue(boxes)
+        box = boxes[-1]
+        self.assertGreater(float(box.currentText() or 0), 0.0, box.currentText())
+        FreeCADGui.Control.closeDialog()
+
 
 if __name__ == "__main__":
     unittest.main()
