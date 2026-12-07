@@ -4,6 +4,7 @@ import unittest
 import FreeCAD
 import FreeCADGui
 import Mesh
+from PySide import QtCore, QtWidgets
 from pivy import coin
 
 
@@ -54,3 +55,135 @@ class PivyTestCases(unittest.TestCase):
 
     def tearDown(self):
         FreeCAD.closeDocument("MeshTest")
+
+
+def _pump(ms=30):
+    loop = QtCore.QEventLoop()
+    QtCore.QTimer.singleShot(ms, loop.quit)
+    loop.exec_()
+
+
+def _answer_modals(handler, timeout_ms=8000):
+    """Start polling for modal dialogs; handler(widget) is called for each one. Returns a stop function."""
+    errors = []
+    timer = QtCore.QTimer()
+    timer.setInterval(30)
+
+    def poll():
+        widget = QtWidgets.QApplication.activeModalWidget()
+        if widget is not None:
+            try:
+                handler(widget)
+            except Exception as exc:  # reported by stop()
+                errors.append(exc)
+                widget.reject()
+
+    timer.timeout.connect(poll)
+    timer.start()
+    QtCore.QTimer.singleShot(
+        timeout_ms,
+        lambda: QtWidgets.QApplication.activeModalWidget()
+        and QtWidgets.QApplication.activeModalWidget().reject(),
+    )
+
+    def stop():
+        timer.stop()
+        if errors:
+            raise errors[0]
+
+    return stop
+
+
+def _press_task_button(role):
+    """Click the Ok/Close button of the open task dialog."""
+    for box in FreeCADGui.getMainWindow().findChildren(QtWidgets.QDialogButtonBox):
+        if box.button(role) is not None and box.button(role).isEnabled():
+            box.button(role).click()
+            _pump()
+            return True
+    return False
+
+
+class MeshFixesGuiTests(unittest.TestCase):
+    def setUp(self):
+        FreeCADGui.activateWorkbench("MeshWorkbench")
+        self.docs = []
+
+    def tearDown(self):
+        for doc in self.docs:
+            FreeCAD.closeDocument(doc.Name)
+
+    def newDoc(self, name):
+        doc = FreeCAD.newDocument(name)
+        self.docs.append(doc)
+        return doc
+
+    def addBox(self, doc, name="Box", size=10):
+        obj = doc.addObject("Mesh::Feature", name)
+        obj.Mesh = Mesh.createBox(size, size, size)
+        doc.recompute()
+        return obj
+
+    def testFacetIndicesOfSelectionAreRangeChecked(self):
+        # PIT-P1348
+        doc = self.newDoc("MeshSel")
+        vp = self.addBox(doc).ViewObject
+        for name in ("setSelection", "addSelection", "removeSelection"):
+            with self.subTest(method=name):
+                getattr(vp, name)([0, 1])
+                with self.assertRaises(IndexError):
+                    getattr(vp, name)([0, 12])
+                with self.assertRaises(IndexError):
+                    getattr(vp, name)([-1])
+
+    def testWorkbenchToolbarsOnlyNameExistingCommands(self):
+        # PIT-P1351: no 'Mesh Test Suite' bar naming commands that do not exist
+        wb = FreeCADGui.getWorkbench("MeshWorkbench")
+        bars = wb.listToolbars()
+        self.assertNotIn("Mesh Test Suite", bars)
+        for command in (c for bar in bars for c in wb.getToolbarItems()[bar] if c != "Separator"):
+            self.assertIn(command, FreeCADGui.listCommands(), command)
+
+    def testSegmentationGoesIntoDocumentOfMesh(self):
+        # PIT-P1346
+        docA = self.newDoc("SegA")
+        docB = self.newDoc("SegB")
+        box = self.addBox(docA)
+        FreeCADGui.setActiveDocument(docA.Name)
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(docA.Name, box.Name)
+        count_b = len(docB.Objects)
+        FreeCADGui.runCommand("Mesh_Segmentation")
+        _pump()
+        self.assertTrue(_press_task_button(QtWidgets.QDialogButtonBox.Ok))
+        self.assertGreater(len(docA.Objects), 1)
+        self.assertEqual(len(docB.Objects), count_b)
+
+    def testFromGeometryIsOneUndoStep(self):
+        # PIT-P1345
+        import Part
+
+        doc = self.newDoc("FromGeo")
+        for i in range(2):
+            obj = doc.addObject("Part::Feature", f"Shape{i}")
+            obj.Shape = Part.makeBox(5 + i, 5, 5)
+        doc.recompute()
+        FreeCADGui.Selection.clearSelection()
+        for obj in list(doc.Objects):
+            FreeCADGui.Selection.addSelection(doc.Name, obj.Name)
+        seen = []
+
+        def handler(widget):
+            seen.append(type(widget).__name__)
+            widget.accept()
+
+        stop = _answer_modals(handler)
+        try:
+            FreeCADGui.runCommand("Mesh_FromGeometry")
+        finally:
+            stop()
+        meshes = [o for o in doc.Objects if o.isDerivedFrom("Mesh::Feature")]
+        self.assertEqual(len(meshes), 2, seen)
+        doc.undo()
+        meshes = [o for o in doc.Objects if o.isDerivedFrom("Mesh::Feature")]
+        self.assertEqual(len(meshes), 0)
