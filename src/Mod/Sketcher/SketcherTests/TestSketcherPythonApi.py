@@ -61,3 +61,9 @@ class TestSketcherPythonApi(unittest.TestCase):
         exec("\n".join(commands), scope)
         self.assertEqual(len(copy.Geometry), len(sketch.Geometry))
         self.assertEqual(len(copy.Constraints), len(sketch.Constraints))
+
+    def testGeometryFacadeReplacesAndKeepsGeometry(self):
+        facade = Sketcher.GeometryFacade(Part.LineSegment(App.Vector(0, 0, 0), App.Vector(1, 0, 0)))
+        for i in range(1, 4):
+            facade.Geometry = Part.Circle(App.Vector(i, 0, 0), App.Vector(0, 0, 1), i)
+        self.assertAlmostEqual(facade.Geometry.Radius, 3)

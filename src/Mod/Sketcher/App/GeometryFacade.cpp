@@ -67,6 +67,9 @@ std::unique_ptr<GeometryFacade> GeometryFacade::getFacade(const Part::Geometry* 
 
 void GeometryFacade::setGeometry(Part::Geometry* geometry)
 {
+    if (OwnerGeo && Geo != geometry) {
+        delete Geo;
+    }
     Geo = geometry;
 
     if (geometry) {

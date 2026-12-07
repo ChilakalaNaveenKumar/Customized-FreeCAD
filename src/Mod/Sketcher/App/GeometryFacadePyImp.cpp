@@ -63,6 +63,7 @@ int GeometryFacadePy::PyInit(PyObject* args, PyObject* /*kwd*/)
         Part::Geometry* geo = static_cast<Part::GeometryPy*>(object)->getGeometryPtr();
 
         getGeometryFacadePtr()->setGeometry(geo->clone());
+        getGeometryFacadePtr()->setOwner(true);
 
         return 0;
     }
@@ -534,6 +535,7 @@ void GeometryFacadePy::setGeometry(Py::Object arg)
         Part::GeometryPy* gp = static_cast<Part::GeometryPy*>(arg.ptr());
 
         getGeometryFacadePtr()->setGeometry(gp->getGeometryPtr()->clone());
+        getGeometryFacadePtr()->setOwner(true);
     }
 }
 
