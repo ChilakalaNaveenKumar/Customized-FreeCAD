@@ -297,7 +297,8 @@ void DlgSettingsWorkbenchesImp::saveSettings()
     std::ostringstream orderedStr, disabledStr, autoloadStr;
 
     auto addStrToOss = [](std::string wbName, std::ostringstream& oss) {
-        if (oss.str().find(wbName) == std::string::npos) {
+        // match whole CSV entries only, so a name inside another name is still added
+        if (("," + oss.str() + ",").find("," + wbName + ",") == std::string::npos) {
             if (!oss.str().empty()) {
                 oss << ",";
             }
@@ -725,9 +726,12 @@ void DlgSettingsWorkbenchesImp::sortEnabledWorkbenches()
     hGrp = App::GetApplication().GetParameterGroupByPath(
         "User parameter:BaseApp/Preferences/Workbenches"
     );
+    // build the list without a saved order, then restore it so Cancel keeps it
+    const std::string ordered = hGrp->GetASCII("Ordered", "");
     hGrp->SetASCII("Ordered", "");
 
     buildWorkbenchList();
+    hGrp->SetASCII("Ordered", ordered.c_str());
 }
 #include "moc_DlgSettingsWorkbenchesImp.cpp"
 #include "DlgSettingsWorkbenchesImp.moc"
