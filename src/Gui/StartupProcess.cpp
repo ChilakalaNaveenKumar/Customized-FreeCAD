@@ -585,8 +585,16 @@ void StartupPostProcess::checkParameters()
         if (newDefaultPath.filename().empty()) {
             newDefaultPath = newDefaultPath.parent_path();
         }
-        int major = std::stoi(App::Application::Config()["BuildVersionMajor"]);
-        int minor = std::stoi(App::Application::Config()["BuildVersionMinor"]);
+        int major = 0;
+        int minor = 0;
+        try {
+            major = std::stoi(App::Application::Config()["BuildVersionMajor"]);
+            minor = std::stoi(App::Application::Config()["BuildVersionMinor"]);
+        }
+        catch (const std::exception&) {
+            // a build without a numeric version has no versioned macro path to migrate
+            return;
+        }
         auto versionString = App::ApplicationDirectories::versionStringForPath(major, minor);
         if (newDefaultPath.filename() == "Macro"
             && (newDefaultPath.parent_path().filename() == versionString)) {
