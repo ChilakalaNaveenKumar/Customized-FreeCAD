@@ -185,33 +185,48 @@ unsigned int PropertyNormalList::getMemSize() const
     return static_cast<unsigned int>(_lValueList.size() * sizeof(Base::Vector3f));
 }
 
-void PropertyNormalList::transformGeometry(const Base::Matrix4D& mat)
+namespace
 {
-    // A normal vector is only a direction with unit length, so we only need to rotate it
-    // (no translations or scaling)
-
-    // Extract scale factors (assumes an orthogonal rotation matrix)
-    // Use the fact that the length of the row vectors of R are all equal to 1
-    // And that scaling is applied after rotating
-    double s[3];
-    s[0] = sqrt(mat[0][0] * mat[0][0] + mat[0][1] * mat[0][1] + mat[0][2] * mat[0][2]);
-    s[1] = sqrt(mat[1][0] * mat[1][0] + mat[1][1] * mat[1][1] + mat[1][2] * mat[1][2]);
-    s[2] = sqrt(mat[2][0] * mat[2][0] + mat[2][1] * mat[2][1] + mat[2][2] * mat[2][2]);
-
-    // Set up the rotation matrix: zero the translations and make the scale factors = 1
-    Base::Matrix4D rot;
-    rot.setToUnity();
+// The linear part of a transformation (no translation)
+Base::Matrix4D linearPart(const Base::Matrix4D& mat)
+{
+    Base::Matrix4D lin;
+    lin.setToUnity();
     for (unsigned short i = 0; i < 3; i++) {
         for (unsigned short j = 0; j < 3; j++) {
-            rot[i][j] = mat[i][j] / s[i];
+            lin[i][j] = mat[i][j];
         }
     }
+    return lin;
+}
+
+void normalizeDirection(Base::Vector3f& dir)
+{
+    if (dir.Length() > 0.0F) {
+        dir.Normalize();
+    }
+}
+}  // namespace
+
+void PropertyNormalList::transformGeometry(const Base::Matrix4D& mat)
+{
+    // A normal is only a direction: it transforms with the inverse transpose of the linear
+    // part (translation does not apply) and is brought back to unit length
+    Base::Matrix4D normalMat = linearPart(mat);
+    try {
+        normalMat.inverseGauss();
+    }
+    catch (const Base::Exception&) {
+        return;  // collapsed by the transformation, the normals have no meaning left
+    }
+    normalMat.transpose();
 
     aboutToSetValue();
 
-    // Rotate the normal vectors
     for (int ii = 0; ii < getSize(); ii++) {
-        set1Value(ii, rot * operator[](ii));
+        Base::Vector3f normal = normalMat * operator[](ii);
+        normalizeDirection(normal);
+        set1Value(ii, normal);
     }
 
     hasSetValue();
@@ -283,33 +298,18 @@ std::vector<float> PropertyCurvatureList::getCurvature(int mode) const
 
 void PropertyCurvatureList::transformGeometry(const Base::Matrix4D& mat)
 {
-    // The principal direction is only a vector with unit length, so we only need to rotate it
-    // (no translations or scaling)
-
-    // Extract scale factors (assumes an orthogonal rotation matrix)
-    // Use the fact that the length of the row vectors of R are all equal to 1
-    // And that scaling is applied after rotating
-    double s[3];
-    s[0] = sqrt(mat[0][0] * mat[0][0] + mat[0][1] * mat[0][1] + mat[0][2] * mat[0][2]);
-    s[1] = sqrt(mat[1][0] * mat[1][0] + mat[1][1] * mat[1][1] + mat[1][2] * mat[1][2]);
-    s[2] = sqrt(mat[2][0] * mat[2][0] + mat[2][1] * mat[2][1] + mat[2][2] * mat[2][2]);
-
-    // Set up the rotation matrix: zero the translations and make the scale factors = 1
-    Base::Matrix4D rot;
-    rot.setToUnity();
-    for (unsigned short i = 0; i < 3; i++) {
-        for (unsigned short j = 0; j < 3; j++) {
-            rot[i][j] = mat[i][j] / s[i];
-        }
-    }
+    // The principal directions are vectors that follow the linear part of the transformation
+    // (no translation) and are brought back to unit length
+    Base::Matrix4D lin = linearPart(mat);
 
     aboutToSetValue();
 
-    // Rotate the principal directions
     for (int ii = 0; ii < getSize(); ii++) {
         CurvatureInfo ci = operator[](ii);
-        ci.cMaxCurvDir = rot * ci.cMaxCurvDir;
-        ci.cMinCurvDir = rot * ci.cMinCurvDir;
+        ci.cMaxCurvDir = lin * ci.cMaxCurvDir;
+        ci.cMinCurvDir = lin * ci.cMinCurvDir;
+        normalizeDirection(ci.cMaxCurvDir);
+        normalizeDirection(ci.cMinCurvDir);
         _lValueList[ii] = ci;
     }
 
