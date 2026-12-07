@@ -60,6 +60,28 @@ def t_34401():
     )
 
 
+def t_32901():
+    # grabFramebuffer renders the scene now instead of reading a stale/discarded FBO (GH-32901)
+    from PySide6 import QtOpenGLWidgets
+
+    doc = App.newDocument("T32901")
+    view = Gui.ActiveDocument.ActiveView.getViewer()
+    view.setGradientBackground("NONE")
+    view.setBackgroundColor(0.0, 0.0, 1.0)
+    pump(800)
+    mdi = Gui.getMainWindow().findChild(QtWidgets.QMdiArea)
+    gl = [w for w in mdi.findChildren(QtOpenGLWidgets.QOpenGLWidget) if w.width() > 50][0]
+    view.setBackgroundColor(1.0, 0.0, 0.0)  # no event processing before the grab
+    img = gl.grabFramebuffer()
+    c = QtGui.QColor(img.pixel(img.width() // 2, 5))
+    App.closeDocument(doc.Name)
+    log(
+        "GH-32901 grab colour after change:",
+        c.name(),
+        "PASS" if c.red() > 200 and c.blue() < 50 else "FAIL",
+    )
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 for t in [

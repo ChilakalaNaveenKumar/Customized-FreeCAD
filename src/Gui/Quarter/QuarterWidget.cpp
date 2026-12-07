@@ -192,11 +192,17 @@ public:
     // \endcode
     void paintGL() override
     {
-        QuarterWidget* qw = qobject_cast<QuarterWidget*>(parentWidget());
-        if (qw) {
-            qw->redraw();
+        // grabFramebuffer() reads the FBO right after this call, so render now through the
+        // scroll area's paint path instead of scheduling a repaint (GH-32901)
+        if (!inPaintGL && qobject_cast<QuarterWidget*>(parentWidget())) {
+            inPaintGL = true;
+            QPaintEvent event(rect());
+            QCoreApplication::sendEvent(this, &event);
+            inPaintGL = false;
         }
     }
+
+    bool inPaintGL = false;
 
     bool event(QEvent *e) override
     {
