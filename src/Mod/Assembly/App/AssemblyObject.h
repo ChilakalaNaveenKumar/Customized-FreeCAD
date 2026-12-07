@@ -109,7 +109,7 @@ public:
     bool requiresRigidSolveForMove(const std::vector<App::DocumentObject*>& movedParts);
 
     Base::Placement getMbdPlacement(std::shared_ptr<MbD::ASMTPart> mbdPart);
-    bool validateNewPlacements();
+    bool validateNewPlacements(double tolerance = 1e-7);
     void setNewPlacements();
     // Recompute measures of the parts: setNewPlacements() purges their touched flag.
     void refreshMeasures();

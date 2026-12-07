@@ -367,7 +367,8 @@ int AssemblyObject::solve(bool enableRedo)
     }
 
     // Conflicting joints can make the solver move a grounded part: reject such a solve.
-    if (!validateNewPlacements()) {
+    // Grounded parts are held by constraints, so they drift within the solver's accuracy.
+    if (!validateNewPlacements(1e-4)) {
         lastSolverStatus = -1;
         updateSolveStatus();
         return -1;
@@ -748,7 +749,7 @@ Base::Placement AssemblyObject::getMbdPlacement(std::shared_ptr<ASMTPart> mbdPar
     return Base::Placement(pos, rot);
 }
 
-bool AssemblyObject::validateNewPlacements()
+bool AssemblyObject::validateNewPlacements(double tolerance)
 {
     // First we check if a grounded object has moved. It can happen that they flip.
     auto groundedParts = getGroundedParts();
@@ -765,7 +766,7 @@ bool AssemblyObject::validateNewPlacements()
                     newPlacement = newPlacement * it->second.offsetPlc;
                 }
 
-                if (!oldPlc.isSame(newPlacement, Precision::Confusion())) {
+                if (!oldPlc.isSame(newPlacement, tolerance)) {
                     Base::Console().warning(
                         "Assembly : Ignoring bad solve, a grounded object ({}) moved.\n",
                         obj->getFullLabel()
@@ -1562,6 +1563,11 @@ std::unordered_set<App::DocumentObject*> AssemblyObject::fixGroundedParts()
 
     for (auto obj : groundedParts) {
         if (!obj) {
+            continue;
+        }
+
+        // Rigid cluster members share one solver body at the representative's placement.
+        if (auto* rep = getRigidRepresentative(obj); rep && rep != obj) {
             continue;
         }
 

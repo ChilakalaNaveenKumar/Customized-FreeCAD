@@ -368,6 +368,31 @@ class TestCore(AssemblyTestBase):
             self.assertEqual(touched, [], value)
             self.assertAlmostEqual(links[1].Placement.Base.z, z, 6)
 
+    def test_grounded_rigid_group_preserves_member_placements_on_solve(self):  # GH-33867
+        representative = self.assembly.newObject("Part::Box", "ARepresentative")
+        grounded = self.assembly.newObject("Part::Box", "ZGrounded")
+        representative.Placement.Base = App.Vector(10, 3, 2)
+        grounded.Placement.Base = App.Vector(32, 7, 5)
+        self.doc.recompute()
+
+        ground = self.jointgroup.newObject("App::FeaturePython", "GroundedJoint")
+        JointObject.GroundedJoint(ground, grounded)
+        group = self.jointgroup.newObject("App::FeaturePython", "RigidGroupJoint")
+        # The solver chooses the representative by internal name, independent of member order.
+        JointObject.RigidGroupJoint(group, [grounded, representative])
+        self.doc.recompute()
+
+        self.assertLess(representative.Name, grounded.Name)
+        before = [(part, App.Placement(part.Placement)) for part in (representative, grounded)]
+
+        for suppressed in (False, True, False):
+            group.Suppressed = suppressed
+            self.doc.recompute()
+            self.assertEqual(self.assembly.solve(), 0)
+            for part, placement in before:
+                with self.subTest(part=part.Name, suppressed=suppressed):
+                    self.assertTrue(part.Placement.isSame(placement, 1e-6))
+
     def test_cylinder_stored_as_bspline_seats_on_its_real_axis(self):  # GH-34604
         import Part
 
