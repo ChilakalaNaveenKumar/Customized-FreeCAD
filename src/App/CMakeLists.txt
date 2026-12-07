@@ -20,17 +20,20 @@ if(FREECAD_RELEASE_SEH)
 endif(FREECAD_RELEASE_SEH)
 
 # This causes some problems with the resource files to be found, especially with the StartPage
-IF(RESOURCEDIR)
-    add_definitions(-DRESOURCEDIR="${RESOURCEDIR}")
-ENDIF(RESOURCEDIR)
-
-IF(LIBRARYDIR)
-    add_definitions(-DLIBRARYDIR="${LIBRARYDIR}")
-ENDIF(LIBRARYDIR)
-
-IF(DOCDIR)
-    add_definitions(-DDOCDIR="${DOCDIR}")
-ENDIF(DOCDIR)
+# A directory inside the install prefix is compiled in relative to it, so packages do not carry
+# paths of the build machine (GH-27083)
+foreach(_installDirVar RESOURCEDIR LIBRARYDIR DOCDIR)
+    if(${_installDirVar})
+        set(_installDir "${${_installDirVar}}")
+        if(IS_ABSOLUTE "${_installDir}")
+            file(RELATIVE_PATH _relativeDir "${CMAKE_INSTALL_PREFIX}" "${_installDir}")
+            if(NOT _relativeDir MATCHES "^\\.\\.")
+                set(_installDir "${_relativeDir}")
+            endif()
+        endif()
+        add_definitions(-D${_installDirVar}="${_installDir}")
+    endif()
+endforeach()
 
 # -----------------------------------------------------------------------------
 
