@@ -59,6 +59,8 @@ Boolean::Boolean()
 {
     ADD_PROPERTY(Type, ((long)0));
     Type.setEnums(TypeEnums);
+    // Compatibility migration: files saved before this property existed restore no value,
+    // so while restoring the default keeps the old body placement handling.
     ADD_PROPERTY_TYPE(
         UseLegacyBodyPlacement,
         (App::GetApplication().isRestoring()),
