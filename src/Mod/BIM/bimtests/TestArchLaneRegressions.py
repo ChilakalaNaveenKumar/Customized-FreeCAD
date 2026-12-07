@@ -146,3 +146,32 @@ class TestArchLaneRegressions(TestArchBase.TestArchBase):
             handler.startElement("xs:element", attrs)
         self.assertFalse(handler.elements["IfcWall"]["is_abstract"])
         self.assertTrue(handler.elements["IfcElement"]["is_abstract"])
+
+    def test_sweethome3d_site_reads_the_sky_colour(self):  # PIT-P0333
+        import xml.etree.ElementTree as ET
+        from importers import importSH3DHelper
+
+        importer = importSH3DHelper.SH3DImporter.__new__(importSH3DHelper.SH3DImporter)
+        importer.site = Arch.makeSite()
+        importer.preferences = {
+            "DEFAULT_GROUND_COLOR": "FF808080",
+            "DEFAULT_SKY_COLOR": "FFCCE4FC",
+            "DEBUG_GEOMETRY": False,
+        }
+        home = ET.fromstring(
+            '<home><environment groundColor="FF00A000" skyColor="FF0000FF" ceilingColor="FFFFFFFF"/>'
+            '<compass x="0" y="0" diameter="100" northDirection="0" longitude="0" latitude="0"'
+            ' timeZone="UTC"/></home>'
+        )
+        importer._set_site_properties(home)
+        self.assertEqual(importer.site.skyColor, "FF0000FF")
+
+    def test_sweethome3d_room_offset_gives_up_after_one_outward_try(self):  # PIT-P0333
+        from importers import importSH3DHelper
+
+        handler = importSH3DHelper.RoomHandler.__new__(importSH3DHelper.RoomHandler)
+        handler._self_intersect = lambda edges: True  # an outline no offset can repair
+        handler._get_offset_vector = lambda edge, inward: App.Vector(0, 0, 1 if inward else -1)
+        square = _square(0, 100)
+        wire = handler._get_offset_wire(square, True)
+        self.assertEqual(len(wire.Edges), 4)
