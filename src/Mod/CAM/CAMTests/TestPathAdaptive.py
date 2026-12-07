@@ -920,6 +920,7 @@ class TestPathAdaptive(PathTestBase):
         adaptive.clearExpression("StepDown")
         adaptive.StepDown.Value = 5.0
         # Add some Z stock to leave so we avoid Face3 in this stepdown at Z=10
+        adaptive.ModelAwareExperiment = True  # ZStockToLeave is only used by the model aware path
         adaptive.clearExpression("ZStockToLeave")
         adaptive.ZStockToLeave.Value = 1
 
@@ -952,7 +953,7 @@ class TestPathAdaptive(PathTestBase):
             if "X" in p:
                 pt.x = p.get("X")
             if "Y" in p:
-                pt.x = p.get("Y")
+                pt.y = p.get("Y")
 
             if foffset.isInside(pt, 0.001, True):
                 noPathTouchesFace3 = False
