@@ -164,6 +164,7 @@ class ObjectPocket(PathPocketBase.ObjectPocket):
             for base in self.baseShapes(obj):
                 Path.Log.debug("baseShapes item: {}".format(base))
 
+                subObjTups = []  # faces of this base only
                 # Check if all subs are faces
                 allSubsFaceType = True
                 Faces = []
