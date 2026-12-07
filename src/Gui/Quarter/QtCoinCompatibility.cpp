@@ -95,8 +95,11 @@ QtCoinCompatibility::SbImageToQImage(const SbImage & sbimage, QImage & img)
                            );
   }
   QImage::Format format=QImage::Format_Invalid;
-  if (nc==3||nc==4) {
+  if (nc==3) {
     format=QImage::Format_RGB32;
+  }
+  else if (nc==2||nc==4) {
+    format=QImage::Format_ARGB32;
   }
   else if (nc==1) {
     QVector<QRgb> clut;
