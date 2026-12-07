@@ -770,6 +770,10 @@ void Pipe::buildPipePath(
                             QT_TRANSLATE_NOOP("Exception", "Invalid element in spine.")
                         );
                     }
+                    // isolated sketch points do not contribute to the path
+                    if (it.Value().ShapeType() == TopAbs_VERTEX) {
+                        continue;
+                    }
                     if ((it.Value().ShapeType() != TopAbs_EDGE)
                         && (it.Value().ShapeType() != TopAbs_WIRE)) {
                         throw Base::TypeError(QT_TRANSLATE_NOOP(

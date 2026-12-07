@@ -196,6 +196,30 @@ class TestPipe(unittest.TestCase):
         self.assertAlmostEqual(volumes[0], 16 * math.pi, 3)
         self.assertAlmostEqual(volumes[1], 16 * math.pi, 3)
 
+    def testIsolatedSketchPointsInSpineAreIgnored(self):
+        """Defining points next to a closed spine wire do not break the pipe (GH-26853)."""
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        spine = body.newObject("Sketcher::SketchObject", "Spine")
+        spine.AttachmentSupport = (self.Doc.XZ_Plane, [""])
+        spine.MapMode = "FlatFace"
+        corners = [App.Vector(x, y, 0) for x, y in ((0, 0), (0, 30), (30, 30), (30, 0))]
+        for i in range(4):
+            spine.addGeometry(Part.LineSegment(corners[i], corners[(i + 1) % 4]))
+        spine.addGeometry(Part.Point(App.Vector(10, 30, 0)))
+        spine.addGeometry(Part.Point(App.Vector(20, 30, 0)))
+        profile = body.newObject("Sketcher::SketchObject", "Profile")
+        profile.AttachmentSupport = (self.Doc.XY_Plane, [""])
+        profile.MapMode = "FlatFace"
+        profile.addGeometry(Part.Circle(App.Vector(0, 0, 0), App.Vector(0, 0, 1), 5))
+        self.Doc.recompute()
+        pipe = body.newObject("PartDesign::AdditivePipe", "Pipe")
+        pipe.Profile = profile
+        pipe.Spine = (spine, [])
+        pipe.Transition = "Right corner"
+        self.Doc.recompute()
+        self.assertTrue(pipe.isValid())
+        self.assertAlmostEqual(pipe.Shape.Volume / (120 * 25 * math.pi), 1.0, 2)
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestPipe")
