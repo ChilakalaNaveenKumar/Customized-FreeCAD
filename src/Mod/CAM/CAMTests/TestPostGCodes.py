@@ -130,6 +130,20 @@ class TestPostGCodes(PathTestUtils.PathTestBase):
     #
     #############################################################################
 
+    def test00090(self):
+        """An unknown option or a bad --return-to value does not kill the post processor."""
+        self.job.PostProcessorArgs = "--no-such-option"
+        self.assertIsNone(self.post.export())
+
+        self.post.reinitialize()
+        self.job.PostProcessorArgs = "--return-to=1.5,2,x"
+        self.assertIsNotNone(self.post.export())
+
+        self.post.reinitialize()
+        self.job.PostProcessorArgs = "--return-to=1.5,2,3"
+        self.assertIn("G0 X1.5 Y2 Z3", self.post.export()[0][1])
+        self.job.PostProcessorArgs = ""
+
     def test10000(self):
         """Test G0 command Generation."""
         self.single_compare(

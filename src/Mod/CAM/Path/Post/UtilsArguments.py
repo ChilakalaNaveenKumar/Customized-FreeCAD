@@ -914,8 +914,12 @@ def process_shared_arguments(
         if args.preamble is not None:
             values["PREAMBLE"] = args.preamble.replace("\\n", "\n")
         if args.return_to != "":
-            values["RETURN_TO"] = [int(v) for v in args.return_to.split(",")]
-            if len(values["RETURN_TO"]) != 3:
+            try:
+                coordinates = [float(v) for v in args.return_to.split(",")]
+                values["RETURN_TO"] = [int(v) if v.is_integer() else v for v in coordinates]
+            except ValueError:
+                values["RETURN_TO"] = None
+            if values["RETURN_TO"] is None or len(values["RETURN_TO"]) != 3:
                 values["RETURN_TO"] = None
                 print("--return-to coordinates must be specified as <x>,<y>,<z>, ignoring")
         if args.show_editor:
@@ -941,7 +945,8 @@ def process_shared_arguments(
         if args.wait_for_spindle > 0.0:
             values["SPINDLE_WAIT"] = args.wait_for_spindle
 
-    except (ArithmeticError, LookupError):
+    except (ArithmeticError, LookupError, SystemExit):
+        # argparse reports a bad option with SystemExit
         return (False, None)
 
     return (True, args)
