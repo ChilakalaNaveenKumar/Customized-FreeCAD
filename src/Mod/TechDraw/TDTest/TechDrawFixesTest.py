@@ -203,6 +203,19 @@ class TechDrawFixesTest(unittest.TestCase):
         group.addProjection("Front")
         self.assertEqual(group.getXYPosition("Top"), FreeCAD.Vector())
 
+    def testNullProjectionDirection(self):
+        """a null projection direction raises instead of crashing"""
+        box = Part.makeBox(1, 2, 3)
+        null = FreeCAD.Vector(0, 0, 0)
+        for call in (
+            lambda: TechDraw.projectToSVG(box, null),
+            lambda: TechDraw.projectToDXF(box, null),
+            lambda: TechDraw.project(box, null),
+            lambda: TechDraw.findCentroid(box, null),
+        ):
+            with self.assertRaises(Exception):
+                call()
+
     def testSpreadsheetViewEscapesText(self):
         """PIT-P0720: markup characters in the label and cells are escaped in the SVG"""
         sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")

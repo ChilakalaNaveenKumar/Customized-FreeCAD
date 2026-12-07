@@ -461,6 +461,9 @@ private:
 
         const TopoDS_Shape& shape = pShape->getTopoShapePtr()->getShape();
         Base::Vector3d dir = static_cast<Base::VectorPy*>(pcObjDir)->value();
+        if (dir.Length() == 0.0) {
+            throw Py::ValueError("the direction must not be a null vector");
+        }
         std::vector<TopoDS_Edge> edgeList;
         try {
             edgeList = DrawProjectSplit::getEdgesForWalker(shape, scale, dir);
@@ -993,6 +996,9 @@ private:
 
         const TopoDS_Shape& shape = pShape->getTopoShapePtr()->getShape();
         Base::Vector3d dir = static_cast<Base::VectorPy*>(pcObjDir)->value();
+        if (dir.Length() == 0.0) {
+            throw Py::ValueError("the direction must not be a null vector");
+        }
         Base::Vector3d centroid = ShapeUtils::findCentroidVec(shape, dir);
         PyObject* result = new Base::VectorPy(new Base::Vector3d(centroid));
         return Py::asObject(result);
@@ -1228,6 +1234,9 @@ private:
             Vector = *static_cast<Base::VectorPy*>(pcObjDir)->getVectorPtr();
         }
 
+        if (Vector.Length() == 0.0) {
+            throw Py::ValueError("the direction must not be a null vector");
+        }
         ProjectionAlgos Alg(pShape->getTopoShapePtr()->getShape(), Vector);
 
         Py::List list;
@@ -1260,6 +1269,9 @@ private:
             Vector = *static_cast<Base::VectorPy*>(pcObjDir)->getVectorPtr();
         }
 
+        if (Vector.Length() == 0.0) {
+            throw Py::ValueError("the direction must not be a null vector");
+        }
         ProjectionAlgos Alg(pShape->getTopoShapePtr()->getShape(), Vector);
 
         Py::List list;
@@ -1367,6 +1379,9 @@ private:
 
         // Execute the SVG generation
 
+        if (directionVector.Length() == 0.0) {
+            throw Py::ValueError("the direction must not be a null vector");
+        }
         ProjectionAlgos Alg(pShape->getTopoShapePtr()->getShape(), directionVector);
         Py::String result(
             Alg.getSVG(extractionType, tol, vStyle, v0Style, v1Style, hStyle, h0Style, h1Style)
@@ -1400,6 +1415,9 @@ private:
         Base::Vector3d Vector(0, 0, 1);
         if (pcObjDir) {
             Vector = static_cast<Base::VectorPy*>(pcObjDir)->value();
+        }
+        if (Vector.Length() == 0.0) {
+            throw Py::ValueError("the direction must not be a null vector");
         }
         ProjectionAlgos Alg(pShape->getTopoShapePtr()->getShape(), Vector);
 

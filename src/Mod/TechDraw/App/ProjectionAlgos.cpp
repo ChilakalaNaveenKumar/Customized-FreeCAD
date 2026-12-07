@@ -39,6 +39,8 @@
 #include <TopoDS_Shape.hxx>
 
 
+#include <Base/Exception.h>
+
 #include "ProjectionAlgos.h"
 #include "TechDrawExport.h"
 
@@ -69,6 +71,9 @@ ProjectionAlgos::ProjectionAlgos(const TopoDS_Shape& Input, const Base::Vector3d
     : Input(Input)
     , Direction(Dir)
 {
+    if (Dir.Length() == 0.0) {
+        throw Base::ValueError("ProjectionAlgos - the projection direction is a null vector");
+    }
     execute();
 }
 
