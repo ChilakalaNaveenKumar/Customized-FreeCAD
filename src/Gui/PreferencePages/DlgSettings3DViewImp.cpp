@@ -140,7 +140,8 @@ void DlgSettings3DViewImp::loadAntiAliasing()
         ui->comboAliasing,
         qOverload<int>(&QComboBox::currentIndexChanged),
         this,
-        &DlgSettings3DViewImp::onAliasingChanged
+        &DlgSettings3DViewImp::onAliasingChanged,
+        Qt::UniqueConnection  // loadSettings runs again on reload (PIT-P0312)
     );
 }
 
@@ -182,6 +183,7 @@ void DlgSettings3DViewImp::loadMarkerSize()
 
     // NOLINTBEGIN
     int marker = hGrp->GetInt("MarkerSize", 9L);
+    ui->boxMarkerSize->clear();
     ui->boxMarkerSize->addItem(tr("5px"), QVariant(5));
     ui->boxMarkerSize->addItem(tr("7px"), QVariant(7));
     ui->boxMarkerSize->addItem(tr("9px"), QVariant(9));

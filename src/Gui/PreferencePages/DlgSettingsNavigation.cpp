@@ -203,12 +203,22 @@ void DlgSettingsNavigation::loadSettings()
 
     addOrientations();
 
-    connect(ui->mouseButton, &QPushButton::clicked, this, &DlgSettingsNavigation::onMouseButtonClicked);
+    // loadSettings runs again on reload: no second connection, no repeated items (PIT-P0312)
+    connect(
+        ui->mouseButton,
+        &QPushButton::clicked,
+        this,
+        &DlgSettingsNavigation::onMouseButtonClicked,
+        Qt::UniqueConnection
+    );
 
     // fill up font styles
 
     // we purposely allow all available fonts on the system
     QStringList familyNames = QFontDatabase::families(QFontDatabase::Any);
+    while (ui->naviCubeFontName->count() > 1) {  // keep the "Default" entry
+        ui->naviCubeFontName->removeItem(ui->naviCubeFontName->count() - 1);
+    }
     ui->naviCubeFontName->addItems(familyNames);
 
     // mark this combobox to be excluded from preference search
@@ -222,6 +232,7 @@ void DlgSettingsNavigation::loadSettings()
 
 void DlgSettingsNavigation::addOrientations()
 {
+    ui->comboNewDocView->clear();
     ui->comboNewDocView->addItem(tr("Isometric"), QByteArray("Isometric"));
     ui->comboNewDocView->addItem(tr("Dimetric"), QByteArray("Dimetric"));
     ui->comboNewDocView->addItem(tr("Trimetric"), QByteArray("Trimetric"));

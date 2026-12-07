@@ -291,6 +291,7 @@ void DlgSettingsEditor::loadSettings()
             }
         }
     }
+    ui->fontFamily->clear();  // loadSettings runs again on reload (PIT-P0312)
     ui->fontFamily->addItems(fixedFamilyNames);
 
     // mark this combobox to be excluded from preference search
