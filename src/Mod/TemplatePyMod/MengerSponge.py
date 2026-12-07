@@ -90,7 +90,7 @@ def makeMengerSponge_mt(level=3,x0=0,y0=0,z0=0):
     threads=[]
     while numJobs > 0:
         size = len(args)
-        count = size / numJobs
+        count = size // numJobs
         numJobs-=1
         thr=MengerThread(args[:count])
         threads.append(thr)

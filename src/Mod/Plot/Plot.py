@@ -166,8 +166,7 @@ def removeSerie(index):
     if not plots:
         return
     # Remove line from plot
-    axes = plots[index].axes
-    axes.lines.pop(plots[index].lid)
+    plots[index].line.remove()
     # Remove serie from list
     del plt.series[index]
     # Update GUI

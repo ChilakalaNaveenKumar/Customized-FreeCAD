@@ -20,10 +20,10 @@ class ParameterTestCase(unittest.TestCase):
         #FreeCAD.PrintLog("Base::ParameterTestCase::testGroup\n")
         # check on Group creation
         Temp = self.TestPar.GetGroup("44")
-        self.failUnless(self.TestPar.HasGroup("44"),"Test on created group failed")
+        self.assertTrue(self.TestPar.HasGroup("44"),"Test on created group failed")
         # check on Deletion
         self.TestPar.RemGroup("44")
-        self.failUnless(not self.TestPar.HasGroup("44"),"Test on delete group failed")
+        self.assertTrue(not self.TestPar.HasGroup("44"),"Test on delete group failed")
         Temp =0
 
         #check on special conditions
@@ -32,40 +32,40 @@ class ParameterTestCase(unittest.TestCase):
         #Temp = FreeCAD.ParamGet("System parameter:Test/44")
         # check on Int
         self.TestPar.SetInt("44",4711)
-        self.failUnless(self.TestPar.GetInt("44") == 4711,"In and out error at Int")
+        self.assertTrue(self.TestPar.GetInt("44") == 4711,"In and out error at Int")
         # check on Deletion
         self.TestPar.RemInt("44")
-        self.failUnless(self.TestPar.GetInt("44",1) == 1,"Deletion error at Int")
+        self.assertTrue(self.TestPar.GetInt("44",1) == 1,"Deletion error at Int")
         
 
     def testBool(self):
         #FreeCAD.PrintLog("Base::ParameterTestCase::testBool\n")
         # check on Int
         self.TestPar.SetBool("44",1)
-        self.failUnless(self.TestPar.GetBool("44") == 1,"In and out error at Bool")
+        self.assertTrue(self.TestPar.GetBool("44") == 1,"In and out error at Bool")
         # check on Deletion
         self.TestPar.RemBool("44")
-        self.failUnless(self.TestPar.GetBool("44",0) == 0,"Deletion error at Bool")
+        self.assertTrue(self.TestPar.GetBool("44",0) == 0,"Deletion error at Bool")
 
     def testFloat(self):
         #FreeCAD.PrintLog("Base::ParameterTestCase::testFloat\n")
         #Temp = FreeCAD.ParamGet("System parameter:Test/44")
         # check on Int
         self.TestPar.SetFloat("44",4711.4711)
-        self.failUnless(self.TestPar.GetFloat("44") == 4711.4711,"In and out error at Float")
+        self.assertTrue(self.TestPar.GetFloat("44") == 4711.4711,"In and out error at Float")
         # check on Deletion
         self.TestPar.RemFloat("44")
-        self.failUnless(self.TestPar.GetFloat("44",1.1) == 1.1,"Deletion error at Float")
+        self.assertTrue(self.TestPar.GetFloat("44",1.1) == 1.1,"Deletion error at Float")
 
     def testString(self):
         #FreeCAD.PrintLog("Base::ParameterTestCase::testFloat\n")
         #Temp = FreeCAD.ParamGet("System parameter:Test/44")
         # check on Int
         self.TestPar.SetString("44","abcdefgh")
-        self.failUnless(self.TestPar.GetString("44") == "abcdefgh","In and out error at String")
+        self.assertTrue(self.TestPar.GetString("44") == "abcdefgh","In and out error at String")
         # check on Deletion
         self.TestPar.RemString("44")
-        self.failUnless(self.TestPar.GetString("44","hallo") == "hallo","Deletion error at String")
+        self.assertTrue(self.TestPar.GetString("44","hallo") == "hallo","Deletion error at String")
 
     def testNesting(self):
         # Parameter testing
@@ -96,7 +96,7 @@ class ParameterTestCase(unittest.TestCase):
         self.TestPar.Export("ExportTest.FCExport")
         Temp = self.TestPar.GetGroup("ImportTest")
         Temp.Import("ExportTest.FCExport")
-        self.failUnless(Temp.GetFloat("ExTest") == 4711.4711,"ExportImport error")
+        self.assertTrue(Temp.GetFloat("ExTest") == 4711.4711,"ExportImport error")
         Temp = 0
         
     def tearDown(self):

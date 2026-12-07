@@ -603,10 +603,11 @@ class ViewProviderCircleSet:
                 pts=[]
                 ver=[]
                 for i in edges:
-                    length=i.Length
+                    first=i.FirstParameter
+                    span=i.LastParameter-first
                     ver.append(10)
                     for j in range(10):
-                        v=i.valueAt(j/9.0*length)
+                        v=i.valueAt(first+j/9.0*span)
                         pts.append((v.x,v.y,v.z))
                 
                 self.coords.point.setValues(pts)
