@@ -84,7 +84,8 @@ class AssetUri:
 
     def __hash__(self) -> int:
         """Returns a hash value for the AssetUri."""
-        return hash((self.asset_type, self.asset_id, self.version, frozenset(self.params.items())))
+        params = frozenset((key, tuple(values)) for key, values in self.params.items())
+        return hash((self.asset_type, self.asset_id, self.version, params))
 
     @classmethod
     def is_uri(cls, uri: AssetUri | str) -> bool:

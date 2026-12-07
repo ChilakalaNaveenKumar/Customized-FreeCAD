@@ -18,6 +18,8 @@ import PathScripts.PathUtils as PathUtils
 import Path.Dressup.Tags as PathDressupTags
 import Path.Op.Custom as PathCustom
 import Path.Op.Probe as PathProbe
+from Path.Tool.assets import AssetUri
+from Path.Tool.toolbit.serializers import FCTBSerializer
 from Path.Tool.shape.doc import get_unset_value_for
 from Path.Tool.toolbit.migration import ParameterAccessor, migrate_parameters
 from Path.Tool.toolbit.ui.util import natural_sort_key
@@ -242,3 +244,15 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
                 params = {"X": 1.0, "Y": 2.0, "Z": 1.0, "R": 2.0, "F": 100.0, "Q": 5.0}
                 gcode = module.drill_translate(["G83", "X1", "Y2"], "G83", params)
                 self.assertIn("G1 Z1.000", gcode)
+
+    def test98_asset_uri_with_query_is_hashable(self):
+        uri = AssetUri("toolbit://5mm_Endmill/1?lang=en&lang=de")
+        self.assertEqual(hash(uri), hash(AssetUri("toolbit://5mm_Endmill/1?lang=en&lang=de")))
+        self.assertEqual(len({uri, AssetUri("toolbit://5mm_Endmill/1?lang=en&lang=de")}), 1)
+
+    def test99_fctb_dependencies_without_shape(self):
+        deps = FCTBSerializer.extract_dependencies(b'{"name": "legacy"}')
+        self.assertEqual(
+            [str(d) for d in deps],
+            [str(d) for d in FCTBSerializer.extract_dependencies(b'{"shape": "endmill"}')],
+        )

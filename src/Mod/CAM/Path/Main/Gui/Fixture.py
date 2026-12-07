@@ -90,7 +90,7 @@ class Fixture:
         if obj.Active:
             job = PathUtils.findParentJob(obj)
             c1 = Path.Command(str(obj.Fixture))
-            c2 = Path.Command("G0" + str(job.Stock.Shape.BoundBox.ZMax))
+            c2 = Path.Command("G0", {"Z": job.Stock.Shape.BoundBox.ZMax})
             obj.Path = Path.Path([c1, c2])
             obj.ViewObject.Visibility = True
         else:

@@ -49,7 +49,7 @@ class FCTBSerializer(AssetSerializer):
         """Extracts URIs of dependencies from serialized data."""
         Path.Log.debug(f"FCTBSerializer.extract_dependencies: raw data = {data!r}")
         data_dict = json.loads(data.decode("utf-8"))
-        shape = data_dict["shape"]
+        shape = data_dict.get("shape") or "endmill"  # the default deserialize uses
         return [ToolBitShape.resolve_name(shape)]
 
     @classmethod
