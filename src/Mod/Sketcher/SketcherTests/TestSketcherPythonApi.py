@@ -96,3 +96,23 @@ class TestSketcherPythonApi(unittest.TestCase):
             sketch.addExternal("Box", "Face6")
         self.assertEqual(len(sketch.ExternalGeo), count)
         self.assertEqual(len(sketch.ExternalGeometry), 1)
+
+    def testBSplineProjectionToPerpendicularSketchIsALine(self):
+        spline = self.doc.addObject("Sketcher::SketchObject", "Spline")
+        spline.Placement = App.Placement(App.Vector(), App.Rotation(0.5, 0.5, 0.5, 0.5))
+        curve = Part.BSplineCurve()
+        curve.interpolate(
+            [App.Vector(x, y, 0) for x, y in ((0, 0), (5, 8), (10, 3), (15, 9), (20, 0))]
+        )
+        spline.addGeometry(curve)
+        self.doc.recompute()
+        bounds = spline.Shape.optimalBoundingBox(False, False)
+        target = self.doc.addObject("Sketcher::SketchObject", "Target")
+        target.Placement = App.Placement(App.Vector(), App.Rotation(App.Vector(1, 0, 0), 90))
+        self.doc.recompute()
+        target.addExternal("Spline", "Edge1")
+        projected = target.ExternalGeo[-1]
+        self.assertIsInstance(projected, Part.LineSegment)
+        self.assertAlmostEqual(
+            (projected.EndPoint - projected.StartPoint).Length, bounds.ZMax - bounds.ZMin, places=4
+        )

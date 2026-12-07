@@ -2060,19 +2060,20 @@ void processEdge(const TopoDS_Edge& edge,
                 throw Base::CADKernelError("Invalid bounding box");
             }
 
-            gp_Pnt p1(bbox.MinX, bbox.MinY, 0);
-            gp_Pnt p2(bbox.MaxX, bbox.MaxY, 0);
+            // The bounding box has no expansion in Y direction.
+            // Due to possible rounding errors force the same y value for both points
+            // (before rotating back, the line is along X only in the aligned frame). Issue 25720
+            const double midY = (bbox.MinY + bbox.MaxY) / 2.0;
+            gp_Pnt p1(bbox.MinX, midY, 0);
+            gp_Pnt p2(bbox.MaxX, midY, 0);
             if (fabs(angle) > Precision::Angular()) {
                 trsf.SetRotation(gp_Ax1(gp_Pnt(), gp_Dir(0, 0, 1)), -angle);
                 p1.Transform(trsf);
                 p2.Transform(trsf);
             }
 
-            // The bounding box has no expansion in Y direction.
-            // Due to possible rounding errors force the same y
-            // value for both points. This fixes issue 25720
-            Base::Vector3d P1(p1.X(), (p1.Y() + p2.Y()) / 2.0, 0);
-            Base::Vector3d P2(p2.X(), (p1.Y() + p2.Y()) / 2.0, 0);
+            Base::Vector3d P1(p1.X(), p1.Y(), 0);
+            Base::Vector3d P2(p2.X(), p2.Y(), 0);
 
             // check for degenerated case when the line is collapsed to a point
             if (p1.SquareDistance(p2) < Precision::SquareConfusion()) {
