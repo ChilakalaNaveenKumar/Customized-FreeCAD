@@ -1282,8 +1282,83 @@ class TestPathAdaptive(PathTestBase):
     # - Multiple models/stock
     # - XY stock to leave
 
+    # Eclass
 
-# Eclass
+    def testPocketIslandLoopClosingLoad(self):
+        """Closing the loop around an island must not overload the cutter (GH-34143)"""
+        import numpy
+
+        pixel = 0.05
+        diameter = 5.0
+        radius = diameter / 2
+
+        def ring(count, r, reverse=False):
+            points = [
+                [
+                    25 + r * math.cos(2 * math.pi * i / count),
+                    25 + r * math.sin(2 * math.pi * i / count),
+                ]
+                for i in range(count)
+            ]
+            return points[::-1] if reverse else points
+
+        def maxLoad(stepover, paths):
+            """Replays the cutting moves on a raster of the stock: removed area per mm of path
+            over the stepover, the largest value of all 1 mm windows."""
+            a2d = area.Adaptive2d()
+            a2d.stepOverFactor = stepover
+            a2d.toolDiameter = diameter
+            a2d.tolerance = 0.1
+            a2d.opType = area.AdaptiveOperationType.ClearingInside
+            stock = [[[0, 0], [50, 0], [50, 50], [0, 50]]]
+            regions = a2d.Execute(stock, paths, [], lambda tp: False)
+            pad = int(2 * diameter / pixel)
+            size = int(50 / pixel)
+            material = numpy.zeros((size + 2 * pad, size + 2 * pad), bool)
+            material[pad : pad + size, pad : pad + size] = True
+
+            def cut(x, y, r=radius):
+                k = int(r / pixel) + 1
+                cx, cy = x / pixel + pad, y / pixel + pad
+                ix, iy = int(round(cx)), int(round(cy))
+                yy, xx = numpy.mgrid[-k : k + 1, -k : k + 1]
+                disc = (xx + ix - cx) ** 2 + (yy + iy - cy) ** 2 <= (r / pixel) ** 2
+                window = material[iy - k : iy + k + 1, ix - k : ix + k + 1]
+                removed = int(numpy.count_nonzero(window & disc))
+                window[disc] = False
+                return removed * pixel * pixel
+
+            worst = 0.0
+            for region in regions:
+                centre, start = region.HelixCenterPoint, region.StartPoint
+                cut(*centre, math.hypot(start[0] - centre[0], start[1] - centre[1]) + radius)
+                last = None
+                removed = length = 0.0
+                for motion, points in region.AdaptivePaths:
+                    for point in points:
+                        if last is None:
+                            cut(*point)
+                        elif motion != area.AdaptiveMotionType.Cutting:
+                            removed = length = 0.0
+                        else:
+                            distance = math.hypot(point[0] - last[0], point[1] - last[1])
+                            steps = max(1, int(math.ceil(distance / 0.1)))
+                            for i in range(1, steps + 1):
+                                removed += cut(
+                                    last[0] + (point[0] - last[0]) * i / steps,
+                                    last[1] + (point[1] - last[1]) * i / steps,
+                                )
+                                length += distance / steps
+                                if length >= 1.0:
+                                    worst = max(worst, removed / length / (stepover * diameter))
+                                    removed = length = 0.0
+                        last = point
+            return worst
+
+        square = [[3, 3], [47, 3], [47, 47], [3, 47]]
+        island = [[19, 31], [31, 31], [31, 19], [19, 19]]
+        self.assertLess(maxLoad(0.2, [square, island]), 1.1)
+        self.assertLess(maxLoad(0.3, [ring(72, 22), ring(36, 6, True)]), 1.1)
 
 
 class TestAdaptiveHelixFeedMigration(PathTestBase):

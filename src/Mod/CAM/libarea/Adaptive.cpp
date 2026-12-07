@@ -1184,14 +1184,17 @@ public:
     bool bothSides()
     {
         return m_min && m_max && m_min->error < 0 && m_max->error >= 0
-            && (!m_min->isConventional || !m_max->isConventional);
+            && (keepBest || !m_min->isConventional || !m_max->isConventional);
     }
     // adds point keeping the incremental order of areas for interpolation to work correctly
     void addPoint(double error, std::pair<double, IntPoint> angle, bool allowSkip, bool isConventional)
     {
         const InterpItem newItem = {angle, error, isConventional};
 
-        if (!m_min) {
+        if (keepBest) {
+            addPointKeepBest(newItem, allowSkip);
+        }
+        else if (!m_min) {
             m_min = newItem;
         }
         else if (!m_max) {
@@ -1245,6 +1248,71 @@ public:
         }
     }
 
+    // keepBest variant (GH-34143): m_min holds the best candidate (climb cut under the target
+    // load if there is one), m_max the other end of the interval
+    void addPointKeepBest(const InterpItem& newItem, bool allowSkip)
+    {
+        const double error = newItem.error;
+        const bool isConventional = newItem.isConventional;
+        const bool isValid = !isConventional && error < 0;
+        const bool bestIsValid = m_min && !m_min->isConventional && m_min->error < 0;
+
+        if (!m_min) {
+            m_min = newItem;
+        }
+        else if (!m_max) {
+            if ((isValid && !bestIsValid)
+                || (isValid && bestIsValid && abs(error) < abs(m_min->error))
+                || (!isValid && !bestIsValid && error < m_min->error)) {
+                m_max = m_min;
+                m_min = newItem;
+            }
+            else {
+                m_max = newItem;
+            }
+        }
+        else {
+            // two points already: keep the new one only if it must be kept or is better
+            const bool betterThanBest = isConventional < m_min->isConventional
+                || (isConventional == m_min->isConventional && abs(error) < abs(m_min->error));
+            const bool betterThanBound = isConventional < m_max->isConventional
+                || (isConventional == m_max->isConventional && abs(error) < abs(m_max->error));
+
+            if (bestIsValid && !isValid) {
+                if (!allowSkip || betterThanBound) {
+                    m_max = newItem;
+                }
+            }
+            else if (bothSides()) {
+                if (error < 0) {
+                    if (!allowSkip || betterThanBest) {
+                        m_min = newItem;
+                    }
+                }
+                else if (!allowSkip || betterThanBound) {
+                    m_max = newItem;
+                }
+            }
+            else {
+                const bool newSide = error < 0 ? (m_min->error >= 0 && m_max->error >= 0)
+                                               : (m_min->error < 0 && m_max->error < 0);
+                if (newSide || !allowSkip || betterThanBest || betterThanBound) {
+                    // drop the worse of the two, then add the new point to an interval of one
+                    if (m_min->isConventional ^ m_max->isConventional) {
+                        if (m_min->isConventional) {
+                            m_min = m_max;
+                        }
+                    }
+                    else if (abs(m_min->error) > abs(m_max->error)) {
+                        m_min = m_max;
+                    }
+                    m_max.reset();
+                    addPointKeepBest(newItem, false);
+                }
+            }
+        }
+    }
+
     double interpolateAngle()
     {
         if (!m_min) {
@@ -1280,6 +1348,8 @@ public:
     // {{angle, clipper point}, error}
     std::optional<InterpItem> m_min;
     std::optional<InterpItem> m_max;
+    // pocket clearing: never trade a cut under the target load for one over it when a loop closes
+    bool keepBest = false;
 };
 
 //***************************************
@@ -3583,6 +3653,11 @@ void Adaptive2d::ProcessPolyNode(
     vector<double> angleHistory;  // use to predict deflection angle
     double angle = std::numbers::pi;
     Interpolation interp;  // interpolation instance
+    interp.keepBest = opType == OperationType::otClearingInside;
+    // with keepBest the cut load is taken over the real (integer rounded) step length
+    auto stepLength = [&](const IntPoint& from, const IntPoint& to) {
+        return interp.keepBest ? sqrt(DistanceSqrd(from, to)) : double(stepScaled);
+    };
 
     long total_iterations = 0;
     long total_points = 0;
@@ -3768,8 +3843,9 @@ void Adaptive2d::ProcessPolyNode(
                     }
                     // exit early, selecting the better of the two adjacent integers
                     double error;
-                    if (interp.m_min->isConventional ^ interp.m_max->isConventional) {
-                        if (!interp.m_min->isConventional) {
+                    if (interp.keepBest
+                        || (interp.m_min->isConventional ^ interp.m_max->isConventional)) {
+                        if (interp.keepBest || !interp.m_min->isConventional) {
                             newToolDir = rotate(toolDir, interp.m_min->angle.first);
                             newToolPos = interp.m_min->angle.second;
                             error = interp.m_min->error;
@@ -3795,7 +3871,7 @@ void Adaptive2d::ProcessPolyNode(
                         isConventional = interp.m_max->isConventional;
                     }
                     areaPD = error + targetAreaPD;
-                    area = areaPD * double(stepScaled);
+                    area = areaPD * stepLength(toolPos, newToolPos);
                     out.iterationAngle = angle;
                     break;
                 }
@@ -3811,7 +3887,7 @@ void Adaptive2d::ProcessPolyNode(
                 foundArea = true;
             }
 
-            areaPD = area / double(stepScaled);  // area per distance
+            areaPD = area / stepLength(toolPos, newToolPos);  // area per distance
             double error = areaPD - targetAreaPD;
             errorFraction = abs(error / optimalCutAreaPD);
             interp.addPoint(error, {angle, newToolPos}, pointNotInterp, isConventional);
@@ -3870,7 +3946,7 @@ void Adaptive2d::ProcessPolyNode(
             if (recalcArea) {
                 const auto caRet = CalcCutArea(toolPos, newToolPos, cleared);
                 area = std::get<0>(caRet);
-                areaPD = area / double(stepScaled);  // area per distance
+                areaPD = area / stepLength(toolPos, newToolPos);  // area per distance
                 double error = areaPD - targetAreaPD;
                 errorFraction = abs(error / optimalCutAreaPD);
 
@@ -3880,7 +3956,8 @@ void Adaptive2d::ProcessPolyNode(
             }
 
             // safety condition
-            if (area > stepScaled * optimalCutAreaPD && areaPD > 2 * optimalCutAreaPD) {
+            if (area > stepLength(toolPos, newToolPos) * optimalCutAreaPD
+                && areaPD > 2 * optimalCutAreaPD) {
                 over_cut_count++;
                 out.failed = true;
             }
