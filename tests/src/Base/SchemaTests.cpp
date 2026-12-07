@@ -593,6 +593,15 @@ TEST_F(SchemaTest, imperial_civil_special_function_angle_no_degrees)
     EXPECT_EQ(result, expect);
 }
 
+// PIT-P0135: the sign applies to the whole angle and rounding carries into minutes and degrees
+TEST_F(SchemaTest, imperial_civil_special_function_angle_negative_and_carry)
+{
+    EXPECT_EQ(set("ImperialCivil", Unit::Angle, -10.5), "-10°30′");
+    EXPECT_EQ(set("ImperialCivil", Unit::Angle, -0.11), "-0°6′36″");
+    EXPECT_EQ(set("ImperialCivil", Unit::Angle, 10.99999), "11°");
+    EXPECT_EQ(set("ImperialCivil", Unit::Angle, 10.0166666), "10°1′");
+}
+
 TEST_F(SchemaTest, unknown_schema_name_throws)
 {
     EXPECT_THROW(UnitsApi::setSchema("Unknown"), RuntimeError);

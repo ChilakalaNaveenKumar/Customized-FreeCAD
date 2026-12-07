@@ -927,23 +927,21 @@ inline std::string toFractional(const double value, std::size_t denominator)
  */
 inline std::string toDms(const double value)
 {
-    constexpr auto dmsRatio {60.0};
+    constexpr long long secondsPerMinute {60};
+    constexpr long long secondsPerDegree {3600};
 
-    auto calc = [&](const double total) -> std::pair<int, double> {
-        const double whole = std::floor(total);
-        return {static_cast<int>(whole), dmsRatio * (total - whole)};
-    };
+    // round once to whole seconds so carries are exact and the sign applies to the whole angle
+    const auto total = std::llround(std::abs(value) * static_cast<double>(secondsPerDegree));
+    const long long degrees = total / secondsPerDegree;
+    const long long minutes = (total % secondsPerDegree) / secondsPerMinute;
+    const long long seconds = total % secondsPerMinute;
 
-    auto [degrees, totalMinutes] = calc(value);
-    std::string out = std::format("{}°", degrees);
-
-    if (totalMinutes > 0) {
-        auto [minutes, totalSeconds] = calc(totalMinutes);
+    std::string out = std::format("{}{}°", (value < 0 && total > 0) ? "-" : "", degrees);
+    if (minutes > 0 || seconds > 0) {
         out += std::format("{}′", minutes);
-
-        if (totalSeconds > 0) {
-            out += std::format("{}″", std::round(totalSeconds));
-        }
+    }
+    if (seconds > 0) {
+        out += std::format("{}″", seconds);
     }
 
     return out;
