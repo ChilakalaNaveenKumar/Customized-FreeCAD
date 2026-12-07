@@ -382,6 +382,7 @@ class ObjectDressup:
         if obj.Base.Path.Commands:
 
             firstmove = Path.Command("G0", {"X": 0, "Y": 0, "Z": 0})
+            currLocation.clear()  # the position of an earlier dressup must not carry over
             currLocation.update(firstmove.Parameters)
 
             queue = []
