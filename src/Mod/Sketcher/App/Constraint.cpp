@@ -175,13 +175,17 @@ void Constraint::Save(Writer& writer) const
 
     // Save elements
     {
-        // Ensure backwards compatibility with old versions
-        writer.Stream() << "First=\"" << getElement(0).GeoId << "\" "
-                        << "FirstPos=\"" << getElement(0).posIdAsInt() << "\" "
-                        << "Second=\"" << getElement(1).GeoId << "\" "
-                        << "SecondPos=\"" << getElement(1).posIdAsInt() << "\" "
-                        << "Third=\"" << getElement(2).GeoId << "\" "
-                        << "ThirdPos=\"" << getElement(2).posIdAsInt() << "\" ";
+        // Ensure backwards compatibility with old versions. A Text or Group constraint can have
+        // fewer than three elements: the missing ones are written as undefined.
+        auto legacy = [this](size_t index) {
+            return index < elements.size() ? getElement(index) : GeoElementId();
+        };
+        writer.Stream() << "First=\"" << legacy(0).GeoId << "\" "
+                        << "FirstPos=\"" << legacy(0).posIdAsInt() << "\" "
+                        << "Second=\"" << legacy(1).GeoId << "\" "
+                        << "SecondPos=\"" << legacy(1).posIdAsInt() << "\" "
+                        << "Third=\"" << legacy(2).GeoId << "\" "
+                        << "ThirdPos=\"" << legacy(2).posIdAsInt() << "\" ";
 #if SKETCHER_CONSTRAINT_USE_LEGACY_ELEMENTS
         auto elements = std::views::iota(size_t {0}, this->elements.size())
             | std::views::transform([&](size_t i) { return getElement(i); });

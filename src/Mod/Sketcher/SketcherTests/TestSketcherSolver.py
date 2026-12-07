@@ -1324,6 +1324,28 @@ class TestSketcherSolver(unittest.TestCase):
             self.assertEqual(sketch.ConflictingConstraints, [], "conflict after drag %d" % step)
             self.assertEqual(sketch.DoF, 2, "wrong degrees of freedom after drag %d" % step)
 
+    def testSketchWithTextConstraintSurvivesSaveAndLoad(self):
+        V = FreeCAD.Vector
+        sketch = self.Doc.addObject("Sketcher::SketchObject", "Sketch")
+        sketch.addGeometry(Part.LineSegment(V(0, 0, 0), V(10, 0, 0)), True)
+        sketch.addGeometry(Part.LineSegment(V(0, 5, 0), V(10, 5, 0)), False)
+        sketch.addConstraint(Sketcher.Constraint("Horizontal", 1))
+        # as the Text tool writes it: one element, fewer than the three legacy ones
+        sketch.addConstraint(Sketcher.Constraint("Text", [0, 0], "A", "", True))
+        self.Doc.recompute()
+        self.assertIn("ElementIds", sketch.Constraints[1].Content)
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "text.FCStd")
+            self.Doc.saveCopy(path)
+            loaded = FreeCAD.openDocument(path)
+            try:
+                reloaded = loaded.getObject("Sketch")
+                self.assertEqual(len(reloaded.Geometry), 2)
+                self.assertEqual([c.Type for c in reloaded.Constraints], ["Horizontal", "Text"])
+                self.assertEqual(reloaded.Constraints[1].First, 0)
+            finally:
+                FreeCAD.closeDocument(loaded.Name)
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("SketchSolverTest")
