@@ -511,6 +511,11 @@ class Trimex(gui_base_original.Modifier):
                 base = self.doc.addObject("Part::Feature", "Face")
                 base.Shape = self.extrudeShape
             obj = extrude.extrude(base, delta, solid=True)
+            if delta.Length:
+                # same properties as Part_Extrude: a direction and a distance
+                obj.DirMode = "Custom"
+                obj.Dir = App.Vector(delta).normalize()
+                obj.LengthFwd = delta.Length
             self.doc.commitTransaction()
             self.obj = obj
         else:
