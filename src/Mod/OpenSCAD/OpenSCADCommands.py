@@ -378,6 +378,7 @@ class AddSCADTask:
         self.form.buttonload.clicked.connect(self.loadelement)
         self.form.buttonsave.clicked.connect(self.saveelement)
         self.form.buttonrefresh.clicked.connect(self.refreshelement)
+        self.added_names = []  # objects created by the last add, replaced on refresh
 
     def getStandardButtons(self):
         return QtGui.QDialogButtonBox.Close
@@ -400,12 +401,14 @@ class AddSCADTask:
         try:
             tmpfilename=OpenSCADUtils.callopenscadstring(scadstr,extension)
             doc=FreeCAD.activeDocument() or FreeCAD.newDocument()
+            names_before = {obj.Name for obj in doc.Objects}
             if asmesh:
                 import Mesh
                 Mesh.insert(tmpfilename,doc.Name)
             else:
                 import importCSG
                 importCSG.insert(tmpfilename,doc.Name)
+            self.added_names = [obj.Name for obj in doc.Objects if obj.Name not in names_before]
             try:
                 os.unlink(tmpfilename)
             except OSError:
@@ -419,8 +422,10 @@ class AddSCADTask:
         self.form.textMsg.setPlainText('')
         doc=FreeCAD.activeDocument()
         if doc :
-            for obj in doc.Objects :
-                doc.removeObject(obj.Name)
+            # Only the objects of the previous add, not the rest of the document
+            for name in self.added_names:
+                if doc.getObject(name):
+                    doc.removeObject(name)
         self.addelement()
 
     def loadelement(self):
