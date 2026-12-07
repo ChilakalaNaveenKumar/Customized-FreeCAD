@@ -81,13 +81,7 @@ class VPMeshNetgen(view_base_femobject.VPBaseFemObject):
                 if FemGui.getActiveAnalysis() is not None:
                     if FemGui.getActiveAnalysis().Document is FreeCAD.ActiveDocument:
                         if self.Object in FemGui.getActiveAnalysis().Group:
-                            if not gui_doc.getInEdit():
-                                gui_doc.setEdit(vobj.Object.Name)
-                            else:
-                                FreeCAD.Console.PrintError(
-                                    "Activate the analysis this Netgen FEM "
-                                    "mesh object belongs too!\n"
-                                )
+                            gui_doc.setEdit(vobj.Object.Name)
                         else:
                             FreeCAD.Console.PrintMessage(
                                 "Netgen FEM mesh object does not belong to the active analysis.\n"
@@ -115,6 +109,7 @@ class VPMeshNetgen(view_base_femobject.VPBaseFemObject):
                                 gui_doc.setEdit(vobj.Object.Name)
                     else:
                         FreeCAD.Console.PrintError("Active analysis is not in active document.\n")
+                        gui_doc.setEdit(vobj.Object.Name)
                 else:
                     FreeCAD.Console.PrintLog(
                         "No active analysis in active document, "
