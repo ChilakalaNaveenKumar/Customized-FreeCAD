@@ -23,6 +23,7 @@
  ***************************************************************************/
 
 #include <cassert>
+#include <cmath>
 
 #include <Inventor/SbRotation.h>
 #include <Inventor/nodes/SoBaseColor.h>
@@ -325,11 +326,8 @@ SbVec3f SoLinearDragger::roundTranslation(const SbVec3f& vecIn, float incrementI
     float yValue = vecIn[1];
 
     if (fabs(yValue) > (incrementIn / 2.0)) {
-        yCount = static_cast<int>(yValue / incrementIn);
-        float remainder = fmod(yValue, incrementIn);
-        if (remainder >= (incrementIn / 2.0)) {
-            yCount++;
-        }
+        // round half away from zero for both signs (fmod is negative for negative input)
+        yCount = static_cast<int>(std::lround(yValue / incrementIn));
     }
 
     translationIncrementCount.setValue(yCount);

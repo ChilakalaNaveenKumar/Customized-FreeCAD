@@ -22,6 +22,7 @@
  ******************************************************************************/
 
 #include <cassert>
+#include <cmath>
 #include <numbers>
 
 #include <Inventor/SbRotation.h>
@@ -323,11 +324,8 @@ SbVec3f SoPlanarDragger::roundTranslation(const SbVec3f& vecIn, float incrementI
     float xValue = vecIn[0];
 
     if (fabs(xValue) > (incrementIn / 2.0)) {
-        xCount = static_cast<int>(xValue / incrementIn);
-        float remainder = fmod(xValue, incrementIn);
-        if (remainder >= (incrementIn / 2.0)) {
-            xCount++;
-        }
+        // round half away from zero for both signs (fmod is negative for negative input)
+        xCount = static_cast<int>(std::lround(xValue / incrementIn));
     }
 
     translationIncrementXCount.setValue(xCount);
@@ -336,11 +334,8 @@ SbVec3f SoPlanarDragger::roundTranslation(const SbVec3f& vecIn, float incrementI
     float yValue = vecIn[1];
 
     if (fabs(yValue) > (incrementIn / 2.0)) {
-        yCount = static_cast<int>(yValue / incrementIn);
-        float remainder = fmod(yValue, incrementIn);
-        if (remainder >= (incrementIn / 2.0)) {
-            yCount++;
-        }
+        // round half away from zero for both signs (fmod is negative for negative input)
+        yCount = static_cast<int>(std::lround(yValue / incrementIn));
     }
 
     translationIncrementYCount.setValue(yCount);

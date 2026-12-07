@@ -23,6 +23,7 @@
  ***************************************************************************/
 
 #include <cassert>
+#include <cmath>
 #include <numbers>
 
 #include <Inventor/SbRotation.h>
@@ -304,11 +305,8 @@ int SoRotationDragger::roundIncrement(const float& radiansIn)
 
     auto increment = static_cast<float>(rotationIncrement.getValue());
     if (fabs(radiansIn) > (increment / 2.0)) {
-        rCount = static_cast<int>(radiansIn / increment);
-        float remainder = fmod(radiansIn, increment);
-        if (remainder >= (increment / 2.0)) {
-            rCount++;
-        }
+        // round half away from zero for both signs (fmod is negative for negative input)
+        rCount = static_cast<int>(std::lround(radiansIn / increment));
     }
 
     return rCount;
