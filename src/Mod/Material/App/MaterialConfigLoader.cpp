@@ -22,6 +22,7 @@
  **************************************************************************/
 
 #include <QDirIterator>
+#include <QDir>
 #include <QFileInfo>
 #include <QString>
 #include <QFile>
@@ -104,10 +105,12 @@ bool MaterialConfigLoader::readFile(const QString& path, QMap<QString, QString>&
             }
             else {
                 auto separator = line.indexOf(QLatin1Char('='));
-                if (separator > 2) {
-                    auto left = line.mid(0, separator - 1);
-                    auto right = line.mid(separator + 2);
-                    map[prefix + left] = right;
+                if (separator > 0) {
+                    auto left = line.left(separator).trimmed();
+                    auto right = line.mid(separator + 1).trimmed();
+                    if (!left.isEmpty()) {
+                        map[prefix + left] = right;
+                    }
                 }
             }
         }
@@ -1048,7 +1051,11 @@ MaterialConfigLoader::getMaterialFromPath(const std::shared_ptr<MaterialLibraryL
     QFileInfo filepath(path);
     QString name =
         filepath.fileName().remove(QStringLiteral(".FCMat"), Qt::CaseInsensitive);
-    QString uuid = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    // a stable UUID, so documents can find the card again in a later session
+    QString relative = QDir(library->getDirectoryPath()).relativeFilePath(path);
+    QString uuid = QUuid::createUuidV5(QUuid(QStringLiteral("5b3a2e7c-9d4f-4c2b-8f1e-6a7d0c9b4e21")),
+                                       library->getName() + QStringLiteral("/") + relative)
+                       .toString(QUuid::WithoutBraces);
 
     QString description = value(fcmat, "Description", "");
     QString sourceReference = value(fcmat, "ReferenceSource", "");
