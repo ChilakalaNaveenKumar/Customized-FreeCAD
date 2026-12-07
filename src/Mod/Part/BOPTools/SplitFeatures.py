@@ -329,6 +329,16 @@ class FeatureSlice:
         if len(tool_shapes) < 1:
             raise ValueError("No valid tool shapes available")
 
+        if not base_shape.Solids and any(shape.Solids for shape in tool_shapes):
+            FreeCAD.Console.PrintWarning(
+                FreeCAD.Qt.translate(
+                    "Part_SplitFeatures",
+                    "{}: the base is not a solid but a tool is, so the result is made of "
+                    "faces. Select the solid first to get solid slices.",
+                ).format(selfobj.Label)
+                + "\n"
+            )
+
         selfobj.Shape = SplitAPI.slice(
             base_shape,
             tool_shapes,

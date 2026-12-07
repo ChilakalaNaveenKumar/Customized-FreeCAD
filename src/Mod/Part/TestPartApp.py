@@ -1572,6 +1572,49 @@ class PartDecisionTests(unittest.TestCase):
                 centers.append(extrusion.Shape.BoundBox.Center)
             self.assertAlmostEqual((centers[0] - centers[1]).Length, 0, places=6)
 
+    def testThreePointsPlaneFromTwoEdgesMeetingInAPoint(self):
+        # GH-34687: the shared end point counts once, the other end of the 2nd edge is used
+        V = FreeCAD.Vector
+        line1 = self.doc.addObject("Part::Line", "Line1")
+        line1.X2 = 10
+        line1.Y2 = 0
+        line1.Z2 = 0
+        line2 = self.doc.addObject("Part::Line", "Line2")
+        line2.X2 = 0
+        line2.Y2 = 10
+        line2.Z2 = 5
+        self.doc.recompute()
+        for refs in ([(line1, "Edge1"), (line2, "Edge1")], [(line2, "Edge1"), (line1, "Edge1")]):
+            sketch = self.doc.addObject("Sketcher::SketchObject", "Sketch")
+            sketch.AttachmentSupport = refs
+            sketch.MapMode = "ThreePointsPlane"
+            self.doc.recompute()
+            self.assertNotIn("Invalid", sketch.State)
+            normal = sketch.Placement.Rotation.multVec(V(0, 0, 1))
+            self.assertAlmostEqual(abs(normal.dot(V(0, -5, 10).normalize())), 1, places=6)
+
+    def testSliceWarnsWhenTheBaseIsNotASolid(self):
+        # GH-22438: a plane as base and a solid as tool gives faces, say so
+        import BOPTools.SplitFeatures as SF
+
+        base = self.doc.addObject("Part::Feature", "Plane")
+        base.Shape = Part.makePlane(30, 30, FreeCAD.Vector(-10, -10, 5))
+        tool = self.doc.addObject("Part::Feature", "Box")
+        tool.Shape = Part.makeBox(10, 10, 10)
+        sliced = SF.makeSlice("Slice")
+        sliced.Base = base
+        sliced.Tools = [tool]
+        sliced.Mode = "Split"
+        messages = []
+        original = FreeCAD.Console.PrintWarning
+        FreeCAD.Console.PrintWarning = messages.append
+        try:
+            self.doc.recompute()
+        finally:
+            FreeCAD.Console.PrintWarning = original
+        self.assertTrue(any("not a solid" in message for message in messages))
+        self.assertFalse(sliced.Shape.Solids)
+
     def testShapeFixModesAcceptTriStateInts(self):
         # PIT-P0465: the OCCT default -1 can be set again from Python
         box = Part.makeBox(1, 1, 1)

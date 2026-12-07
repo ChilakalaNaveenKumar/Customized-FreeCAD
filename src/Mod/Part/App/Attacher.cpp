@@ -1954,6 +1954,15 @@ Base::Placement AttachEngine3D::_calculateAttachedPlacement(
         case mmThreePointsNormal: {
 
             std::vector<gp_Pnt> points;
+            // two edges that meet in a point give that point only once
+            auto addPoint = [&points](const gp_Pnt& point) {
+                for (const auto& known : points) {
+                    if (known.Distance(point) < Precision::Confusion()) {
+                        return;
+                    }
+                }
+                points.push_back(point);
+            };
 
             for (const auto& shape : shapes) {
                 const TopoDS_Shape& sh = shape->getShape();
@@ -1964,7 +1973,7 @@ Base::Placement AttachEngine3D::_calculateAttachedPlacement(
                 }
                 if (sh.ShapeType() == TopAbs_VERTEX) {
                     const TopoDS_Vertex& v = TopoDS::Vertex(sh);
-                    points.push_back(BRep_Tool::Pnt(v));
+                    addPoint(BRep_Tool::Pnt(v));
                 }
                 else if (sh.ShapeType() == TopAbs_EDGE) {
                     const TopoDS_Edge& e = TopoDS::Edge(sh);
@@ -1975,8 +1984,8 @@ Base::Placement AttachEngine3D::_calculateAttachedPlacement(
                         u1 = 0.0;
                         u2 = 1.0;
                     }
-                    points.push_back(crv.Value(u1));
-                    points.push_back(crv.Value(u2));
+                    addPoint(crv.Value(u1));
+                    addPoint(crv.Value(u2));
                 }
                 if (points.size() >= 3) {
                     break;
