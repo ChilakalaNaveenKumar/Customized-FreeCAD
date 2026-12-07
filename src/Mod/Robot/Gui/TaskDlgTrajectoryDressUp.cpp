@@ -70,6 +70,9 @@ bool TaskDlgTrajectoryDressUp::accept()
     if (doc) {
         doc->resetEdit();
     }
+    if (auto* cmdDoc = Gui::Application::Instance->activeDocument()) {
+        cmdDoc->commitCommand();
+    }
     return true;
 }
 
@@ -78,6 +81,9 @@ bool TaskDlgTrajectoryDressUp::reject()
     Gui::Document* doc = Gui::Application::Instance->activeDocument();
     if (doc) {
         doc->resetEdit();
+    }
+    if (auto* cmdDoc = Gui::Application::Instance->activeDocument()) {
+        cmdDoc->abortCommand();
     }
     return true;
 }

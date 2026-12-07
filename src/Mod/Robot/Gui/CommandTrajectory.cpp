@@ -458,7 +458,7 @@ void CmdRobotTrajectoryDressUp::activated(int)
         Robot::TrajectoryDressUpObject* Object = static_cast<Robot::TrajectoryDressUpObject*>(
             ObjectFilterDressUp.Result[0][0].getObject()
         );
-        openCommand("Edit Sketch");
+        openCommand("Edit TrajectoryDressUp");
         doCommand(Gui, "Gui.activeDocument().setEdit('%s')", Object->getNameInDocument());
     }
     else if (ObjectFilter.match()) {
@@ -527,7 +527,7 @@ void CmdRobotTrajectoryCompound::activated(int)
     else {
         std::string FeatName = getUniqueObjectName("TrajectoryCompound");
 
-        openCommand("Create a new TrajectoryDressUp");
+        openCommand("Create a new TrajectoryCompound");
         doCommand(
             Doc,
             "App.activeDocument().addObject('Robot::TrajectoryCompound','%s')",

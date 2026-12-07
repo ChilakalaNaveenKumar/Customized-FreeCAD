@@ -97,6 +97,9 @@ bool TaskDlgEdge2Trac::accept()
             if (doc) {
                 doc->resetEdit();
             }
+            if (auto* cmdDoc = Gui::Application::Instance->activeDocument()) {
+                cmdDoc->commitCommand();
+            }
             return true;
         }
         else {
@@ -114,6 +117,9 @@ bool TaskDlgEdge2Trac::reject()
 {
     select->reject();
     Edge2TaskObject->execute();
+    if (auto* cmdDoc = Gui::Application::Instance->activeDocument()) {
+        cmdDoc->abortCommand();
+    }
     return true;
 }
 
