@@ -470,6 +470,46 @@ class TestHelix(unittest.TestCase):
                     for got, expected in zip(box, reference[1]):
                         self.assertAlmostEqual(got, expected, places=3)
 
+    def testConeAngleIsExactWithAxisOfAnOffsetSketch(self):
+        """The end of a cone helix sits at radius + height * tan(angle) (GH-30495)"""
+        import math
+
+        for offset in (0, 20, -35):
+            for angle in (10, -10):
+                body = self.Doc.addObject("PartDesign::Body", "Body")
+                origin = {f.Role: f for f in body.Origin.OriginFeatures}
+                sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+                sketch.AttachmentSupport = (origin["XZ_Plane"], [""])
+                sketch.MapMode = "FlatFace"
+                sketch.AttachmentOffset = FreeCAD.Placement(
+                    FreeCAD.Vector(0, offset, 0), FreeCAD.Rotation()
+                )
+                pts = [(9, 0), (11, 0), (11, 2), (9, 2)]
+                for i in range(4):
+                    a, b = pts[i], pts[(i + 1) % 4]
+                    sketch.addGeometry(
+                        Part.LineSegment(
+                            FreeCAD.Vector(a[0], a[1], 0), FreeCAD.Vector(b[0], b[1], 0)
+                        )
+                    )
+                helix = body.newObject("PartDesign::AdditiveHelix", "Helix")
+                helix.Profile = sketch
+                helix.ReferenceAxis = (sketch, ["V_Axis"])
+                helix.Mode = 0
+                helix.Pitch = 10
+                helix.Height = 40
+                helix.Angle = angle
+                self.Doc.recompute()
+                self.assertTrue(helix.isValid(), helix.getStatusString())
+                caps = [
+                    f
+                    for f in helix.Shape.Faces
+                    if f.Surface.TypeId == "Part::GeomPlane" and abs(f.Area - 4) < 1e-3
+                ]
+                end = max(caps, key=lambda f: f.CenterOfMass.z).CenterOfMass
+                expected = 10 + 40 * math.tan(math.radians(angle))
+                self.assertAlmostEqual(math.hypot(end.x, end.y), expected, places=3)
+
     def testModeChangeDropsFormulaOfDerivedParameter(self):
         """GH-29727: a parameter that becomes derived loses its old formula"""
         body = self.Doc.addObject("PartDesign::Body", "Body")
