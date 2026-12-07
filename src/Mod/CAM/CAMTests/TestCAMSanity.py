@@ -155,7 +155,7 @@ class TestCAMSanity(PathTestBase):
         self.assertIn("squawkData", data)
 
         for key in data.keys():
-            if isinstance(key, int):
+            if key != "squawkData":
                 val = data[key]
                 self.assertIsInstance(val, dict)
                 self.assertIn("bitShape", val)

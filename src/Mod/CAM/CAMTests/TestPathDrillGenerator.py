@@ -190,8 +190,8 @@ class TestPathDrillGenerator(PathTestUtils.PathTestBase):
 
         self.assertEqual(command.Name, "G85")
         # G85 does not support peck or dwell
-        self.assertFalse(hasattr(command.Parameters, "Q"))
-        self.assertFalse(hasattr(command.Parameters, "P"))
+        self.assertNotIn("Q", command.Parameters)
+        self.assertNotIn("P", command.Parameters)
 
     def test71(self):
         """Test that dwell can be used when feed retract is not enabled"""

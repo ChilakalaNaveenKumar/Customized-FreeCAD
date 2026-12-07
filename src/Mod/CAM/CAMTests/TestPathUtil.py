@@ -64,7 +64,7 @@ class TestPathUtil(PathTestBase):
         cyl = self.doc.addObject("Part::Cylinder", "Cylinder")
         cyl.Radius = 1
         cyl.Height = 10
-        box.Placement = FreeCAD.Placement(
+        cyl.Placement = FreeCAD.Placement(
             FreeCAD.Vector(0, 0, -5), FreeCAD.Rotation(FreeCAD.Vector(0, 0, 1), 0)
         )
         cut = self.doc.addObject("Part::Cut", "Cut")

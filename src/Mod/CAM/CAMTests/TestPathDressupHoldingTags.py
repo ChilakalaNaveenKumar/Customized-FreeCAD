@@ -33,7 +33,7 @@ class TestHoldingTags(PathTestUtils.PathTestBase):
 
     def test00(self):
         """Check Tag origin."""
-        tag = Tag(0, 77, 13, 4, 5, 90, True)
+        tag = Tag(0, 77, 13, 4, 5, 90, 0, True)
         self.assertCoincide(tag.originAt(3), Vector(77, 13, 3))
 
     def test01(self):
