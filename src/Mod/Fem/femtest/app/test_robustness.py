@@ -863,6 +863,29 @@ class TestFemMeshToMesh(unittest.TestCase):
         self.assertEqual(doc.Objects, [])
 
 
+class TestCcxToolsRun(unittest.TestCase):
+    def test_start_ccx_returns_exit_code_and_output(self):
+        import os
+        import stat
+        import types
+
+        from femtools import ccxtools
+
+        directory = os.path.join(FreeCAD.getTempPath(), "robustness_ccx_run")
+        os.makedirs(directory, exist_ok=True)
+        binary = os.path.join(directory, "fake_ccx.sh")
+        with open(binary, "w") as f:
+            f.write('#!/bin/sh\necho "job $2"\necho "problem" >&2\nexit 3\n')
+        os.chmod(binary, os.stat(binary).st_mode | stat.S_IEXEC)
+        fea = types.SimpleNamespace(
+            ccx_binary=binary, inp_file_name=os.path.join(directory, "Mesh.inp")
+        )
+        code = ccxtools.FemToolsCcx.start_ccx(fea)
+        self.assertEqual(code, 3)
+        self.assertIn("job Mesh", fea.ccx_stdout)
+        self.assertEqual(fea.ccx_stderr.strip(), "problem")
+
+
 class TestLegacyTransformRestore(unittest.TestCase):
     def tearDown(self):
         for name in list(FreeCAD.listDocuments()):

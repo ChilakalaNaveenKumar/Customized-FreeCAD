@@ -492,29 +492,35 @@ class FemToolsCcx(QtCore.QRunnable, QtCore.QObject):
         self.ccx_prefs = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Fem/Ccx")
         # If number of CPU's specified
         num_cpu_pref = self.ccx_prefs.GetInt("AnalysisNumCPUs", 1)
-        env = os.environ.copy()
+        env = QtCore.QProcessEnvironment.systemEnvironment()
         if num_cpu_pref > 1:
             # If user picked a number use that instead
-            env["OMP_NUM_THREADS"] = str(num_cpu_pref)
+            env.insert("OMP_NUM_THREADS", str(num_cpu_pref))
         else:
-            env["OMP_NUM_THREADS"] = str(multiprocessing.cpu_count())
+            env.insert("OMP_NUM_THREADS", str(multiprocessing.cpu_count()))
         # change cwd because ccx may crash if directory has no write permission
         # there is also a limit of the length of file names so jump to the document directory
         cwd = QtCore.QDir.currentPath()
         f = QtCore.QFileInfo(self.inp_file_name)
         QtCore.QDir.setCurrent(f.path())
-        p = subprocess.Popen(
-            [self.ccx_binary, "-i ", f.baseName()],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            shell=False,
-            env=env,
-        )
-        self.ccx_stdout, self.ccx_stderr = p.communicate()
-        self.ccx_stdout = self.ccx_stdout.decode()
-        self.ccx_stderr = self.ccx_stderr.decode()
+        # run in a process with an event loop wait, a blocking call would freeze the GUI
+        process = QtCore.QProcess()
+        process.setProcessEnvironment(env)
+        process.start(self.ccx_binary, ["-i ", f.baseName()])
+        if QtCore.QCoreApplication.instance() is None:
+            # scripts without an application have no event loop to wait in
+            process.waitForFinished(-1)
+        elif process.state() != QtCore.QProcess.ProcessState.NotRunning:
+            loop = QtCore.QEventLoop()
+            process.finished.connect(loop.quit)
+            process.errorOccurred.connect(loop.quit)
+            loop.exec()
+        self.ccx_stdout = bytes(process.readAllStandardOutput().data()).decode()
+        self.ccx_stderr = bytes(process.readAllStandardError().data()).decode()
         QtCore.QDir.setCurrent(cwd)
-        return p.returncode
+        if process.exitStatus() != QtCore.QProcess.ExitStatus.NormalExit:
+            return -1
+        return process.exitCode()
 
     def get_ccx_version(self):
         self.setup_ccx()
