@@ -106,6 +106,30 @@ class TestDraft(unittest.TestCase):
         if not draft.isValid():
             self.assertTrue(draft.getStatusString().strip())
 
+    def testGuessedNeutralPlaneFollowsThePlacement(self):
+        """The guessed neutral plane uses the frame of the feature like an explicit one (PIT-P0560)."""
+        volumes = []
+        for rotated in (False, True):
+            body = self.Doc.addObject("PartDesign::Body", "Body")
+            box = body.newObject("PartDesign::AdditiveBox", "Box")
+            box.Length = box.Width = box.Height = 10
+            if rotated:
+                box.Placement = App.Placement(
+                    App.Vector(5, 6, 7), App.Rotation(App.Vector(1, 0, 0), 90)
+                )
+            self.Doc.recompute()
+            xmax = box.Shape.BoundBox.XMax
+            face = [
+                i + 1 for i, f in enumerate(box.Shape.Faces) if abs(f.CenterOfMass.x - xmax) < 1e-6
+            ][0]
+            draft = body.newObject("PartDesign::Draft", "Draft")
+            draft.Base = (box, ["Face%d" % face])
+            draft.Angle = 5
+            self.Doc.recompute()
+            self.assertTrue(draft.isValid())
+            volumes.append(draft.Shape.Volume)
+        self.assertAlmostEqual(volumes[0], volumes[1], 3)
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestDraft")

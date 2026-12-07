@@ -124,6 +124,9 @@ App::DocumentObjectExecReturn* Draft::execute()
         return App::DocumentObject::StdReturn;
     }
 
+    // the references below are mapped with the placement of this feature
+    this->positionByBaseFeature();
+
     // Draft angle
     double angle = Base::toRadians(Angle.getValue());
 
@@ -230,6 +233,9 @@ App::DocumentObjectExecReturn* Draft::execute()
         if (!found) {
             throw Base::RuntimeError("No neutral plane specified and none can be guessed");
         }
+
+        TopLoc_Location invObjLoc = this->getLocation().Inverted();
+        neutralPlane.Transform(invObjLoc.Transformation());
     }
     else {
         if (refPlane->isDerivedFrom<PartDesign::Plane>()) {
