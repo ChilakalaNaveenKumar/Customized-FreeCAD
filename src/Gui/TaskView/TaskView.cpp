@@ -696,6 +696,15 @@ bool TaskView::showDialog(TaskDialog* dlg, App::Document* doc)
 
     OverlayManager::instance()->refresh();
 
+    // a floating panel window has to be the active window for its first input to take typing
+    for (QWidget* w = parentWidget(); w; w = w->parentWidget()) {
+        if (auto dock = qobject_cast<QDockWidget*>(w); dock && dock->isFloating()) {
+            dock->activateWindow();
+            dock->raise();
+            break;
+        }
+    }
+
     return true;
 }
 

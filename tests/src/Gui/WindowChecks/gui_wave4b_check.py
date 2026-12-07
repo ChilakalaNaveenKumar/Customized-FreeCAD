@@ -1106,6 +1106,42 @@ def t_34623():
     )
 
 
+def t_15973():
+    # a task dialog in a floating Tasks window activates that window so its input takes typing (GH-15973)
+    Gui.activateWorkbench("PartDesignWorkbench")
+    doc = App.newDocument("T15973")
+    body = doc.addObject("PartDesign::Body", "Body")
+    box = doc.addObject("PartDesign::AdditiveBox", "Box")
+    body.addObject(box)
+    doc.recompute()
+    mw = Gui.getMainWindow()
+    mw.resize(1200, 800)
+    pump(500)
+    combo = mw.findChild(QtWidgets.QDockWidget, "Tasks")
+    combo.setFloating(True)
+    combo.move(50, 50)
+    pump(800)
+    mw.activateWindow()
+    pump(400)
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc.Name, "Body", "Box.Edge1")
+    Gui.runCommand("PartDesign_Fillet")
+    pump(1500)
+    active = QtWidgets.QApplication.activeWindow()
+    fw = QtWidgets.QApplication.focusWidget()
+    in_dock = combo.isAncestorOf(fw) if fw else False
+    res = (active is combo, in_dock, type(fw).__name__)
+    Gui.Control.closeDialog()
+    pump(500)
+    combo.setFloating(False)
+    App.closeDocument(doc.Name)
+    log(
+        "GH-15973 floating window active / focus inside:",
+        res,
+        "PASS" if res[0] and res[1] else "FAIL",
+    )
+
+
 # the property view detaches from the selection while the window is minimised (macOS cannot
 # restore it from a script), so these run first with the window shown
 NEEDS_WINDOW = {
