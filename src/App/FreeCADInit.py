@@ -1549,6 +1549,14 @@ class InitPipeline:
         search_paths.commit()
         self.check_bundled_pivy()
 
+        # ai-cad: re-apply our add-on fixes that an add-on update dropped, before add-ons load
+        # (AddonPatches comes from FreeCADAddonPatches.py, run just before this script)
+        try:
+            patches = globals().pop("AddonPatches")
+            App.__AddonPatchState__ = patches.run(self.dir_mod_scanner.dirs(), self.user_home / "Mod")
+        except Exception as e:
+            Wrn(f"Add-on fixes could not be checked: {e}")
+
         # Dir Mods first
         for mod in self.dir_mod_scanner.iter():
             if mod.state == ModState.Resolved:

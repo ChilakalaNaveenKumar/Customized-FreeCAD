@@ -116,6 +116,35 @@ bool transactionStateBlocksRecoveryWrite(const DocumentP& documentPrivate)
         || documentPrivate.activeUndoTransaction != nullptr || documentPrivate.committing;
 }
 
+bool readDiskStamp(const std::string& file, fs::file_time_type& time, std::uintmax_t& size)
+{
+    std::error_code ec;
+    const fs::path path = Base::FileInfo::stringToPath(file);
+    time = fs::last_write_time(path, ec);
+    if (!ec) {
+        size = fs::file_size(path, ec);
+    }
+    return !ec;
+}
+
+void rememberDiskStamp(DocumentP& documentPrivate, const std::string& file)
+{
+    documentPrivate.diskStampFile.clear();
+    if (!file.empty()
+        && readDiskStamp(file, documentPrivate.diskStampTime, documentPrivate.diskStampSize)) {
+        documentPrivate.diskStampFile = file;
+    }
+}
+
+// True if another program wrote the file since we opened or saved it
+bool changedOnDisk(const DocumentP& documentPrivate, const std::string& file)
+{
+    fs::file_time_type time;
+    std::uintmax_t size {};
+    return documentPrivate.diskStampFile == file && readDiskStamp(file, time, size)
+        && (time != documentPrivate.diskStampTime || size != documentPrivate.diskStampSize);
+}
+
 }  // namespace
 
 namespace App
@@ -1907,6 +1936,7 @@ bool Document::saveAs(const char* _file)
         this->Label.setValue(fi.fileNamePure());
         this->Uid.touch();  // this forces a rename of the transient directory
     }
+    d->diskStampFile.clear();  // saveAs is the explicit overwrite
 
     return save();
 }
@@ -1956,8 +1986,12 @@ bool Document::save()
             LastModifiedBy.setValue(Author.c_str());
         }
 
+        if (changedOnDisk(*d, FileName.getValue())) {
+            throw Base::FileChangedOnDiskException(Base::FileInfo(FileName.getValue()));
+        }
         bool result = saveToFile(FileName.getValue());
         if (result) {
+            rememberDiskStamp(*d, FileName.getValue());
             d->programVersion = Application::Config()["BuildVersionMajor"] + "."
                 + Application::Config()["BuildVersionMinor"] + "R"
                 + Application::Config()["BuildRevision"];
@@ -2171,7 +2205,7 @@ void Document::restore(const char* filename,
     d->lastObjectId = 0;
 
     if (signal) {
-        GetApplication().signalNewDocument(*this, true);
+        GetApplication().signalNewDocument(*this, !testStatus(Document::NoView));
         if (activeDoc == this) {
             GetApplication().setActiveDocument(this);
         }
@@ -2229,6 +2263,8 @@ void Document::restore(const char* filename,
                               "modified or not recovered at all. Look above for more specific "
                               "information about the objects involved.\n");
     }
+
+    rememberDiskStamp(*d, FileName.getValue());
 
     if (!delaySignal) {
         afterRestore(true);

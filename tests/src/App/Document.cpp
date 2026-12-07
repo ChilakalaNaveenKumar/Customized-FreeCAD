@@ -10,6 +10,7 @@
 #include "App/Document.h"
 #include "App/MergeDocuments.h"
 #include "App/StringHasher.h"
+#include "Base/Exception.h"
 #include "Base/Writer.h"
 #include <src/App/InitApplication.h>
 
@@ -156,5 +157,56 @@ TEST_F(DocumentTest, objectIdNotReusedAfterReopen)
     auto* added = reopened->addObject("App::DocumentObjectGroup", "Added");
     EXPECT_GT(added->getID(), removedId);
     app.closeDocument(reopened->getName());
+    std::remove(path.c_str());
+}
+
+// GH-33181: restore() of a hidden document must not ask for a view
+TEST(DocumentRestore, hiddenDocumentStaysHidden)
+{
+    tests::initApplication();
+    auto& app = App::GetApplication();
+    App::DocumentInitFlags flags;
+    flags.createView = false;
+    flags.temporary = true;
+    App::Document* doc = app.newDocument("HiddenRestore", nullptr, flags);
+    doc->addObject("App::DocumentObjectGroup", "Group");
+    const std::string path = App::Application::getTempFileName() + ".FCStd";
+    ASSERT_TRUE(doc->saveCopy(path.c_str()));
+
+    std::vector<bool> createViews;
+    auto conn = app.signalNewDocument.connect([&](const App::Document& d, bool createView) {
+        if (&d == doc) {
+            createViews.push_back(createView);
+        }
+    });
+    doc->restore(path.c_str());
+    conn.disconnect();
+
+    EXPECT_EQ(createViews, std::vector<bool> {false});
+    EXPECT_TRUE(doc->testStatus(App::Document::TempDoc));
+    EXPECT_NE(doc->getObject("Group"), nullptr);
+    app.closeDocument(doc->getName());
+    std::remove(path.c_str());
+}
+
+// GH-8924: save() refuses to overwrite a file changed by someone else; saveAs overwrites
+TEST(DocumentSave, refusesFileChangedOnDisk)
+{
+    tests::initApplication();
+    auto& app = App::GetApplication();
+    const std::string path = App::Application::getTempFileName() + ".FCStd";
+    App::Document* doc = app.newDocument("DiskChanged");
+    doc->addObject("App::DocumentObjectGroup", "Group");
+    ASSERT_TRUE(doc->saveAs(path.c_str()));
+    EXPECT_TRUE(doc->save());
+    app.closeDocument(doc->getName());
+
+    doc = app.openDocument(path.c_str());
+    ASSERT_NE(doc, nullptr);
+    std::ofstream(path, std::ios::app) << "written by another FreeCAD";
+    EXPECT_THROW(doc->save(), Base::FileChangedOnDiskException);
+    EXPECT_TRUE(doc->saveAs(path.c_str()));
+    EXPECT_TRUE(doc->save());
+    app.closeDocument(doc->getName());
     std::remove(path.c_str());
 }

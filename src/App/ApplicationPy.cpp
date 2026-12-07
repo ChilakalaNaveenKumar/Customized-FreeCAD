@@ -35,6 +35,7 @@
 #include <Base/Parameter.h>
 #include <Base/PyWrapParseTupleAndKeywords.h>
 #include <Base/Sequencer.h>
+#include <Base/Tools.h>
 
 #include "Application.h"
 #include "ApplicationPy.h"
@@ -51,6 +52,25 @@
 // using Base::GetConsole;
 using namespace Base;
 using namespace App;
+
+namespace
+{
+// Document names are sanitised on creation: name the sanitised form if it exists (GH-15966)
+PyObject* setUnknownDocumentError(const char* name)
+{
+    std::string clean = Base::Tools::getIdentifier(name);
+    if (clean != name && GetApplication().getDocument(clean.c_str())) {
+        PyErr_Format(PyExc_NameError,
+                     "No document '%s'; document names are sanitised, did you mean '%s'?",
+                     name,
+                     clean.c_str());
+    }
+    else {
+        PyErr_Format(PyExc_NameError, "Unknown document '%s'", name);
+    }
+    return nullptr;
+}
+}  // namespace
 
 
 // NOLINTBEGIN(cppcoreguidelines-pro-type-*)
@@ -226,8 +246,7 @@ PyObject* ApplicationPy::sCloseDocument(PyObject* /*self*/, PyObject* args)
     if (PyArg_ParseTuple(args, "s", &pstr)) {
         Document* doc = GetApplication().getDocument(pstr);
         if (!doc) {
-            PyErr_Format(PyExc_NameError, "Unknown document '%s'", pstr);
-            return nullptr;
+            return setUnknownDocumentError(pstr);
         }
         if (!doc->isClosable()) {
             PyErr_Format(PyExc_RuntimeError, "The document '%s' is not closable for the moment", pstr);
@@ -364,8 +383,7 @@ PyObject* ApplicationPy::sGetDocument(PyObject* /*self*/, PyObject* args)
 
     Document* doc = GetApplication().getDocument(pstr);
     if (!doc) {
-        PyErr_Format(PyExc_NameError, "Unknown document '%s'", pstr);
-        return nullptr;
+        return setUnknownDocumentError(pstr);
     }
 
     return doc->getPyObject();

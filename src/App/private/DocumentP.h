@@ -35,6 +35,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <optional>
+#include <filesystem>
 
 #include <boost/bimap.hpp>
 #include <boost/graph/adjacency_list.hpp>
@@ -92,6 +93,10 @@ struct DocumentP
     bool definingTransaction {false};
     bool opentransaction {false};
     std::bitset<32> StatusBits;
+    // FileName's modification time and size when last opened or saved (GH-8924)
+    std::string diskStampFile;
+    std::filesystem::file_time_type diskStampTime {};
+    std::uintmax_t diskStampSize {0};
     unsigned int UndoMemSize {0};
     unsigned int UndoMaxStackSize {20};
     unsigned int TransactionLock {0};

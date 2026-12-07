@@ -320,14 +320,15 @@ class Document(PropertyContainer):
         object of this document.
         """
 
-    def undo(self) -> None:
+    def undo(self) -> bool:
         """
-        Undo one transaction
+        Undo one transaction. Returns True if a step was undone, False if none was available
         """
 
-    def redo(self) -> None:
+    def redo(self) -> bool:
         """
-        Redo a previously undone transaction
+        Redo a previously undone transaction. Returns True if a step was redone, False if none
+        was available
         """
 
     def clearUndos(self) -> None:

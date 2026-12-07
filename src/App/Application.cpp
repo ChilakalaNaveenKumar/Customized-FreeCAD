@@ -170,6 +170,7 @@
 // scriptings (scripts are built-in but can be overridden by command line option)
 #include <App/InitScript.h>
 #include <App/TestScript.h>
+#include <App/AddonPatchesScript.h>
 #include <App/CMakeScript.h>
 
 #include "SafeMode.h"
@@ -625,6 +626,7 @@ Document* Application::newDocument(const char * proposedName, const char * propo
     // create the FreeCAD document
     auto doc = new Document(name.c_str());
     doc->setStatus(Document::TempDoc, CreateFlags.temporary);
+    doc->setStatus(Document::NoView, !CreateFlags.createView);
 
     // add the document to the internal list
     DocMap[name] = doc;
@@ -660,7 +662,13 @@ Document* Application::newDocument(const char * proposedName, const char * propo
     setActiveDocumentNoSignal(doc);
     signalNewDocument(*doc, CreateFlags.createView);
 
-    doc->Label.setValue(label);
+    // a label equal to the default changes nothing, but observers still wait for it (GH-14862)
+    if (label == doc->Label.getValue()) {
+        signalRelabelDocument(*doc);
+    }
+    else {
+        doc->Label.setValue(label);
+    }
 
     // set the old document active again if the new is temporary
     if (CreateFlags.temporary && oldActiveDoc) {
@@ -3067,6 +3075,7 @@ void Application::initApplication()
     new Base::ScriptProducer( "CMakeVariables", CMakeVariables );
     new Base::ScriptProducer( "FreeCADInit",    FreeCADInit    );
     new Base::ScriptProducer( "FreeCADTest",    FreeCADTest    );
+    new Base::ScriptProducer( "FreeCADAddonPatches", FreeCADAddonPatches );
 
     // creating the application
     if (mConfig["Verbose"] != "Strict")
@@ -3088,6 +3097,7 @@ void Application::initApplication()
     Base::Console().log("Run App init script\n");
     try {
         Base::Interpreter().runString(Base::ScriptFactory().ProduceScript("CMakeVariables"));
+        Base::Interpreter().runString(Base::ScriptFactory().ProduceScript("FreeCADAddonPatches"));
         Base::Interpreter().runString(Base::ScriptFactory().ProduceScript("FreeCADInit"));
     }
     catch (const Base::Exception& e) {
@@ -3116,37 +3126,6 @@ std::list<std::string> Application::getCmdLineFiles()
 
     return files;
 }
-
-namespace {
-// True if "import <name>" of the file's base name would load this file and not another module
-bool importLoadsFile(const Base::FileInfo& file)
-{
-    const std::string name = file.fileNamePure();
-    if (name.find('.') != std::string::npos) {
-        return false;
-    }
-    Base::PyGILStateLocker lock;
-    try {
-        Py::Module util(PyImport_ImportModule("importlib.util"), true);
-        Py::Callable findSpec(util.getAttr("find_spec"));
-        Py::Tuple args(1);
-        args.setItem(0, Py::String(name));
-        Py::Object spec = findSpec.apply(args);
-        if (spec.isNone() || !spec.getAttr("origin").isString()) {
-            return false;
-        }
-        std::error_code ec;
-        return std::filesystem::equivalent(
-            Base::FileInfo::stringToPath(Py::String(spec.getAttr("origin")).as_std_string()),
-            Base::FileInfo::stringToPath(file.filePath()),
-            ec);
-    }
-    catch (Py::Exception&) {
-        PyErr_Clear();
-        return false;
-    }
-}
-}  // namespace
 
 std::list<std::string> Application::processFiles(const std::list<std::string>& files)
 {
@@ -3179,15 +3158,9 @@ std::list<std::string> Application::processFiles(const std::list<std::string>& f
                 processed.push_back(it);
             }
             else if (file.hasExtension("py")) {
+                // run as __main__ like "python script.py" (GH-31734)
                 Base::Interpreter().addPythonPath(file.dirPath().c_str());
-                // import it only if "import <name>" loads this very file; otherwise run it in
-                // __main__. Never both: a failing script must not run a second time.
-                if (importLoadsFile(file)) {
-                    Base::Interpreter().loadModule(file.fileNamePure().c_str());
-                }
-                else {
-                    Base::Interpreter().runFile(file.filePath().c_str(), true);
-                }
+                Base::Interpreter().runFile(file.filePath().c_str(), true);
                 processed.push_back(it);
             }
             else {

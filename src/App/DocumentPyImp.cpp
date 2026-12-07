@@ -657,10 +657,8 @@ PyObject* DocumentPy::undo(PyObject* args)
     if (!PyArg_ParseTuple(args, "")) {
         return nullptr;
     }
-    if (getDocumentPtr()->getAvailableUndos()) {
-        getDocumentPtr()->undo();
-    }
-    Py_Return;
+    bool done = getDocumentPtr()->getAvailableUndos() > 0 && getDocumentPtr()->undo();
+    return Py::new_reference_to(Py::Boolean(done));
 }
 
 PyObject* DocumentPy::redo(PyObject* args)
@@ -668,10 +666,8 @@ PyObject* DocumentPy::redo(PyObject* args)
     if (!PyArg_ParseTuple(args, "")) {
         return nullptr;
     }
-    if (getDocumentPtr()->getAvailableRedos()) {
-        getDocumentPtr()->redo();
-    }
-    Py_Return;
+    bool done = getDocumentPtr()->getAvailableRedos() > 0 && getDocumentPtr()->redo();
+    return Py::new_reference_to(Py::Boolean(done));
 }
 
 PyObject* DocumentPy::clearUndos(PyObject* args)

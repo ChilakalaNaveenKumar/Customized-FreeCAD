@@ -323,6 +323,10 @@ constexpr const char* fileReadPermissionMsg
     = QT_TRANSLATE_NOOP("Exceptions", "No permission to read the file");
 constexpr const char* fileWritePermissionMsg
     = QT_TRANSLATE_NOOP("Exceptions", "No write permission for the file or the file is read-only");
+constexpr const char* fileChangedOnDiskMsg = QT_TRANSLATE_NOOP(
+    "Exceptions",
+    "The file has changed on disk since it was opened; save it under its name again to overwrite"
+);
 constexpr const char* fileFormatMsg = QT_TRANSLATE_NOOP("Exceptions", "File format not supported");
 constexpr const char* fileReadMsg = QT_TRANSLATE_NOOP("Exceptions", "Error reading from file");
 constexpr const char* fileWriteMsg = QT_TRANSLATE_NOOP("Exceptions", "Error writing to file");
@@ -366,6 +370,14 @@ FileWritePermissionException::FileWritePermissionException(const std::string& fi
 
 FileWritePermissionException::FileWritePermissionException(const FileInfo& file)
     : FileException(fileWritePermissionMsg, file)
+{
+    setTranslatable(true);
+}
+
+// ---------------------------------------------------------
+
+FileChangedOnDiskException::FileChangedOnDiskException(const FileInfo& file)
+    : FileException(fileChangedOnDiskMsg, file)
 {
     setTranslatable(true);
 }

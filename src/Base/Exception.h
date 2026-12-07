@@ -297,6 +297,13 @@ public:
     explicit FileWritePermissionException(const FileInfo& file);
 };
 
+/// The file was changed by someone else since it was opened or last saved
+class BaseExport FileChangedOnDiskException: public FileException
+{
+public:
+    explicit FileChangedOnDiskException(const FileInfo& file);
+};
+
 class BaseExport FileFormatException: public FileException
 {
 public:
