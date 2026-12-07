@@ -914,6 +914,15 @@ protected:
     void setValue(const QVariant&) override;
 
 private:
+    void setValueOfEach(const Base::Placement& val, const Base::Vector3d& axis, double angle);
+
+    enum class RotationEdit
+    {
+        None,
+        Angle,
+        Axis
+    };
+    RotationEdit rotationEdit = RotationEdit::None;
     mutable RotationHelper h;
     PropertyUnitItem* m_a;
     PropertyVectorItem* m_d;
@@ -980,6 +989,15 @@ protected:
     void setValue(const QVariant&) override;
 
 private:
+    void setValueOfEach(const Base::Placement& val, const Base::Vector3d& axis, double angle);
+
+    enum class RotationEdit
+    {
+        None,
+        Angle,
+        Axis
+    };
+    RotationEdit rotationEdit = RotationEdit::None;
     mutable RotationHelper h;
     PropertyUnitItem* m_a;
     PropertyVectorItem* m_d;

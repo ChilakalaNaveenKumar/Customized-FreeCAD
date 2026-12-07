@@ -132,11 +132,122 @@ def t_29122():
     )
 
 
-Gui.getMainWindow().showMinimized()
+def property_editors():
+    return [
+        w
+        for w in Gui.getMainWindow().findChildren(QtWidgets.QTreeView)
+        if w.metaObject().className() == "Gui::PropertyEditor::PropertyEditor"
+    ]
+
+
+def property_editor():
+    # the Data tab of the property view, shown
+    data = [w for w in property_editors() if w.objectName() == "propertyEditorData"][0]
+    w, child = data.parentWidget(), data
+    while w is not None:
+        if isinstance(w, QtWidgets.QTabWidget):
+            for i in range(w.count()):
+                if w.widget(i) is child or w.widget(i).isAncestorOf(child):
+                    w.setCurrentIndex(i)
+        child, w = w, w.parentWidget()
+    pump(800)
+    eds = [w for w in property_editors() if w.objectName() == "propertyEditorData"]
+    return next((w for w in eds if w.isVisible()), eds[0])
+
+
+def find_row(model, path, parent=QtCore.QModelIndex()):
+    for r in range(model.rowCount(parent)):
+        idx = model.index(r, 0, parent)
+        if model.data(idx) == path[0]:
+            return idx if len(path) == 1 else find_row(model, path[1:], idx)
+    log(
+        "no row",
+        path[0],
+        "in",
+        [model.data(model.index(r, 0, parent)) for r in range(model.rowCount(parent))],
+    )
+    return None
+
+
+def edit_row(editor, path, text):
+    # type into the row's editor like a user and press Enter
+    idx = find_row(editor.model(), path)
+    if idx is None:
+        return False
+    for i in range(1, len(path)):
+        editor.expand(find_row(editor.model(), path[:i]))
+    editor.scrollTo(idx)
+    editor.setCurrentIndex(idx.siblingAtColumn(1))
+    editor.edit(idx.siblingAtColumn(1))
+    pump(300)
+    lines = [w for w in editor.viewport().findChildren(QtWidgets.QLineEdit) if w.isVisible()]
+    line = lines[-1] if lines else None
+    if line is None:
+        log("no line edit; focus:", QtWidgets.QApplication.focusWidget())
+        return False
+    line.selectAll()
+    line.insert(text)
+    for t in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
+        QtWidgets.QApplication.sendEvent(
+            line, QtGui.QKeyEvent(t, QtCore.Qt.Key_Return, QtCore.Qt.NoModifier)
+        )
+    pump(500)
+    return True
+
+
+def t_22847():
+    # editing Position.z with two objects selected changes only z of each (GH-22847)
+    doc = App.newDocument("T22847")
+    b1 = doc.addObject("Part::Box", "B1")
+    b2 = doc.addObject("Part::Box", "B2")
+    b1.Placement = App.Placement(App.Vector(1, 2, 3), App.Rotation(App.Vector(0, 0, 1), 30))
+    b2.Placement = App.Placement(App.Vector(10, 20, 30), App.Rotation(App.Vector(1, 0, 0), 45))
+    doc.recompute()
+    pump(500)
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc.Name, "B1")
+    Gui.Selection.addSelection(doc.Name, "B2")
+    pump(500)
+    editor = property_editor()
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc.Name, "B1")
+    Gui.Selection.addSelection(doc.Name, "B2")
+    pump(1500)
+
+    ok = edit_row(editor, ["Base", "Placement", "Position", "z"], "5 mm")
+    p1, p2 = b1.Placement, b2.Placement
+    good = (
+        p1.Base.isEqual(App.Vector(1, 2, 5), 1e-9)
+        and p2.Base.isEqual(App.Vector(10, 20, 5), 1e-9)
+        and abs(p1.Rotation.Angle - 0.5235987756) < 1e-6
+        and p2.Rotation.Axis.isEqual(App.Vector(1, 0, 0), 1e-9)
+    )
+    ok2 = edit_row(editor, ["Base", "Placement", "Angle"], "60 deg")
+    q1, q2 = b1.Placement, b2.Placement
+    log("after angle edit:", ok2, q1, q2)
+    good = (
+        good
+        and q1.Base.isEqual(App.Vector(1, 2, 5), 1e-9)
+        and q2.Base.isEqual(App.Vector(10, 20, 5), 1e-9)
+        and abs(q1.Rotation.Angle - 1.0471975512) < 1e-6
+        and abs(q2.Rotation.Angle - 1.0471975512) < 1e-6
+        and q1.Rotation.Axis.isEqual(App.Vector(0, 0, 1), 1e-9)
+        and q2.Rotation.Axis.isEqual(App.Vector(1, 0, 0), 1e-9)
+    )
+    Gui.Selection.clearSelection()
+    App.closeDocument(doc.Name)
+    log("GH-22847 edited:", ok, "B1:", p1, "B2:", p2, "PASS" if good else "FAIL")
+
+
+# the property view detaches from the selection while the window is minimised (macOS cannot
+# restore it from a script), so these run first with the window shown
+NEEDS_WINDOW = {"t_22847"}
 names = os.environ.get("TESTS", "").split()
-for t in [
-    f for n, f in sorted(globals().items()) if n.startswith("t_") and (not names or n in names)
-]:
+tests = [n for n in sorted(globals()) if n.startswith("t_") and (not names or n in names)]
+for n in sorted(tests, key=lambda n: n not in NEEDS_WINDOW):
+    t = globals()[n]
+    if n not in NEEDS_WINDOW and not Gui.getMainWindow().isMinimized():
+        Gui.getMainWindow().showMinimized()
     try:
         t()
     except Exception:

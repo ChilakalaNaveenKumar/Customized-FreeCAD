@@ -592,42 +592,43 @@ void PropertyItem::setPropertyName(const QString& name, const QString& realName)
     displayText = str;
 }
 
-void PropertyItem::setPropertyValue(const std::string& value)
+namespace
 {
-    // Construct command for property assignment in one go, in case of any
-    // intermediate changes caused by property change that may potentially
-    // invalidate the current property array.
-    std::ostringstream ss;
-    for (auto prop : propertyItems) {
-        App::PropertyContainer* parent = prop->getContainer();
-        if (!parent || parent->isReadOnly(prop) || prop->testStatus(App::Property::ReadOnly)) {
-            continue;
-        }
-
-        if (parent->isDerivedFrom<App::Document>()) {
-            auto doc = static_cast<App::Document*>(parent);
-            ss << "FreeCAD.getDocument('" << doc->getName() << "').";
-        }
-        else if (parent->isDerivedFrom<App::DocumentObject>()) {
-            auto obj = static_cast<App::DocumentObject*>(parent);
-            App::Document* doc = obj->getDocument();
-            ss << "FreeCAD.getDocument('" << doc->getName() << "').getObject('"
-               << obj->getNameInDocument() << "').";
-        }
-        else if (parent->isDerivedFrom<ViewProviderDocumentObject>()) {
-            App::DocumentObject* obj = static_cast<ViewProviderDocumentObject*>(parent)->getObject();
-            App::Document* doc = obj->getDocument();
-            ss << "FreeCADGui.getDocument('" << doc->getName() << "').getObject('"
-               << obj->getNameInDocument() << "').";
-        }
-        else {
-            continue;
-        }
-
-        ss << parent->getPropertyPrefix() << prop->getName() << " = " << value << '\n';
+// Python path of a writable property, e.g. "FreeCAD.getDocument('D').getObject('O').Length",
+// or an empty string if it cannot be set
+std::string writablePropertyPath(const App::Property* prop)
+{
+    App::PropertyContainer* parent = prop->getContainer();
+    if (!parent || parent->isReadOnly(prop) || prop->testStatus(App::Property::ReadOnly)) {
+        return {};
     }
 
-    std::string cmd = ss.str();
+    std::ostringstream ss;
+    if (parent->isDerivedFrom<App::Document>()) {
+        auto doc = static_cast<App::Document*>(parent);
+        ss << "FreeCAD.getDocument('" << doc->getName() << "').";
+    }
+    else if (parent->isDerivedFrom<App::DocumentObject>()) {
+        auto obj = static_cast<App::DocumentObject*>(parent);
+        App::Document* doc = obj->getDocument();
+        ss << "FreeCAD.getDocument('" << doc->getName() << "').getObject('"
+           << obj->getNameInDocument() << "').";
+    }
+    else if (parent->isDerivedFrom<Gui::ViewProviderDocumentObject>()) {
+        App::DocumentObject* obj = static_cast<Gui::ViewProviderDocumentObject*>(parent)->getObject();
+        App::Document* doc = obj->getDocument();
+        ss << "FreeCADGui.getDocument('" << doc->getName() << "').getObject('"
+           << obj->getNameInDocument() << "').";
+    }
+    else {
+        return {};
+    }
+    ss << parent->getPropertyPrefix() << prop->getName();
+    return ss.str();
+}
+
+void runPropertyCommand(const std::string& cmd)
+{
     if (cmd.empty()) {
         return;
     }
@@ -645,6 +646,22 @@ void PropertyItem::setPropertyValue(const std::string& value)
     catch (...) {
         Base::Console().error("Unknown C++ exception in PropertyItem::setPropertyValue thrown\n");
     }
+}
+}  // namespace
+
+void PropertyItem::setPropertyValue(const std::string& value)
+{
+    // Construct command for property assignment in one go, in case of any
+    // intermediate changes caused by property change that may potentially
+    // invalidate the current property array.
+    std::ostringstream ss;
+    for (auto prop : propertyItems) {
+        std::string path = writablePropertyPath(prop);
+        if (!path.empty()) {
+            ss << path << " = " << value << '\n';
+        }
+    }
+    runPropertyCommand(ss.str());
 }
 
 void PropertyItem::setNameToolTipOverride(const QString& name)
@@ -2765,7 +2782,9 @@ void PropertyPlacementItem::setAngle(Base::Quantity angle)
     auto val = value.value<Base::Placement>();
     Base::Rotation rot = h.setAngle(angle.getValue());
     val.setRotation(rot);
+    rotationEdit = RotationEdit::Angle;
     setValue(QVariant::fromValue(val));
+    rotationEdit = RotationEdit::None;
 }
 
 Base::Vector3d PropertyPlacementItem::getAxis() const
@@ -2784,7 +2803,9 @@ void PropertyPlacementItem::setAxis(const Base::Vector3d& axis)
     Base::Rotation rot = val.getRotation();
     rot = h.setAxis(rot, axis);
     val.setRotation(rot);
+    rotationEdit = RotationEdit::Axis;
     setValue(QVariant::fromValue(val));
+    rotationEdit = RotationEdit::None;
 }
 
 Base::Vector3d PropertyPlacementItem::getPosition() const
@@ -2931,6 +2952,10 @@ void PropertyPlacementItem::setValue(const QVariant& value)
     Base::Vector3d axis;
     double angle {};
     h.getValue(axis, angle);
+    if (propertyItems.size() > 1) {
+        setValueOfEach(val, axis, angle);
+        return;
+    }
     std::string str = std::format(
         "App.Placement("
         "App.Vector({:.{}g},{:.{}g},{:.{}g}),"
@@ -2951,6 +2976,75 @@ void PropertyPlacementItem::setValue(const QVariant& value)
         highPrec
     );
     setPropertyValue(str);
+}
+
+// With several objects selected, an edited component (a position coordinate, the angle or the
+// axis) is set on each object; its other components stay its own (GH-22847)
+void PropertyPlacementItem::setValueOfEach(
+    const Base::Placement& val,
+    const Base::Vector3d& axis,
+    double angle
+)
+{
+    auto first = dynamic_cast<const App::PropertyPlacement*>(getFirstProperty());
+    if (!first) {
+        return;
+    }
+    const Base::Placement shown = first->getValue();
+    const Base::Vector3d pos = val.getPosition();
+    const Base::Vector3d shownPos = shown.getPosition();
+    const bool rotationChanged = !val.getRotation().isSame(shown.getRotation());
+
+    std::ostringstream ss;
+    for (auto prop : propertyItems) {
+        auto placement = dynamic_cast<const App::PropertyPlacement*>(prop);
+        std::string path = writablePropertyPath(prop);
+        if (!placement || path.empty()) {
+            continue;
+        }
+        Base::Placement own = placement->getValue();
+        Base::Vector3d ownPos = own.getPosition();
+        for (int i = 0; i < 3; i++) {
+            if (pos[i] != shownPos[i]) {
+                ownPos[i] = pos[i];
+            }
+        }
+
+        Base::Vector3d ownAxis;
+        double ownAngle {};
+        own.getRotation().getRawValue(ownAxis, ownAngle);
+        if (rotationEdit == RotationEdit::Angle) {
+            ownAngle = Base::toRadians(angle);
+        }
+        else if (rotationEdit == RotationEdit::Axis) {
+            ownAxis = axis;
+        }
+        else if (rotationChanged) {
+            ownAxis = axis;
+            ownAngle = Base::toRadians(angle);
+        }
+
+        ss << path
+           << std::format(
+                  " = App.Placement(App.Vector({:.{}g},{:.{}g},{:.{}g}),"
+                  "App.Rotation(App.Vector({:.{}g},{:.{}g},{:.{}g}),{:.{}g}))\n",
+                  ownPos.x,
+                  highPrec,
+                  ownPos.y,
+                  highPrec,
+                  ownPos.z,
+                  highPrec,
+                  ownAxis.x,
+                  highPrec,
+                  ownAxis.y,
+                  highPrec,
+                  ownAxis.z,
+                  highPrec,
+                  Base::toDegrees(ownAngle),
+                  highPrec
+              );
+    }
+    runPropertyCommand(ss.str());
 }
 
 QWidget* PropertyPlacementItem::
