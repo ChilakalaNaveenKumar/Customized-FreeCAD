@@ -53,6 +53,20 @@ Part = lz.LazyLoader("Part", globals(), "Part")
 # @{
 
 
+def cut_hosted_openings(obj, shape):
+    """Cut from shape the openings of the windows that list obj in their Hosts."""
+    for host_child in obj.InList:
+        if obj not in getattr(host_child, "Hosts", []):
+            continue
+        proxy = getattr(host_child.getLinkedObject(), "Proxy", None)
+        if not hasattr(proxy, "getSubVolume"):
+            continue
+        volume = proxy.getSubVolume(host_child, host=obj)
+        if volume and volume.Solids and shape.Solids:
+            shape = shape.cut(volume)
+    return shape
+
+
 class DraftLink(DraftObject):
     """New class to use the App::Link objects in arrays.
 
@@ -236,6 +250,8 @@ class DraftLink(DraftObject):
                 else:
                     obj.Shape = Part.makeCompound(base)
 
+                if not self.use_link:
+                    obj.Shape = cut_hosted_openings(obj, obj.Shape)
                 if not geo_general.isNull(pl):
                     obj.Placement = pl
 

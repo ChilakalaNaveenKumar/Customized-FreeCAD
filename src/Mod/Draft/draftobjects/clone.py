@@ -35,6 +35,7 @@ from PySide.QtCore import QT_TRANSLATE_NOOP
 import FreeCAD as App
 import DraftVecUtils
 from draftobjects.base import DraftObject
+from draftobjects.draftlink import cut_hosted_openings
 from draftutils import gui_utils
 from draftutils.messages import _log
 
@@ -143,7 +144,7 @@ class Clone(DraftObject):
                     m.scale(obj.Scale)
                     sh.transformShape(m, False, True)
                     sh.Placement = op
-            obj.Shape = sh
+            obj.Shape = cut_hosted_openings(obj, sh)
 
         obj.Placement = pl
         if hasattr(obj, "positionBySupport"):

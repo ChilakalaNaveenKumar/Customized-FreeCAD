@@ -636,7 +636,12 @@ class Component(ArchIFC.IfcProduct):
                 ):
                     pl = obj.Placement
                     ## TODO use Part.Shape() instead?
-                    obj.Shape = obj.CloneOf.Shape.copy()
+                    shape = obj.CloneOf.Shape.copy()
+                    if self.hasOwnSubtractions(obj) and not shape.isNull():
+                        # windows hosted in the clone cut it as they cut any host
+                        shape.Placement = FreeCAD.Placement()
+                        shape = self.processSubShapes(obj, shape, pl)
+                    obj.Shape = shape
                     obj.Placement = pl
                     for prop in [
                         "Length",
@@ -651,6 +656,16 @@ class Component(ArchIFC.IfcProduct):
                         if hasattr(obj, prop) and hasattr(obj.CloneOf, prop):
                             setattr(obj, prop, getattr(obj.CloneOf, prop))
                     return True
+        return False
+
+    def hasOwnSubtractions(self, obj):
+        """Tell if a clone has subtractions or windows hosted in it, which its original lacks."""
+
+        if obj.Subtractions:
+            return True
+        for o in obj.InList:
+            if (hasattr(o, "Hosts") and obj in o.Hosts) or getattr(o, "Host", None) == obj:
+                return True
         return False
 
     def getSiblings(self, obj):

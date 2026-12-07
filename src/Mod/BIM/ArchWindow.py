@@ -760,6 +760,21 @@ class _Window(ArchComponent.Component):
         # creation of subface from HoleWire (getSubWire)
         raise NotImplementedError
 
+    def getDepthToHosts(self, obj, face, norm, plac=None):
+        """Return the hole depth that reaches the far side of every host when there are several."""
+
+        pl = plac if plac else obj.Placement
+        normal = pl.Rotation.multVec(norm)
+        origin = pl.multVec(face.CenterOfMass)
+        depth = 0
+        hosts = getattr(obj, "Hosts", [])
+        for other in hosts if len(hosts) > 1 else []:
+            if not hasattr(other, "Shape") or other.Shape.isNull():
+                continue
+            for vertex in other.Shape.Vertexes:
+                depth = max(depth, abs(vertex.Point.sub(origin).dot(normal)))
+        return depth + 100 if depth else 0
+
     def getSubVolume(self, obj, plac=None, host=None):
         "returns a subvolume for cutting in a base object"
 
@@ -887,6 +902,8 @@ class _Window(ArchComponent.Component):
                 if obj.Normal:
                     if not DraftVecUtils.isNull(obj.Normal):
                         norm = obj.Normal
+            if host:
+                width = max(width, self.getDepthToHosts(obj, f, norm, plac))
             v1 = DraftVecUtils.scaleTo(norm, width)
             f.translate(v1)
             v2 = v1.negative()

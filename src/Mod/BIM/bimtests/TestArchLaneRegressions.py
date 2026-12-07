@@ -220,3 +220,56 @@ class TestArchLaneRegressions(TestArchBase.TestArchBase):
             with mock.patch.object(App, "GuiUp", True):
                 importIFCmulticore.setColor(obj, None)
         self.assertEqual(view.Transparency, 60)
+
+    def _window(self, x=500):
+        import Sketcher
+
+        sketch = self.document.addObject("Sketcher::SketchObject", "WindowSketch")
+        rotation = App.Rotation(App.Vector(1, 0, 0), 90)
+        sketch.Placement = App.Placement(App.Vector(x, 0, 500), rotation)
+        pts = [App.Vector(0, 0, 0), App.Vector(1000, 0, 0), App.Vector(1000, 1000, 0)]
+        pts += [App.Vector(0, 1000, 0), App.Vector(0, 0, 0)]
+        for a, b in zip(pts, pts[1:]):
+            sketch.addGeometry(Part.LineSegment(a, b))
+        return Arch.makeWindow(sketch, width=1000, height=1000)
+
+    def test_window_cuts_a_clone_of_a_wall_it_is_hosted_in(self):  # OUR-BIM-02 GH-21628
+        line, wall = self._wall_on_line()
+        clone = Draft.clone(wall)
+        self.document.recompute()
+        full = clone.Shape.Volume
+        window = self._window()
+        window.Hosts = [clone]
+        self.document.recompute()
+        self.assertAlmostEqual(full - clone.Shape.Volume, 1000 * 1000 * 200, delta=1)
+        self.assertAlmostEqual(wall.Shape.Volume, full, delta=1)
+
+    def test_window_hole_reaches_a_second_host_wall(self):  # OUR-BIM-02 GH-27666
+        line, wall = self._wall_on_line()
+        line2 = Draft.make_line(App.Vector(0, 300, 0), App.Vector(2000, 300, 0))
+        wall2 = Arch.makeWall(line2, width=200, height=3000)
+        self.document.recompute()
+        full2 = wall2.Shape.Volume
+        window = self._window()
+        window.Hosts = [wall, wall2]
+        self.document.recompute()
+        self.assertAlmostEqual(full2 - wall2.Shape.Volume, 1000 * 1000 * 200, delta=1)
+
+    def test_window_cuts_an_array_of_a_wall_it_is_hosted_in(self):  # OUR-BIM-02 GH-20979
+        line, wall = self._wall_on_line()
+        array = Draft.make_ortho_array(
+            wall,
+            App.Vector(0, 1, 0),
+            App.Vector(0, 2000, 0),
+            App.Vector(0, 0, 1),
+            1,
+            2,
+            1,
+            use_link=False,
+        )
+        self.document.recompute()
+        full = array.Shape.Volume
+        window = self._window()
+        window.Hosts = [array]
+        self.document.recompute()
+        self.assertAlmostEqual(full - array.Shape.Volume, 1000 * 1000 * 200, delta=1)
