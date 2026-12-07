@@ -584,7 +584,7 @@ Mesh.show(m)
         int height;
 
         static const std::array<const char*,4> kwds_view {"Points", "Width", "Height", NULL};
-        if (!Base::Wrapped_ParseTupleAndKeywords(args.ptr(), kwds.ptr(), "O!|ii", kwds_view,
+        if (!Base::Wrapped_ParseTupleAndKeywords(args.ptr(), kwds.ptr(), "O!ii", kwds_view,
                                         &(Points::PointsPy::Type), &pts,
                                         &width, &height))
             throw Py::Exception();
@@ -812,6 +812,11 @@ Mesh.show(m)
             throw Py::Exception();
 
         Points::PointKernel* points = static_cast<Points::PointsPy*>(pts)->getPointKernelPtr();
+
+        if (ksearch <= 0 && searchRadius <= 0) {
+            // PCL computes nothing without a neighbourhood, so use the k nearest neighbours
+            ksearch = 5;
+        }
 
         std::vector<Base::Vector3d> normals;
         NormalEstimation estimate(*points);
