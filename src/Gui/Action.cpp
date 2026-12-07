@@ -721,7 +721,8 @@ void WorkbenchGroup::addTo(QWidget* widget)
         menu = menu->addMenu(action()->text());
         menu->addActions(getEnabledWbActions());
 
-        connect(this, &WorkbenchGroup::workbenchListRefreshed, this, [menu](QList<QAction*> actions) {
+        // the menu is the context: menu bars are rebuilt on workbench switches (PIT-P0220)
+        connect(this, &WorkbenchGroup::workbenchListRefreshed, menu, [menu](QList<QAction*> actions) {
             menu->clear();
             menu->addActions(actions);
         });

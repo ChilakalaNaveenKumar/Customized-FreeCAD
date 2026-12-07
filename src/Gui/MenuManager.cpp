@@ -223,49 +223,39 @@ void MenuManager::setup(MenuItem* menuItems) const
     // workbench with only the active actions can solve this problem.
     menuBar->clear();
 
-    QList<QAction*> actions = menuBar->actions();
-    for (auto& item : menuItems->getItems()) {
-        // search for the menu action
-        QAction* action = findAction(actions, QString::fromLatin1(item->command().c_str()));
-        if (!action) {
-            // There must be not more than one separator in the menu bar, so
-            // we can safely remove it if available and append it at the end
-            if (item->command() == "Separator") {
-                action = menuBar->addSeparator();
-                action->setObjectName(QLatin1String("Separator"));
-            }
-            else {
-                // create a new menu
-                std::string menuName = item->command();
-                QMenu* menu = menuBar->addMenu(QApplication::translate("Workbench", menuName.c_str()));
-                action = menu->menuAction();
-                // show command tooltips for every item, not only for grouped commands
-                menu->setToolTipsVisible(true);
-                menu->setObjectName(QString::fromLatin1(menuName.c_str()));
-                action->setObjectName(QString::fromLatin1(menuName.c_str()));
-            }
+    // clear() does not delete the menus: free the ones the previous setup created (PIT-P0220)
+    for (auto& menu : createdMenus) {
+        if (menu) {
+            menu->deleteLater();
+        }
+    }
+    createdMenus.clear();
 
-            // set the menu user data
-            action->setData(QString::fromLatin1(item->command().c_str()));
+    for (auto& item : menuItems->getItems()) {
+        QAction* action = nullptr;
+        if (item->command() == "Separator") {
+            action = menuBar->addSeparator();
+            action->setObjectName(QLatin1String("Separator"));
         }
         else {
-            // put the menu at the end
-            menuBar->removeAction(action);
-            menuBar->addAction(action);
-            action->setVisible(true);
-            int index = actions.indexOf(action);
-            actions.removeAt(index);
+            // create a new menu
+            std::string menuName = item->command();
+            QMenu* menu = menuBar->addMenu(QApplication::translate("Workbench", menuName.c_str()));
+            createdMenus.emplace_back(menu);
+            action = menu->menuAction();
+            // show command tooltips for every item, not only for grouped commands
+            menu->setToolTipsVisible(true);
+            menu->setObjectName(QString::fromLatin1(menuName.c_str()));
+            action->setObjectName(QString::fromLatin1(menuName.c_str()));
         }
+
+        // set the menu user data
+        action->setData(QString::fromLatin1(item->command().c_str()));
 
         // flll up the menu
         if (!action->isSeparator()) {
             setup(item, action->menu());
         }
-    }
-
-    // hide all menus which we don't need for the moment
-    for (auto& action : actions) {
-        action->setVisible(false);
     }
 
     // enable update again

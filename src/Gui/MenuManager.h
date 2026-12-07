@@ -23,7 +23,9 @@
 #pragma once
 
 #include <string>
+#include <vector>
 #include <QList>
+#include <QPointer>
 #include <QString>
 #include <FCGlobal.h>
 
@@ -99,6 +101,7 @@ private:
 
 private:
     static MenuManager* _instance;
+    mutable std::vector<QPointer<QMenu>> createdMenus;
 
     friend class MainWindow;
 };
