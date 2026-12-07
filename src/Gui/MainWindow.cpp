@@ -2242,9 +2242,16 @@ void MainWindow::loadWindowSettings()
     }
 
     // Scale before move reducing, or vice versa, so a dpi change wont force window to be moved
-    resize(winSize.boundedTo(size()));
-    move(winPos);
-    resize(winSize);
+    const auto geometryState = d->hGrp->GetASCII("GeometryState");
+    if (QGuiApplication::platformName() == QLatin1String("xcb") && !geometryState.empty()
+        && restoreGeometry(QByteArray::fromBase64(geometryState.c_str()))) {
+        // X11: the frame-aware geometry avoids the per-start drift (GH-29149)
+    }
+    else {
+        resize(winSize.boundedTo(size()));
+        move(winPos);
+        resize(winSize);
+    }
 
     Base::StateLocker guard(d->_restoring);
 
@@ -2343,6 +2350,8 @@ void MainWindow::saveWindowSettings(bool canDelay)
     QRect rect(this->pos(), this->size());
     ss << rect.left() << " " << rect.top() << " " << rect.width() << " " << rect.height();
     d->hGrp->SetASCII("Geometry", ss.str().c_str());
+    // X11 learns the frame extents only after the first show, so pos() drifts there (GH-29149)
+    d->hGrp->SetASCII("GeometryState", this->saveGeometry().toBase64().constData());
 
     DockWindowManager::instance()->saveState();
     if (DockWindowManager::instance()->isOverlayActivated()) {
