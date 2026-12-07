@@ -1,11 +1,9 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
 # shell and operating system
-import os, sys, FileTools
+import os, sys
 
-# sys.path.append( "..\Tools" )
-
-# import FileTools
+from . import FileTools
 
 # line separator
 ls = os.linesep
@@ -15,8 +13,7 @@ ps = os.pathsep
 ds = os.sep
 
 # ====================================================================
-# script assumes to run in src/Doc
-# os.chdir("e:/Develop/FreeCADWin/src/Doc")
+# script assumes to run in src/Tools (fcbt/BuildDocDoxy.cfg is relative to it)
 LogFile = open("MakeDoc.log", "w")
 if not os.path.isdir("../../doc"):
     os.mkdir("../../doc")

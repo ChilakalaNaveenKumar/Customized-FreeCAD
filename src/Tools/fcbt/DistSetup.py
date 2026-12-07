@@ -10,4 +10,5 @@ DistDir = "../../DistTemp/"
 # ====================================================================
 # copy installer file
 
+DistTools.EnsureDir(DistDir)
 FileTools.cpfile("../../Install/FreeCAD.msi", DistDir + DistInst)
