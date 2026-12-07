@@ -144,7 +144,12 @@ App::DocumentObjectExecReturn* Feature::recompute()
     }
 
     SuppressedShape.setValue(TopoShape());
-    return Part::Feature::recompute();
+    auto ret = Part::Feature::recompute();
+    // an OCC failure without any text would be reported as a blank error
+    if (ret && ret->Why.find_first_not_of(" \t\r\n") == std::string::npos) {
+        ret->Why = "The operation failed and the geometry kernel gave no reason";
+    }
+    return ret;
 }
 
 App::DocumentObjectExecReturn* Feature::recomputePreview()

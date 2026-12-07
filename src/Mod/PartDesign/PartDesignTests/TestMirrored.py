@@ -91,6 +91,23 @@ class TestMirrored(unittest.TestCase):
         self.Doc.recompute()
         self.assertIn("Up-to-date", self.Mirrored.State)
 
+    def testFailureWithoutTextIsNotABlankError(self):
+        """A feature failing without a message still says something (GH-26815)"""
+
+        class Fails:
+            def __init__(self, obj):
+                obj.Proxy = self
+
+            def execute(self, obj):
+                raise RuntimeError("")
+
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        feature = body.newObject("PartDesign::FeaturePython", "Feature")
+        Fails(feature)
+        self.Doc.recompute()
+        self.assertFalse(feature.isValid())
+        self.assertIn("gave no reason", feature.getStatusString())
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestMirrored")
