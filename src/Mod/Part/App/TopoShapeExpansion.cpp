@@ -6305,7 +6305,21 @@ TopoShape& TopoShape::makeElementBoolean(
     }
 
     mk->SetRunParallel(Standard_True);
-    OSD_Parallel::SetUseOcctThreads(Standard_True);
+    // OCCT thread selection is process wide: restore it when this operation ends
+    struct OcctThreadsGuard
+    {
+        bool previous = OSD_Parallel::ToUseOcctThreads();
+        OcctThreadsGuard()
+        {
+            OSD_Parallel::SetUseOcctThreads(Standard_True);
+        }
+        ~OcctThreadsGuard()
+        {
+            OSD_Parallel::SetUseOcctThreads(previous);
+        }
+        OcctThreadsGuard(const OcctThreadsGuard&) = delete;
+        OcctThreadsGuard& operator=(const OcctThreadsGuard&) = delete;
+    } threadsGuard;
 
     mk->SetArguments(shapeArguments);
     mk->SetTools(shapeTools);
