@@ -229,6 +229,9 @@ class ScaleTaskPanelEdit(ScaleTaskPanel):
 
         if self.ghost is None:
             self.set_ghost()
+        if self.ghost is None:
+            # nothing is selected: no preview
+            return
 
         mtx_scale = App.Matrix()
         mtx_scale.scale(x, y, z)
@@ -252,6 +255,8 @@ class ScaleTaskPanelEdit(ScaleTaskPanel):
         if self.ghost is not None:
             self.ghost.remove()
         objs, places, _ = utils._modifiers_process_selection(self.selection, copy=False, scale=True)
+        if not places:
+            return
         self.ghost = trackers.ghostTracker(objs, parent_places=places)
         self.global_place = places[0] * self.obj.Placement
 
