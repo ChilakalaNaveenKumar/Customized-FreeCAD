@@ -534,13 +534,15 @@ private:
             makeOffsetConstraint(listOfOffsetGeoIds);
         }
 
-        // constraints of the offset that the solver finds redundant are left out
+        // constraints of the offset that the solver finds (partially) redundant are left out
         for (int pass = 0; pass < 3; ++pass) {
             Obj->solve();
             std::vector<int> redundant;
-            for (int index : Obj->getLastRedundant()) {
-                if (index - 1 >= firstNewConstraint) {
-                    redundant.push_back(index - 1);
+            for (const auto* list : {&Obj->getLastRedundant(), &Obj->getLastPartiallyRedundant()}) {
+                for (int index : *list) {
+                    if (index - 1 >= firstNewConstraint) {
+                        redundant.push_back(index - 1);
+                    }
                 }
             }
             if (redundant.empty()) {

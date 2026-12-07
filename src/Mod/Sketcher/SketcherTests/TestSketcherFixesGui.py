@@ -1385,14 +1385,25 @@ class TestSketcherFixesGui(SketcherGuiTestCase):
         self.view.fitAll()
         self.flush_gui(100)
         self.viewport = self.view.graphicsView().viewport()
-        with tempfile.TemporaryDirectory() as folder:
-            self.view.saveImage(os.path.join(folder, "view.png"), 200, 150)
         FreeCADGui.runCommand("Sketcher_CreatePoint")
         self.flush_gui(150)
+        with tempfile.TemporaryDirectory() as folder:
+            self.view.saveImage(os.path.join(folder, "view.png"), 200, 150)
         on_line = self.world_pos(self.sketch.Placement.multVec(V(24, 19, 0)))
-        pos = QtCore.QPoint(on_line.x(), on_line.y() + 2)
-        self.move(self.viewport, QtCore.QPoint(pos.x() + 1, pos.y()))
-        self.move(self.viewport, pos)
+
+        def hovers_line(dy):
+            FreeCADGui.Selection.clearPreselection()
+            pos = QtCore.QPoint(on_line.x(), on_line.y() + dy)
+            self.move(self.viewport, QtCore.QPoint(pos.x() + 30, pos.y() + 30))
+            self.move(self.viewport, QtCore.QPoint(pos.x() + 1, pos.y()))
+            self.move(self.viewport, pos)
+            return FreeCADGui.Selection.getPreselection().SubElementNames == ("Edge1",)
+
+        # the lowest pixel row that still picks the line is beside it, not on it
+        rows = [dy for dy in range(-8, 9) if hovers_line(dy)]
+        self.assertGreaterEqual(len(rows), 3, "the line is not under the cursor")
+        self.assertTrue(hovers_line(rows[-1]))
+        pos = QtCore.QPoint(on_line.x(), on_line.y() + rows[-1])
         self.click(self.viewport, pos)
         self.flush_gui(150)
         self.key_click(self.viewport, QtCore.Qt.Key_Escape)

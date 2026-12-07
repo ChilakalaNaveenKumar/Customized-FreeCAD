@@ -23,7 +23,7 @@
 # **************************************************************************
 
 
-import os, re, tempfile, unittest, zipfile
+import math, os, re, tempfile, unittest, zipfile
 import FreeCAD, Part, Sketcher
 from Part import Precision
 
@@ -1290,6 +1290,39 @@ class TestSketcherSolver(unittest.TestCase):
         pad.Profile = first
         self.Doc.recompute()
         self.assertEqual(state(), (reference, False, x), "the returned name was not picked up")
+
+    # GH-32263
+    def testDragKeepsAHalfRedundantCoincidentSolved(self):
+        V = FreeCAD.Vector
+        sketch = self.Doc.addObject("Sketcher::SketchObject", "Sketch")
+        y, radius = 4.0, 10.0
+        x = math.sqrt(radius * radius - y * y)
+        angle = math.atan2(y, x)
+        sketch.addGeometry(Part.LineSegment(V(-x, y, 0), V(x, y, 0)))
+        sketch.addConstraint(Sketcher.Constraint("Symmetric", 0, 1, 0, 2, -2))
+        circle = Part.Circle(V(0, 0, 0), V(0, 0, 1), radius)
+        sketch.addGeometry(Part.ArcOfCircle(circle, angle, math.pi - angle))
+        sketch.addConstraint(Sketcher.Constraint("Coincident", 1, 3, -1, 1))
+        sketch.addConstraint(Sketcher.Constraint("Coincident", 1, 1, 0, 2))
+        # with the symmetry, only one of the two equations of this constraint is redundant
+        sketch.addConstraint(Sketcher.Constraint("Coincident", 1, 2, 0, 1))
+        sketch.solve()
+        for step in range(40):
+            direction = math.radians(10 + step * 4)
+            distance = 6 + (step % 7) * 2
+            target = V(distance * math.cos(direction), distance * math.sin(direction), 0)
+            try:
+                sketch.moveGeometry(0, 2, target, False)
+            except Exception:
+                pass
+            line, arc = sketch.Geometry
+            gap = max(
+                (arc.EndPoint - line.StartPoint).Length, (arc.StartPoint - line.EndPoint).Length
+            )
+            self.assertLess(gap, 1e-6, "drag %d left the arc behind the line" % step)
+            sketch.solve()
+            self.assertEqual(sketch.ConflictingConstraints, [], "conflict after drag %d" % step)
+            self.assertEqual(sketch.DoF, 2, "wrong degrees of freedom after drag %d" % step)
 
     def tearDown(self):
         # closing doc

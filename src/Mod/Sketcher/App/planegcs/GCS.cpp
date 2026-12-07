@@ -5595,8 +5595,21 @@ void System::identifyConflictingRedundantConstraints(
         // constraint associated with the same sketcher constraint that is also conflicting)
         auto maxPopularityTag = mostPopular->getTag();
 
+        // but only if it resolves a group that is still open: one dependency needs one equation
+        // removed, removing two leaves the rest of that sketcher constraint unsolved (GH-32263)
+        skipped.insert(mostPopular);
+        std::ranges::copy(
+            iterMostPopular->second,
+            std::inserter(satisfiedGroups, satisfiedGroups.begin())
+        );
+
         for (const auto& [constr, conflSet] : conflictingMap) {
             if (!(constr->getTag() == maxPopularityTag)) {
+                continue;
+            }
+            if (std::ranges::all_of(conflSet, [&satisfiedGroups](int group) {
+                    return satisfiedGroups.count(group) != 0;
+                })) {
                 continue;
             }
 
