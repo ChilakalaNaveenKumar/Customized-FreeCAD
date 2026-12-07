@@ -2407,6 +2407,37 @@ def t_24404():
     )
 
 
+def t_26480():
+    # a clipboard change no longer queries the clipboard inside the owner's copy call; the
+    # paste action still follows the clipboard once events run (GH-26480)
+    cb = QtWidgets.QApplication.clipboard()
+    action = Gui.Command.get("Std_Paste").getAction()[0]
+    cb.setText("plain text")
+    pump(300)
+    before = action.isEnabled()
+    seen = []
+    slot = lambda: seen.append(action.isEnabled())
+    cb.dataChanged.connect(slot)
+    mime = QtCore.QMimeData()
+    mime.setData("application/x-documentobject", QtCore.QByteArray(b"x"))
+    cb.setMimeData(mime)
+    cb.dataChanged.disconnect(slot)
+    during = seen[0] if seen else None
+    pump(300)
+    after = action.isEnabled()
+    cb.setText("")
+    ok = before is False and during is False and after is True
+    log(
+        "GH-26480 paste enabled before:",
+        before,
+        "| inside dataChanged:",
+        during,
+        "| after events:",
+        after,
+        "PASS" if ok else "FAIL",
+    )
+
+
 NEEDS_WINDOW = {
     "t_18837",
     "t_11665",
