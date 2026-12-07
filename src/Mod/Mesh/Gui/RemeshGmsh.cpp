@@ -206,11 +206,14 @@ void GmshWidget::accept()
 void GmshWidget::readyReadStandardError()
 {
     QByteArray msg = d->gmsh.readAllStandardError();
-    if (msg.startsWith("\0[1m\0[31m")) {
-        msg = msg.mid(9);
+    // strip the ANSI colour escape sequences that gmsh puts around its errors
+    const QByteArray prefix("\033[1m\033[31m");
+    const QByteArray suffix("\033[0m");
+    if (msg.startsWith(prefix)) {
+        msg = msg.mid(prefix.size());
     }
-    if (msg.endsWith("\0[0m")) {
-        msg.chop(5);
+    if (msg.endsWith(suffix)) {
+        msg.chop(suffix.size());
     }
 
     QString text = QString::fromUtf8(msg.data());

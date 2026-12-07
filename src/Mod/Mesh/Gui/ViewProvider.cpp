@@ -989,6 +989,20 @@ private:
 };
 }  // namespace MeshGui
 
+namespace
+{
+// Leave the edit mode of all mesh views, used when a callback is cancelled early
+void leaveMeshEditing(Gui::View3DInventorViewer* view)
+{
+    for (auto it : view->getViewProvidersOfType(ViewProviderMesh::getClassTypeId())) {
+        auto self = static_cast<ViewProviderMesh*>(it);
+        if (self->isEditing()) {
+            self->finishEditing();
+        }
+    }
+}
+}  // namespace
+
 void ViewProviderMesh::clipMeshCallback(void* ud, SoEventCallback* cb)
 {
     // show the wait cursor because this could take quite some time
@@ -1003,6 +1017,7 @@ void ViewProviderMesh::clipMeshCallback(void* ud, SoEventCallback* cb)
     Gui::SelectionRole role {};
     std::vector<SbVec2f> clPoly = view->getGLPolygon(&role);
     if (clPoly.size() < 3) {
+        leaveMeshEditing(view);
         return;
     }
     if (clPoly.front() != clPoly.back()) {
@@ -1069,6 +1084,7 @@ void ViewProviderMesh::trimMeshCallback(void* ud, SoEventCallback* cb)
     Gui::SelectionRole role {};
     std::vector<SbVec2f> clPoly = view->getGLPolygon(&role);
     if (clPoly.size() < 3) {
+        leaveMeshEditing(view);
         return;
     }
     if (clPoly.front() != clPoly.back()) {
@@ -1135,6 +1151,7 @@ void ViewProviderMesh::partMeshCallback(void* ud, SoEventCallback* cb)
     Gui::SelectionRole role {};
     std::vector<SbVec2f> clPoly = view->getGLPolygon(&role);
     if (clPoly.size() < 3) {
+        leaveMeshEditing(view);
         return;
     }
     if (clPoly.front() != clPoly.back()) {
@@ -1210,6 +1227,7 @@ void ViewProviderMesh::segmMeshCallback(void* ud, SoEventCallback* cb)
     Gui::SelectionRole role {};
     std::vector<SbVec2f> clPoly = view->getGLPolygon(&role);
     if (clPoly.size() < 3) {
+        leaveMeshEditing(view);
         return;
     }
     if (clPoly.front() != clPoly.back()) {
