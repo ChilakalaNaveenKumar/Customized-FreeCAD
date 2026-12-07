@@ -24,18 +24,10 @@
 import Path
 import Path.Base.Language as PathLanguage
 import CAMTests.PathTestUtils as PathTestUtils
+from CAMTests.PathTestUtils import INSTR, MNVR
 import math
 
 PI = math.pi
-
-
-def MNVR(gcode, begin=None):
-    pp = Path.Path([Path.Command(x) for x in gcode.split("/") if x != ""])
-    return PathLanguage.Maneuver.FromPath(pp, begin)
-
-
-def INSTR(gcode, begin=None):
-    return MNVR(gcode, begin).instr[0]
 
 
 class TestPathLanguage(PathTestUtils.PathTestBase):

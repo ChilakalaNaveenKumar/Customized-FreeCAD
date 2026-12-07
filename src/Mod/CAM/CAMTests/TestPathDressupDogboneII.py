@@ -27,6 +27,7 @@ import Path.Base.Generator.dogboneII as dogboneII
 import Path.Base.Language as PathLanguage
 import Path.Dressup.DogboneII
 import CAMTests.PathTestUtils as PathTestUtils
+from CAMTests.PathTestUtils import MNVR
 import math
 
 PI = math.pi
@@ -97,15 +98,6 @@ def CreateDressup(path):
     db = Path.Dressup.DogboneII.Proxy(obj, op)
     obj.Proxy = db
     return obj
-
-
-def MNVR(gcode, begin=None):
-    pp = Path.Path([Path.Command(x) for x in gcode.split("/")])
-    return PathLanguage.Maneuver.FromPath(pp, begin)
-
-
-def INSTR(gcode, begin=None):
-    return MNVR(gcode, begin).instr[0]
 
 
 def KINK(gcode, begin=None):

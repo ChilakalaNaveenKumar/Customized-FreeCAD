@@ -25,6 +25,7 @@ import FreeCAD
 import os
 import Part
 import Path
+import Path.Base.Language as PathLanguage
 import math
 import pathlib
 import unittest
@@ -38,6 +39,17 @@ from Path.Tool.shape import ToolBitShape
 from Path.Tool.shape.models.icon import ToolBitShapeSvgIcon, ToolBitShapePngIcon
 
 from FreeCAD import Vector
+
+
+def MNVR(gcode, begin=None):
+    """MNVR(gcode, begin=None) ... the Maneuver for commands separated by '/'."""
+    pp = Path.Path([Path.Command(x) for x in gcode.split("/") if x != ""])
+    return PathLanguage.Maneuver.FromPath(pp, begin)
+
+
+def INSTR(gcode, begin=None):
+    """INSTR(gcode, begin=None) ... the first instruction of MNVR(gcode)."""
+    return MNVR(gcode, begin).instr[0]
 
 
 class PathTestBase(unittest.TestCase):
@@ -218,7 +230,7 @@ class PathTestWithAssets(PathTestBase):
         toolbit = self.assets.get("toolbitshape://chamfer")
     """
 
-    __tool_dir = pathlib.Path(os.path.realpath(__file__)).parent.parent / "Tools"
+    __tool_dir = pathlib.Path(os.path.realpath(__file__)).parent / "Tools"
 
     def setUp(self):
         # Set up the manager with an in-memory store.

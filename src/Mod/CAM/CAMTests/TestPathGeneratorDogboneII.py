@@ -26,6 +26,7 @@ import Path
 import Path.Base.Generator.dogboneII as dogboneII
 import Path.Base.Language as PathLanguage
 import CAMTests.PathTestUtils as PathTestUtils
+from CAMTests.PathTestUtils import MNVR
 import math
 
 # Path.Log.setLevel(Path.Log.Level.DEBUG)
@@ -55,15 +56,6 @@ def findDogboneKinks(maneuver, threshold):
     if threshold < 0:
         return [k for k in createKinks(maneuver) if k.deflection() < threshold]
     return createKinks(maneuver)
-
-
-def MNVR(gcode, begin=None):
-    pp = Path.Path([Path.Command(x) for x in gcode.split("/")])
-    return PathLanguage.Maneuver.FromPath(pp, begin)
-
-
-def INSTR(gcode, begin=None):
-    return MNVR(gcode, begin).instr[0]
 
 
 def KINK(gcode, begin=None):
