@@ -368,7 +368,8 @@ def toCartesian(radius, angle):
 def findRootNewton(f, f_prime, x_min, x_max):
     """Apply Newton's Method to find the root of f within x_min and x_max
     We assume that there is a root in that range and that f is strictly monotonic,
-    i.e. iterates are clamped to the input range.
+    i.e. we don't take precautions for overshooting beyond the input range.
+    A step that leaves the domain of f or f_prime raises RuntimeError.
     """
     # As initial guess let's take the middle of our input range
     x = (x_min + x_max) / 2
@@ -386,7 +387,6 @@ def findRootNewton(f, f_prime, x_min, x_max):
             x = x - f_x / f_prime(x)
         except (ValueError, ZeroDivisionError) as e:
             raise RuntimeError(f"Newton iteration left the valid domain: {e}") from e
-        x = min(max(x, x_min), x_max)  # never leave the bracket
 
     raise RuntimeError(f"No convergence after {i+1} iterations.")
 
