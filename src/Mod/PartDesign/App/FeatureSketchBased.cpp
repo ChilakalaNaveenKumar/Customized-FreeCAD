@@ -723,6 +723,10 @@ Part::Feature* ProfileBased::getBaseObject(bool silent) const
         if (spt->isDerivedFrom<PartDesign::Body>()) {
             return Feature::getBaseObject(silent);
         }
+        // a face of another body only places the sketch: its shape is not this body's base
+        if (auto body = getFeatureBody(); body && Body::findBodyOf(spt) != body) {
+            return Feature::getBaseObject(silent);
+        }
         if (spt->isDerivedFrom<Part::Feature>()) {
             rv = static_cast<Part::Feature*>(spt);
         }

@@ -537,6 +537,39 @@ class TestPad(unittest.TestCase):
                 self.assertIn("does not project completely", pad.getStatusString())
                 self.assertAlmostEqual(body.Shape.Volume, oblique.Shape.Volume, places=3)
 
+    def testFirstPadOnAFaceOfAnotherBodyIsOnlyThePad(self):
+        """A sketch attached to another body's face does not pull that body in (GH-15971)"""
+        other = self.Doc.addObject("PartDesign::Body", "Other")
+        box = other.newObject("PartDesign::AdditiveBox", "Box")
+        box.Length, box.Width, box.Height = 40, 30, 10
+        self.Doc.recompute()
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        body.Placement.Base = FreeCAD.Vector(100, 0, 0)
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.AttachmentSupport = (box, ["Face6"])
+        sketch.MapMode = "FlatFace"
+        TestSketcherApp.CreateRectangleSketch(sketch, (5, 5), (10, 7))
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = sketch
+        pad.Length = 7
+        self.Doc.recompute()
+        self.assertTrue(pad.isValid(), pad.getStatusString())
+        self.assertEqual(len(pad.Shape.Solids), 1)
+        self.assertAlmostEqual(pad.Shape.Volume, 10 * 7 * 7, 6)
+        self.assertAlmostEqual(other.Shape.Volume, 40 * 30 * 10, 6)
+        # in the same body the support feature is still the implicit base (legacy files)
+        sketch2 = other.newObject("Sketcher::SketchObject", "Sketch2")
+        sketch2.AttachmentSupport = (box, ["Face6"])
+        sketch2.MapMode = "FlatFace"
+        TestSketcherApp.CreateRectangleSketch(sketch2, (5, 5), (10, 7))
+        pad2 = other.newObject("PartDesign::Pad", "Pad2")
+        pad2.Profile = sketch2
+        pad2.Length = 7
+        pad2.BaseFeature = None
+        self.Doc.recompute()
+        self.assertTrue(pad2.isValid(), pad2.getStatusString())
+        self.assertAlmostEqual(pad2.Shape.Volume, 40 * 30 * 10 + 10 * 7 * 7, 6)
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestPad")
