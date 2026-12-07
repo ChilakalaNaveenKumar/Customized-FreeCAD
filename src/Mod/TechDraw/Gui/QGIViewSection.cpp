@@ -132,10 +132,12 @@ void QGIViewSection::drawSectionFace()
 
 void QGIViewSection::updateView(bool update)
 {
-    Q_UNUSED(update);
     auto viewPart( dynamic_cast<TechDraw::DrawViewSection *>(getViewObject()) );
     if (!viewPart)
         return;
-    draw();
+    // a selection-only update must keep the items that show the selection
+    if (update) {
+        draw();
+    }
     QGIView::updateView(update);
 }
