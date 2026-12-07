@@ -52,3 +52,15 @@ class TestPathFixRegression(PathTestUtils.PathTestBase):
         bottom = checkForBlindHole(cylinder, side)
         # both end discs share an edge with the side; the last match wins, not the first edge tried
         self.assertAlmostEqual(bottom.CenterOfMass.z, 0.0, places=6)
+
+    def test_generated_tags_lie_on_an_arc_that_starts_past_zero(self):  # PIT-P0972
+        from Path.Dressup.Tags import PathData
+
+        arc = Part.makeCircle(10, FreeCAD.Vector(), FreeCAD.Vector(0, 0, 1), 90, 270)
+        data = PathData.__new__(PathData)
+        data.baseWires = [Part.Wire([arc])]
+        tags = data.generateTags(None, 2, 4, 1.0, 1.0, 45, 0.5)
+        self.assertTrue(tags)
+        for tag in tags:
+            dist = Part.Vertex(FreeCAD.Vector(tag.x, tag.y, 0)).distToShape(arc)[0]
+            self.assertLess(dist, 1e-6)
