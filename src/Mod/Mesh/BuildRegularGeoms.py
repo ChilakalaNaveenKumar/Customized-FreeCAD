@@ -10,7 +10,7 @@ Return value are list of vectors, 3 vectors define a facet.
 
 Sample code for creating a mesh:
         facets = Cube(3.0, 4.0, 5.0)
-        m = Mesh.newMesh()
+        m = Mesh.Mesh()
         m.addFacets(facets)
 """
 
@@ -44,6 +44,8 @@ def Cylinder(radius, len, closed, edgelen, count):
 
 
 def Cone(radius1, radius2, len, closed, edgelen, count):
+    if edgelen <= 0.0:
+        raise ValueError("edgelen must be positive")
     polyline = []
     if closed:
         try:
@@ -88,7 +90,7 @@ def Toroid(radius1, radius2, count):
     step = math.pi * 2.0 / count
     i = -math.pi
     while i < math.pi + step / 10.0:
-        x = radius1 + math.cos(i) * radius2
+        x = math.cos(i) * radius2
         y = radius1 + math.sin(i) * radius2
         polyline.append([x, y])
         i = i + step

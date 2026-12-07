@@ -270,6 +270,18 @@ class MeshGeoTestCases(unittest.TestCase):
         # set up a planar face with 2 triangles
         self.planarMesh = []
 
+    def testTorusIsCentredOnOrigin(self):
+        box = Mesh.createTorus(10.0, 2.0, 16).BoundBox
+        self.assertAlmostEqual(box.Center.x, 0.0, 4)
+        self.assertAlmostEqual(box.XLength, 4.0, 4)
+        self.assertAlmostEqual(box.YLength, 24.0, 4)
+
+    def testRegularGeomRejectsZeroEdgeLength(self):
+        import BuildRegularGeoms
+
+        with self.assertRaises(ValueError):
+            BuildRegularGeoms.Cylinder(5.0, 10.0, True, 0.0, 8)
+
     def testIntersection(self):
         self.planarMesh.append([0.9961, 1.5413, 4.3943])
         self.planarMesh.append([9.4796, 10.024, -3.0937])
