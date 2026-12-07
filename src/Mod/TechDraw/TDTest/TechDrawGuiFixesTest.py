@@ -1207,5 +1207,34 @@ class TechDrawGuiFixesTest(unittest.TestCase):
             os.rmdir(os.path.dirname(path))
 
 
+    def testDimensionToolSurvivesDeletedView(self):
+        """GH-30006: the dimension tool drops its dimension when its view is deleted while it runs"""
+        import TechDrawGui
+
+        verts = self.view.getVisibleVertexes()
+        left = min(range(len(verts)), key=lambda i: (verts[i].x, verts[i].y))
+        right = max(range(len(verts)), key=lambda i: (verts[i].x, verts[i].y))
+        FreeCADGui.Selection.addSelection(self.view, [f"Vertex{left}", f"Vertex{right}"])
+        scene = TechDrawGui.getSceneForPage(self.page)
+        page = [v for v in FreeCADGui.getMainWindow().findChildren(QtWidgets.QGraphicsView) if v.scene() == scene][0]
+        FreeCADGui.runCommand("TechDraw_Dimension")
+        wait(300)
+        self.assertTrue(self.doc.findObjects("TechDraw::DrawViewDimension"))
+        self.doc.removeObject(self.view.Name)
+        wait(100)
+        for x in (50, 80, 120):
+            pos = QtCore.QPointF(x, x)
+            move = QtGui.QMouseEvent(
+                QtCore.QEvent.MouseMove, pos, page.viewport().mapToGlobal(pos.toPoint()),
+                QtCore.Qt.NoButton, QtCore.Qt.NoButton, QtCore.Qt.NoModifier,
+            )
+            QtWidgets.QApplication.sendEvent(page.viewport(), move)
+            wait(50)
+        key = QtGui.QKeyEvent(QtCore.QEvent.KeyPress, QtCore.Qt.Key_Escape, QtCore.Qt.NoModifier)
+        QtWidgets.QApplication.sendEvent(page, key)
+        wait(200)
+        for dim in self.doc.findObjects("TechDraw::DrawViewDimension"):
+            self.assertTrue(dim.isValid())
+
 if __name__ == "__main__":
     unittest.main()
