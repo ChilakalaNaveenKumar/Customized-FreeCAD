@@ -28,6 +28,8 @@ __url__ = ["https://www.freecad.org"]
 This functions allows one to replace an object in the feature hierarchy
 '''
 
+import FreeCAD
+
 
 def replaceobj(parent, oldchild, newchild):
     for propname in parent.PropertiesList:

@@ -107,8 +107,9 @@ def process_object(csg,ob):
 
     if ob.TypeId == "Part::Sphere":
         print("Sphere Radius : "+str(ob.Radius))
-        check_multmatrix(csg, ob, 0, 0, 0)
+        mm = check_multmatrix(csg, ob, 0, 0, 0)
         csg.write("sphere($fn = 0, "+fafs+", r = "+str(ob.Radius)+");\n")
+        if mm == 1: csg.write("}\n")
 
     elif ob.TypeId == "Part::Box":
         print("cube : ("+ str(ob.Length)+","+str(ob.Width)+","+str(ob.Height)+")")
@@ -148,7 +149,7 @@ def process_object(csg,ob):
         f = str(ob.Polygon)
         r = str(ob.Circumradius) # length seems to be the outer radius
         h = str(ob.Height.Value)
-        mm = check_multmatrix(csg, ob, 0, 0, -float(h)/2)
+        mm = check_multmatrix(csg, ob, 0, 0, 0)
         csg.write("cylinder($fn = "+f+", "+fafs+", h = "+h+", r1 = "+r+\
                   ", r2 = "+r+", center = "+center(mm)+");\n")
         if mm == 1: csg.write("}\n")

@@ -353,7 +353,7 @@ def edgestofaces(edges,algo=3,eps=0.001):
             try:
                 edges2.append(Part.LineSegment(p1,p0).toShape())
                 w = Part.Wire(edges2)
-            except OCCError:
+            except Part.OCCError:
                 comp=Part.Compound(edges2)
                 w = comp.connectEdgesToWires(False,eps).Wires[0]
         facel.append(Part.Face(w))

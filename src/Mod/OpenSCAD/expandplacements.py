@@ -58,14 +58,14 @@ def expandplacementsmatrix(obj,matrix):
             #remove the matrix object
             for parent in obj.Base.InList:
                 replaceobj.replaceobj(parent, obj, obj.Base)
-            out.Document.removeObject(obj.Name)
+            obj.Document.removeObject(obj.Name)
     elif likeprimitive(obj, True):
         if isspecialorthogonal(ownmatrix):
             obj.Placement = FreeCAD.Placement()
             #this should never happen unless matrices cancel out
             obj.Placement = FreeCAD.Placement(ownmatrix)
         else:
-            newobj = doc.addObject("Part::FeaturePython", 'exp_trans')
+            newobj = obj.Document.addObject("Part::FeaturePython", 'exp_trans')
             MatrixTransform(newobj,ownmatrix,obj) #This object is not mutable GUI
             ViewProviderTree(newobj.ViewObject)
             for parent in obj.InList:
