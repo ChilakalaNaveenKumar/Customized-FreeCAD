@@ -37,6 +37,7 @@
 #include <App/ExpressionTokenizer.h>
 #include <App/VarSet.h>
 #include <Base/Console.h>
+#include <Base/StringUtils.h>
 #include <Base/Tools.h>
 #include <regex>
 
@@ -656,7 +657,12 @@ void DlgExpressionInput::acceptWithVarSet()
             Gui::cmdAppObjectArgs(obj, "%s = %d", prop->getName(), std::lround(ne->getValue()));
         }
         else {
-            Gui::cmdAppObjectArgs(obj, "%s = %f", prop->getName(), ne->getValue());
+            Gui::cmdAppObjectArgs(
+                obj,
+                "%s = %s",
+                prop->getName(),
+                Base::StringUtils::formatDouble(ne->getValue())
+            );
         }
     }
     else if (const StringExpression* se = toStringExpr(expr)) {
