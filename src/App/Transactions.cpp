@@ -311,13 +311,8 @@ TransactionObject::TransactionObject() = default;
 TransactionObject::~TransactionObject()
 {
     for (auto& v : _PropChangeMap) {
-        auto& data = v.second;
-        // If nameOrig is used, it means it is a transaction of a rename
-        // operation.  This operation does not interact with v.second.property,
-        // so it should not be deleted in that case.
-	if (data.nameOrig.empty()) {
-	    delete v.second.property;
-	}
+        // property is always a copy owned by this record (or null)
+        delete v.second.property;
     }
 }
 
@@ -359,10 +354,19 @@ void TransactionObject::applyChn(Document& /*Doc*/, PropertyContainer* pcObj, bo
                 continue;
             }
             if (!data.nameOrig.empty()) {
-                // This means we are undoing/redoing a rename operation
+                // This means we are undoing/redoing a rename operation, possibly with a value
+                // change in the same transaction (PIT-P0122)
                 Property* currentProp = pcObj->getDynamicPropertyByName(data.name.c_str());
                 if (currentProp) {
                     pcObj->renameDynamicProperty(currentProp, data.nameOrig.c_str());
+                    if (data.property) {
+                        try {
+                            currentProp->Paste(*data.property);
+                        }
+                        catch (Base::Exception& e) {
+                            e.reportException();
+                        }
+                    }
                 }
                 continue;
             }
@@ -456,9 +460,12 @@ void TransactionObject::applyChn(Document& /*Doc*/, PropertyContainer* pcObj, bo
 void TransactionObject::setProperty(const Property* pcProp)
 {
     auto& data = _PropChangeMap[pcProp->getID()];
-    if (!data.property && data.name.empty()) {
-        static_cast<DynamicProperty::PropData&>(data) =
-            pcProp->getContainer()->getDynamicPropertyData(pcProp);
+    // a property renamed earlier in this transaction still records its value
+    if (!data.property && (data.name.empty() || !data.nameOrig.empty())) {
+        if (data.name.empty()) {
+            static_cast<DynamicProperty::PropData&>(data) =
+                pcProp->getContainer()->getDynamicPropertyData(pcProp);
+        }
         data.propertyOrig = pcProp;
         data.property = pcProp->Copy();
         data.propertyType = pcProp->getTypeId();
@@ -477,8 +484,14 @@ void TransactionObject::renameProperty(const Property* pcProp, const char* oldNa
     if (data.name.empty()) {
         static_cast<DynamicProperty::PropData&>(data) =
             pcProp->getContainer()->getDynamicPropertyData(pcProp);
+        // PropData points at the live property, which this record must not own
+        data.property = nullptr;
     }
-    data.nameOrig = oldName;
+    // undo looks the property up by its current name and restores the first name
+    data.name = pcProp->getName();
+    if (data.nameOrig.empty()) {
+        data.nameOrig = oldName;
+    }
 }
 
 void TransactionObject::arrangeMoveProperty(const Property* pcProp,

@@ -1113,3 +1113,37 @@ TEST(PropertyPlacementAxis, componentsThroughNullAxis)
     EXPECT_TRUE(restored.getValue().getRotation().isSame(prop->getValue().getRotation(), 1e-6));
     App::GetApplication().closeDocument(doc->getName());
 }
+
+// PIT-P0122: a value change and a rename of one property in one transaction undo together
+TEST(PropertyRenameUndo, changeAndRenameInOneTransaction)
+{
+    tests::initApplication();
+    Base::Interpreter().runString(
+        "import FreeCAD\n"
+        "_d = FreeCAD.newDocument('RenameUndo')\n"
+        "_d.UndoMode = 1\n"
+        "_v = _d.addObject('App::VarSet', 'V')\n"
+        "_v.addProperty('App::PropertyFloat', 'A')\n"
+        "_v.A = 1.0\n"
+        "_d.openTransaction('change+rename')\n"
+        "_v.A = 2.0\n"
+        "_v.renameProperty('A', 'B')\n"
+        "_d.commitTransaction()\n"
+        "_d.undo()\n"
+        "_r1 = getattr(_v, 'A', None) == 1.0 and not hasattr(_v, 'B')\n"
+        "_d.redo()\n"
+        "_r2 = getattr(_v, 'B', None) == 2.0\n"
+        "_d.openTransaction('rename+change')\n"
+        "_v.renameProperty('B', 'C')\n"
+        "_v.C = 3.0\n"
+        "_d.commitTransaction()\n"
+        "_d.undo()\n"
+        "_r3 = getattr(_v, 'B', None) == 2.0 and not hasattr(_v, 'C')\n"
+        "_d.redo()\n"
+        "_r4 = getattr(_v, 'C', None) == 3.0\n"
+        "_result = (_r1, _r2, _r3, _r4) == (True, True, True, True)\n"
+        "FreeCAD.closeDocument(_d.Name)\n"
+    );
+    Base::PyGILStateLocker lock;
+    EXPECT_TRUE(Base::Interpreter().runStringObject("_result").isTrue());
+}
