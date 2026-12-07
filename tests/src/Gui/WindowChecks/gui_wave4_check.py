@@ -1726,6 +1726,54 @@ def t_32085():
     log("GH-32085 preferences opened/closed:", count[0], "PASS" if count[0] == 15 else "FAIL")
 
 
+def t_32237():
+    from pivy import coin  # noqa: F401  (getCameraNode needs pivy loaded)
+
+    # TinkerCAD: MMB pans although an earlier LMB release never reached the view (GH-32237)
+    doc = App.newDocument("T32237")
+    doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    pump(500)
+    view = Gui.getDocument(doc.Name).activeView()
+    view.setNavigationType("Gui::TinkerCADNavigationStyle")
+    view.setCameraType("Orthographic")
+    view.viewIsometric()
+    view.fitAll()
+    pump(300)
+    mdi = mw.findChild(QtWidgets.QMdiArea)
+    gl = next(
+        w
+        for w in mdi.findChildren(QtWidgets.QWidget)
+        if w.inherits("QOpenGLWidget") and w.isVisible()
+    )
+    C = QtCore
+
+    def send(kind, button, buttons, x, y):
+        p = C.QPointF(x, y)
+        ev = QtGui.QMouseEvent(
+            kind, p, C.QPointF(gl.mapToGlobal(C.QPoint(x, y))), button, buttons, C.Qt.NoModifier
+        )
+        QtWidgets.QApplication.sendEvent(gl, ev)
+        pump(50)
+
+    # LMB press whose release never reaches the view (taken by a command or a popup)
+    send(C.QEvent.MouseButtonPress, C.Qt.LeftButton, C.Qt.LeftButton, 100, 100)
+    cam = view.getCameraNode()
+    before = (cam.position.getValue().getValue(), cam.height.getValue())
+    send(C.QEvent.MouseButtonPress, C.Qt.MiddleButton, C.Qt.MiddleButton, 100, 100)
+    for i in range(1, 6):
+        send(C.QEvent.MouseMove, C.Qt.NoButton, C.Qt.MiddleButton, 100 + 10 * i, 100)
+    send(C.QEvent.MouseButtonRelease, C.Qt.MiddleButton, C.Qt.NoButton, 150, 100)
+    after = (cam.position.getValue().getValue(), cam.height.getValue())
+    view.setNavigationType("Gui::CADNavigationStyle")
+    mw.showMinimized()
+    App.closeDocument(doc.Name)
+    panned = before[0] != after[0] and abs(before[1] - after[1]) < 1e-6
+    log("GH-32237 camera before/after MMB drag:", before, after, "PASS" if panned else "FAIL")
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 for t in [

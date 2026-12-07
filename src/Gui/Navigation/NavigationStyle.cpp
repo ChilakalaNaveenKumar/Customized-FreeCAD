@@ -2281,6 +2281,23 @@ SbBool NavigationStyle::processEvent(const SoEvent* const ev)
         }
     }
 
+    // A release that never reached the view leaves a stale button flag that blocks the next
+    // navigation (no MMB pan, GH-32237): on a press, drop flags of buttons no longer held.
+    if (ev->isOfType(SoMouseButtonEvent::getClassTypeId())
+        && static_cast<const SoMouseButtonEvent*>(ev)->getState() == SoButtonEvent::DOWN) {
+        const Qt::MouseButtons held = QApplication::mouseButtons();
+        const auto pressed = static_cast<const SoMouseButtonEvent*>(ev)->getButton();
+        if (button1down && pressed != SoMouseButtonEvent::BUTTON1 && !(held & Qt::LeftButton)) {
+            button1down = false;
+        }
+        if (button2down && pressed != SoMouseButtonEvent::BUTTON2 && !(held & Qt::RightButton)) {
+            button2down = false;
+        }
+        if (button3down && pressed != SoMouseButtonEvent::BUTTON3 && !(held & Qt::MiddleButton)) {
+            button3down = false;
+        }
+    }
+
     const ViewerMode curmode = this->currentmode;
 
     SbBool processed = false;
