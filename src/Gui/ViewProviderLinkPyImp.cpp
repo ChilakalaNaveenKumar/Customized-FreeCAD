@@ -20,6 +20,7 @@
  *                                                                          *
  ****************************************************************************/
 
+#include <cstring>
 #include <sstream>
 
 #include <Base/PlacementPy.h>
@@ -61,12 +62,25 @@ Py::Object ViewProviderLinkPy::getLinkView() const
     return Py::Object(getViewProviderLinkPtr()->getPyLinkView(), true);
 }
 
-PyObject* ViewProviderLinkPy::getCustomAttributes(const char* /*attr*/) const
+PyObject* ViewProviderLinkPy::getCustomAttributes(const char* attr) const
 {
+    // Old scripts use ShapeMaterial, replaced by ShapeAppearance as for geometry view objects
+    if (strcmp(attr, "ShapeMaterial") == 0) {
+        const auto& materials = getViewProviderLinkPtr()->ShapeAppearance.getValues();
+        App::PropertyMaterial prop;
+        prop.setValue(materials.empty() ? App::Material() : materials.front());
+        return prop.getPyObject();
+    }
     return nullptr;
 }
 
-int ViewProviderLinkPy::setCustomAttributes(const char* /*attr*/, PyObject* /*obj*/)
+int ViewProviderLinkPy::setCustomAttributes(const char* attr, PyObject* obj)
 {
+    if (strcmp(attr, "ShapeMaterial") == 0) {
+        App::PropertyMaterial prop;
+        prop.setPyObject(obj);
+        getViewProviderLinkPtr()->ShapeAppearance.setValue(prop.getValue());
+        return 1;
+    }
     return 0;
 }
