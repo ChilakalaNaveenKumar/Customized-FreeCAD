@@ -110,7 +110,7 @@ public:
 
 protected:
     int confirmSave(QWidget* parent);
-    void saveMaterial();
+    bool saveMaterial();
 
 private:
     std::unique_ptr<Ui_MaterialsEditor> ui;

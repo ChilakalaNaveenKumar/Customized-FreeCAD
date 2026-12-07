@@ -574,7 +574,7 @@ void MaterialsEditor::onSave(bool checked)
     saveMaterial();
 }
 
-void MaterialsEditor::saveMaterial()
+bool MaterialsEditor::saveMaterial()
 {
     MaterialSave dialog(_material, this);
     dialog.setModal(true);
@@ -583,7 +583,9 @@ void MaterialsEditor::saveMaterial()
         _material->resetEditState();
         refreshMaterialTree();
         _materialSelected = true;
+        return true;
     }
+    return false;
 }
 
 void MaterialsEditor::accept()
@@ -1286,7 +1288,7 @@ void MaterialsEditor::onSelectMaterial(const QItemSelection& selected,
     try {
         _material = std::make_shared<Materials::Material>(*getMaterialManager().getMaterial(uuid));
     }
-    catch (Materials::ModelNotFound const&) {
+    catch (Materials::MaterialNotFound const&) {
         Base::Console().log("*** Unable to load material '{}'\n", uuid.toStdString());
         _material = std::make_shared<Materials::Material>();
     }
@@ -1368,8 +1370,10 @@ int MaterialsEditor::confirmSave(QWidget* parent)
     box.adjustSize();  // Silence warnings from Qt on Windows
     switch (box.exec()) {
         case QMessageBox::Save:
-            saveMaterial();
-            res = QMessageBox::Save;
+            // a cancelled save dialog must not count as saved
+            if (saveMaterial()) {
+                res = QMessageBox::Save;
+            }
             break;
         case QMessageBox::Discard:
             res = QMessageBox::Discard;

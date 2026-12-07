@@ -495,7 +495,10 @@ void ModelSelect::onDoubleClick(const QModelIndex& index)
 {
     Q_UNUSED(index)
 
-    accept();
+    // folders and other non-model rows leave OK disabled
+    if (ui->standardButtons->button(QDialogButtonBox::Ok)->isEnabled()) {
+        accept();
+    }
 }
 
 void ModelSelect::onURL(bool checked)
@@ -512,8 +515,9 @@ void ModelSelect::onDOI(bool checked)
 {
     Q_UNUSED(checked)
 
-    QString url = QStringLiteral("https://doi.org/") + ui->editDOI->text();
-    if (url.length() > 0) {
+    QString doi = ui->editDOI->text();
+    if (doi.length() > 0) {
+        QString url = QStringLiteral("https://doi.org/") + doi;
         QDesktopServices::openUrl(QUrl(url, QUrl::TolerantMode));
     }
 }
