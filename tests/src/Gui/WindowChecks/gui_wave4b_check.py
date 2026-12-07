@@ -1707,7 +1707,63 @@ def t_16233():
     log("GH-16233 alpha at each spot per save method:", res, "PASS" if ok else "FAIL")
 
 
+def t_16983():
+    # Placement Angle/Axis rows are read-only and marked while Yaw/Pitch/Roll expressions exist (GH-16983)
+    doc = App.newDocument("T16983")
+    box = doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    pump(500)
+    editor = property_editor()
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc.Name, "Box")
+    pump(1500)
+    model = editor.model()
+
+    def state():
+        doc.recompute()
+        pump(600)
+        out = []
+        for name in ("Angle", "Axis"):
+            idx = find_row(model, ["Base", "Placement", name]).siblingAtColumn(1)
+            out.append(
+                (
+                    bool(model.flags(idx) & QtCore.Qt.ItemIsEditable),
+                    model.data(idx, QtCore.Qt.ForegroundRole) is not None,
+                    model.data(idx, QtCore.Qt.ToolTipRole),
+                )
+            )
+        return out
+
+    res = {"plain": state()}
+    for name, value in (("Yaw", "10"), ("Pitch", "20"), ("Roll", "30")):
+        box.setExpression("Placement.Rotation." + name, value)
+    res["euler"] = state()
+    edited = edit_row(editor, ["Base", "Placement", "Angle"], "77")
+    doc.recompute()
+    res["typed into Angle"] = (edited, round(box.Placement.Rotation.getYawPitchRoll()[0], 3))
+    for name in ("Yaw", "Pitch", "Roll"):
+        box.setExpression("Placement.Rotation." + name, None)
+    res["cleared"] = state()
+    box.setExpression("Placement.Rotation.Angle", "45")
+    res["angle expression"] = state()
+    App.closeDocument(doc.Name)
+    tip = res["euler"][0][2] or ""
+    ok = (
+        res["plain"] == [(True, False, None), (True, False, None)]
+        and res["euler"][0][:2] == (False, True)
+        and res["euler"][1][:2] == (False, True)
+        and "Yaw = 10" in tip
+        and "Roll = 30" in tip
+        and res["typed into Angle"] == (False, 10.0)
+        and res["cleared"] == res["plain"]
+        and res["angle expression"][0][0] is True
+        and res["angle expression"][0][2] is None
+    )
+    log("GH-16983 (editable, marked, tooltip) of Angle and Axis:", res, "PASS" if ok else "FAIL")
+
+
 NEEDS_WINDOW = {
+    "t_16983",
     "t_16233",
     "t_9806",
     "t_27588",

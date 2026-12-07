@@ -221,6 +221,8 @@ public:
     void reset();
 
     bool hasAnyExpression() const;
+    /// Expressions on other paths of the property that determine the given child (empty: none)
+    virtual QString childDrivenBy(const PropertyItem* child) const;
 
 protected:
     PropertyItem();
@@ -971,6 +973,7 @@ class GuiExport PropertyPlacementItem: public PropertyItem
     QVariant editorData(QWidget* editor) const override;
 
     void propertyBound() override;
+    QString childDrivenBy(const PropertyItem* child) const override;
     void assignProperty(const App::Property*) override;
 
     Base::Quantity getAngle() const;

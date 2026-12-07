@@ -140,6 +140,12 @@ void PropertyItem::onChange()
     }
 }
 
+QString PropertyItem::childDrivenBy(const PropertyItem* child) const
+{
+    Q_UNUSED(child)
+    return {};
+}
+
 bool PropertyItem::hasAnyExpression() const
 {
     if (ExpressionBinding::hasExpression()) {
@@ -774,10 +780,14 @@ QVariant PropertyItem::dataValue(int role) const
             return toString(val);
         }
         if (role == Qt::ForegroundRole) {
-            if (hasExpression()) {
+            if (hasExpression() || !parent->childDrivenBy(this).isEmpty()) {
                 return QVariant::fromValue(QApplication::palette().color(QPalette::Link));
             }
             return {};
+        }
+        if (role == Qt::ToolTipRole) {
+            const QString drivenBy = parent->childDrivenBy(this);
+            return drivenBy.isEmpty() ? QVariant() : QVariant(drivenBy);
         }
 
         return {};
@@ -836,7 +846,7 @@ bool PropertyItem::setData(const QVariant& value)
 Qt::ItemFlags PropertyItem::flags(int column) const
 {
     Qt::ItemFlags basicFlags = Qt::ItemIsEnabled | Qt::ItemIsSelectable;
-    if (column == 1 && !isReadOnly()) {
+    if (column == 1 && !isReadOnly() && !(parentItem && !parentItem->childDrivenBy(this).isEmpty())) {
         return basicFlags | Qt::ItemIsEditable;
     }
 
@@ -3142,6 +3152,33 @@ void PropertyPlacementItem::propertyBound()
 
         m_p->bind(App::ObjectIdentifier(getPath()) << App::ObjectIdentifier::String("Base"));
     }
+}
+
+QString PropertyPlacementItem::childDrivenBy(const PropertyItem* child) const
+{
+    // Yaw/Pitch/Roll expressions fix the rotation, so Angle and Axis cannot be edited (#16983)
+    if ((child != m_a && child != m_d) || !isBound()) {
+        return {};
+    }
+    const App::DocumentObject* obj = getPath().getDocumentObject();
+    if (!obj) {
+        return {};
+    }
+    QStringList lines;
+    for (const char* name : {"Yaw", "Pitch", "Roll"}) {
+        const App::ObjectIdentifier path = App::ObjectIdentifier(getPath())
+            << App::ObjectIdentifier::String("Rotation") << App::ObjectIdentifier::String(name);
+        if (const auto expr = obj->getExpression(path.canonicalPath()).expression) {
+            lines << QStringLiteral("%1 = %2").arg(
+                QLatin1String(name),
+                QString::fromStdString(expr->toString())
+            );
+        }
+    }
+    if (lines.isEmpty()) {
+        return {};
+    }
+    return tr("Set by expression:") + QLatin1Char('\n') + lines.join(QLatin1Char('\n'));
 }
 
 
