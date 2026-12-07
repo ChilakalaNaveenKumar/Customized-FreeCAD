@@ -340,17 +340,23 @@ def filter_inefficient_moves(gcode: List[str]) -> List[str]:
                 pos[ax] = last_pos.get(ax)
         return pos
 
-    def collapse_rapid_chain(chain):
+    def collapse_rapid_chain(chain, start_pos):
         """
         Collapse a chain of rapid moves.
         chain = list of dicts with 'parsed', 'pos', and 'original' keys.
+        start_pos = the position before the first move of the chain.
         """
         if not chain:
             return []
 
-        # Check which axes change across the chain
-        first = chain[0]["pos"]
-        axes_changed = {ax for ax in AXES if any(c["pos"][ax] != first[ax] for c in chain)}
+        # Check which axes change across the chain, including the move into it
+        positions = [start_pos] + [c["pos"] for c in chain]
+        axes_changed = {ax for ax in AXES if any(p[ax] != positions[0][ax] for p in positions)}
+
+        # The last command alone only stands in for the chain if it names every changed axis
+        last_params = chain[-1]["parsed"]["params"]
+        if not all(ax in last_params for ax in axes_changed):
+            return [c["original"] for c in chain]
 
         # If only one axis changes → keep only the last command
         if len(axes_changed) == 1:
@@ -371,10 +377,12 @@ def filter_inefficient_moves(gcode: List[str]) -> List[str]:
     rapid_chain = []
     last_full_pos = {ax: None for ax in AXES}
 
+    chain_start_pos = dict(last_full_pos)
+
     def flush_chain():
         nonlocal rapid_chain
         if rapid_chain:
-            result.extend(collapse_rapid_chain(rapid_chain))
+            result.extend(collapse_rapid_chain(rapid_chain, chain_start_pos))
             rapid_chain = []
 
     for line in gcode:
@@ -388,10 +396,13 @@ def filter_inefficient_moves(gcode: List[str]) -> List[str]:
 
         # Get full position for this command
         pos = full_position(parsed, last_full_pos)
+        previous_pos = last_full_pos
         last_full_pos = pos
 
         # Check if this is a rapid move without side effects
         if is_rapid(parsed) and not has_side_effects(parsed):
+            if not rapid_chain:
+                chain_start_pos = previous_pos
             rapid_chain.append({"parsed": parsed, "pos": pos, "original": line})
         else:
             flush_chain()  # Flush any pending rapid chain before adding this command

@@ -254,6 +254,16 @@ class TestFilterInefficientMoves(unittest.TestCase):
         expected = ["G0 X30.0"]  # Only last position kept
         self.assertEqual(result, expected)
 
+    def test_xy_before_z_is_kept(self):
+        """An XY rapid followed by a Z-only rapid must not lose the XY move."""
+        gcode = ["G1 X0 Y0 Z0 F100", "G0 X10 Y20", "G0 Z-5"]
+        self.assertEqual(filter_inefficient_moves(gcode), gcode)
+
+    def test_z_before_xy_is_kept(self):
+        """A Z-only rapid followed by an XY rapid must not lose the Z move."""
+        gcode = ["G1 X0 Y0 Z-5 F100", "G0 Z3", "G0 X10 Y20"]
+        self.assertEqual(filter_inefficient_moves(gcode), gcode)
+
     def test_optimize_multi_axis_no_collapse(self):
         """Test that multi-axis rapid chains within linear group DO collapse."""
         gcode = ["G0 X10.0 Y10.0", "G0 X20.0 Y20.0"]
