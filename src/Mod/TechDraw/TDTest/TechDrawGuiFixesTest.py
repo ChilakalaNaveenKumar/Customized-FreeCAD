@@ -517,6 +517,29 @@ class TechDrawGuiFixesTest(unittest.TestCase):
         faces = [c for c in item.childItems() if c.type() == 65536 + 20 and c.zValue() == 40]
         self.assertEqual(len(faces), 2)
 
+    def testDimensionArrowStyleNoneDrawsNothing(self):
+        """PIT-P0742: with the arrow style preference NONE the dimension arrows are empty"""
+        import TechDrawGui
+
+        grp = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/Dimensions")
+        old = grp.GetInt("ArrowStyle", 0)
+        grp.SetInt("ArrowStyle", 7)
+        try:
+            dim = self.doc.addObject("TechDraw::DrawViewDimension", "Dim")
+            dim.Type = "DistanceX"
+            dim.References2D = [(self.view, "Edge0")]
+            self.page.addView(dim)
+            self.doc.recompute()
+            wait(500)
+            scene = TechDrawGui.getSceneForPage(self.page)
+            arrows = [i for i in scene.items() if i.type() == 65536 + 9]
+            self.assertTrue(arrows)
+            for arrow in arrows:
+                self.assertTrue(arrow.boundingRect().isEmpty() or arrow.boundingRect().width() < 1e-6,
+                                arrow.boundingRect())
+        finally:
+            grp.SetInt("ArrowStyle", old)
+
 
 if __name__ == "__main__":
     unittest.main()
