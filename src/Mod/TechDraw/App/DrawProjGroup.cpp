@@ -871,7 +871,7 @@ void DrawProjGroup::arrangeViewPointers(std::array<DrawProjGroupItem*, MAXPROJEC
                 getNameInDocument()
             );
             int projConv = getDefProjConv();
-            projType = ProjectionTypeEnums[projConv + 1];
+            projType = ProjectionTypeEnums[projConv];
         }
     }
     else {
