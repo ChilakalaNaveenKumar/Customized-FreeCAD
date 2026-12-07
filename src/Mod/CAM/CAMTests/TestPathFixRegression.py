@@ -64,3 +64,23 @@ class TestPathFixRegression(PathTestUtils.PathTestBase):
         for tag in tags:
             dist = Part.Vertex(FreeCAD.Vector(tag.x, tag.y, 0)).distToShape(arc)[0]
             self.assertLess(dist, 1e-6)
+
+    def test_adaptive_pocket_gets_only_the_faces_of_its_own_base(self):  # PIT-P0989
+        from Path.Op import Pocket
+
+        bases = [SimpleNamespace(Shape=Part.makeBox(10, 10, 10)) for _ in range(2)]
+        seen = []
+        op = SimpleNamespace(
+            baseShapes=lambda obj: [(b, ["Face6"]) for b in bases],
+            getMinMaxOfFaces=lambda faces: (0.0, 10.0),
+            calculateAdaptivePocket=lambda obj, base, tups: seen.append(len(tups)) or False,
+        )
+        obj = SimpleNamespace(
+            Base=True,
+            HandleMultipleFeatures="Collectively",
+            AdaptivePocketStart=True,
+            AdaptivePocketFinish=False,
+            FinalDepth=FreeCAD.Units.Quantity("5 mm"),
+        )
+        Pocket.ObjectPocket.areaOpShapes(op, obj)
+        self.assertEqual(seen, [1, 1])
