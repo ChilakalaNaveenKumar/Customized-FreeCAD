@@ -298,3 +298,16 @@ class TestArchLaneRegressions(TestArchBase.TestArchBase):
             )
         finally:
             App.closeDocument(other.Name)
+
+    def test_native_ifc_conversion_keeps_empty_building_parts(self):  # GH-24926
+        from nativeifc import ifc_status
+
+        building = Arch.makeBuilding()
+        level = Arch.makeFloor()
+        building.Group = [level]
+        group = self.document.addObject("App::DocumentObjectGroup", "EmptyGroup")
+        self.document.recompute()
+        kept = ifc_status.filter_out([building, level, group])
+        self.assertIn(building, kept)
+        self.assertIn(level, kept)
+        self.assertNotIn(group, kept)

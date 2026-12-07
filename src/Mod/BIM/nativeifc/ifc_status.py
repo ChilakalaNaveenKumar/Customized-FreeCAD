@@ -481,20 +481,20 @@ def filter_out(objs):
             nobjs.append(obj)
         elif obj.isDerivedFrom("Mesh::Feature"):
             nobjs.append(obj)
+        elif Draft.get_type(obj) in (
+            "BuildingPart",
+            "Dimension",  # obsolete type
+            "AngularDimension",
+            "LinearDimension",
+            "Layer",
+            "Text",
+            "DraftText",  # obsolete type
+        ):
+            # BuildingParts count as groups but are converted even when empty
+            nobjs.append(obj)
         elif Draft.is_group(obj):
             if filter_out(obj.Group):
                 # only append groups that contain exportable objects
-                nobjs.append(obj)
-            else:
-                print("DEBUG: Filtering out", obj.Label)
-        elif obj.isDerivedFrom("App::Feature"):
-            if Draft.get_type(obj) in (
-                "Dimension",
-                "LinearDimension",
-                "Layer",
-                "Text",
-                "DraftText",
-            ):
                 nobjs.append(obj)
             else:
                 print("DEBUG: Filtering out", obj.Label)
