@@ -518,6 +518,18 @@ PyObject* QuantityPy::number_divmod_handler(PyObject* /*self*/, PyObject* /*othe
 
 PyObject* QuantityPy::number_power_handler(PyObject* self, PyObject* other, PyObject* /*modulo*/)
 {
+    // number ** Quantity, e.g. the expression 2 ^ abs(-3) (GH-11810)
+    if (!PyObject_TypeCheck(self, &(QuantityPy::Type))
+        && PyObject_TypeCheck(other, &(QuantityPy::Type))
+        && (PyFloat_Check(self) || PyLong_Check(self))) {
+        PY_TRY
+        {
+            Quantity base(PyFloat_AsDouble(self));
+            Quantity q(base.pow(*static_cast<QuantityPy*>(other)->getQuantityPtr()));
+            return new QuantityPy(new Quantity(q));
+        }
+        PY_CATCH
+    }
     if (!PyObject_TypeCheck(self, &(QuantityPy::Type))) {
         PyErr_SetString(PyExc_TypeError, "First arg must be Quantity");
         return nullptr;
