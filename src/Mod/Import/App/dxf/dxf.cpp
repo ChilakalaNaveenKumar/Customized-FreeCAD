@@ -2125,14 +2125,7 @@ bool CDxfRead::ReadArc()
     // the extrusion direction (210) is already registered for every entity in ReadEntity
     ProcessAllEntityAttributes();
 
-    OnReadArc(
-        start_angle_degrees,
-        end_angle_degrees,
-        radius,
-        centre,
-        EntityNormalVector.z,
-        LineTypeIsHidden()
-    );
+    OnReadArc(start_angle_degrees, end_angle_degrees, radius, centre, LineTypeIsHidden());
     return true;
 }
 
@@ -2558,29 +2551,24 @@ void CDxfRead::OnReadArc(
     double end_angle,
     double radius,
     const Base::Vector3d& center,
-    double z_extrusion_dir,
     bool hidden
 )
 {
-    Base::Vector3d temp(center);
-    // Calculate the start and end points of the arc
+    // The centre and angles are in the entity's OCS: map them to world coordinates. The arc
+    // runs counter-clockwise about the OCS Z axis, the extrusion direction.
     Base::Vector3d start(center);
     start.x += radius * cos(Base::toRadians(start_angle));
     start.y += radius * sin(Base::toRadians(start_angle));
     Base::Vector3d end(center);
     end.x += radius * cos(Base::toRadians(end_angle));
     end.y += radius * sin(Base::toRadians(end_angle));
-    if (z_extrusion_dir < 0) {
-        // This is a dumbed-down handling of general OCS. This only works
-        // for arcs drawn exactly upside down (i.e. with the extrusion vector
-        // being (0, 0, <0).
-        // We treat this as mirroring through the YZ plane. The arc still runs counter-clockwise
-        // in the OCS, which is clockwise after the mirroring.
-        temp.x = -temp.x;
-        start.x = -start.x;
-        end.x = -end.x;
-    }
-    OnReadArc(start, end, temp, z_extrusion_dir >= 0, hidden);
+    OnReadArcAbout(
+        OCSOrientationTransform * start,
+        OCSOrientationTransform * end,
+        OCSOrientationTransform * center,
+        EntityNormalVector,
+        hidden
+    );
 }
 
 void CDxfRead::OnReadCircle(const Base::Vector3d& center, double radius, bool hidden)
@@ -2589,12 +2577,12 @@ void CDxfRead::OnReadCircle(const Base::Vector3d& center, double radius, bool hi
     Base::Vector3d start(center);
     start.x += radius;
 
-    OnReadCircle(
-        start,
-        center,
-        false,
+    OnReadCircleAbout(
+        OCSOrientationTransform * start,
+        OCSOrientationTransform * center,
+        EntityNormalVector,
         hidden
-    );  // false to change direction because otherwise the arc length is zero
+    );
 }
 
 // NOLINTBEGIN(bugprone-easily-swappable-parameters)

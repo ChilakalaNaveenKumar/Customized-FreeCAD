@@ -665,7 +665,6 @@ private:
         double end_angle,
         double radius,
         const Base::Vector3d& center,
-        double z_extrusion_dir,
         bool hidden
     );
     void OnReadCircle(const Base::Vector3d& center, double radius, bool hidden);
@@ -967,6 +966,26 @@ public:
     {}
     virtual void OnReadCircle(const Base::Vector3d& /*start*/, const Base::Vector3d& /*center*/, bool /*dir*/, bool /*hidden*/)
     {}
+    // Arc and circle running counter-clockwise about any axis (the entity's OCS Z direction)
+    virtual void OnReadArcAbout(
+        const Base::Vector3d& start,
+        const Base::Vector3d& end,
+        const Base::Vector3d& center,
+        const Base::Vector3d& axis,
+        bool hidden
+    )
+    {
+        OnReadArc(start, end, center, axis.z >= 0, hidden);
+    }
+    virtual void OnReadCircleAbout(
+        const Base::Vector3d& start,
+        const Base::Vector3d& center,
+        const Base::Vector3d& axis,
+        bool hidden
+    )
+    {
+        OnReadCircle(start, center, axis.z >= 0, hidden);
+    }
     virtual void OnReadEllipse(
         const Base::Vector3d& /*center*/,
         double /*major_radius*/,

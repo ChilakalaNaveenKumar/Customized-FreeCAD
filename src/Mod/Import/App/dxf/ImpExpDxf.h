@@ -98,6 +98,19 @@ public:
         bool dir,
         bool hidden
     ) override;
+    void OnReadArcAbout(
+        const Base::Vector3d& start,
+        const Base::Vector3d& end,
+        const Base::Vector3d& center,
+        const Base::Vector3d& axis,
+        bool hidden
+    ) override;
+    void OnReadCircleAbout(
+        const Base::Vector3d& start,
+        const Base::Vector3d& center,
+        const Base::Vector3d& axis,
+        bool hidden
+    ) override;
     void OnReadEllipse(
         const Base::Vector3d& center,
         double major_radius,

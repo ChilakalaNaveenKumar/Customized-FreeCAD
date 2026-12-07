@@ -1011,6 +1011,17 @@ void ImpExpDxfRead::OnReadArc(
     const Base::Vector3d& end,
     const Base::Vector3d& center,
     bool dir,
+    bool hidden
+)
+{
+    OnReadArcAbout(start, end, center, Base::Vector3d(0, 0, dir ? 1 : -1), hidden);
+}
+
+void ImpExpDxfRead::OnReadArcAbout(
+    const Base::Vector3d& start,
+    const Base::Vector3d& end,
+    const Base::Vector3d& center,
+    const Base::Vector3d& axis,
     bool /*hidden*/
 )
 {
@@ -1020,10 +1031,7 @@ void ImpExpDxfRead::OnReadArc(
 
     gp_Pnt p0 = makePoint(start);
     gp_Pnt p1 = makePoint(end);
-    gp_Dir up(0, 0, 1);
-    if (!dir) {
-        up.Reverse();
-    }
+    gp_Dir up(axis.x, axis.y, axis.z);
     gp_Pnt pc = makePoint(center);
     gp_Circ circle(gp_Ax2(pc, up), p0.Distance(pc));
     if (circle.Radius() < 1e-9) {
@@ -1048,17 +1056,29 @@ void ImpExpDxfRead::OnReadArc(
 }
 
 
-void ImpExpDxfRead::OnReadCircle(const Base::Vector3d& start, const Base::Vector3d& center, bool dir, bool /*hidden*/)
+void ImpExpDxfRead::OnReadCircle(
+    const Base::Vector3d& start,
+    const Base::Vector3d& center,
+    bool dir,
+    bool hidden
+)
+{
+    OnReadCircleAbout(start, center, Base::Vector3d(0, 0, dir ? 1 : -1), hidden);
+}
+
+void ImpExpDxfRead::OnReadCircleAbout(
+    const Base::Vector3d& start,
+    const Base::Vector3d& center,
+    const Base::Vector3d& axis,
+    bool /*hidden*/
+)
 {
     if (shouldSkipEntity()) {
         return;
     }
 
     gp_Pnt p0 = makePoint(start);
-    gp_Dir up(0, 0, 1);
-    if (!dir) {
-        up.Reverse();
-    }
+    gp_Dir up(axis.x, axis.y, axis.z);
     gp_Pnt pc = makePoint(center);
     gp_Circ circle(gp_Ax2(pc, up), p0.Distance(pc));
     if (circle.Radius() < 1e-9) {

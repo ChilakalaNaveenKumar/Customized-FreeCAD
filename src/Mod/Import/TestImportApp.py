@@ -196,6 +196,39 @@ class DxfArcTest(unittest.TestCase):
         self.assertAlmostEqual(shape.Length, 5.0 * math.pi / 2.0, 3)
         self.assertAlmostEqual(shape.BoundBox.XMin, 10.0, 3)
 
+    def testArcAndCircleFollowAnyExtrusionDirection(self):
+        """Arcs and circles are mapped through the full OCS, not only (0,0,-1) (OUR-MSO-02)"""
+        arc = [
+            "0", "ARC", "8", "0",
+            "10", "10.0", "20", "0.0", "30", "0.0",
+            "40", "5.0", "50", "0.0", "51", "90.0",
+            "210", "1.0", "220", "0.0", "230", "0.0",
+        ]  # fmt: skip
+        circle = [
+            "0", "CIRCLE", "8", "0",
+            "10", "2.0", "20", "3.0", "30", "4.0", "40", "1.0",
+            "210", "0.0", "220", "1.0", "230", "0.0",
+        ]  # fmt: skip
+        shapes = self._read(arc + circle)
+        self.assertEqual(len(shapes), 2)
+        edges = sorted((o.Shape for o in shapes), key=lambda s: s.Edges[0].isClosed())
+        # OCS X = (0,1,0), Y = (0,0,1) for the normal (1,0,0) by the arbitrary axis algorithm
+        a = edges[0].BoundBox
+        self.assertAlmostEqual(edges[0].Length, 5.0 * math.pi / 2.0, 3)
+        self.assertAlmostEqual(a.XMin, 0.0, 3)
+        self.assertAlmostEqual(a.XMax, 0.0, 3)
+        self.assertAlmostEqual(a.YMin, 10.0, 3)
+        self.assertAlmostEqual(a.YMax, 15.0, 3)
+        self.assertAlmostEqual(a.ZMin, 0.0, 3)
+        self.assertAlmostEqual(a.ZMax, 5.0, 3)
+        # OCS X = (-1,0,0), Y = (0,0,1) for the normal (0,1,0): centre (2,3,4) is at (-2,4,3)
+        c = edges[1].BoundBox
+        self.assertAlmostEqual(edges[1].Length, 2.0 * math.pi, 3)
+        self.assertAlmostEqual(c.Center.x, -2.0, 3)
+        self.assertAlmostEqual(c.Center.y, 4.0, 3)
+        self.assertAlmostEqual(c.Center.z, 3.0, 3)
+        self.assertAlmostEqual(c.YLength, 0.0, 3)
+
     def _ellipse(self, start, end):
         return [
             "0", "ELLIPSE", "8", "0",
