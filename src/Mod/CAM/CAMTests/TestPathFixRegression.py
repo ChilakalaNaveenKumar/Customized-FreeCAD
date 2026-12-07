@@ -221,3 +221,18 @@ class TestPathFixRegression(PathTestUtils.PathTestBase):
         sim.SetToolShape(Part.makeCylinder(3, 20), 0.5)
         pos = sim.ApplyCommand(FreeCAD.Placement(), Path.Command("G1", {"X": 10, "Z": 0}))
         self.assertAlmostEqual(pos.Base.x, 10.0)
+
+    def test_surface_skips_a_selected_face_outside_the_job_model(self):  # GH-27950
+        from Path.Op import SurfaceSupport
+
+        model = SimpleNamespace(Label="Model", Shape=Part.makeBox(10, 10, 10))
+        other = SimpleNamespace(Label="Other", Shape=Part.makeBox(5, 5, 5))
+        job = SimpleNamespace(Model=SimpleNamespace(Group=[model]))
+        op = SimpleNamespace(Base=[(other, ("Face6",)), (model, ("Face6",))], AvoidLastX_Faces=0)
+        psf = SurfaceSupport.ProcessSelectedFaces(job, op)
+        psf.modelSTLs = [False]
+        faces, voids = [False], [False]
+        has_face, has_void = psf._identifyFacesAndVoids(faces, voids)
+        self.assertTrue(has_face)
+        self.assertFalse(has_void)
+        self.assertEqual([idx for _, idx in faces[0]], [5])
