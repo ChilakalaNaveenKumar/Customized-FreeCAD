@@ -28,6 +28,7 @@
 #include <QMessageBox>
 #include <algorithm>
 #include <array>
+#include <functional>
 
 #include <Inventor/nodes/SoBaseColor.h>
 #include <Inventor/nodes/SoCoordinate3.h>
@@ -36,6 +37,7 @@
 #include <Inventor/nodes/SoSeparator.h>
 
 #include <App/Document.h>
+#include <Base/Exception.h>
 #include <Gui/Application.h>
 #include <Gui/CommandT.h>
 #include <Gui/Inventor/MarkerBitmaps.h>
@@ -53,6 +55,27 @@ using namespace SketcherGui;
 using namespace Gui::TaskView;
 
 /* TRANSLATOR SketcherGui::SketcherValidation */
+
+namespace
+{
+// Runs fix() in one transaction; a failure aborts it and is reported instead of
+// escaping the Qt slot, which would end the application
+bool runFix(Sketcher::SketchObject* sketch, const char* name, const std::function<void()>& fix)
+{
+    App::Document* doc = sketch->getDocument();
+    doc->openTransaction(name);
+    try {
+        fix();
+    }
+    catch (const Base::Exception& e) {
+        doc->abortTransaction();
+        Gui::NotifyUserError(sketch, QT_TRANSLATE_NOOP("Notifications", "Sketch validation"), e.what());
+        return false;
+    }
+    doc->commitTransaction();
+    return true;
+}
+}  // namespace
 
 SketcherValidation::SketcherValidation(Sketcher::SketchObject* Obj, QWidget* parent)
     : QWidget(parent)
@@ -198,19 +221,16 @@ void SketcherValidation::onFixButtonClicked()
         return;
     }
 
-    // undo command open
-    App::Document* doc = sketch->getDocument();
-    doc->openTransaction("Add coincident constraint");
-
-    Gui::cmdAppObjectArgs(sketch.get(), "makeMissingPointOnPointCoincident()");
+    Gui::WaitCursor wc;
+    if (!runFix(sketch.get(), "Add coincident constraint", [this] {
+            Gui::cmdAppObjectArgs(sketch.get(), "makeMissingPointOnPointCoincident()");
+        })) {
+        return;
+    }
 
     ui->fixButton->setEnabled(false);
     hidePoints();
-
-    // finish the transaction and update
-    Gui::WaitCursor wc;
-    doc->commitTransaction();
-    doc->recompute();
+    sketch->getDocument()->recompute();
 }
 
 void SketcherValidation::onHighlightButtonClicked()
@@ -257,11 +277,11 @@ void SketcherValidation::onFixConstraintClicked()
         return;
     }
 
-    App::Document* doc = sketch->getDocument();
-    doc->openTransaction("Fix invalid constraints");
-    Gui::cmdAppObjectArgs(sketch.get(), "validateConstraints()");
-    doc->commitTransaction();
-    ui->fixConstraint->setEnabled(false);
+    if (runFix(sketch.get(), "Fix invalid constraints", [this] {
+            Gui::cmdAppObjectArgs(sketch.get(), "validateConstraints()");
+        })) {
+        ui->fixConstraint->setEnabled(false);
+    }
 }
 
 void SketcherValidation::onFindReversedClicked()
@@ -410,12 +430,11 @@ void SketcherValidation::onDelConstrExtrClicked()
         return;
     }
 
-    App::Document* doc = sketch->getDocument();
-    doc->openTransaction("Delete constraints");
-
-    Gui::cmdAppObjectArgs(sketch.get(), "delConstraintsToExternal()");
-
-    doc->commitTransaction();
+    if (!runFix(sketch.get(), "Delete constraints", [this] {
+            Gui::cmdAppObjectArgs(sketch.get(), "delConstraintsToExternal()");
+        })) {
+        return;
+    }
 
     Gui::TranslatedNotification(
         *sketch,
@@ -514,20 +533,17 @@ void SketcherValidation::onFixDegeneratedClicked()
         return;
     }
 
-    // undo command open
-    App::Document* doc = sketch->getDocument();
-    doc->openTransaction("Remove degenerated geometry");
-
-    double prec = Precision::Confusion();
-    Gui::cmdAppObjectArgs(sketch.get(), "removeDegeneratedGeometries(%.12f)", prec);
+    Gui::WaitCursor wc;
+    if (!runFix(sketch.get(), "Remove degenerated geometry", [this] {
+            double prec = Precision::Confusion();
+            Gui::cmdAppObjectArgs(sketch.get(), "removeDegeneratedGeometries(%.12f)", prec);
+        })) {
+        return;
+    }
 
     ui->fixDegenerated->setEnabled(false);
     hidePoints();
-
-    // finish the transaction and update
-    Gui::WaitCursor wc;
-    doc->commitTransaction();
-    doc->recompute();
+    sketch->getDocument()->recompute();
 }
 
 // -----------------------------------------------

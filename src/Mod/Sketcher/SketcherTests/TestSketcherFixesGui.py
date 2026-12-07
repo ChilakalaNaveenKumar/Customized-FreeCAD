@@ -160,6 +160,41 @@ class TestSketcherFixesGui(SketcherGuiTestCase):
         FreeCADGui.Control.closeDialog()
         self.flush_gui(50)
 
+    # PIT-P0670
+    def test_failing_degenerated_fix_is_reported_not_fatal(self):
+        self.add_square()
+        self.sketch.addGeometry(
+            Part.LineSegment(FreeCAD.Vector(20, 0, 0), FreeCAD.Vector(20 + 1e-9, 0, 0)), False
+        )
+        self.doc.recompute()
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(self.sketch)
+        FreeCADGui.runCommand("Sketcher_ValidateSketch")
+        self.flush_gui(100)
+        self.addCleanup(FreeCADGui.Control.closeDialog)
+        mw = FreeCADGui.getMainWindow()
+        mw.findChild(QtGui.QPushButton, "findDegenerated").click()
+        self.flush_gui(50)
+        fix = mw.findChild(QtGui.QPushButton, "fixDegenerated")
+        undo_count = self.doc.UndoCount
+        original = FreeCAD.getDocument
+
+        def failing(name):
+            # raises the C++ Base::RuntimeError the intermittent abort reported
+            FreeCAD.setActiveDocument("NoSuchDocument_P0670")
+
+        FreeCAD.getDocument = failing
+        try:
+            fix.click()
+        finally:
+            FreeCAD.getDocument = original
+        self.flush_gui(50)
+        self.assertEqual(self.sketch.GeometryCount, 5)
+        self.assertTrue(fix.isEnabled(), "A failed fix must leave the button enabled")
+        self.assertEqual(
+            self.doc.UndoCount, undo_count, "A failed fix must not leave a transaction"
+        )
+
     def open_text_dialog(self, handler):
         line = self.sketch.addGeometry(
             Part.LineSegment(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(20, 0, 0)), True
