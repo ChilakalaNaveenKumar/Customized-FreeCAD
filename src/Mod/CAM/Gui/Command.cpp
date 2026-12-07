@@ -114,6 +114,10 @@ void CmdPathArea::activated(int iMsg)
         updateActive();
         return;
     }
+    if (sources.tellp() == 0) {
+        Base::Console().warning("Nothing usable is selected for a Path Area\n");
+        return;
+    }
     std::string FeatName = getUniqueObjectName("FeatureArea");
     openCommand(QT_TRANSLATE_NOOP("Command", "Create Path Area"));
     doCommand(Doc, "import PathCommands");
@@ -345,6 +349,10 @@ void CmdPathShape::activated(int iMsg)
             cmds.push_back(cmd.str());
             sources << "FreeCAD.activeDocument()." << sub_fname << ",";
         }
+    }
+    if (sources.tellp() == 0) {
+        Base::Console().warning("Nothing usable is selected for a Path Shape\n");
+        return;
     }
     std::string FeatName = getUniqueObjectName("PathShape");
     openCommand(QT_TRANSLATE_NOOP("Command", "Create Path Shape"));
