@@ -244,12 +244,14 @@ void SoAxisCrossKit::createAxes()
 
     colorLong = Gui::ViewParams::instance()->getAxisYColor();
     color = Base::Color(static_cast<uint32_t>(colorLong));
+    parameterstring.str({});  // start each colour from an empty string
     parameterstring << "diffuseColor " << color.r << " " << color.g << " " << color.b;
     set("yAxis.appearance.material", parameterstring.str().c_str());
     set("yHead.appearance.material", parameterstring.str().c_str());
 
     colorLong = Gui::ViewParams::instance()->getAxisZColor();
     color = Base::Color(static_cast<uint32_t>(colorLong));
+    parameterstring.str({});  // start each colour from an empty string
     parameterstring << "diffuseColor " << color.r << " " << color.g << " " << color.b;
     set("zAxis.appearance.material", parameterstring.str().c_str());
     set("zHead.appearance.material", parameterstring.str().c_str());
