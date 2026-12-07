@@ -2537,6 +2537,33 @@ def t_33342():
     log("GH-33342", res, "PASS" if ok else "FAIL")
 
 
+def t_30415():
+    # with the macro editor in front, Gui.activateView brings the document's 3D view back (GH-30415)
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    doc = App.newDocument("T30415")
+    pump(500)
+    view = Gui.getDocument(doc.Name).activeView()
+    tmp = tempfile.mkdtemp()
+    path = os.path.join(tmp, "activate_view.FCMacro")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("# macro editor activation control\n")
+    Gui.open(path)
+    pump(800)
+    editor = mw.getActiveWindow()
+    res = {"editor in front": editor is not None and "EditorView" in editor.getTypeId()}
+    Gui.activateView("Gui::View3DInventor", False)
+    pump(500)
+    res["3d view in front"] = mw.getActiveWindow() == view
+    if res["editor in front"]:
+        mw.setActiveWindow(editor)
+        Gui.runCommand("Std_CloseActiveWindow", 0)
+        pump(300)
+    mw.showMinimized()
+    App.closeDocument(doc.Name)
+    log("GH-30415", res, "PASS" if all(res.values()) else "FAIL")
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 for t in [
