@@ -42,6 +42,18 @@ using namespace App;
 
 PROPERTY_SOURCE(Robot::Edge2TracObject, Robot::TrajectoryObject)
 
+namespace
+{
+// At least one segment, also for a zero or negative deviation value
+double segmentCount(double length, double segValue)
+{
+    if (segValue <= 0.0) {
+        return 1.0;
+    }
+    return std::max(1.0, std::round(length / segValue));
+}
+}  // namespace
+
 
 Edge2TracObject::Edge2TracObject()
 {
@@ -142,7 +154,7 @@ App::DocumentObjectExecReturn* Edge2TracObject::execute()
                 case GeomAbs_BSplineCurve: {
                     Standard_Real Length = CPnts_AbscissaPoint::Length(adapt);
                     Standard_Real ParLength = adapt.LastParameter() - adapt.FirstParameter();
-                    Standard_Real NbrSegments = Round(Length / SegValue.getValue());
+                    Standard_Real NbrSegments = segmentCount(Length, SegValue.getValue());
 
                     Standard_Real beg = adapt.FirstParameter();
                     Standard_Real end = adapt.LastParameter();
@@ -198,7 +210,7 @@ App::DocumentObjectExecReturn* Edge2TracObject::execute()
                 case GeomAbs_Circle: {
                     Standard_Real Length = CPnts_AbscissaPoint::Length(adapt);
                     Standard_Real ParLength = adapt.LastParameter() - adapt.FirstParameter();
-                    Standard_Real NbrSegments = Round(Length / SegValue.getValue());
+                    Standard_Real NbrSegments = segmentCount(Length, SegValue.getValue());
                     Standard_Real SegLength = ParLength / NbrSegments;
 
                     if (it2.Orientation() == TopAbs_REVERSED) {

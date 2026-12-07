@@ -82,3 +82,18 @@ class TestRobotSaveRestore(unittest.TestCase):
         default_tcp = self.tcp_after_reload(-1)
         flipped_tcp = self.tcp_after_reload(1)
         self.assertGreater((default_tcp - flipped_tcp).Length, 1.0)
+
+
+class TestEdge2Trac(unittest.TestCase):
+    def test_zero_segment_value_does_not_hang(self):
+        import Part
+
+        doc = FreeCAD.newDocument("Edge2Trac")
+        circle = doc.addObject("Part::Feature", "Circle")
+        circle.Shape = Part.makeCircle(10)
+        trac = doc.addObject("Robot::Edge2TracObject", "Edge2Trac")
+        trac.Source = (circle, ["Edge1"])
+        trac.SegValue = 0
+        doc.recompute()
+        self.assertGreaterEqual(len(trac.Trajectory.Waypoints), 1)
+        FreeCAD.closeDocument(doc.Name)

@@ -36,7 +36,7 @@ namespace Robot
 
 class RobotExport Edge2TracObject: public TrajectoryObject
 {
-    PROPERTY_HEADER_WITH_OVERRIDE(Robot::TrajectoryObject);
+    PROPERTY_HEADER_WITH_OVERRIDE(Robot::Edge2TracObject);
 
 public:
     /// Constructor

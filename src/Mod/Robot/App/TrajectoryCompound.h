@@ -36,7 +36,7 @@ namespace Robot
 
 class RobotExport TrajectoryCompound: public TrajectoryObject
 {
-    PROPERTY_HEADER_WITH_OVERRIDE(Robot::TrajectoryObject);
+    PROPERTY_HEADER_WITH_OVERRIDE(Robot::TrajectoryCompound);
 
 public:
     /// Constructor
