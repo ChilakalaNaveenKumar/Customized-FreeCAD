@@ -237,6 +237,10 @@ void ViewProviderVRMLObject::updateData(const App::Property* prop)
             if (node) {
                 if (!checkRecursion(node)) {
                     Base::Console().error("The VRML file causes an infinite recursion!\n");
+                    node->ref();
+                    node->unref();
+                    SoInput::removeDirectory(filepath.constData());
+                    SoInput::removeDirectory(subpath.constData());
                     return;
                 }
                 pcVRML->addChild(node);
