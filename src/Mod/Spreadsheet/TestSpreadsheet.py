@@ -2328,3 +2328,117 @@ class SpreadsheetCases(unittest.TestCase):
         self.assertEqual([sheet.get(a) for a in ("B1", "C1", "D1")], [1, 1, 1])
         self.assertNotIn("Invalid", sheet.State)
         os.remove(path)
+
+
+class SpreadsheetRangeLiterals(unittest.TestCase):
+    """Cell ranges written as strings follow row and column edits (GH-31784, GH-30370, GH-14672)"""
+
+    def setUp(self):
+        self.doc = FreeCAD.newDocument()
+
+    def tearDown(self):
+        FreeCAD.closeDocument(self.doc.Name)
+
+    def makeSheets(self):
+        source = self.doc.addObject("Spreadsheet::Sheet", "Source")
+        for i, value in enumerate((10, 20, 30)):
+            source.set(f"B{3 + i}", str(value))
+        target = self.doc.addObject("Spreadsheet::Sheet", "Target")
+        target.setExpression(".cells.Bind.C1.C3", "tuple(Source.cells; <<B3>>; <<B5>>)")
+        self.doc.recompute()
+        return source, target
+
+    def makeEnumerationSheets(self):
+        source = self.doc.addObject("Spreadsheet::Sheet", "Source")
+        for i, value in enumerate(("a", "b", "c")):
+            source.set(f"B{3 + i}", value)
+        target = self.doc.addObject("Spreadsheet::Sheet", "Target")
+        target.addProperty("App::PropertyEnumeration", "Choice")
+        target.setExpression("Choice", "Source.cells[<<B3:B5>>]")
+        self.doc.recompute()
+        return source, target
+
+    def expressions(self, obj):
+        return dict(obj.ExpressionEngine)
+
+    def bound(self, target):
+        return [target.get(f"C{i}") for i in (1, 2, 3)]
+
+    def testRangesFollowInsertedAndRemovedRows(self):
+        source, target = self.makeSheets()
+        self.assertEqual(self.bound(target), [10, 20, 30])
+        source.insertRows("1", 1)
+        self.doc.recompute()
+        self.assertEqual(self.bound(target), [10, 20, 30])
+        source.removeRows("1", 1)
+        self.doc.recompute()
+        self.assertEqual(self.bound(target), [10, 20, 30])
+
+    def testEnumerationRangeFollowsRows(self):
+        source, target = self.makeEnumerationSheets()
+        source.insertRows("1", 1)
+        self.assertEqual(self.expressions(target)["Choice"], "Source.cells[<<B4:B6>>]")
+        source.removeRows("1", 1)
+        self.assertEqual(self.expressions(target)["Choice"], "Source.cells[<<B3:B5>>]")
+
+    def testRangesFollowInsertedColumns(self):
+        source, target = self.makeEnumerationSheets()
+        source.insertColumns("A", 1)
+        self.assertEqual(self.expressions(target)["Choice"], "Source.cells[<<C3:C5>>]")
+
+    def testBoundTupleFollowsInsertedColumns(self):
+        source, target = self.makeSheets()
+        source.insertColumns("A", 1)
+        self.doc.recompute()
+        self.assertEqual(self.bound(target), [10, 20, 30])
+
+    def testRemovedRangeIsLeftAlone(self):
+        source, target = self.makeEnumerationSheets()
+        source.removeRows("3", 3)
+        self.assertEqual(self.expressions(target)["Choice"], "Source.cells[<<B3:B5>>]")
+
+    def testAbsoluteAddressesAreKept(self):
+        source, target = self.makeEnumerationSheets()
+        target.setExpression("Choice", "Source.cells[<<$B$3:$B$5>>]")
+        source.insertRows("1", 1)
+        self.assertEqual(self.expressions(target)["Choice"], "Source.cells[<<$B$3:$B$5>>]")
+
+    def testConfigurationTableBindFollowsRowInsertion(self):
+        sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")
+        sheet.addProperty("App::PropertyInteger", "Variant")
+        for i in range(3):
+            sheet.set(f"C{2 + i}", str(i + 1))
+            sheet.set(f"D{2 + i}", str((i + 1) * 10))
+        sheet.setExpression(
+            ".cells.Bind.B2.B4",
+            "tuple(.cells; address(2; 3+hiddenref(Sheet.Variant); 4); "
+            "address(4; 3+hiddenref(Sheet.Variant); 4))",
+        )
+        sheet.Variant = 1
+        self.doc.recompute()
+        self.assertEqual([sheet.get(f"B{i}") for i in (2, 3, 4)], [10, 20, 30])
+        # the catalogue moves down one row; the bound cells keep their place
+        sheet.insertRows("1", 1)
+        self.doc.recompute()
+        self.assertEqual([sheet.get(f"B{i}") for i in (2, 3, 4)], [10, 20, 30])
+        sheet.removeRows("1", 1)
+        self.doc.recompute()
+        self.assertEqual([sheet.get(f"B{i}") for i in (2, 3, 4)], [10, 20, 30])
+
+    def testConfigurationTableBindFollowsColumnInsertion(self):
+        sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")
+        sheet.addProperty("App::PropertyInteger", "Variant")
+        for i in range(3):
+            sheet.set(f"{'BCD'[i]}3", str(i + 1))
+            sheet.set(f"{'BCD'[i]}4", str((i + 1) * 10))
+        sheet.setExpression(
+            ".cells.Bind.B2.D2",
+            "tuple(.cells; address(3+hiddenref(Sheet.Variant); 2; 4); "
+            "address(3+hiddenref(Sheet.Variant); 4; 4))",
+        )
+        sheet.Variant = 1
+        self.doc.recompute()
+        self.assertEqual([sheet.get(f"{c}2") for c in "BCD"], [10, 20, 30])
+        sheet.insertColumns("A", 1)
+        self.doc.recompute()
+        self.assertEqual([sheet.get(f"{c}2") for c in "BCD"], [10, 20, 30])

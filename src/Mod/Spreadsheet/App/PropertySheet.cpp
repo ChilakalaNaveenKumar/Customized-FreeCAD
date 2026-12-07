@@ -23,6 +23,7 @@
  ***************************************************************************/
 
 #include <algorithm>
+#include <cctype>
 
 #include <boost/range/adaptor/map.hpp>
 #include <boost/range/algorithm/copy.hpp>
@@ -1012,6 +1013,356 @@ void PropertySheet::moveCell(
     signaller.tryInvoke();
 }
 
+namespace
+{
+struct LineShift
+{
+    bool rows;  // true: rows are inserted/removed, false: columns
+    int at;     // first affected line (0-based)
+    int count;  // > 0 inserted lines, < 0 removed lines
+};
+
+// Moves a 0-based line index; returns false when the line itself was removed
+bool shiftLine(int& idx, const LineShift& shift)
+{
+    if (shift.count >= 0) {
+        if (idx >= shift.at) {
+            idx += shift.count;
+        }
+        return true;
+    }
+    const int removed = -shift.count;
+    if (idx >= shift.at + removed) {
+        idx -= removed;
+        return true;
+    }
+    return idx < shift.at;
+}
+
+int decodeColumnName(const std::string& name)
+{
+    int col = 0;
+    for (char c : name) {
+        col = col * 26 + (std::toupper(static_cast<unsigned char>(c)) - 'A' + 1);
+    }
+    return col - 1;
+}
+
+std::string encodeColumnName(int col)
+{
+    std::string name;
+    for (int c = col + 1; c > 0; c = (c - 1) / 26) {
+        name.insert(name.begin(), static_cast<char>('A' + (c - 1) % 26));
+    }
+    return name;
+}
+
+struct AddressParts
+{
+    bool colAbs {false};
+    bool rowAbs {false};
+    int col {0};
+    int row {0};
+};
+
+bool parseAddress(const std::string& text, AddressParts& out)
+{
+    static const boost::regex re("^(\\$?)([A-Za-z]{1,2})(\\$?)([0-9]+)$");
+    boost::smatch m;
+    if (!boost::regex_match(text, m, re)) {
+        return false;
+    }
+    out.colAbs = m[1].length() > 0;
+    out.col = decodeColumnName(m[2]);
+    out.rowAbs = m[3].length() > 0;
+    out.row = std::stoi(m[4]) - 1;
+    return true;
+}
+
+std::string formatAddress(const AddressParts& a)
+{
+    return std::string(a.colAbs ? "$" : "") + encodeColumnName(a.col) + (a.rowAbs ? "$" : "")
+        + std::to_string(a.row + 1);
+}
+
+// Shifts the line of an address, leaving $-absolute parts alone
+bool shiftAddressLine(AddressParts& a, const LineShift& shift, bool& removed)
+{
+    int& idx = shift.rows ? a.row : a.col;
+    const bool absolute = shift.rows ? a.rowAbs : a.colAbs;
+    if (absolute) {
+        return false;
+    }
+    const int before = idx;
+    if (!shiftLine(idx, shift)) {
+        removed = true;
+        idx = before;
+        return false;
+    }
+    return idx != before;
+}
+
+// Rewrites the text of a cell address or cell range used as a string literal; warns through
+// 'lost' when the whole range was removed
+std::string shiftRangeText(const std::string& text, const LineShift& shift, bool& lost)
+{
+    const auto colon = text.find(':');
+    AddressParts first;
+    if (!parseAddress(text.substr(0, colon), first)) {
+        return text;
+    }
+    if (colon == std::string::npos) {
+        bool removed = false;
+        shiftAddressLine(first, shift, removed);
+        if (removed) {
+            lost = true;
+            return text;
+        }
+        return formatAddress(first);
+    }
+    const std::string tail = text.substr(colon + 1);
+    AddressParts last;
+    const bool open = tail == "-" || tail == "|";
+    if (!open && !parseAddress(tail, last)) {
+        return text;
+    }
+    if (open) {
+        bool removed = false;
+        shiftAddressLine(first, shift, removed);
+        if (removed) {
+            lost = true;
+            return text;
+        }
+        return formatAddress(first) + ":" + tail;
+    }
+    bool firstRemoved = false;
+    bool lastRemoved = false;
+    shiftAddressLine(first, shift, firstRemoved);
+    shiftAddressLine(last, shift, lastRemoved);
+    int& firstIdx = shift.rows ? first.row : first.col;
+    int& lastIdx = shift.rows ? last.row : last.col;
+    if (firstRemoved) {
+        firstIdx = shift.at;
+    }
+    if (lastRemoved) {
+        lastIdx = shift.at - 1;
+    }
+    if (firstIdx > lastIdx) {
+        lost = true;
+        return text;
+    }
+    return formatAddress(first) + ":" + formatAddress(last);
+}
+
+std::string escapeRegex(const std::string& text)
+{
+    static const boost::regex special("([.^$|()\\[\\]{}*+?\\\\])");
+    return boost::regex_replace(text, special, "\\\\$1");
+}
+
+std::vector<std::string> splitTopLevel(const std::string& text, char separator)
+{
+    std::vector<std::string> parts;
+    int depth = 0;
+    std::string current;
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const char c = text[i];
+        if (c == '<' && i + 1 < text.size() && text[i + 1] == '<') {
+            const auto end = text.find(">>", i);
+            if (end != std::string::npos) {
+                current += text.substr(i, end + 2 - i);
+                i = end + 1;
+                continue;
+            }
+        }
+        if (c == '(' || c == '[') {
+            ++depth;
+        }
+        else if (c == ')' || c == ']') {
+            --depth;
+        }
+        if (c == separator && depth == 0) {
+            parts.push_back(current);
+            current.clear();
+        }
+        else {
+            current += c;
+        }
+    }
+    parts.push_back(current);
+    return parts;
+}
+
+// Shifts the leading integer of an address() argument such as "3+hiddenref(X)"
+std::string shiftLeadingNumber(const std::string& arg, const LineShift& shift)
+{
+    static const boost::regex re("^(\\s*)([0-9]+)(.*)$");
+    boost::smatch m;
+    if (!boost::regex_match(arg, m, re)) {
+        return arg;
+    }
+    int idx = std::stoi(m[2]) - 1;
+    if (!shiftLine(idx, shift)) {
+        return arg;
+    }
+    return m[1].str() + std::to_string(idx + 1) + m[3].str();
+}
+
+// Rewrites the cell range strings and the configuration table address() numbers of the
+// expressions that read the cells of one sheet
+std::string shiftExpressionText(
+    const std::string& text,
+    const std::string& prefix,
+    const LineShift& shift,
+    bool& lost
+)
+{
+    std::string result = text;
+
+    // <sheet>.cells[<<A1:B5>>]
+    {
+        const boost::regex re("(" + prefix + "cells\\[<<)([^<>]*)(>>\\])");
+        std::string out;
+        auto last = result.cbegin();
+        for (boost::sregex_iterator it(result.begin(), result.end(), re), end; it != end; ++it) {
+            out.append(last, (*it)[0].first);
+            out += (*it)[1].str() + shiftRangeText((*it)[2].str(), shift, lost) + (*it)[3].str();
+            last = (*it)[0].second;
+        }
+        out.append(last, result.cend());
+        result = out;
+    }
+
+    // tuple(<sheet>.cells; <<from>>; <<to>>) and tuple(<sheet>.cells; address(r; c; 4); ...)
+    {
+        const boost::regex re("tuple\\(\\s*" + prefix + "cells\\s*;");
+        std::string out;
+        std::size_t pos = 0;
+        boost::smatch m;
+        auto begin = result.cbegin();
+        while (boost::regex_search(begin + static_cast<std::ptrdiff_t>(pos), result.cend(), m, re)) {
+            const std::size_t start = static_cast<std::size_t>(m[0].first - result.cbegin());
+            const std::size_t argsStart = static_cast<std::size_t>(m[0].second - result.cbegin());
+            int depth = 1;
+            std::size_t close = argsStart;
+            for (; close < result.size() && depth > 0; ++close) {
+                if (result[close] == '(') {
+                    ++depth;
+                }
+                else if (result[close] == ')') {
+                    --depth;
+                }
+            }
+            if (depth != 0) {
+                break;
+            }
+            --close;
+            out += result.substr(pos, argsStart - pos);
+            auto args = splitTopLevel(result.substr(argsStart, close - argsStart), ';');
+            for (auto& arg : args) {
+                static const boost::regex literal("^(\\s*<<)([^<>]*)(>>\\s*)$");
+                boost::smatch lm;
+                if (boost::regex_match(arg, lm, literal)) {
+                    arg = lm[1].str() + shiftRangeText(lm[2].str(), shift, lost) + lm[3].str();
+                    continue;
+                }
+                static const boost::regex addr("^(\\s*address\\()(.*)(\\)\\s*)$");
+                if (boost::regex_match(arg, lm, addr)) {
+                    auto inner = splitTopLevel(lm[2].str(), ';');
+                    const std::size_t which = shift.rows ? 0 : 1;
+                    if (inner.size() > which) {
+                        inner[which] = shiftLeadingNumber(inner[which], shift);
+                    }
+                    std::string joined;
+                    for (std::size_t i = 0; i < inner.size(); ++i) {
+                        joined += (i ? ";" : "") + inner[i];
+                    }
+                    arg = lm[1].str() + joined + lm[3].str();
+                }
+            }
+            for (std::size_t i = 0; i < args.size(); ++i) {
+                out += (i ? ";" : "") + args[i];
+            }
+            pos = close;
+            (void)start;
+        }
+        out += result.substr(pos);
+        result = out;
+    }
+    return result;
+}
+}  // namespace
+
+void PropertySheet::shiftRangeLiterals(bool rows, int at, int count)
+{
+    const LineShift shift {rows, at, count};
+    const App::DocumentObject* sheetObj = owner;
+    const std::string name = sheetObj->getNameInDocument() ? sheetObj->getNameInDocument() : "";
+    const std::string label = sheetObj->Label.getStrValue();
+    const std::string ids = "(?:" + escapeRegex(name) + "|<<" + escapeRegex(label) + ">>)";
+    const std::string ownPrefix = "(?:" + ids + ")?\\.?";
+    const std::string otherPrefix = ids + "\\.";
+
+    auto warn = [&](const App::DocumentObject* obj, const std::string& what) {
+        Base::Console().warning(
+            "Spreadsheet: the range in '{}' of '{}' lies in removed cells and was left as is\n",
+            what,
+            obj->getFullName()
+        );
+    };
+
+    // cell expressions of a sheet that reads this sheet
+    auto shiftCells = [&](PropertySheet& ps, const std::string& prefix) {
+        std::vector<std::pair<CellAddress, std::string>> changedCells;
+        for (const auto& entry : ps.data) {
+            const App::Expression* expr = entry.second->getExpression();
+            if (!expr) {
+                continue;
+            }
+            bool lost = false;
+            const std::string text = expr->toString();
+            const std::string shifted = shiftExpressionText(text, prefix, shift, lost);
+            if (lost) {
+                warn(ps.owner, text);
+            }
+            if (shifted != text) {
+                changedCells.emplace_back(entry.first, "=" + shifted);
+            }
+        }
+        for (const auto& cell : changedCells) {
+            ps.setContent(cell.first, cell.second.c_str());
+        }
+    };
+    shiftCells(*this, ownPrefix);
+
+    // property expressions of this sheet and of the objects that depend on it
+    std::vector<App::DocumentObject*> objects = sheetObj->getInList();
+    objects.push_back(const_cast<App::DocumentObject*>(sheetObj));
+    std::sort(objects.begin(), objects.end());
+    objects.erase(std::unique(objects.begin(), objects.end()), objects.end());
+    for (auto obj : objects) {
+        const std::string& prefix = obj == sheetObj ? ownPrefix : otherPrefix;
+        if (obj != sheetObj && obj->isDerivedFrom<Sheet>()) {
+            shiftCells(*static_cast<Sheet*>(obj)->getCells(), otherPrefix);
+        }
+        std::vector<std::pair<App::ObjectIdentifier, std::string>> changed;
+        for (const auto& entry : obj->ExpressionEngine.getExpressions()) {
+            bool lost = false;
+            const std::string text = entry.second->toString();
+            const std::string shifted = shiftExpressionText(text, prefix, shift, lost);
+            if (lost) {
+                warn(obj, text);
+            }
+            if (shifted != text) {
+                changed.emplace_back(entry.first, shifted);
+            }
+        }
+        for (const auto& item : changed) {
+            obj->setExpression(item.first, App::Expression::parse(obj, item.second));
+        }
+    }
+}
+
 void PropertySheet::insertRows(int row, int count)
 {
     std::vector<CellAddress> keys;
@@ -1059,6 +1410,7 @@ void PropertySheet::insertRows(int row, int count)
     owner->getDocument()->renameObjectIdentifiers(renames, [docObj](const App::DocumentObject* obj) {
         return obj != docObj;
     });
+    shiftRangeLiterals(true, row, count);
     signaller.tryInvoke();
 }
 
@@ -1156,6 +1508,7 @@ void PropertySheet::removeRows(int row, int count)
     owner->getDocument()->renameObjectIdentifiers(renames, [docObj](const App::DocumentObject* obj) {
         return obj != docObj;
     });
+    shiftRangeLiterals(true, row, -count);
     signaller.tryInvoke();
 }
 
@@ -1206,6 +1559,7 @@ void PropertySheet::insertColumns(int col, int count)
     owner->getDocument()->renameObjectIdentifiers(renames, [docObj](const App::DocumentObject* obj) {
         return obj != docObj;
     });
+    shiftRangeLiterals(false, col, count);
     signaller.tryInvoke();
 }
 
@@ -1303,6 +1657,7 @@ void PropertySheet::removeColumns(int col, int count)
     owner->getDocument()->renameObjectIdentifiers(renames, [docObj](const App::DocumentObject* obj) {
         return obj != docObj;
     });
+    shiftRangeLiterals(false, col, -count);
     signaller.tryInvoke();
 }
 

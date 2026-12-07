@@ -207,6 +207,9 @@ public:
 
     void removeColumns(int col, int count);
 
+    /// Moves cell range strings and address() numbers of expressions after a row/column edit
+    void shiftRangeLiterals(bool rows, int at, int count);
+
     unsigned int getMemSize() const override;
 
     bool mergeCells(App::CellAddress from, App::CellAddress to);

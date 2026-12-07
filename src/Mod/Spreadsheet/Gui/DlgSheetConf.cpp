@@ -100,6 +100,17 @@ App::Property* DlgSheetConf::prepare(
     from = originalRange.from();
     to = originalRange.to();
 
+    if (!init) {
+        // the user may have typed another range into the Start and End fields
+        try {
+            from = App::stringToAddress(ui->lineEditStart->text().trimmed().toUtf8().constData());
+            to = App::stringToAddress(ui->lineEditEnd->text().trimmed().toUtf8().constData());
+        }
+        catch (const Base::Exception&) {
+            FC_THROWM(Base::RuntimeError, "Invalid cell range");
+        }
+    }
+
     // rangeConf is supposed to hold the range of string cells, each holding
     // the name of a configuration. The '-' / '|' below indicates a growing but
     // continuous row / column (respectively), so that we can auto include new
