@@ -176,6 +176,9 @@ App::DocumentObjectExecReturn* Scale::execute()
             Feature::getTopoShape(link, ShapeOption::ResolveLink | ShapeOption::Transform),
             params
         );
+        if (result.isNull()) {
+            return new App::DocumentObjectExecReturn("Scaling failed");
+        }
         this->Shape.setValue(result);
         return App::DocumentObject::StdReturn;
     }

@@ -35,6 +35,8 @@ from parttests.BindingFixTests import (
     PartBindingFixTests,
     PartPythonFixTests,
     PartBindingFixTests2,
+    PartBiArcTests,
+    PartScaleFailureTests,
     PartSewShapeToleranceTests,
 )
 from parttests.BRep_tests import BRepTests

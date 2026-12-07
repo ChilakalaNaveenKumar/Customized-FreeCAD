@@ -191,3 +191,28 @@ class PartBindingFixTests2(unittest.TestCase):
     def test_ellipse_hyperbola_center_form(self):
         hyper = Part.Geom2d.Hyperbola2d(Base.Vector2d(0, 0), 3, 1)
         self.assertAlmostEqual(hyper.Focus1.y, 0, places=6)
+
+
+class PartBiArcTests(unittest.TestCase):
+    def test_to_biarcs_s_curve_with_unit_knots(self):
+        poles = [Base.Vector(x, y, 0) for x, y in ((0, 0), (1, 3), (3, -3), (4, 0))]
+        curve = Part.BSplineCurve()
+        curve.buildFromPoles(poles)
+        pieces = curve.toBiArcs(0.01)
+        arcs = [c for c in pieces if not isinstance(c, Part.LineSegment)]
+        self.assertGreater(len(arcs), 0)
+
+
+class PartScaleFailureTests(unittest.TestCase):
+    def test_scale_failure_is_reported(self):
+        doc = FreeCAD.newDocument("PartScaleFailure")
+        try:
+            box = doc.addObject("Part::Box", "Box")
+            scale = doc.addObject("Part::Scale", "Scale")
+            scale.Base = box
+            scale.Uniform = True
+            scale.UniformScale = 0.0
+            doc.recompute()
+            self.assertIn("Invalid", scale.State)
+        finally:
+            FreeCAD.closeDocument(doc.Name)

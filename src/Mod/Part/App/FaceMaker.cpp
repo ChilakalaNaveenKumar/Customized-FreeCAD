@@ -143,6 +143,8 @@ void Part::FaceMaker::Build()
         std::unique_ptr<FaceMaker> facemaker = Part::FaceMaker::ConstructFromType(this->getTypeId());
 
         facemaker->useCompound(cmp);
+        facemaker->MyOp = this->MyOp;
+        facemaker->MyHasher = this->MyHasher;
 
         facemaker->Build();
         const TopoDS_Shape& subfaces = facemaker->Shape();
