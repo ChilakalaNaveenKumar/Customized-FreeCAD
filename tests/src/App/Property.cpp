@@ -36,6 +36,7 @@
 #include <App/Expression.h>
 #include <App/ObjectIdentifier.h>
 #include <App/PropertyLinks.h>
+#include <App/PropertyPythonObject.h>
 #include <App/PropertyStandard.h>
 #include <App/VarSet.h>
 
@@ -906,4 +907,60 @@ TEST_F(MoveProperty, redoExpressionOriginatingContainerOtherDoc)
 TEST_F(MoveProperty, redoExpressionTargetContainerOtherDoc)
 {
     testRedoMovePropertyExpression(varSetDoc2, varSetDoc2, "Variable", "test#VarSet.Variable");
+}
+
+namespace
+{
+// Restores a Proxy property that names module.cls; true if an instance was created
+bool restoresPythonClass(const std::string& module, const std::string& cls)
+{
+    std::string xml = "<?xml version='1.0' encoding='utf-8'?>\n"
+                      "<Property name='Proxy' type='App::PropertyPythonObject'>\n"
+                      "<Python value=\"e30=\" encoded=\"yes\" module=\""
+        + module + "\" class=\"" + cls + "\"/>\n</Property>\n";
+    std::stringstream data(xml);
+    Base::XMLReader reader("Document.xml", data);
+    App::PropertyPythonObject prop;
+    prop.Restore(reader);
+    Base::PyGILStateLocker lock;
+    return !prop.getValue().isNone();
+}
+}  // namespace
+
+// OUR-KG-11: a crafted file must not instantiate classes of already loaded stdlib modules
+TEST(PropertyPythonObjectRestore, refusesStandardLibraryClass)
+{
+    tests::initApplication();
+    Base::Interpreter().runString(
+        "import sys, types, json.decoder\n"
+        "_m = types.ModuleType('fcRestoreProbe')\n"
+        "exec('class P:\\n    pass\\n', _m.__dict__)\n"
+        "sys.modules['fcRestoreProbe'] = _m\n"
+    );
+    EXPECT_TRUE(restoresPythonClass("fcRestoreProbe", "P"));
+    EXPECT_FALSE(restoresPythonClass("json.decoder", "JSONDecoder"));
+    EXPECT_FALSE(restoresPythonClass("json", "JSONDecoder"));
+}
+
+// PIT-P0110: checking "pkg.sub" must not run pkg/__init__.py of a package outside FreeCAD
+TEST(PropertyPythonObjectRestore, doesNotImportUnknownParentPackage)
+{
+    tests::initApplication();
+    Base::Interpreter().runString(
+        "import sys, os, tempfile, builtins\n"
+        "_d = tempfile.mkdtemp()\n"
+        "os.makedirs(os.path.join(_d, 'fcprobepkg'))\n"
+        "open(os.path.join(_d, 'fcprobepkg', '__init__.py'), 'w').write("
+        "'import builtins\\nbuiltins.FC_PROBE_IMPORTED = True\\n')\n"
+        "open(os.path.join(_d, 'fcprobepkg', 'sub.py'), 'w').write('class P:\\n    pass\\n')\n"
+        "sys.path.insert(0, _d)\n"
+    );
+    EXPECT_FALSE(restoresPythonClass("fcprobepkg.sub", "P"));
+    Py::Object imported = Base::Interpreter().runStringObject(
+        "hasattr(__import__('builtins'), 'FC_PROBE_IMPORTED')"
+    );
+    Base::Interpreter()
+        .runString("import shutil\nsys.path.remove(_d)\nshutil.rmtree(_d)\nsys.modules.pop('fcprobepkg', None)\n");
+    Base::PyGILStateLocker lock;
+    EXPECT_FALSE(imported.isTrue());
 }

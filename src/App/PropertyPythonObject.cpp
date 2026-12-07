@@ -23,7 +23,6 @@
  ***************************************************************************/
 
 
-
 #include <algorithm>
 #include <iostream>
 #include <string>
@@ -41,7 +40,8 @@
 
 using namespace App;
 
-namespace {
+namespace
+{
 
 /**
  * @brief Check whether a path starts with a given directory prefix.
@@ -76,12 +76,12 @@ bool isUnderDirectory(std::string filePath, std::string directory)
 /**
  * @brief Check whether a module import should be allowed during document restore.
  *
- * Modules already in @c sys.modules are permitted -- they were loaded by FreeCAD core or addons
- * during normal startup.  For modules not yet loaded we use @c importlib.util.find_spec() to
- * locate where the module would come from without executing it, then verify that path is under
- * a FreeCAD module directory.  This prevents a crafted FCStd from importing arbitrary modules
- * (whose <tt>__init__.py</tt> could run malicious code on import) while still allowing
- * legitimate lazy-loaded FreeCAD workbench modules to restore.
+ * Standard library modules are refused. Other modules already in @c sys.modules are permitted --
+ * they were loaded by FreeCAD core or addons during normal startup.  For modules not yet loaded
+ * we use @c importlib.util.find_spec() to locate where the module would come from without
+ * executing it, then verify that path is under a FreeCAD module directory.  This prevents a
+ * crafted FCStd from importing arbitrary modules (whose <tt>__init__.py</tt> could run malicious
+ * code on import) while still allowing legitimate lazy-loaded FreeCAD workbench modules to restore.
  *
  * @param[in] moduleName The fully qualified Python module name to check.
  * @return @c true if the module is allowed, @c false otherwise.
@@ -93,18 +93,26 @@ bool isAllowedModule(const std::string& moduleName)
         return false;
     }
 
+    // 0) Never the standard library: an already loaded stdlib class (e.g. one whose __del__
+    // deletes a file named by an attribute) must not be instantiated from file data.
+    std::string::size_type dot = moduleName.find('.');
+    const std::string topLevel = moduleName.substr(0, dot);
+    Py::Module sys(PyImport_ImportModule("sys"), true);
+    for (const char* attr : {"stdlib_module_names", "builtin_module_names"}) {
+        if (sys.hasAttr(attr)
+            && PySequence_Contains(sys.getAttr(attr).ptr(), Py::String(topLevel).ptr()) == 1) {
+            return false;
+        }
+    }
+
     // 1) Already loaded? Must be safe.
     if (sysModules.hasKey(moduleName)) {
         return true;
     }
 
     // 2) Is it *in* an already loaded module? Safe.
-    std::string::size_type dot = moduleName.find('.');
-    if (dot != std::string::npos) {
-        std::string topLevel = moduleName.substr(0, dot);
-        if (sysModules.hasKey(topLevel)) {
-            return true;
-        }
+    if (dot != std::string::npos && sysModules.hasKey(topLevel)) {
+        return true;
     }
 
     // 3) The complicated path. Use importlib.util.find_spec() to find the origin of the module,
@@ -128,31 +136,15 @@ bool isAllowedModule(const std::string& moduleName)
     if (dot != std::string::npos) {
         namesToTry.push_back(moduleName.substr(dot + 1));
     }
-    Py::Object spec;
-    for (const std::string& name : namesToTry) {
-        Py::Tuple args(1);
-        args.setItem(0, Py::String(name));
-        try {
-            spec = findSpec.apply(args);
-        }
-        catch (Py::Exception&) {
-            PyErr_Clear();
-            continue;
-        }
-        if (!spec.isNone()) {
-            break;
-        }
-    }
-    if (spec.isNone()) {
-        return false;
-    }
 
     // Use FreeCAD.__ModDirs__ as the authoritative list of allowed module directories.
     // This is populated during startup by FreeCADInit.py and includes built-in workbenches,
     // user addons, and any additional configured module paths.
     Py::Module freecad(PyImport_ImportModule("FreeCAD"), true);
     if (!freecad.hasAttr("__ModDirs__") or !freecad.hasAttr("__MacroDirs__")) {
-        throw Py::RuntimeError("FreeCAD.__ModDirs__ or FreeCAD.__MacroDirs__ not set -- FreeCADInit.py has not run yet");
+        throw Py::RuntimeError(
+            "FreeCAD.__ModDirs__ or FreeCAD.__MacroDirs__ not set -- FreeCADInit.py has not run yet"
+        );
     }
     Py::List allowedDirs(freecad.getAttr("__ModDirs__"));
     allowedDirs.extend(freecad.getAttr("__MacroDirs__"));
@@ -166,6 +158,58 @@ bool isAllowedModule(const std::string& moduleName)
         }
         return false;
     };
+    auto findSpecOf = [&](const std::string& name) {
+        try {
+            Py::Tuple args(1);
+            args.setItem(0, Py::String(name));
+            return findSpec.apply(args);
+        }
+        catch (Py::Exception&) {
+            PyErr_Clear();
+            return Py::Object();
+        }
+    };
+    // find_spec("a.b") imports package "a" first, so "a" itself must be a FreeCAD package
+    auto parentIsUnderFreeCAD = [&](const std::string& name) {
+        std::string::size_type pos = name.find('.');
+        if (pos == std::string::npos || sysModules.hasKey(name.substr(0, pos))) {
+            return true;
+        }
+        Py::Object parent = findSpecOf(name.substr(0, pos));
+        if (parent.isNone() || !parent.hasAttr("submodule_search_locations")) {
+            return false;
+        }
+        Py::Object locations = parent.getAttr("submodule_search_locations");
+        if (locations.isNone()) {
+            return false;
+        }
+        PyObject* list = PySequence_List(locations.ptr());
+        if (!list) {
+            PyErr_Clear();
+            return false;
+        }
+        Py::List dirs(list, true);
+        if (dirs.size() == 0) {
+            return false;
+        }
+        return std::all_of(dirs.begin(), dirs.end(), [&](const Py::Object& dir) {
+            return isUnderFreeCAD(Py::String(dir).as_std_string());
+        });
+    };
+
+    Py::Object spec;
+    for (const std::string& name : namesToTry) {
+        if (!parentIsUnderFreeCAD(name)) {
+            continue;
+        }
+        spec = findSpecOf(name);
+        if (!spec.isNone()) {
+            break;
+        }
+    }
+    if (spec.isNone()) {
+        return false;
+    }
 
     // Get the origin (i.e. the file path) from the spec.
     Py::Object origin = spec.getAttr("origin");
@@ -204,8 +248,11 @@ PropertyPythonObject::~PropertyPythonObject()
     Base::PyGILStateLocker lock;
     try {
         this->object = Py::Object();
-    } catch (Py::TypeError &) {
-        Base::Console().warning("Py::TypeError Exception caught while destroying PropertyPythonObject\n");
+    }
+    catch (Py::TypeError&) {
+        Base::Console().warning(
+            "Py::TypeError Exception caught while destroying PropertyPythonObject\n"
+        );
     }
 }
 
@@ -252,9 +299,10 @@ std::string PropertyPythonObject::toString() const
             dump = state.apply(args);
         }
         // support add-ons that use the old method names
-        else if (this->object.hasAttr("__getstate__")
+        else if (
+            this->object.hasAttr("__getstate__")
 #if PY_VERSION_HEX >= 0x030b0000
-                 && this->object.getAttr("__getstate__").hasAttr("__func__")
+            && this->object.getAttr("__getstate__").hasAttr("__func__")
 #endif
         ) {
             Py::Tuple args;
@@ -276,8 +324,7 @@ std::string PropertyPythonObject::toString() const
     }
     catch (Py::Exception&) {
         Py::String typestr(this->object.type().str());
-        Base::Console().error("PropertyPythonObject::toString(): failed for {}\n",
-                              typestr.as_string());
+        Base::Console().error("PropertyPythonObject::toString(): failed for {}\n", typestr.as_string());
         Base::PyException e;  // extract the Python error text
         e.reportException();
     }
@@ -308,9 +355,10 @@ void PropertyPythonObject::fromString(const std::string& repr)
             state.apply(args);
         }
         // support add-ons that use the old method names
-        else if (this->object.hasAttr("__setstate__")
+        else if (
+            this->object.hasAttr("__setstate__")
 #if PY_VERSION_HEX >= 0x030b0000
-                 && this->object.getAttr("__setstate__").hasAttr("__func__")
+            && this->object.getAttr("__setstate__").hasAttr("__func__")
 #endif
         ) {
             Py::Tuple args(1);
@@ -471,7 +519,8 @@ void PropertyPythonObject::Restore(Base::XMLReader& reader)
         bool load_json = false;
         bool load_failed = false;
         std::string buffer = reader.getAttribute<const char*>("value");
-        if (reader.hasAttribute("encoded") && strcmp(reader.getAttribute<const char*>("encoded"), "yes") == 0) {
+        if (reader.hasAttribute("encoded")
+            && strcmp(reader.getAttribute<const char*>("encoded"), "yes") == 0) {
             buffer = Base::base64_decode(buffer);
         }
         else {
@@ -487,7 +536,8 @@ void PropertyPythonObject::Restore(Base::XMLReader& reader)
                         "PropertyPythonObject::Restore: blocked import of module '{}' during"
                         " document restore. Only modules from FreeCAD or installed addons"
                         " are permitted.\n",
-                        moduleName);
+                        moduleName
+                    );
                     throw Py::ImportError("module not permitted: " + moduleName);
                 }
                 Py::Module mod(PyImport_ImportModule(moduleName.c_str()), true);
@@ -527,7 +577,8 @@ void PropertyPythonObject::Restore(Base::XMLReader& reader)
         else if (!load_failed) {
             Base::Console().warning(
                 "PropertyPythonObject::Restore: unsupported serialisation: {}\n",
-                buffer);
+                buffer
+            );
         }
         restoreObject(reader);
         hasSetValue();
