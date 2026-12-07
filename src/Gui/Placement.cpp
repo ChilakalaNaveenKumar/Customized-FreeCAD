@@ -906,6 +906,10 @@ void Placement::onResetButtonClicked()
 {
     QList<Gui::QuantitySpinBox*> sb = this->findChildren<Gui::QuantitySpinBox*>();
     for (auto& it : sb) {
+        // a field driven by an expression keeps its value: the expression would restore it on OK
+        if (it->isBound() && it->hasExpression()) {
+            continue;
+        }
         it->blockSignals(true);
         it->setValue(0);
         it->blockSignals(false);
