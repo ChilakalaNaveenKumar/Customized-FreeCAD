@@ -1148,6 +1148,107 @@ TEST(PropertyRenameUndo, changeAndRenameInOneTransaction)
     EXPECT_TRUE(Base::Interpreter().runStringObject("_result").isTrue());
 }
 
+// GH-26889: a Fillet keeps its Pad edge when a Pocket is inserted before it, although the Pocket
+// stores that edge under a hashed name ('#18;:H..,E') that only de-hashes to the Pad's name
+TEST(ElementReference, followsHashedNameOfInsertedFeature)
+{
+    tests::initApplication();
+    Base::Interpreter().runString(
+        "import FreeCAD, Part, PartDesign, Sketcher\n"
+        "_d = FreeCAD.newDocument('InsertBeforeFillet')\n"
+        "_b = _d.addObject('PartDesign::Body', 'Body')\n"
+        "_s = _b.newObject('Sketcher::SketchObject', 'S')\n"
+        "_p = [(0, 0), (20, 0), (20, 20), (0, 20)]\n"
+        "for i in range(4):\n"
+        "    _s.addGeometry(Part.LineSegment(FreeCAD.Vector(*_p[i], 0), "
+        "FreeCAD.Vector(*_p[(i + 1) % 4], 0)))\n"
+        "for i in range(4):\n"
+        "    _s.addConstraint(Sketcher.Constraint('Coincident', i, 2, (i + 1) % 4, 1))\n"
+        "_d.recompute()\n"
+        "_pad = _b.newObject('PartDesign::Pad', 'Pad')\n"
+        "_pad.Profile = _s\n"
+        "_pad.Length = 20\n"
+        "_d.recompute()\n"
+        "_ve = [i + 1 for i, e in enumerate(_pad.Shape.Edges) "
+        "if abs(e.Vertexes[0].Z - e.Vertexes[1].Z) > 1e-6][0]\n"
+        "_fil = _b.newObject('PartDesign::Fillet', 'Fillet')\n"
+        "_fil.Base = (_pad, ['Edge%d' % _ve])\n"
+        "_fil.Radius = 3\n"
+        "_d.recompute()\n"
+        "_b.Tip = _pad\n"
+        "_top = [i + 1 for i, f in enumerate(_pad.Shape.Faces) "
+        "if abs(f.CenterOfMass.z - 20) < 1e-6][0]\n"
+        "_s2 = _b.newObject('Sketcher::SketchObject', 'S2')\n"
+        "_s2.AttachmentSupport = [(_pad, 'Face%d' % _top)]\n"
+        "_s2.MapMode = 'FlatFace'\n"
+        "_s2.addGeometry(Part.Circle(FreeCAD.Vector(10, 10, 0), FreeCAD.Vector(0, 0, 1), 3))\n"
+        "_d.recompute()\n"
+        "_po = _b.newObject('PartDesign::Pocket', 'Pocket')\n"
+        "_po.Profile = _s2\n"
+        "_po.Length = 5\n"
+        "_d.recompute()\n"
+        "_cut = 20 * 20 * 20 - 3.141592653589793 * 9 * 5 - (9 - 3.141592653589793 * 9 / 4) * 20\n"
+        "_result = _fil.isValid() and _fil.BaseFeature == _po "
+        "and abs(_fil.Shape.Volume - _cut) < 1e-3\n"
+        "FreeCAD.closeDocument(_d.Name)\n"
+    );
+    Base::PyGILStateLocker lock;
+    EXPECT_TRUE(Base::Interpreter().runStringObject("_result").isTrue());
+}
+
+// GH-27709: the same when the binder-like feature's shape carries the document's StringHasher,
+// so that the names with and without the offset share no text until they are de-hashed
+TEST(ElementReference, followsOffsetPostfixOfHashedNames)
+{
+    tests::initApplication();
+    Base::Interpreter().runString(
+        "import FreeCAD, Part, Sketcher\n"
+        "_d = FreeCAD.newDocument('HashedOffset')\n"
+        "_sk = _d.addObject('Sketcher::SketchObject', 'Sketch')\n"
+        "_p = [(0, 0), (20, 0), (20, 10), (0, 10)]\n"
+        "for i in range(4):\n"
+        "    _sk.addGeometry(Part.LineSegment(FreeCAD.Vector(*_p[i], 0), "
+        "FreeCAD.Vector(*_p[(i + 1) % 4], 0)))\n"
+        "for i in range(4):\n"
+        "    _sk.addConstraint(Sketcher.Constraint('Coincident', i, 2, (i + 1) % 4, 1))\n"
+        "_d.recompute()\n"
+        "_mid = _d.addObject('Part::Feature', 'Mid')\n"
+        "_mid.Shape = _sk.Shape\n"
+        "class _Fake:\n"
+        "    def __init__(self, o):\n"
+        "        o.Proxy = self\n"
+        "        o.addProperty('App::PropertyLink', 'Src')\n"
+        "        o.addProperty('App::PropertyFloat', 'Offset')\n"
+        "    def execute(self, o):\n"
+        "        s = o.Src.Shape.copy()\n"
+        "        if o.Offset != 0:\n"
+        "            s = s.makeOffset2D(o.Offset, join=0)\n"
+        "        s.Tag = o.ID\n"
+        "        o.Shape = s\n"
+        "_bi = _d.addObject('Part::FeaturePython', 'Binder')\n"
+        "_Fake(_bi)\n"
+        "_bi.Src = _mid\n"
+        "_d.recompute()\n"
+        "_hashed = _bi.Shape.Hasher is not None "
+        "and _bi.Shape.ElementReverseMap['Edge1'].startswith('#')\n"
+        "_s1 = _d.addObject('Sketcher::SketchObject', 'Sketch001')\n"
+        "_e = [i + 1 for i, ed in enumerate(_bi.Shape.Edges) if ed.BoundBox.YLength < 1e-9 "
+        "and ed.BoundBox.YMax < 0.5][0]\n"
+        "_s1.addExternal(_bi.Name, 'Edge%d' % _e)\n"
+        "_d.recompute()\n"
+        "_ys = []\n"
+        "for _off in (1.0, 2.0, 0.0, 1.0):\n"
+        "    _bi.Offset = _off\n"
+        "    _d.recompute()\n"
+        "    _ys.append(round(_s1.ExternalGeo[2].StartPoint.y, 6) if _s1.ExternalGeometry "
+        "else None)\n"
+        "_result = _hashed and _ys == [-1.0, -2.0, 0.0, -1.0]\n"
+        "FreeCAD.closeDocument(_d.Name)\n"
+    );
+    Base::PyGILStateLocker lock;
+    EXPECT_TRUE(Base::Interpreter().runStringObject("_result").isTrue());
+}
+
 // GH-23339, GH-27709: a sketch's external edge from a binder follows the binder's Offset turning
 // on and off, although the edge names gain or lose the offset postfix
 TEST(ElementReference, followsBinderOffsetPostfix)

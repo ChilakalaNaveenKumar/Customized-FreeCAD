@@ -460,6 +460,23 @@ static std::vector<std::string> rescueDriftedElement(const GeoFeature& geo, cons
     return names;
 }
 
+// Expand the leading string-hasher id ('#1f' or '#1f:2') of a mapped name, repeatedly, so that
+// names of shapes that carry a StringHasher can be compared as text (GH-26889)
+static std::string dehashedElementName(const App::StringHasherRef& hasher, std::string name)
+{
+    for (int depth = 0; hasher && depth < 64 && name.starts_with('#'); ++depth) {
+        auto end = name.find(';');
+        std::string token = name.substr(0, end);
+        auto id = App::StringID::fromString(token.c_str(), true, static_cast<int>(token.size()));
+        auto sid = id ? hasher->getID(id) : App::StringIDRef();
+        if (!sid || sid.isHashed()) {
+            break;
+        }
+        name.replace(0, token.size(), Data::MappedName(sid).toString());
+    }
+    return name;
+}
+
 // A referenced name that only gained or lost a postfix (e.g. ';:G;OFF;...' when a binder's
 // offset turns on or off) still identifies the element if exactly one name matches (GH-23339)
 static std::vector<std::string> rescueRenamedElement(const GeoFeature& geo, const char* element)
@@ -477,9 +494,10 @@ static std::vector<std::string> rescueRenamedElement(const GeoFeature& geo, cons
         mapped.resize(dot);
     }
     const std::string postfix = std::string(Data::ELEMENT_MAP_PREFIX) + ":";
+    mapped = dehashedElementName(data->Hasher, mapped);
     std::vector<std::string> names;
     for (const auto& item : data->getElementMap()) {
-        std::string current = item.name.toString();
+        std::string current = dehashedElementName(data->Hasher, item.name.toString());
         bool gained = current.size() > mapped.size() && current.starts_with(mapped)
             && current.compare(mapped.size(), postfix.size(), postfix) == 0;
         bool lost = mapped.size() > current.size() && mapped.starts_with(current)
