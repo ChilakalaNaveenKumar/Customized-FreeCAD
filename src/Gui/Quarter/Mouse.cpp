@@ -154,10 +154,10 @@ MouseP::mouseMoveEvent(QMouseEvent * event)
 {
   PUBLIC(this)->setModifiers(this->location2, event);
 
-  assert(this->windowsize[1] != -1);
+  // use the same window size as the button and wheel events
   SbVec2s pos = InputDevice::toDevicePixelPosition(
       getLocalPosition(event),
-      this->windowsize,
+      PUBLIC(this)->windowsize,
       publ->quarter->devicePixelRatio());
   this->location2->setPosition(pos);
   this->mousebutton->setPosition(pos);

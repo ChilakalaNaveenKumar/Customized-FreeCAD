@@ -188,6 +188,10 @@ EventFilter::EventFilter(QObject * parent)
   PRIVATE(this)->devices += new SpaceNavigatorDevice(quarter);
 #endif // HAVE_SPACENAV_LIB
 
+  // devices otherwise have no window size until the first resize event
+  for (InputDevice * device : std::as_const(PRIVATE(this)->devices)) {
+    device->setWindowSize(PRIVATE(this)->windowsize);
+  }
 }
 
 EventFilter::~EventFilter()
@@ -203,6 +207,7 @@ void
 EventFilter::registerInputDevice(InputDevice * device)
 {
   PRIVATE(this)->devices += device;
+  device->setWindowSize(PRIVATE(this)->windowsize);
 }
 
 /*!
