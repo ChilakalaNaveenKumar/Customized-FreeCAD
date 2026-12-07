@@ -162,7 +162,7 @@ bool Array2DModel::insertRows(int row, int count, const QModelIndex& parent)
 
     endInsertRows();
 
-    return false;
+    return true;
 }
 
 bool Array2DModel::removeRows(int row, int count, const QModelIndex& parent)
@@ -175,7 +175,7 @@ bool Array2DModel::removeRows(int row, int count, const QModelIndex& parent)
 
     endRemoveRows();
 
-    return false;
+    return true;
 }
 
 bool Array2DModel::insertColumns(int column, int count, const QModelIndex& parent)
@@ -300,7 +300,7 @@ bool Array3DDepthModel::insertRows(int row, int count, const QModelIndex& parent
 
     endInsertRows();
 
-    return false;
+    return true;
 }
 
 bool Array3DDepthModel::removeRows(int row, int count, const QModelIndex& parent)
@@ -313,7 +313,7 @@ bool Array3DDepthModel::removeRows(int row, int count, const QModelIndex& parent
 
     endRemoveRows();
 
-    return false;
+    return true;
 }
 
 bool Array3DDepthModel::insertColumns(int column, int count, const QModelIndex& parent)
@@ -464,7 +464,8 @@ bool Array3DModel::insertRows(int row, int count, const QModelIndex& parent)
     for (int i = 0; i < count; i++) {
         auto rowPtr = std::make_shared<QList<Base::Quantity>>();
         for (int j = 0; j < columns; j++) {
-            rowPtr->push_back(_property->getColumnNull(j).value<Base::Quantity>());
+            // column 0 holds the depth, the model columns start at property column 1
+            rowPtr->push_back(_property->getColumnNull(j + 1).value<Base::Quantity>());
         }
 
         _value->insertRow(row, rowPtr);
@@ -472,7 +473,7 @@ bool Array3DModel::insertRows(int row, int count, const QModelIndex& parent)
 
     endInsertRows();
 
-    return false;
+    return true;
 }
 
 bool Array3DModel::removeRows(int row, int count, const QModelIndex& parent)
@@ -485,7 +486,7 @@ bool Array3DModel::removeRows(int row, int count, const QModelIndex& parent)
 
     endRemoveRows();
 
-    return false;
+    return true;
 }
 
 bool Array3DModel::insertColumns(int column, int count, const QModelIndex& parent)
