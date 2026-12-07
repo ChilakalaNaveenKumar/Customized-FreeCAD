@@ -115,9 +115,12 @@ static bool desktopFileIsAvailable(const QString&)
 }
 #endif
 
-static void displayInfo(const std::string& msg, bool preformatted = true)
+static void displayInfo(const std::string& msg, [[maybe_unused]] bool preformatted = true)
 {
-    if (inGuiMode()) {
+    std::cout << msg << std::flush;
+#if defined(_MSC_VER)
+    // only a Windows GUI build without a console needs the box; it hangs headless runs (GH-26817)
+    if (inGuiMode() && GetConsoleWindow() == nullptr) {
         QString qMsg = QString::fromStdString(msg);
         QString appName = QString::fromStdString(App::Application::getExecutableName());
         QMessageBox msgBox;
@@ -127,9 +130,7 @@ static void displayInfo(const std::string& msg, bool preformatted = true)
         msgBox.setText(preformatted ? QStringLiteral("<pre>%1</pre>").arg(qMsg) : qMsg);
         msgBox.exec();
     }
-    else {
-        std::cout << msg;
-    }
+#endif
 }
 
 static void displayCritical(const QString& msg, bool preformatted = true)
