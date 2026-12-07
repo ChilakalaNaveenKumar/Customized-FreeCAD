@@ -430,7 +430,9 @@ Base::LocalizedNumberResult Base::scanLocalizedNumber(
             }
             int nextDigit = 0;
             std::size_t nextDigitLength = 0;
-            if (next < input.size()
+            // '5.00 1/mm' is how an inverse unit is written, not a digit group (GH-15148)
+            const bool inverseUnit = input.substr(next).starts_with("1/");
+            if (next < input.size() && !inverseUnit
                 && localizedDigitAt(input, next, locale, nextDigit, nextDigitLength)) {
                 return invalid(
                     NumericDiagnosticKind::UnexpectedSeparator,

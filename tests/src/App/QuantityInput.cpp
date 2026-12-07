@@ -1258,3 +1258,60 @@ TEST(QuantityInput, AdditiveTermsKeepQuantitySemantics)
 }
 
 }  // namespace App::QuantityInputTest
+
+// GH-15148: the text the spin box shows for an inverse unit is accepted back
+TEST(QuantityInput, AcceptsInverseUnitText)
+{
+    using namespace App;
+    const Base::NumericLocaleContext locale {"en_US", ".", ",", "+", "-", 3, 3, "0"};
+    tests::initApplication();
+    ScopedExpressionOwner owner;
+    const auto path = owner.path();
+    for (const auto& [input, unit, display] :
+         {std::tuple {"5.00 1/mm", Base::Unit::InverseLength, "1/mm"},
+          std::tuple {"500.00 1/cm^2", Base::Unit::InverseArea, "1/cm^2"},
+          std::tuple {"5.00 1/mm^3", Base::Unit::InverseVolume, "1/mm^3"}}) {
+        QuantityConstraints constraints;
+        constraints.requiredUnit = unit;
+        // the grammars the spin boxes use; the expression grammar has no 'number 1/unit' rule
+        for (const auto grammar :
+             {QuantityInputGrammar::Quantity, QuantityInputGrammar::QuantityFirst}) {
+            const auto result = App::interpretQuantityInput(
+                input,
+                grammar,
+                path,
+                QuantityInputUnit {unit, display},
+                locale,
+                InputPhase::Commit,
+                constraints
+            );
+            EXPECT_EQ(result.status, InputStatus::Acceptable)
+                << input << " grammar " << static_cast<int>(grammar) << " diag "
+                << (result.diagnostic ? static_cast<int>(result.diagnostic->kind) : -1);
+            ASSERT_TRUE(result.quantity) << input;
+            EXPECT_DOUBLE_EQ(result.quantity->getValue(), 5.0) << input;
+        }
+    }
+}
+
+// GH-15148 with a decimal comma: the spin box text '5,00 1/mm' is accepted back
+TEST(QuantityInput, AcceptsInverseUnitTextWithDecimalComma)
+{
+    using namespace App;
+    tests::initApplication();
+    ScopedExpressionOwner owner;
+    const Base::NumericLocaleContext german {"de_DE", ",", ".", "+", "-", 3, 3, "0"};
+    QuantityConstraints constraints;
+    constraints.requiredUnit = Base::Unit::InverseLength;
+    const auto result = App::interpretQuantityInput(
+        "5,00 1/mm",
+        QuantityInputGrammar::QuantityFirst,
+        owner.path(),
+        QuantityInputUnit {Base::Unit::InverseLength, "1/mm"},
+        german,
+        InputPhase::Commit,
+        constraints
+    );
+    ASSERT_EQ(result.status, InputStatus::Acceptable);
+    EXPECT_DOUBLE_EQ(result.quantity->getValue(), 5.0);
+}
