@@ -283,14 +283,18 @@ Py::Object MainWindowPy::showHint(const Py::Tuple& args)
         hints.push_back(hintFromPyObject(arg));
     }
 
-    _mw->showHints(hints);
+    if (_mw) {
+        _mw->showHints(hints);
+    }
 
     return Py::None();
 }
 
 Py::Object MainWindowPy::hideHint(const Py::Tuple&)
 {
-    _mw->hideHints();
+    if (_mw) {
+        _mw->hideHints();
+    }
 
     return Py::None();
 }
