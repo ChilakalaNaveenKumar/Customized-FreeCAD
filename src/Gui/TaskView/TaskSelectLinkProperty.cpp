@@ -85,6 +85,7 @@ TaskSelectLinkProperty::TaskSelectLinkProperty(const char* sFilter, App::Propert
 TaskSelectLinkProperty::~TaskSelectLinkProperty()
 {
     delete ui;
+    delete Filter;
     Gui::Selection().Detach(this);
 }
 
@@ -125,7 +126,8 @@ void TaskSelectLinkProperty::activate()
     // first clear the selection
     Gui::Selection().clearSelection();
     // set the gate for the filter
-    Gui::Selection().addSelectionGate(new SelectionFilterGate(Filter));
+    // the gate deletes its filter when removed, so it gets its own copy
+    Gui::Selection().addSelectionGate(new SelectionFilterGate(Filter->getFilter().c_str()));
 
     // In case of LinkSub property
     if (LinkSub) {
