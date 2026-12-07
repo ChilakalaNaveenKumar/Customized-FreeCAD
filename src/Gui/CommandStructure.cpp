@@ -78,12 +78,22 @@ void StdCmdPart::activated(int iMsg)
         QObject::tr("Part").toUtf8().data()
     );
 
+    // objects sharing a parent group get the new Part in that parent, so they keep their
+    // global placement (GH-33727)
     doCommand(
         Doc,
         "selected_objects = Gui.Selection.getSelection()\n"
         "if len(selected_objects) > 1:\n"
+        "    parents = [obj.getParentGeoFeatureGroup() for obj in selected_objects]\n"
+        "    view = Gui.activeView()\n"
+        "    active = hasattr(view, 'getActiveObject') and "
+        "(view.getActiveObject('%s') or view.getActiveObject('%s'))\n"
+        "    if parents[0] and not active and all(p == parents[0] for p in parents):\n"
+        "        parents[0].addObject(App.activeDocument().%s)\n"
         "    for obj in selected_objects:\n"
         "        App.activeDocument().%s.addObject(obj)\n",
+        PARTKEY,
+        ASSEMBLYKEY,
         PartName.c_str(),
         PartName.c_str()
     );
