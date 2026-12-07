@@ -1528,7 +1528,7 @@ std::vector<SelectionObject> SelectionSingleton::selStackGet(
         if (index >= (int)_SelStackForward.size()) {
             return {};
         }
-        item = &_SelStackBack[_SelStackForward.size() - 1 - index];
+        item = &_SelStackForward[_SelStackForward.size() - 1 - index];
     }
 
     std::list<_SelObj> selList;
@@ -2849,7 +2849,7 @@ PyObject* SelectionSingleton::sAddSelectionGate(PyObject* /*self*/, PyObject* ar
 
     PyErr_Clear();
     PyObject* filterPy;
-    if (PyArg_ParseTuple(args, "O!|i", SelectionFilterPy::type_object(), &filterPy, resolve)) {
+    if (PyArg_ParseTuple(args, "O!|i", SelectionFilterPy::type_object(), &filterPy, &resolve)) {
         PY_TRY
         {
             Selection().addSelectionGate(
