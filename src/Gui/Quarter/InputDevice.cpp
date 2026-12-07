@@ -68,8 +68,10 @@ InputDevice::toDevicePixelPosition(
 )
 {
   int xpos = static_cast<int>(std::lround(logicalPosition.x() * devicePixelRatio));
+  // flip in device pixels: Coin's viewport is static_cast<int>(dpr * logical height) tall
+  const int deviceHeight = static_cast<int>(devicePixelRatio * logicalWindowSize[1]);
   int ypos = static_cast<int>(
-      std::lround((logicalWindowSize[1] - logicalPosition.y() - 1.0) * devicePixelRatio));
+      std::lround(deviceHeight - 1.0 - logicalPosition.y() * devicePixelRatio));
 
   constexpr int ShortMin = std::numeric_limits<short>::min();
   constexpr int ShortMax = std::numeric_limits<short>::max();

@@ -32,6 +32,7 @@ add_executable(Gui_tests_run
         PreferencePackTest.cpp
         PythonTracingTest.cpp
         QtCoinCompatibilityTest.cpp
+        QuarterInputDeviceTest.cpp
         QuarterKeyboardTest.cpp
         SelectionTest.cpp
         SoFCOffscreenRendererTest.cpp
