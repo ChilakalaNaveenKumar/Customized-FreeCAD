@@ -422,6 +422,22 @@ class TestFemAppObjects(unittest.TestCase):
         cut = ObjectsFem.makePostVtkFilterCutFunction(doc, pipeline)
         self.assertEqual(cut.TypeId, "Fem::FemPostCutFilter")
 
+    def test_nodes_by_face_and_edge(self):
+        import Fem
+        import Part
+
+        box = Part.makeBox(10, 10, 10)
+        mesh = Fem.FemMesh()
+        points = [(0, 0, 0), (5, 5, 0), (5, 5, 5), (10, 10, 10), (0, 5, 0)]
+        for i, p in enumerate(points):
+            mesh.addNode(*p, i + 1)
+        face = [f for f in box.Faces if abs(f.CenterOfMass.z) < 1e-9][0]
+        self.assertEqual(sorted(mesh.getNodesByFace(face)), [1, 2, 5])
+        edge = [
+            e for e in box.Edges if abs(e.CenterOfMass.y) < 1e-9 and abs(e.CenterOfMass.z) < 1e-9
+        ]
+        self.assertEqual(sorted(mesh.getNodesByEdge(edge[0])), [1])
+
     def test_pulley_belt_angle_out_of_range(self):
         doc = FreeCAD.newDocument("PulleyBelt")
         pulley = doc.addObject("Fem::ConstraintPulley", "Pulley")

@@ -619,8 +619,8 @@ std::set<int> FemMesh::getNodesBySolid(const TopoDS_Solid& solid) const
             BRepBuilderAPI_MakeVertex aBuilder(gp_Pnt(vec.x, vec.y, vec.z));
             TopoDS_Shape s = aBuilder.Vertex();
             // measure distance
+            // the constructor already performs the measurement
             BRepExtrema_DistShapeShape measure(solid, s);
-            measure.Perform();
             if (!measure.IsDone() || measure.NbSolution() < 1) {
                 continue;
             }
@@ -673,8 +673,8 @@ std::set<int> FemMesh::getNodesByFace(const TopoDS_Face& face) const
             BRepBuilderAPI_MakeVertex aBuilder(gp_Pnt(vec.x, vec.y, vec.z));
             TopoDS_Shape s = aBuilder.Vertex();
             // measure distance
+            // the constructor already performs the measurement
             BRepExtrema_DistShapeShape measure(face, s);
-            measure.Perform();
             if (!measure.IsDone() || measure.NbSolution() < 1) {
                 continue;
             }
@@ -724,8 +724,8 @@ std::set<int> FemMesh::getNodesByEdge(const TopoDS_Edge& edge) const
             BRepBuilderAPI_MakeVertex aBuilder(gp_Pnt(vec.x, vec.y, vec.z));
             TopoDS_Shape s = aBuilder.Vertex();
             // measure distance
+            // the constructor already performs the measurement
             BRepExtrema_DistShapeShape measure(edge, s);
-            measure.Perform();
             if (!measure.IsDone() || measure.NbSolution() < 1) {
                 continue;
             }
