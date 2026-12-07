@@ -157,6 +157,13 @@ class PropertyBool(Property):
 
     def valueFromString(self, string):
         try:
+            if isinstance(string, str):
+                text = string.strip().lower()
+                if text in ("true", "1", "yes", "on"):
+                    return True
+                if text in ("false", "0", "no", "off", ""):
+                    return False
+                raise ValueError(f"not a boolean: '{string}'")
             return bool(string)
         except ValueError:
             Path.Log.error(f"{self.category}.{self.name} [{self.propType}] : '{string}'")

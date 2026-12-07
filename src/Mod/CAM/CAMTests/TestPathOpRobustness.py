@@ -8,6 +8,8 @@ import Part
 import Path
 from Path.Tool.toolbit import ToolBitEndmill
 from Path.Tool.shape import ToolBitShapeEndmill
+import Path.Base.Property as PathProperty
+import Path.Base.SetupSheetOpPrototype as PathPrototype
 import Path.Main.Job as PathJob
 import PathScripts.PathUtils as PathUtils
 import Path.Op.Custom as PathCustom
@@ -125,3 +127,13 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
     def test70_toolbit_property_label(self):
         bit = ToolBitEndmill(ToolBitShapeEndmill("e1"), id="label_test")
         self.assertEqual(bit.get_property_label_from_name("Diameter"), "Diameter")
+
+    def test80_setup_sheet_bool_from_string(self):
+        """The text 'False' that a template export writes imports as False."""
+        for cls in (PathProperty.PropertyBool, PathPrototype.PropertyBool):
+            prop = cls("Flag", "App::PropertyBool", "Test", "doc")
+            for text, expected in (("True", True), ("False", False), ("0", False), ("1", True)):
+                with self.subTest(cls=cls.__module__, text=text):
+                    self.assertIs(prop.valueFromString(text), expected)
+            with self.assertRaises(ValueError):
+                prop.valueFromString("maybe")
