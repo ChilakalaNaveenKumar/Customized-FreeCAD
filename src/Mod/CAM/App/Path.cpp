@@ -24,6 +24,7 @@
 
 #include <App/Application.h>
 #include <Base/Console.h>
+#include <Base/Exception.h>
 #include <Base/Reader.h>
 #include <Base/Stream.h>
 #include <Base/Writer.h>
@@ -608,7 +609,14 @@ void Toolpath::RestoreDocFile(Base::Reader& reader)
     while (std::getline(reader.getStream(), line)) {
         if (!line.empty()) {
             Command cmd;
-            cmd.setFromGCode(line);
+            try {
+                cmd.setFromGCode(line);
+            }
+            catch (const Base::Exception& e) {
+                // keep the other commands of the toolpath
+                Base::Console().warning("Skipping unreadable toolpath line '{}': {}\n", line, e.what());
+                continue;
+            }
             addCommandNoRecalc(cmd);
         }
     }

@@ -22,6 +22,8 @@
 # ***************************************************************************
 
 import math
+import os
+import tempfile
 
 import FreeCAD
 import Path
@@ -285,3 +287,42 @@ G0 Z0.500000
         for gcode, area in zip(plunge_gcodes, areas_cleared):
             with self.subTest(gcode=gcode):
                 self.assertAlmostEqual(area, math.pi * radius**2)
+
+    def test_comment_with_semicolon(self):
+        """A '; ' inside a parenthesis comment is part of the comment, not an annotation."""
+        for text in ("(a comment; with a semicolon)", "(Tool: 6mm; 2 flute)"):
+            with self.subTest(text=text):
+                c = Path.Command(text)
+                self.assertEqual(c.Name, text)
+                self.assertEqual(c.Annotations, {})
+
+        c = Path.Command("(note; x); key:'v'")
+        self.assertEqual(c.Name, "(note; x)")
+        self.assertEqual(c.Annotations, {"key": "v"})
+
+    def test_comment_with_semicolon_survives_save(self):
+        """A toolpath with such a comment keeps all its commands after save and reopen."""
+        doc = FreeCAD.newDocument("TestPathSemicolon")
+        try:
+            obj = doc.addObject("Path::Feature", "P")
+            obj.Path = Path.Path(
+                [
+                    Path.Command("(a comment; with a semicolon)"),
+                    Path.Command("G0", {"X": 1, "Y": 2}),
+                    Path.Command("G1", {"X": 5, "F": 100}),
+                ]
+            )
+            fn = os.path.join(tempfile.mkdtemp(), "semicolon.FCStd")
+            doc.saveAs(fn)
+            FreeCAD.closeDocument(doc.Name)
+            doc = FreeCAD.openDocument(fn)
+            self.assertEqual(doc.P.Path.Size, 3)
+        finally:
+            FreeCAD.closeDocument(doc.Name)
+
+    def test_parameters_getter_returns_a_copy(self):
+        """Editing the dict from Command.Parameters does not change the command or its cache."""
+        c = Path.Command("G1", {"X": 1})
+        c.Parameters["X"] = 5
+        self.assertEqual(c.Parameters["X"], 1.0)
+        self.assertEqual(c.toGCode(), "G1 X1.000000")

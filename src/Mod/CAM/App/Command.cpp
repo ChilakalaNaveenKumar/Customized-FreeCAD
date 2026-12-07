@@ -181,10 +181,20 @@ void Command::setFromGCode(const std::string& str)
     std::string gcode_part = str;
     std::string annotation_part;
 
-    auto comment_pos = str.find("; ");
-    if (comment_pos != std::string::npos) {
-        gcode_part = str.substr(0, comment_pos);
-        annotation_part = str.substr(comment_pos + 1);  // length of "; "
+    // A "; " inside a parenthesis comment belongs to the comment text.
+    int depth = 0;
+    for (std::size_t i = 0; i + 1 < str.size(); i++) {
+        if (str[i] == '(') {
+            depth++;
+        }
+        else if (str[i] == ')' && depth > 0) {
+            depth--;
+        }
+        else if (depth == 0 && str[i] == ';' && str[i + 1] == ' ') {
+            gcode_part = str.substr(0, i);
+            annotation_part = str.substr(i + 1);
+            break;
+        }
     }
 
     std::string mode = "none";
