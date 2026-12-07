@@ -994,6 +994,9 @@ void NavigationStyle::zoom(SoCamera* cam, float diffvalue)
 
     // This will be in the range of <0, ->>.
     auto multiplicator = float(exp(diffvalue));
+    // sqrt(FLT_MAX) == ~ 1e+19, which should be both safe for further
+    // calculations and ok for the end-user and app-programmer.
+    const float maxDistance = std::sqrt(std::numeric_limits<float>::max());
 
     if (t.isDerivedFrom(SoOrthographicCamera::getClassTypeId())) {
 
@@ -1003,7 +1006,11 @@ void NavigationStyle::zoom(SoCamera* cam, float diffvalue)
         // "shrink" the projection size of the model / scene.
 
         auto oc = static_cast<SoOrthographicCamera*>(cam);
-        oc->height = oc->height.getValue() * multiplicator;
+        const float newHeight = oc->height.getValue() * multiplicator;
+        // Same bound as the distance check below: an infinite height breaks all later view maths
+        if (newHeight <= maxDistance) {
+            oc->height = newHeight;
+        }
     }
     else {
         // FrustumCamera can be found in the SmallChange CVS module (it's
@@ -1048,9 +1055,6 @@ void NavigationStyle::zoom(SoCamera* cam, float diffvalue)
         // inversely; isinfite()), but those only became standardized with
         // C99.)
         const float distorigo = newpos.length();
-        // sqrt(FLT_MAX) == ~ 1e+19, which should be both safe for further
-        // calculations and ok for the end-user and app-programmer.
-        float maxDistance = std::sqrt(std::numeric_limits<float>::max());
         if (distorigo > maxDistance) {
             // do nothing here
         }

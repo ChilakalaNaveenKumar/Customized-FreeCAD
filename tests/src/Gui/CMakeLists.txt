@@ -28,6 +28,7 @@ add_executable(Gui_tests_run
         ViewProviderDoubleClick.cpp
         NativeGesturePinchTest.cpp
         NavigationStylePinchTest.cpp
+        NavigationStyleZoomTest.cpp
         NavigationStyleWheelTest.cpp
         PreferencePackTest.cpp
         PythonTracingTest.cpp
