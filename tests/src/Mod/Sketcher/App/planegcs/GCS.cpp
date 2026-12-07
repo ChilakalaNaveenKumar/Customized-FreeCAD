@@ -50,3 +50,33 @@ TEST_F(GCSTest, clearConstraints)  // NOLINT
     // Assert
     EXPECT_EQ(0, System()->getNumberOfConstraints());
 }
+
+TEST_F(GCSTest, p2pAngleKeepsTag)  // NOLINT
+{
+    double x1 = 0.0, y1 = 0.0, x2 = 1.0, y2 = 1.0, angle = 0.5;
+    GCS::Point p1, p2;
+    p1.x = &x1;
+    p1.y = &y1;
+    p2.x = &x2;
+    p2.y = &y2;
+
+    System()->addConstraintP2PAngle(p1, p2, &angle, 5, true);
+
+    EXPECT_EQ(1, System()->getNumberOfConstraints(5));
+}
+
+TEST_F(GCSTest, proportionalConstraintSolvesWithRatio)  // NOLINT
+{
+    double radius = 1.0, diameter = 1.0, five = 5.0;
+    System()->addConstraintEqual(&radius, &five, 1, true);
+    System()->addConstraintProportional(&radius, &diameter, 0.5, 2, true);
+    GCS::VEC_pD unknowns {&radius, &diameter};
+    System()->declareUnknowns(unknowns);
+    System()->initSolution();
+
+    System()->solve(unknowns);
+    System()->applySolution();
+
+    EXPECT_NEAR(radius, 5.0, 1e-6);
+    EXPECT_NEAR(diameter, 10.0, 1e-6);
+}

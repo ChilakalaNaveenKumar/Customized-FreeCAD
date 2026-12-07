@@ -653,9 +653,9 @@ int System::addConstraintP2PAngle(Point& p1, Point& p2, double* angle, double in
     return addConstraint(constr);
 }
 
-int System::addConstraintP2PAngle(Point& p1, Point& p2, double* angle, int /*tagId*/, bool driving)
+int System::addConstraintP2PAngle(Point& p1, Point& p2, double* angle, int tagId, bool driving)
 {
-    return addConstraintP2PAngle(p1, p2, angle, 0., 0, driving);
+    return addConstraintP2PAngle(p1, p2, angle, 0., tagId, driving);
 }
 
 int System::addConstraintP2LDistance(Point& p, Line& l, double* distance, bool ccw, int tagId, bool driving)
@@ -1812,7 +1812,8 @@ void System::initSolution(Algorithm alg)
         VEC_pD reducedParams = plist;
 
         for (const auto& constr : clistR) {
-            if (!(constr->getTag() >= 0 && constr->getTypeId() == Equal)) {
+            if (!(constr->getTag() >= 0 && constr->getTypeId() == Equal)
+                || static_cast<ConstraintEqual*>(constr)->getRatio() != 1.0) {
                 continue;
             }
             const auto it1 = pIndex.find(constr->params()[0]);

@@ -2,6 +2,8 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+
 #include <FCConfig.h>
 
 #include <App/Document.h>
@@ -147,4 +149,37 @@ TEST_F(SketchObjectTest, testAddCopyWithConstrainedDisplacementAddsConstructionL
     getObject()->addCopy({geoId}, Base::Vector3d(10, 0, 0), false, false, 2, 1, true, 1.0);
 
     EXPECT_EQ(getObject()->getHighestCurveIndex(), 2);
+}
+
+TEST_F(SketchObjectTest, testMoveWholeBSplineTranslatesAllPoles)
+{
+    auto bsp = SketcherTestHelpers::createTypicalNonPeriodicBSpline();
+    int geoId = getObject()->addGeometry(bsp.get());
+    auto before
+        = static_cast<const Part::GeomBSplineCurve*>(getObject()->getGeometry(geoId))->getPoles();
+    Base::Vector3d centroid;
+    for (auto& p : before) {
+        centroid += p;
+    }
+    centroid /= static_cast<double>(before.size());
+    Base::Vector3d target = centroid + Base::Vector3d(3.0, -2.0, 0.0);
+
+    getObject()->moveGeometry(geoId, PointPos::none, target, false, true);
+
+    auto after
+        = static_cast<const Part::GeomBSplineCurve*>(getObject()->getGeometry(geoId))->getPoles();
+    ASSERT_EQ(after.size(), before.size());
+    for (std::size_t i = 0; i < before.size(); i++) {
+        EXPECT_NEAR(after[i].x - before[i].x, 3.0, 1e-6);
+        EXPECT_NEAR(after[i].y - before[i].y, -2.0, 1e-6);
+    }
+}
+
+TEST_F(SketchObjectTest, testRelativeMoveWithNothingToMoveDoesNotWriteOutOfBounds)
+{
+    addLine(getObject(), 0, 0, 10, 0);
+
+    getObject()->moveGeometries({}, Base::Vector3d(1, 1, 0), true, true);
+
+    SUCCEED();
 }

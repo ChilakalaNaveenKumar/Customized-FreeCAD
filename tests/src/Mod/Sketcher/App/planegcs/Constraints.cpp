@@ -178,3 +178,11 @@ TEST_F(ConstraintsTest, tangentBSplineAndArc)  // NOLINT
         0.005
     );
 }
+
+TEST_F(ConstraintsTest, equalGradientHonoursRatio)  // NOLINT
+{
+    double a = 1.0, b = 1.0;
+    GCS::ConstraintEqual constraint(&a, &b, 0.5);
+
+    EXPECT_NEAR(constraint.grad(&b) / constraint.grad(&a), -0.5, 1e-12);
+}

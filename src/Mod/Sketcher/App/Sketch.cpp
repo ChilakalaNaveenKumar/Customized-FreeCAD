@@ -2625,9 +2625,14 @@ int Sketch::addConstraints(const std::vector<Constraint*>& ConstraintList)
     int cid = 0;
 
     for (auto it = ConstraintList.cbegin(); it != ConstraintList.cend(); ++it, ++cid) {
+        const int counterBefore = ConstraintsCounter;
         rtn = addConstraint(*it);
 
         if (rtn == -1) {
+            // a malformed constraint still takes its tag so later ones keep their ids
+            if (ConstraintsCounter == counterBefore) {
+                ++ConstraintsCounter;
+            }
             int humanConstraintId = cid + 1;
             Base::Console().error("Sketcher constraint number {} is malformed!\n", humanConstraintId);
             MalformedConstraints.push_back(humanConstraintId);
@@ -2647,9 +2652,14 @@ int Sketch::addConstraints(
     int cid = 0;
     for (auto it = ConstraintList.cbegin(); it != ConstraintList.cend(); ++it, ++cid) {
         if (!unenforceableConstraints[cid] && (*it)->Type != Block && (*it)->isActive) {
+            const int counterBefore = ConstraintsCounter;
             rtn = addConstraint(*it);
 
             if (rtn == -1) {
+                // a malformed constraint still takes its tag so later ones keep their ids
+                if (ConstraintsCounter == counterBefore) {
+                    ++ConstraintsCounter;
+                }
                 int humanConstraintId = cid + 1;
                 Base::Console().error("Sketcher constraint number {} is malformed!\n", humanConstraintId);
                 MalformedConstraints.push_back(humanConstraintId);
@@ -5492,7 +5502,7 @@ GCS::SolveStatus Sketch::moveGeometries(
     }
 
     if (relative) {
-        for (size_t i = 0; i < MoveParameters.size() - 1; i += 2) {
+        for (size_t i = 0; i + 1 < MoveParameters.size(); i += 2) {
             MoveParameters[i] = InitParameters[i] + toPoint.x;
             MoveParameters[i + 1] = InitParameters[i + 1] + toPoint.y;
         }
@@ -5557,7 +5567,6 @@ GCS::SolveStatus Sketch::moveGeometries(
                     for (size_t j = 0; j < bsp.poles.size() * 2; j += 2) {
                         cx += InitParameters[i + j];
                         cy += InitParameters[i + j + 1];
-                        j += 2;
                     }
 
                     cx /= bsp.poles.size();
@@ -5566,7 +5575,6 @@ GCS::SolveStatus Sketch::moveGeometries(
                     for (size_t j = 0; j < bsp.poles.size() * 2; j += 2) {
                         MoveParameters[i + j] = toPoint.x + InitParameters[i + j] - cx;
                         MoveParameters[i + j + 1] = toPoint.y + InitParameters[i + j + 1] - cy;
-                        j += 2;
                     }
                     i += bsp.poles.size() * 2;
                 }
