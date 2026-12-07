@@ -307,11 +307,13 @@ QSizeF ViewProviderImagePlane::defaultSizeOfSvg(const char* filename) const
 
 QSizeF ViewProviderImagePlane::getSizeInMM(const QImage& img) const
 {
-    double xPixelsPerM = img.dotsPerMeterX();
+    // images without resolution metadata fall back to Qt's default of 96 dpi
+    constexpr double defaultPixelsPerM = 3780.0;
+    double xPixelsPerM = img.dotsPerMeterX() > 0 ? img.dotsPerMeterX() : defaultPixelsPerM;
     double width = img.width();
     width = width * 1000 / xPixelsPerM;
 
-    double yPixelsPerM = img.dotsPerMeterY();
+    double yPixelsPerM = img.dotsPerMeterY() > 0 ? img.dotsPerMeterY() : defaultPixelsPerM;
     double height = img.height();
     height = height * 1000 / yPixelsPerM;
 
