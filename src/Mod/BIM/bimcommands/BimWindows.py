@@ -23,6 +23,7 @@
 
 import FreeCAD
 import FreeCADGui
+from draftutils.units import safe_quantity
 
 QT_TRANSLATE_NOOP = FreeCAD.Qt.QT_TRANSLATE_NOOP
 translate = FreeCAD.Qt.translate
@@ -170,7 +171,7 @@ class BIM_Windows_TaskPanel:
             FreeCADGui.ActiveDocument.ActiveView.sendMessage("ViewSelection")
 
     def setWidth(self):
-        val = FreeCAD.Units.Quantity(self.form.windowWidth.text()).Value
+        val = safe_quantity(self.form.windowWidth.text()).Value
         if val:
             for it in self.form.windows.selectedItems():
                 window = FreeCAD.ActiveDocument.getObject(it.toolTip(0))
@@ -179,7 +180,7 @@ class BIM_Windows_TaskPanel:
             self.update()
 
     def setHeight(self):
-        val = FreeCAD.Units.Quantity(self.form.windowHeight.text()).Value
+        val = safe_quantity(self.form.windowHeight.text()).Value
         if val:
             for it in self.form.windows.selectedItems():
                 window = FreeCAD.ActiveDocument.getObject(it.toolTip(0))

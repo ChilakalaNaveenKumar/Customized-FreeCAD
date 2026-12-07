@@ -714,7 +714,8 @@ class SH3DImporter:
             self.set_property(ground, "App::PropertyString", "id", "The ground's id", "ground")
 
         set_color_and_transparency(ground, self.site.groundColor)
-        ground.ViewObject.Transparency = 50
+        if ground.ViewObject:
+            ground.ViewObject.Transparency = 50
 
         self.add_fc_objects(ground)
 
@@ -1129,8 +1130,9 @@ class BaseHandler:
     def _debug_point(self, coord, label, color=RED):
         part = Draft.make_point(coord)
         part.Label = label
-        part.ViewObject.PointSize = 5
-        part.ViewObject.PointColor = color
+        if part.ViewObject:
+            part.ViewObject.PointSize = 5
+            part.ViewObject.PointColor = color
         App.ActiveDocument.DEBUG_GEOMETRY.addObject(part)
         return part
 
@@ -1139,8 +1141,9 @@ class BaseHandler:
         if placement:
             part.Placement = placement
         part.Label = label
-        part.ViewObject.LineWidth = 5
-        part.ViewObject.LineColor = color
+        if part.ViewObject:
+            part.ViewObject.LineWidth = 5
+            part.ViewObject.LineColor = color
         App.ActiveDocument.DEBUG_GEOMETRY.addObject(part)
         return part
 
@@ -1149,12 +1152,13 @@ class BaseHandler:
         if placement:
             part.Placement = placement
         part.Label = label
-        part.ViewObject.LineColor = color
-        part.ViewObject.PointSize = 5
-        material = part.ViewObject.ShapeAppearance[0]
-        material.DiffuseColor = color
-        material.Transparency = transparency
-        part.ViewObject.ShapeAppearance = material
+        if part.ViewObject:
+            part.ViewObject.LineColor = color
+            part.ViewObject.PointSize = 5
+            material = part.ViewObject.ShapeAppearance[0]
+            material.DiffuseColor = color
+            material.Transparency = transparency
+            part.ViewObject.ShapeAppearance = material
         App.ActiveDocument.DEBUG_GEOMETRY.addObject(part)
         return part
 
@@ -1238,12 +1242,14 @@ class LevelHandler(BaseHandler):
         group = self._create_group(floor, "ReferenceFacesGroupName", f"References-{floor.Label}")
         if not self.importer.preferences["DEBUG_GEOMETRY"]:
             group.Visibility = False
-            group.ViewObject.ShowInTree = False
+            if group.ViewObject:
+                group.ViewObject.ShowInTree = False
 
         group = self._create_group(floor, "SlabObjectsGroupName", f"SlabObjects-{floor.Label}")
         if not self.importer.preferences["DEBUG_GEOMETRY"]:
             group.Visibility = False
-            group.ViewObject.ShowInTree = False
+            if group.ViewObject:
+                group.ViewObject.ShowInTree = False
 
         if self.importer.preferences["DECORATE_SURFACES"]:
             self._create_group(floor, "DecorationWallsGroupName", f"Decoration-{floor.Label}-Walls")
@@ -1318,7 +1324,8 @@ class LevelHandler(BaseHandler):
             part.Label = f"{floor.Label}-{obj_to_extrude.Label}-extrusion"
             part.recompute(True)
             part.Visibility = False
-            part.ViewObject.ShowInTree = False
+            if part.ViewObject:
+                part.ViewObject.ShowInTree = False
 
             if progress_bar:
                 progress_bar.next()
@@ -1363,7 +1370,7 @@ class LevelHandler(BaseHandler):
 
             slab.Label = f"{floor.Label}-slab"
 
-            if self.importer.preferences["DEBUG_GEOMETRY"]:
+            if self.importer.preferences["DEBUG_GEOMETRY"] and slab.ViewObject:
                 slab.ViewObject.DisplayMode = "Wireframe"
                 slab.ViewObject.DrawStyle = "Dotted"
                 slab.ViewObject.LineColor = ORANGE
@@ -1871,10 +1878,11 @@ class WallHandler(BaseHandler):
             wall = Arch.makeWall(sweep)
 
         if debug_geometry:
-            wall.ViewObject.DisplayMode = "Wireframe"
-            wall.ViewObject.DrawStyle = "Dotted"
-            wall.ViewObject.LineColor = ORANGE
-            wall.ViewObject.LineWidth = 2
+            if wall.ViewObject:
+                wall.ViewObject.DisplayMode = "Wireframe"
+                wall.ViewObject.DrawStyle = "Dotted"
+                wall.ViewObject.LineColor = ORANGE
+                wall.ViewObject.LineWidth = 2
             self._debug_point(spine.Start, f"{wall.Name}-start")
 
         reference_face = self._get_reference_face(wall, is_wall_straight)
@@ -2782,10 +2790,12 @@ class DoorOrWindowHandler(BaseFurnitureHandler):
             window.Opening = 30
 
         # Adjust symbol plan, Sweet Home has the opening in the opposite side by default
-        window.ViewObject.Proxy.invertOpening()
+        # the inversions only edit WindowParts, so run them without a view provider when headless
+        vp = window.ViewObject.Proxy if window.ViewObject else _headless_window_vp(window)
+        vp.invertOpening()
         mirrored = bool(elm.get("modelMirrored", False))
         if mirrored:
-            window.ViewObject.Proxy.invertHinge()
+            vp.invertHinge()
 
         # Finally make sure all the walls are properly cut by the doorOrWndow.
         window.Hosts = [main_wall, *extra_walls] if main_wall else extra_walls
@@ -2954,7 +2964,8 @@ class FurnitureHandler(BaseFurnitureHandler):
         color = elm.get("color", self.importer.preferences["DEFAULT_FURNITURE_COLOR"])
         set_color_and_transparency(furniture, color)
 
-        furniture.ViewObject.DisplayMode = "Flat Lines"
+        if furniture.ViewObject:
+            furniture.ViewObject.DisplayMode = "Flat Lines"
 
         self.setp(
             furniture, "App::PropertyString", "shType", "The element type", "pieceOfFurniture"
@@ -3388,8 +3399,16 @@ def norm_rad_ang(angle: float):
     return (float(angle) % TWO_PI + TWO_PI) % TWO_PI
 
 
+def _headless_window_vp(window):
+    import ArchWindow
+
+    vp = ArchWindow._ViewProviderWindow.__new__(ArchWindow._ViewProviderWindow)
+    vp.Object = window
+    return vp
+
+
 def set_color_and_transparency(obj, color):
-    if not App.GuiUp or not color:
+    if not App.GuiUp or not color or not obj.ViewObject:
         return
 
     view_object = obj.ViewObject
@@ -3442,6 +3461,8 @@ def _hex2transparency(hexcode):
 
 def _color_section(section):
     view = section.ViewObject
+    if view is None:
+        return
     line_colors = [view.LineColor] * len(section.Shape.Edges)
     for i in range(0, len(line_colors)):
         line_colors[i] = hex2rgb(DEBUG_EDGES_COLORS[i % len(DEBUG_EDGES_COLORS)])
@@ -3456,7 +3477,7 @@ def _color_section(section):
 def set_shininess(obj, shininess):
     # TODO: it seems a shininess of 0 means the wall looses its
     # color. We'll leave it at the default setting until a later time
-    if not App.GuiUp or not shininess:
+    if not App.GuiUp or not shininess or not obj.ViewObject:
         return
     if hasattr(obj.ViewObject, "ShapeAppearance"):
         obj.ViewObject.ShapeAppearance[0].Shininess = float(shininess)

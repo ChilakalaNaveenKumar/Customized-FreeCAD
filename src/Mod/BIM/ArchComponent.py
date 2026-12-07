@@ -1498,6 +1498,23 @@ class AreaCalculator:
         if horizontalAreaFaces and hasattr(self.obj, "HorizontalArea"):
             self._computeHorizontalAreaAndPerimeter(horizontalAreaFaces)
 
+    def _flattenFace(self, face):
+        """Fallback projection: drop Z from the discretized wires (planar, non-vertical faces only).
+        Coordinates are rounded: sub-nanometre noise from the roof solver makes OCC reject the face."""
+        import Part
+
+        try:
+            wires = []
+            for w in face.Wires:
+                pts = [FreeCAD.Vector(round(p.x, 4), round(p.y, 4), 0) for p in w.discretize(Deflection=0.1)]
+                if (pts[0] - pts[-1]).Length > 1e-6:
+                    pts.append(pts[0])
+                wires.append(Part.makePolygon(pts))
+            f = Part.makeFace(wires, "Part::FaceMakerCheese", noElementMap=True)
+            return f if f.isValid() and f.Area > 0 else None
+        except Part.OCCError:
+            return None
+
     def _computeHorizontalAreaAndPerimeter(self, horizontalAreaFaces):
         """Compute the horizontal area and perimeter length.
 
@@ -1527,53 +1544,63 @@ class AreaCalculator:
 
         direction = FreeCAD.Vector(0, 0, 1)
         projectedFaces = []
-        for face in horizontalAreaFaces:
-            try:
-                if face.findPlane() is None:
-                    if len(face.Wires) > 1:
-                        # Non-planar faces with holes are not handled properly
-                        FreeCAD.Console.PrintWarning(
-                            translate(
-                                "Arch",
-                                f"Error computing areas for {self.obj.Label}: unable to project "
-                                "non-planar faces with holes. Area values will be reset to 0.\n",
+        try:
+            for face in horizontalAreaFaces:
+                try:
+                    if face.findPlane() is None:
+                        if len(face.Wires) > 1:
+                            # Non-planar faces with holes are not handled properly
+                            FreeCAD.Console.PrintWarning(
+                                translate(
+                                    "Arch",
+                                    f"Error computing areas for {self.obj.Label}: unable to project "
+                                    "non-planar faces with holes. Area values will be reset to 0.\n",
+                                )
                             )
+                            self.resetAreas()
+                            return
+                        wire = TechDraw.findShapeOutline(face, 1, direction)
+                        projectedFace = Part.makeFace(
+                            [wire],
+                            "Part::FaceMakerSimple",
+                            noElementMap=True,
                         )
-                        self.resetAreas()
-                        return
-                    wire = TechDraw.findShapeOutline(face, 1, direction)
-                    projectedFace = Part.makeFace(
-                        [wire],
-                        "Part::FaceMakerSimple",
-                        noElementMap=True,
+                    elif all(e.Curve.TypeId == "Part::GeomLine" for e in face.Edges) and (
+                        flatFace := self._flattenFace(face)
+                    ):
+                        projectedFace = flatFace
+                    else:
+                        edges = TechDraw.project(face, direction)[0].Edges
+                        wires = DraftGeomUtils.findWires(edges)
+                        # Using "Part::FaceMakerCheese" as the face can have holes
+                        projectedFace = Part.makeFace(
+                            wires,
+                            "Part::FaceMakerCheese",
+                            noElementMap=True,
+                        )
+                    # Part.show(projectedFace)
+                    projectedFaces.append(projectedFace)
+                except Part.OCCError:
+                    projectedFace = self._flattenFace(face)
+                    if projectedFace is not None:
+                        projectedFaces.append(projectedFace)
+                        continue
+                    FreeCAD.Console.PrintWarning(
+                        translate(
+                            "Arch",
+                            f"Error computing areas for {self.obj.Label}: unable to project or "
+                            f"make face with normal {face.normalAt(0, 0)}. "
+                            "Area values will be reset to 0.\n",
+                        )
                     )
-                else:
-                    edges = TechDraw.project(face, direction)[0].Edges
-                    wires = DraftGeomUtils.findWires(edges)
-                    # Using "Part::FaceMakerCheese" as the face can have holes
-                    projectedFace = Part.makeFace(
-                        wires,
-                        "Part::FaceMakerCheese",
-                        noElementMap=True,
-                    )
-                # Part.show(projectedFace)
-                projectedFaces.append(projectedFace)
-            except Part.OCCError:
-                FreeCAD.Console.PrintWarning(
-                    translate(
-                        "Arch",
-                        f"Error computing areas for {self.obj.Label}: unable to project or "
-                        f"make face with normal {face.normalAt(0, 0)}. "
-                        "Area values will be reset to 0.\n",
-                    )
-                )
-                self.resetAreas()
-                return
-
-        if old_allow_crazy_edge is None:
-            param_grp.RemBool("allowCrazyEdge")
-        else:
-            param_grp.SetBool("allowCrazyEdge", old_allow_crazy_edge)
+                    self.resetAreas()
+                    return
+        finally:
+            # restore the preference on every exit path
+            if old_allow_crazy_edge is None:
+                param_grp.RemBool("allowCrazyEdge")
+            else:
+                param_grp.SetBool("allowCrazyEdge", old_allow_crazy_edge)
 
         fusedFace = None
         if projectedFaces:
@@ -2518,11 +2545,7 @@ class ComponentTaskPanel:
                 reader = csv.reader(csvfile, delimiter=";")
                 for row in reader:
                     self.psetdefs[row[0]] = row[1:]
-        self.psetkeys = [
-            "".join(map(lambda x: x if x.islower() else " " + x, t[5:]))[1:]
-            for t in self.psetdefs.keys()
-        ]
-        self.psetkeys.sort()
+        self.psetkeys = sorted(self.psetdefs.keys())
         self.ifcEditor = FreeCADGui.PySideUic.loadUi(":/ui/dialogIfcPropertiesRedux.ui")
 
         # center the dialog over FreeCAD window
@@ -2743,8 +2766,7 @@ class ComponentTaskPanel:
                 top.setToolTip("PropertySet")
                 self.ifcModel.appendRow([top, QtGui.QStandardItem(), QtGui.QStandardItem()])
             elif idx > 1:
-                psetlabel = self.psetkeys[idx - 2]
-                psetdef = "Pset_" + psetlabel.replace(" ", "")
+                psetdef = self.psetkeys[idx - 2]
                 if psetdef in self.psetdefs:
                     top = QtGui.QStandardItem(psetdef)
                     top.setDragEnabled(False)

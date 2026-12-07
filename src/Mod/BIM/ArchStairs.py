@@ -44,6 +44,7 @@ import Part
 
 from FreeCAD import Vector
 from draftutils import params
+from draftutils.translate import translate
 
 if FreeCAD.GuiUp:
     from PySide.QtCore import QT_TRANSLATE_NOOP
@@ -789,6 +790,17 @@ class _Stairs(ArchComponent.Component):
                     # Sort the edges so each vertex tested of its tangent direction in order
                     # TODO - Found Part.sortEdges() occasionally return less edges then 'input'
                     edgeL = [Part.sortEdges(obj.Base.Shape.Edges)[0]]
+                    if obj.NumberOfSteps > 1:
+                        FreeCAD.Console.PrintWarning(
+                            obj.Label
+                            + ": "
+                            + translate(
+                                "Arch",
+                                "a base with several edges only makes a flat landing; "
+                                "use one base line per flight to get steps",
+                            )
+                            + "\n"
+                        )
                 else:  # Should not happen?
                     edgeL = []
                 # lenAxis = len(flightAxis) + len(landingAxis)
@@ -2144,7 +2156,6 @@ class _Stairs(ArchComponent.Component):
             return
         else:  # elif obj.NumberOfSteps >= 2:  #elif numOfSteps is None and obj.NumberOfSteps >= 2:
             numOfSteps = obj.NumberOfSteps
-            print(" numOfSteps = obj.NumberOfSteps - ", numOfSteps)
 
         # setup landingStep - step number of landing, if present
         if landings == "At center" or obj.Landings == "At center":

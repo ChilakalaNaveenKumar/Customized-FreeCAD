@@ -105,11 +105,7 @@ class BIM_IfcProperties:
         custompath = os.path.join(FreeCAD.getUserAppDataDir(), "BIM", "CustomPsets.csv")
         self.psetdefs = self.readFromCSV(psetpath)
         self.psetdefs.update(self.readFromCSV(custompath))
-        self.psetkeys = [
-            "".join(map(lambda x: x if x.islower() else " " + x, t[5:]))[1:]
-            for t in self.psetdefs.keys()
-        ]
-        self.psetkeys.sort()
+        self.psetkeys = sorted(self.psetdefs.keys())
         self.propmodel = QtGui.QStandardItemModel()
         self.form.treeProperties.setModel(self.propmodel)
         # self.ifcEditor.treeProperties.setDragDropMode(QtGui.QAbstractItemView.InternalMove)
@@ -597,7 +593,7 @@ class BIM_IfcProperties:
                                         self.objectslist[name][1][prop + ";;" + pset] = ptype + ";;"
                                 else:
                                     pval = ptype + ";;" + pvalue
-                                    if prop in self.objectslist[name][1]:
+                                    if prop + ";;" + pset in self.objectslist[name][1]:
                                         if self.objectslist[name][1][prop + ";;" + pset] != pval:
                                             # print("modifying",prop)
                                             self.objectslist[name][1][prop + ";;" + pset] = pval
@@ -692,8 +688,7 @@ class BIM_IfcProperties:
             top.setToolTip("PropertySet")
             self.propmodel.appendRow([top, QtGui.QStandardItem(), QtGui.QStandardItem()])
         elif idx > 1:
-            psetlabel = self.psetkeys[idx - 2]
-            psetdef = "Pset_" + psetlabel.replace(" ", "")
+            psetdef = self.psetkeys[idx - 2]
             if psetdef in self.psetdefs:
                 top = QtGui.QStandardItem(psetdef)
                 top.setDragEnabled(False)

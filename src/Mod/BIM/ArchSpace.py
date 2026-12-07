@@ -433,6 +433,8 @@ class _Space(ArchComponent.Component):
             if obj.Base.Shape.Solids:
                 shape = obj.Base.Shape.copy()
                 shape = shape.removeSplitter()
+            else:
+                shape = self.extrudeOutline(obj, obj.Base.Shape)
 
         # 2: if not, add all bounding boxes of considered objects and build a first shape
         if shape:
@@ -502,6 +504,24 @@ class _Space(ArchComponent.Component):
                 return
 
         print("Arch: error computing space boundary for", obj.Label)
+
+    def extrudeOutline(self, obj, base):
+        """Extrudes closed planar faces or wires of a 2D base upwards, by the
+        height of the parent level or the default wall height"""
+        import Part
+
+        faces = base.Faces or [Part.Face(w) for w in base.Wires if w.isClosed()]
+        faces = [f for f in faces if f.Surface.isPlanar()] if faces else []
+        if not faces:
+            return None
+        height = self.getParentHeight(obj) or params.get_param_arch("WallHeight")
+        solids = []
+        for f in faces:
+            n = f.normalAt(0, 0)
+            if n.z < 0:
+                n = n.negative()
+            solids.append(f.extrude(n.multiply(height)))
+        return Part.makeCompound(solids) if len(solids) > 1 else solids[0]
 
     def getArea(self, obj, notouch=False):
         "returns the horizontal area at the center of the space"

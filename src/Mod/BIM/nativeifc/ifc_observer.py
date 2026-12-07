@@ -45,6 +45,17 @@ def remove_observer():
         del FreeCAD.BIMobserver
 
 
+def _may_belong_to_ifc(obj):
+    """Same tests as ifc_tools.get_project for a document object, without importing ifcopenshell
+    (that import takes several seconds and froze the first delete in every non-IFC document)."""
+    proj_types = ("IfcProject", "IfcProjectLibrary")
+    if hasattr(obj, "IfcFilePath") or hasattr(getattr(obj, "Document", None), "IfcFilePath"):
+        return True
+    if getattr(obj, "Class", None) in proj_types:
+        return True
+    return any(getattr(p, "Class", None) in proj_types for p in getattr(obj, "InListRecursive", []))
+
+
 class ifc_observer:
     """A general document observer that handles IFC objects"""
 
@@ -59,9 +70,19 @@ class ifc_observer:
         if not has_ifcopenshell():
             return
 
+        if getattr(self, "resaving", False):
+            return
+        self.docname = doc.Name
+        # Nothing to ask: save the IFC files now, so the FCStd is written with
+        # Modified=False and the document is not marked as changed afterwards (#16410)
+        projects = self.get_modified_projects(doc)
+        ask = FreeCAD.GuiUp and params.GetBool("AskBeforeSaving", True)
+        if not ask and all(p.IfcFilePath for p in projects):
+            self.save()
+            return
+
         from PySide import QtCore  # lazy loading
 
-        self.docname = doc.Name
         # delay execution to not get caught under the wait sursor
         # that occurs when the saveAs file dialog is shown
         # TODO find a more solid way
@@ -70,6 +91,9 @@ class ifc_observer:
     def slotDeletedObject(self, obj):
         """Deletes the corresponding object in the IFC document"""
         if not has_ifcopenshell():
+            return
+
+        if not _may_belong_to_ifc(obj):
             return
 
         from . import ifc_tools  # lazy loading
@@ -169,15 +193,7 @@ class ifc_observer:
             return
         doc = FreeCAD.getDocument(self.docname)
         del self.docname
-        projects = []
-        if hasattr(doc, "IfcFilePath") and hasattr(doc, "Modified"):
-            if doc.Modified:
-                projects.append(doc)
-        else:
-            for obj in doc.findObjects(Type="Part::FeaturePython"):
-                if hasattr(obj, "IfcFilePath") and hasattr(obj, "Modified"):
-                    if obj.Modified:
-                        projects.append(obj)
+        projects = self.get_modified_projects(doc)
         if projects:
             from . import ifc_tools  # lazy loading
             from . import ifc_viewproviders
@@ -194,13 +210,47 @@ class ifc_observer:
                 ask = dlg.checkAskBeforeSaving.isChecked()
                 params.SetBool("AskBeforeSaving", ask)
 
+            gdoc = None
+            if FreeCAD.GuiUp:
+                import FreeCADGui
+
+                gdoc = FreeCADGui.getDocument(doc.Name)
+            # True when the FCStd was just saved and nothing changed since
+            was_saved = bool(gdoc) and not gdoc.Modified
+            newpath = False
             for project in projects:
                 if getattr(project.Proxy, "ifcfile", None):
-                    if project.IfcFilePath:
-                        ifc_tools.save(project)
-                    else:
-                        ifc_viewproviders.get_filepath(project)
-                        ifc_tools.save(project)
+                    if not project.IfcFilePath:
+                        if not ifc_viewproviders.get_filepath(project):
+                            # no file chosen: nothing is written, the project stays unsaved
+                            continue
+                        newpath = True
+                    ifc_tools.save(project)
+            if was_saved and newpath and doc.FileName:
+                # the FCStd on disk does not hold the new IFC path: write it again
+                self.resaving = True
+                try:
+                    doc.save()
+                finally:
+                    self.resaving = False
+                newpath = False
+            if was_saved and not newpath:
+                # only our own Modified=False touched the document (#16410)
+                gdoc.Modified = False
+
+    def get_modified_projects(self, doc):
+        """Returns the IFC projects of this document that have unsaved changes"""
+
+        projects = []
+        if hasattr(doc, "IfcFilePath") and hasattr(doc, "Modified"):
+            if doc.Modified:
+                projects.append(doc)
+        else:
+            for obj in doc.findObjects(Type="Part::FeaturePython"):
+                if hasattr(obj, "IfcFilePath") and hasattr(obj, "Modified"):
+                    if obj.Modified:
+                        projects.append(obj)
+        return projects
 
     def convert(self):
         """Converts an object to IFC"""

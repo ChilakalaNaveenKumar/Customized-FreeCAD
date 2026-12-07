@@ -345,7 +345,7 @@ class _ArchSchedule:
                     # remove object itself if the object is a group
                     if objs[0].isDerivedFrom("App::DocumentObjectGroup"):
                         objs = objs[0].Group
-                objs = Draft.get_group_contents(objs)
+                objs = Draft.get_group_contents(objs, spaces=True)
                 objs = self.expandArrays(objs)
                 # Remove included objects (e.g. walls that are part of another wall,
                 # base geometry, etc)

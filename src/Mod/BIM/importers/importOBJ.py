@@ -143,6 +143,8 @@ def getIndices(obj, shape, offsetv, offsetvn):
                 tris = f.tessellate(1)
                 for fdata in tris[1]:
                     fi = ""
+                    if isReversed(f, [tris[0][vi] for vi in fdata]):
+                        fdata = list(reversed(fdata))
                     for vi in fdata:
                         vdata = Part.Vertex(tris[0][vi])
                         fi += " " + str(findVert(vdata, shape.Vertexes) + offsetv)
@@ -151,7 +153,7 @@ def getIndices(obj, shape, offsetv, offsetvn):
                 fi = ""
                 verts = f.OuterWire.OrderedVertexes
                 # Avoid flipped normals:
-                if f.Orientation == "Reversed":
+                if isReversed(f, [v.Point for v in verts]):
                     verts.reverse()
                 for vert in verts:
                     ind = findVert(vert, shape.Vertexes)
@@ -161,6 +163,17 @@ def getIndices(obj, shape, offsetv, offsetvn):
                 flist.append(fi)
 
     return vlist, vnlist, elist, flist
+
+
+def isReversed(face, points):
+    """True if the polygon winding of points is opposite to the face normal"""
+    normal = FreeCAD.Vector()
+    for a, b in zip(points, points[1:] + points[:1]):  # Newell's method
+        normal += FreeCAD.Vector(
+            (a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y)
+        )
+    center = sum(points, FreeCAD.Vector()) * (1.0 / len(points))
+    return normal.dot(face.normalAt(*face.Surface.parameter(center))) < 0
 
 
 def export(exportList, filename, colors=None):

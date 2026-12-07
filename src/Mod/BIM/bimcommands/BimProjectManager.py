@@ -27,6 +27,7 @@ import re
 
 import FreeCAD
 import FreeCADGui
+from draftutils.units import safe_quantity
 
 
 def _parse_vector(text):
@@ -180,11 +181,11 @@ class BIM_ProjectManager:
             self.building = None
 
         # reading form values
-        buildingWidth = FreeCAD.Units.Quantity(self.form.buildingWidth.text()).Value
-        buildingLength = FreeCAD.Units.Quantity(self.form.buildingLength.text()).Value
-        distVAxes = FreeCAD.Units.Quantity(self.form.distVAxes.text()).Value
-        distHAxes = FreeCAD.Units.Quantity(self.form.distHAxes.text()).Value
-        levelHeight = FreeCAD.Units.Quantity(self.form.levelHeight.text()).Value
+        buildingWidth = safe_quantity(self.form.buildingWidth.text()).Value
+        buildingLength = safe_quantity(self.form.buildingLength.text()).Value
+        distVAxes = safe_quantity(self.form.distVAxes.text()).Value
+        distHAxes = safe_quantity(self.form.distHAxes.text()).Value
+        levelHeight = safe_quantity(self.form.levelHeight.text()).Value
         color = self.form.lineColor.property("color").getRgbF()[:3]
 
         # Document creation
@@ -245,7 +246,7 @@ class BIM_ProjectManager:
                 self.site.RefLatitude = self.form.siteLatitude.value()
             if hasattr(self.site, "Declination"):
                 self.site.Declination = self.form.siteDeclination.value()
-            elev = FreeCAD.Units.Quantity(self.form.siteElevation.text()).Value
+            elev = safe_quantity(self.form.siteElevation.text()).Value
             if hasattr(self.site, "Elevation"):
                 self.site.Elevation = elev
             elif hasattr(self.site, "RefElevation"):
@@ -661,7 +662,7 @@ class BIM_ProjectManager:
         )
         if filename:
             filename = filename[0]
-            if not filename.lower().endswith(".FCStd"):
+            if not filename.lower().endswith(".fcstd"):
                 filename += ".FCStd"
             d.saveCopy(filename)
             FreeCAD.Console.PrintMessage(translate("BIM", "Template saved successfully") + "\n")

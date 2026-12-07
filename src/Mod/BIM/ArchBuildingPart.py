@@ -1090,6 +1090,10 @@ class ViewProviderBuildingPart:
             # turn clipping off when turning the object off
             if hasattr(vobj, "Visibility") and not (vobj.Visibility) and hasattr(vobj, "CutView"):
                 vobj.CutView = False
+            if getattr(vobj, "Visibility", True):
+                self.restoreHiddenChildren(vobj)
+            else:
+                self.rememberHiddenChildren(vobj)
         elif prop == "SaveInventor":
             self.writeInventor(vobj.Object)
         elif prop in ["AutogroupBox", "AutogroupSize"]:
@@ -1112,6 +1116,35 @@ class ViewProviderBuildingPart:
                     int(i)
                     for i in [bbox.XMin, bbox.YMin, bbox.ZMin, bbox.XMax, bbox.YMax, bbox.ZMax]
                 ]
+
+    def rememberHiddenChildren(self, vobj):
+        """Note the children the user had hidden, so showing the level does not show them (#34380).
+        Nothing is noted if they are already all hidden: the group hid them before this call."""
+        children = [
+            o
+            for o in Draft.get_group_contents(vobj.Object.Group, walls=True, addgroups=True)
+            if getattr(o, "ViewObject", None)
+        ]
+        hidden = [o.Name for o in children if not o.ViewObject.Visibility]
+        self.hiddenChildren = hidden if len(hidden) < len(children) else None
+
+    def restoreHiddenChildren(self, vobj):
+        names = getattr(self, "hiddenChildren", None)
+        self.hiddenChildren = None
+        if not names:
+            return
+
+        def rehide():
+            doc = vobj.Object.Document
+            for name in names:
+                o = doc.getObject(name)
+                if o and getattr(o, "ViewObject", None):
+                    o.ViewObject.Visibility = False
+
+        from PySide import QtCore
+
+        # after the group has shown all its children
+        QtCore.QTimer.singleShot(0, rehide)
 
     def onDelete(self, vobj, subelements):
 

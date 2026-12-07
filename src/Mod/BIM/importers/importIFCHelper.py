@@ -987,6 +987,48 @@ def isRectangle(verts):
     return True
 
 
+def getFreeCADClass(value):
+    """Return the Arch/Draft proxy class named by an IFC FreeCADAppObject or
+    FreeCADGuiObject value, or None. Only FreeCAD's own BIM and Draft classes are allowed."""
+
+    import importlib
+    import importlib.util
+    import inspect
+    import os
+    import re
+
+    match = re.fullmatch(r"(?:<class ')?((?:[A-Za-z_]\w*\.)+)([A-Za-z_]\w*)(?:'>)?", str(value).strip())
+    if not match:
+        return None
+    modname, claname = match.group(1)[:-1], match.group(2)
+    allowed = [
+        os.path.realpath(os.path.join(FreeCAD.getHomePath(), "Mod", d)) + os.sep
+        for d in ("BIM", "Draft")
+    ]
+
+    def is_allowed(path):
+        return bool(path) and os.path.realpath(path).startswith(tuple(allowed))
+
+    # check where each package level lives before importing it: importing runs its code
+    parts = modname.split(".")
+    for i in range(1, len(parts) + 1):
+        try:
+            spec = importlib.util.find_spec(".".join(parts[:i]))
+        except (ImportError, ValueError):
+            spec = None
+        if spec is None or not is_allowed(spec.origin):
+            return None
+    cla = getattr(importlib.import_module(modname), claname, None)
+    if not inspect.isclass(cla):
+        return None
+    try:
+        if not is_allowed(inspect.getfile(cla)):
+            return None
+    except (TypeError, OSError):
+        return None
+    return cla
+
+
 def createFromProperties(propsets, ifcfile, parametrics):
     """
     Creates a FreeCAD parametric object from a set of properties.
@@ -1012,30 +1054,27 @@ def createFromProperties(propsets, ifcfile, parametrics):
         otype = None
         if "FreeCADType" in appset:
             if "FreeCADName" in appset:
-                obj = FreeCAD.ActiveDocument.addObject(appset["FreeCADType"], appset["FreeCADName"])
+                appcla = None
                 if "FreeCADAppObject" in appset:
-                    mod, cla = appset["FreeCADAppObject"].split(".")
-                    if "'" in mod:
-                        mod = mod.split("'")[-1]
-                    if "'" in cla:
-                        cla = cla.split("'")[0]
-                    import importlib
-
-                    mod = importlib.import_module(mod)
-                    getattr(mod, cla)(obj)
+                    # the class name comes from the file: allow-list it
+                    appcla = getFreeCADClass(appset["FreeCADAppObject"])
+                    if appcla is None:
+                        FreeCAD.Console.PrintWarning(
+                            "IFC import: ignoring parametric definition with class "
+                            + repr(appset["FreeCADAppObject"])[:80]
+                            + " (not a FreeCAD BIM/Draft class)\n"
+                        )
+                        return None, parametrics
+                obj = FreeCAD.ActiveDocument.addObject(appset["FreeCADType"], appset["FreeCADName"])
+                if appcla:
+                    appcla(obj)
                 sets.append(("App", appset))
                 if FreeCAD.GuiUp:
                     if guiset:
                         if "FreeCADGuiObject" in guiset:
-                            mod, cla = guiset["FreeCADGuiObject"].split(".")
-                            if "'" in mod:
-                                mod = mod.split("'")[-1]
-                            if "'" in cla:
-                                cla = cla.split("'")[0]
-                            import importlib
-
-                            mod = importlib.import_module(mod)
-                            getattr(mod, cla)(obj.ViewObject)
+                            guicla = getFreeCADClass(guiset["FreeCADGuiObject"])
+                            if guicla:
+                                guicla(obj.ViewObject)
                         sets.append(("Gui", guiset))
     if obj and sets:
         for realm, pset in sets:

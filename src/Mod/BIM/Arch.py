@@ -1104,7 +1104,7 @@ def makeRoof(
     baseobj=None,
     facenr=0,
     angles=[45.0],
-    run=[250.0],
+    run=None,
     idrel=[-1],
     thickness=[50.0],
     overhang=[100.0],
@@ -1122,7 +1122,8 @@ def makeRoof(
     angles : list of float, optional
         The angles for each edge of the roof. Defaults to [45.0].
     run : list of float, optional
-        The run distances for each edge. Defaults to [250.0].
+        The run distances for each edge. Defaults to None: a run long enough
+        for the slopes to meet, derived from the footprint.
     idrel : list of int, optional
         The relative IDs for each edge. Defaults to [-1].
     thickness : list of float, optional
@@ -1179,11 +1180,20 @@ def makeRoof(
                     roof.Base.ViewObject.hide()
                 edges = Part.__sortEdges__(baseWire.Edges)
                 ln = len(edges)
+                if not run:
+                    run = [ArchRoof.default_run(baseWire)]
                 roof.Angles = ArchRoof.adjust_list_len(angles, ln, angles[0])
                 roof.Runs = ArchRoof.adjust_list_len(run, ln, run[0])
                 roof.IdRel = ArchRoof.adjust_list_len(idrel, ln, idrel[0])
                 roof.Thickness = ArchRoof.adjust_list_len(thickness, ln, thickness[0])
                 roof.Overhang = ArchRoof.adjust_list_len(overhang, ln, overhang[0])
+        if not baseWire:
+            # base not computed yet: keep the values, execute() sizes the lists
+            roof.Angles = angles
+            roof.Runs = run or []
+            roof.IdRel = idrel
+            roof.Thickness = thickness
+            roof.Overhang = overhang
 
     roof.Face = facenr
 
@@ -2545,6 +2555,7 @@ def makeStructure(baseobj=None, length=None, width=None, height=None, name=None)
     # extrusion direction is provided by supplying either length or height: the supplied value is
     # the extrusion span, and the profile's dimensions fill in the remaining cross-section
     # properties (Width and the unsupplied one of Length/Height).
+    slab = False
     if baseobj:
         baseobj_width = 0
         baseobj_height = 0
@@ -2566,11 +2577,18 @@ def makeStructure(baseobj=None, length=None, width=None, height=None, name=None)
                 structure_obj.Height = baseobj_height
             elif height and not length:
                 structure_obj.Width = baseobj_width
-                structure_obj.Length = baseobj_height
+                if baseobj_height < height:
+                    structure_obj.Length = baseobj_height
+                else:
+                    # plan bigger than the extrusion height: a slab, extruded by height (bim-5)
+                    slab = True
 
     # Classify as Beam or Column based on aspect ratio. When Length == Height, the default IfcType
     # from _Structure.__init__ ("Beam") is preserved.
-    if structure_obj.Length > structure_obj.Height:
+    if slab:
+        structure_obj.IfcType = "Slab"
+        structure_obj.Label = name if name else translate("Arch", "Slab")
+    elif structure_obj.Length > structure_obj.Height:
         structure_obj.IfcType = "Beam"
         structure_obj.Label = name if name else translate("Arch", "Beam")
     elif structure_obj.Height > structure_obj.Length:

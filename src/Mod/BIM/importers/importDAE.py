@@ -257,7 +257,10 @@ def export(
             )
             shape = real_obj.Shape.copy()
             shape.Placement = global_pl
-            m = Mesh.Mesh(triangulate(shape))
+            # mesh each solid on its own: one mesh of a compound drops touching facets
+            m = Mesh.Mesh()
+            for sub in shape.Solids or [shape]:
+                m.addMesh(Mesh.Mesh(triangulate(sub)))
         elif real_obj.isDerivedFrom("Mesh::Feature"):
             FreeCAD.Console.PrintMessage(
                 f'Exporting mesh of object {obj.Name} ("{obj.Label}")' + "\n"

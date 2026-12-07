@@ -118,19 +118,17 @@ class _ViewProviderArchMaterialContainer:
             for mat in mats:
                 orig = None
                 for om in mats:
+                    if om.Name == mat.Name:
+                        # only an earlier material can be the original
+                        break
                     if om.Label == mat.Label:
                         orig = om
                         break
-                else:
-                    if (
-                        mat.Label[-1].isdigit()
-                        and mat.Label[-2].isdigit()
-                        and mat.Label[-3].isdigit()
-                    ):
-                        for om in mats:
-                            if om.Label == mat.Label[:-3].strip():
-                                orig = om
-                                break
+                if orig is None and len(mat.Label) > 3 and mat.Label[-3:].isdigit():
+                    for om in mats:
+                        if om.Name != mat.Name and om.Label == mat.Label[:-3].strip():
+                            orig = om
+                            break
                 if orig:
                     for par in mat.InList:
                         for prop in par.PropertiesList:

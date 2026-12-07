@@ -324,6 +324,8 @@ class IfcRoot:
                 ),
             )
             setattr(obj, attribute["name"], attribute["enum_values"])
+            if "NOTDEFINED" in attribute["enum_values"]:
+                setattr(obj, attribute["name"], "NOTDEFINED")
         else:
             propertyType = "App::" + ArchIFCSchema.IfcTypes[attribute["type"]]["property"]
             obj.addProperty(

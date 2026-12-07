@@ -80,8 +80,13 @@ def insert(filename, docname=None, preferences=None):
     if not preferences:
         preferences = importIFCHelper.getPreferences()
     settings = ifcopenshell.geom.settings()
-    settings.set(settings.USE_BREP_DATA, True)
-    settings.set(settings.SEW_SHELLS, True)
+    if hasattr(settings, "USE_BREP_DATA"):
+        # IfcOpenShell 0.7
+        settings.set(settings.USE_BREP_DATA, True)
+        settings.set(settings.SEW_SHELLS, True)
+    elif hasattr(settings, "ITERATOR_OUTPUT"):
+        # IfcOpenShell 0.8
+        settings.set("ITERATOR_OUTPUT", ifcopenshell.ifcopenshell_wrapper.SERIALIZED)
     settings.set(settings.USE_WORLD_COORDS, True)
     if preferences["SEPARATE_OPENINGS"]:
         settings.set(settings.DISABLE_OPENING_SUBTRACTIONS, True)

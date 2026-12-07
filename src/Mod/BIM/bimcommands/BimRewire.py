@@ -59,7 +59,7 @@ class BIM_Rewire:
         for wire in wires:
             if DraftGeomUtils.hasCurves(wire):
                 nobj = FreeCAD.ActiveDocument.addObject("Part::Feature", "Wire")
-                nobj.shape = wire
+                nobj.Shape = wire
                 selectlist.append(nobj)
             else:
                 selectlist.append(Draft.make_wire([v.Point for v in wire.OrderedVertexes]))

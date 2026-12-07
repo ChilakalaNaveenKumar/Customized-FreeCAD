@@ -663,6 +663,18 @@ class _CommandStructure:
         self.vWidth.setText(l)
 
 
+PLANAR_TYPES = ["Slab", "Footing", "Plate", "Covering", "Roof", "Wall"]
+
+
+def is_frame(obj):
+    """True if obj is built as a beam or column (extruded along its length). Another IfcType keeps
+    that while the axis nodes are a line, so retyping a beam does not move it (#32130)."""
+    ifctype = getattr(obj, "IfcType", None)
+    if ifctype in ["Beam", "Column"]:
+        return True
+    return ifctype not in PLANAR_TYPES and len(getattr(obj, "Nodes", []) or []) == 2
+
+
 class _Structure(ArchComponent.Component):
     "The Structure object"
 
@@ -951,7 +963,7 @@ class _Structure(ArchComponent.Component):
                 obj.setEditorMode("ArchSketchPropertySet", ["ReadOnly"])
 
         if (
-            obj.Document.getProgramVersion().split()[0] < "1.1"
+            (obj.Document.getProgramVersion() or "9").split()[0] < "1.1"
             and obj.Base is not None
             and obj.Base.isDerivedFrom("Sketcher::SketchObject")
             and obj.Normal.Length == 0  # Automatic normal.
@@ -1216,7 +1228,7 @@ class _Structure(ArchComponent.Component):
             # profile-based structures should use XY plane orientation
             use_profile_orientation = hasattr(obj, "Profile") and obj.Profile
 
-            if (length > height) and (IfcType in ["Beam", "Column"]):
+            if (length > height) and is_frame(obj):
                 h2 = height / 2 or 0.5
                 w2 = width / 2 or 0.5
                 if use_profile_orientation:
@@ -1307,7 +1319,7 @@ class _Structure(ArchComponent.Component):
                 if not normal.Length:
                     normal = Vector(0, 0, 1)
                 extrusion = normal
-                if (length > height) and (IfcType in ["Beam", "Column"]):
+                if (length > height) and is_frame(obj):
                     if length:
                         extrusion = normal.multiply(length)
                 else:
@@ -1336,7 +1348,7 @@ class _Structure(ArchComponent.Component):
             extdata = self.getExtrusionData(obj)
             if extdata and not isinstance(extdata[0], list):
                 nodes = extdata[0]
-                if IfcType in ["Beam", "Column"]:
+                if is_frame(obj):
                     if not isinstance(extdata[1], FreeCAD.Vector):
                         nodes = extdata[1]
                     elif extdata[1].Length > 0:

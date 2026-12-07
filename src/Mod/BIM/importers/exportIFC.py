@@ -463,6 +463,7 @@ def export(exportList, filename, colors=None, preferences=None):
     )  # store used UIDs to avoid reuse (some FreeCAD objects might have same IFC UID, ex. copy/pasted objects
     classifications = {}  # {Name:IfcEntity, ... }
     curvestyles = {}
+    fillings = []  # [(IfcOpeningElement, window or door Name), ...]
 
     # build clones table
 
@@ -471,6 +472,9 @@ def export(exportList, filename, colors=None, preferences=None):
             b = Draft.getCloneBase(o, strict=True)
             if b:
                 clones.setdefault(b.Name, []).append(o.Name)
+            elif isPlainLink(o, preferences, colors):
+                # links share the representation of their linked object (#32883)
+                clones.setdefault(o.getLinkedObject(True).Name, []).append(o.Name)
 
     # print("clones table: ",clones)
     # print(objectslist)
@@ -504,7 +508,11 @@ def export(exportList, filename, colors=None, preferences=None):
 
         name = getText("Name", obj)
         description = getText("Description", obj)
-        uid = getUID(obj, preferences)
+        if obj.isDerivedFrom("App::Link"):
+            # a link shows the IfcData of its linked object: never reuse or overwrite that UID
+            uid = getLinkUID(obj)
+        else:
+            uid = getUID(obj, preferences)
         ifctype = getIfcTypeFromObj(obj)
         # print(ifctype)
 
@@ -549,11 +557,15 @@ def export(exportList, filename, colors=None, preferences=None):
                         preferences=preferences,
                         forceclone=delta,
                     )
+                    if obj.Base.isDerivedFrom("App::Link"):
+                        baseuid = getLinkUID(obj.Base)
+                    else:
+                        baseuid = getUID(obj.Base, preferences)
                     subproduct = createProduct(
                         ifcfile,
                         obj.Base,
                         getIfcTypeFromObj(obj.Base),
-                        getUID(obj.Base, preferences),
+                        baseuid,
                         history,
                         getText("Name", obj.Base),
                         getText("Description", obj.Base),
@@ -579,23 +591,33 @@ def export(exportList, filename, colors=None, preferences=None):
                 group = obj.Links
             else:
                 group = [FreeCAD.ActiveDocument.getObject(n[:-1]) for n in obj.getSubObjects()]
+            # an App::Part also contains the base objects of its children:
+            # do not export those as separate products
+            group = Arch.pruneIncluded(group, strict=True, silent=True)
             for subobj in group:
                 if subobj.Name in products:
                     subproduct = products[subobj.Name]
                 else:
-                    representation, placement, shapetype = getRepresentation(
-                        ifcfile,
-                        context,
-                        subobj,
-                        forcebrep=(getBrepFlag(subobj, preferences)),
-                        colors=colors,
-                        preferences=preferences,
-                    )
+                    if subobj.isDerivedFrom("App::Link"):
+                        representation, placement, shapetype = getLinkRepresentation(
+                            ifcfile, context, subobj, colors, preferences
+                        )
+                        subuid = getLinkUID(subobj)
+                    else:
+                        representation, placement, shapetype = getRepresentation(
+                            ifcfile,
+                            context,
+                            subobj,
+                            forcebrep=(getBrepFlag(subobj, preferences)),
+                            colors=colors,
+                            preferences=preferences,
+                        )
+                        subuid = getUID(subobj, preferences)
                     subproduct = createProduct(
                         ifcfile,
                         subobj,
                         getIfcTypeFromObj(subobj),
-                        getUID(subobj, preferences),
+                        subuid,
                         history,
                         getText("Name", subobj),
                         getText("Description", subobj),
@@ -713,15 +735,20 @@ def export(exportList, filename, colors=None, preferences=None):
             # print("Assembly object: {}, thus own Shape will have no representation.".format(obj.Name))
             skipshape = True
 
-        representation, placement, shapetype = getRepresentation(
-            ifcfile,
-            context,
-            obj,
-            forcebrep=(getBrepFlag(obj, preferences)),
-            colors=colors,
-            preferences=preferences,
-            skipshape=skipshape,
-        )
+        if obj.isDerivedFrom("App::Link") and not skipshape:
+            representation, placement, shapetype = getLinkRepresentation(
+                ifcfile, context, obj, colors, preferences
+            )
+        else:
+            representation, placement, shapetype = getRepresentation(
+                ifcfile,
+                context,
+                obj,
+                forcebrep=(getBrepFlag(obj, preferences)),
+                colors=colors,
+                preferences=preferences,
+                skipshape=skipshape,
+            )
         if preferences["GET_STANDARD"]:
             if isStandardCase(obj, ifctype):
                 ifctype += "StandardCase"
@@ -768,6 +795,7 @@ def export(exportList, filename, colors=None, preferences=None):
 
         # additions
 
+        additionprods = []  # [(addition object, IfcEntity), ...]
         if hasattr(obj, "Additions") and (shapetype in ["extrusion", "no shape"]):
             for o in obj.Additions:
                 r2, p2, c2 = getRepresentation(
@@ -780,6 +808,7 @@ def export(exportList, filename, colors=None, preferences=None):
                     ifcopenshell.guid.new(), history, l, None, None, p2, r2, None, "ELEMENT"
                 )
                 subproducts[o.Name] = prod2
+                additionprods.append((o, prod2))
                 ifcfile.createIfcRelAggregates(
                     ifcopenshell.guid.new(), history, "Addition", "", product, [prod2]
                 )
@@ -808,6 +837,21 @@ def export(exportList, filename, colors=None, preferences=None):
                 ifcfile.createIfcRelVoidsElement(
                     ifcopenshell.guid.new(), history, "Subtraction", "", product, prod2
                 )
+                if Draft.getType(o) in ["Window", "Door"]:
+                    fillings.append((prod2, o.Name))
+                # an opening voids one element only: additions it crosses get their own (#30614)
+                for addobj, addprod in additionprods:
+                    if not shapesIntersect(o, addobj):
+                        continue
+                    r3, p3, _ = getRepresentation(
+                        ifcfile, context, o, subtraction=True, colors=colors, preferences=preferences
+                    )
+                    prod3 = ifcfile.createIfcOpeningElement(
+                        ifcopenshell.guid.new(), history, l, None, None, p3, r3, None
+                    )
+                    ifcfile.createIfcRelVoidsElement(
+                        ifcopenshell.guid.new(), history, "Subtraction", "", addprod, prod3
+                    )
 
         # properties
 
@@ -1128,6 +1172,12 @@ def export(exportList, filename, colors=None, preferences=None):
 
         count += 1
 
+    for opening, name in fillings:
+        if name in products:
+            ifcfile.createIfcRelFillsElement(
+                ifcopenshell.guid.new(), history, "Filling", "", opening, products[name]
+            )
+
     # relate structural analysis objects to the struct model
 
     if preferences["EXPORT_MODEL"] in ["struct", "hybrid"]:
@@ -1140,6 +1190,8 @@ def export(exportList, filename, colors=None, preferences=None):
     floors = []
     treated = []
     defaulthost = []
+    hostedfloors = []  # storeys already aggregated to their own building
+    hostedbuildings = []  # buildings already aggregated to their own site
 
     # buildingParts can be exported as any "normal" IFC type. In that case, gather their elements first
     # if ifc type is "Undefined" gather elements too
@@ -1212,6 +1264,12 @@ def export(exportList, filename, colors=None, preferences=None):
             children = []
             childfloors = []
             for c in objs:
+                # storeys are already treated above: give each to its own building (#21399)
+                if c.Name in products and products[c.Name] in floors:
+                    if products[c.Name] not in hostedfloors:
+                        childfloors.append(products[c.Name])
+                        hostedfloors.append(products[c.Name])
+                    continue
                 if c.Name not in treated and c.Name in products:
                     if Draft.getType(c) in ["Floor", "BuildingPart", "Space"]:
                         childfloors.append(products[c.Name])
@@ -1240,10 +1298,15 @@ def export(exportList, filename, colors=None, preferences=None):
         children = []
         childbuildings = []
         for c in objs:
-            if c.Name not in treated and c.Name in products:
-                if Draft.getType(c) == "Building":
+            # buildings are already treated above: give each to its own site (#21399)
+            if c.Name in products and products[c.Name] in buildings:
+                if products[c.Name] not in hostedbuildings:
                     childbuildings.append(products[c.Name])
-                    treated.append(c.Name)
+                    hostedbuildings.append(products[c.Name])
+        if childbuildings:
+            ifcfile.createIfcRelAggregates(
+                ifcopenshell.guid.new(), history, "SiteLink", "", sites[-1], childbuildings
+            )
 
     # add default site, building and storey as required
 
@@ -1297,13 +1360,16 @@ def export(exportList, filename, colors=None, preferences=None):
         ifcfile.createIfcRelAggregates(
             ifcopenshell.guid.new(), history, "ProjectLink", "", project, buildings
         )
-    if floors and buildings:
+    # storeys and buildings outside any building or site go to the first one
+    loosefloors = [f for f in floors if f not in hostedfloors]
+    if loosefloors and buildings:
         ifcfile.createIfcRelAggregates(
-            ifcopenshell.guid.new(), history, "BuildingLink", "", buildings[0], floors
+            ifcopenshell.guid.new(), history, "BuildingLink", "", buildings[0], loosefloors
         )
-    if sites and buildings:
+    loosebuildings = [b for b in buildings if b not in hostedbuildings]
+    if sites and loosebuildings:
         ifcfile.createIfcRelAggregates(
-            ifcopenshell.guid.new(), history, "SiteLink", "", sites[0], buildings
+            ifcopenshell.guid.new(), history, "SiteLink", "", sites[0], loosebuildings
         )
 
     # treat objects that are not related to any site, building or storey
@@ -1455,6 +1521,39 @@ def export(exportList, filename, colors=None, preferences=None):
                 imd = ifcfile.createIfcMaterialDefinitionRepresentation(None, None, [isr], mat)
             ifcfile.createIfcRelAssociatesMaterial(
                 ifcopenshell.guid.new(), history, "MaterialLink", "", relobjs, mat
+            )
+
+    # multimaterials, exported as layer sets
+    for mm in FreeCAD.ActiveDocument.Objects:
+        if Draft.getType(mm) != "MultiMaterial":
+            continue
+        users = [o for o in mm.InList if getattr(o, "Material", None) == mm and o.Name in products]
+        if not users:
+            continue
+        thicknesses = [abs(t) for t in mm.Thicknesses]
+        rest = getattr(users[0], "Width", FreeCAD.Units.Quantity(0)).Value - sum(thicknesses)
+        if rest > 0 and thicknesses.count(0):
+            thicknesses = [t or rest / thicknesses.count(0) for t in thicknesses]
+        layers = []
+        for m, t in zip(mm.Materials, thicknesses):
+            if not t:
+                continue
+            if m.Label not in materials:
+                materials[m.Label] = ifcfile.createIfcMaterial(m.Label)
+            layers.append(
+                ifcfile.createIfcMaterialLayer(
+                    materials[m.Label], t * preferences["SCALE_FACTOR"], None
+                )
+            )
+        if layers:
+            layerset = ifcfile.createIfcMaterialLayerSet(layers, mm.Label)
+            ifcfile.createIfcRelAssociatesMaterial(
+                ifcopenshell.guid.new(),
+                history,
+                "MaterialLink",
+                "",
+                [products[o.Name] for o in users],
+                layerset,
             )
 
     # 2D objects
@@ -2077,6 +2176,9 @@ def getRepresentation(
         if obj.Shape:
             if not obj.Shape.Solids:
                 forcebrep = True
+    # a link has no extrusion data or global placement of its own: use its shape
+    if obj.isDerivedFrom("App::Link"):
+        forcebrep = True
 
     # check for clones
 
@@ -2084,12 +2186,16 @@ def getRepresentation(
         if forceclone:
             if obj.Name not in clones:
                 clones[obj.Name] = []
+        # a link used as array base is its own clone base, not a copy of its linked object
+        ownbase = obj.isDerivedFrom("App::Link")
         for k, v in clones.items():
-            if (obj.Name == k) or (obj.Name in v):
+            if (obj.Name == k) or (obj.Name in v and not ownbase):
                 if k in sharedobjects:
                     # base shape already exists
                     repmap = sharedobjects[k]
-                    pla = obj.getGlobalPlacement()
+                    pla = getGlobalPlacement(obj)
+                    if isinstance(forceclone, FreeCAD.Placement):
+                        pla = FreeCAD.Placement(forceclone)
                     pos = FreeCAD.Vector(pla.Base)
                     if isinstance(forceclone, FreeCAD.Vector):
                         pos += forceclone
@@ -2221,7 +2327,7 @@ def getRepresentation(
                                     shapes.append(shape)
                                     solidType = "SweptSolid"
                                     shapetype = "extrusion"
-        if (not shapes) and obj.isDerivedFrom("Part::Extrusion"):
+        if (not shapes) and obj.isDerivedFrom("Part::Extrusion") and isPlainExtrusion(obj):
             import ArchComponent
 
             pstr = str([v.Point for v in obj.Base.Shape.Vertexes])
@@ -2286,9 +2392,18 @@ def getRepresentation(
                             if not obj.Shape.isNull():
                                 fcshape = obj.Shape.copy()
                                 fcshape.Placement = obj.getGlobalPlacement()
+                elif obj.isDerivedFrom("App::Link"):
+                    # the link's own shape: holds its placement, scale and array elements
+                    fcshape = Part.getShape(obj)
+                    if fcshape.isNull():
+                        fcshape = None
+                    else:
+                        fcshape = fcshape.copy()
+                        fcshape.Placement = getParentPlacement(obj).multiply(fcshape.Placement)
             if fcshape:
                 shapedef = str([v.Point for v in fcshape.Vertexes])
-                if shapedef in shapedefs:
+                # shapes stored for another object are in global position: not usable as clone base
+                if shapedef in shapedefs and not tostore:
                     shapes = shapedefs[shapedef]
                     shapetype = "reusing brep"
                 else:
@@ -2360,6 +2475,10 @@ def getRepresentation(
                             curves = False
                             shapetype = "brep"
                             for fcface in fcsolid.Faces:
+                                if len(fcface.OuterWire.Edges) < 3:
+                                    # not a polygon, whatever the curvature test says: tessellate
+                                    curves = True
+                                    break
                                 for e in fcface.Edges:
                                     if DraftGeomUtils.geomType(e) != "Line":
                                         from FreeCAD import Base
@@ -2444,7 +2563,9 @@ def getRepresentation(
                                 shape = ifcfile.createIfcFacetedBrep(shell)
                                 shapes.append(shape)
 
-                        shapedefs[shapedef] = shapes
+                        # a clone base is stored in null position: not reusable by this key
+                        if not tostore:
+                            shapedefs[shapedef] = shapes
 
     if shapes:
 
@@ -2453,9 +2574,11 @@ def getRepresentation(
             subrep = ifcfile.createIfcShapeRepresentation(context, "Body", solidType, shapes)
             gpl = ifcbin.createIfcAxis2Placement3D()
             repmap = ifcfile.createIfcRepresentationMap(gpl, subrep)
-            pla = obj.getGlobalPlacement()
+            pla = getGlobalPlacement(obj)
             if isinstance(forceclone, FreeCAD.Vector):
                 pla.Base += forceclone
+            elif isinstance(forceclone, FreeCAD.Placement):
+                pla = FreeCAD.Placement(forceclone)
             axis1 = ifcbin.createIfcDirection(tuple(pla.Rotation.multVec(FreeCAD.Vector(1, 0, 0))))
             axis2 = ifcbin.createIfcDirection(tuple(pla.Rotation.multVec(FreeCAD.Vector(0, 1, 0))))
             origin = ifcbin.createIfcCartesianPoint(
@@ -2484,6 +2607,10 @@ def getRepresentation(
                     # this is a diffusecolor. For now, use the first color - #TODO: Support per-face colors
                     diffusecolor = color
                     shapecolor = color[0]
+        elif (not subtraction) and obj.isDerivedFrom("App::Link") and getLinkColor(obj):
+            # the color set on the link itself, not the one of its linked object
+            shapecolor = getLinkColor(obj)[:3]
+            transparency = getLinkColor(obj)[3]
         elif FreeCAD.GuiUp and (not subtraction) and hasattr(obj.ViewObject, "ShapeColor"):
             # every object gets a surface style. If the obj has a material, the surfstyle
             # is named after it. Revit will treat surfacestyles as materials (and discard
@@ -2534,13 +2661,173 @@ def getRepresentation(
         placement = ifcbin.createIfcLocalPlacement()
         representation = [ifcfile.createIfcShapeRepresentation(context, "Body", solidType, shapes)]
         # additional representations?
-        if Draft.getType(obj) in ["Wall", "Structure"]:
+        if Draft.getType(obj) in ["Wall", "Structure"] and not isinstance(
+            forceclone, FreeCAD.Placement
+        ):
             addrepr = createAxis(ifcfile, obj, preferences, forceclone)
             if addrepr:
                 representation = representation + [addrepr]
         productdef = ifcfile.createIfcProductDefinitionShape(None, None, representation)
 
     return productdef, placement, shapetype
+
+
+def isPlainExtrusion(obj):
+    """Tells if extruding the base of a Part::Extrusion along Dir by LengthFwd gives its shape.
+    Reversed, symmetric, two-length, tapered or moved extrusions do not: they need a Brep (#30614)"""
+
+    import Part
+
+    try:
+        ev = FreeCAD.Vector(obj.Dir)
+        if obj.LengthFwd.Value:
+            ev = ev.normalize().multiply(obj.LengthFwd.Value)
+        base = obj.Base.Shape
+        if not base.Faces:
+            base = Part.makeFace(base.Wires, "Part::FaceMakerBullseye")
+        test = base.extrude(ev)
+        if not obj.getGlobalPlacement().isSame(obj.Placement, 1e-6):
+            return False
+        return (
+            abs(test.Volume - obj.Shape.Volume) <= 1e-6 * max(obj.Shape.Volume, 1.0)
+            and test.CenterOfMass.distanceToPoint(obj.Shape.CenterOfMass) < 1e-3
+        )
+    except Exception:
+        return False
+
+
+def shapesIntersect(obj1, obj2):
+    """Tells if the volume an opening object removes has a part in common with the shape of
+    another object"""
+
+    import Part
+
+    try:
+        shape = None
+        if hasattr(getattr(obj1, "Proxy", None), "getSubVolume"):
+            shape = obj1.Proxy.getSubVolume(obj1)
+        if not shape:
+            shape = obj1.Shape
+        if not shape.BoundBox.intersect(obj2.Shape.BoundBox):
+            return False
+        return shape.common(obj2.Shape).Volume > 1e-6
+    except (Part.OCCError, AttributeError):
+        # no usable shape on one side: nothing to void
+        return False
+
+
+def getParentPlacement(obj):
+    """Returns the combined placement of the App::Part containers of an object"""
+
+    pla = FreeCAD.Placement()
+    parent = obj.getParentGeoFeatureGroup()
+    while parent:
+        pla = parent.Placement.multiply(pla)
+        parent = parent.getParentGeoFeatureGroup()
+    return pla
+
+
+def getGlobalPlacement(obj):
+    """Returns the global placement of an object. An App::Link has no getGlobalPlacement:
+    the placement of its shape inside its App::Part containers is used"""
+
+    if obj.isDerivedFrom("App::Link"):
+        import Part
+
+        return getParentPlacement(obj).multiply(Part.getShape(obj).Placement)
+    return obj.getGlobalPlacement()
+
+
+def getLinkColor(obj, colors=None):
+    """Returns (r, g, b, transparency) when an App::Link has a color of its own, different from
+    its linked object, or None. colors is the dict given to export()"""
+
+    if colors:
+        color = colors.get(obj.Name)
+        if color and isinstance(color[0], tuple):
+            color = color[0]
+        if color and color != colors.get(obj.getLinkedObject(True).Name):
+            return tuple(color[:3]) + (0.0,)
+        return None
+    if FreeCAD.GuiUp and getattr(obj.ViewObject, "OverrideMaterial", False):
+        mat = obj.ViewObject.ShapeMaterial
+        return tuple(mat.DiffuseColor[:3]) + (mat.Transparency,)
+    return None
+
+
+def isPlainLink(obj, preferences, colors=None):
+    """Tells if an App::Link can share the IFC representation of its linked object: one unscaled,
+    direct link in the same document, without a color of its own, to a shape object that has
+    no openings or additions of its own"""
+
+    if not obj.isDerivedFrom("App::Link"):
+        return False
+    if not preferences["CREATE_CLONES"] or preferences["SERIALIZE"]:
+        return False
+    linked = obj.getLinkedObject(True)
+    if not linked or linked == obj or not linked.isDerivedFrom("Part::Feature"):
+        return False
+    # a link to a link has the placement and scale of the middle link in its shape
+    if obj.getLinkedObject(False) != linked:
+        return False
+    # the clones table is keyed by Name: unique in one document only
+    if linked.Document != obj.Document:
+        return False
+    if getLinkColor(obj, colors):
+        return False
+    if getattr(obj, "ElementCount", 0):
+        return False
+    scale = getattr(obj, "ScaleVector", FreeCAD.Vector(1, 1, 1))
+    if not scale.isEqual(FreeCAD.Vector(1, 1, 1), 1e-9):
+        return False
+    if getattr(linked, "Additions", None) or getattr(linked, "Subtractions", None):
+        return False
+    if [o for o in linked.InList if linked in getattr(o, "Hosts", [])]:
+        return False
+    if getattr(linked, "Axis", None) or getIfcTypeFromObj(linked) == "IfcArray":
+        return False
+    return True
+
+
+def getLinkRepresentation(ifcfile, context, obj, colors, preferences):
+    """Like getRepresentation, for an App::Link (#32883). A plain link reuses the representation
+    of its linked object at the link's placement, any other link gets a Brep of its own shape"""
+
+    if isPlainLink(obj, preferences, colors):
+        linked = obj.getLinkedObject(True)
+        target = getParentPlacement(obj).multiply(obj.Placement)
+        if getattr(obj, "LinkTransform", False):
+            target = target.multiply(linked.Placement)
+        representation, placement, shapetype = getRepresentation(
+            ifcfile,
+            context,
+            linked,
+            forcebrep=getBrepFlag(linked, preferences),
+            colors=colors,
+            preferences=preferences,
+            forceclone=target,
+        )
+        return representation, placement, "clone"
+    representation, placement, shapetype = getRepresentation(
+        ifcfile, context, obj, forcebrep=True, colors=colors, preferences=preferences
+    )
+    return representation, placement, "brep"
+
+
+def getLinkUID(obj):
+    """Returns a UID for an App::Link that stays the same between exports"""
+
+    import uuid
+
+    global uids
+    uid = ifcopenshell.guid.compress(
+        uuid.uuid5(uuid.NAMESPACE_URL, str(obj.Document.Uid) + "/" + obj.Name).hex
+    )
+    if "uids" in globals():
+        if uid in uids:
+            uid = ifcopenshell.guid.new()
+        uids.append(uid)
+    return uid
 
 
 def getBrepFlag(obj, preferences):

@@ -52,6 +52,10 @@ MAXLOOP = 10  # the max number of loop before abort
 DEBUG = params.get_param_arch("ShowVRMDebug")
 
 
+# shape colour used when there is no GUI (no ViewObject), e.g. batch sheet generation
+NOGUI_COLOR = (0.8, 0.8, 0.8, 1.0)
+
+
 class Renderer:
     "A renderer object"
 
@@ -124,7 +128,7 @@ class Renderer:
         for o in objs:
             if o.isDerivedFrom("Part::Feature"):
                 self.objects.append(o)
-                color = o.ViewObject.ShapeColor
+                color = o.ViewObject.ShapeColor if o.ViewObject else NOGUI_COLOR
                 if o.Shape.Faces:
                     self.shapes.append([o.Shape, color])
                     for f in o.Shape.Faces:
@@ -499,7 +503,7 @@ class Renderer:
             if g:
                 if DEBUG:
                     print("group:", g)
-                col = g[0].ViewObject.DiffuseColor[0]
+                col = g[0].ViewObject.DiffuseColor[0] if g[0].ViewObject else NOGUI_COLOR
                 s = g[0].Shape
                 for o in g[1:]:
                     try:
@@ -507,7 +511,7 @@ class Renderer:
                         fs = fs.removeSplitter()
                     except Part.OCCError:
                         print("shape fusion failed")
-                        objs.append([o.Shape, o.ViewObject.DiffuseColor[0]])
+                        objs.append([o.Shape, o.ViewObject.DiffuseColor[0] if o.ViewObject else NOGUI_COLOR])
                     else:
                         s = fs
                 objs.append([s, col])
@@ -626,6 +630,10 @@ class Renderer:
                 if DEBUG:
                     print("Too many loops, aborting.")
                 break
+
+        # faces that overlap no other face (objects off the cut, #27647) can never be
+        # compared; keep them under the sorted ones instead of dropping them
+        sfaces = faces + sfaces
 
         if DEBUG:
             print(

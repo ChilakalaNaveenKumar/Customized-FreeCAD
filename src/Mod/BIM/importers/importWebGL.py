@@ -202,7 +202,7 @@ def export(
 
     data = {"camera": {}, "file": {}, "objects": []}
 
-    populate_camera(data["camera"], camera)
+    populate_camera(data["camera"], camera, exportList)
 
     # Take the objects out of groups
     objectslist = Draft.get_group_contents(exportList, walls=True, addgroups=False)
@@ -396,9 +396,11 @@ class CameraDict(TypedDict):
     position_z: NotRequired[str]
 
 
-def populate_camera(data: CameraDict, camera: str | None):
-    if not FreeCADGui and not camera:
-        camera = OfflineRenderingUtils.getCamera(FreeCAD.ActiveDocument.FileName)
+def populate_camera(data: CameraDict, camera: str | None, objects=None):
+    doc = FreeCAD.ActiveDocument
+    if not FreeCADGui and not camera and doc and doc.FileName and os.path.isfile(doc.FileName):
+        camera = OfflineRenderingUtils.getCamera(doc.FileName)
+    gui_view = getattr(getattr(FreeCADGui, "ActiveDocument", None), "ActiveView", None)
 
     if camera:
         # REF: src/Mod/BIM/OfflineRenderingUtils.py
@@ -411,8 +413,22 @@ def populate_camera(data: CameraDict, camera: str | None):
         data["position_x"] = cameraPosition[0]
         data["position_y"] = cameraPosition[1]
         data["position_z"] = cameraPosition[2]
+    elif gui_view is None:
+        # no GUI view and no saved camera: look at the exported objects from the front-right, above
+        bb = FreeCAD.BoundBox()
+        for o in objects or (doc.Objects if doc else []):
+            shape = getattr(o, "Shape", None)
+            if shape is not None and not shape.isNull():
+                bb.add(shape.BoundBox)
+        center = bb.Center if bb.isValid() else FreeCAD.Vector()
+        dist = max(bb.DiagonalLength if bb.isValid() else 0, 1000.0) * 1.5
+        data["type"] = "Perspective"
+        data["focalDistance"] = dist
+        data["position_x"] = center.x + dist * 0.577
+        data["position_y"] = center.y - dist * 0.577
+        data["position_z"] = center.z + dist * 0.577
     else:
-        v = FreeCADGui.ActiveDocument.ActiveView
+        v = gui_view
         data["type"] = v.getCameraType()
         data["focalDistance"] = v.getCameraNode().focalDistance.getValue()
         data["position_x"] = v.viewPosition().Base.x

@@ -28,6 +28,7 @@ import json
 from builtins import open as pyopen
 
 import FreeCAD
+import Arch
 import Draft
 import Mesh
 import Part
@@ -50,8 +51,12 @@ def export(exportList, filename):
     data = {
         "version": "0.0.1",
         "description": "Mesh data exported from FreeCAD",
-        "objects": [getObjectData(obj) for obj in exportList],
+        "objects": [],
     }
+
+    objs = Draft.get_group_contents(exportList, walls=True)
+    objs = Arch.pruneIncluded(objs, strict=True, silent=True)
+    data["objects"] = [d for d in (getObjectData(obj) for obj in objs) if d]
 
     # Write file
     outfile = pyopen(filename, "w")
@@ -63,7 +68,7 @@ def export(exportList, filename):
 
 
 def getObjectData(obj):
-    result = {"name": str(obj.Label.encode("utf8"))}
+    result = {"name": obj.Label}
     if hasattr(obj, "Description"):
         result["description"] = str(obj.Description)
 
@@ -84,6 +89,9 @@ def getObjectData(obj):
 
     elif obj.isDerivedFrom("Mesh::Feature"):
         mesh = obj.Mesh
+
+    else:
+        return None
 
     # Add vertices
     count = 0

@@ -588,18 +588,21 @@ class BIM_IfcExplorer:
             self.shapeAction.setEnabled(True)
         else:
             self.shapeAction.setEnabled(False)
+        # work on copies: the cached meshes must not grow on each selection
         if eid in self.omeshes:
-            omesh = self.omeshes[eid]
+            omesh = self.omeshes[eid].copy()
         else:
             omesh = None
+        nproducts = len(self.products)
         children = self.getChildren(entity, keys=True)
+        del self.products[nproducts:]
         for k in children:
             if k in self.omeshes:
                 kmesh = self.omeshes[k]
                 if omesh:
                     omesh.addMesh(kmesh)
                 else:
-                    omesh = kmesh
+                    omesh = kmesh.copy()
         if omesh:
             if not self.currentmesh:
                 self.currentmesh = FreeCAD.ActiveDocument.addObject(

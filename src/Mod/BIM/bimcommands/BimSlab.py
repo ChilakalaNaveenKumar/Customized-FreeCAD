@@ -28,6 +28,38 @@ QT_TRANSLATE_NOOP = FreeCAD.Qt.QT_TRANSLATE_NOOP
 translate = FreeCAD.Qt.translate
 
 
+def _is_solid(obj):
+    shape = getattr(obj, "Shape", None)
+    return shape is not None and not shape.isNull() and bool(shape.Solids)
+
+
+def footprint(obj):
+    """Outline object under a solid or a list of solids (the outer edge of their lowest horizontal
+    faces), for a slab."""
+    import Part
+
+    objs = obj if isinstance(obj, (list, tuple)) else [obj]
+    obj = objs[0]
+    shape = Part.makeCompound([o.Shape for o in objs])
+    z = shape.BoundBox.ZMin
+    tol = 1e-6
+    low = [
+        f
+        for f in shape.Faces
+        if abs(f.BoundBox.ZMin - z) < tol and abs(f.BoundBox.ZMax - z) < tol
+    ]
+    if not low:
+        raise ValueError("no horizontal bottom face under " + ", ".join(o.Label for o in objs))
+    merged = low[0].fuse(low[1:]).removeSplitter() if len(low) > 1 else low[0]
+    outer = max(merged.Faces, key=lambda f: f.Area).OuterWire
+    out = obj.Document.addObject("Part::Feature", "SlabOutline")
+    out.Label = (obj.Label if len(objs) == 1 else "Walls") + " footprint"
+    out.Shape = Part.Face(outer)
+    if FreeCAD.GuiUp:
+        out.ViewObject.Visibility = False
+    return out
+
+
 class BIM_Slab:
 
     def __init__(self):
@@ -72,13 +104,24 @@ class BIM_Slab:
         self.removeObserver()
         if obj is None:
             sel = FreeCADGui.Selection.getSelection()
-            obj = sel[0] if len(sel) == 1 else None
-        if obj:
+            # one object, or several solids (e.g. walls) whose common footprint makes the slab
+            objs = sel if len(sel) == 1 or (sel and all(_is_solid(o) for o in sel)) else []
+        else:
+            objs = [obj]
+        if objs:
             FreeCADGui.addModule("Arch")
             FreeCAD.ActiveDocument.openTransaction("Create Slab")
-            FreeCADGui.doCommand(
-                "s = Arch.makeStructure(FreeCAD.ActiveDocument." + obj.Name + ",height=200)"
-            )
+            if _is_solid(objs[0]):
+                # walls (or any solids) give their footprint; extruding the solid itself made a wall-tall "slab"
+                FreeCADGui.addModule("bimcommands.BimSlab")
+                FreeCADGui.doCommand(
+                    "base = bimcommands.BimSlab.footprint(["
+                    + ", ".join("FreeCAD.ActiveDocument." + o.Name for o in objs)
+                    + "])"
+                )
+            else:
+                FreeCADGui.doCommand("base = FreeCAD.ActiveDocument." + objs[0].Name)
+            FreeCADGui.doCommand("s = Arch.makeStructure(base, height=200)")
             FreeCADGui.doCommand("s.Label = " + repr(translate("BIM", "Slab")))
             FreeCADGui.doCommand('s.IfcType = "Slab"')
             FreeCADGui.doCommand("s.Normal = FreeCAD.Vector(0,0,-1)")

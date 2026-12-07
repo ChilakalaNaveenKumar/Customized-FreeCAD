@@ -33,6 +33,20 @@ PARAMS = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/BIM")
 ALLOWEDHOSTS = ["Wall", "Structure", "Roof"]
 
 
+def level_objects():
+    """Names of the objects inside the active level, or None when no level is active.
+    Windows only take a host on the active level (#32483)."""
+    import Draft
+
+    try:
+        level = FreeCADGui.ActiveDocument.ActiveView.getActiveObject("Arch")
+    except Exception:
+        return None
+    if Draft.getType(level) != "BuildingPart":
+        return None
+    return {o.Name for o in Draft.get_group_contents([level], walls=True, addgroups=True)}
+
+
 class Arch_Window:
     "the Arch Window command definition"
 
@@ -81,6 +95,7 @@ class Arch_Window:
         self.baseFace = None
         self.wparams = ["Width", "Height", "H1", "H2", "H3", "W1", "W2", "O1", "O2"]
         self.wp = None
+        self.levelObjects = level_objects()
 
         # autobuild mode
         if FreeCADGui.Selection.getSelectionEx():
@@ -206,6 +221,8 @@ class Arch_Window:
         # if something was selected, override the underlying object
         if self.sel:
             obj = self.sel[0]
+        elif not self.on_level(obj):
+            obj = None
         point = point.add(FreeCAD.Vector(0, 0, self.SillHeight))
         self.doc.openTransaction(translate("Arch", "Create Window"))
 
@@ -357,6 +374,12 @@ class Arch_Window:
         self.tracker.finalize()
         return
 
+    def on_level(self, obj):
+        "True if obj may host the window: no level is active, or obj is on it"
+
+        names = getattr(self, "levelObjects", None)
+        return obj is None or names is None or obj.Name in names
+
     def update(self, point, info):
         "this function is called by the Snapper when the mouse is moved"
 
@@ -367,10 +390,10 @@ class Arch_Window:
             rot = FreeCAD.Rotation(self.wp.u, self.wp.v, -self.wp.axis, "XZY")
             self.tracker.setRotation(rot)
         if info:
-            if "Face" in info["Component"]:
+            o = self.doc.getObject(info["Object"])
+            if "Face" in info["Component"] and self.on_level(o):
                 import DraftGeomUtils
 
-                o = self.doc.getObject(info["Object"])
                 self.baseFace = [o, int(info["Component"][4:]) - 1]
                 # print("switching to ",o.Label," face ",self.baseFace[1])
                 f = o.Shape.Faces[self.baseFace[1]]

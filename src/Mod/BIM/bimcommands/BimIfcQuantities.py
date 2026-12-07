@@ -59,6 +59,13 @@ QTO_TYPES = {
     "IfcQuantityVolume": "App::PropertyVolume",
     "IfcQuantityWeight": "App::PropertyMass",
 }
+# Qto quantity name -> dialog column, where the name differs from the column
+QTO_COLUMNS = {
+    "GrossArea": "Area",
+    "NetArea": "Area",
+    "GrossVolume": "Volume",
+    "NetVolume": "Volume",
+}
 
 
 class BIM_IfcQuantities:
@@ -173,11 +180,12 @@ class BIM_IfcQuantities:
         custompath = os.path.join(FreeCAD.getUserAppDataDir(), "BIM", "CustomQtos.csv")
         self.qtodefs = read_csv(qtopath)
         self.qtodefs.update(read_csv(custompath))
-        self.qtokeys = [
-            "".join(map(lambda x: x if x.islower() else " " + x, t[4:]))[1:]
+        # combo label -> qto key (the combo is sorted by label, the dict is not)
+        self.qtolabels = {
+            "".join(map(lambda x: x if x.islower() else " " + x, t[4:]))[1:]: t
             for t in self.qtodefs.keys()
-        ]
-        self.qtokeys.sort()
+        }
+        self.qtokeys = sorted(self.qtolabels)
         self.form.comboQto.addItems(
             [
                 translate("BIM", "Add quantity set…"),
@@ -194,7 +202,7 @@ class BIM_IfcQuantities:
         if len(FreeCADGui.Selection.getSelection()) != 1:
             return
         obj = FreeCADGui.Selection.getSelection()[0]
-        qto = list(self.qtodefs.keys())[index - 1]
+        qto = self.qtolabels[self.qtokeys[index - 1]]
         self.ifcqtolist.setdefault(obj.Name, []).append(qto)
         self.update_line(obj.Name, qto)
         FreeCAD.Console.PrintMessage(translate("BIM", "Adding quantity set") + ": " + qto + "\n")
@@ -218,14 +226,19 @@ class BIM_IfcQuantities:
             if not qname in obj.PropertiesList:
                 obj.addProperty(qtype, qname, "Quantities", val[i + 1], locked=True)
                 qval = 0
-                i = self.get_row(obj.Name)
-                if i > -1:
-                    for j, p in enumerate(QPROPS):
-                        it = self.qmodel.item(i, j + 1)
-                        t = it.text()
-                        if t:
-                            t = t.replace("²", "^2").replace("³", "^3")
-                            qval = FreeCAD.Units.Quantity(t).Value
+                row = self.get_row(obj.Name)
+                # only the column that holds this quantity may fill it
+                col = QTO_COLUMNS.get(qname, qname)
+                if row > -1 and col in QPROPS:
+                    t = self.qmodel.item(row, QPROPS.index(col) + 1).text()
+                    if t:
+                        from draftutils.units import safe_quantity
+
+                        t = t.replace("²", "^2").replace("³", "^3")
+                        try:
+                            qval = safe_quantity(t).Value
+                        except ValueError:
+                            qval = 0
                 if qval:
                     setattr(obj, qname, qval)
                 if hasattr(obj, "StepId") and qset:
@@ -253,8 +266,8 @@ class BIM_IfcQuantities:
         for name, role in self.objectslist.items():
             groups.setdefault(role, []).append(name)
         for names in groups.values():
-            suffix = ""
             for name in names:
+                suffix = ""
                 if "+array" in name:
                     name = name.split("+array")[0]
                     suffix = " (duplicate)"

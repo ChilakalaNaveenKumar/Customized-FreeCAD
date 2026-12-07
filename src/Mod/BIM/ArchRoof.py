@@ -70,6 +70,21 @@ def adjust_list_len(lst, newLn, val):
         return lst[:] + ([val] * (newLn - ln))
 
 
+def default_run(wire):
+    """Returns the inscribed radius of the wire (found by inward offsets),
+    the run at which opposite slopes meet over its widest part"""
+    face = Part.Face(wire)
+    lo, hi = 0.0, wire.BoundBox.DiagonalLength / 2
+    while hi - lo > 1.0:
+        mid = (lo + hi) / 2
+        try:
+            inside = face.makeOffset2D(-mid).Area > 1e-6
+        except Exception:  # the offset collapsed
+            inside = False
+        lo, hi = (mid, hi) if inside else (lo, mid)
+    return hi
+
+
 def find_inters(edge1, edge2, infinite1=True, infinite2=True):
     """Future wrapper for DraftGeomUtils.findIntersection. The function now
     contains a modified copy of getLineIntersections from that function.
@@ -706,11 +721,17 @@ class _Roof(ArchComponent.Component):
 
                 ln = len(edges)
 
-                obj.Angles = adjust_list_len(obj.Angles, ln, obj.Angles[0])
-                obj.Runs = adjust_list_len(obj.Runs, ln, obj.Runs[0])
-                obj.IdRel = adjust_list_len(obj.IdRel, ln, obj.IdRel[0])
-                obj.Thickness = adjust_list_len(obj.Thickness, ln, obj.Thickness[0])
-                obj.Overhang = adjust_list_len(obj.Overhang, ln, obj.Overhang[0])
+                if not obj.Runs:
+                    obj.Runs = [default_run(baseWire)]
+                for prop, val in (
+                    ("Angles", 45.0),
+                    ("Runs", None),
+                    ("IdRel", -1),
+                    ("Thickness", 50.0),
+                    ("Overhang", 100.0),
+                ):
+                    lst = getattr(obj, prop)
+                    setattr(obj, prop, adjust_list_len(lst, ln, lst[0] if lst else val))
 
                 for i in range(ln):
                     self.makeRoofProfilsDic(

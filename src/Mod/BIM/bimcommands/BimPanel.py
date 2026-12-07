@@ -355,8 +355,6 @@ class Arch_PanelSheet:
             for obj in FreeCADGui.Selection.getSelection():
                 l += "FreeCAD.ActiveDocument." + obj.Name + ","
             l += "]"
-            FreeCAD.ActiveDocument.commitTransaction()
-            FreeCAD.ActiveDocument.recompute()
             FreeCADGui.doCommand("__objs__ = " + l)
             FreeCADGui.doCommand("Arch.makePanelSheet(__objs__)")
             FreeCADGui.doCommand("del __objs__")

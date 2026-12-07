@@ -25,6 +25,7 @@ import sys
 
 import FreeCAD
 import FreeCADGui
+from draftutils.units import safe_parse_quantity
 
 QT_TRANSLATE_NOOP = FreeCAD.Qt.QT_TRANSLATE_NOOP
 translate = FreeCAD.Qt.translate
@@ -561,10 +562,10 @@ class BIM_Views:
                 obj.Label = text
             elif column == 1:
                 if text:
-                    setObjectElevation(obj, FreeCAD.Units.parseQuantity(text))
+                    setObjectElevation(obj, safe_parse_quantity(text))
             elif column == 2:
                 if text and hasattr(obj, "Height"):
-                    obj.Height = FreeCAD.Units.parseQuantity(text)
+                    obj.Height = safe_parse_quantity(text)
         finally:
             FreeCAD.ActiveDocument.commitTransaction()
         FreeCAD.ActiveDocument.recompute()

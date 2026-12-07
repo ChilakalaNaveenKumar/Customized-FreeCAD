@@ -61,14 +61,12 @@ def export(objectslist, filename):
         )
         return
 
-    filestream = pyopen(filename, "wb")
+    filestream = pyopen(filename, "w", encoding="utf-8")
 
     # header
     filestream.write('<?xml version="1.0"?>\n')
     filestream.write(
-        "<!-- Exported by FreeCAD %s -->\n" % FreeCAD.Version()[0]
-        + FreeCAD.Version()[1]
-        + FreeCAD.Version()[2]
+        "<!-- Exported by FreeCAD %s -->\n" % ".".join(FreeCAD.Version()[0:3])
     )
     filestream.write("<gbXML\n")
     filestream.write('  xmlns="http://www.gbxml.org/schema"\n')
@@ -88,7 +86,7 @@ def export(objectslist, filename):
     filestream.write("    <ZipcodeOrPostalCode>%s</ZipcodeOrPostalCode>\n" % site.PostalCode)
     filestream.write("    <Longitude>%f</Longitude>\n" % site.Longitude)
     filestream.write("    <Latitude>%f</Latitude>\n" % site.Latitude)
-    filestream.write("    <Elevation>%f/Elevation>\n" % site.Elevation.Value)
+    filestream.write("    <Elevation>%f</Elevation>\n" % site.Elevation.Value)
     filestream.write("    <Name>%s</Name>\n" % site.Label)
     # filestream.write( '    <CADModelAzimuth>0</CADModelAzimuth>\n' )
     # filestream.write( '    <StationId IDType="WMO">53158_2004</StationId>\n' )
@@ -96,27 +94,29 @@ def export(objectslist, filename):
 
     # buildings
     for building in site.Group:
-        if Draft.getType(building) == "Building":
+        if Draft.getType(building) == "Building" or getattr(building, "IfcType", "") == "Building":
             filestream.write(
-                '    <Building id="$s" buildingType="$s">\n'
-                % (building.Name, building.BuildingType)
+                '    <Building id="%s" buildingType="%s">\n'
+                % (building.Name, getattr(building, "BuildingType", "Unknown"))
             )
-            filestream.write("        <Area>$f</Area>\n" % str(building.Area.getValueAs("m^2")))
+            if hasattr(building, "Area"):
+                filestream.write("        <Area>%f</Area>\n" % building.Area.getValueAs("m^2"))
 
             # spaces
             for space in Draft.getObjectsOfType(
                 Draft.get_group_contents(building.Group, addgroups=True), "Space"
             ):
-                if not space.Zone:
-                    FreeCAD.Console.PrintError(
-                        translate("Arch", "Error: Space '%s' has no Zone. Aborting.") % space.Label
-                        + "\n"
-                    )
-                    return
+                zone = getattr(space, "Zone", None)
                 filestream.write(
-                    '        <Space id="%s" spaceType="%s" zoneIdRef="%s" conditionType="%f">\n'
-                    % (space.Name, space.SpaceType, space.Zone.Name, space.Conditioning)
+                    '        <Space id="%s" spaceType="%s"%s conditionType="%s">\n'
+                    % (
+                        space.Name,
+                        space.SpaceType,
+                        ' zoneIdRef="%s"' % zone.Name if zone else "",
+                        space.Conditioning,
+                    )
                 )
+                area = space.Area.getValueAs("m^2") or 1.0  # avoid dividing by zero
                 # filestream.write( '            <CADObjectId>%s</CADObjectId>\n' % space.Name ) # not sure what this is used for?
                 filestream.write("            <Name>%s</Name>\n" % space.Label)
                 filestream.write("            <Description>%s</Description>\n" % space.Description)
@@ -126,17 +126,15 @@ def export(objectslist, filename):
                 )
                 filestream.write(
                     '            <LightPowerPerArea unit="WattPerSquareMeter">%f</LightPowerPerArea>\n'
-                    % space.LightingPower
-                    / space.Area.getValueAs("m^2")
+                    % (space.LightingPower / area)
                 )
                 filestream.write(
                     '            <EquipPowerPerArea unit="WattPerSquareMeter">%f</EquipPowerPerArea>\n'
-                    % space.EquipmentPower
-                    / space.Area.getValueAs("m^2")
+                    % (space.EquipmentPower / area)
                 )
-                filestream.write("            <Area>$f</Area>\n" % space.Area.getValueAs("m^2"))
+                filestream.write("            <Area>%f</Area>\n" % space.Area.getValueAs("m^2"))
                 filestream.write(
-                    "            <Volume>$f</Volume>\n"
+                    "            <Volume>%f</Volume>\n"
                     % FreeCAD.Units.Quantity(space.Shape.Volume, FreeCAD.Units.Volume).getValueAs(
                         "m^3"
                     )
@@ -152,41 +150,39 @@ def export(objectslist, filename):
                             filestream.write("                        <CartesianPoint>\n")
                             filestream.write(
                                 "                            <Coordinate>%f</Coordinate>\n"
-                                % v.Point.x
+                                % (v.Point.x / 1000)
                             )
                             filestream.write(
                                 "                            <Coordinate>%f</Coordinate>\n"
-                                % v.Point.y
+                                % (v.Point.y / 1000)
                             )
                             filestream.write(
                                 "                            <Coordinate>%f</Coordinate>\n"
-                                % v.Point.z
+                                % (v.Point.z / 1000)
                             )
                             filestream.write("                        </CartesianPoint>\n")
                         filestream.write("                    </PolyLoop>\n")
                     filestream.write("                </ClosedShell>\n")
                 filestream.write("            </ShellGeometry>\n")
-                filestream.write("        </Space>\n")
 
                 # surfaces
                 for i, face in enumerate(space.Shape.Faces):
                     filestream.write(
-                        '            <SpaceBoundary isSecondLevelBoundary="false" surfaceIdRef="%s_Face%i"\n'
-                        % space.Name,
-                        i,
+                        '            <SpaceBoundary isSecondLevelBoundary="false" surfaceIdRef="%s_Face%i">\n'
+                        % (space.Name, i)
                     )
                     filestream.write("                <PlanarGeometry>\n")
                     filestream.write("                    <PolyLoop>\n")
                     for v in face.OuterWire.Vertexes:
                         filestream.write("                        <CartesianPoint>\n")
                         filestream.write(
-                            "                            <Coordinate>%f</Coordinate>\n" % v.Point.x
+                            "                            <Coordinate>%f</Coordinate>\n" % (v.Point.x / 1000)
                         )
                         filestream.write(
-                            "                            <Coordinate>%f</Coordinate>\n" % v.Point.y
+                            "                            <Coordinate>%f</Coordinate>\n" % (v.Point.y / 1000)
                         )
                         filestream.write(
-                            "                            <Coordinate>%f</Coordinate>\n" % v.Point.z
+                            "                            <Coordinate>%f</Coordinate>\n" % (v.Point.z / 1000)
                         )
                         filestream.write("                        </CartesianPoint>\n")
                     filestream.write("                    </PolyLoop>\n")
@@ -200,6 +196,7 @@ def export(objectslist, filename):
     filestream.write("</Campus>\n")
 
     filestream.write("</gbXML>")
+    filestream.close()
 
 
 """

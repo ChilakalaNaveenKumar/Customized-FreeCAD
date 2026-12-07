@@ -622,6 +622,26 @@ class TestArchWindow(TestArchBase.TestArchBase):
             msg="The volume removed from the wall by the cloned window is incorrect.",
         )
 
+    def test_cloned_window_without_clone_of_in_wall(self):
+        """Clearing CloneOf on a hosted cloned window must not break the host wall."""
+
+        wall_base = Draft.make_line(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(3000, 0, 0))
+        wall = Arch.makeWall(wall_base, width=200, height=2500, name="WallForOrphanClone")
+        sketch = self._create_sketch_with_wires("OrphanCloneSketch", [(0, 0, 800, 1200)])
+        sketch.Placement.Rotation = FreeCAD.Rotation(FreeCAD.Vector(1, 0, 0), 90)
+        window = Arch.makeWindow(baseobj=sketch, name="OrphanCloneOriginal")
+        clone = Draft.clone(window)
+        clone.Placement.Base = FreeCAD.Vector(1100, 100, 800)
+        Arch.addComponents(clone, host=wall)
+        self.document.recompute()
+
+        clone.CloneOf = None
+        clone.touch()
+        wall.touch()
+        self.document.recompute()
+        self.assertNotIn("Invalid", wall.State, "Wall should recompute without a clone base.")
+        self.assertIsNone(window.Proxy.getSubVolume(clone, host=wall))
+
     def test_addComponents_window_to_wall(self):
         """
         Tests the Arch.addComponents function for adding a window to a wall.

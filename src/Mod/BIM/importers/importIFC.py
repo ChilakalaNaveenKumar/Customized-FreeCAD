@@ -239,8 +239,13 @@ def insert(srcfile, docname, skip=[], only=[], root=None, preferences=None):
 
     # Set default ifcopenshell options to work in brep mode
     settings = geom.settings()
-    settings.set(settings.USE_BREP_DATA, True)
-    settings.set(settings.SEW_SHELLS, True)
+    if hasattr(settings, "USE_BREP_DATA"):
+        # IfcOpenShell 0.7
+        settings.set(settings.USE_BREP_DATA, True)
+        settings.set(settings.SEW_SHELLS, True)
+    elif hasattr(settings, "ITERATOR_OUTPUT"):
+        # IfcOpenShell 0.8
+        settings.set("ITERATOR_OUTPUT", ifcopenshell.ifcopenshell_wrapper.SERIALIZED)
     settings.set(settings.USE_WORLD_COORDS, True)
     if preferences["SEPARATE_OPENINGS"]:
         settings.set(settings.DISABLE_OPENING_SUBTRACTIONS, True)
@@ -462,6 +467,10 @@ def insert(srcfile, docname, skip=[], only=[], root=None, preferences=None):
                 settings.set(settings.INCLUDE_CURVES, True)
             else:
                 settings.set(settings.INCLUDE_CURVES, False)
+        elif hasattr(settings, "DIMENSIONALITY"):
+            wrapper = ifcopenshell.ifcopenshell_wrapper
+            dim = wrapper.CURVES_SURFACES_AND_SOLIDS if structobj else wrapper.SURFACES_AND_SOLIDS
+            settings.set("DIMENSIONALITY", dim)
         try:
             cr = geom.create_shape(settings, product)
             brep = cr.geometry.brep_data

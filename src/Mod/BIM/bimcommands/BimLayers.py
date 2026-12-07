@@ -245,7 +245,7 @@ class BIM_Layers:
 
             # line color
             color = self.model.item(row, 4).data(QtCore.Qt.UserRole)
-            if color is not None and vobj.LineColor[3:] != color:
+            if color is not None and tuple(vobj.LineColor[:3]) != tuple(color[:3]):
                 if not changed:
                     doc.openTransaction("Layers change")
                     changed = True
@@ -253,7 +253,7 @@ class BIM_Layers:
 
             # shape color
             color = self.model.item(row, 5).data(QtCore.Qt.UserRole)
-            if color is not None and vobj.ShapeColor[3:] != color:
+            if color is not None and tuple(vobj.ShapeColor[:3]) != tuple(color[:3]):
                 if not changed:
                     doc.openTransaction("Layers change")
                     changed = True
@@ -269,7 +269,7 @@ class BIM_Layers:
 
             # line print color
             color = self.model.item(row, 7).data(QtCore.Qt.UserRole)
-            if color is not None and vobj.LinePrintColor[3:] != color:
+            if color is not None and tuple(vobj.LinePrintColor[:3]) != tuple(color[:3]):
                 if not changed:
                     doc.openTransaction("Layers change")
                     changed = True

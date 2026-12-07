@@ -573,42 +573,47 @@ class BIM_Library_TaskPanel:
         before = FreeCAD.ActiveDocument.Objects
         self.name = os.path.splitext(os.path.basename(path))[0]
         ext = os.path.splitext(path.lower())[1]
-        if ext in [".stp", ".step", ".brp", ".brep"]:
-            self.place(path)
-        elif ext == ".fcstd":
-            FreeCADGui.ActiveDocument.mergeProject(path)
-            from draftutils import todo
+        # one undo step for every insertion path (#31879)
+        FreeCAD.ActiveDocument.openTransaction(translate("BIM", "Insert library object"))
+        try:
+            if ext in [".stp", ".step", ".brp", ".brep"]:
+                self.place(path)
+            elif ext == ".fcstd":
+                FreeCADGui.ActiveDocument.mergeProject(path)
+                from draftutils import todo
 
-            todo.ToDo.delay(self.reject, None)
-        elif ext == ".ifc":
-            from importers import importIFC
+                todo.ToDo.delay(self.reject, None)
+            elif ext == ".ifc":
+                from importers import importIFC
 
-            importIFC.ZOOMOUT = False
-            importIFC.insert(path, FreeCAD.ActiveDocument.Name)
-            from draftutils import todo
+                importIFC.ZOOMOUT = False
+                importIFC.insert(path, FreeCAD.ActiveDocument.Name)
+                from draftutils import todo
 
-            todo.ToDo.delay(self.reject, None)
-        elif ext in [".sat", ".sab"]:
-            try:
-                # InventorLoader addon
-                import importerIL
-            except ImportError:
+                todo.ToDo.delay(self.reject, None)
+            elif ext in [".sat", ".sab"]:
                 try:
-                    # CADExchanger addon
-                    import CadExchangerIO
+                    # InventorLoader addon
+                    import importerIL
                 except ImportError:
-                    FreeCAD.Console.PrintError(
-                        translate(
-                            "BIM",
-                            "Error: Unable to import SAT files - InventorLoader or CadExchanger addon must be installed",
+                    try:
+                        # CADExchanger addon
+                        import CadExchangerIO
+                    except ImportError:
+                        FreeCAD.Console.PrintError(
+                            translate(
+                                "BIM",
+                                "Error: Unable to import SAT files - InventorLoader or CadExchanger addon must be installed",
+                            )
+                            + "\n"
                         )
-                        + "\n"
-                    )
+                    else:
+                        path = CadExchangerIO.insert(path, FreeCAD.ActiveDocument.Name, returnpath=True)
+                        self.place(path)
                 else:
-                    path = CadExchangerIO.insert(path, FreeCAD.ActiveDocument.Name, returnpath=True)
-                    self.place(path)
-            else:
-                path = importerIL.insert(path, FreeCAD.ActiveDocument.Name)
+                    path = importerIL.insert(path, FreeCAD.ActiveDocument.Name)
+        finally:
+            FreeCAD.ActiveDocument.commitTransaction()
         FreeCADGui.Selection.clearSelection()
         for o in FreeCAD.ActiveDocument.Objects:
             if not o in before:
@@ -728,9 +733,11 @@ class BIM_Library_TaskPanel:
 
             self.box.off()
             self.shape.translate(point.add(self.getDelta()))
+            FreeCAD.ActiveDocument.openTransaction(translate("BIM", "Insert library object"))
             obj = Arch.makeEquipment()
             obj.Shape = self.shape
             obj.Label = self.name
+            FreeCAD.ActiveDocument.commitTransaction()
         self.reject()
 
     def getDelta(self):

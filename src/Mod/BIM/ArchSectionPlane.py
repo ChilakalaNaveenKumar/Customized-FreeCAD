@@ -807,7 +807,24 @@ def getCameraData(floatlist):
     return c
 
 
+_COIN_SVG_BUSY = False
+
+
 def getCoinSVG(cutplane, objs, cameradata=None, linewidth=0.2, singleface=False, facecolor=None):
+    """Render objs with an offscreen Coin viewer; refuse to re-enter (#24929): the viewer
+    processes events, a page recompute calls back here and the nested recompute crashed."""
+    global _COIN_SVG_BUSY
+    if _COIN_SVG_BUSY:
+        FreeCAD.Console.PrintWarning("ArchSectionPlane: Coin rendering already running, skipped\n")
+        return ""
+    _COIN_SVG_BUSY = True
+    try:
+        return _getCoinSVG(cutplane, objs, cameradata, linewidth, singleface, facecolor)
+    finally:
+        _COIN_SVG_BUSY = False
+
+
+def _getCoinSVG(cutplane, objs, cameradata=None, linewidth=0.2, singleface=False, facecolor=None):
     """Returns an SVG fragment generated from a coin view"""
 
     if not FreeCAD.GuiUp:
