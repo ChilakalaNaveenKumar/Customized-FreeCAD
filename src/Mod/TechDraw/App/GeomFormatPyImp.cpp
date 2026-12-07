@@ -34,11 +34,13 @@ std::string GeomFormatPy::representation(void) const
     return "<GeomFormat object>";
 }
 
-PyObject *GeomFormatPy::PyMake(struct _typeobject *, PyObject *, PyObject *)  // Python wrapper
+PyObject* GeomFormatPy::PyMake(struct _typeobject*, PyObject*, PyObject*)  // Python wrapper
 {
     // never create such objects with the constructor
-    PyErr_SetString(PyExc_RuntimeError,
-        "You cannot create an instance of the abstract class 'GeomFormat'.");
+    PyErr_SetString(
+        PyExc_RuntimeError,
+        "You cannot create an instance of the abstract class 'GeomFormat'."
+    );
     return nullptr;
 }
 
@@ -48,58 +50,23 @@ int GeomFormatPy::PyInit(PyObject* /*args*/, PyObject* /*kwd*/)
     return 0;
 }
 
-PyObject* GeomFormatPy::clone(PyObject *args) const
+PyObject* GeomFormatPy::clone(PyObject* args) const
 {
-    if (!PyArg_ParseTuple(args, ""))
-        return nullptr;
-
-    TechDraw::GeomFormat* geom = this->getGeomFormatPtr();
-    PyTypeObject* type = this->GetType();
-    PyObject* cpy = nullptr;
-    // let the type object decide
-    if (type->tp_new)
-        cpy = type->tp_new(type, const_cast<GeomFormatPy*>(this), nullptr);
-    if (!cpy) {
-        PyErr_SetString(PyExc_RuntimeError, "failed to create clone of GeomFormat");
+    if (!PyArg_ParseTuple(args, "")) {
         return nullptr;
     }
 
-    TechDraw::GeomFormatPy* geompy = static_cast<TechDraw::GeomFormatPy*>(cpy);
-    // the PyMake function must have created the corresponding instance of the 'GeomFormat' subclass
-    // so delete it now to avoid a memory leak
-    if (geompy->_pcTwinPointer) {
-        TechDraw::GeomFormat* clone = static_cast<TechDraw::GeomFormat*>(geompy->_pcTwinPointer);
-        delete clone;
-    }
-    geompy->_pcTwinPointer = geom->clone();
-    return cpy;
+    // PyMake always refuses, so wrap the new twin directly
+    return new GeomFormatPy(this->getGeomFormatPtr()->clone());
 }
 
-PyObject* GeomFormatPy::copy(PyObject *args) const
+PyObject* GeomFormatPy::copy(PyObject* args) const
 {
-    if (!PyArg_ParseTuple(args, ""))
-        return nullptr;
-
-    TechDraw::GeomFormat* geom = this->getGeomFormatPtr();
-    PyTypeObject* type = this->GetType();
-    PyObject* cpy = nullptr;
-    // let the type object decide
-    if (type->tp_new)
-        cpy = type->tp_new(type, const_cast<GeomFormatPy*>(this), nullptr);
-    if (!cpy) {
-        PyErr_SetString(PyExc_RuntimeError, "failed to create copy of GeomFormat");
+    if (!PyArg_ParseTuple(args, "")) {
         return nullptr;
     }
 
-    TechDraw::GeomFormatPy* geompy = static_cast<TechDraw::GeomFormatPy*>(cpy);
-    // the PyMake function must have created the corresponding instance of the 'GeomFormat' subclass
-    // so delete it now to avoid a memory leak
-    if (geompy->_pcTwinPointer) {
-        TechDraw::GeomFormat* copy = static_cast<TechDraw::GeomFormat*>(geompy->_pcTwinPointer);
-        delete copy;
-    }
-    geompy->_pcTwinPointer = geom->copy();
-    return cpy;
+    return new GeomFormatPy(this->getGeomFormatPtr()->copy());
 }
 
 Py::String GeomFormatPy::getTag(void) const
@@ -108,7 +75,7 @@ Py::String GeomFormatPy::getTag(void) const
     return Py::String(tmp);
 }
 
-PyObject *GeomFormatPy::getCustomAttributes(const char* /*attr*/) const
+PyObject* GeomFormatPy::getCustomAttributes(const char* /*attr*/) const
 {
     return nullptr;
 }
