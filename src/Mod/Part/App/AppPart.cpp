@@ -290,7 +290,7 @@ PyMOD_INIT_FUNC(Part)
 
     // dimension error
     PartExceptionOCCDimensionError = PyErr_NewException("Part.OCCDimensionError", PartExceptionOCCDomainError, nullptr);
-    Py_INCREF(PartExceptionOCCConstructionError);
+    Py_INCREF(PartExceptionOCCDimensionError);
     PyModule_AddObject(partModule, "OCCDimensionError", PartExceptionOCCDimensionError);
 
     //rename the types properly to pickle and unpickle them

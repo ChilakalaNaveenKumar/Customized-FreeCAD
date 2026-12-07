@@ -167,7 +167,7 @@ PyObject* ViewProviderAssemblyPy::isolateComponents(PyObject* args)
     auto mode = static_cast<ViewProviderAssembly::IsolateMode>(modeInt);
     getViewProviderAssemblyPtr()->isolateComponents(partsSet, mode);
 
-    Py_DECREF(Py_None);
+    Py_INCREF(Py_None);
     return Py_None;
 }
 

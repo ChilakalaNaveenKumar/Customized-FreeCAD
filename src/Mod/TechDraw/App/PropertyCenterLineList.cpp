@@ -155,6 +155,11 @@ void PropertyCenterLineList::Restore(Base::XMLReader &reader)
         reader.readElement("CenterLine");
         const char* TypeName = reader.getAttribute<const char*>("type");
         CenterLine *newG = static_cast<CenterLine *>(Base::Type::fromName(TypeName).createInstance());
+        if (!newG) {
+            // unknown type name in the file: skip this entry
+            reader.readEndElement("CenterLine");
+            continue;
+        }
         newG->Restore(reader);
 
         if(reader.testStatus(Base::XMLReader::ReaderStatus::PartialRestoreInObject)) {

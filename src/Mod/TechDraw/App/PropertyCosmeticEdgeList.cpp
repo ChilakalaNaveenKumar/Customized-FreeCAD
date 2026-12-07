@@ -159,6 +159,11 @@ void PropertyCosmeticEdgeList::Restore(Base::XMLReader &reader)
         reader.readElement("CosmeticEdge");
         const char* TypeName = reader.getAttribute<const char*>("type");
         CosmeticEdge *newG = static_cast<CosmeticEdge *>(Base::Type::fromName(TypeName).createInstance());
+        if (!newG) {
+            // unknown type name in the file: skip this entry
+            reader.readEndElement("CosmeticEdge");
+            continue;
+        }
         newG->Restore(reader);
 
         if(reader.testStatus(Base::XMLReader::ReaderStatus::PartialRestoreInObject)) {

@@ -69,8 +69,7 @@ int ChFi2d_ChamferAPIPy::PyInit(PyObject* args, PyObject* /*kwd*/)
     PyErr_SetString(
         PyExc_TypeError,
         "Wrong arguments:\n"
-        "-- ChamferAPI()\n"
-        "-- ChamferAPI(wire)"
+        "-- ChamferAPI(wire)\n"
         "-- ChamferAPI(edge, edge)\n"
     );
     return -1;

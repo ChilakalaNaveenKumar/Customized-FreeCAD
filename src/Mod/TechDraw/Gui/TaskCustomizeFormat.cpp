@@ -23,6 +23,7 @@
  ***************************************************************************/
 
 # include <cmath>
+# include <cstring>
 
 
 #include <App/DocumentObject.h>
@@ -167,13 +168,40 @@ void TaskCustomizeFormat::onSymbolClicked()
     }
 }
 
+namespace
+{
+// true if the text has at most one printf conversion and it takes a double
+bool isSafeDoubleFormat(const QByteArray& fmt)
+{
+    int specs = 0;
+    for (int i = 0; i < fmt.size(); ++i) {
+        if (fmt[i] != '%') {
+            continue;
+        }
+        ++i;
+        if (i < fmt.size() && fmt[i] == '%') {
+            continue;
+        }
+        while (i < fmt.size() && fmt[i] != '\0' && std::strchr("-+ #0123456789.", fmt[i])) {
+            ++i;
+        }
+        if (i >= fmt.size() || fmt[i] == '\0' || !std::strchr("eEfFgGaA", fmt[i])) {
+            return false;
+        }
+        ++specs;
+    }
+    return specs <= 1;
+}
+}  // namespace
+
 void TaskCustomizeFormat::onFormatChanged()
 {
     // Slot: the LineEdit field has been changed
     QString formatPreview = ui->leFormat->text();
-    if (isDimension)
+    const QByteArray formatUtf8 = formatPreview.toUtf8();
+    if (isDimension && isSafeDoubleFormat(formatUtf8))
     {
-        formatPreview = QString::asprintf(formatPreview.toUtf8(), dimRawValue);
+        formatPreview = QString::asprintf(formatUtf8.constData(), dimRawValue);
     }
     ui->lbShowPreview->setText(formatPreview);
 }

@@ -77,7 +77,11 @@ Py::Object MeasureBase::getProxyObject() const
     if (!prop) {
         return Py::None();
     }
-    return dynamic_cast<App::PropertyPythonObject*>(prop)->getValue();
+    auto proxy = dynamic_cast<App::PropertyPythonObject*>(prop);
+    if (!proxy) {
+        return Py::None();
+    }
+    return proxy->getValue();
 };
 
 std::vector<App::DocumentObject*> MeasureBase::getSubject() const
@@ -88,7 +92,7 @@ std::vector<App::DocumentObject*> MeasureBase::getSubject() const
 
     // Pass the feature object to the proxy
     Py::Tuple args(1);
-    args.setItem(0, Py::Object(const_cast<MeasureBase*>(this)->getPyObject()));
+    args.setItem(0, Py::asObject(const_cast<MeasureBase*>(this)->getPyObject()));
 
     Py::Object ret;
     try {
@@ -103,6 +107,9 @@ std::vector<App::DocumentObject*> MeasureBase::getSubject() const
     Py::Sequence retTuple(ret);
     std::vector<App::DocumentObject*> retVec;
     for (Py::Object o : retTuple) {
+        if (!PyObject_TypeCheck(o.ptr(), &App::DocumentObjectPy::Type)) {
+            continue;
+        }
         retVec.push_back(static_cast<App::DocumentObjectPy*>(o.ptr())->getDocumentObjectPtr());
     }
 
@@ -122,7 +129,7 @@ void MeasureBase::parseSelection(const App::MeasureSelection& selection)
     Py::Tuple args(2);
 
     // Pass the feature object to the proxy
-    args.setItem(0, Py::Object(const_cast<MeasureBase*>(this)->getPyObject()));
+    args.setItem(0, Py::asObject(const_cast<MeasureBase*>(this)->getPyObject()));
     args.setItem(1, selectionPy);
 
     // Call the parseSelection method of the proxy object
@@ -198,7 +205,7 @@ std::string MeasureBase::getResultString()
     if (!proxy.isNone()) {
         // Pass the feature object to the proxy
         Py::Tuple args(1);
-        args.setItem(0, Py::Object(const_cast<MeasureBase*>(this)->getPyObject()));
+        args.setItem(0, Py::asObject(const_cast<MeasureBase*>(this)->getPyObject()));
 
         Py::Object ret;
         try {

@@ -1242,7 +1242,7 @@ PyObject* BSplineCurvePy::buildFromPoles(PyObject* args)
     PyObject* periodic = Py_False;
     PyObject* interpolate = Py_False;
     if (
-        !PyArg_ParseTuple(args, "O|O!iO!", &obj, &PyBool_Type, &periodic, &degree, &PyBool_Type, interpolate)
+        !PyArg_ParseTuple(args, "O|O!iO!", &obj, &PyBool_Type, &periodic, &degree, &PyBool_Type, &interpolate)
     ) {
         return nullptr;
     }

@@ -735,6 +735,12 @@ void DrawView::showProgressMessage(std::string featureName, std::string text)
     }
 }
 
+void DrawView::showProgressMessage(const char* featureName, std::string text)
+{
+    // the name is null while the view is being removed from its document
+    showProgressMessage(std::string(featureName ? featureName : ""), text);
+}
+
 //! get a translated label string from the context (ex TaskActiveView), the base name (ex ActiveView) and
 //! the unique name within the document (ex ActiveView001), and use it to update the Label property.
 void DrawView::translateLabel(std::string context, std::string baseName, std::string uniqueName)

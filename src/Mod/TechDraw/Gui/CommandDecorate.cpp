@@ -210,7 +210,7 @@ void CmdTechDrawHatch::activated(int iMsg)
             QMessageBox::StandardButton rc =
                     QMessageBox::question(Gui::getMainWindow(), QObject::tr("Replace hatch?"),
                             QObject::tr("Some faces in the selection are already hatched. Replace?"));
-            if (rc == QMessageBox::StandardButton::NoButton) {
+            if (rc != QMessageBox::StandardButton::Yes) {
                 return;
             }
 

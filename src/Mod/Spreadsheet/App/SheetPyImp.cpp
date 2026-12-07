@@ -360,11 +360,13 @@ PyObject* SheetPy::setStyle(PyObject* args)
             // check on the key:
             if (PyUnicode_Check(item)) {
                 style.insert(PyUnicode_AsUTF8(item));
+                Py_DECREF(item);
             }
             else {
                 std::string error = std::string("type of the set need to be a string, not ")
                     + item->ob_type->tp_name;
                 PyErr_SetString(PyExc_TypeError, error.c_str());
+                Py_DECREF(item);
                 Py_DECREF(copy);
                 return nullptr;
             }
@@ -405,12 +407,11 @@ PyObject* SheetPy::setStyle(PyObject* args)
                 cell->getStyle(oldStyle);
             }
 
-            for (const auto& it : oldStyle) {
-                style.insert(it);
-            }
+            // merge per cell, so one cell's styles do not leak into the next
+            oldStyle.insert(style.begin(), style.end());
 
             // Set new style
-            getSheetPtr()->setStyle(*rangeIter, style);
+            getSheetPtr()->setStyle(*rangeIter, oldStyle);
         } while (rangeIter.next());
     }
     else if (strcmp(options, "remove") == 0) {

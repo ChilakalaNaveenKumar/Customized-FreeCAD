@@ -27,6 +27,7 @@
 #include <boost/tokenizer.hpp>
 #include <istream>
 #include <map>
+#include <sstream>
 
 #include "Core/MeshIO.h"
 #include "Core/MeshKernel.h"
@@ -58,6 +59,11 @@ public:
             return;
         }
 
+        if (line.size() > 1 && line[0] == 'f' && (line[1] == ' ' || line[1] == '\t')) {
+            LoadPolygon(line);
+            return;
+        }
+
         boost::char_separator<char> sep(" /\t");
         boost::tokenizer<boost::char_separator<char>> tokens(line, sep);
         token_results.assign(tokens.begin(), tokens.end());
@@ -79,12 +85,6 @@ public:
         }
         else if (MatchUseMaterial(token_results)) {
             LoadUseMaterial(token_results);
-        }
-        else if (MatchFace(token_results)) {
-            LoadFace(token_results);
-        }
-        else if (MatchQuad(token_results)) {
-            LoadQuad(token_results);
         }
     }
 
@@ -134,7 +134,8 @@ private:
 
     bool MatchVertex(const string_list& tokens) const
     {
-        return tokens[0] == "v" && tokens.size() == 4;
+        // a fifth value is the optional w, which is not used
+        return tokens[0] == "v" && (tokens.size() == 4 || tokens.size() == 5);  // NOLINT
     }
 
     void LoadVertex(const string_list& tokens)
@@ -147,7 +148,8 @@ private:
 
     bool MatchVertexWithColor(const string_list& tokens) const
     {
-        return tokens[0] == "v" && tokens.size() == 7;  // NOLINT
+        // an eighth value is alpha, which is not used
+        return tokens[0] == "v" && (tokens.size() == 7 || tokens.size() == 8);  // NOLINT
     }
 
     void LoadVertexWithColor(const string_list& tokens)
@@ -212,84 +214,32 @@ private:
         countMaterialFacets = 0;
     }
 
-    bool MatchFace(const string_list& tokens) const
+    // Each corner is "v", "v/vt", "v//vn" or "v/vt/vn"; only v is used.
+    void LoadPolygon(const std::string& line)
     {
-        // NOLINTBEGIN
-        const auto num = tokens.size();
-        return tokens[0] == "f" && (num == 4 || num == 7 || num == 10);
-        // NOLINTEND
-    }
+        std::vector<int> corners;
+        std::istringstream str(line.substr(1));
+        std::string corner;
+        while (str >> corner) {
+            int index = std::stoi(corner);
+            corners.push_back(index > 0 ? index - 1 : index + static_cast<int>(meshPoints.size()));
+        }
 
-    void LoadFace(const string_list& tokens)
-    {
+        const std::size_t num = corners.size();
+        if (num < 3) {
+            return;
+        }
+
         StartNewSegment();
-
-        // NOLINTBEGIN
-        int index1 = 1;
-        int index2 = 2;
-        int index3 = 3;
-        if (tokens.size() == 7) {
-            index2 = 3;
-            index3 = 5;
+        if (num == 4) {  // NOLINT
+            AddFace(corners[0], corners[1], corners[2]);
+            AddFace(corners[2], corners[3], corners[0]);
+            return;
         }
-        else if (tokens.size() == 10) {
-            index2 = 4;
-            index3 = 7;
+        // triangle, or a fan for polygons with more than four corners
+        for (std::size_t i = 1; i + 1 < num; i++) {
+            AddFace(corners[0], corners[i], corners[i + 1]);
         }
-        // NOLINTEND
-
-        // 3-vertex face
-        int i1 = std::stoi(tokens[index1]);
-        i1 = i1 > 0 ? i1 - 1 : i1 + static_cast<int>(meshPoints.size());
-        int i2 = std::stoi(tokens[index2]);
-        i2 = i2 > 0 ? i2 - 1 : i2 + static_cast<int>(meshPoints.size());
-        int i3 = std::stoi(tokens[index3]);
-        i3 = i3 > 0 ? i3 - 1 : i3 + static_cast<int>(meshPoints.size());
-
-        AddFace(i1, i2, i3);
-    }
-
-    bool MatchQuad(const string_list& tokens) const
-    {
-        // NOLINTBEGIN
-        const auto num = tokens.size();
-        return tokens[0] == "f" && (num == 5 || num == 9 || num == 13);
-        // NOLINTEND
-    }
-
-    void LoadQuad(const string_list& tokens)
-    {
-        StartNewSegment();
-
-        // NOLINTBEGIN
-        int index1 = 1;
-        int index2 = 2;
-        int index3 = 3;
-        int index4 = 4;
-        if (tokens.size() == 9) {
-            index2 = 3;
-            index3 = 5;
-            index4 = 7;
-        }
-        else if (tokens.size() == 13) {
-            index2 = 4;
-            index3 = 7;
-            index4 = 10;
-        }
-        // NOLINTEND
-
-        // 4-vertex face
-        int i1 = std::stoi(tokens[index1]);
-        i1 = i1 > 0 ? i1 - 1 : i1 + static_cast<int>(meshPoints.size());
-        int i2 = std::stoi(tokens[index2]);
-        i2 = i2 > 0 ? i2 - 1 : i2 + static_cast<int>(meshPoints.size());
-        int i3 = std::stoi(tokens[index3]);
-        i3 = i3 > 0 ? i3 - 1 : i3 + static_cast<int>(meshPoints.size());
-        int i4 = std::stoi(tokens[index4]);
-        i4 = i4 > 0 ? i4 - 1 : i4 + static_cast<int>(meshPoints.size());
-
-        AddFace(i1, i2, i3);
-        AddFace(i3, i4, i1);
     }
 
     void StartNewSegment()

@@ -1464,6 +1464,10 @@ GridSpaceAction::GridSpaceAction(QObject* parent)
 
 void GridSpaceAction::updateWidget()
 {
+    // the widgets only exist once createWidget() has run
+    if (!gridShow) {
+        return;
+    }
     auto* sketchView = getView();
 
     if (sketchView) {
@@ -1497,6 +1501,10 @@ void GridSpaceAction::updateWidget()
 
 void GridSpaceAction::languageChange()
 {
+    // the widgets only exist once createWidget() has run
+    if (!gridShow) {
+        return;
+    }
     gridShow->setText(tr("Display grid"));
     gridShow->setToolTip(tr("Toggles the visibility of the grid in the active sketch"));
     gridShow->setStatusTip(gridAutoSpacing->toolTip());
@@ -1710,6 +1718,10 @@ SnapSpaceAction::SnapSpaceAction(QObject* parent)
 
 void SnapSpaceAction::updateWidget(bool snapenabled)
 {
+    // the widgets only exist once createWidget() has run
+    if (!snapToObjects) {
+        return;
+    }
 
     auto updateCheckBox = [](QCheckBox* checkbox, bool value) {
         auto checked = checkbox->checkState() == Qt::Checked;
@@ -1742,6 +1754,10 @@ void SnapSpaceAction::updateWidget(bool snapenabled)
 
 void SnapSpaceAction::languageChange()
 {
+    // the widgets only exist once createWidget() has run
+    if (!snapToObjects) {
+        return;
+    }
     snapToObjects->setText(tr("Snap to objects"));
     snapToObjects->setToolTip(tr("New points will snap to the currently preselected object. It "
                                     "will also snap to the middle of lines and arcs."));
@@ -1934,6 +1950,10 @@ RenderingOrderAction::RenderingOrderAction(QObject* parent)
 
 void RenderingOrderAction::updateWidget()
 {
+    // the widgets only exist once createWidget() has run
+    if (!list) {
+        return;
+    }
     auto hGrp = getParameterPath();
 
     // 1->Normal Geometry, 2->Construction, 3->External

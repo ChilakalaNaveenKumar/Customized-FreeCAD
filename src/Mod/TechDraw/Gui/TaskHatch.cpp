@@ -132,7 +132,7 @@ void TaskHatch::saveHatchState()
 void TaskHatch::restoreHatchState()
 {
 //    Base::Console().message("TH::restoreHatchState()\n");
-    if (m_hatch) {
+    if (m_hatch && m_vp) {
         m_hatch->HatchPattern.setValue(m_saveFile);
         m_vp->HatchScale.setValue(m_saveScale);
         m_vp->HatchColor.setValue(m_saveColor);
@@ -227,6 +227,8 @@ void TaskHatch::createHatch()
         m_vp->HatchRotation.setValue(ui->dsbRotation->value());
         Base::Vector3d offset(ui->dsbOffsetX->value(), ui->dsbOffsetY->value(), 0.0);
         m_vp->HatchOffset.setValue(offset);
+        // so that cancel restores real values, not uninitialised ones
+        saveHatchState();
     } else {
         Base::Console().error("TaskHatch - hatch has no ViewProvider\n");
     }
