@@ -144,6 +144,15 @@ class TestPostGCodes(PathTestUtils.PathTestBase):
         self.assertIn("G0 X1.5 Y2 Z3", self.post.export()[0][1])
         self.job.PostProcessorArgs = ""
 
+    def test00091(self):
+        """An F that came with a rapid move is not output, so the next feed move still gets it."""
+        self.job.PostProcessorArgs = "--axis-modal"
+        self.profile_op.Path = Path.Path(
+            [Path.Command("G0 X1 Y2 F10"), Path.Command("G1 X5 Y2 F10")]
+        )
+        lines = self.post.export()[0][1].splitlines()
+        self.assertEqual([l for l in lines if l.startswith("G1")], ["G1 X5.000 F600.000"])
+
     def test10000(self):
         """Test G0 command Generation."""
         self.single_compare(

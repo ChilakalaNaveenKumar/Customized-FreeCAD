@@ -749,8 +749,15 @@ def parse_a_path(values: Values, gcode: Gcode, pathobj) -> None:
         set_adaptive_op_speed(values, command, command_line, c.Parameters, adaptive_op_variables)
         # Remember the current command
         lastcommand = command
-        # Remember the current location
+        # Remember the current location; an F that was not output (rapid moves) was not set
+        previous_feed = current_location.get("F")
+        feed_output = any(w.startswith("F") for w in command_line[1:])
         current_location.update(c.Parameters)
+        if "F" in c.Parameters and not feed_output:
+            if previous_feed is None:
+                current_location.pop("F", None)
+            else:
+                current_location["F"] = previous_feed
 
         if command in ("G90", "G91"):
             # Remember the motion mode
