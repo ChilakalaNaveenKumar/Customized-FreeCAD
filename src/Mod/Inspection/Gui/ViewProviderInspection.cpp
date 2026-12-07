@@ -638,6 +638,12 @@ QString ViewProviderInspection::inspectDistance(const SoPickedPoint* pp) const
             int index1 = facedetail->getPoint(0)->getCoordinateIndex();
             int index2 = facedetail->getPoint(1)->getCoordinateIndex();
             int index3 = facedetail->getPoint(2)->getCoordinateIndex();
+            const int numDistances = static_cast<int>(dist->getSize());
+            for (int index : {index1, index2, index3}) {
+                if (index < 0 || index >= numDistances) {
+                    return info;
+                }
+            }
             float fVal1 = (*dist)[index1];
             float fVal2 = (*dist)[index2];
             float fVal3 = (*dist)[index3];
@@ -666,7 +672,10 @@ QString ViewProviderInspection::inspectDistance(const SoPickedPoint* pp) const
                         const SbVec3f& p = pp->getObjectPoint();
                         // get the weights
                         float w1, w2, w3;
-                        calcWeights(v1, v2, v3, p, w1, w2, w3);
+                        if (!calcWeights(v1, v2, v3, p, w1, w2, w3)) {
+                            // degenerate triangle or point off the facet: use the plain average
+                            w1 = w2 = w3 = 1.0F / 3.0F;
+                        }
                         float fVal = w1 * fVal1 + w2 * fVal2 + w3 * fVal3;
                         info = QObject::tr("Distance: %1").arg(fVal);
                     }
@@ -685,8 +694,10 @@ QString ViewProviderInspection::inspectDistance(const SoPickedPoint* pp) const
             Inspection::PropertyDistanceList* dist = static_cast<Inspection::PropertyDistanceList*>(
                 prop
             );
-            float fVal = (*dist)[index];
-            info = QObject::tr("Distance: %1").arg(fVal);
+            if (index >= 0 && index < static_cast<int>(dist->getSize())) {
+                float fVal = (*dist)[index];
+                info = QObject::tr("Distance: %1").arg(fVal);
+            }
         }
     }
 
