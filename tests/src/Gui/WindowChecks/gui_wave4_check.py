@@ -3119,6 +3119,46 @@ def t_33911():
     log("GH-33911 accelerator clashes:", clashes, "PASS" if not clashes else "FAIL")
 
 
+def t_15824():
+    # MEASURE (GH-15824): a 3D pick inside Part > Group > Box reports Group.Box.Face like the tree
+    from pivy import coin  # noqa: F401
+
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    doc = App.newDocument("T15824")
+    part = doc.addObject("App::Part", "Part")
+    grp = doc.addObject("App::DocumentObjectGroup", "Group")
+    part.addObject(grp)
+    box = doc.addObject("Part::Box", "Box")
+    grp.addObject(box)
+    doc.recompute()
+    pump(500)
+    view = Gui.getDocument(doc.Name).activeView()
+    view.viewIsometric()
+    view.fitAll()
+    pump(500)
+    x, y = view.getPointOnViewport(App.Vector(5, 5, 10))  # centre of the top face
+    info = view.getObjectInfo((int(x), int(y)))
+    parent = info.get("ParentObject") if info else None
+    parent = getattr(parent, "Name", parent) or "Part"
+    res = {"picked": info and (parent, info.get("SubName"))}
+    sub = info.get("SubName", "") if info else ""
+    Gui.Selection.clearSelection()
+    if info:
+        Gui.Selection.addSelection(doc.getObject(parent), sub)
+    sel = Gui.Selection.getSelectionEx("", 0)
+    res["selected"] = [(s.ObjectName, s.SubElementNames) for s in sel]
+    # the tree form resolves to the same face
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(part, "Group.Box.Face1")
+    res["tree form"] = [
+        (s.ObjectName, s.SubElementNames) for s in Gui.Selection.getSelectionEx("", 0)
+    ]
+    mw.showMinimized()
+    App.closeDocument(doc.Name)
+    log("GH-15824 MEASURE", res, "PASS" if sub.startswith("Group.Box.") else "FAIL")
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 
