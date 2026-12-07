@@ -84,16 +84,16 @@ class UnitBasicCases(unittest.TestCase):
 
     def testSelfConsistency(self):
         qu = FreeCAD.Units.Quantity("0.23 W/m/K")
-        self.assertTrue(ts(qu), ts2(qu))
+        self.assertEqual(ts(qu), ts2(qu))
         qu = FreeCAD.Units.Quantity("237 mm*kg/(s^3*K)")
-        self.assertTrue(ts(qu), ts2(qu))
+        self.assertEqual(ts(qu), ts2(qu))
         qu = FreeCAD.Units.Quantity("237.000 W/mm/K")
-        self.assertTrue(ts(qu), ts2(qu))
+        self.assertEqual(ts(qu), ts2(qu))
 
     def testDivide(self):
         qu1 = FreeCAD.Units.Quantity("1 m/s")
         qu2 = FreeCAD.Units.Quantity("m/s")
-        self.assertTrue(qu1 / qu2, 1)
+        self.assertEqual(qu1 / qu2, 1)
 
     def testSchemas(self):
         schemas = FreeCAD.Units.listSchemas()

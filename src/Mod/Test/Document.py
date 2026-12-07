@@ -265,7 +265,7 @@ class DocumentBasicCases(unittest.TestCase):
         obj.myEnumeration = 0
         self.Doc.openTransaction("Modify enum")
         obj.myEnumeration = 1
-        self.assertTrue(obj.myEnumeration, enumeration_choices[1])
+        self.assertEqual(obj.myEnumeration, enumeration_choices[1])
         self.Doc.commitTransaction()
         self.Doc.undo()
         self.assertTrue(obj.myEnumeration, enumeration_choices[0])

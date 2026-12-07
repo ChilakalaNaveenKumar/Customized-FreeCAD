@@ -212,7 +212,7 @@ class TestInsertFeatureCmd:
         if FreeCAD.activeDocument() is not None:
             FreeCAD.activeDocument().addObject("App::FeatureTest")
         else:
-            FreeCAD.PrintMessage("No active document.\n")
+            FreeCAD.Console.PrintMessage("No active document.\n")
 
     def GetResources(self):
         return {

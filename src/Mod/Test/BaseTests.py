@@ -624,7 +624,7 @@ class MatrixTestCase(unittest.TestCase):
         self.mat.nullify()
         self.assertTrue(self.mat.isNull())
 
-    def testUnity(self):
+    def testUnityAfterNullify(self):
         self.assertTrue(self.mat.isUnity())
         self.mat.nullify()
         self.assertFalse(self.mat.isUnity())
