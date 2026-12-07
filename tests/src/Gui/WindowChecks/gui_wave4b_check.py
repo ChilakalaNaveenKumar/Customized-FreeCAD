@@ -693,9 +693,52 @@ def t_30841():
     )
 
 
+def t_29011():
+    # the expression dialog shows the result below the input, not hidden by the dropdown (GH-29011)
+    doc = App.newDocument("T29011")
+    doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    editor = property_editor()
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc.Name, "Box")
+    pump(1500)
+    editor.expand(find_row(editor.model(), ["Box"]))
+    idx = find_row(editor.model(), ["Box", "Length"])
+    editor.setCurrentIndex(idx.siblingAtColumn(1))
+    editor.edit(idx.siblingAtColumn(1))
+    pump(300)
+    lines = [w for w in editor.viewport().findChildren(QtWidgets.QLineEdit) if w.isVisible()]
+    QtWidgets.QApplication.sendEvent(
+        lines[-1].parentWidget(),
+        QtGui.QKeyEvent(QtCore.QEvent.KeyPress, QtCore.Qt.Key_Equal, QtCore.Qt.NoModifier, "="),
+    )
+    pump(800)
+    dlg = next(
+        (
+            w
+            for w in QtWidgets.QApplication.topLevelWidgets()
+            if w.objectName() == "DlgExpressionInput" and w.isVisible()
+        ),
+        None,
+    )
+    if dlg is None:
+        log("GH-29011 no expression dialog", "FAIL")
+    else:
+        edit = dlg.findChild(QtWidgets.QWidget, "expression")
+        frame = dlg.findChild(QtWidgets.QFrame, "ctrlArea")
+        below = (
+            frame.mapTo(dlg, QtCore.QPoint(0, 0)).y()
+            >= edit.mapTo(dlg, QtCore.QPoint(0, edit.height())).y() - 1
+        )
+        dlg._expected = True
+        dlg.reject()
+        log("GH-29011 result below input:", below, "PASS" if below else "FAIL")
+    App.closeDocument(doc.Name)
+
+
 # the property view detaches from the selection while the window is minimised (macOS cannot
 # restore it from a script), so these run first with the window shown
-NEEDS_WINDOW = {"t_22847", "t_22847v", "t_30992", "t_17603", "t_30841"}
+NEEDS_WINDOW = {"t_22847", "t_22847v", "t_30992", "t_17603", "t_30841", "t_29011"}
 names = os.environ.get("TESTS", "").split()
 tests = [n for n in sorted(globals()) if n.startswith("t_") and (not names or n in names)]
 for n in sorted(tests, key=lambda n: n not in NEEDS_WINDOW):
