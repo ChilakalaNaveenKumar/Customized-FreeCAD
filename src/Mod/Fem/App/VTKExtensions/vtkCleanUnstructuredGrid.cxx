@@ -649,8 +649,8 @@ int vtkCleanUnstructuredGrid::RequestData(
         }
         else {
             input->GetCellPoints(id, cellPoints);
-            for (int i = 0; i < cellPoints->GetNumberOfIds(); i++) {
-                int cellPtId = cellPoints->GetId(i);
+            for (vtkIdType i = 0; i < cellPoints->GetNumberOfIds(); i++) {
+                vtkIdType cellPtId = cellPoints->GetId(i);
                 newId = ptMap[cellPtId];
                 cellPoints->SetId(i, newId);
             }
