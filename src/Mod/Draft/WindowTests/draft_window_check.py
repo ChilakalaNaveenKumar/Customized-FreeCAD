@@ -163,6 +163,27 @@ def test_linear_dimension_marks_live_in_the_line_switch():  # PIT-P0387
     App.closeDocument(doc.Name)
 
 
+def test_dimension_coin_fields_shrink_when_the_mode_changes():  # PIT-P0389
+    import Draft
+
+    Gui.activateWorkbench("DraftWorkbench")
+    doc = App.newDocument("DDimMode")
+    dim = Draft.make_linear_dimension(
+        App.Vector(0, 0, 0), App.Vector(1000, 0, 0), App.Vector(500, 300, 0)
+    )
+    doc.recompute()
+    vp = dim.ViewObject.Proxy
+    dim.ViewObject.DisplayMode = "Screen"
+    doc.recompute()
+    dim.ViewObject.DisplayMode = "World"
+    doc.recompute()
+    got = (vp.coords.point.getNum(), vp.line.coordIndex.getNum())
+    check(
+        got == (4, 4), "going from Screen to World leaves 4 points and 4 indices (got %r)" % (got,)
+    )
+    App.closeDocument(doc.Name)
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
