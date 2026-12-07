@@ -13,6 +13,7 @@
 
 #include "Base/Exception.h"
 #include "Base/PyException.h"
+#include "Base/SmartPtrPy.h"
 
 #include "CXX/Objects.hxx"
 
@@ -116,4 +117,20 @@ TEST_F(PyExceptionTest, nonExceptionTypeMapsToRuntimError)  // NOLINT
     catch (...) {
         FAIL() << "expected Py::RuntimeError, got something else";
     }
+}
+
+// PIT-P0130: assigning a SmartPtr to itself must not free the only reference
+TEST_F(PyExceptionTest, smartPtrSelfAssignmentKeepsObject)  // NOLINT
+{
+    PyObject* set = PySet_New(nullptr);
+    PyObject* ref = PyWeakref_NewRef(set, nullptr);
+    {
+        Py::SmartPtr ptr(set, true);
+        Py::SmartPtr& alias = ptr;
+        ptr = alias;
+        PyObject* target = PyObject_CallNoArgs(ref);
+        EXPECT_EQ(target, set);
+        Py_XDECREF(target);
+    }
+    Py_DECREF(ref);
 }

@@ -32,11 +32,12 @@ namespace Py
 {
 void SmartPtr::set(PyObject* pyob, bool owned)
 {
+    // take the new reference first so self-assignment cannot free the object
+    if (!owned) {
+        Py::_XINCREF(pyob);
+    }
     release();
     p = pyob;
-    if (!owned) {
-        Py::_XINCREF(p);
-    }
 }
 
 void SmartPtr::release()
