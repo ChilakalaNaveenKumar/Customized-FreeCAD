@@ -739,7 +739,9 @@ Mouse tilting is not disabled by this setting.</string>
          <string>Two-finger scroll on a touchpad pans the view.
 Shift + scroll orbits, Ctrl + scroll (Cmd on macOS) zooms.
 Applies to touchpads and other devices that report
-pixel-precise scrolling. Ordinary wheel mice keep zooming.</string>
+pixel-precise scrolling. Ordinary wheel mice keep zooming.
+On by default on macOS; this also applies to the Magic Mouse,
+which reports precise scrolling.</string>
         </property>
         <property name="text">
          <string>Touchpad scroll pans instead of zooming</string>

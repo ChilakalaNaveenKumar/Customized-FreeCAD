@@ -186,14 +186,16 @@ This feature may slightly increase recomputation time.</string>
          <widget class="QLabel" name="textLabel1">
           <property name="text">
            <string>Document save compression level
-(0 = none, 9 = highest, 7 = default)</string>
+(0 = none: largest file, fastest save;
+9 = highest: smallest file, slowest save; 7 = default)</string>
           </property>
          </widget>
         </item>
         <item>
          <widget class="Gui::PrefSpinBox" name="prefCompression">
           <property name="toolTip">
-           <string>Compression level for FCStd files</string>
+           <string>Compression level for FCStd files: 0 = none (largest file, fastest save),
+9 = highest (smallest file, slowest save), 7 = default</string>
           </property>
           <property name="value">
            <number>7</number>
