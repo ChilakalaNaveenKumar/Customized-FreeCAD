@@ -25,9 +25,11 @@
 #include <Base/Interpreter.h>
 #include <FCGlobal.h>
 #include <fastsignals/signal.h>
+#include <exception>
 #include <functional>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -74,6 +76,55 @@ public:
         }
         else {
             fn();  // no hooks, run inline
+        }
+    }
+
+    // Invoke synchronously on the main thread, return its value, and transport
+    // exceptions back to the calling thread. This deliberately does not manage
+    // the Python GIL; Python-facing callers must release it before blocking.
+    template<class Function>
+    static auto invokeBlocking(Function&& function) -> std::invoke_result_t<Function&&>
+    {
+        using Result = std::invoke_result_t<Function&&>;
+        static_assert(!std::is_reference_v<Result>, "Blocking main-thread calls must return by value");
+
+        if (isMainThread()) {
+            return std::invoke(std::forward<Function>(function));
+        }
+
+        using StoredResult = std::conditional_t<std::is_void_v<Result>, bool, std::remove_cv_t<Result>>;
+        std::optional<StoredResult> result;
+        bool completed = false;
+        std::exception_ptr exception;
+
+        invoke(
+            [&]() {
+                try {
+                    if constexpr (std::is_void_v<Result>) {
+                        std::invoke(std::forward<Function>(function));
+                        result.emplace(true);
+                    }
+                    else {
+                        result.emplace(std::invoke(std::forward<Function>(function)));
+                    }
+                }
+                catch (...) {
+                    exception = std::current_exception();
+                }
+                completed = true;
+            },
+            true
+        );
+
+        if (!completed) {
+            throw std::runtime_error("Blocking main-thread invocation did not execute");
+        }
+        if (exception) {
+            std::rethrow_exception(exception);
+        }
+
+        if constexpr (!std::is_void_v<Result>) {
+            return std::move(*result);
         }
     }
 
