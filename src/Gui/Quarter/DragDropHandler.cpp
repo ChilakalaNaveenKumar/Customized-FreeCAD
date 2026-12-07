@@ -145,6 +145,9 @@ DragDropHandlerP::dropEvent(QDropEvent * event)
       if (!in.openFile(url.toLocalFile().toLatin1().constData()))
           return;
     }
+    else {
+      return; // an unopened SoInput would read from stdin
+    }
   } else if (mimedata->hasText()) {
     /* FIXME 2007-11-09 preng: dropping text buffer does not work on Windows Vista. */
     bytes = mimedata->text().toUtf8();
