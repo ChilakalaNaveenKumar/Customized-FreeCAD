@@ -509,7 +509,21 @@ BaseGeomPtr BaseGeom::baseFactory(TopoDS_Edge edge, bool isCosmetic)
             gp_Pnt s = adapt.Value(f);
             gp_Pnt e = adapt.Value(l);
             if (fabs(l - f) > 1.0 && s.SquareDistance(e) < 0.001) {
-                result = std::make_shared<Ellipse>(edge);
+                // a circle seen from a direction that is a hair off its axis comes out of the
+                // projection as an ellipse with (nearly) equal radii; treat it as the circle it is
+                gp_Elips ellipse = adapt.Ellipse();
+                constexpr double relativeTolerance {1.0e-6};
+                if (ellipse.MajorRadius() - ellipse.MinorRadius()
+                    <= relativeTolerance * ellipse.MajorRadius()) {
+                    const gp_Pnt& c = ellipse.Location();
+                    result = std::make_shared<Circle>(
+                        Base::Vector3d(c.X(), c.Y(), c.Z()),
+                        ellipse.MajorRadius()
+                    );
+                }
+                else {
+                    result = std::make_shared<Ellipse>(edge);
+                }
             }
             else {
                 result = std::make_shared<AOE>(edge);
