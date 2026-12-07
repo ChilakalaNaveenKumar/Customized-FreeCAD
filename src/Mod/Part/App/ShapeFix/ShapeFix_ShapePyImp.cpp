@@ -155,74 +155,95 @@ PyObject* ShapeFix_ShapePy::fixEdgeTool(PyObject* args)
     return edge;
 }
 
-Py::Boolean ShapeFix_ShapePy::getFixSolidMode() const
+Py::Object ShapeFix_ShapePy::getFixSolidMode() const
 {
     return Py::Boolean(getShapeFix_ShapePtr()->FixSolidMode());
 }
 
-void ShapeFix_ShapePy::setFixSolidMode(Py::Boolean arg)
+void ShapeFix_ShapePy::setFixSolidMode(Py::Object arg)
 {
-    getShapeFix_ShapePtr()->FixSolidMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_ShapePtr()->FixSolidMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_ShapePy::getFixFreeShellMode() const
+Py::Object ShapeFix_ShapePy::getFixFreeShellMode() const
 {
     return Py::Boolean(getShapeFix_ShapePtr()->FixFreeShellMode());
 }
 
-void ShapeFix_ShapePy::setFixFreeShellMode(Py::Boolean arg)
+void ShapeFix_ShapePy::setFixFreeShellMode(Py::Object arg)
 {
-    getShapeFix_ShapePtr()->FixFreeShellMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_ShapePtr()->FixFreeShellMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_ShapePy::getFixFreeFaceMode() const
+Py::Object ShapeFix_ShapePy::getFixFreeFaceMode() const
 {
     return Py::Boolean(getShapeFix_ShapePtr()->FixFreeFaceMode());
 }
 
-void ShapeFix_ShapePy::setFixFreeFaceMode(Py::Boolean arg)
+void ShapeFix_ShapePy::setFixFreeFaceMode(Py::Object arg)
 {
-    getShapeFix_ShapePtr()->FixFreeFaceMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_ShapePtr()->FixFreeFaceMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_ShapePy::getFixFreeWireMode() const
+Py::Object ShapeFix_ShapePy::getFixFreeWireMode() const
 {
     return Py::Boolean(getShapeFix_ShapePtr()->FixFreeWireMode());
 }
 
-void ShapeFix_ShapePy::setFixFreeWireMode(Py::Boolean arg)
+void ShapeFix_ShapePy::setFixFreeWireMode(Py::Object arg)
 {
-    getShapeFix_ShapePtr()->FixFreeWireMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_ShapePtr()->FixFreeWireMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_ShapePy::getFixSameParameterMode() const
+Py::Object ShapeFix_ShapePy::getFixSameParameterMode() const
 {
     return Py::Boolean(getShapeFix_ShapePtr()->FixSameParameterMode());
 }
 
-void ShapeFix_ShapePy::setFixSameParameterMode(Py::Boolean arg)
+void ShapeFix_ShapePy::setFixSameParameterMode(Py::Object arg)
 {
-    getShapeFix_ShapePtr()->FixSameParameterMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_ShapePtr()->FixSameParameterMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_ShapePy::getFixVertexPositionMode() const
+Py::Object ShapeFix_ShapePy::getFixVertexPositionMode() const
 {
     return Py::Boolean(getShapeFix_ShapePtr()->FixVertexPositionMode());
 }
 
-void ShapeFix_ShapePy::setFixVertexPositionMode(Py::Boolean arg)
+void ShapeFix_ShapePy::setFixVertexPositionMode(Py::Object arg)
 {
-    getShapeFix_ShapePtr()->FixVertexPositionMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_ShapePtr()->FixVertexPositionMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_ShapePy::getFixVertexTolMode() const
+Py::Object ShapeFix_ShapePy::getFixVertexTolMode() const
 {
     return Py::Boolean(getShapeFix_ShapePtr()->FixVertexTolMode());
 }
 
-void ShapeFix_ShapePy::setFixVertexTolMode(Py::Boolean arg)
+void ShapeFix_ShapePy::setFixVertexTolMode(Py::Object arg)
 {
-    getShapeFix_ShapePtr()->FixVertexTolMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_ShapePtr()->FixVertexTolMode() = static_cast<int>(Py::Long(arg));
 }
 
 PyObject* ShapeFix_ShapePy::getCustomAttributes(const char* /*attr*/) const

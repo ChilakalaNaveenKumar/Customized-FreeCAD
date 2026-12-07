@@ -278,54 +278,69 @@ PyObject* ShapeFix_FacePy::result(PyObject* args)
     return shape.getPyObject();
 }
 
-Py::Boolean ShapeFix_FacePy::getFixWireMode() const
+Py::Object ShapeFix_FacePy::getFixWireMode() const
 {
     return Py::Boolean(getShapeFix_FacePtr()->FixWireMode());
 }
 
-void ShapeFix_FacePy::setFixWireMode(Py::Boolean arg)
+void ShapeFix_FacePy::setFixWireMode(Py::Object arg)
 {
-    getShapeFix_FacePtr()->FixWireMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_FacePtr()->FixWireMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_FacePy::getFixOrientationMode() const
+Py::Object ShapeFix_FacePy::getFixOrientationMode() const
 {
     return Py::Boolean(getShapeFix_FacePtr()->FixOrientationMode());
 }
 
-void ShapeFix_FacePy::setFixOrientationMode(Py::Boolean arg)
+void ShapeFix_FacePy::setFixOrientationMode(Py::Object arg)
 {
-    getShapeFix_FacePtr()->FixOrientationMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_FacePtr()->FixOrientationMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_FacePy::getFixAddNaturalBoundMode() const
+Py::Object ShapeFix_FacePy::getFixAddNaturalBoundMode() const
 {
     return Py::Boolean(getShapeFix_FacePtr()->FixAddNaturalBoundMode());
 }
 
-void ShapeFix_FacePy::setFixAddNaturalBoundMode(Py::Boolean arg)
+void ShapeFix_FacePy::setFixAddNaturalBoundMode(Py::Object arg)
 {
-    getShapeFix_FacePtr()->FixAddNaturalBoundMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_FacePtr()->FixAddNaturalBoundMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_FacePy::getFixMissingSeamMode() const
+Py::Object ShapeFix_FacePy::getFixMissingSeamMode() const
 {
     return Py::Boolean(getShapeFix_FacePtr()->FixMissingSeamMode());
 }
 
-void ShapeFix_FacePy::setFixMissingSeamMode(Py::Boolean arg)
+void ShapeFix_FacePy::setFixMissingSeamMode(Py::Object arg)
 {
-    getShapeFix_FacePtr()->FixMissingSeamMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_FacePtr()->FixMissingSeamMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_FacePy::getFixSmallAreaWireMode() const
+Py::Object ShapeFix_FacePy::getFixSmallAreaWireMode() const
 {
     return Py::Boolean(getShapeFix_FacePtr()->FixSmallAreaWireMode());
 }
 
-void ShapeFix_FacePy::setFixSmallAreaWireMode(Py::Boolean arg)
+void ShapeFix_FacePy::setFixSmallAreaWireMode(Py::Object arg)
 {
-    getShapeFix_FacePtr()->FixSmallAreaWireMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_FacePtr()->FixSmallAreaWireMode() = static_cast<int>(Py::Long(arg));
 }
 
 Py::Boolean ShapeFix_FacePy::getRemoveSmallAreaFaceMode() const
@@ -338,34 +353,43 @@ void ShapeFix_FacePy::setRemoveSmallAreaFaceMode(Py::Boolean arg)
     getShapeFix_FacePtr()->RemoveSmallAreaFaceMode() = arg;
 }
 
-Py::Boolean ShapeFix_FacePy::getFixIntersectingWiresMode() const
+Py::Object ShapeFix_FacePy::getFixIntersectingWiresMode() const
 {
     return Py::Boolean(getShapeFix_FacePtr()->FixIntersectingWiresMode());
 }
 
-void ShapeFix_FacePy::setFixIntersectingWiresMode(Py::Boolean arg)
+void ShapeFix_FacePy::setFixIntersectingWiresMode(Py::Object arg)
 {
-    getShapeFix_FacePtr()->FixIntersectingWiresMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_FacePtr()->FixIntersectingWiresMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_FacePy::getFixLoopWiresMode() const
+Py::Object ShapeFix_FacePy::getFixLoopWiresMode() const
 {
     return Py::Boolean(getShapeFix_FacePtr()->FixLoopWiresMode());
 }
 
-void ShapeFix_FacePy::setFixLoopWiresMode(Py::Boolean arg)
+void ShapeFix_FacePy::setFixLoopWiresMode(Py::Object arg)
 {
-    getShapeFix_FacePtr()->FixLoopWiresMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_FacePtr()->FixLoopWiresMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_FacePy::getFixSplitFaceMode() const
+Py::Object ShapeFix_FacePy::getFixSplitFaceMode() const
 {
     return Py::Boolean(getShapeFix_FacePtr()->FixSplitFaceMode());
 }
 
-void ShapeFix_FacePy::setFixSplitFaceMode(Py::Boolean arg)
+void ShapeFix_FacePy::setFixSplitFaceMode(Py::Object arg)
 {
-    getShapeFix_FacePtr()->FixSplitFaceMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_FacePtr()->FixSplitFaceMode() = static_cast<int>(Py::Long(arg));
 }
 
 Py::Boolean ShapeFix_FacePy::getAutoCorrectPrecisionMode() const
@@ -378,14 +402,17 @@ void ShapeFix_FacePy::setAutoCorrectPrecisionMode(Py::Boolean arg)
     getShapeFix_FacePtr()->AutoCorrectPrecisionMode() = arg;
 }
 
-Py::Boolean ShapeFix_FacePy::getFixPeriodicDegeneratedMode() const
+Py::Object ShapeFix_FacePy::getFixPeriodicDegeneratedMode() const
 {
     return Py::Boolean(getShapeFix_FacePtr()->FixPeriodicDegeneratedMode());
 }
 
-void ShapeFix_FacePy::setFixPeriodicDegeneratedMode(Py::Boolean arg)
+void ShapeFix_FacePy::setFixPeriodicDegeneratedMode(Py::Object arg)
 {
-    getShapeFix_FacePtr()->FixPeriodicDegeneratedMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_FacePtr()->FixPeriodicDegeneratedMode() = static_cast<int>(Py::Long(arg));
 }
 
 PyObject* ShapeFix_FacePy::getCustomAttributes(const char* /*attr*/) const

@@ -607,234 +607,303 @@ void ShapeFix_WirePy::setFixGapsByRangesMode(Py::Boolean arg)
     getShapeFix_WirePtr()->FixGapsByRangesMode() = arg;
 }
 
-Py::Boolean ShapeFix_WirePy::getFixReorderMode() const
+Py::Object ShapeFix_WirePy::getFixReorderMode() const
 {
     return Py::Boolean(getShapeFix_WirePtr()->FixReorderMode());
 }
 
-void ShapeFix_WirePy::setFixReorderMode(Py::Boolean arg)
+void ShapeFix_WirePy::setFixReorderMode(Py::Object arg)
 {
-    getShapeFix_WirePtr()->FixReorderMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_WirePtr()->FixReorderMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_WirePy::getFixSmallMode() const
+Py::Object ShapeFix_WirePy::getFixSmallMode() const
 {
     return Py::Boolean(getShapeFix_WirePtr()->FixSmallMode());
 }
 
-void ShapeFix_WirePy::setFixSmallMode(Py::Boolean arg)
+void ShapeFix_WirePy::setFixSmallMode(Py::Object arg)
 {
-    getShapeFix_WirePtr()->FixSmallMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_WirePtr()->FixSmallMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_WirePy::getFixConnectedMode() const
+Py::Object ShapeFix_WirePy::getFixConnectedMode() const
 {
     return Py::Boolean(getShapeFix_WirePtr()->FixConnectedMode());
 }
 
-void ShapeFix_WirePy::setFixConnectedMode(Py::Boolean arg)
+void ShapeFix_WirePy::setFixConnectedMode(Py::Object arg)
 {
-    getShapeFix_WirePtr()->FixConnectedMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_WirePtr()->FixConnectedMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_WirePy::getFixEdgeCurvesMode() const
+Py::Object ShapeFix_WirePy::getFixEdgeCurvesMode() const
 {
     return Py::Boolean(getShapeFix_WirePtr()->FixEdgeCurvesMode());
 }
 
-void ShapeFix_WirePy::setFixEdgeCurvesMode(Py::Boolean arg)
+void ShapeFix_WirePy::setFixEdgeCurvesMode(Py::Object arg)
 {
-    getShapeFix_WirePtr()->FixEdgeCurvesMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_WirePtr()->FixEdgeCurvesMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_WirePy::getFixDegeneratedMode() const
+Py::Object ShapeFix_WirePy::getFixDegeneratedMode() const
 {
     return Py::Boolean(getShapeFix_WirePtr()->FixDegeneratedMode());
 }
 
-void ShapeFix_WirePy::setFixDegeneratedMode(Py::Boolean arg)
+void ShapeFix_WirePy::setFixDegeneratedMode(Py::Object arg)
 {
-    getShapeFix_WirePtr()->FixDegeneratedMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_WirePtr()->FixDegeneratedMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_WirePy::getFixSelfIntersectionMode() const
+Py::Object ShapeFix_WirePy::getFixSelfIntersectionMode() const
 {
     return Py::Boolean(getShapeFix_WirePtr()->FixSelfIntersectionMode());
 }
 
-void ShapeFix_WirePy::setFixSelfIntersectionMode(Py::Boolean arg)
+void ShapeFix_WirePy::setFixSelfIntersectionMode(Py::Object arg)
 {
-    getShapeFix_WirePtr()->FixSelfIntersectionMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_WirePtr()->FixSelfIntersectionMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_WirePy::getFixLackingMode() const
+Py::Object ShapeFix_WirePy::getFixLackingMode() const
 {
     return Py::Boolean(getShapeFix_WirePtr()->FixLackingMode());
 }
 
-void ShapeFix_WirePy::setFixLackingMode(Py::Boolean arg)
+void ShapeFix_WirePy::setFixLackingMode(Py::Object arg)
 {
-    getShapeFix_WirePtr()->FixLackingMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_WirePtr()->FixLackingMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_WirePy::getFixGaps3dMode() const
+Py::Object ShapeFix_WirePy::getFixGaps3dMode() const
 {
     return Py::Boolean(getShapeFix_WirePtr()->FixGaps3dMode());
 }
 
-void ShapeFix_WirePy::setFixGaps3dMode(Py::Boolean arg)
+void ShapeFix_WirePy::setFixGaps3dMode(Py::Object arg)
 {
-    getShapeFix_WirePtr()->FixGaps3dMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_WirePtr()->FixGaps3dMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_WirePy::getFixGaps2dMode() const
+Py::Object ShapeFix_WirePy::getFixGaps2dMode() const
 {
     return Py::Boolean(getShapeFix_WirePtr()->FixGaps2dMode());
 }
 
-void ShapeFix_WirePy::setFixGaps2dMode(Py::Boolean arg)
+void ShapeFix_WirePy::setFixGaps2dMode(Py::Object arg)
 {
-    getShapeFix_WirePtr()->FixGaps2dMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_WirePtr()->FixGaps2dMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_WirePy::getFixReversed2dMode() const
+Py::Object ShapeFix_WirePy::getFixReversed2dMode() const
 {
     return Py::Boolean(getShapeFix_WirePtr()->FixReversed2dMode());
 }
 
-void ShapeFix_WirePy::setFixReversed2dMode(Py::Boolean arg)
+void ShapeFix_WirePy::setFixReversed2dMode(Py::Object arg)
 {
-    getShapeFix_WirePtr()->FixReversed2dMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_WirePtr()->FixReversed2dMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_WirePy::getFixRemovePCurveMode() const
+Py::Object ShapeFix_WirePy::getFixRemovePCurveMode() const
 {
     return Py::Boolean(getShapeFix_WirePtr()->FixRemovePCurveMode());
 }
 
-void ShapeFix_WirePy::setFixRemovePCurveMode(Py::Boolean arg)
+void ShapeFix_WirePy::setFixRemovePCurveMode(Py::Object arg)
 {
-    getShapeFix_WirePtr()->FixRemovePCurveMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_WirePtr()->FixRemovePCurveMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_WirePy::getFixAddPCurveMode() const
+Py::Object ShapeFix_WirePy::getFixAddPCurveMode() const
 {
     return Py::Boolean(getShapeFix_WirePtr()->FixAddPCurveMode());
 }
 
-void ShapeFix_WirePy::setFixAddPCurveMode(Py::Boolean arg)
+void ShapeFix_WirePy::setFixAddPCurveMode(Py::Object arg)
 {
-    getShapeFix_WirePtr()->FixAddPCurveMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_WirePtr()->FixAddPCurveMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_WirePy::getFixRemoveCurve3dMode() const
+Py::Object ShapeFix_WirePy::getFixRemoveCurve3dMode() const
 {
     return Py::Boolean(getShapeFix_WirePtr()->FixRemoveCurve3dMode());
 }
 
-void ShapeFix_WirePy::setFixRemoveCurve3dMode(Py::Boolean arg)
+void ShapeFix_WirePy::setFixRemoveCurve3dMode(Py::Object arg)
 {
-    getShapeFix_WirePtr()->FixRemoveCurve3dMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_WirePtr()->FixRemoveCurve3dMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_WirePy::getFixAddCurve3dMode() const
+Py::Object ShapeFix_WirePy::getFixAddCurve3dMode() const
 {
     return Py::Boolean(getShapeFix_WirePtr()->FixAddCurve3dMode());
 }
 
-void ShapeFix_WirePy::setFixAddCurve3dMode(Py::Boolean arg)
+void ShapeFix_WirePy::setFixAddCurve3dMode(Py::Object arg)
 {
-    getShapeFix_WirePtr()->FixAddCurve3dMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_WirePtr()->FixAddCurve3dMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_WirePy::getFixSeamMode() const
+Py::Object ShapeFix_WirePy::getFixSeamMode() const
 {
     return Py::Boolean(getShapeFix_WirePtr()->FixSeamMode());
 }
 
-void ShapeFix_WirePy::setFixSeamMode(Py::Boolean arg)
+void ShapeFix_WirePy::setFixSeamMode(Py::Object arg)
 {
-    getShapeFix_WirePtr()->FixSeamMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_WirePtr()->FixSeamMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_WirePy::getFixShiftedMode() const
+Py::Object ShapeFix_WirePy::getFixShiftedMode() const
 {
     return Py::Boolean(getShapeFix_WirePtr()->FixShiftedMode());
 }
 
-void ShapeFix_WirePy::setFixShiftedMode(Py::Boolean arg)
+void ShapeFix_WirePy::setFixShiftedMode(Py::Object arg)
 {
-    getShapeFix_WirePtr()->FixShiftedMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_WirePtr()->FixShiftedMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_WirePy::getFixSameParameterMode() const
+Py::Object ShapeFix_WirePy::getFixSameParameterMode() const
 {
     return Py::Boolean(getShapeFix_WirePtr()->FixSameParameterMode());
 }
 
-void ShapeFix_WirePy::setFixSameParameterMode(Py::Boolean arg)
+void ShapeFix_WirePy::setFixSameParameterMode(Py::Object arg)
 {
-    getShapeFix_WirePtr()->FixSameParameterMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_WirePtr()->FixSameParameterMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_WirePy::getFixVertexToleranceMode() const
+Py::Object ShapeFix_WirePy::getFixVertexToleranceMode() const
 {
     return Py::Boolean(getShapeFix_WirePtr()->FixVertexToleranceMode());
 }
 
-void ShapeFix_WirePy::setFixVertexToleranceMode(Py::Boolean arg)
+void ShapeFix_WirePy::setFixVertexToleranceMode(Py::Object arg)
 {
-    getShapeFix_WirePtr()->FixVertexToleranceMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_WirePtr()->FixVertexToleranceMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_WirePy::getFixNotchedEdgesMode() const
+Py::Object ShapeFix_WirePy::getFixNotchedEdgesMode() const
 {
     return Py::Boolean(getShapeFix_WirePtr()->FixNotchedEdgesMode());
 }
 
-void ShapeFix_WirePy::setFixNotchedEdgesMode(Py::Boolean arg)
+void ShapeFix_WirePy::setFixNotchedEdgesMode(Py::Object arg)
 {
-    getShapeFix_WirePtr()->FixNotchedEdgesMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_WirePtr()->FixNotchedEdgesMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_WirePy::getFixSelfIntersectingEdgeMode() const
+Py::Object ShapeFix_WirePy::getFixSelfIntersectingEdgeMode() const
 {
     return Py::Boolean(getShapeFix_WirePtr()->FixSelfIntersectingEdgeMode());
 }
 
-void ShapeFix_WirePy::setFixSelfIntersectingEdgeMode(Py::Boolean arg)
+void ShapeFix_WirePy::setFixSelfIntersectingEdgeMode(Py::Object arg)
 {
-    getShapeFix_WirePtr()->FixSelfIntersectingEdgeMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_WirePtr()->FixSelfIntersectingEdgeMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_WirePy::getFixIntersectingEdgesMode() const
+Py::Object ShapeFix_WirePy::getFixIntersectingEdgesMode() const
 {
     return Py::Boolean(getShapeFix_WirePtr()->FixIntersectingEdgesMode());
 }
 
-void ShapeFix_WirePy::setFixIntersectingEdgesMode(Py::Boolean arg)
+void ShapeFix_WirePy::setFixIntersectingEdgesMode(Py::Object arg)
 {
-    getShapeFix_WirePtr()->FixIntersectingEdgesMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_WirePtr()->FixIntersectingEdgesMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_WirePy::getFixNonAdjacentIntersectingEdgesMode() const
+Py::Object ShapeFix_WirePy::getFixNonAdjacentIntersectingEdgesMode() const
 {
     return Py::Boolean(getShapeFix_WirePtr()->FixNonAdjacentIntersectingEdgesMode());
 }
 
-void ShapeFix_WirePy::setFixNonAdjacentIntersectingEdgesMode(Py::Boolean arg)
+void ShapeFix_WirePy::setFixNonAdjacentIntersectingEdgesMode(Py::Object arg)
 {
-    getShapeFix_WirePtr()->FixNonAdjacentIntersectingEdgesMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_WirePtr()->FixNonAdjacentIntersectingEdgesMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_WirePy::getFixTailMode() const
+Py::Object ShapeFix_WirePy::getFixTailMode() const
 {
     return Py::Boolean(getShapeFix_WirePtr()->FixTailMode());
 }
 
-void ShapeFix_WirePy::setFixTailMode(Py::Boolean arg)
+void ShapeFix_WirePy::setFixTailMode(Py::Object arg)
 {
-    getShapeFix_WirePtr()->FixTailMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_WirePtr()->FixTailMode() = static_cast<int>(Py::Long(arg));
 }
 
 PyObject* ShapeFix_WirePy::getCustomAttributes(const char* /*attr*/) const

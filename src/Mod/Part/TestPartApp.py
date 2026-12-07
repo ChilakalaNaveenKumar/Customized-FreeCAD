@@ -1513,3 +1513,22 @@ class PartDecisionTests(unittest.TestCase):
                     getattr(filt.Shape.BoundBox, attr), getattr(box.BoundBox, attr), places=6
                 )
             self.assertEqual(filt.Shape.Solids[0].Faces[0].Surface.TypeId, "Part::GeomPlane")
+
+    def testShapeFixModesAcceptTriStateInts(self):
+        # PIT-P0465: the OCCT default -1 can be set again from Python
+        box = Part.makeBox(1, 1, 1)
+        fixers = (
+            (Part.ShapeFix.Shape(box), "FixSolidMode"),
+            (Part.ShapeFix.Face(box.Faces[0]), "FixOrientationMode"),
+            (Part.ShapeFix.Wire(box.Faces[0].OuterWire, box.Faces[0], 1e-7), "FixReorderMode"),
+        )
+        for fixer, attr in fixers:
+            setattr(fixer, attr, 0)
+            self.assertFalse(getattr(fixer, attr))
+            setattr(fixer, attr, -1)
+            setattr(fixer, attr, True)
+            self.assertTrue(getattr(fixer, attr))
+            setattr(fixer, attr, False)
+            self.assertFalse(getattr(fixer, attr))
+            with self.assertRaises(TypeError):
+                setattr(fixer, attr, "yes")

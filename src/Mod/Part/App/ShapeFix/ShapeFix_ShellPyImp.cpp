@@ -177,24 +177,30 @@ PyObject* ShapeFix_ShellPy::setNonManifoldFlag(PyObject* args)
     Py_Return;
 }
 
-Py::Boolean ShapeFix_ShellPy::getFixFaceMode() const
+Py::Object ShapeFix_ShellPy::getFixFaceMode() const
 {
     return Py::Boolean(getShapeFix_ShellPtr()->FixFaceMode());
 }
 
-void ShapeFix_ShellPy::setFixFaceMode(Py::Boolean arg)
+void ShapeFix_ShellPy::setFixFaceMode(Py::Object arg)
 {
-    getShapeFix_ShellPtr()->FixFaceMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_ShellPtr()->FixFaceMode() = static_cast<int>(Py::Long(arg));
 }
 
-Py::Boolean ShapeFix_ShellPy::getFixOrientationMode() const
+Py::Object ShapeFix_ShellPy::getFixOrientationMode() const
 {
     return Py::Boolean(getShapeFix_ShellPtr()->FixOrientationMode());
 }
 
-void ShapeFix_ShellPy::setFixOrientationMode(Py::Boolean arg)
+void ShapeFix_ShellPy::setFixOrientationMode(Py::Object arg)
 {
-    getShapeFix_ShellPtr()->FixOrientationMode() = arg;
+    if (!PyLong_Check(arg.ptr())) {
+        throw Py::TypeError("Expected a bool or an int");
+    }
+    getShapeFix_ShellPtr()->FixOrientationMode() = static_cast<int>(Py::Long(arg));
 }
 
 PyObject* ShapeFix_ShellPy::getCustomAttributes(const char* /*attr*/) const
