@@ -1015,6 +1015,7 @@ class ToolBit(Asset, ABC):
                     f"Excluding property '{name}' from serialization "
                     f"(type {type(value).__name__ if value is not None else 'None'}, value {value})"
                 )
+                continue
             try:
                 serialized_value = to_json(value, units=getattr(self.obj, "Units", None))
                 attrs["parameter"][name] = serialized_value
