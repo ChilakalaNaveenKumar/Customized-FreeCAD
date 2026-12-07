@@ -398,19 +398,30 @@ Mesh::MeshObject* Mesher::createMesh() const
             break;
     }
 
-    // Set new cout
-    MeshingOutput stdcout;
-    std::streambuf* oldcout = std::cout.rdbuf(&stdcout);
+    {
+        // Set new cout and restore it on every exit path, also when Compute throws
+        MeshingOutput stdcout;
+        struct CoutRestorer
+        {
+            explicit CoutRestorer(std::streambuf* replacement)
+                : old {std::cout.rdbuf(replacement)}
+            {}
+            CoutRestorer(const CoutRestorer&) = delete;
+            CoutRestorer& operator=(const CoutRestorer&) = delete;
+            ~CoutRestorer()
+            {
+                std::cout.rdbuf(old);
+            }
+            std::streambuf* old;
+        } restorer(&stdcout);
 
-    // Apply the hypothesis and create the mesh
-    mesh->ShapeToMesh(shape);
-    for (int i = 0; i < hyp; i++) {
-        mesh->AddHypothesis(shape, i);
+        // Apply the hypothesis and create the mesh
+        mesh->ShapeToMesh(shape);
+        for (int i = 0; i < hyp; i++) {
+            mesh->AddHypothesis(shape, i);
+        }
+        meshgen->Compute(*mesh, mesh->GetShapeToMesh());
     }
-    meshgen->Compute(*mesh, mesh->GetShapeToMesh());
-
-    // Restore old cout
-    std::cout.rdbuf(oldcout);
 
     // build up the mesh structure
     Mesh::MeshObject* meshdata = createFrom(mesh);
