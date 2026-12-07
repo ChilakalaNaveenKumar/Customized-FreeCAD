@@ -515,7 +515,7 @@ void relinkToBody(PartDesign::Feature* feature)
                         //     (2015-08-13, Fat-Zer)
                     }
                 }
-                else if (prop->isDerivedFrom(App::PropertyLinkSub::getClassTypeId())) {
+                else if (prop->isDerivedFrom(App::PropertyLinkSubList::getClassTypeId())) {
                     App::PropertyLinkSubList* propLink = static_cast<App::PropertyLinkSubList*>(prop);
                     std::vector<App::DocumentObject*> linkList = propLink->getValues();
                     bool valueChanged = false;

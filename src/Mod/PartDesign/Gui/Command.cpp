@@ -857,7 +857,7 @@ bool importExternalElements(App::PropertyLinkSub& prop, std::vector<App::SubObje
         std::string element = sobjT.getOldElementName();
         if (element.size()) {
             if (subs.size() == 1 && subs.front().empty()) {
-                for (auto it = sobjs.begin(); it != sobjs.end();) {
+                for (auto it = sobjs.begin(); it != sobjs.end(); ++it) {
                     if (it->getSubObject() == sobj) {
                         sobjs.erase(it);
                         break;
@@ -2208,11 +2208,13 @@ void CmdPartDesignDraft::activated(int iMsg)
                 if ((sf.GetType() != GeomAbs_Plane) && (sf.GetType() != GeomAbs_Cylinder)
                     && (sf.GetType() != GeomAbs_Cone)) {
                     SubNames.erase(SubNames.begin() + i);
+                    continue;
                 }
             }
             else {
                 // empty name or any other sub-element
                 SubNames.erase(SubNames.begin() + i);
+                continue;
             }
 
             i++;
@@ -2273,6 +2275,7 @@ void CmdPartDesignThickness::activated(int iMsg)
             if (aSubName.compare(0, 4, "Face") != 0) {
                 // empty name or any other sub-element
                 SubNames.erase(SubNames.begin() + i);
+                continue;
             }
             i++;
         }

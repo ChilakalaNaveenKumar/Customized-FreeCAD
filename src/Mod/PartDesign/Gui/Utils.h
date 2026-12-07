@@ -60,9 +60,6 @@ PartDesign::Body* getBody(
     std::string* subname = nullptr
 );
 
-/// Display a dialog to select or create a Body object when none is active
-PartDesign::Body* needActiveBodyMessage(App::Document* doc, const QString& infoText = QString());
-
 /**
  * Set given body active, and return pointer to it.
  * \param body the pointer to the body

@@ -708,10 +708,8 @@ void CmdPartDesignMoveTip::activated(int iMsg)
         QMessageBox::warning(
             nullptr,
             QObject::tr("Selection error"),
-            QObject::tr(
-                "Could not determine a body for the selected feature '%s'.",
-                selFeature->Label.getValue()
-            )
+            QObject::tr("Could not determine a body for the selected feature '%1'.")
+                .arg(QString::fromUtf8(selFeature->Label.getValue()))
         );
         return;
     }

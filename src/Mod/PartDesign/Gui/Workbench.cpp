@@ -489,8 +489,10 @@ Gui::MenuItem* Workbench::setupMenuBar() const
 
     // Replace the "Duplicate selection" menu item with a replacement that is compatible with Body
     item = root->findItem("&Edit");
-    Gui::MenuItem* dup = item->findItem("Std_DuplicateSelection");
-    dup->setCommand("PartDesign_DuplicateSelection");
+    Gui::MenuItem* dup = item ? item->findItem("Std_DuplicateSelection") : nullptr;
+    if (dup) {
+        dup->setCommand("PartDesign_DuplicateSelection");
+    }
 
     return root;
 }

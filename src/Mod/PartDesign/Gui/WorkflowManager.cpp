@@ -192,8 +192,9 @@ Workflow WorkflowManager::determineWorkflow(App::Document* doc)
 
         // If it is already a document in the middle of the migration the user shouldn't refuse to
         // migrate
+        QAbstractButton* noBtn = nullptr;
         if (rv != Workflow::Undetermined) {
-            msgBox.addButton(QMessageBox::No);
+            noBtn = msgBox.addButton(QMessageBox::No);
         }
         msgBox.setDefaultButton(yesBtn);
         // TODO: Add some description of manual migration mode (2015-08-09, Fat-Zer)
@@ -207,9 +208,10 @@ Workflow WorkflowManager::determineWorkflow(App::Document* doc)
         else if (msgBox.clickedButton() == manuallyBtn) {
             rv = Workflow::Undetermined;
         }
-        else {
+        else if (noBtn && msgBox.clickedButton() == noBtn) {
             rv = Workflow::Legacy;
         }
+        // closing the box otherwise keeps the guessed workflow
     }
 
     // Actually set the result in our map
