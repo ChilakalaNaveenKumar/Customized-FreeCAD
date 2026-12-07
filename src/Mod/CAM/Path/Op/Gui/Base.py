@@ -968,6 +968,8 @@ class TaskPanelBaseGeometryPage(TaskPanelPage):
     def importBaseGeometry(self):
         opLabel = str(self.form.geometryImportList.currentText())
         ops = FreeCAD.ActiveDocument.getObjectsByLabel(opLabel)
+        if not ops:
+            return
         if len(ops) > 1:
             msg = translate("PathOp", "Multiple operations are labeled as")
             msg += " {}\n".format(opLabel)
