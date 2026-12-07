@@ -518,6 +518,10 @@ class TaskPanelHoleGeometryPage(PathOpGui.TaskPanelBaseGeometryPage):
         if not self.updating and prop in ["Base", "Disabled"]:
             self.setFields(obj)
 
+    def pageUpdateData(self, obj, prop):
+        # the base page refreshes on every Base change; go through the updating guard instead
+        self.updateData(obj, prop)
+
     def cellManuallyChanged(self, row, column):
         if column == COL_ORDER:
             item = self.form.baseList.item(row, column)

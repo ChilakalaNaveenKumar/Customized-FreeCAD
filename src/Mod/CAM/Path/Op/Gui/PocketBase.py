@@ -157,9 +157,6 @@ class TaskPanelOpPage(PathOpGui.TaskPanelPage):
                 obj.UseOutline = self.form.useOutline.isChecked()
 
         if FeatureFacing & self.pocketFeatures():
-            print(obj.BoundaryShape)
-            print(self.form.boundaryShape.currentText())
-            print(self.form.boundaryShape.currentData())
             if obj.BoundaryShape != str(self.form.boundaryShape.currentData()):
                 obj.BoundaryShape = str(self.form.boundaryShape.currentData())
             if obj.ClearEdges != self.form.clearEdges.isChecked():

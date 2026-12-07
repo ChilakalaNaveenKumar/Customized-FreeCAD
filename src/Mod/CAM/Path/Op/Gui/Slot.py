@@ -238,11 +238,14 @@ class TaskPanelOpPage(PathOpGui.TaskPanelPage):
         pass
 
     def _updateComboBox(self, cBox, enumTups):
+        current = cBox.currentData()
         cBox.blockSignals(True)
         cBox.clear()
         for text, data in enumTups:  #  load enumerations
             cBox.addItem(text, data)
-        self.selectInSlotComboBox(data, cBox)
+        # keep the current choice when it is still offered, else the first one
+        if enumTups:
+            self.selectInSlotComboBox(current if current is not None else enumTups[0][1], cBox)
         cBox.blockSignals(False)
 
     def selectInSlotComboBox(self, name, combo):

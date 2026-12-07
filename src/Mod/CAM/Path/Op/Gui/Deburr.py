@@ -53,7 +53,7 @@ class TaskPanelBaseGeometryPage(PathOpGui.TaskPanelBaseGeometryPage):
         return super(TaskPanelBaseGeometryPage, self)
 
     def addBaseGeometry(self, selection):
-        self.super().addBaseGeometry(selection)
+        return self.super().addBaseGeometry(selection)
 
 
 class TaskPanelOpPage(PathOpGui.TaskPanelPage):

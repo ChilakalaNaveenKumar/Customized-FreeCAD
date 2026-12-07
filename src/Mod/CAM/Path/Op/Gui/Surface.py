@@ -226,7 +226,7 @@ class TaskPanelOpPage(PathOpGui.TaskPanelPage):
 
     def updateVisibility(self, sentObj=None):
         """updateVisibility(sentObj=None)... Updates visibility of Tasks panel objects."""
-        if self.form.scanType.currentText() == "Planar":
+        if self.form.scanType.currentData() == "Planar":
             self.form.cutPattern.show()
             self.form.cutPattern_label.show()
             self.form.optimizeStepOverTransitions.show()
@@ -241,7 +241,7 @@ class TaskPanelOpPage(PathOpGui.TaskPanelPage):
             self.form.boundBoxExtraOffset_label.hide()
             self.form.dropCutterDirSelect.hide()
             self.form.dropCutterDirSelect_label.hide()
-        elif self.form.scanType.currentText() == "Rotational":
+        elif self.form.scanType.currentData() == "Rotational":
             self.form.cutPattern.hide()
             self.form.cutPattern_label.hide()
             self.form.optimizeStepOverTransitions.hide()
