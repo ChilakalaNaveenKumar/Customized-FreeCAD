@@ -131,7 +131,8 @@ void Segmentation::accept()
     }
     finder.FindSegments(segm);
 
-    App::Document* document = App::GetApplication().getActiveDocument();
+    // put the segments into the document of the mesh, not into whatever is active
+    App::Document* document = myMesh->getDocument();
     document->openTransaction("Segmentation");
 
     std::string internalname = "Segments_";

@@ -330,9 +330,11 @@ void CrossSections::apply()
         App::Document* doc = it->getDocument();
         std::string s = it->getNameInDocument();
         s += "_cs";
+        doc->openTransaction("Mesh cross-sections");
         Part::Feature* section = doc->addObject<Part::Feature>(s.c_str());
         section->Shape.setValue(comp);
         section->purgeTouched();
+        doc->commitTransaction();
     }
 #else
     try {
