@@ -110,3 +110,17 @@ TEST(Rotation, isSameSmallAngleTolerance)
     Base::Rotation negated(-tiny[0], -tiny[1], -tiny[2], -tiny[3]);
     EXPECT_TRUE(tiny.isSame(negated, 0.0));
 }
+
+// GH-21972: a null axis keeps the rotation about the previous axis and is stored raw
+TEST(Rotation, nullAxisKeepsRotationRawNull)
+{
+    Base::Rotation rot(Base::Vector3d(1, 0, 0), 1.0);
+    rot.setValue(Base::Vector3d(0, 0, 0), 1.0);
+    Base::Vector3d axis;
+    double angle {};
+    rot.getRawValue(axis, angle);
+    EXPECT_TRUE(axis.IsNull());
+    rot.getValue(axis, angle);
+    EXPECT_TRUE(axis.IsEqual(Base::Vector3d(1, 0, 0), 1e-12));
+    EXPECT_TRUE(rot.isSame(Base::Rotation(Base::Vector3d(1, 0, 0), 1.0), 1e-12));
+}

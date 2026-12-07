@@ -855,6 +855,10 @@ void PropertyPlacement::Save(Base::Writer& writer) const
     Vector3d axis;
     double rfAngle {};
     _cPos.getRotation().getRawValue(axis, rfAngle);
+    if (axis.Length() < Base::Vector3d::epsilon()) {
+        // Restore rebuilds the rotation from the axis: write the one in use (GH-21972)
+        _cPos.getRotation().getValue(axis, rfAngle);
+    }
     writer.Stream() << " A=\"" << rfAngle << "\""
                     << " Ox=\"" << axis.x << "\""
                     << " Oy=\"" << axis.y << "\""
@@ -1246,6 +1250,10 @@ void PropertyRotation::Save(Base::Writer& writer) const
     Vector3d axis;
     double rfAngle {};
     _rot.getRawValue(axis, rfAngle);
+    if (axis.Length() < Base::Vector3d::epsilon()) {
+        // Restore rebuilds the rotation from the axis: write the one in use (GH-21972)
+        _rot.getValue(axis, rfAngle);
+    }
 
     writer.Stream() << writer.ind() << "<PropertyRotation";
     writer.Stream() << " A=\"" << rfAngle << "\""

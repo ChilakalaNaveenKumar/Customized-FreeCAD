@@ -37,6 +37,7 @@
 #include <App/Document.h>
 #include <App/Expression.h>
 #include <App/ObjectIdentifier.h>
+#include <App/PropertyGeo.h>
 #include <App/PropertyLinks.h>
 #include <App/PropertyPythonObject.h>
 #include <App/PropertyStandard.h>
@@ -1073,4 +1074,42 @@ TEST(PropertyQuantityConstraint, unconstrainedMinimumIsLowest)
     App::PropertyQuantityConstraint prop;
     EXPECT_EQ(prop.getMinimum(), std::numeric_limits<double>::lowest());
     EXPECT_EQ(prop.getMaximum(), std::numeric_limits<double>::max());
+}
+
+// GH-21972: setting the axis one component at a time may pass through the null axis
+TEST(PropertyPlacementAxis, componentsThroughNullAxis)
+{
+    tests::initApplication();
+    auto* doc = App::GetApplication().newDocument("NullAxis");
+    auto* obj = doc->addObject("App::VarSet", "Vars");
+    auto* prop = static_cast<App::PropertyPlacement*>(
+        obj->addDynamicProperty("App::PropertyPlacement", "Pl")
+    );
+    prop->setValue(Base::Placement(Base::Vector3d(), Base::Rotation(Base::Vector3d(1, 0, 0), 1.0)));
+    auto setAxis = [&](const char* comp, double value) {
+        std::string text = std::string("Pl.Rotation.Axis.") + comp;
+        prop->setPathValue(App::ObjectIdentifier::parse(obj, text), App::any(value));
+    };
+    setAxis("x", 0.0);
+    setAxis("z", 1.0);
+    Base::Vector3d axis;
+    double angle {};
+    prop->getValue().getRotation().getValue(axis, angle);
+    EXPECT_TRUE(axis.IsEqual(Base::Vector3d(0, 0, 1), 1e-12));
+    EXPECT_DOUBLE_EQ(angle, 1.0);
+
+    // a null raw axis is saved as the axis in use
+    setAxis("z", 0.0);
+    Base::StringWriter writer;
+    prop->Save(writer);
+    std::stringstream data(
+        "<?xml version='1.0' encoding='utf-8'?>\n<Property name='Pl' "
+        "type='App::PropertyPlacement'>\n"
+        + writer.getString() + "</Property>\n"
+    );
+    Base::XMLReader reader("Document.xml", data);
+    App::PropertyPlacement restored;
+    restored.Restore(reader);
+    EXPECT_TRUE(restored.getValue().getRotation().isSame(prop->getValue().getRotation(), 1e-6));
+    App::GetApplication().closeDocument(doc->getName());
 }

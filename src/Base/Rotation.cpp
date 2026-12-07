@@ -152,6 +152,14 @@ void Rotation::getValue(Vector3d& axis, double& rfAngle) const
     axis.y = _axis.y;
     axis.z = _axis.z;
     axis.Normalize();
+    if (axis.Length() < 0.5) {
+        // null raw axis: the quaternion still rotates about the previous axis
+        axis.Set(quat[0], quat[1], quat[2]);
+        axis.Normalize();
+        if (axis.Length() < 0.5) {
+            axis.Set(0.0, 0.0, 1.0);
+        }
+    }
 }
 
 void Rotation::getRawValue(Vector3d& axis, double& rfAngle) const
@@ -255,21 +263,19 @@ void Rotation::setValue(const Vector3d& axis, double fAngle)
     // Taken from <http://de.wikipedia.org/wiki/Quaternionen>
     //
     // normalization of the angle to be in [0, 2pi[
+    Vector3d norm = axis;
+    norm.Normalize();
+    // A null axis keeps the previous rotation axis, but is stored raw so that setting the axis
+    // one component at a time can pass through it (GH-21972)
+    if (norm.Length() < 0.5) {
+        double oldAngle {};
+        getValue(norm, oldAngle);
+    }
+    this->_axis = axis;
+
     _angle = fAngle;
     double theAngle = fAngle - floor(fAngle / (2.0 * pi)) * (2.0 * pi);
     this->quat[3] = cos(theAngle / 2.0);
-
-    Vector3d norm = axis;
-    norm.Normalize();
-    double l = norm.Length();
-    // Keep old axis in case the new axis is the null vector
-    if (l > 0.5) {
-        this->_axis = axis;
-    }
-    else {
-        norm = _axis;
-        norm.Normalize();
-    }
 
     double scale = sin(theAngle / 2.0);
     this->quat[0] = norm.x * scale;
