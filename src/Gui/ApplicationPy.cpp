@@ -21,6 +21,7 @@
  *                                                                            *
  ******************************************************************************/
 
+#include <clocale>
 #include <QApplication>
 #include <QDir>
 #include <QPrinter>
@@ -315,6 +316,7 @@ PyObject* Gui::ApplicationPy::sShowMainWindow(PyObject* /*self*/, PyObject* args
                 // of a QObject. Otherwise the application lives in a different thread than the
                 // main thread which will cause hazardous behaviour.
                 QtApplication app(argc, argv);
+                setlocale(LC_NUMERIC, "C");  // QApplication applied the system locale
                 if (setupMainWindow()) {
                     app.exec();
                 }
@@ -329,12 +331,14 @@ PyObject* Gui::ApplicationPy::sShowMainWindow(PyObject* /*self*/, PyObject* args
             static int argc = 0;
             static char** argv = {0};
             (void)new QApplication(argc, argv);
+            setlocale(LC_NUMERIC, "C");  // QApplication applied the system locale
             // When QApplication is constructed
             hhook = SetWindowsHookEx(WH_GETMESSAGE, FilterProc, 0, GetCurrentThreadId());
 #elif !defined(QT_NO_GLIB)
             static int argc = 0;
             static char** argv = {nullptr};
             (void)new QApplication(argc, argv);
+            setlocale(LC_NUMERIC, "C");  // QApplication applied the system locale
 #else
             PyErr_SetString(PyExc_RuntimeError, "Must construct a QApplication before a QPaintDevice\n");
             return nullptr;
