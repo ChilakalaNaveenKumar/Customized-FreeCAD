@@ -748,6 +748,7 @@ void DlgExpressionInput::preselectVarSet()
     const App::Document* doc = getPreselectedDocument();
     if (!doc) {
         FC_ERR("No active document found");
+        return;
     }
     ui->comboBoxVarSet->setCurrentIndex(getVarSetIndex(doc));
 }
