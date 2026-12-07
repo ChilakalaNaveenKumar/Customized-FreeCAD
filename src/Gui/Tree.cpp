@@ -28,6 +28,7 @@
 #include <QApplication>
 #include <QContextMenuEvent>
 #include <QCursor>
+#include <QElapsedTimer>
 #include <QDir>
 #include <QFileInfo>
 #include <QHeaderView>
@@ -3707,6 +3708,8 @@ void TreeWidget::onUpdateStatus()
     }
 
     FC_LOG("begin update status");
+    QElapsedTimer timing;  // PIT-P0149: cost per batch, shown at the Tree log level
+    timing.start();
 
     UpdateDisabler disabler(*this, updateBlocked);
 
@@ -3785,9 +3788,11 @@ void TreeWidget::onUpdateStatus()
     }
 
     FC_LOG("update item status");
+    const qint64 statusStart = timing.nsecsElapsed();
     for (auto pos = DocumentMap.begin(); pos != DocumentMap.end(); ++pos) {
         pos->second->testStatus();
     }
+    const qint64 statusTime = timing.nsecsElapsed() - statusStart;
 
     // Checking for just restored documents
     for (auto& v : DocumentMap) {
@@ -3889,7 +3894,10 @@ void TreeWidget::onUpdateStatus()
     updateGeometries();
     statusTimer->stop();
 
-    FC_LOG("done update status");
+    FC_LOG(
+        "done update status in " << timing.nsecsElapsed() / 1000 << " us, item status "
+                                 << statusTime / 1000 << " us"
+    );
 }
 
 void TreeWidget::onItemEntered(QTreeWidgetItem* item)
