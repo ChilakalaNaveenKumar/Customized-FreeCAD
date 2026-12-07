@@ -145,6 +145,9 @@ def offset(obj, delta, copy=False, bind=False, sym=False, occ=False):
                 p = []
             else:
                 newwire = geo_offsets.offsetWire(obj.Shape, delta)
+                if newwire is None:
+                    App.Console.PrintError("Draft.offset: Unable to offset this object\n")
+                    return None
                 if geo_general.hasCurves(newwire) and copy:
                     p = []
                 else:

@@ -960,7 +960,9 @@ class svgHandler(xml.sax.ContentHandler):
                     self.format(obj)
 
         # Process ellipses
-        if name == "ellipse":
+        if name == "ellipse" and not ("rx" in data and "ry" in data):
+            _wrn("Warning: ellipse without 'rx' and 'ry' is not drawn")
+        elif name == "ellipse":
             if not pathname:
                 pathname = "Ellipse"
             c = Vector(data.get("cx", 0), -data.get("cy", 0), 0)
@@ -986,7 +988,9 @@ class svgHandler(xml.sax.ContentHandler):
             self.format(obj)
 
         # Process circles
-        if name == "circle" and "freecad:skip" not in data:
+        if name == "circle" and "r" not in data:
+            _wrn("Warning: circle without 'r' is not drawn")
+        elif name == "circle" and "freecad:skip" not in data:
             if not pathname:
                 pathname = "Circle"
             c = Vector(data.get("cx", 0), -data.get("cy", 0), 0)

@@ -242,6 +242,15 @@ class DraftFunctionRegressions(test_base.DraftTestCaseDoc):
         Draft.make_angular_dimension(Vector(), angles, Vector(5, 5, 0), normal=Vector(0, 0, 1))
         self.assertEqual(angles, [10, 400])
 
+    def test_offset_of_an_array_fails_cleanly(self):
+        """An object that cannot be offset gives None instead of an exception."""
+        rect = Draft.make_rectangle(10, 10)
+        array = Draft.make_ortho_array(
+            rect, Vector(20, 0, 0), Vector(0, 20, 0), Vector(0, 0, 20), 2, 2, 1, use_link=False
+        )
+        self.doc.recompute()
+        self.assertIsNone(Draft.offset(array, Vector(1, 0, 0), copy=True))
+
     def test_offset_symmetric_bind_of_circle(self):
         """Offsetting a circle with sym and bind does not raise."""
         circle = Draft.make_circle(5)
@@ -319,6 +328,22 @@ class DraftSvgRegressions(test_base.DraftTestCaseDoc):
         texts = [o for o in self.doc.Objects if o.isDerivedFrom("App::Annotation")]
         self.assertEqual(len(texts), 1)
         self.assertEqual(texts[0].LabelText, ["Caf\u00e9 \u2713"])
+
+    def test_svg_shapes_without_radius_are_skipped(self):
+        """An ellipse or circle without its radii does not stop the import."""
+        import importSVG
+
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20">'
+            '<ellipse cx="5" cy="5"/><circle cx="5" cy="5"/>'
+            '<path d="M 0 0 L 10 0 L 10 10 Z"/></svg>'
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "bad.svg")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(svg)
+            importSVG.insert(path, self.doc.Name)
+        self.assertEqual(len([o for o in self.doc.Objects if hasattr(o, "Shape")]), 1)
 
     def test_svg_path_compact_arc_flags(self):
         """Arc flags written without separators are read one digit each."""
