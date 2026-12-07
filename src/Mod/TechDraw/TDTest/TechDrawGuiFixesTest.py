@@ -540,6 +540,30 @@ class TechDrawGuiFixesTest(unittest.TestCase):
         finally:
             grp.SetInt("ArrowStyle", old)
 
+    def testStackOrderReachesImageClipAndBalloon(self):
+        """PIT-P0795, PIT-P0799: image, clip and balloon view providers pass StackOrder to the scene"""
+        import os
+
+        import TechDrawGui
+
+        image = self.doc.addObject("TechDraw::DrawViewImage", "Image")
+        image.ImageFile = os.path.join(os.path.dirname(__file__), "TestImage.png")
+        self.page.addView(image)
+        clip = self.doc.addObject("TechDraw::DrawViewClip", "Clip")
+        self.page.addView(clip)
+        balloon = self.doc.addObject("TechDraw::DrawViewBalloon", "Balloon")
+        balloon.SourceView = self.view
+        self.page.addView(balloon)
+        self.doc.recompute()
+        wait(500)
+        scene = TechDrawGui.getSceneForPage(self.page)
+        for obj in (image, clip, balloon):
+            items = [i for i in scene.items() if i.data(0) == "QGIV" and i.data(1) == obj.Name]
+            self.assertEqual(len(items), 1, obj.Name)
+            obj.ViewObject.StackOrder = 7
+            wait(100)
+            self.assertEqual(items[0].zValue(), 7, obj.Name)
+
 
 if __name__ == "__main__":
     unittest.main()
