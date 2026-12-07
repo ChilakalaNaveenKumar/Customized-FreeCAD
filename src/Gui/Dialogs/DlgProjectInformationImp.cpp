@@ -154,8 +154,10 @@ DlgProjectInformationImp::~DlgProjectInformationImp()
 void DlgProjectInformationImp::accept()
 {
     _doc->CreatedBy.setValue(ui->lineEditCreator->text().toUtf8());
-    _doc->LastModifiedBy.setValue(ui->lineEditCreator->text().toUtf8());
+    _doc->LastModifiedBy.setValue(ui->lineEditLastMod->text().toUtf8());
     _doc->Company.setValue(ui->lineEditCompany->text().toUtf8());
+    // the unit system belongs to the document; the status bar only mirrors it
+    _doc->UnitSystem.setValue(ui->comboBox_unitSystem->currentIndex());
     getMainWindow()->setUserSchema(ui->comboBox_unitSystem->currentIndex());
     QByteArray licenseName {ui->comboLicense->currentData().toByteArray()};
     // Is this really necessary?
