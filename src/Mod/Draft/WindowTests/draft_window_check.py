@@ -224,6 +224,34 @@ def test_facebinder_panel_does_not_add_a_face_twice():  # PIT-P0351
     App.closeDocument(doc.Name)
 
 
+def test_ortho_array_in_ortho_mode_keeps_the_linear_params():  # PIT-P0409
+    from draftutils import params
+    from drafttaskpanels import task_orthoarray
+
+    path = "Mod/Draft/OrthoArrayLinearMode"
+    doc = App.newDocument("OrthoPanel")
+    box = doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    panel = task_orthoarray.TaskPanelOrthoArray()
+    panel.form.button_linear_mode.setChecked(False)
+    panel.toggle_linear_mode()
+    panel.active_axis = "X"
+    panel.source_command = type(
+        "Cmd", (), {"commit": lambda self, *a: None, "completed": lambda self: None}
+    )()
+    saved = params.get_param("XInterval", path)
+    params.set_param("XInterval", 777.0, path)
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(box)
+    panel.accept()
+    kept = params.get_param("XInterval", path)
+    params.set_param("XInterval", saved, path)
+    check(kept == 777.0, "an ortho-mode array leaves the linear-mode X interval alone (%r)" % kept)
+    Gui.Control.closeDialog()
+    Gui.Selection.clearSelection()
+    App.closeDocument(doc.Name)
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
