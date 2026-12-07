@@ -21,6 +21,7 @@ SET(OpenSCAD_SRCS
     colorcodeshapes.py
     expandplacements.py
     replaceobj.py
+    OpenSCADPath.py
     TestOpenSCADApp.py
 )
 IF (BUILD_GUI)
@@ -36,6 +37,8 @@ SET(OpenSCADTests_SRCS
 SET(OpenSCADTestsApp_SRCS
     OpenSCADTest/app/__init__.py
     OpenSCADTest/app/test_importCSG.py
+    OpenSCADTest/app/test_openscad_path.py
+    OpenSCADTest/app/test_replaceobj.py
 )
 
 SET(OpenSCADTestsGui_SRCS

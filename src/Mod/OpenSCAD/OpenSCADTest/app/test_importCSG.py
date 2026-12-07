@@ -75,6 +75,19 @@ class TestImportCSG(unittest.TestCase):
 
         FreeCAD.closeDocument("CSG")
 
+    def test_open_csg_no_grammar_warnings(self):
+        import io
+        import sys
+
+        err, sys.stderr = sys.stderr, io.StringIO()
+        try:
+            doc = importCSG.open(join(self.test_dir, "CSG.csg"))
+            warnings = sys.stderr.getvalue()
+        finally:
+            sys.stderr = err
+        self.assertEqual(warnings, "")
+        FreeCAD.closeDocument(doc.Name)
+
     def utility_create_scad(self, scadCode, name):
         filename = self.temp_dir.name + os.path.sep + name + ".scad"
         print (f"Creating {filename}")

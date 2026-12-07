@@ -74,8 +74,15 @@ def replaceobjfromselection(objs):
             raise ValueError("Cannot determine current parent-child relationship")
     else:
         raise ValueError("Wrong number of selected objects")
-    replaceobj(parent,oldchild,newchild)
-    parent.Document.recompute()
+    doc = parent.Document
+    doc.openTransaction("Replace object")
+    try:
+        replaceobj(parent,oldchild,newchild)
+        doc.recompute()
+    except Exception:
+        doc.abortTransaction()
+        raise
+    doc.commitTransaction()
 
 
 if __name__ == '__main__':

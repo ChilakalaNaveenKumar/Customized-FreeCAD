@@ -164,8 +164,9 @@ def processcsg(filename):
     # Build the parser
     if printverbose: print('Load Parser')
     # Disable generation of debug ('parser.out') and table cache ('parsetab.py'),
-    # as it requires a writable location
-    parser = yacc.yacc(debug=False, write_tables=False)
+    # as it requires a writable location. The grammar is static, so its
+    # unused-token warnings are dropped; syntax errors still go through p_error.
+    parser = yacc.yacc(debug=False, write_tables=False, errorlog=yacc.NullLogger())
     if printverbose: print('Parser Loaded')
 
     f = io.open(filename, 'r', encoding="utf8")
@@ -651,6 +652,9 @@ def p_intersection_action(p):
         if printverbose: print("Multi Common")
         mycommon = doc.addObject('Part::MultiCommon',p[1])
         mycommon.Shapes = p[5]
+        for subobj in mycommon.Shapes:
+            checkObjShape(subobj)
+        mycommon.recompute()
         if gui:
             for subobj in mycommon.Shapes:
                 subobj.ViewObject.hide()
@@ -661,14 +665,14 @@ def p_intersection_action(p):
         mycommon.Tool = p[5][1]
         checkObjShape(mycommon.Base)
         checkObjShape(mycommon.Tool)
+        mycommon.Shape = mycommon.Base.Shape.common(mycommon.Tool.Shape)
         if gui:
             mycommon.Base.ViewObject.hide()
             mycommon.Tool.ViewObject.hide()
     elif (len(p[5]) == 1):
         mycommon = p[5][0]
-    else : # 1 child
+    else : # no child
         mycommon = placeholder('group',[],'{}')
-    mycommon.Shape = mycommon.Base.Shape.common(mycommon.Tool.Shape)
     p[0] = [mycommon]
     if printverbose: print("End Intersection")
 

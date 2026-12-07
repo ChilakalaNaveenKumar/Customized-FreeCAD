@@ -14,11 +14,16 @@
 
 
 import FreeCAD
-import FreeCADGui
 import shutil
 import os
-import ImportGui
 import tempfile
+
+# ImportGui needs the GUI; in console mode (freecadcmd) use Import
+if FreeCAD.GuiUp:
+    import FreeCADGui
+    import ImportGui
+else:
+    import Import as ImportGui
 
 ___stpZversion___ = "1.4.0"
 # support both gz and zipfile archives
@@ -90,7 +95,8 @@ def import_stpz(fn, fc, doc):
             ImportGui.open(tempfile_path)
         else:
             ImportGui.open(tempfile_path, doc.Name)
-        FreeCADGui.ActiveDocument.ActiveView.sendMessage("ViewFit")
+        if FreeCAD.GuiUp and FreeCADGui.ActiveDocument:
+            FreeCADGui.ActiveDocument.ActiveView.sendMessage("ViewFit")
 
 
 ###

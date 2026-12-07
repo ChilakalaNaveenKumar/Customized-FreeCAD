@@ -581,6 +581,7 @@ SET(Tests_SRCS
     CAMTests/TestAreaOperations.py
     CAMTests/TestArcFitting.py
     CAMTests/TestSlicer.py
+    CAMTests/TestCAMInit.py
     CAMTests/TestCAMSanity.py
     CAMTests/TestCentroidLegacyPost.py
     CAMTests/TestCentroidPost.py

@@ -33,12 +33,17 @@ if ParGrp.HasGroup("CAM"):
 elif ParGrp.HasGroup("Path"):
     ParGrp.RenameGroup("Path", "CAM")
 
-ParGrp = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Path")
-parent = ParGrp.Parent()
-if parent.HasGroup("CAM"):
-    pass
-elif parent.HasGroup("Path"):
-    result = parent.RenameGroup("Path", "CAM")
+# GetGroup() creates missing groups, so only touch "Path" if it exists
+parent = App.ParamGet("User parameter:BaseApp/Preferences/Mod")
+if parent.HasGroup("Path"):
+    if not parent.HasGroup("CAM"):
+        parent.RenameGroup("Path", "CAM")
+    else:
+        leftover = parent.GetGroup("Path")
+        is_empty = not leftover.GetContents() and not leftover.GetGroups()
+        del leftover  # a live handle keeps the group from being removed
+        if is_empty:
+            parent.RemGroup("Path")
 
 # Get the Parameter Group of this module
 ParGrp = App.ParamGet("System parameter:Modules").GetGroup("Path")

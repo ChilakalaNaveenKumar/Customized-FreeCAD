@@ -36,10 +36,12 @@ translate = FreeCAD.Qt.translate
 # FreeCAD.addExportType("IGES files (*.iges *.igs)","ImportGui")
 FreeCAD.addImportType("PLMXML files (*.plmxml *.PLMXML)", "PlmXmlParser")
 FreeCAD.addImportType("STEPZ Zip File Type (*.stpZ *.stpz *.STPZ)", "stepZ")
-FreeCAD.addImportType("glTF (*.gltf *.GLTF *.glb *.GLB)", "ImportGui")
+# ImportGui cannot be loaded in console mode (freecadcmd); Import reads/writes glTF too
+_gltf_module = "ImportGui" if FreeCAD.ConfigGet("RunMode") == "Gui" else "Import"
+FreeCAD.addImportType("glTF (*.gltf *.GLTF *.glb *.GLB)", _gltf_module)
 FreeCAD.addTranslatableExportType(
     translate("FileFormat", "STEPZ (Zipped STEP)"), ["stpZ", "stpz"], "stepZ"
 )
-FreeCAD.addExportType("glTF (*.gltf *.glb)", "ImportGui")
+FreeCAD.addExportType("glTF (*.gltf *.glb)", _gltf_module)
 
 FreeCAD.__unit_test__ += ["TestImportApp"]

@@ -366,7 +366,17 @@ class TempoVis(object):
             ]
         else:
             cnt_chain = Containers.ContainerChain(doc_obj)
-        return [o for o in getAllDependent(doc_obj) if not o in cnt_chain]
+        # Hiding a plain group (Std_Group, BIM level) hides its other children too, and showing it
+        # again un-hides children the user had hidden (#18727). Their 3D members are hidden one by one.
+        return [
+            o
+            for o in getAllDependent(doc_obj)
+            if not o in cnt_chain
+            and not (
+                o.hasExtension("App::GroupExtension")
+                and not o.hasExtension("App::OriginGroupExtension")
+            )
+        ]
 
     def hide_all_dependent(self, doc_obj):
         """hide_all_dependent(doc_obj): hides all objects that depend on doc_obj. Groups, Parts and Bodies are not hidden by this."""

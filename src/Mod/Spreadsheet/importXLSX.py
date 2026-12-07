@@ -53,6 +53,7 @@ known issues:
 """
 
 
+import re
 import zipfile
 import xml.dom.minidom
 import FreeCAD as App
@@ -316,11 +317,55 @@ def getText(nodelist):
 
 def handleWorkSheet(theDom, actSheet, strList):
     rows = theDom.getElementsByTagName("row")
+    sharedFormulas = {}
     for row in rows:
-        handleCells(row.getElementsByTagName("c"), actSheet, strList)
+        handleCells(row.getElementsByTagName("c"), actSheet, strList, sharedFormulas)
 
 
-def handleCells(cellList, actCellSheet, sList):
+_CELL_REF = re.compile(r"(?<![A-Za-z0-9_.$])(\$?)([A-Za-z]{1,3})(\$?)(\d+)(?![A-Za-z0-9_(])")
+
+
+def _colToNum(col):
+    num = 0
+    for ch in col.upper():
+        num = num * 26 + ord(ch) - 64
+    return num
+
+
+def _numToCol(num):
+    col = ""
+    while num > 0:
+        num, rem = divmod(num - 1, 26)
+        col = chr(65 + rem) + col
+    return col
+
+
+def shiftFormulaRefs(formula, dRow, dCol):
+    """Shift the relative cell references of an Excel formula, keeping $-absolute ones."""
+
+    def shift(match):
+        colAbs, col, rowAbs, row = match.groups()
+        newCol = _colToNum(col) + (0 if colAbs else dCol)
+        newRow = int(row) + (0 if rowAbs else dRow)
+        if newCol < 1 or newRow < 1:
+            raise ValueError("shifted reference is outside the sheet")
+        return colAbs + _numToCol(newCol) + rowAbs + str(newRow)
+
+    # quoted strings and sheet names are left untouched
+    parts = re.split(r"(\"[^\"]*\"|'[^']*')", formula)
+    for i in range(0, len(parts), 2):
+        parts[i] = _CELL_REF.sub(shift, parts[i])
+    return "".join(parts)
+
+
+def _splitRef(ref):
+    match = re.match(r"([A-Za-z]+)(\d+)$", ref)
+    return _colToNum(match.group(1)), int(match.group(2))
+
+
+def handleCells(cellList, actCellSheet, sList, sharedFormulas=None):
+    if sharedFormulas is None:
+        sharedFormulas = {}
     for cell in cellList:
         cellAtts = cell.attributes
         refRef = cellAtts.getNamedItem("r")
@@ -345,21 +390,30 @@ def handleCells(cellList, actCellSheet, sList):
                 actCellSheet.set(ref, theString)
 
         formulaRef = cell.getElementsByTagName("f")
+        theFormula = ""
         if len(formulaRef) == 1:
             theFormula = getText(formulaRef[0].childNodes)
-            if theFormula:
-                # print("theFormula: ", theFormula)
-                fTrans = FormulaTranslator()
-                actCellSheet.set(ref, fTrans.translateForm(theFormula))
-            else:
-                attrs = formulaRef[0].attributes
-                attrRef = attrs.getNamedItem("t")
-                attrName = getText(attrRef.childNodes)
-                indexRef = attrs.getNamedItem("si")
-                indexName = getText(indexRef.childNodes)
-                content = "<f t='{}' si='{}'/>".format(attrName, indexName)
-                print(f"Unsupported formula in cell {ref}: {content}")
+            fAttrs = formulaRef[0].attributes
+            typeAttr = fAttrs.getNamedItem("t")
+            siAttr = fAttrs.getNamedItem("si")
+            if typeAttr is not None and typeAttr.value == "shared" and siAttr is not None:
+                if theFormula:
+                    sharedFormulas[siAttr.value] = (theFormula, ref)
+                elif siAttr.value in sharedFormulas:
+                    master, anchor = sharedFormulas[siAttr.value]
+                    anchorCol, anchorRow = _splitRef(anchor)
+                    col, row = _splitRef(ref)
+                    try:
+                        theFormula = shiftFormulaRefs(master, row - anchorRow, col - anchorCol)
+                    except ValueError:
+                        pass
+                if not theFormula:
+                    print(f"Unsupported shared formula in cell {ref}, using its cached value")
 
+        if theFormula:
+            # print("theFormula: ", theFormula)
+            fTrans = FormulaTranslator()
+            actCellSheet.set(ref, fTrans.translateForm(theFormula))
         else:
             valueRef = cell.getElementsByTagName("v")
             # print('valueRef: ', valueRef)

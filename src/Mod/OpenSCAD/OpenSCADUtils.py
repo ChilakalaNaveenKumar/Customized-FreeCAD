@@ -33,6 +33,7 @@ import tempfile
 import time
 
 from exportCSG import mesh2polyhedron
+from OpenSCADPath import resolve_openscad_exe
 import FreeCAD
 import Part
 import Mesh
@@ -64,7 +65,8 @@ def getopenscadexe(osfilename=None):
         osfilename = FreeCAD.ParamGet(\
             "User parameter:BaseApp/Preferences/Mod/OpenSCAD").\
             GetString('openscadexecutable')
-    if osfilename and os.path.isfile(osfilename):
+    osfilename = resolve_openscad_exe(osfilename)
+    if osfilename:
         return osfilename
     return searchforopenscadexe()
 
@@ -117,7 +119,8 @@ def searchforopenscadexe():
 def getopenscadversion(osfilename=None):
     if not osfilename:
         osfilename = getopenscadexe()
-    if osfilename and os.path.isfile(osfilename):
+    osfilename = resolve_openscad_exe(osfilename)
+    if osfilename:
         with subprocess.Popen([osfilename, '-v'],\
             stdout = subprocess.PIPE,stderr=subprocess.PIPE, universal_newlines=True) as p:
             p.wait()
@@ -157,7 +160,7 @@ def callopenscad(inputfilename,outputfilename=None, outputext='csg', keepname=Fa
             return stdoutd
 
     preferences = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/OpenSCAD")
-    osfilename = getopenscadexe()
+    osfilename = resolve_openscad_exe(getopenscadexe())
     transferMechanism = preferences.GetInt('transfermechanism',0)
     if transferMechanism == 0: # Use the Python temp-directory creation function
         transferDirectory = tempfile.gettempdir()
@@ -168,7 +171,7 @@ def callopenscad(inputfilename,outputfilename=None, outputext='csg', keepname=Fa
     else:
         raise OpenSCADError("Invalid transfer mechanism specified")
 
-    if osfilename and os.path.isfile(osfilename):
+    if osfilename:
         if not outputfilename:
 
             dir1 = transferDirectory

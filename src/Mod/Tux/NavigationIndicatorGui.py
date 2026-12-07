@@ -57,6 +57,7 @@ class IndicatorButton(QtGui.QPushButton):
             setCurrent()
 
     def mousePressEvent(self, event):
+        reconnectSignals()
         RePopulateIcons()
         setCurrent()
         return super(IndicatorButton, self).mousePressEvent(event)
@@ -989,10 +990,20 @@ mdiArea = mw.findChild(mdiAreaClass) if mdiAreaClass else None
 if mdiArea:
     mdiArea.subWindowActivated.connect(onActiveWindowChanged)
 
-gStyle.triggered.connect(onMenu)
-gOrbit.triggered.connect(onOrbit)
-aCompact.triggered.connect(onCompact)
-aTooltip.triggered.connect(onTooltip)
-menu.aboutToShow.connect(setCurrent)
-menuOrbit.aboutToShow.connect(onOrbitShow)
-menu.aboutToHide.connect(indicator.clearFocus)
+def reconnectSignals():
+    """Connect the menu signals that are not connected (any more).
+    PySide 6.8 drops them when the Preferences dialog closes on macOS (#24880)."""
+    for owner, signal, slot in (
+        (gStyle, gStyle.triggered, onMenu),
+        (gOrbit, gOrbit.triggered, onOrbit),
+        (aCompact, aCompact.triggered, onCompact),
+        (aTooltip, aTooltip.triggered, onTooltip),
+        (menu, menu.aboutToShow, setCurrent),
+        (menuOrbit, menuOrbit.aboutToShow, onOrbitShow),
+        (menu, menu.aboutToHide, indicator.clearFocus),
+    ):
+        if not owner.isSignalConnected(QtCore.QMetaMethod.fromSignal(signal)):
+            signal.connect(slot)
+
+
+reconnectSignals()

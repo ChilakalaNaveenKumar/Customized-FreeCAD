@@ -25,15 +25,15 @@
 
 # FreeCAD init script of the OpenSCAD module
 
-import os
 import FreeCAD
+from OpenSCADPath import resolve_openscad_exe
 
 FreeCAD.addImportType("OpenSCAD CSG (*.csg *.CSG)", "importCSG")
 
 param = FreeCAD.ParamGet(\
         "User parameter:BaseApp/Preferences/Mod/OpenSCAD")
 openscadfilename = param.GetString('openscadexecutable')
-openscadbin = openscadfilename and os.path.isfile(openscadfilename)
+openscadbin = resolve_openscad_exe(openscadfilename)
 
 if openscadbin:
     FreeCAD.addImportType("OpenSCAD (*.scad *.SCAD)", "importCSG")

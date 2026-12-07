@@ -24,6 +24,10 @@
 
 # Unit test for the OpenSCAD module
 from OpenSCADTest.app.test_importCSG import TestImportCSG as OpenSCADTestImportCSG
+from OpenSCADTest.app.test_openscad_path import TestOpenSCADPath as OpenSCADTestPath
+from OpenSCADTest.app.test_replaceobj import TestReplaceObject as OpenSCADTestReplaceObject
 
 # dummy usage to get flake8 and lgtm quiet
 False if OpenSCADTestImportCSG.__name__ else True
+False if OpenSCADTestPath.__name__ else True
+False if OpenSCADTestReplaceObject.__name__ else True
