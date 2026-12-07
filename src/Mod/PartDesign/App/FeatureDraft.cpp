@@ -342,7 +342,14 @@ App::DocumentObjectExecReturn* Draft::execute()
         return App::DocumentObject::StdReturn;
     }
     catch (Standard_Failure& e) {
-
-        return new App::DocumentObjectExecReturn(e.GetMessageString());
+        const char* message = e.GetMessageString();
+        return new App::DocumentObjectExecReturn(
+            message && *message
+                ? message
+                : QT_TRANSLATE_NOOP(
+                      "Exception",
+                      "Draft failed: the selected faces cannot be drafted with these settings"
+                  )
+        );
     }
 }

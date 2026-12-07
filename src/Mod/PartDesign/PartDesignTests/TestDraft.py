@@ -24,6 +24,7 @@
 import unittest
 
 import FreeCAD
+import TestSketcherApp
 
 App = FreeCAD
 
@@ -78,6 +79,32 @@ class TestDraft(unittest.TestCase):
             self.Draft.Reversed = 0
             self.Doc.recompute()
         self.assertAlmostEqual(self.Draft.Shape.Volume, 1500)
+
+    def testDraftFailureOnTaperedFaceIsExplained(self):
+        # GH-28887: drafting the B-spline side of a tapered pad failed with an empty message
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.AttachmentSupport = (self.Doc.XY_Plane, [""])
+        sketch.MapMode = "FlatFace"
+        TestSketcherApp.CreateRectangleSketch(sketch, (0, 0), (20, 20))
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = sketch
+        pad.Length = 10
+        pad.TaperAngle = -30
+        self.Doc.recompute()
+        side = [
+            i + 1
+            for i, f in enumerate(pad.Shape.Faces)
+            if f.Surface.__class__.__name__ == "BSplineSurface"
+        ][0]
+        draft = body.newObject("PartDesign::Draft", "Draft")
+        draft.Base = (pad, ["Face%d" % side])
+        draft.NeutralPlane = (self.Doc.XY_Plane, [""])
+        draft.PullDirection = (self.Doc.Z_Axis, [""])
+        draft.Angle = 10
+        self.Doc.recompute()
+        if not draft.isValid():
+            self.assertTrue(draft.getStatusString().strip())
 
     def tearDown(self):
         # closing doc
