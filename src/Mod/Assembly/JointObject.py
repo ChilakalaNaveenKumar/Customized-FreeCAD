@@ -144,9 +144,7 @@ JointParallelForbidden = [
 
 
 def solveIfAllowed(assembly, storePrev=False):
-    if assembly.Type == "Assembly" and Preferences.preferences().GetBool(
-        "SolveInJointCreation", True
-    ):
+    if assembly is not None and Preferences.preferences().GetBool("SolveInJointCreation", True):
         assembly.solve(storePrev)
 
 
@@ -797,10 +795,10 @@ class Joint:
         if prop == "Offset1" or prop == "Offset2":
             self.updateJCSPlacements(joint)
 
-            presolved = joint.JointType in JointUsingPreSolve and self.preSolve(joint, False)
+            presolved = joint.JointType in JointUsingPreSolve and self.preSolve(joint, False, True)
 
             assembly = self.getAssembly(joint)
-            isAssembly = assembly is not None and assembly.Type == "Assembly"
+            isAssembly = assembly is not None
             if isAssembly and not presolved:
                 solveIfAllowed(assembly)
             else:
@@ -839,7 +837,7 @@ class Joint:
     def setJointConnectors(self, joint, refs):
         # current selection is a vector of strings like "Assembly.Assembly1.Assembly2.Body.Pad.Edge16" including both what selection return as obj_name and obj_sub
         assembly = self.getAssembly(joint)
-        isAssembly = assembly is not None and assembly.Type == "Assembly"
+        isAssembly = assembly is not None
 
         if len(refs) >= 1:
             joint.Reference1 = refs[0]
@@ -881,8 +879,9 @@ class Joint:
 
     def redrawJointPlacements(self, joint):
         if joint.ViewObject:
-            proxy = joint.ViewObject.Proxy
-            if proxy:
+            # Files made headless carry a placeholder (an int) instead of the view provider.
+            proxy = getattr(joint.ViewObject, "Proxy", None)
+            if hasattr(proxy, "redrawJointPlacements"):
                 proxy.redrawJointPlacements(joint)
 
     """
@@ -910,14 +909,14 @@ class Joint:
     def flipOnePart(self, joint):
         self.matchJCS(joint, False, True)
 
-    def preSolve(self, joint, savePlc=True):
+    def preSolve(self, joint, savePlc=True, keepSlide=False):
         # The goal of this is to put the part in the correct position to avoid wrong placement by the solve.
 
         # we actually don't want to match perfectly the JCS, it is best to match them
         # in the current closest direction, ie either matched or flipped.
-        self.matchJCS(joint, savePlc)
+        self.matchJCS(joint, savePlc, keepSlide=keepSlide)
 
-    def matchJCS(self, joint, savePlc=True, reverse=False):
+    def matchJCS(self, joint, savePlc=True, reverse=False, keepSlide=False):
         assembly = self.getAssembly(joint)
         sameDir = self.areJcsSameDir(joint)
         if reverse:
@@ -929,7 +928,7 @@ class Joint:
         if not part1 or not part2:
             return False
 
-        isAssembly = assembly is not None and assembly.Type == "Assembly"
+        isAssembly = assembly is not None
         if isAssembly:
             joint.Suppressed = True
             part1Connected = assembly.isPartConnected(part1)
@@ -975,6 +974,13 @@ class Joint:
             moving_part_global_jcs = UtilsAssembly.flipPlacement(moving_part_global_jcs)
 
         transform_plc = fixed_part_global_jcs * moving_part_global_jcs.inverse()
+        if keepSlide and joint.JointType == "Slider":
+            # The slide axis is free: keep the current position along it.
+            slide = (fixed_part_global_jcs.inverse() * moving_part_global_jcs).Base.z
+            target_jcs = fixed_part_global_jcs * App.Placement(
+                App.Vector(0, 0, slide), App.Rotation()
+            )
+            transform_plc = target_jcs * moving_part_global_jcs.inverse()
 
         for part in parts_to_move:
             part.Placement = transform_plc * part.Placement
@@ -988,8 +994,7 @@ class Joint:
                     part.Placement = plc
             self.partsMovedByPresolved = {}
 
-            if joint.ViewObject:
-                joint.ViewObject.Proxy.redrawJointPlacements(joint)
+            self.redrawJointPlacements(joint)
 
     def preventParallel(self, joint):
         # Angle and perpendicular joints in the solver cannot handle the situation where both JCS are Parallel
@@ -1002,7 +1007,7 @@ class Joint:
         part1 = UtilsAssembly.getMovingPart(joint.Reference1)
         part2 = UtilsAssembly.getMovingPart(joint.Reference2)
 
-        isAssembly = assembly is not None and assembly.Type == "Assembly"
+        isAssembly = assembly is not None
         if isAssembly:
             part1ConnectedByJoint = assembly.isJointConnectingPartToGround(joint, "Reference1")
             part2ConnectedByJoint = assembly.isJointConnectingPartToGround(joint, "Reference2")
@@ -1039,7 +1044,7 @@ class Joint:
         # See https://github.com/FreeCAD/FreeCAD/issues/29355 for instance.
         # This function swap the references if possible to avoid those issues.
         assembly = self.getAssembly(joint)
-        if not assembly or assembly.Type != "Assembly":
+        if assembly is None:
             return
 
         part1 = UtilsAssembly.getMovingPart(joint.Reference1)

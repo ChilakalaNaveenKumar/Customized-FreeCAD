@@ -266,6 +266,50 @@ class TestCore(AssemblyTestBase):
         link.Rigid = True
         self.assertTrue(link.Rigid)
 
+    def test_slider_offset_change_keeps_position_along_slide_axis(self):
+        box1 = self.assembly.newObject("Part::Box", "Box1")
+        box2 = self.assembly.newObject("Part::Box", "Box2")
+        self.doc.recompute()
+        ground = self.jointgroup.newObject("App::FeaturePython", "GroundedJoint")
+        JointObject.GroundedJoint(ground, box1)
+        joint = self.jointgroup.newObject("App::FeaturePython", "Slider")
+        JointObject.Joint(joint, JointObject.JointTypes.index("Slider"))
+        joint.Proxy.setJointConnectors(
+            joint, [[box1, ["Edge2", "Vertex1"]], [box2, ["Edge2", "Vertex1"]]]
+        )
+        box2.Placement = App.Placement(App.Vector(0, 35, 0), App.Rotation())
+
+        joint.Offset2 = App.Placement()
+
+        self.assertAlmostEqual(box2.Placement.Base.y, 35, places=6)
+        self.assertAlmostEqual(box2.Placement.Base.x, 0, places=6)
+
+    def test_redraw_joint_placements_ignores_placeholder_view_provider(self):
+        from types import SimpleNamespace
+
+        joint = SimpleNamespace(ViewObject=SimpleNamespace(Proxy=1))
+        JointObject.Joint.redrawJointPlacements(None, joint)
+
+    def test_joint_creation_never_moves_the_grounded_part(self):
+        # The assembly built in setUp has no Type metadata, like documents not made by the command.
+        grounded = self.assembly.newObject("Part::Box", "Grounded")
+        grounded.Placement = App.Placement(App.Vector(50, 60, 70), App.Rotation(10, 20, 30))
+        other = self.assembly.newObject("Part::Box", "Other")
+        other.Placement = App.Placement(App.Vector(-40, 5, 15), App.Rotation(40, 50, 60))
+        self.doc.recompute()
+        ground = self.jointgroup.newObject("App::FeaturePython", "GroundedJoint")
+        JointObject.GroundedJoint(ground, grounded)
+        before = App.Placement(grounded.Placement)
+        joint = self.jointgroup.newObject("App::FeaturePython", "Fixed")
+        JointObject.Joint(joint, 0)
+
+        joint.Proxy.setJointConnectors(
+            joint, [[other, ["Face6", "Vertex7"]], [grounded, ["Face6", "Vertex7"]]]
+        )
+
+        self.assertTrue(grounded.Placement.isSame(before, 1e-6))
+        self.assertTrue(other.Placement.isSame(grounded.Placement, 1e-6))
+
     def test_create_assembly(self):
         """Create an assembly."""
         operation = "Create Assembly Object"
