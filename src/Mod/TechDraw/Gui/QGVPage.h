@@ -31,6 +31,7 @@
 #include <QGraphicsView>
 #include <QLabel>
 #include <QPainterPath>
+#include <QPointer>
 
 #include <Base/Type.h>
 
@@ -92,7 +93,8 @@ public:
     void setRenderer(RendererType type = RendererType::Native);
     void drawBackground(QPainter* painter, const QRectF& rect) override;
 
-    QGSPage* getScene() { return m_scene; }
+    QGSPage* getScene();
+    void releaseScene();
 
     void startBalloonPlacing(TechDraw::DrawView* parent);
     void cancelBalloonPlacing();
@@ -175,7 +177,8 @@ private:
     int m_reversePan;
     int m_reverseScroll;
 
-    QGSPage* m_scene;
+    // the scene belongs to the view provider and can go before this view's deferred delete
+    QPointer<QGSPage> m_scene;
     bool balloonPlacing;
     QLabel* balloonCursor;
     QPoint balloonCursorPos;

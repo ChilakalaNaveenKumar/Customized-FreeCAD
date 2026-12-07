@@ -208,6 +208,18 @@ QGVPage::~QGVPage()
     d->detach();
 }
 
+QGSPage* QGVPage::getScene()
+{
+    return m_scene.data();
+}
+
+//! the view provider is going away: its scene (and the document objects) are no longer valid
+void QGVPage::releaseScene()
+{
+    m_scene = nullptr;
+    setScene(nullptr);
+}
+
 void QGVPage::centerOnPage(void) { centerOn(m_vpPage->getQGSPage()->getTemplateCenter()); }
 
 void QGVPage::initNavigationStyle()

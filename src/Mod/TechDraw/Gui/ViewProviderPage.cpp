@@ -359,6 +359,10 @@ void ViewProviderPage::switchToMdiViewPage()
 void ViewProviderPage::onMDIViewClosed()
 {
     m_mdiView = nullptr;
+    if (!m_graphicsView.isNull()) {
+        // the closed view is deleted later; it must not repaint this scene meanwhile
+        m_graphicsView->releaseScene();
+    }
     m_graphicsView = nullptr;
     ViewProviderDocumentObject::hide();
 }
