@@ -2310,3 +2310,21 @@ class SpreadsheetCases(unittest.TestCase):
         self.doc.recompute()
         self.assertEqual(len(sheet.cells["A1:|"]), 2)
         self.assertEqual(len(sheet.cells["|:A2"]), 2)
+
+    def testDollarReferencesSurviveSaveRestore(self):
+        """Cells using $ in references keep their value after a reload"""
+        sheet = self.doc.addObject("Spreadsheet::Sheet", "Spreadsheet")
+        sheet.set("A1", "1")
+        sheet.set("B1", "=$A1")
+        sheet.set("C1", "=A$1")
+        sheet.set("D1", "=$A$1")
+        self.doc.recompute()
+        path = os.path.join(self.TempPath, "spreadsheet_dollar_test.FCStd")
+        self.doc.saveAs(path)
+        FreeCAD.closeDocument(self.doc.Name)
+        self.doc = FreeCAD.openDocument(path)
+        sheet = self.doc.Spreadsheet
+        self.doc.recompute()
+        self.assertEqual([sheet.get(a) for a in ("B1", "C1", "D1")], [1, 1, 1])
+        self.assertNotIn("Invalid", sheet.State)
+        os.remove(path)
