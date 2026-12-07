@@ -337,6 +337,14 @@ App::DocumentObjectExecReturn* Draft::execute()
             );
         }
 
+        // OCC can return an invalid shape for a large draft angle instead of failing
+        if (baseShape.isValid() && !shape.isValid()) {
+            return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP(
+                "Exception",
+                "Draft produced an invalid shape, the angle is probably too large for the faces"
+            ));
+        }
+
         if (!isSingleSolidRuleSatisfied(shape.getShape())) {
             return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP(
                 "Exception",

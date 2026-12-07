@@ -21,9 +21,11 @@
 # *                                                                         *
 # ***************************************************************************
 
+import math
 import unittest
 
 import FreeCAD
+import Part
 import TestSketcherApp
 
 App = FreeCAD
@@ -129,6 +131,46 @@ class TestDraft(unittest.TestCase):
             self.assertTrue(draft.isValid())
             volumes.append(draft.Shape.Volume)
         self.assertAlmostEqual(volumes[0], volumes[1], 3)
+
+    def testDraftOfARoundedPadThatBecomesInvalidIsAnError(self):
+        # GH-34293: OCC returned an invalid shape for a large draft angle and it was accepted
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.AttachmentSupport = [(body.Origin.OriginFeatures[4], "")]
+        sketch.MapMode = "FlatFace"
+        h, r = 25, 4
+        V = FreeCAD.Vector
+        sketch.addGeometry(
+            [
+                Part.LineSegment(V(-h + r, -h, 0), V(h - r, -h, 0)),
+                Part.LineSegment(V(h, -h + r, 0), V(h, h - r, 0)),
+                Part.LineSegment(V(h - r, h, 0), V(-h + r, h, 0)),
+                Part.LineSegment(V(-h, h - r, 0), V(-h, -h + r, 0)),
+            ]
+        )
+        for cx, cy, a in ((1, -1, -90), (1, 1, 0), (-1, 1, 90), (-1, -1, 180)):
+            circle = Part.Circle(V(cx * (h - r), cy * (h - r), 0), V(0, 0, 1), r)
+            sketch.addGeometry(Part.ArcOfCircle(circle, math.radians(a), math.radians(a + 90)))
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = sketch
+        pad.Length = 250
+        self.Doc.recompute()
+        faces = pad.Shape.Faces
+        caps = [
+            i
+            for i, f in enumerate(faces, 1)
+            if f.Surface.TypeId == "Part::GeomPlane" and abs(abs(f.Surface.Axis.y) - 1) < 1e-6
+        ]
+        sides = ["Face%d" % i for i in range(1, len(faces) + 1) if i not in caps]
+        draft = body.newObject("PartDesign::Draft", "Draft")
+        draft.Base = (pad, sides)
+        draft.NeutralPlane = (pad, ["Face%d" % caps[0]])
+        draft.Angle = 15
+        self.Doc.recompute()
+        self.assertTrue(draft.Shape.isValid())
+        draft.Angle = 45
+        self.Doc.recompute()
+        self.assertIn("Invalid", draft.State)
 
     def tearDown(self):
         # closing doc
