@@ -65,7 +65,6 @@ using namespace FemGui;
     qApp->translate("Workbench", "&Overwrite Constants");
     //
     qApp->translate("Workbench", "Mesh");
-    qApp->translate("Workbench", "M&esh");
     //
     qApp->translate("Workbench", "Solve");
     qApp->translate("Workbench", "&Solve");
@@ -304,7 +303,7 @@ Gui::MenuItem* Workbench::setupMenuBar() const
 
     Gui::MenuItem* mesh = new Gui::MenuItem;
     root->insertItem(item, mesh);
-    mesh->setCommand("M&esh");
+    mesh->setCommand("Mesh");
     *mesh << "FEM_MeshNetgenFromShape"
           << "FEM_MeshGmshFromShape"
           << "Separator"

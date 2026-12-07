@@ -50,7 +50,7 @@ Gui::MenuItem* Workbench::setupMenuBar() const
 
     Gui::MenuItem* material = new Gui::MenuItem;
     root->insertItem(item, material);
-    material->setCommand("&Material");
+    material->setCommand("M&aterial");
     *material << "Material_Edit";
 
     return root;

@@ -126,7 +126,7 @@ class DraftWorkbench(FreeCADGui.Workbench):
             QT_TRANSLATE_NOOP("Workbench", "&Annotation"), it.get_draft_annotation_commands()
         )
         self.appendMenu(
-            QT_TRANSLATE_NOOP("Workbench", "&Modification"), it.get_draft_modification_commands()
+            QT_TRANSLATE_NOOP("Workbench", "M&odification"), it.get_draft_modification_commands()
         )
         self.appendMenu(
             QT_TRANSLATE_NOOP("Workbench", "&Utilities"), it.get_draft_utility_commands_menu()
