@@ -1983,15 +1983,14 @@ class _ViewProviderSite:
             return
         if not vobj.Object.Shape:
             return
-        boundBox = vobj.Object.Shape.BoundBox
-        pos = vobj.Object.Placement.Base
         x = 0
         y = 0
+        z = 0
         if hasattr(vobj, "CompassPosition"):
             x = vobj.CompassPosition.x
             y = vobj.CompassPosition.y
-        z = boundBox.ZMax = pos.z
-        self.compass.locate(x, y, z + 1000)
+            z = vobj.CompassPosition.z
+        self.compass.locate(x, y, z)
 
     def updateCompassScale(self, vobj):
 

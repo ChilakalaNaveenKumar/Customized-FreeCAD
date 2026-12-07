@@ -590,3 +590,18 @@ class TestArchRegressions(TestArchBase.TestArchBase):
                 obj.ViewObject.Proxy = object()
                 wall.Proxy.restoreViewProvider(obj)
                 self.assertEqual(len(calls), 1)
+
+    def test_site_compass_uses_its_position(self):
+        """The compass is placed at the CompassPosition, z included, not 1000 above the site."""
+        import types
+        from unittest import mock
+
+        import ArchSite
+
+        site = Arch.makeSite()
+        site.Placement.Base = App.Vector(0, 0, 5000)
+        calls = []
+        provider = types.SimpleNamespace(compass=mock.Mock(locate=lambda *a: calls.append(a)))
+        vobj = types.SimpleNamespace(Object=site, CompassPosition=App.Vector(1, 2, 3))
+        ArchSite._ViewProviderSite.updateCompassLocation(provider, vobj)
+        self.assertEqual(calls, [(1, 2, 3)])
