@@ -573,6 +573,8 @@ void MaterialLoader::loadLibrary(const std::shared_ptr<MaterialLibraryLocal>& li
 void MaterialLoader::loadLibraries(
     const std::shared_ptr<std::list<std::shared_ptr<MaterialLibrary>>>& libraryList)
 {
+    // start from scratch so removed or renamed cards do not come back
+    _materialEntryMap = nullptr;
     if (libraryList) {
         for (auto& it : *libraryList) {
             if (it->isLocal()) {

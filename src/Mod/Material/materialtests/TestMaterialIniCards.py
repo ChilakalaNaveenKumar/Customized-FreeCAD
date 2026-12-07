@@ -73,3 +73,14 @@ class MaterialIniCardTestCases(unittest.TestCase):
         self.MaterialManager.refresh()
         second, _ = self.findCompact()
         self.assertEqual(first, second)
+
+    def testDeletedCardDoesNotComeBack(self):
+        """A card removed from disk is gone after the libraries are loaded again"""
+        self.findCompact()
+        os.remove(os.path.join(self.dir, "Compact.FCMat"))
+        self.MaterialManager.refresh()
+        names = [m.Name for m in self.MaterialManager.Materials.values()]
+        self.assertNotIn("Compact", names)
+        # recreate it so tearDown can clean up
+        with open(os.path.join(self.dir, "Compact.FCMat"), "w") as f:
+            f.write(_CARD)
