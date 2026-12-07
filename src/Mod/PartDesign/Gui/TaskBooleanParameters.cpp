@@ -330,7 +330,7 @@ void TaskBooleanParameters::onBodyDeleted()
     PartDesign::Boolean* pcBoolean = BooleanView->getObject<PartDesign::Boolean>();
     std::vector<App::DocumentObject*> bodies = pcBoolean->Group.getValues();
     int index = ui->listWidgetBodies->currentRow();
-    if (index < 0 && (size_t)index > bodies.size()) {
+    if (index < 0 || static_cast<size_t>(index) >= bodies.size()) {
         return;
     }
 
@@ -381,6 +381,7 @@ void TaskBooleanParameters::changeEvent(QEvent* e)
         int index = ui->comboType->currentIndex();
         ui->retranslateUi(proxy);
         ui->comboType->setCurrentIndex(index);
+        ui->comboType->blockSignals(false);
     }
 }
 

@@ -23,6 +23,7 @@
  ***************************************************************************/
 
 
+#include <algorithm>
 #include <boost/core/ignore_unused.hpp>
 #include <QAction>
 #include <QMessageBox>
@@ -393,12 +394,20 @@ void TaskShapeBinder::accept()
     std::string label = ui->baseEdit->text().toStdString();
     PartDesign::ShapeBinder* binder = vp->getObject<PartDesign::ShapeBinder>();
     if (!binder->Support.getValue() && !label.empty()) {
+        // The edit shows the label, the selection message needs the internal name
+        const auto& docObjects = binder->getDocument()->getObjects();
+        const auto labelled = std::ranges::find_if(docObjects, [&label](App::DocumentObject* obj) {
+            return label == obj->Label.getValue();
+        });
+        if (labelled == docObjects.end()) {
+            return;
+        }
         auto mode = selectionMode;
         selectionMode = refObjAdd;
         SelectionChanges msg(
             SelectionChanges::AddSelection,
             binder->getDocument()->getName(),
-            label.c_str()
+            (*labelled)->getNameInDocument()
         );
         referenceSelected(msg);
         selectionMode = mode;

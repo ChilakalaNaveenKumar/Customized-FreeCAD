@@ -91,7 +91,7 @@ const QString TaskSketchBasedParameters::onAddSelection(
             refStr = QString::fromUtf8(selObj->getNameInDocument());
         }
     }
-    else if (subname.size() > 4) {
+    else if (subname.size() > 4 && subname.compare(0, 4, "Face") == 0) {
         int faceId = std::atoi(&subname[4]);
         refStr = QString::fromUtf8(selObj->getNameInDocument()) + QStringLiteral(":")
             + QObject::tr("Face") + QString::number(faceId);

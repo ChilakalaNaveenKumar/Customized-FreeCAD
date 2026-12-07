@@ -422,8 +422,6 @@ void TaskDressUpParameters::convertSelectionToElements(
 
 void TaskDressUpParameters::addAllEdges(QListWidget* widget)
 {
-    Q_UNUSED(widget)
-
     if (DressUpView.expired()) {
         return;
     }
@@ -455,6 +453,16 @@ void TaskDressUpParameters::addAllEdges(QListWidget* widget)
     }
     catch (Base::Exception& e) {
         e.reportException();
+        return;
+    }
+
+    // keep the list rows in step with Base, deleteRef relies on it
+    if (widget) {
+        QSignalBlocker block(widget);
+        widget->clear();
+        for (const auto& name : subValues) {
+            widget->addItem(QString::fromStdString(name));
+        }
     }
 }
 

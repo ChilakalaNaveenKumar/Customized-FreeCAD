@@ -414,7 +414,7 @@ void PartDesignGui::TaskExtrudeParameters::onUnselectShapeFacesTrigger(Side side
     auto faces = getShapeFaces(*sideCtrl.UpToShape);
 
 
-    faces.erase(std::remove_if(faces.begin(), faces.end(), [selected](const std::string& face) {
+    std::erase_if(faces, [selected](const std::string& face) {
         for (auto& item : selected) {
             if (item->text().toStdString() == face) {
                 return true;
@@ -422,7 +422,7 @@ void PartDesignGui::TaskExtrudeParameters::onUnselectShapeFacesTrigger(Side side
         }
 
         return false;
-    }));
+    });
 
     sideCtrl.UpToShape->setValue(sideCtrl.UpToShape->getValue(), faces);
 
@@ -1009,12 +1009,10 @@ void TaskExtrudeParameters::onAllFacesToggled(bool on, Side side)
     sideCtrl.upToShapeFaces->setVisible(!on);
     sideCtrl.buttonShapeFace->setChecked(false);
 
-    if (on) {
-        if (auto extrude = getObject<PartDesign::FeatureExtrude>()) {
-            extrude->UpToShape.setValue(extrude->UpToShape.getValue());
-            updateShapeFaces(sideCtrl.listWidgetReferences, *sideCtrl.UpToShape);
-            tryRecomputeFeature();
-        }
+    if (on && getObject<PartDesign::FeatureExtrude>()) {
+        sideCtrl.UpToShape->setValue(sideCtrl.UpToShape->getValue());
+        updateShapeFaces(sideCtrl.listWidgetReferences, *sideCtrl.UpToShape);
+        tryRecomputeFeature();
     }
 }
 
