@@ -699,3 +699,21 @@ class TestGeomTools(unittest.TestCase):
         circle = Part.makeCircle(5)
         wire = Part.Wire(circle)
         self.assertEqual(find_element_in_shape(Part.Compound([circle]), wire), "Edge1")
+
+
+class TestFemMeshToMesh(unittest.TestCase):
+    def tearDown(self):
+        for name in list(FreeCAD.listDocuments()):
+            FreeCAD.closeDocument(name)
+
+    def test_conversion_does_not_add_objects(self):
+        import Fem
+        from femmesh.femmesh2mesh import femmesh_2_mesh
+
+        doc = FreeCAD.newDocument("FemToMesh")
+        mesh = Fem.FemMesh()
+        for i, c in enumerate([(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)]):
+            mesh.addNode(*c, i + 1)
+        mesh.addVolume([1, 2, 3, 4])
+        femmesh_2_mesh(mesh)
+        self.assertEqual(doc.Objects, [])
