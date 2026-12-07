@@ -122,3 +122,58 @@ class TestPartDesignReproGui(unittest.TestCase):
                 self.assertTrue(box.isValid(), obj.Name)
                 self.assertAlmostEqual(box.ZMin, 0, delta=1e-4)
                 self.assertAlmostEqual(box.XMax, 100, delta=1e-4)
+
+    # GH-14465 GH-30087
+    def test_sketch_on_face_of_body_in_moved_part(self):
+        # a cross reference from a body in another moved Part is placed by the Part attacher
+        cases = [("radioXRef", 0)]
+        cases += [(r, p) for r in ("radioDependent", "radioIndependent") for p in (0, 1)]
+        for radio, in_part in cases:
+            with self.subTest(radio=radio, in_part=in_part):
+                part = self.doc.addObject("App::Part", "Part")
+                part.Placement.Base = FreeCAD.Vector(100, 50, 20)
+                source = self.doc.addObject("PartDesign::Body", "Body")
+                part.addObject(source)
+                box = source.newObject("PartDesign::AdditiveBox", "Box")
+                box.Length = box.Width = box.Height = 10
+                self.doc.recompute()
+                body = self.doc.addObject("PartDesign::Body", "Body")
+                FreeCADGui.activeView().setActiveObject("part", None)
+                if in_part:
+                    target = self.doc.addObject("App::Part", "Part")
+                    target.Placement.Base = FreeCAD.Vector(-30, 5, 7)
+                    target.addObject(body)
+                    self.doc.recompute()
+                FreeCADGui.activeView().setActiveObject("pdbody", body)
+                top = [i for i, f in enumerate(box.Shape.Faces, 1) if f.CenterOfMass.z > 9.9][0]
+                FreeCADGui.Selection.clearSelection()
+                FreeCADGui.Selection.addSelection(
+                    self.doc.Name, part.Name, f"{source.Name}.{box.Name}.Face{top}"
+                )
+                before = set(self.doc.Objects)
+                state = {}
+
+                def choose():
+                    dialog = QtGui.QApplication.activeModalWidget()
+                    if dialog and not state:
+                        state["seen"] = True
+                        dialog.findChild(QtGui.QRadioButton, radio).setChecked(True)
+                        dialog.accept()
+
+                timer = QtCore.QTimer()
+                timer.timeout.connect(choose)
+                timer.start(20)
+                FreeCADGui.runCommand("PartDesign_NewSketch")
+                self.flush(200)
+                timer.stop()
+                FreeCADGui.ActiveDocument.resetEdit()
+                self.flush(100)
+                self.doc.recompute()
+                sketch = [
+                    o
+                    for o in set(self.doc.Objects) - before
+                    if o.isDerivedFrom("Sketcher::SketchObject")
+                ][0]
+                origin = sketch.getGlobalPlacement().Base
+                self.assertAlmostEqual(origin.z, 30, delta=1e-6)
+                self.assertAlmostEqual(origin.x, 100, delta=1e-6)

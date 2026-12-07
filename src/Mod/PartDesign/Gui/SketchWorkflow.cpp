@@ -366,8 +366,33 @@ private:
         auto copy = PartDesignGui::TaskFeaturePick::makeCopy(selectedObject, sub, independent);
 
         addToBodyOrPart(copy);
+        placeCopyInItsContainer(selectedObject, copy, independent);
 
         return copy;
+    }
+
+    // a face of another Part/Body is copied in that container's coordinates: move it to ours
+    static void placeCopyInItsContainer(
+        App::DocumentObject* selectedObject,
+        App::DocumentObject* copy,
+        bool independent
+    )
+    {
+        auto* binder = freecad_cast<PartDesign::ShapeBinder*>(copy);
+        auto* source = freecad_cast<App::GeoFeature*>(selectedObject);
+        if (!binder || !source) {
+            return;
+        }
+        if (!independent) {
+            binder->TraceSupport.setValue(true);
+            return;
+        }
+        Base::Placement sourceCS = source->globalPlacement() * source->Placement.getValue().inverse();
+        Base::Placement targetCS = binder->globalPlacement() * binder->Placement.getValue().inverse();
+        Part::TopoShape shape = binder->Shape.getShape();
+        shape.setPlacement(targetCS.inverse() * sourceCS * shape.getPlacement());
+        binder->Placement.setValue(shape.getPlacement());
+        binder->Shape.setValue(shape);
     }
 
     std::string supportFromCopy(App::DocumentObject* copy)

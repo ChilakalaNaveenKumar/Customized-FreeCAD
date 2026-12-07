@@ -386,7 +386,8 @@ App::DocumentObject* TaskFeaturePick::makeCopy(App::DocumentObject* obj, std::st
     if (!obj) {
         return copy;
     }
-    if (independent
+    // a selected face is copied as a binder of that face, not as a copy of the whole feature
+    if (independent && sub.empty()
         && (obj->isDerivedFrom<Sketcher::SketchObject>()
             || obj->isDerivedFrom<PartDesign::FeaturePrimitive>())) {
 
