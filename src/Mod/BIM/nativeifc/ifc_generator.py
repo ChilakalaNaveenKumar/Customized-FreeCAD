@@ -132,23 +132,20 @@ def generate_shape(ifcfile, elements, cached=False):
     if cached:
         rest = []
         for element in elements:
-            if element.id in cache["Shape"]:
-                shape = cache["Shape"][element.id]
+            if element.id() in cache["Shape"]:
+                shape = cache["Shape"][element.id()]
                 shapes.append(shape.copy())
-                if element.id in cache["Color"]:
-                    color = cache["Color"][element.id]
+                if element.id() in cache["Color"]:
+                    colors.extend(cache["Color"][element.id()])
                 else:
-                    color = (0.8, 0.8, 0.8)
-                if len(color) <= 4:
-                    for face in shape.Faces:
-                        colors.append(color)
-                else:
-                    colors = color
+                    colors.extend([(0.8, 0.8, 0.8, 1.0)] * len(shape.Faces))
             else:
                 rest.append(element)
         if not rest:
             # all elements have been taken from cache, nothing more to do
-            return shapes, colors
+            if len(shapes) == 1:
+                return shapes[0], colors
+            return Part.makeCompound(shapes), colors
         elements = rest
 
     # prepare the iterator

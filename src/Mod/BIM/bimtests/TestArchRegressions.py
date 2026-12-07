@@ -424,3 +424,30 @@ class TestArchRegressions(TestArchBase.TestArchBase):
         ]
         members = {rel.RelatingStructuralMember.id() for rel in node_relations}
         self.assertEqual(len(members), 2)
+
+    def test_native_ifc_shape_cache_is_used(self):
+        """A shape generated once is taken from the cache the second time."""
+        import ifcopenshell.api
+        from unittest import mock
+        from nativeifc import ifc_generator, ifc_tools
+
+        ifc_tools.convert_document(self.document, None, 1, 0)
+        ifcfile = self.document.Proxy.ifcfile
+        context = ifcfile.by_type("IfcGeometricRepresentationSubContext")[0]
+        wall = ifcopenshell.api.run("root.create_entity", ifcfile, ifc_class="IfcWall")
+        rep = ifcopenshell.api.run(
+            "geometry.add_wall_representation",
+            ifcfile,
+            context=context,
+            length=5,
+            height=3,
+            thickness=0.2,
+        )
+        ifcopenshell.api.run(
+            "geometry.assign_representation", ifcfile, product=wall, representation=rep
+        )
+        shape, colors = ifc_generator.generate_shape(ifcfile, [wall])
+        with mock.patch.object(ifc_generator, "get_geom_iterator", side_effect=RuntimeError):
+            cached_shape, cached_colors = ifc_generator.generate_shape(ifcfile, [wall], cached=True)
+        self.assertAlmostEqual(cached_shape.Volume, shape.Volume)
+        self.assertEqual(len(cached_colors), len(colors))
