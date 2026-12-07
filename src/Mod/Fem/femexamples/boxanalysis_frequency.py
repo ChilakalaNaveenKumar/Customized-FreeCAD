@@ -46,7 +46,9 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return header + """
+    return (
+        header
+        + """
 
 To run the example from Python console use:
 from femexamples.boxanalysis_frequency import setup
@@ -57,6 +59,7 @@ See forum topic post:
 ...
 
 """
+    )
 
 
 def setup(doc=None, solvertype="ccxtools", test_mode=False):

@@ -47,7 +47,9 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return header + """
+    return (
+        header
+        + """
 
 To run the example from Python console use:
 from femexamples.constraint_selfweight_cantilever import setup
@@ -62,6 +64,7 @@ l = 32 m, yields just from self weight, means max sigma around 235 n/mm2
 max deformation = 576.8 mm
 
 """
+    )
 
 
 def setup(doc=None, solvertype="ccxtools", test_mode=False):

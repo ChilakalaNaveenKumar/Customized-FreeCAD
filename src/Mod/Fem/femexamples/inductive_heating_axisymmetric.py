@@ -27,6 +27,7 @@ from femexamples.inductive_heating_axisymmetric import setup
 setup()
 """
 
+
 import FreeCAD
 from FreeCAD import Vector
 
@@ -50,7 +51,9 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return header + """
+    return (
+        header
+        + """
 
 To run the example from Python console use:
 from femexamples.inductive_heating_axisymmetric import setup
@@ -67,6 +70,7 @@ Boundary conditions:
 - coil current density J = 10 A/mm^2
 
 """
+    )
 
 
 def setup(doc=None, solvertype="elmer"):
@@ -141,13 +145,14 @@ def setup(doc=None, solvertype="elmer"):
     if solver_obj is not None:
         analysis.addObject(solver_obj)
 
+
     # materials
     material_obj = ObjectsFem.makeMaterialSolid(doc, "Conductor")
     mat = material_obj.Material
     mat["Name"] = "Conductor"
     mat["Density"] = "8960.0 kg/m^3"
     mat["ThermalConductivity"] = "398.0 W/m/K"
-    mat["SpecificHeat"] = "385.0 J/kg/K"
+    mat["SpecificHeat"] = "385.0 J/kg/K" 
     mat["ElectricalConductivity"] = "1.0e7 S/m"
     mat["RelativePermeability"] = "1.0"
     material_obj.Material = mat
@@ -159,7 +164,7 @@ def setup(doc=None, solvertype="elmer"):
     mat["Name"] = "Air"
     mat["Density"] = "1.204 kg/m^3"
     mat["ThermalConductivity"] = "0.0259 W/m/K"
-    mat["SpecificHeat"] = "1010.0 J/kg/K"
+    mat["SpecificHeat"] = "1010.0 J/kg/K" 
     mat["ElectricalConductivity"] = "1.0e3 S/m"
     mat["RelativePermeability"] = "1.0"
     material_obj.Material = mat

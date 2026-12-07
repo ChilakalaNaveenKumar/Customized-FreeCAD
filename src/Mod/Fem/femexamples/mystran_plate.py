@@ -42,14 +42,16 @@ def get_information():
         "meshtype": "face",
         "meshelement": "Quad4",
         "constraints": ["fixed", "force"],
-        "solvers": ["ccxtools", "mystran"],  # elmer disabled until mesh has groups
+        "solvers": ["ccxtools", "mystran"], # elmer disabled until mesh has groups
         "material": "solid",
         "equations": ["mechanical"],
     }
 
 
 def get_explanation(header=""):
-    return header + """
+    return (
+        header
+        + """
 
 To run the example from Python console use:
 from femexamples.buckling_platebuckling import setup
@@ -67,6 +69,7 @@ one each mesh node on one edge 100 N tension force
 Does not work on Z88 because Z88 does not support quad4 elements
 
 """
+    )
 
 
 def setup(doc=None, solvertype="ccxtools"):

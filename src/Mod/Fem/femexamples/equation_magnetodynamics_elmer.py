@@ -50,7 +50,9 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return header + """
+    return (
+        header
+        + """
 
 To run the example from Python console use:
 from femexamples.equation_magnetodynamics_elmer import setup
@@ -59,6 +61,7 @@ setup()
 Magnetodynamic equation - Elmer solver
 
 """
+    )
 
 
 def setup(doc=None, solvertype="elmer"):

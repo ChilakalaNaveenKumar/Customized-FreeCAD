@@ -47,7 +47,9 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return header + """
+    return (
+        header
+        + """
 
 To run the example from Python console use:
 from femexamples.frequency_beamsimple import setup
@@ -60,6 +62,7 @@ https://forum.freecad.org/viewtopic.php?f=18&t=58959#p506565
 simple frequency analysis
 
 """
+    )
 
 
 def setup(doc=None, solvertype="ccxtools"):

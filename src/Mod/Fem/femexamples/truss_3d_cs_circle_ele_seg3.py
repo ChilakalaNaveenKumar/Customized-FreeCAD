@@ -51,7 +51,9 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return header + """
+    return (
+        header
+        + """
 
 # To run the example from Python console use,
 # (works even after an edit without restart of FreeCAD):
@@ -72,6 +74,7 @@ Z88 official example 2, crane beam
 - max deflection Mystran : x.xx mm
 - max deflection Z88 : 8.19 mm  # one seg2 truss element foreach bar
 """
+    )
 
 
 def setup(doc=None, solvertype="ccxtools"):

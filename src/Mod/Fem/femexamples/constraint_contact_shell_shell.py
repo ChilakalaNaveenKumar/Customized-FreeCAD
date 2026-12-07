@@ -51,7 +51,9 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return header + """
+    return (
+        header
+        + """
 
 To run the example from Python console use:
 from femexamples.constraint_contact_shell_shell import setup
@@ -65,6 +67,7 @@ based on https://forum.freecad.org/viewtopic.php?f=18&t=42228#p359488
 contact example shell to shell elements
 
 """
+    )
 
 
 def setup(doc=None, solvertype="ccxtools"):

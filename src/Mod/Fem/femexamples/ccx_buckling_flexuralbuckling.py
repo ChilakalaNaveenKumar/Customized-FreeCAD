@@ -48,7 +48,9 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return header + """
+    return (
+        header
+        + """
 
 To run the example from Python console use:
 from femexamples.ccx_buckling_flexuralbuckling import setup
@@ -62,6 +64,7 @@ This example is based on a CalculiX verification example.
 http://www.feacluster.com/CalculiX/ccx_2.13/doc/ccx/input_deck_viewer.php?input_deck=beam8b.inp
 
 """
+    )
 
 
 def setup(doc=None, solvertype="ccxtools"):

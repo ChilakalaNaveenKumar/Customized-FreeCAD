@@ -51,7 +51,9 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return header + """
+    return (
+        header
+        + """
 
 To run the example from Python console use:
 from femexamples.equation_electrostatics_capacitance_two_balls import setup
@@ -64,6 +66,7 @@ https://forum.freecad.org/viewtopic.php?f=18&t=41488&start=90#p412047
 Electrostatics equation in FreeCAD FEM-Elmer
 
 """
+    )
 
 
 def setup(doc=None, solvertype="elmer"):

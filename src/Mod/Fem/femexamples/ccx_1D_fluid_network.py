@@ -45,7 +45,9 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return header + """
+    return (
+        header
+        + """
 
 To run the example from Python console use:
 from femexamples.ccx_1D_fluid_network import setup
@@ -56,6 +58,7 @@ Based on the artery1.inp example from the CalculiX documentation
 Analytical solution - outlet pressure approx. 0.11 MPa
 
 """
+    )
 
 
 def setup(doc=None, solvertype="ccxtools"):
@@ -69,10 +72,10 @@ def setup(doc=None, solvertype="ccxtools"):
     manager.add_explanation_obj(doc, get_explanation(manager.get_header(get_information())))
 
     # geometric objects
-    line1 = Part.makeLine((0, 11, 0), (0, 10, 0))
-    line2 = Part.makeLine((0, 10, 0), (0, 0, 0))
-    line3 = Part.makeLine((0, 0, 0), (0, -1, 0))
-    geom_obj = Part.Wire([line1, line2, line3])
+    line1 = Part.makeLine((0,11,0),(0,10,0))
+    line2 = Part.makeLine((0,10,0),(0,0,0))
+    line3 = Part.makeLine((0,0,0),(0,-1,0))
+    geom_obj = Part.Wire([line1,line2,line3])
     wireo = Part.show(geom_obj)
     doc.recompute()
     if App.GuiUp:
@@ -106,7 +109,7 @@ def setup(doc=None, solvertype="ccxtools"):
     inlet_obj.InletPressure = 0.13
     inlet_obj.References = [(wireo, "Edge1")]
     analysis.addObject(inlet_obj)
-
+    
     pipe_obj = ObjectsFem.makeElementFluid1D(doc, "Pipe_section")
     pipe_obj.SectionType = "Liquid"
     pipe_obj.LiquidSectionType = "PIPE MANNING"
@@ -115,14 +118,14 @@ def setup(doc=None, solvertype="ccxtools"):
     pipe_obj.ManningRadius = "1.00 mm"
     pipe_obj.References = [(wireo, "Edge2")]
     analysis.addObject(pipe_obj)
-
+    
     outlet_obj = ObjectsFem.makeElementFluid1D(doc, "Outlet_section")
     outlet_obj.SectionType = "Liquid"
     outlet_obj.LiquidSectionType = "PIPE OUTLET"
     outlet_obj.OutletFlowRateActive = False
     outlet_obj.OutletPressureActive = False
     outlet_obj.References = [(wireo, "Edge3")]
-    analysis.addObject(outlet_obj)
+    analysis.addObject(outlet_obj)    
 
     # material
     material_obj = ObjectsFem.makeMaterialFluid(doc, "FluidMaterial")
@@ -133,7 +136,7 @@ def setup(doc=None, solvertype="ccxtools"):
     mat["ThermalConductivity"] = "0.59 W/m/K"
     mat["SpecificHeat"] = "4217 J/kg/K"
     material_obj.Material = mat
-    #    material_obj.References = [(wireo, "Edge1", "Edge2", "Edge3")]
+#    material_obj.References = [(wireo, "Edge1", "Edge2", "Edge3")]
     analysis.addObject(material_obj)
 
     # constraint selfweight

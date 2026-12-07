@@ -52,7 +52,9 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return header + """
+    return (
+        header
+        + """
 
 To run the example from Python console use:
 from femexamples.constraint_transform_beam_hinged import setup
@@ -65,6 +67,7 @@ https://forum.freecad.org/viewtopic.php?f=18&t=20238#p157643
 Constraint transform on a beam
 
 """
+    )
 
 
 def setup(doc=None, solvertype="ccxtools"):

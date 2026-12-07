@@ -51,7 +51,9 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return header + """
+    return (
+        header
+        + """
 
 To run the example from Python console use:
 from femexamples.constraint_centrif import setup
@@ -64,6 +66,7 @@ https://forum.freecad.org/viewtopic.php?f=18&t=57770
 constraint centrif, concerning CENTRIF label from ccx's *DLOAD card
 
 """
+    )
 
 
 def setup(doc=None, solvertype="ccxtools"):

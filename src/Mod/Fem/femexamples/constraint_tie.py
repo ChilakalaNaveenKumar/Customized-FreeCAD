@@ -52,7 +52,9 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return header + """
+    return (
+        header
+        + """
 
 To run the example from Python console use:
 from femexamples.constraint_tie import setup
@@ -65,6 +67,7 @@ https://forum.freecad.org/viewtopic.php?f=18&t=42783
 constraint tie, bond two surfaces together (solid mesh only)
 
 """
+    )
 
 
 def setup(doc=None, solvertype="ccxtools"):

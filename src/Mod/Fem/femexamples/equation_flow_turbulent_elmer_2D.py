@@ -53,7 +53,9 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return header + """
+    return (
+        header
+        + """
 
 To run the example from Python console use:
 from femexamples.equation_flow_turbulent_elmer_2D import setup
@@ -62,6 +64,7 @@ setup()
 Flow and Heat equation in turbulent flow - Elmer solver
 
 """
+    )
 
 
 def setup(doc=None, solvertype="elmer"):
@@ -226,7 +229,6 @@ def setup(doc=None, solvertype="elmer"):
     doc.recompute()
     if FreeCAD.GuiUp:
         import FemGui
-
         shell.ViewObject.Transparency = 50
         shell.ViewObject.Document.activeView().fitAll()
         FemGui.setActiveAnalysis(analysis)

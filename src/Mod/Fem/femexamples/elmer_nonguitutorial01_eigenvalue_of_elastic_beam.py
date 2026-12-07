@@ -47,7 +47,9 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return header + """
+    return (
+        header
+        + """
 
 To run the example from Python console use:
 from femexamples.elmer_nonguitutorial01_eigenvalue_of_elastic_beam import setup
@@ -58,6 +60,7 @@ See forum topic post:
 https://forum.freecad.org/viewtopic.php?t=56590
 
 """
+    )
 
 
 def setup(doc=None, solvertype="elmer"):

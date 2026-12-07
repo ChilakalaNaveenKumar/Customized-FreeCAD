@@ -45,9 +45,10 @@ def get_information():
         "equations": ["heat"],
     }
 
-
 def get_explanation(header=""):
-    return header + """
+    return (
+        header
+        + """
 
 To run the example from Python console use:
 from femexamples.ccx_cavity_radiation import setup
@@ -61,8 +62,9 @@ Special approaches required:
 - long transient instead of steady-state analysis
 - the cavity is closed
 """
+    )
 
-
+    
 def setup(doc=None, solvertype="calculix"):
 
     # init FreeCAD document
@@ -81,7 +83,7 @@ def setup(doc=None, solvertype="calculix"):
     l5 = Part.makeLine((0, -4, 0), (100, -4, 0))
     l6 = Part.makeLine((100, -4, 0), (100, -24, 0))
     l7 = Part.makeLine((100, -24, 0), (0, -24, 0))
-    l8 = Part.makeLine((0, -24, 0), (0, -4, 0))
+    l8 = Part.makeLine((0, -24, 0), (0, -4, 0))    
     wire1 = Part.Wire([l1, l2, l3, l4])
     wire2 = Part.Wire([l5, l6, l7, l8])
     face1 = Part.Face(wire1)
@@ -157,7 +159,7 @@ def setup(doc=None, solvertype="calculix"):
     con_temp2.Temperature = 293.0
     con_temp2.ConcentratedHeatFlux = 0.0
     analysis.addObject(con_temp2)
-
+    
     # heat flux
     con_hf1 = ObjectsFem.makeConstraintHeatflux(doc, "RadiationHot")
     con_hf1.References = [(compound_obj, "Edge3")]
@@ -167,7 +169,7 @@ def setup(doc=None, solvertype="calculix"):
     con_hf1.ClosedCavity = True
     con_hf1.CavityName = "cav"
     analysis.addObject(con_hf1)
-
+    
     con_hf2 = ObjectsFem.makeConstraintHeatflux(doc, "RadiationCold")
     con_hf2.References = [(compound_obj, "Edge5")]
     con_hf2.ConstraintType = "Radiation"
@@ -176,17 +178,17 @@ def setup(doc=None, solvertype="calculix"):
     con_hf2.ClosedCavity = True
     con_hf2.CavityName = "cav"
     analysis.addObject(con_hf2)
-
+    
     # section print
     con_sectionpr1 = ObjectsFem.makeConstraintSectionPrint(doc, "SectionPrintHot")
     con_sectionpr1.References = [(compound_obj, "Edge3")]
-    con_sectionpr1.Variable = "Heat Flux"
+    con_sectionpr1.Variable = "Heat Flux" 
     analysis.addObject(con_sectionpr1)
-
+    
     con_sectionpr2 = ObjectsFem.makeConstraintSectionPrint(doc, "SectionPrintCold")
     con_sectionpr2.References = [(compound_obj, "Edge5")]
-    con_sectionpr2.Variable = "Heat Flux"
-    analysis.addObject(con_sectionpr2)
+    con_sectionpr2.Variable = "Heat Flux" 
+    analysis.addObject(con_sectionpr2)   
 
     # mesh
     femmesh_obj = analysis.addObject(ObjectsFem.makeMeshGmsh(doc, get_meshname()))[0]
@@ -198,6 +200,6 @@ def setup(doc=None, solvertype="calculix"):
 
     # generate the mesh
     generate_mesh.mesh_from_mesher(femmesh_obj, "gmsh")
-
+        
     doc.recompute()
     return doc

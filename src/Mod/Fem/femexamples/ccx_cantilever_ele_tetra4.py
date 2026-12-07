@@ -46,7 +46,9 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return header + """
+    return (
+        header
+        + """
 
 To run the example from Python console use:
 from femexamples.ccx_cantilever_ele_tetra4 import setup
@@ -57,6 +59,7 @@ Cantilever modeled with tetra4 volume elements
 ...
 
 """
+    )
 
 
 def setup(doc=None, solvertype="ccxtools"):

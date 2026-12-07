@@ -47,7 +47,9 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return header + """
+    return (
+        header
+        + """
 
 To run the example from Python console use:
 from femexamples.buckling_platebuckling import setup
@@ -58,6 +60,7 @@ See forum topic post:
 https://forum.freecad.org/viewtopic.php?f=18&t=20217&start=110#p509935
 
 """
+    )
 
 
 def setup(doc=None, solvertype="ccxtools"):

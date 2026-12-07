@@ -52,7 +52,9 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return header + """
+    return (
+        header
+        + """
 
 To run the example from Python console use:
 from femexamples.equation_electrostatics_capacitance_two_balls_ccx import setup
@@ -73,6 +75,7 @@ To obtain capacitance in postprocessing:
 - divide the total applied charge (1e-9 C) by this potential difference
 
 """
+    )
 
 
 def setup(doc=None, solvertype="calculix"):
@@ -201,3 +204,4 @@ def setup(doc=None, solvertype="calculix"):
 
     doc.recompute()
     return doc
+

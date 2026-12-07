@@ -48,7 +48,9 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return header + """
+    return (
+        header
+        + """
 
 To run the example from Python console use:
 from femexamples.equation_flux_elmer import setup
@@ -57,6 +59,7 @@ setup()
 Potential flux and heat flux - Elmer solver
 
 """
+    )
 
 
 def setup(doc=None, solvertype="elmer"):

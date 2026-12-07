@@ -44,9 +44,10 @@ def get_information():
         "equations": ["mechanical"],
     }
 
-
 def get_explanation(header=""):
-    return header + """
+    return (
+        header
+        + """
 
 To run the example from Python console use:
 from femexamples.ccx_axisymm_shaft import setup
@@ -54,8 +55,9 @@ setup()
 
 Analytical solution - max von Mises stress 0.965 MPa
 """
+    )
 
-
+    
 def setup(doc=None, solvertype="calculix"):
 
     # init FreeCAD document
@@ -71,7 +73,7 @@ def setup(doc=None, solvertype="calculix"):
     l2 = Part.makeLine((37.5, 0, 0), (0, 0, 0))
     l3 = Part.makeLine((37.5, 50, 0), (37.5, 0, 0))
     l4 = Part.makeLine((30, 50, 0), (37.5, 50, 0))
-    l5 = Part.makeLine((25, 100, 0), (25, 55, 0))
+    l5 = Part.makeLine((25, 100, 0), (25, 55, 0))    
     l6 = Part.makeLine((0, 100, 0), (25, 100, 0))
     arc = Part.makeCircle(5, App.Vector(30, 55, 0), App.Vector(0, 0, 1), 180, 270)
     wire = Part.Wire([l1, l2, l3, l4, arc, l5, l6])
@@ -120,7 +122,7 @@ def setup(doc=None, solvertype="calculix"):
     con_fixed = ObjectsFem.makeConstraintFixed(doc, "Fixed")
     con_fixed.References = [(face_obj, "Edge2")]
     analysis.addObject(con_fixed)
-
+    
     # constraint pressure
     con_press = ObjectsFem.makeConstraintPressure(doc, "Pressure")
     con_press.References = [(face_obj, "Edge7")]
@@ -145,6 +147,6 @@ def setup(doc=None, solvertype="calculix"):
 
     # generate the mesh
     generate_mesh.mesh_from_mesher(femmesh_obj, "gmsh")
-
+        
     doc.recompute()
     return doc

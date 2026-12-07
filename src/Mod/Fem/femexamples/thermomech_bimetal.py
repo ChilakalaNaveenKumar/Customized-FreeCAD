@@ -30,6 +30,7 @@ setup()
 
 """
 
+
 import FreeCAD
 from FreeCAD import Rotation
 from FreeCAD import Vector
@@ -58,7 +59,9 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return header + """
+    return (
+        header
+        + """
 
 To run the example from Python console use:
 from femexamples.thermomech_bimetal import setup
@@ -75,6 +78,7 @@ this file has 7.15 mm max deflection
 
 
 """
+    )
 
 
 def setup(doc=None, solvertype="ccxtools", test_mode=False):

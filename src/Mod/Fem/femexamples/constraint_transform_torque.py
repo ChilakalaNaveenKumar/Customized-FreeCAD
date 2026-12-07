@@ -60,7 +60,9 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return header + """
+    return (
+        header
+        + """
 
 To run the example from Python console use:
 from femexamples.constraint_transform_torque import setup
@@ -75,6 +77,7 @@ https://forum.freecad.org/viewtopic.php?t=18970
 constraint transform with a constraint force
 
 """
+    )
 
 
 def setup(doc=None, solvertype="ccxtools"):

@@ -48,7 +48,9 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return header + """
+    return (
+        header
+        + """
 
 To run the example from Python console use:
 from femexamples.equation_deformation_spring_elmer import setup
@@ -57,6 +59,7 @@ setup()
 Deformation equation - Elmer solver
 
 """
+    )
 
 
 def setup(doc=None, solvertype="elmer"):
@@ -73,12 +76,17 @@ def setup(doc=None, solvertype="elmer"):
     profile = doc.addObject("Part::Circle", "Profile")
     profile.Radius = "7.5 mm"
     profile.Placement = FreeCAD.Placement(
-        FreeCAD.Vector(-20, 0, 0), FreeCAD.Rotation(FreeCAD.Vector(1, 0, 0), 90)
+        FreeCAD.Vector(-20, 0, 0),
+        FreeCAD.Rotation(FreeCAD.Vector(1, 0, 0), 90)
     )
 
     line_left = Part.makeLine((-20.0, 30.0, 0.0), (-20.0, 0.0, 0.0))
     half_circle = Part.makeCircle(
-        20.0, FreeCAD.Vector(0.0, 0.0, 0.0), FreeCAD.Vector(0.0, 0.0, 1.0), 180.0, 360.0
+        20.0,
+        FreeCAD.Vector(0.0, 0.0, 0.0),
+        FreeCAD.Vector(0.0, 0.0, 1.0),
+        180.0,
+        360.0
     )
     line_right = Part.makeLine((20.0, 0.0, 0.0), (20.0, 30.0, 0.0))
     path = doc.addObject("Part::Feature", "Path")
@@ -168,7 +176,6 @@ def setup(doc=None, solvertype="elmer"):
     doc.recompute()
     if FreeCAD.GuiUp:
         import FemGui
-
         FemGui.setActiveAnalysis(analysis)
         spring.ViewObject.Document.activeView().viewTop()
         spring.ViewObject.Document.activeView().fitAll()

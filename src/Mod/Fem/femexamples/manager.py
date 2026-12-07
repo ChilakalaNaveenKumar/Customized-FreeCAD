@@ -26,6 +26,7 @@
 
 import FreeCAD
 
+
 # ************************************************************************************************
 # setup and run examples by Python
 
@@ -169,8 +170,8 @@ def run_mesh_generation(doc, analysis=None):
 
         # make geometry invisible, and mesh visible, like in the other examples
         if FreeCAD.GuiUp:
-            gmsh.ViewObject.Visibility = True
-            gmsh.Shape.ViewObject.Visibility = False
+            gmsh.ViewObject.Visibility=True
+            gmsh.Shape.ViewObject.Visibility=False
 
     for netgen in netgen_generators:
         if netgen.FemMesh.NodeCount > 0:
@@ -181,7 +182,7 @@ def run_mesh_generation(doc, analysis=None):
         tool.compute()
 
 
-def run_analysis(doc, base_name, analysis=None, filepath="", run_solver=False, blocking=True):
+def run_analysis(doc, base_name, analysis=None, filepath="", run_solver=False,  blocking=True):
 
     from os.path import join, exists
     from os import makedirs
@@ -266,7 +267,7 @@ def run_example(example, solver=None, base_name=None, run_solver=False, blocking
     # find all analysis
     analysis = []
     for obj in doc.Objects:
-        if obj.isDerivedFrom("Fem::FemAnalysis"):
+        if obj.isDerivedFrom('Fem::FemAnalysis'):
             analysis.append(obj)
 
     if not analysis:
@@ -301,7 +302,9 @@ def get_meshname():
 def get_header(information):
     return """{name}
 
-{information}""".format(name=information["name"], information=print_info_dict(information))
+{information}""".format(
+        name=information["name"], information=print_info_dict(information)
+    )
 
 
 def print_info_dict(information):

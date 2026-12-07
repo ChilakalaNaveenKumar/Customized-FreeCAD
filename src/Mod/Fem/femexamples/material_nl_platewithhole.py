@@ -59,7 +59,9 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return header + """
+    return (
+        header
+        + """
 
 To run the example from Python console use:
 from femexamples.material_nl_platewithhole import setup
@@ -83,6 +85,7 @@ TODO nonlinear material: give more information, use values from harry
 TODO compare results with example from HarryvL
 
 """
+    )
 
 
 def setup(doc=None, solvertype="ccxtools"):

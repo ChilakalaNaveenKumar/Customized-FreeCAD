@@ -52,7 +52,9 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return header + """
+    return (
+        header
+        + """
 
 To run the example from Python console use:
 from femexamples.rc_wall_2d import setup
@@ -65,6 +67,7 @@ https://forum.freecad.org/viewtopic.php?f=18&t=33106&start=80#p296469
 example from Harry's epic topic: Concrete branch ready for testing
 
 """
+    )
 
 
 def setup(doc=None, solvertype="ccxtools"):

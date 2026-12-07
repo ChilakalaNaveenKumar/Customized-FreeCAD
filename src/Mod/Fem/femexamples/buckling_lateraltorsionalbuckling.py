@@ -47,7 +47,9 @@ def get_information():
 
 
 def get_explanation(header=""):
-    return header + """
+    return (
+        header
+        + """
 
 To run the example from Python console use:
 from femexamples.buckling_lateraltorsionalbuckling import setup
@@ -68,6 +70,7 @@ flange load for a buckling factor of 1.00:
 43280000 Nmm / 278.6 mm = 155348 N
 
 """
+    )
 
 
 def setup(doc=None, solvertype="ccxtools"):
