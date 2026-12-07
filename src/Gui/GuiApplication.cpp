@@ -76,6 +76,13 @@ bool Gui::restartApplication(const QStringList& extraArgs)
         return false;
     }
 
+    // the new process reads the settings at once; they are otherwise only written at exit
+    for (auto mgr :
+         {&App::GetApplication().GetSystemParameter(), &App::GetApplication().GetUserParameter()}) {
+        if (!mgr->IgnoreSave()) {
+            mgr->SaveDocument();
+        }
+    }
     if (auto single = qobject_cast<GUISingleApplication*>(qApp)) {
         single->stopServer();
     }
