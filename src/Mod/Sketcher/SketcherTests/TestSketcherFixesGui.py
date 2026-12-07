@@ -1249,3 +1249,34 @@ class TestSketcherFixesGui(SketcherGuiTestCase):
         self.assertAlmostEqual(self.sketch.Constraints[distance].Value, 10.0)
         self.assertAlmostEqual(self.sketch.Geometry[0].length(), 10.0, places=6)
         FreeCADGui.ActiveDocument.resetEdit()
+
+    # GH-27670
+    def test_sketch_geometry_can_be_picked_while_the_sketch_is_transformed(self):
+        V = FreeCAD.Vector
+        self.sketch.addGeometry(Part.LineSegment(V(0, 0, 0), V(30, 0, 0)), False)
+        self.sketch.addGeometry(Part.LineSegment(V(0, 0, 0), V(0, 20, 0)), False)
+        self.doc.recompute()
+        self.view = FreeCADGui.ActiveDocument.ActiveView
+        self.view.viewTop()
+        self.view.setCameraType("Orthographic")
+        self.view.fitAll()
+        self.viewport = self.view.graphicsView().viewport()
+        gui_doc = FreeCADGui.getDocument(self.doc.Name)
+        gui_doc.setEdit(self.sketch.Name, 1)  # Transform
+        self.flush_gui(200)
+        self.assertIsNotNone(gui_doc.getInEdit(), "the Transform edit did not start")
+        with tempfile.TemporaryDirectory() as folder:
+            self.view.saveImage(os.path.join(folder, "view.png"), 200, 150)
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.clearPreselection()
+        pos = self.world_pos(V(22, 0, 0))
+        self.move(self.viewport, QtCore.QPoint(pos.x() + 1, pos.y()))
+        self.move(self.viewport, pos)
+        self.flush_gui(50)
+        hovered = FreeCADGui.Selection.getPreselection()
+        gui_doc.resetEdit()
+        self.flush_gui(100)
+        self.assertEqual(hovered.ObjectName, self.sketch.Name)
+        self.assertEqual(len(hovered.SubElementNames), 1)
+        edge = self.sketch.Shape.getElement(hovered.SubElementNames[0])
+        self.assertAlmostEqual(edge.CenterOfMass.y, 0.0, places=6)

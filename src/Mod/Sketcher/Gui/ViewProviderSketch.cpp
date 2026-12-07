@@ -2635,7 +2635,8 @@ void ViewProviderSketch::moveAngleConstraint(Sketcher::Constraint* constr, int c
 
 bool ViewProviderSketch::isSelectable() const
 {
-    if (isEditing())
+    // only sketch editing takes over picking; Transform needs the geometry as reference
+    if (isEditing() && getEditingMode() == ViewProviderSketch::Default)
         return false;
     else
         return PartGui::ViewProvider2DObject::isSelectable();
