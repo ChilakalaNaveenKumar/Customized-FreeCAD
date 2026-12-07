@@ -577,6 +577,10 @@ class GenericSheetCutting(PostProcessor):
                             # Create new command without Z parameter
                             new_params = dict(cmd.Parameters)
                             del new_params["Z"]
+                            if not any(a in new_params for a in "XYABCUVW"):
+                                # A plunge or retract only: nothing is left to move,
+                                # and a bare "G1 F0" is rejected by some controllers.
+                                continue
                             new_cmd = Path.Command(cmd.Name, new_params)
                         new_commands.append(new_cmd)
                     # Replace Path with modified command list

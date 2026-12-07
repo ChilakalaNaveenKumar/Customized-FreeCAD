@@ -754,6 +754,22 @@ class TestGenericSheetCutting(PathTestUtils.PathTestBase):
             m3_cmd.Parameters["S"], 1000.0, msg="M3 S parameter should be unchanged"
         )
 
+    def test11b_strip_Z_drops_vertical_only_moves(self):
+        """A move that only changed Z is removed, so no bare 'G1 F0' is left behind."""
+        self.profile_op.Path = Path.Path(
+            [
+                Path.Command("G1", {"Z": -1.0, "F": 0.0}),
+                Path.Command("G0", {"Z": 5.0}),
+                Path.Command("G1", {"X": 10.0, "Y": 5.0, "Z": -1.0, "F": 1000.0}),
+            ]
+        )
+        self._set_postprocessor_properties(STRIP_Z=True)
+        self.post._strip_z_parameterts([("section", [self.profile_op])])
+
+        commands = self.profile_op.Path.Commands
+        self.assertEqual(len(commands), 1)
+        self.assertEqual(commands[0].Parameters, {"X": 10.0, "Y": 5.0, "F": 1000.0})
+
     def test12_reset_cutter_state_active_torch_and_clearance_move(self):
         """
         Test that _reset_cutter_state() extinguishes an active torch and
