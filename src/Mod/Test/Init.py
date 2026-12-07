@@ -38,4 +38,5 @@ FreeCAD.__unit_test__ += [
     "TestPythonSyntax",
     "TestCrashReporter",
     "TestStartMigrator",
+    "TestHelp",
 ]

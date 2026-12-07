@@ -30,6 +30,7 @@ SET(Test_SRCS
     TestCrashReporter.py
     TestPythonSyntax.py
     TestStartMigrator.py
+    TestHelp.py
     TestPerf.py
     TestTreeSelection.py
     TestGraphicsViewWrapping.py

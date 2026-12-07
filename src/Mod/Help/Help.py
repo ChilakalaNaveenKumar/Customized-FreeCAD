@@ -59,6 +59,8 @@ import urllib.request
 import urllib.error
 import FreeCAD
 
+URL_TIMEOUT = 10  # seconds, so that a stalled server cannot freeze the GUI
+
 translate = FreeCAD.Qt.translate
 QT_TRANSLATE_NOOP = FreeCAD.Qt.QT_TRANSLATE_NOOP
 
@@ -139,7 +141,7 @@ def underscore_page(page):
         page[-1] = page[-1].replace(" ", "_")
         page = "/".join(page)
     else:
-        page.replace(" ", "_")
+        page = page.replace(" ", "_")
     return page
 
 
@@ -166,7 +168,7 @@ def location_url(url_localized: str, url_english: str) -> tuple:
     """
     try:
         req = urllib.request.Request(url_localized)
-        with urllib.request.urlopen(req) as response:
+        with urllib.request.urlopen(req, timeout=URL_TIMEOUT) as response:
             html = response.read().decode("utf-8")
             if url_localized.startswith(MD_RAW_URL):
                 pagename_match = re.search(r"Name/.*?:\s*(.+)", html)
@@ -177,7 +179,8 @@ def location_url(url_localized: str, url_english: str) -> tuple:
                 return (url_localized, pagename_match.group(1))
             else:
                 return (url_localized, "")
-    except urllib.error.HTTPError as e:
+    except OSError:
+        # HTTP errors, no network, SSL failures and timeouts all fall back to the English page
         return (url_english, "")
 
 
@@ -306,7 +309,7 @@ def get_contents(location):
         import urllib.request
 
         try:
-            r = urllib.request.urlopen(location)
+            r = urllib.request.urlopen(location, timeout=URL_TIMEOUT)
         except:
             return ERRORTXT
         contents = r.read().decode("utf8")
@@ -350,7 +353,9 @@ def convert(content, force=None):
             data = {"text": m, "mode": "markdown"}
             bdata = json.dumps(data).encode("utf-8")
             return (
-                urllib.request.urlopen("https://api.github.com/markdown", data=bdata)
+                urllib.request.urlopen(
+                    "https://api.github.com/markdown", data=bdata, timeout=URL_TIMEOUT
+                )
                 .read()
                 .decode("utf8")
             )
@@ -486,8 +491,8 @@ def openBrowserHTML(html, baseurl, title, icon, dialog=False):
     if dialog:
         area = PREFS.GetInt("dockWidgetArea", 2)
         floating = PREFS.GetBool("dockWidgetFloat", True)
-        height = PREFS.GetBool("dockWidgetWidth", 200)
-        width = PREFS.GetBool("dockWidgetHeight", 300)
+        width = PREFS.GetInt("dockWidgetWidth", 200)
+        height = PREFS.GetInt("dockWidgetHeight", 300)
         dock = mw.findChild(QtWidgets.QDockWidget, "HelpWidget")
         if not dock:
             dock = QtWidgets.QDockWidget()
