@@ -31,6 +31,7 @@
 #include <Gui/BitmapFactory.h>
 #include <Gui/Command.h>
 #include <Gui/MainWindow.h>
+#include <Gui/Selection/Selection.h>
 #include <Gui/View3DInventor.h>
 
 //===============================================================================
@@ -38,6 +39,12 @@
 //===============================================================================
 
 DEF_STD_CMD_ACL(PartCmdSelectFilter)
+
+namespace
+{
+// the gate the dropdown's icon stands for; another gate (a task panel's) replaces it
+const Gui::SelectionGate* filterGate = nullptr;
+}  // namespace
 
 PartCmdSelectFilter::PartCmdSelectFilter()
     : Command("Part_SelectFilter")
@@ -77,6 +84,7 @@ void PartCmdSelectFilter::activated(int iMsg)
 
     assert(iMsg < act.size());
     pcAction->setIcon(act[iMsg]->icon());
+    filterGate = iMsg == 3 ? nullptr : Gui::Selection().getSelectionGate(nullptr);
 }
 
 Gui::Action* PartCmdSelectFilter::createAction()
@@ -168,6 +176,10 @@ void PartCmdSelectFilter::languageChange()
 
 bool PartCmdSelectFilter::isActive()
 {
+    if (filterGate && _pcAction && Gui::Selection().getSelectionGate(nullptr) != filterGate) {
+        filterGate = nullptr;
+        _pcAction->setIcon(Gui::BitmapFactory().iconFromTheme("clear-selection"));
+    }
     Gui::MDIView* view = Gui::getMainWindow()->activeWindow();
     return view && view->isDerivedFrom<Gui::View3DInventor>();
 }

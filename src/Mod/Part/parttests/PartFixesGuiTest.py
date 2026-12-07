@@ -598,3 +598,23 @@ class PartFixesGuiTest(unittest.TestCase):
                 selected = True
                 break
         self.assertTrue(selected, "no result row selected a sub-element of the object")
+
+    # GH-26645
+    def test_selection_filter_icon_resets_when_another_gate_replaces_it(self):
+        mw = FreeCADGui.getMainWindow()
+        FreeCADGui.runCommand("Part_SelectFilter", 1)  # edge filter
+        self.flush(100)
+        group = mw.findChild(QtGui.QAction, "Part_SelectFilter")
+        actions = {a.shortcut().toString(): a for a in mw.findChildren(QtGui.QAction)}
+
+        def shows(shortcut):
+            image = actions[shortcut].icon().pixmap(16, 16).toImage()
+            return group.icon().pixmap(16, 16).toImage() == image
+
+        self.assertTrue(shows("E, S"))
+        # a task panel (e.g. a PartDesign fillet) installs its own gate
+        FreeCADGui.Selection.addSelectionGate("SELECT Part::Feature SUBELEMENT Face")
+        self.addCleanup(FreeCADGui.Selection.removeSelectionGate)
+        FreeCADGui.runCommand("Std_ViewFitAll")  # any command refreshes the command states
+        self.flush(400)
+        self.assertTrue(shows("C, S"), "the edge filter icon stays on although its gate is gone")
