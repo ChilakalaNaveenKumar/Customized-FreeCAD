@@ -40,6 +40,7 @@
 # include <boost/date_time/posix_time/posix_time.hpp>
 # include <boost/scope_exit.hpp>
 # include <chrono>
+# include <filesystem>
 #include <format>
 # include <optional>
 # include <memory>
@@ -3116,6 +3117,37 @@ std::list<std::string> Application::getCmdLineFiles()
     return files;
 }
 
+namespace {
+// True if "import <name>" of the file's base name would load this file and not another module
+bool importLoadsFile(const Base::FileInfo& file)
+{
+    const std::string name = file.fileNamePure();
+    if (name.find('.') != std::string::npos) {
+        return false;
+    }
+    Base::PyGILStateLocker lock;
+    try {
+        Py::Module util(PyImport_ImportModule("importlib.util"), true);
+        Py::Callable findSpec(util.getAttr("find_spec"));
+        Py::Tuple args(1);
+        args.setItem(0, Py::String(name));
+        Py::Object spec = findSpec.apply(args);
+        if (spec.isNone() || !spec.getAttr("origin").isString()) {
+            return false;
+        }
+        std::error_code ec;
+        return std::filesystem::equivalent(
+            Base::FileInfo::stringToPath(Py::String(spec.getAttr("origin")).as_std_string()),
+            Base::FileInfo::stringToPath(file.filePath()),
+            ec);
+    }
+    catch (Py::Exception&) {
+        PyErr_Clear();
+        return false;
+    }
+}
+}  // namespace
+
 std::list<std::string> Application::processFiles(const std::list<std::string>& files)
 {
     std::list<std::string> processed;
@@ -3147,16 +3179,16 @@ std::list<std::string> Application::processFiles(const std::list<std::string>& f
                 processed.push_back(it);
             }
             else if (file.hasExtension("py")) {
-                try {
-                    Base::Interpreter().addPythonPath(file.dirPath().c_str());
+                Base::Interpreter().addPythonPath(file.dirPath().c_str());
+                // import it only if "import <name>" loads this very file; otherwise run it in
+                // __main__. Never both: a failing script must not run a second time.
+                if (importLoadsFile(file)) {
                     Base::Interpreter().loadModule(file.fileNamePure().c_str());
-                    processed.push_back(it);
                 }
-                catch (const Base::PyException&) {
-                    // if loading the module does not work, try just running the script (run in __main__)
-                    Base::Interpreter().runFile(file.filePath().c_str(),true);
-                    processed.push_back(it);
+                else {
+                    Base::Interpreter().runFile(file.filePath().c_str(), true);
                 }
+                processed.push_back(it);
             }
             else {
                 std::vector<std::string> mods = GetApplication().getImportModules(file.extension());
