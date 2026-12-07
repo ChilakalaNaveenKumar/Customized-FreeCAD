@@ -1271,6 +1271,7 @@ void PropertyEditor::contextMenuEvent(QContextMenuEvent*)
             ACTION_CHECK(ReadOnly);
             ACTION_CHECK(Output);
             ACTION_CHECK(Input);
+            ACTION_CHECK(NoRecompute);
             ACTION_CHECK(Hidden);
             ACTION_CHECK(EvalOnRestore);
             ACTION_CHECK(CopyOnChange);
