@@ -29,6 +29,7 @@
 #include "Common.h"
 
 #include <iostream>
+#include <iterator>
 #include <wincodec.h>
 #include <wincodecsdk.h>
 #include <zipios++/zipfile.h>
@@ -227,6 +228,10 @@ STDMETHODIMP CThumbnailProvider::Initialize(IStream* pstm, DWORD grfMode)
 
 STDMETHODIMP CThumbnailProvider::Initialize(LPCWSTR pszFilePath, DWORD grfMode)
 {
+    if (wcslen(pszFilePath) >= std::size(m_szFile)) {
+        // a longer path would make wcscpy_s abort the process
+        return E_INVALIDARG;
+    }
     wcscpy_s(m_szFile, pszFilePath);
     return S_OK;
 }
@@ -254,7 +259,7 @@ STDMETHODIMP CThumbnailProvider::GetThumbnail(UINT cx, HBITMAP* phbmp, WTS_ALPHA
     try {
         // first make sure we have a zip file but that might still be invalid
         if (!CheckZip()) {
-            return NOERROR;
+            return E_FAIL;
         }
 
         std::ifstream file(m_szFile, std::ios::in | std::ios::binary);
@@ -274,7 +279,9 @@ STDMETHODIMP CThumbnailProvider::GetThumbnail(UINT cx, HBITMAP* phbmp, WTS_ALPHA
             }
 
             // pass the memory buffer to an IStream to create the bitmap handle
-            IStream* stream = CreateStreamOnResource(&(content[0]), content.size());
+            IStream* stream = content.empty()
+                ? nullptr
+                : CreateStreamOnResource(content.data(), content.size());
             if (stream) {
                 IWICBitmapSource* bmpSrc = LoadBitmapFromStream(stream);
                 stream->Release();
@@ -282,6 +289,9 @@ STDMETHODIMP CThumbnailProvider::GetThumbnail(UINT cx, HBITMAP* phbmp, WTS_ALPHA
                     *phbmp = CreateHBITMAP(bmpSrc);
                     *pdwAlpha = WTSAT_UNKNOWN;
                     bmpSrc->Release();
+                    if (*phbmp) {
+                        return S_OK;
+                    }
                 }
             }
         }
@@ -291,7 +301,8 @@ STDMETHODIMP CThumbnailProvider::GetThumbnail(UINT cx, HBITMAP* phbmp, WTS_ALPHA
         // or whatever could go wrong
     }
 
-    return NOERROR;
+    // no bitmap was produced, so Explorer must not be told that there is a thumbnail
+    return E_FAIL;
 }
 
 
