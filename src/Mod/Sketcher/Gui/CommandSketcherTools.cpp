@@ -413,6 +413,10 @@ void CmdSketcherPaste::activated(int iMsg)
     if (data.find("# Copied from sketcher.", 0) == std::string::npos) {
         return;
     }
+    if (!Sketcher::PythonConverter::isSafeClipboardScript(data)) {
+        Base::Console().warning("Sketcher: the clipboard does not hold copied sketch elements\n");
+        return;
+    }
     data = "objectStr = " + Gui::Command::getObjectCmd(obj) +"\n" + data;
 
    openCommand(QT_TRANSLATE_NOOP("Command", "Paste in Sketcher"));

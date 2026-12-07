@@ -93,6 +93,9 @@ public:
 
     static std::vector<std::string> multiLine(std::string&& singlestring);
 
+    /// True if the script only holds the statements produced by convert() for a sketch copy
+    static bool isSafeClipboardScript(const std::string& script);
+
 private:
     static SingleGeometry process(const Part::Geometry* geo);
 

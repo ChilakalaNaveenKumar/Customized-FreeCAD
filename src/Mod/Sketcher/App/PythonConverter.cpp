@@ -22,7 +22,11 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <algorithm>
+#include <array>
+#include <cctype>
 #include <format>
+#include <string_view>
 #include <boost/algorithm/string/regex.hpp>
 #include <boost/format.hpp>
 
@@ -640,6 +644,132 @@ std::string PythonConverter::process(const Sketcher::Constraint* constraint, Geo
 
     // Encapsulate everything correctly
     return "Sketcher.Constraint('" + res + ")";
+}
+
+namespace
+{
+bool isSafeExpression(std::string_view expr)
+{
+    static constexpr std::array<std::string_view, 24> allowedNames = {
+        "Part",
+        "App",
+        "Sketcher",
+        "Vector",
+        "LineSegment",
+        "ArcOfCircle",
+        "Circle",
+        "Point",
+        "Ellipse",
+        "ArcOfEllipse",
+        "Hyperbola",
+        "ArcOfHyperbola",
+        "Parabola",
+        "ArcOfParabola",
+        "BSplineCurve",
+        "Constraint",
+        "True",
+        "False",
+        "lastGeoId",
+        "geoList",
+        "constrGeoList",
+        "constraintList",
+        "exposeInternalGeometry",
+        "len",
+    };
+
+    size_t i = 0;
+    while (i < expr.size()) {
+        unsigned char c = expr[i];
+        if (std::isspace(c)
+            || std::string_view("()[],.+-").find(static_cast<char>(c)) != std::string_view::npos) {
+            i++;
+        }
+        else if (std::isdigit(c)) {
+            while (i < expr.size()
+                   && (std::isalnum(static_cast<unsigned char>(expr[i])) || expr[i] == '.')) {
+                i++;
+            }
+        }
+        else if (std::isalpha(c) || c == '_') {
+            size_t start = i;
+            while (i < expr.size()
+                   && (std::isalnum(static_cast<unsigned char>(expr[i])) || expr[i] == '_')) {
+                i++;
+            }
+            if (std::ranges::find(allowedNames, expr.substr(start, i - start)) == allowedNames.end()) {
+                return false;
+            }
+        }
+        else if (c == '\'') {
+            i++;
+            while (i < expr.size() && expr[i] != '\'') {
+                i += (expr[i] == '\\') ? 2 : 1;
+            }
+            if (i >= expr.size()) {
+                return false;
+            }
+            i++;
+        }
+        else {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool isSafeLine(std::string_view line)
+{
+    while (!line.empty() && std::isspace(static_cast<unsigned char>(line.back()))) {
+        line.remove_suffix(1);
+    }
+    if (line.empty() || line.front() == '#') {
+        return true;
+    }
+
+    static constexpr std::array<std::string_view, 7> exactLines = {
+        "lastGeoId = len(ActiveSketch.Geometry)",
+        "geoList = []",
+        "constrGeoList = []",
+        "constraintList = []",
+        "del geoList",
+        "del constrGeoList",
+        "del constraintList",
+    };
+    if (std::ranges::find(exactLines, line) != exactLines.end()) {
+        return true;
+    }
+
+    static constexpr std::array<std::string_view, 6> callPrefixes = {
+        "geoList.append(",
+        "constrGeoList.append(",
+        "constraintList.append(",
+        "objectStr.addGeometry(",
+        "objectStr.addConstraint(",
+        "objectStr.exposeInternalGeometry(",
+    };
+    for (auto prefix : callPrefixes) {
+        if (line.starts_with(prefix) && line.ends_with(')')) {
+            return isSafeExpression(line.substr(prefix.size(), line.size() - prefix.size() - 1));
+        }
+    }
+    return false;
+}
+}  // namespace
+
+bool PythonConverter::isSafeClipboardScript(const std::string& script)
+{
+    size_t pos = 0;
+    while (pos <= script.size()) {
+        size_t end = script.find('\n', pos);
+        if (end == std::string::npos) {
+            end = script.size();
+        }
+        if (!isSafeLine(std::string_view(script).substr(pos, end - pos))) {
+            return false;
+        }
+        pos = end + 1;
+    }
+    return true;
 }
 
 std::vector<std::string> PythonConverter::multiLine(std::string&& singlestring)

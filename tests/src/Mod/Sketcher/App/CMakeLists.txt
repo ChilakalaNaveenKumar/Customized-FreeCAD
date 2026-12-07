@@ -2,6 +2,7 @@
 
 add_executable(Sketcher_tests_run
         Constraint.cpp
+        PythonConverter.cpp
         SketcherTestHelpers.cpp
         SketchObject.cpp
         SketchObjectChanges.cpp
