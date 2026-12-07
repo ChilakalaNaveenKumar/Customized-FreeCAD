@@ -74,16 +74,17 @@ void GeneralSettingsWidget::setupUi()
 
 void GeneralSettingsWidget::createHorizontalUi()
 {
-    auto mainLayout = gsl::owner<QHBoxLayout*>(new QHBoxLayout(this));
+    // labels above their combo boxes keep the first-run panel narrow enough for small screens
+    auto mainLayout = gsl::owner<QGridLayout*>(new QGridLayout(this));
     const int extraSpace {36};
-    mainLayout->addWidget(_languageLabel);
-    mainLayout->addWidget(_languageComboBox);
-    mainLayout->addSpacing(extraSpace);
-    mainLayout->addWidget(_unitSystemLabel);
-    mainLayout->addWidget(_unitSystemComboBox);
-    mainLayout->addSpacing(extraSpace);
-    mainLayout->addWidget(_navigationStyleLabel);
-    mainLayout->addWidget(_navigationStyleComboBox);
+    mainLayout->addWidget(_languageLabel, 0, 0);
+    mainLayout->addWidget(_languageComboBox, 1, 0);
+    mainLayout->setColumnMinimumWidth(1, extraSpace);
+    mainLayout->addWidget(_unitSystemLabel, 0, 2);
+    mainLayout->addWidget(_unitSystemComboBox, 1, 2);
+    mainLayout->setColumnMinimumWidth(3, extraSpace);
+    mainLayout->addWidget(_navigationStyleLabel, 0, 4);
+    mainLayout->addWidget(_navigationStyleComboBox, 1, 4);
 }
 
 
