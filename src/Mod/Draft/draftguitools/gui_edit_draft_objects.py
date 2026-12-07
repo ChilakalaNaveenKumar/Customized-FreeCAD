@@ -165,9 +165,9 @@ class DraftWireGuiTools(GuiTools):
             # TODO: If Draft_Wire fails to calculate one of the fillets or chamfers
             #       this algo fails to identify the correct edge
             if obj.ChamferSize > 0 and obj.FilletRadius > 0:
-                edgeIndex = (edgeIndex + 3) / 4
+                edgeIndex = (edgeIndex + 3) // 4
             elif obj.ChamferSize > 0 or obj.FilletRadius > 0:
-                edgeIndex = (edgeIndex + 1) / 2
+                edgeIndex = (edgeIndex + 1) // 2
 
         for index, point in enumerate(obj.Points):
             if index == edgeIndex:

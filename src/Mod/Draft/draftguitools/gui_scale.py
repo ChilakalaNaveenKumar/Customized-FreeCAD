@@ -278,7 +278,7 @@ class Scale(gui_base_original.Modifier):
             d1 = (self.node[1].sub(self.node[0])).Length
             d2 = (self.node[2].sub(self.node[0])).Length
             # print ("d2/d1 = {}".format(d2/d1))
-            if hasattr(self, "task"):
+            if hasattr(self, "task") and d1:
                 if self.task:
                     self.task.lock.setChecked(True)
                     self.task.setValue(d2 / d1)

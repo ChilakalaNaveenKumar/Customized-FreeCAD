@@ -109,7 +109,7 @@ class Text(gui_base_original.Creator):
         if not text_list[-1]:
             text_list.pop()
 
-        t_list = ['"' + line + '"' for line in text_list]
+        t_list = [repr(line) for line in text_list]
 
         list_as_text = ", ".join(t_list)
 
