@@ -327,7 +327,12 @@ void LocalCoordinateSystem::unsetupObject()
         // Check that previous deletes didn't indirectly remove one of our objects
         const auto& objsLnk2 = OriginFeatures.getValues();
         if (std::ranges::find(objsLnk2, obj) != objsLnk2.end()) {
-            if (!obj->isRemoving()) {
+            // A copied coordinate system may list another one's datums: leave those to their owner
+            auto sharedWith = [this, obj](App::DocumentObject* other) {
+                auto lcs = freecad_cast<LocalCoordinateSystem*>(other);
+                return lcs && lcs != this && lcs->hasObject(obj);
+            };
+            if (!obj->isRemoving() && std::ranges::none_of(obj->getInList(), sharedWith)) {
                 obj->getDocument()->removeObject(obj->getNameInDocument());
             }
         }

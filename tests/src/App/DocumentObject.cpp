@@ -10,6 +10,7 @@
 #include <App/DocumentObject.h>
 #include <App/GeoFeatureGroupExtension.h>
 #include <App/GroupExtension.h>
+#include <App/OriginGroupExtension.h>
 #include <set>
 #include <App/PropertyLinks.h>
 #include <Base/Interpreter.h>
@@ -199,6 +200,23 @@ TEST_F(DocumentObjectTest, parentsIncludeRootWhenOnlyLinksHoldIt)
     }
     EXPECT_THAT(paths, ::testing::Contains("Outer:Part.Link."));
     EXPECT_THAT(paths, ::testing::Contains("GroupLink:Outer.Part.Link."));
+}
+
+// GH-26351: removing a copied origin that lists the original datums keeps the original ones
+TEST_F(DocumentObjectTest, removingCopiedOriginKeepsSharedDatums)
+{
+    auto part = _doc->addObject("App::Part");
+    auto origin = part->getExtensionByType<OriginGroupExtension>()->Origin.getValue();
+    ASSERT_NE(origin, nullptr);
+    auto features = static_cast<App::PropertyLinkList*>(origin->getPropertyByName("OriginFeatures"))
+                        ->getValues();
+    auto copies = _doc->copyObject({origin}, false);
+    ASSERT_EQ(copies.size(), 1U);
+
+    _doc->removeObject(copies[0]->getNameInDocument());
+    for (auto feature : features) {
+        EXPECT_TRUE(feature->isAttachedToDocument());
+    }
 }
 
 // NOLINTEND(readability-magic-numbers, cppcoreguidelines-avoid-magic-numbers)
