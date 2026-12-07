@@ -164,6 +164,24 @@ class TestChamfer(unittest.TestCase):
         self.assertIn("Invalid", chamfer.State)
         self.assertIn("invalid shape", chamfer.getStatusString())
 
+    def testChamferTooLargeForAThinWallSaysSo(self):
+        # GH-31048: OCC's bare "command not done" did not tell the user what to change
+        body = self.Doc.addObject("PartDesign::Body", "ThinBody")
+        box = body.newObject("PartDesign::AdditiveBox", "ThinWall")
+        box.Length, box.Width, box.Height = 40, 3, 10
+        self.Doc.recompute()
+        edges = [
+            "Edge" + str(index)
+            for index, edge in enumerate(box.Shape.Edges, 1)
+            if abs(edge.CenterOfMass.z - 10) < 1e-6
+        ]
+        dressUp = body.newObject("PartDesign::Chamfer", "TooLarge")
+        dressUp.Base = (box, edges)
+        dressUp.Size = 2.0
+        self.Doc.recompute()
+        self.assertFalse(dressUp.isValid())
+        self.assertIn("too large", dressUp.getStatusString())
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestChamfer")

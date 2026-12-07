@@ -22,6 +22,7 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <cstring>
 #include <limits>
 
 #include <BRepAlgo.hxx>
@@ -227,6 +228,15 @@ App::DocumentObjectExecReturn* Chamfer::execute()
         return App::DocumentObject::StdReturn;
     }
     catch (Standard_Failure& e) {
+        // OCC's bare 'command not done' nearly always means the size does not fit
+        if (strstr(e.GetMessageString(), "ommand not done")) {
+            return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP(
+                "Exception",
+                "Chamfer failed: the size is probably too large for the neighbouring faces or "
+                "edges "
+                "(BRep_API: command not done)"
+            ));
+        }
         return new App::DocumentObjectExecReturn(e.GetMessageString());
     }
     catch (...) {
