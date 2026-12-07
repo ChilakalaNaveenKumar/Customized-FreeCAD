@@ -221,6 +221,49 @@ class TechDrawGuiFixesTest(unittest.TestCase):
         self.assertFalse(self.doc.RecomputesFrozen)
         self.assertIsNone(FreeCAD.getActiveTransaction())
 
+    def sceneTexts(self):
+        texts = []
+        for g in FreeCADGui.getMainWindow().findChildren(QtWidgets.QGraphicsView):
+            if g.scene() is None:
+                continue
+            for item in g.scene().items():
+                obj = item.toGraphicsObject()
+                if isinstance(obj, QtWidgets.QGraphicsTextItem):
+                    texts.append(obj.toPlainText())
+        return texts
+
+    def testAnnotationKeepsRunsOfSpaces(self):
+        """GH-33863: an annotation keeps several spaces in a row"""
+        anno = self.doc.addObject("TechDraw::DrawViewAnnotation", "Anno")
+        anno.Text = ["left    right"]
+        self.page.addView(anno)
+        self.doc.recompute()
+        wait(500)
+        texts = [t.replace("\u00a0", " ").strip() for t in self.sceneTexts()]
+        self.assertIn("left    right", texts)
+
+    def testComplexSectionPanelListsSources(self):
+        """PIT-P0778: the complex section panel lists every source, separated by commas"""
+        box2 = self.doc.addObject("Part::Box", "Box2")
+        self.view.Source = [self.box, box2]
+        profile = self.doc.addObject("Part::Line", "Profile")
+        profile.X1, profile.Y1, profile.X2, profile.Y2 = -5.0, 5.0, 15.0, 5.0
+        dcs = self.doc.addObject("TechDraw::DrawComplexSection", "Complex")
+        self.page.addView(dcs)
+        dcs.BaseView = self.view
+        dcs.Source = self.view.Source
+        dcs.CuttingToolWireObject = profile
+        dcs.Direction = (0.0, 1.0, 0.0)
+        dcs.SectionNormal = (0.0, 1.0, 0.0)
+        self.doc.recompute()
+        self.waitForViews()
+        FreeCADGui.getDocument(self.doc).setEdit(dcs.Name)
+        wait(300)
+        edit = FreeCADGui.getMainWindow().findChild(QtWidgets.QLineEdit, "leSectionObjects")
+        self.assertIsNotNone(edit)
+        self.assertEqual(edit.text(), "Box / Box, Box2 / Box2")
+        FreeCADGui.Control.closeDialog()
+
 
 if __name__ == "__main__":
     unittest.main()
