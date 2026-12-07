@@ -241,6 +241,21 @@ class TechDrawFixesTest(unittest.TestCase):
         self.doc = FreeCAD.openDocument(path)
         self.assertIsNotNone(self.doc.getObject("BadTemplate"))
 
+    def testDraftViewUsesItsOwnDocument(self):
+        """a Draft view recomputes into its own document, not the active one"""
+        import Draft
+
+        wire = Draft.make_wire([FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(10, 0, 0)])
+        self.doc.recompute()
+        view = self.doc.addObject("TechDraw::DrawViewDraft", "DraftView")
+        self.page.addView(view)
+        view.Source = wire
+        FreeCAD.newDocument("TDOther")
+        FreeCAD.setActiveDocument("TDOther")
+        view.touch()
+        self.doc.recompute()
+        self.assertIn("<svg", view.Symbol)
+
     def testSpreadsheetViewEscapesText(self):
         """PIT-P0720: markup characters in the label and cells are escaped in the SVG"""
         sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")
