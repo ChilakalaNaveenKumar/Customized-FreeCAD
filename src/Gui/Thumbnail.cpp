@@ -187,15 +187,17 @@ void Thumbnail::SaveDocFile(Base::Writer& writer) const
         // according to specification add some meta-information to the image
         qint64 mt = QDateTime::currentDateTimeUtc().toSecsSinceEpoch();
         QString mtime = QStringLiteral("%1").arg(mt);
-        img.setText(QLatin1String("Software"), qApp->applicationName());
-        img.setText(QLatin1String("Thumb::Mimetype"), QLatin1String("application/x-extension-fcstd"));
-        img.setText(QLatin1String("Thumb::MTime"), mtime);
-        img.setText(QLatin1String("Thumb::URI"), this->uri.toString());
+        // the text keys must be set on the image that is actually written
+        QImage out = px.toImage();
+        out.setText(QLatin1String("Software"), qApp->applicationName());
+        out.setText(QLatin1String("Thumb::Mimetype"), QLatin1String("application/x-extension-fcstd"));
+        out.setText(QLatin1String("Thumb::MTime"), mtime);
+        out.setText(QLatin1String("Thumb::URI"), this->uri.toString());
 
         QByteArray ba;
         QBuffer buffer(&ba);
         buffer.open(QIODevice::WriteOnly);
-        px.save(&buffer, "PNG");
+        out.save(&buffer, "PNG");
         writer.Stream().write(ba.constData(), ba.length());
     }
 }
