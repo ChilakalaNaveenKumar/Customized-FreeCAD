@@ -1036,6 +1036,17 @@ def _apply_deprecated_attributes(
         attributes_by_name[name].Deprecated = _deprecation_lifecycle(metadata)
 
 
+def _is_export_candidate(class_node, imports_mapping: dict) -> bool:
+    """A class is looked at when it is exported or derives from an imported class."""
+    for decorator in class_node.decorator_list:
+        match decorator:
+            case ast.Name(id="export") | ast.Call(func=ast.Name(id="export")):
+                return True
+    for base in class_node.bases:
+        return _extract_base_class_name(base) in imports_mapping
+    return False
+
+
 def _parse_class(class_node, source_code: str, path: str, imports_mapping: dict) -> PythonExport:
     base_class_name = None
     for base in class_node.bases:
@@ -1248,6 +1259,8 @@ def parse_python_code(path: str) -> GenerateModel:
 
     for node in tree.body:
         if isinstance(node, ast.ClassDef):
+            if not _is_export_candidate(node, imports_mapping):
+                continue
             py_export = _parse_class(node, source_code, path, imports_mapping)
             if py_export.IsExplicitlyExported:
                 explicit_exports.append(py_export)

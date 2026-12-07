@@ -24,6 +24,7 @@
 ## TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 ## SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+import tempfile
 import sys
 import os.path
 import time
@@ -3269,7 +3270,7 @@ def generate(outfileName, subclassFilename, behaviorFilename, prefix, root, supe
     if outfileName:
         outfile = makeFile(outfileName)
     if not outfile:
-        outfile = os.tmpfile()
+        outfile = tempfile.NamedTemporaryFile("w+")
     processed = []
     generateHeader(outfile, prefix)
     DelayedElements = []
@@ -3390,7 +3391,6 @@ Options:
     -o <outfilename>         Output file name for data representation classes
     -s <subclassfilename>    Output file name for subclasses
     -p <prefix>              Prefix string to be prepended to the class names
-    -n <mappingfilename>     Transform names with table in mappingfilename.
     -f                       Force creation of output files.  Do not ask.
     -a <namespaceabbrev>     Namespace abbreviation, e.g. "xsd:". Default = 'xs:'.
     -b <behaviorfilename>    Input file name for behaviors added to subclasses

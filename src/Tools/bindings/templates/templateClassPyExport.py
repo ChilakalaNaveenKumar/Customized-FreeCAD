@@ -50,7 +50,7 @@ class TemplateClassPyExport(template.ModelTemplate):
 
         def escapeString(s, indent=4):
             if not s:
-                return None
+                return ""
             """Escapes a string for use as literal in C++ code"""
             s = s.strip()  # This allows UserDocu-tags on their own lines without adding whitespace
             s = s.replace("\\", "\\\\")

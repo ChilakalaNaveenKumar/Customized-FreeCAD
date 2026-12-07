@@ -9,7 +9,6 @@ import getopt
 from pathlib import Path
 import model.generateModel_Module
 import model.generateModel_Python
-import templates.templateModule
 import templates.templateClassPyExport
 import templates.templateModulePyExport
 
@@ -49,11 +48,7 @@ def generate(filename, outputPath):
     GenerateModelInst = generate_model(filename)
 
     if len(GenerateModelInst.Module) != 0:
-        Module = templates.templateModule.TemplateModule()
-        Module.outputDir = outputPath
-        Module.module = GenerateModelInst.Module[0]
-        Module.Generate()
-        print("Done generating: " + GenerateModelInst.Module[0].Name)
+        raise ValueError("Module scaffolding is no longer supported")
     elif len(GenerateModelInst.PythonModule) != 0:
         Export = templates.templateModulePyExport.TemplateModulePyExport()
         Export.outputDir = Path(outputPath)
@@ -62,6 +57,8 @@ def generate(filename, outputPath):
         Export.Generate()
         print("Done generating: " + GenerateModelInst.PythonModule[0].Name)
     else:
+        if len(GenerateModelInst.PythonExport) > 1:
+            raise ValueError("only one exported class per model file is supported")
         Export = templates.templateClassPyExport.TemplateClassPyExport()
         Export.outputDir = outputPath + "/"
         Export.inputDir = os.path.dirname(filename) + "/"

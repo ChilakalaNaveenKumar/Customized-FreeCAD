@@ -155,6 +155,61 @@ class GenerateModelPythonTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "has a setter but no getter"):
                 parse_python_code(str(path))
 
+    def test_helper_class_without_an_imported_base_is_skipped(self):
+        source = textwrap.dedent("""
+            from typing import TypedDict
+            from Base.Metadata import export
+            from Base.PyObjectBase import PyObjectBase
+
+
+            class Helper:
+                pass
+
+
+            class Options(TypedDict):
+                size: int
+
+
+            @export
+            class Example(PyObjectBase):
+                def update(self, value: float) -> None: ...
+            """)
+
+        with tempfile.TemporaryDirectory(dir=SRC_DIR) as temp_dir:
+            path = Path(temp_dir) / "Example.pyi"
+            path.write_text(source, encoding="utf-8")
+            model = parse_python_code(str(path))
+
+        self.assertEqual([export.Name for export in model.PythonExport], ["ExamplePy"])
+
+    def test_two_exported_classes_are_an_error(self):
+        source = textwrap.dedent("""
+            from Base.Metadata import export
+            from Base.PyObjectBase import PyObjectBase
+
+
+            @export
+            class First(PyObjectBase):
+                pass
+
+
+            @export
+            class Second(PyObjectBase):
+                pass
+            """)
+
+        with tempfile.TemporaryDirectory(dir=SRC_DIR) as temp_dir:
+            path = Path(temp_dir) / "Example.pyi"
+            path.write_text(source, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "only one exported class"):
+                generate(str(path), temp_dir)
+
+    def test_undocumented_members_have_an_empty_doc_string(self):
+        with tempfile.TemporaryDirectory(dir=SRC_DIR) as temp_dir:
+            generate(str(SRC_DIR / "Base" / "Vector.pyi"), temp_dir)
+            source = (Path(temp_dir) / "VectorPy.cpp").read_text(encoding="utf-8")
+        self.assertNotRegex(source, r'"None"')
+
     def test_generated_headers_keep_property_accessor_declarations(self):
         expected = {
             "Matrix": ("Py::Sequence getA() const;", "void setA(Py::Sequence arg);"),

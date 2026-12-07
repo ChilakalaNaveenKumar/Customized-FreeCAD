@@ -176,7 +176,11 @@ macro(generate_from_py_impl BASE_NAME SUFFIX)
         COMMAND ${Python3_EXECUTABLE} "${TOOL_NATIVE_PATH}" --outputPath "${OUTPUT_NATIVE_PATH}" ${BASE_NAME}.pyi
         MAIN_DEPENDENCY "${CMAKE_CURRENT_SOURCE_DIR}/${BASE_NAME}.pyi"
         DEPENDS
+            "${CMAKE_SOURCE_DIR}/src/Tools/bindings/templates/template.py"
             "${CMAKE_SOURCE_DIR}/src/Tools/bindings/templates/templateClassPyExport.py"
+            "${CMAKE_SOURCE_DIR}/src/Tools/bindings/model/generateModel_Python.py"
+            "${CMAKE_SOURCE_DIR}/src/Tools/bindings/model/typedModel.py"
+            "${CMAKE_SOURCE_DIR}/src/Tools/bindings/model/generateTools.py"
             "${TOOL_PATH}"
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         COMMENT "Building ${BASE_NAME}Py${SUFFIX}.h/.cpp out of ${BASE_NAME}.pyi"
