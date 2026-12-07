@@ -2619,6 +2619,7 @@ int SketchObject::addCopy(
             // after each creation reset map so that the key-value is univoque (only for
             // operations other than move)
             geoIdMap.clear();
+            return;
         }
 
         // add a construction line

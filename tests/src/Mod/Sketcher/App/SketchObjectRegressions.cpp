@@ -125,3 +125,26 @@ TEST_F(SketchObjectTest, testJoinRejectsInvalidPointPosition)
     EXPECT_THROW(getObject()->join(l1, PointPos::mid, l2, PointPos::start), Base::ValueError);
     EXPECT_THROW(getObject()->join(l1, PointPos::end, l2, PointPos::mid), Base::ValueError);
 }
+
+TEST_F(SketchObjectTest, testAddCopyWithoutConstrainedDisplacementAddsNoConstructionLines)
+{
+    Part::GeomCircle circle;
+    SketcherTestHelpers::setupCircle(circle);
+    int geoId = getObject()->addGeometry(&circle);
+
+    getObject()->addCopy({geoId}, Base::Vector3d(10, 0, 0), false, false, 2, 1, false, 1.0);
+
+    EXPECT_EQ(getObject()->getHighestCurveIndex(), 1);
+    EXPECT_EQ(getObject()->Constraints.getSize(), 0);
+}
+
+TEST_F(SketchObjectTest, testAddCopyWithConstrainedDisplacementAddsConstructionLine)
+{
+    Part::GeomCircle circle;
+    SketcherTestHelpers::setupCircle(circle);
+    int geoId = getObject()->addGeometry(&circle);
+
+    getObject()->addCopy({geoId}, Base::Vector3d(10, 0, 0), false, false, 2, 1, true, 1.0);
+
+    EXPECT_EQ(getObject()->getHighestCurveIndex(), 2);
+}
