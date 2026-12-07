@@ -27,6 +27,8 @@
 #include "PropertyContainer.h"
 #include "Property.h"
 #include "DocumentObject.h"
+#include "Document.h"
+#include "Application.h"
 #include <Base/PyWrapParseTupleAndKeywords.h>
 
 #include <boost/iostreams/device/array.hpp>
@@ -404,6 +406,23 @@ PyObject* PropertyContainerPy::getGroupOfProperty(PyObject* args)
     return Py::new_reference_to(Py::String(Group ? Group : ""));
 }
 
+namespace
+{
+// Let an open transaction record the property (with its group and documentation) before
+// they change; pasting an unchanged copy goes through the normal change notification
+void recordForUndo(App::Property* prop)
+{
+    auto obj = freecad_cast<App::DocumentObject*>(prop->getContainer());
+    if (!obj || !obj->getDocument()
+        || (!obj->getDocument()->hasPendingTransaction() && obj->getDocument()->getBookedTransactionID() == 0
+            && App::GetApplication().getGlobalTransaction() == 0)) {
+        return;
+    }
+    std::unique_ptr<App::Property> copy(prop->Copy());
+    prop->Paste(*copy);
+}
+}  // namespace
+
 PyObject* PropertyContainerPy::setGroupOfProperty(PyObject* args)
 {
     char* pstr {};
@@ -421,6 +440,7 @@ PyObject* PropertyContainerPy::setGroupOfProperty(PyObject* args)
                          pstr);
             return nullptr;
         }
+        recordForUndo(prop);
         prop->getContainer()->changeDynamicProperty(prop, group, nullptr);
         Py_Return;
     }
@@ -462,6 +482,7 @@ PyObject* PropertyContainerPy::setDocumentationOfProperty(PyObject* args)
                          pstr);
             return nullptr;
         }
+        recordForUndo(prop);
         prop->getContainer()->changeDynamicProperty(prop, nullptr, doc);
         Py_Return;
     }

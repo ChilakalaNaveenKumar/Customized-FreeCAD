@@ -14,6 +14,7 @@
 #include "App/StringHasher.h"
 #include "Base/Exception.h"
 #include "Base/Writer.h"
+#include <Base/Interpreter.h>
 #include <src/App/InitApplication.h>
 
 using ::testing::Eq;
@@ -158,6 +159,29 @@ TEST_F(DocumentTest, undoRemovesLockedPropertyAddedInTheStep)
     ASSERT_NE(redone, nullptr);
     EXPECT_TRUE(redone->testStatus(App::Property::LockDynamic));
     EXPECT_EQ(static_cast<App::PropertyInteger*>(redone)->getValue(), 123);
+}
+
+// GH-18604: undo restores the group of a dynamic property changed in the undone step
+TEST_F(DocumentTest, undoRestoresGroupOfProperty)
+{
+    doc()->openTransaction("create");
+    auto obj = doc()->addObject("App::FeaturePython", "Obj");
+    auto prop = obj->addDynamicProperty("App::PropertyInteger", "Value", "Past");
+    doc()->commitTransaction();
+
+    doc()->openTransaction("change group");
+    Base::PyGILStateLocker lock;
+    Py::Object pyObj(obj->getPyObject(), true);
+    Py::Callable(pyObj.getAttr("setGroupOfProperty"))
+        .apply(Py::TupleN(Py::String("Value"), Py::String("Next")));
+    doc()->commitTransaction();
+    EXPECT_STREQ(obj->getPropertyGroup(prop), "Next");
+
+    EXPECT_TRUE(doc()->undo());
+    ASSERT_NE(obj->getDynamicPropertyByName("Value"), nullptr);
+    EXPECT_STREQ(obj->getPropertyGroup(obj->getDynamicPropertyByName("Value")), "Past");
+    EXPECT_TRUE(doc()->redo());
+    EXPECT_STREQ(obj->getPropertyGroup(obj->getDynamicPropertyByName("Value")), "Next");
 }
 
 // NOLINTEND(readability-magic-numbers)

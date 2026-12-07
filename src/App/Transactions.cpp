@@ -428,6 +428,17 @@ void TransactionObject::applyChn(Document& /*Doc*/, TransactionalObject* pcObj, 
             }
             catch (...) {
             }
+            // Group and documentation of a dynamic property are kept with it (setGroupOfProperty)
+            if (!data.name.empty()) {
+                const char* group = pcObj->getPropertyGroup(prop);
+                if (data.group != (group ? group : "")) {
+                    pcObj->changeDynamicProperty(prop, data.group.c_str(), nullptr);
+                }
+                const char* doc = pcObj->getPropertyDocumentation(prop);
+                if (data.doc != (doc ? doc : "")) {
+                    pcObj->changeDynamicProperty(prop, nullptr, data.doc.c_str());
+                }
+            }
         }
     }
 }
