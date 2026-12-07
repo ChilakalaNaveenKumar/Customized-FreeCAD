@@ -1534,17 +1534,19 @@ QString Material::getModelByName(const QString& name) const
 
 void Material::save(QTextStream& stream, bool overwrite, bool saveAsCopy, bool saveInherited)
 {
+    bool newVersion = false;
     if (saveInherited && !saveAsCopy) {
         // Check to see if we're an original or if we're already in the list of
         // models
         if (MaterialManager::getManager().exists(_uuid) && !overwrite) {
             // Make a new version based on the current
             setParentUUID(_uuid);
+            newVersion = true;
         }
     }
 
-    // Prevent self inheritance
-    if (_parentUuid == _uuid) {
+    // Prevent self inheritance; a new version gets its own UUID below
+    if (!newVersion && _parentUuid == _uuid) {
         _parentUuid = QString();
     }
 

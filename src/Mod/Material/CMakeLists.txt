@@ -316,6 +316,7 @@ set(MaterialTest_Files
     materialtests/TestMaterialDocument.py
     materialtests/TestMaterialFilter.py
     materialtests/TestMaterialIniCards.py
+    materialtests/TestMaterialSave.py
 )
 
 ADD_CUSTOM_TARGET(MaterialTest ALL

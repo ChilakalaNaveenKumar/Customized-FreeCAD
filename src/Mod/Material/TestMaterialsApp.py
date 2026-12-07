@@ -33,3 +33,4 @@ from materialtests.TestMaterials import MaterialTestCases
 from materialtests.TestMaterialCreation import MaterialCreationTestCases
 from materialtests.TestMaterialFilter import MaterialFilterTestCases
 from materialtests.TestMaterialIniCards import MaterialIniCardTestCases
+from materialtests.TestMaterialSave import MaterialSaveTestCases
