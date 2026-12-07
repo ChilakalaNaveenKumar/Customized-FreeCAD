@@ -11,6 +11,7 @@
 #include <App/Document.h>
 #include <App/DocumentObject.h>
 #include <Gui/Selection/Selection.h>
+#include <Gui/Selection/SelectionFilter.h>
 #include <Gui/Selection/SoFCUnifiedSelection.h>
 
 namespace
@@ -165,4 +166,16 @@ TEST(SelectionPickPolicyTest, keepsPreferredPickWhenNoCandidatePassesGate)
     };
 
     EXPECT_EQ(Gui::SelectionPickPolicy::choosePreferredPick(candidates), 0U);
+}
+
+// PIT-P0274: filters and gates must reject a missing object instead of dereferencing it
+TEST_F(SelectionTest, testSelectionFilterRejectsNullObject)
+{
+    Gui::SelectionFilter filter("SELECT App::FeatureTest");
+    ASSERT_TRUE(filter.isValid());
+    EXPECT_FALSE(filter.test(nullptr, nullptr));
+
+    Gui::SelectionFilterGate gate("SELECT App::FeatureTest");
+    EXPECT_FALSE(gate.allow(_doc, nullptr, nullptr));
+    EXPECT_TRUE(gate.allow(_doc, _allowedObject, nullptr));
 }

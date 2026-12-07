@@ -75,7 +75,7 @@ SelectionFilterGate::~SelectionFilterGate()
 
 bool SelectionFilterGate::allow(App::Document* /*pDoc*/, App::DocumentObject* pObj, const char* sSubName)
 {
-    return Filter->test(pObj, sSubName);
+    return Filter && Filter->test(pObj, sSubName);
 }
 
 std::unordered_set<std::string> SelectionFilterGate::getGatedTypes(
@@ -88,6 +88,9 @@ std::unordered_set<std::string> SelectionFilterGate::getGatedTypes(
         allTypesForGeometry.end(),
         std::inserter(allowedTypes, allowedTypes.begin()),
         [&](const char* type) {
+            if (!Filter || !Filter->getAst()) {
+                return false;
+            }
             return std::ranges::any_of(Filter->getAst()->Objects, [type](const Node_ObjectPtr& node) {
                 if (node->SubName.empty()) {
                     return true;
@@ -242,7 +245,7 @@ bool SelectionFilter::match()
 
 bool SelectionFilter::test(App::DocumentObject* pObj, const char* sSubName)
 {
-    if (!Ast) {
+    if (!Ast || !pObj) {
         return false;
     }
 
