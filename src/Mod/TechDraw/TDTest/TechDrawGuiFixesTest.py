@@ -517,6 +517,57 @@ class TechDrawGuiFixesTest(unittest.TestCase):
         faces = [c for c in item.childItems() if c.type() == 65536 + 20 and c.zValue() == 40]
         self.assertEqual(len(faces), 2)
 
+    def testSectionThroughModelledNptThreadHasCutFace(self):
+        """GH-34801: the cut face of a block with a modelled 1/4 NPT thread is found"""
+        import Part
+        import TechDrawGui
+
+        V = FreeCAD.Vector
+        body = self.doc.addObject("PartDesign::Body", "Body")
+        sketch = body.newObject("Sketcher::SketchObject", "BlockSketch")
+        sketch.AttachmentSupport = (self.doc.getObject("XY_Plane"), [""])
+        sketch.MapMode = "FlatFace"
+        corners = [V(-12, -12), V(12, -12), V(12, 12), V(-12, 12)]
+        for i in range(4):
+            sketch.addGeometry(Part.LineSegment(corners[i], corners[(i + 1) % 4]))
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = sketch
+        pad.Length = 30
+        self.doc.recompute()
+        top = [i for i, f in enumerate(pad.Shape.Faces, 1) if abs(f.CenterOfMass.z - 30) < 1e-6]
+        centre = body.newObject("Sketcher::SketchObject", "HoleSketch")
+        centre.AttachmentSupport = (pad, ["Face%d" % top[0]])
+        centre.MapMode = "FlatFace"
+        centre.addGeometry(Part.Circle(V(0, 0, 0), V(0, 0, 1), 3))
+        hole = body.newObject("PartDesign::Hole", "Hole")
+        hole.Profile = centre
+        hole.ThreadType = "NPT"
+        hole.ThreadSize = "1/4"
+        hole.Threaded = True
+        hole.ModelThread = True
+        hole.DepthType = "Dimension"
+        hole.Depth = 14.2
+        hole.DrillPoint = "Flat"
+        self.doc.recompute()
+        self.assertTrue(hole.Shape.isValid())
+
+        self.view.Source = [body]
+        self.view.Direction = (0.0, 0.0, 1.0)
+        section = self.doc.addObject("TechDraw::DrawViewSection", "Section")
+        self.page.addView(section)
+        section.Source = [body]
+        section.BaseView = self.view
+        section.Direction = (0.0, 1.0, 0.0)
+        section.SectionNormal = (0.0, 1.0, 0.0)
+        section.SectionOrigin = (0.0, 0.0, 15.0)
+        self.doc.recompute()
+        self.waitForViews()
+        wait(1500)
+        scene = TechDrawGui.getSceneForPage(self.page)
+        item = [i for i in scene.items() if i.data(0) == "QGIV" and i.data(1) == section.Name][0]
+        faces = [c for c in item.childItems() if c.type() == 65536 + 20 and c.zValue() == 40]
+        self.assertGreaterEqual(len(faces), 1)
+
     def testDimensionArrowStyleNoneDrawsNothing(self):
         """PIT-P0742: with the arrow style preference NONE the dimension arrows are empty"""
         import TechDrawGui
