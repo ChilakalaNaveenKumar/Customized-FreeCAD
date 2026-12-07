@@ -344,3 +344,11 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
                     ]
                     self.assertTrue(corners <= set(points))
                     self.assertEqual(points[0], points[-1])
+
+    def test110_shape_doc_from_bytes_removes_its_temp_file_on_error(self):
+        from Path.Tool.shape.doc import ShapeDocFromBytes
+
+        holder = ShapeDocFromBytes(b"this is not a FreeCAD file")
+        with self.assertRaises(Exception):
+            holder.__enter__()
+        self.assertFalse(os.path.exists(holder._temp_file))

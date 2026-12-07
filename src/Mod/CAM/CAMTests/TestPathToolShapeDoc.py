@@ -167,12 +167,10 @@ class TestPathToolShapeDoc(unittest.TestCase):
 
             self.assertEqual(cm.exception, load_error)
 
-            # Verify temp file was created before the exception
+            # The temp file existed when openDocument was called, and is removed again
             mock_open_doc.assert_called_once()
             temp_file_path = mock_open_doc.call_args[0][0]
-            self.assertTrue(os.path.exists(temp_file_path))
-            with open(temp_file_path, "rb") as f:
-                self.assertEqual(f.read(), content)
+            self.assertFalse(os.path.exists(temp_file_path))
 
             mock_get_doc.assert_not_called()
             # closeDocument is called in __exit__ only if _doc is not None,

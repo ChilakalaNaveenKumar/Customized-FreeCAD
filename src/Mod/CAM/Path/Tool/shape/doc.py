@@ -190,9 +190,14 @@ class ShapeDocFromBytes:
         # Open the document from the temporary file
         # Use a specific name to avoid clashes if multiple docs are open
         # Open the document from the temporary file
-        self._doc = FreeCAD.openDocument(self._temp_file, hidden=True)
-        if not self._doc:
-            raise RuntimeError(f"Failed to open document from {self._temp_file}")
+        try:
+            self._doc = FreeCAD.openDocument(self._temp_file, hidden=True)
+            if not self._doc:
+                raise RuntimeError(f"Failed to open document from {self._temp_file}")
+        except BaseException:
+            # __exit__ does not run when __enter__ fails, so clean up here
+            self.__exit__(None, None, None)
+            raise
         return self._doc
 
     def __exit__(self, exc_type, exc_value, traceback) -> None:
