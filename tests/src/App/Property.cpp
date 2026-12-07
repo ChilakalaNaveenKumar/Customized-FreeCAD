@@ -940,9 +940,38 @@ TEST(PropertyPythonObjectRestore, refusesStandardLibraryClass)
         "exec('class P:\\n    pass\\n', _m.__dict__)\n"
         "sys.modules['fcRestoreProbe'] = _m\n"
     );
-    EXPECT_TRUE(restoresPythonClass("fcRestoreProbe", "P"));
+    EXPECT_FALSE(restoresPythonClass("fcRestoreProbe", "P"));
     EXPECT_FALSE(restoresPythonClass("json.decoder", "JSONDecoder"));
     EXPECT_FALSE(restoresPythonClass("json", "JSONDecoder"));
+}
+
+// OUR-KG-11: an already loaded module is trusted only if it lives in a FreeCAD Mod folder
+TEST(PropertyPythonObjectRestore, loadedModuleMustLiveInFreeCADFolder)
+{
+    tests::initApplication();
+    Base::Interpreter().runString(
+        "import sys, os, tempfile, importlib, FreeCAD\n"
+        "_kd = os.path.realpath(tempfile.mkdtemp())\n"
+        "for _n in ('fcsitemod', 'fcmodmod'):\n"
+        "    os.makedirs(os.path.join(_kd, _n))\n"
+        "    open(os.path.join(_kd, _n, _n + '.py'), 'w').write('class P:\\n    pass\\n')\n"
+        "    sys.path.insert(0, os.path.join(_kd, _n))\n"
+        "    importlib.import_module(_n)\n"
+        "FreeCAD.__ModDirs__.append(os.path.join(_kd, 'fcmodmod'))\n"
+        "import __main__\n"
+        "exec('class FcMainProbe:\\n    pass\\n', __main__.__dict__)\n"
+    );
+    EXPECT_FALSE(restoresPythonClass("fcsitemod", "P"));
+    EXPECT_TRUE(restoresPythonClass("fcmodmod", "P"));
+    EXPECT_TRUE(restoresPythonClass("__main__", "FcMainProbe"));
+    Base::Interpreter().runString(
+        "import shutil\n"
+        "FreeCAD.__ModDirs__.remove(os.path.join(_kd, 'fcmodmod'))\n"
+        "for _n in ('fcsitemod', 'fcmodmod'):\n"
+        "    sys.path.remove(os.path.join(_kd, _n))\n"
+        "    sys.modules.pop(_n, None)\n"
+        "shutil.rmtree(_kd)\n"
+    );
 }
 
 // PIT-P0110: checking "pkg.sub" must not run pkg/__init__.py of a package outside FreeCAD

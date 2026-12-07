@@ -35,6 +35,7 @@
 #include <Base/Reader.h>
 #include <Base/Writer.h>
 
+#include "Application.h"
 #include "PropertyPythonObject.h"
 #include "DocumentObject.h"
 
@@ -93,6 +94,10 @@ bool isAllowedModule(const std::string& moduleName)
         return false;
     }
 
+    if (moduleName == "__main__") {
+        return true;  // proxies defined in the console or a running macro
+    }
+
     // 0) Never the standard library: an already loaded stdlib class (e.g. one whose __del__
     // deletes a file named by an attribute) must not be instantiated from file data.
     std::string::size_type dot = moduleName.find('.');
@@ -105,13 +110,68 @@ bool isAllowedModule(const std::string& moduleName)
         }
     }
 
-    // 1) Already loaded? Must be safe.
-    if (sysModules.hasKey(moduleName)) {
+    // Use FreeCAD.__ModDirs__ as the authoritative list of allowed module directories.
+    // This is populated during startup by FreeCADInit.py and includes built-in workbenches,
+    // user addons, and any additional configured module paths.
+    Py::Module freecad(PyImport_ImportModule("FreeCAD"), true);
+    if (!freecad.hasAttr("__ModDirs__") or !freecad.hasAttr("__MacroDirs__")) {
+        throw Py::RuntimeError("FreeCAD.__ModDirs__ or FreeCAD.__MacroDirs__ not set -- FreeCADInit.py has not run yet");
+    }
+    Py::List allowedDirs(freecad.getAttr("__ModDirs__"));
+    allowedDirs.extend(freecad.getAttr("__MacroDirs__"));
+    Py::Module osPath(PyImport_ImportModule("os.path"), true);
+    Py::Callable realpath(osPath.getAttr("realpath"));
+    for (const std::string& dir :
+         {Application::getHomePath() + "Ext",
+          Application::getUserAppDataDir() + "AdditionalPythonPackages"}) {
+        Py::Tuple args(1);
+        args.setItem(0, Py::String(dir));
+        allowedDirs.append(realpath.apply(args));
+    }
+    const int allowedDirsSize = static_cast<int>(allowedDirs.size());
+
+    auto isUnderFreeCAD = [&](const std::string& path) {
+        for (int i = 0; i < allowedDirsSize; ++i) {
+            if (isUnderDirectory(path, Py::String(allowedDirs[i]).as_std_string())) {
+                return true;
+            }
+        }
+        return false;
+    };
+    // A loaded module is trusted only if its file (or, for a namespace package, every
+    // search location) lives in a FreeCAD Mod/Macro/Ext folder
+    auto loadedModuleIsUnderFreeCAD = [&](const std::string& name) {
+        Py::Object mod = sysModules.getItem(name);
+        Py::Object file = mod.hasAttr("__file__") ? mod.getAttr("__file__") : Py::None();
+        if (!file.isString() && mod.hasAttr("__spec__") && !mod.getAttr("__spec__").isNone()
+            && mod.getAttr("__spec__").hasAttr("origin")) {
+            file = mod.getAttr("__spec__").getAttr("origin");
+        }
+        if (file.isString()) {
+            return isUnderFreeCAD(Py::String(file).as_std_string());
+        }
+        if (!mod.hasAttr("__path__")) {
+            return false;
+        }
+        PyObject* list = PySequence_List(mod.getAttr("__path__").ptr());
+        if (!list) {
+            PyErr_Clear();
+            return false;
+        }
+        Py::List dirs(list, true);
+        return dirs.size() > 0 && std::all_of(dirs.begin(), dirs.end(), [&](const Py::Object& dir) {
+            return isUnderFreeCAD(Py::String(dir).as_std_string());
+        });
+    };
+
+    // 1) Already loaded from a FreeCAD folder? Safe.
+    if (sysModules.hasKey(moduleName) && loadedModuleIsUnderFreeCAD(moduleName)) {
         return true;
     }
 
-    // 2) Is it *in* an already loaded module? Safe.
-    if (dot != std::string::npos && sysModules.hasKey(topLevel)) {
+    // 2) Is it *in* an already loaded FreeCAD package? Safe.
+    if (dot != std::string::npos && sysModules.hasKey(topLevel)
+        && loadedModuleIsUnderFreeCAD(topLevel)) {
         return true;
     }
 
@@ -137,25 +197,6 @@ bool isAllowedModule(const std::string& moduleName)
         namesToTry.push_back(moduleName.substr(dot + 1));
     }
 
-    // Use FreeCAD.__ModDirs__ as the authoritative list of allowed module directories.
-    // This is populated during startup by FreeCADInit.py and includes built-in workbenches,
-    // user addons, and any additional configured module paths.
-    Py::Module freecad(PyImport_ImportModule("FreeCAD"), true);
-    if (!freecad.hasAttr("__ModDirs__") or !freecad.hasAttr("__MacroDirs__")) {
-        throw Py::RuntimeError("FreeCAD.__ModDirs__ or FreeCAD.__MacroDirs__ not set -- FreeCADInit.py has not run yet");
-    }
-    Py::List allowedDirs(freecad.getAttr("__ModDirs__"));
-    allowedDirs.extend(freecad.getAttr("__MacroDirs__"));
-    const int allowedDirsSize = static_cast<int>(allowedDirs.size());
-
-    auto isUnderFreeCAD = [&](const std::string& path) {
-        for (int i = 0; i < allowedDirsSize; ++i) {
-            if (isUnderDirectory(path, Py::String(allowedDirs[i]).as_std_string())) {
-                return true;
-            }
-        }
-        return false;
-    };
     auto findSpecOf = [&](const std::string& name) {
         try {
             Py::Tuple args(1);
