@@ -3,6 +3,8 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
 #include <ranges>
 #include <sstream>
 #include <string>
@@ -120,4 +122,28 @@ TEST_F(PropertyFileIncludedTest, acceptsPlainBasename)
     std::string transientDir = _doc->TransientDir.getValue();
     std::ranges::replace(transientDir, '\\', '/');
     EXPECT_EQ(std::string(_property->getValue()), transientDir + "/PartShape.brp");
+}
+
+// PIT-P0108: a failed copy of the new file keeps the embedded old file and its content
+TEST_F(PropertyFileIncludedTest, failedCopyKeepsPreviousFile)
+{
+    const auto dir = std::filesystem::temp_directory_path();
+    const auto first = dir / "fc_pfi_first.txt";
+    const auto second = dir / "fc_pfi_unreadable.txt";
+    std::ofstream(first.string()) << "first";
+    std::ofstream(second.string()) << "second";
+    _property->setValue(first.string().c_str());
+    const std::string embedded = _property->getValue();
+
+    std::filesystem::permissions(second, std::filesystem::perms::none);
+    EXPECT_THROW(_property->setValue(second.string().c_str()), Base::FileSystemError);
+    std::filesystem::permissions(second, std::filesystem::perms::owner_all);
+
+    EXPECT_EQ(std::string(_property->getValue()), embedded);
+    std::ifstream in(embedded);
+    std::string content;
+    in >> content;
+    EXPECT_EQ(content, "first");
+    std::filesystem::remove(first);
+    std::filesystem::remove(second);
 }

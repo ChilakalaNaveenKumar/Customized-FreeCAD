@@ -159,13 +159,28 @@ void PropertyFileIncluded::setValue(const char* sFile, const char* sName)
 
         aboutToSetValue();  // undo/redo by moving the file away with temp name
 
-        // remove old file (if not moved by undo)
+        // remove old file (if not moved by undo); it is kept aside until the new one is in place
         Base::FileInfo value(_cValue);
         std::string pathAct = value.dirPath();
+        const std::string oldValue = _cValue;
+        const std::string oldBaseName = _BaseFileName;
+        std::string backup;
         if (value.exists()) {
             value.setPermissions(Base::FileInfo::ReadWrite);
-            value.deleteFile();
+            backup = Base::FileInfo::getTempFileName(nullptr, pathAct.c_str());
+            if (!Base::FileInfo(oldValue).renameFile(backup.c_str())) {
+                backup.clear();
+                value.deleteFile();
+            }
         }
+        auto rollback = [&]() {
+            if (!backup.empty() && Base::FileInfo(backup).renameFile(oldValue.c_str())) {
+                Base::FileInfo(oldValue).setPermissions(Base::FileInfo::ReadOnly);
+            }
+            _cValue = oldValue;
+            _BaseFileName = oldBaseName;
+            hasSetValue();
+        };
 
         // if a special name given, use this instead
         if (sName) {
@@ -213,6 +228,7 @@ void PropertyFileIncluded::setValue(const char* sFile, const char* sName)
             if (!done) {
                 std::stringstream str;
                 str << "Cannot rename file " << file.filePath() << " to " << _cValue;
+                rollback();
                 throw Base::FileSystemError(str.str());
             }
 
@@ -248,6 +264,7 @@ void PropertyFileIncluded::setValue(const char* sFile, const char* sName)
             if (!done) {
                 std::stringstream str;
                 str << "Cannot copy file from " << file.filePath() << " to " << _cValue;
+                rollback();
                 throw Base::FileSystemError(str.str());
             }
 
@@ -256,6 +273,9 @@ void PropertyFileIncluded::setValue(const char* sFile, const char* sName)
             dst.setPermissions(Base::FileInfo::ReadOnly);
         }
 
+        if (!backup.empty()) {
+            Base::FileInfo(backup).deleteFile();
+        }
         hasSetValue();
     }
 }
