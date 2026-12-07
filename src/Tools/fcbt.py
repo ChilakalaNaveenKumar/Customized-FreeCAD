@@ -43,8 +43,6 @@ elif Cmd == "distbin" or Cmd == "db":
     import fcbt.DistBin
 elif Cmd == "distsetup" or Cmd == "di":
     import fcbt.DistSetup
-elif Cmd == "distsetup" or Cmd == "dui":
-    import fcbt.DistUserSetup
 elif Cmd == "distall" or Cmd == "da":
     import fcbt.DistSrc
     import fcbt.DistBin

@@ -83,7 +83,7 @@ SrcFilter = [
     "^ReleasePy$",
     "^Attic$",
     "^CVS$",
-    "^moc_\\.*$",
+    "^moc_.*$",
     "^.*\\.opt$",
     "^.*\\.ilg$",
     "^.*\\.ps$",
@@ -111,8 +111,8 @@ SrcFilter = [
 ]
 
 BinFilter = [
-    "^Plugin\\.*$",
-    "^Standard\\.*$",
+    "^Plugin.*$",
+    "^Standard.*$",
     "^.*\\.xml$",
     "^.*\\.log$",
     "^.*\\.pdb$",
@@ -165,7 +165,7 @@ ModFilter = [
     "^CVS$",
     "^Attic$",
     "^.*\\.opt$",
-    "^.*_d\.pyd$",
+    "^.*_d\\.pyd$",
     "^.*\\.opt$",
     "^.*\\.ilg$",
     "^.*\\.ps$",

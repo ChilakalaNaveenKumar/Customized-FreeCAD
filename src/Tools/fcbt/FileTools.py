@@ -46,9 +46,9 @@ def cpall(dirFrom, dirTo):
                     print("copying", pathFrom, "to", pathTo)
                 cpfile(pathFrom, pathTo)
                 fcount = fcount + 1
-            except Exception:
+            except Exception as e:
                 print("Error copying", pathFrom, "to", pathTo, "--skipped")
-                print(sys.exc_type, sys.exc_value)
+                print(type(e), e)
         else:
             if verbose:
                 print("copying dir", pathFrom, "to", pathTo)
@@ -89,9 +89,9 @@ def cpallWithFilter(dirFrom, dirTo, MatchList):
                         print("copying", pathFrom, "to", pathTo)
                     cpfile(pathFrom, pathTo)
                     fcount = fcount + 1
-                except Exception:
+                except Exception as e:
                     print("Error copying", pathFrom, "to", pathTo, "--skipped")
-                    print(sys.exc_type, sys.exc_value)
+                    print(type(e), e)
             else:
                 if verbose:
                     print("copying dir", pathFrom, "to", pathTo)

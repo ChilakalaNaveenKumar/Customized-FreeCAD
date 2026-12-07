@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
 # shell and operating system
-import os, sys
+import os, subprocess, sys
 
 # sys.path.append( "E:\\Develop\\Projekte\\FreeCADWin\\src\\Tools" )
 
@@ -45,6 +45,8 @@ FileTools.cpallWithFilter(
 
 # ====================================================================
 # zipping an archive
-os.popen("7z a -tzip " + DistDir + DistSrc + ".zip " + DistDir + DistSrc + " -mx9")
+subprocess.run(
+    ["7z", "a", "-tzip", DistDir + DistSrc + ".zip", DistDir + DistSrc, "-mx9"], check=False
+)
 
 FileTools.rmall(DistDir + DistSrc)
