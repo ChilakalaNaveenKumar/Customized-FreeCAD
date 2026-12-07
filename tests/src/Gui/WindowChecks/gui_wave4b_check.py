@@ -70,7 +70,8 @@ def t_32901():
     view.setBackgroundColor(0.0, 0.0, 1.0)
     pump(800)
     mdi = Gui.getMainWindow().findChild(QtWidgets.QMdiArea)
-    gl = [w for w in mdi.findChildren(QtOpenGLWidgets.QOpenGLWidget) if w.width() > 50][0]
+    sub = mdi.activeSubWindow() or mdi.subWindowList()[-1]
+    gl = [w for w in sub.findChildren(QtOpenGLWidgets.QOpenGLWidget) if w.width() > 50][0]
     view.setBackgroundColor(1.0, 0.0, 0.0)  # no event processing before the grab
     img = gl.grabFramebuffer()
     c = QtGui.QColor(img.pixel(img.width() // 2, 5))
@@ -227,6 +228,41 @@ def t_17904():
         shown,
         "PASS" if before == 0 and shown else "FAIL",
     )
+
+
+def t_13031():
+    # saveImage right after showing an object in front of the fitted box draws it (GH-13031)
+    doc = App.newDocument("T13031")
+    rear = doc.addObject("Part::Box", "Rear")
+    plate = doc.addObject("Part::Box", "Plate")
+    plate.Length = plate.Width = 60
+    plate.Height = 1
+    d = App.Vector(1, -1, 1).normalize()
+    rot = App.Rotation(App.Vector(0, 0, 1), d)
+    plate.Placement = App.Placement(
+        App.Vector(5, 5, 5) + d * 15 - rot.multVec(App.Vector(30, 30, 0)), rot
+    )
+    doc.recompute()
+    plate.ViewObject.ShapeColor = (1.0, 0.0, 0.0)
+    view = Gui.ActiveDocument.ActiveView
+    path = os.path.join(tempfile.mkdtemp(), "t13031.png")
+    res = {}
+    for cam in ("Orthographic", "Perspective"):
+        view.setCameraType(cam)
+        plate.Visibility = False
+        view.viewIsometric()
+        view.fitAll()
+        plate.Visibility = True
+        view.saveImage(path, 300, 300, "#9D0A9D")
+        im = QtGui.QImage(path)
+        res[cam] = sum(
+            1
+            for y in range(0, 300, 3)
+            for x in range(0, 300, 3)
+            if QtGui.QColor(im.pixel(x, y)).red() > 150 and QtGui.QColor(im.pixel(x, y)).blue() < 60
+        )
+    App.closeDocument(doc.Name)
+    log("GH-13031 red plate samples:", res, "PASS" if all(v > 50 for v in res.values()) else "FAIL")
 
 
 def property_editors():

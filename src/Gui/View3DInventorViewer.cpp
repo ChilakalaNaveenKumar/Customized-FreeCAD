@@ -193,6 +193,40 @@ namespace
 {
 constexpr qint64 DimensionPaneUpdateIntervalMs = 100;
 
+// Offscreen captures bypass SoRenderManager, which fits near/far to the scene on every
+// on-screen frame; without this an object shown since then can be clipped (GH-13031)
+void fitClippingPlanes(SoCamera* camera, SoNode* scene, const SbViewportRegion& vp)
+{
+    if (!camera || !scene) {
+        return;
+    }
+    SoGetBoundingBoxAction action(vp);
+    action.apply(scene);
+    SbXfBox3f xbox = action.getXfBoundingBox();
+    if (xbox.isEmpty()) {
+        return;
+    }
+    SbMatrix mat;
+    mat.setTranslate(-camera->position.getValue());
+    xbox.transform(mat);
+    mat = camera->orientation.getValue().inverse();
+    xbox.transform(mat);
+    const SbBox3f box = xbox.project();
+    float nearval = -box.getMax()[2];
+    const float farval = -box.getMin()[2];
+    if (farval <= 0.0F) {
+        return;
+    }
+    if (camera->isOfType(SoPerspectiveCamera::getClassTypeId())) {
+        // as SoRenderManager's VARIABLE_NEAR_PLANE with its default 0.6 and 24 depth bits
+        float nearlimit = farval / std::pow(2.0F, std::floor(24.0F * 0.4F));
+        nearval = std::max(nearval, nearlimit);
+    }
+    constexpr float slack = 0.001F;
+    camera->nearDistance = nearval * (1.0F - slack);
+    camera->farDistance = farval * (1.0F + slack);
+}
+
 struct DimensionPaneState
 {
     QString text;
@@ -2536,6 +2570,7 @@ void View3DInventorViewer::savePicture(
     }
 
     SoCamera* camera = getSoRenderManager()->getCamera();
+    fitClippingPlanes(camera, getSoRenderManager()->getSceneGraph(), vp);
 
     if (useBackground) {
         root->addChild(backgroundroot);
@@ -3225,6 +3260,11 @@ bool View3DInventorViewer::renderToFramebuffer(
         gl.apply(this->getSoRenderManager()->getSceneGraph());
     }
     else {
+        fitClippingPlanes(
+            this->getSoRenderManager()->getCamera(),
+            this->getSoRenderManager()->getSceneGraph(),
+            SbViewportRegion(width, height)
+        );
         gl.apply(this->getSoRenderManager()->getCamera());
         SoNode* scene = this->getSceneGraph();
         gl.apply(scene == this->viewerSceneRoot ? this->selectionRoot : scene);
