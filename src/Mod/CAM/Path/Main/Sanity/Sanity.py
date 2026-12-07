@@ -52,6 +52,15 @@ else:
     Path.Log.setLevel(Path.Log.Level.INFO, Path.Log.thisModule())
 
 
+def _operations(group):
+    """The operations of a Job's Operations group, looking inside nested groups."""
+    for op in group:
+        if hasattr(op, "Path"):
+            yield op
+        elif hasattr(op, "Group"):
+            yield from _operations(op.Group)
+
+
 class CAMSanity:
     # Toggle: True = use thumbnail, False = always use fallback image
     USE_TOOL_THUMBNAIL = False
@@ -247,7 +256,7 @@ class CAMSanity:
             fname = obj.PostProcessorOutputFile
             data["outputfilename"] = os.path.splitext(os.path.basename(fname))[0]
 
-        for op in obj.Operations.Group:
+        for op in _operations(obj.Operations.Group):
             if "Stop" in op.Name and hasattr(op, "Stop") and op.Stop is True:
                 data["optionalstops"] = "True"
 
@@ -291,7 +300,7 @@ class CAMSanity:
         deleted op (Path.Op.Base.RemovedOp) generates no toolpath, so the program is
         missing its moves and the squawk is a CAUTION."""
         squawks = []
-        for op in self.job.Operations.Group:
+        for op in _operations(self.job.Operations.Group):
             base_op = PathDressup.baseOp(op)
             proxy = getattr(base_op, "Proxy", None)
             if not hasattr(proxy, "opDeprecationNotice"):
@@ -341,7 +350,7 @@ class CAMSanity:
         # the tool goes. The Job's own Path is empty; its range is its
         # operations'.
         placed = {}
-        for op in obj.Operations.Group:
+        for op in _operations(obj.Operations.Group):
             path = PathUtils.getPathWithPlacement(op)
             if path.BoundBox.isValid():
                 placed[op.Name] = path.BoundBox
@@ -353,7 +362,7 @@ class CAMSanity:
         data["jobDescription"] = obj.Description
 
         data["operations"] = []
-        for op in obj.Operations.Group:
+        for op in _operations(obj.Operations.Group):
             oplabel = op.Label
             Path.Log.debug(oplabel)
             ctime = op.CycleTime if hasattr(op, "CycleTime") else "00:00:00"
@@ -544,7 +553,7 @@ class CAMSanity:
                 )
 
             used = False
-            for op in obj.Operations.Group:
+            for op in _operations(obj.Operations.Group):
                 base_op = PathDressup.baseOp(op)
                 if hasattr(base_op, "ToolController") and base_op.ToolController is TC:
                     used = True

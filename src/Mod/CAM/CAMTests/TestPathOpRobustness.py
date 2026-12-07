@@ -386,3 +386,23 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
 
         provider = ViewProvider(FakeViewObject(), "Job")
         provider._onEditCallback(True)  # must do nothing instead of importing None
+
+    def test114_sanity_run_data_with_operation_subgroup(self):
+        from unittest.mock import patch
+        from Path.Main.Sanity import Sanity
+        from Path.Main.Sanity.ImageBuilder import DummyImageBuilder
+
+        op = PathCustom.Create("Op", parentJob=self.job)
+        op.ToolController.Tool.Diameter = 5.0
+        group = self.doc.addObject("App::DocumentObjectGroup", "OpGroup")
+        self.job.Operations.addObject(group)
+        self.doc.recompute()
+        with patch(
+            "Path.Main.Sanity.ImageBuilder.ImageBuilderFactory.get_image_builder",
+            return_value=DummyImageBuilder("."),
+        ):
+            sanity = Sanity.CAMSanity(
+                self.job, output_file=os.path.join(tempfile.gettempdir(), "s.html")
+            )
+        data = sanity._runData()
+        self.assertEqual([o["opName"] for o in data["operations"]], ["Op"])
