@@ -50,6 +50,7 @@
 #include <QStatusBar>
 #include <QThread>
 #include <QTimer>
+#include <functional>
 #include <QToolBar>
 #include <QUrlQuery>
 #include <QWhatsThis>
@@ -2134,6 +2135,38 @@ void MainWindow::switchToDockedMode()
     }
 }
 
+namespace
+{
+// Calls a function once, at the first resize after the main window became maximized
+class MaximizedResizeWatcher: public QObject
+{
+public:
+    MaximizedResizeWatcher(QWidget* window, std::function<void()> func)
+        : QObject(window)
+        , window(window)
+        , func(std::move(func))
+    {
+        QTimer::singleShot(5000, this, [this]() { deleteLater(); });  // never wait forever
+    }
+
+    bool eventFilter(QObject* obj, QEvent* ev) override
+    {
+        if (obj == window && ev->type() == QEvent::Resize && window->isMaximized() && func) {
+            auto f = std::move(func);
+            func = nullptr;
+            window->removeEventFilter(this);
+            QTimer::singleShot(0, window, f);
+            deleteLater();
+        }
+        return false;
+    }
+
+private:
+    QWidget* window;
+    std::function<void()> func;
+};
+}  // namespace
+
 void MainWindow::loadWindowSettings()
 {
     QString vendor = QString::fromStdString(App::Application::Config()["ExeVendor"]);
@@ -2219,6 +2252,23 @@ void MainWindow::loadWindowSettings()
     std::clog << "Main window restored" << std::endl;
 
     max ? showMaximized() : show();
+
+    if (max && !windowState.isEmpty()) {
+        // dock sizes were saved for the maximized window but restored at its normal size:
+        // apply them once more when it has reached the maximized size (GH-18353)
+        auto reapply = [this, windowState]() {
+            Base::StateLocker guard(d->_restoring);
+            d->restoreWindowState(windowState);
+            ToolBarManager::getInstance()->restoreState();
+        };
+        if (isMaximized() && size() != winSize) {
+            QTimer::singleShot(0, this, reapply);
+        }
+        else {
+            auto filter = new MaximizedResizeWatcher(this, reapply);
+            installEventFilter(filter);
+        }
+    }
 
     // make menus and tooltips usable in fullscreen under Windows, see issue #7563
 #if defined(Q_OS_WIN)
