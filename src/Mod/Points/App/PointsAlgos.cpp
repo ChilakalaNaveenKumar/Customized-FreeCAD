@@ -27,6 +27,7 @@
 #ifdef FC_OS_LINUX
 # include <unistd.h>
 #endif
+#include <limits>
 #include <memory>
 #include <sstream>
 
@@ -245,7 +246,7 @@ public:
     {
         T c = static_cast<T>(f);
         std::ostringstream oss;
-        oss.precision(7);
+        oss.precision(std::numeric_limits<T>::max_digits10);
         oss.setf(std::ostringstream::showpoint);
         oss << c;
         return oss.str();
