@@ -29,6 +29,9 @@
 
 #include <FCConfig.h>
 
+#include <memory>
+#include <type_traits>
+
 #ifdef FCUseFreeType
 
 # include <iostream>
@@ -102,6 +105,9 @@ PyObject* FT2FC(
     std::string FontSpec;
     std::string tmpPath = FontPath;  // can't concat const char*
     std::string tmpName = FontName;
+    if (!tmpPath.empty() && tmpPath.back() != '/' && tmpPath.back() != '\\') {
+        tmpPath += '/';
+    }
     FontSpec = tmpPath + tmpName;
     return (FT2FC(PyUString, length, FontSpec.c_str(), stringheight, tracking));
 }
@@ -134,7 +140,11 @@ PyObject* FT2FC(
         ErrorMsg << "FT_Init_FreeType failed: " << error;
         throw std::runtime_error(ErrorMsg.str());
     }
-
+    // releases the library (and its faces) on every exit path
+    std::unique_ptr<std::remove_pointer_t<FT_Library>, decltype(&FT_Done_FreeType)> libGuard(
+        FTLib,
+        &FT_Done_FreeType
+    );
 
     std::ifstream fontfile;
 # ifdef FC_OS_WIN32
@@ -209,12 +219,6 @@ PyObject* FT2FC(
 
         PenPos += cadv;
         prevchar = currchar;
-    }
-
-    error = FT_Done_FreeType(FTLib);
-    if (error) {
-        ErrorMsg << "FT_Done_FreeType failed: " << error;
-        throw std::runtime_error(ErrorMsg.str());
     }
 
     return Py::new_reference_to(CharList);

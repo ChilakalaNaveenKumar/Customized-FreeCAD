@@ -2,7 +2,9 @@
 
 #include <gtest/gtest.h>
 
+#include <BRepBuilderAPI_MakeFace.hxx>
 #include <BRepMesh_IncrementalMesh.hxx>
+#include <BRepPrimAPI_MakeBox.hxx>
 #include <BRepPrimAPI_MakeSphere.hxx>
 #include <BRepTools.hxx>
 #include <BRep_Builder.hxx>
@@ -16,7 +18,10 @@
 
 #include <App/Application.h>
 #include <Base/Tools.h>
+#include <Base/Exception.h>
+#include <Mod/Part/App/GizmoHelper.h>
 #include <Mod/Part/App/Tools.h>
+#include <Mod/Part/App/TopoShape.h>
 #include <src/App/InitApplication.h>
 
 namespace
@@ -99,4 +104,25 @@ TEST_F(PartToolsTest, testAnEdgeWithoutACurveYieldsNoPolygon)
     const Handle(Poly_Polygon3D) poly = Part::Tools::polygonOfEdge(pole, loc);
 
     EXPECT_TRUE(poly.IsNull());
+}
+
+TEST_F(PartToolsTest, testIsConcaveWithoutIntersectionIsFalse)
+{
+    TopoDS_Shape sphere = BRepPrimAPI_MakeSphere(1.0).Shape();
+    TopExp_Explorer xp(sphere, TopAbs_FACE);
+    ASSERT_TRUE(xp.More());
+    const TopoDS_Face face = TopoDS::Face(xp.Current());
+
+    EXPECT_FALSE(Part::Tools::isConcave(face, gp_Pnt(100.0, 100.0, 0.0), gp_Dir(0.0, 0.0, 1.0)));
+}
+
+TEST_F(PartToolsTest, testAdjacentFacesOfAFreeEdgeThrow)
+{
+    Part::TopoShape box(BRepPrimAPI_MakeBox(1.0, 1.0, 1.0).Shape());
+    Part::TopoShape edge = box.getSubTopoShape(TopAbs_EDGE, 1);
+    EXPECT_NO_THROW(getAdjacentFacesFromEdge(edge, box));
+
+    Part::TopoShape face(BRepBuilderAPI_MakeFace(gp_Pln(), -1.0, 1.0, -1.0, 1.0).Face());
+    Part::TopoShape freeEdge = face.getSubTopoShape(TopAbs_EDGE, 1);
+    EXPECT_THROW(getAdjacentFacesFromEdge(freeEdge, face), Base::RuntimeError);
 }

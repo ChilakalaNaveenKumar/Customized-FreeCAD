@@ -172,3 +172,15 @@ TEST_F(FuzzyBooleanTest, testCompletelyFailsTooBigFuzzy)
     Part::FuzzyHelper::setBooleanFuzzy(oldFuzzy);
     EXPECT_EQ(failed, 1);
 }
+
+TEST(FuzzyHelperTest, testFuzzyValueIsRestoredWhenTheFunctionThrows)
+{
+    const double before = Part::FuzzyHelper::getBooleanFuzzy();
+
+    EXPECT_THROW(
+        Part::FuzzyHelper::withBooleanFuzzy(before + 5.0, [] { throw std::runtime_error("fail"); }),
+        std::runtime_error
+    );
+
+    EXPECT_EQ(before, Part::FuzzyHelper::getBooleanFuzzy());
+}
