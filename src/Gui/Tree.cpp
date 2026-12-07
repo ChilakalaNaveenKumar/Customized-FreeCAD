@@ -6825,9 +6825,11 @@ int DocumentObjectItem::getSubName(std::ostringstream& str, App::DocumentObject*
         return NotGroup;
     }
     int ret = parent->getSubName(str, topParent);
+    bool passThroughPartGroup = false;
     if (ret != SuperGroup) {
         int group = parent->isGroup();
         if (group == NotGroup) {
+            passThroughPartGroup = (ret == PartGroup);
             if (ret != PartGroup) {
                 // Handle this situation,
                 //
@@ -6858,6 +6860,22 @@ int DocumentObjectItem::getSubName(std::ostringstream& str, App::DocumentObject*
     }
     else if (!obj->redirectSubName(str, topParent, object()->getObject())) {
         str << obj->getNameInDocument() << '.';
+    }
+
+    // A non-group inside a Std_Part may list children the part does not hold, e.g. the
+    // objects of a Draft Layer (hidden Group link): treat those like top level objects.
+    if (passThroughPartGroup && topParent) {
+        auto child = object()->getObject();
+        if (child && child->isAttachedToDocument()) {
+            std::string sub = str.str();
+            sub += child->getNameInDocument();
+            sub += '.';
+            if (topParent->getSubObject(sub.c_str()) != child) {
+                topParent = nullptr;
+                str.str("");
+                return NotGroup;
+            }
+        }
     }
     return ret;
 }
