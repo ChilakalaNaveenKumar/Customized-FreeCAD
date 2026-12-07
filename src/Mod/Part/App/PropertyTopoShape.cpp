@@ -61,7 +61,11 @@ using namespace Part;
 
 TYPESYSTEM_SOURCE(Part::PropertyPartShape, App::PropertyComplexGeoData)
 
-PropertyPartShape::PropertyPartShape() = default;
+PropertyPartShape::PropertyPartShape()
+{
+    // negative: beforeSave() has not prepared the next Save()
+    _HasherIndex = -1;
+}
 
 PropertyPartShape::~PropertyPartShape() = default;
 
@@ -388,8 +392,18 @@ void PropertyPartShape::Save(Base::Writer& writer) const
     // See SaveDocFile(), RestoreDocFile()
     writer.Stream() << writer.ind() << "<Part";
     auto owner = dynamic_cast<App::DocumentObject*>(getContainer());
-    if (owner && !_Shape.isNull() && _Shape.getElementMapSize() > 0 && !_Shape.Hasher.isNull()) {
-        writer.Stream() << " HasherIndex=\"" << _HasherIndex << '"';
+    const bool hasHashedMap = !_Shape.isNull() && _Shape.getElementMapSize() > 0
+        && !_Shape.Hasher.isNull();
+    // No beforeSave() ran: a stand-alone dump (dumpContent), not a document save.
+    // The string ids then need their own table to be readable in another document.
+    const bool ownHasher = _HasherIndex < 0 && hasHashedMap && !(owner && owner->isExporting());
+    if (ownHasher) {
+        _Shape.Hasher->clearMarks();
+        _Shape.beforeSave();
+        writer.Stream() << " OwnHasher=\"1\"";
+    }
+    else if (owner && hasHashedMap) {
+        writer.Stream() << " HasherIndex=\"" << std::max(_HasherIndex, 0) << '"';
         if (_SaveHasher) {
             writer.Stream() << " SaveHasher=\"1\"";
         }
@@ -425,7 +439,7 @@ void PropertyPartShape::Save(Base::Writer& writer) const
         writer.endCharStream() << '\n' << writer.ind() << "</Part>\n";
     }
 
-    if (_SaveHasher) {
+    if (_SaveHasher || ownHasher) {
         if (!toXML) {
             _Shape.Hasher->setPersistenceFileName(getFileName(".Table").c_str());
         }
@@ -443,6 +457,8 @@ void PropertyPartShape::Save(Base::Writer& writer) const
         }
         _Shape.Save(writer);
     }
+    _HasherIndex = -1;
+    _SaveHasher = false;
 }
 
 std::string PropertyPartShape::getElementMapVersion(bool restored) const
@@ -466,6 +482,7 @@ void PropertyPartShape::Restore(Base::XMLReader& reader)
 
     int hasher_idx = reader.getAttribute<int>("HasherIndex", -1);
     int save_hasher = reader.getAttribute<int>("SaveHasher", 0);
+    bool own_hasher = reader.getAttribute<int>("OwnHasher", 0) != 0;
 
     TopoShape shape;
 
@@ -485,7 +502,16 @@ void PropertyPartShape::Restore(Base::XMLReader& reader)
 
     reader.readEndElement("Part");
 
-    if (owner && hasher_idx >= 0) {
+    if (own_hasher) {
+        // stand-alone dump: the ids belong to the table stored with the shape
+        App::StringHasherRef hasher(new App::StringHasher);
+        hasher->Restore(reader);
+        if (owner && owner->getDocument()) {
+            owner->getDocument()->addStringHasher(hasher);
+        }
+        _Shape.Hasher = hasher;
+    }
+    else if (owner && hasher_idx >= 0) {
         _Shape.Hasher = owner->getDocument()->getStringHasher(hasher_idx);
         if (save_hasher) {
             _Shape.Hasher->Restore(reader);

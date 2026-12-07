@@ -259,6 +259,70 @@ class RegressionTests(unittest.TestCase):
             # cluster should contain all edges
             self.assertEqual(len(clusters[0]), i)
 
+    def _hashed_fuse(self, doc):
+        """A fuse over nested compounds of cuts: its element names use string ids."""
+        tool = doc.addObject("Part::Cylinder", "Tool")
+        tool.Radius = 1
+        tool.Height = 30
+        tool.Placement.Base = Vector(5, 5, -5)
+        cuts = []
+        for i in range(3):
+            wall = doc.addObject("Part::Box", "Wall%d" % i)
+            wall.Placement.Base = Vector(i * 20, 0, 0)
+            cut = doc.addObject("Part::Cut", "Cut%d" % i)
+            cut.Base = wall
+            cut.Tool = tool
+            cuts.append(cut)
+        comp = doc.addObject("Part::Compound", "Comp")
+        comp.Links = cuts
+        comp2 = doc.addObject("Part::Compound", "Comp2")
+        comp2.Links = [comp, doc.getObject("Wall0")]
+        comp3 = doc.addObject("Part::Compound", "Comp3")
+        comp3.Links = [comp2]
+        fuse = doc.addObject("Part::MultiFuse", "Fuse")
+        fuse.Shapes = [comp3, tool]
+        doc.recompute()
+        return fuse
+
+    def test_dumped_shape_keeps_string_ids_in_other_document(self):
+        """ELEMENTMAP-SID: a dumped Shape property carries its own string id table"""
+        fuse = self._hashed_fuse(self.Doc)
+        names = fuse.Shape.ElementReverseMap
+        hashed = sorted(k for k, v in names.items() if v.startswith("#"))
+        self.assertTrue(hashed, "the test shape must have hashed element names")
+        history = {k: fuse.Shape.getElementHistory(names[k]) for k in hashed}
+        blob = fuse.dumpPropertyContent("Shape")
+
+        other = newDocument("ElementMapSidOther")
+        path = os.path.join(FreeCAD.getTempPath(), "ElementMapSidOther.FCStd")
+        try:
+            # the other document has string ids of its own
+            self._hashed_fuse(other)
+            copy = other.addObject("Part::Feature", "Copy")
+            copy.restorePropertyContent("Shape", blob)
+            self.assertEqual(copy.Shape.ElementReverseMap, names)
+            for k in hashed:
+                self.assertEqual(copy.Shape.getElementHistory(names[k]), history[k], k)
+
+            # a second dump (after a document save) and a save + reopen keep them too
+            other.saveAs(path)
+            again = other.addObject("Part::Feature", "Again")
+            again.restorePropertyContent("Shape", copy.dumpPropertyContent("Shape"))
+            for k in hashed:
+                self.assertEqual(again.Shape.getElementHistory(names[k]), history[k], k)
+            other.save()
+            closeDocument(other.Name)
+            other = FreeCAD.openDocument(path)
+            for name in ("Copy", "Again"):
+                shape = other.getObject(name).Shape
+                self.assertEqual(shape.ElementReverseMap, names)
+                for k in hashed:
+                    self.assertEqual(shape.getElementHistory(names[k]), history[k], k)
+        finally:
+            closeDocument(other.Name)
+            if os.path.exists(path):
+                os.remove(path)
+
     def tearDown(self):
         """Clean up our test, optionally preserving the test document"""
         # This flag allows doing something like this:
