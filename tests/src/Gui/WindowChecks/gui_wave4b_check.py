@@ -1309,6 +1309,31 @@ def t_17587():
     )
 
 
+def t_29496():
+    # the group prefix is only hidden when that leaves the row names unique (GH-29496)
+    doc = App.newDocument("T29496")
+    both = doc.addObject("App::VarSet", "Both")
+    both.addProperty("App::PropertyLength", "Cam_Length", "Cam")
+    both.addProperty("App::PropertyLength", "Length", "Cam")
+    only = doc.addObject("App::VarSet", "Only")
+    only.addProperty("App::PropertyLength", "Cam_Length", "Cam")
+    doc.recompute()
+    editor = property_editor()
+    names = {}
+    for obj in (both, only):
+        Gui.Selection.clearSelection()
+        Gui.Selection.addSelection(doc.Name, obj.Name)
+        pump(1500)
+        grp = find_row(editor.model(), ["Cam"])
+        names[obj.Name] = [
+            editor.model().data(editor.model().index(r, 0, grp))
+            for r in range(editor.model().rowCount(grp))
+        ]
+    App.closeDocument(doc.Name)
+    ok = sorted(names["Both"]) == ["Cam_Length", "Length"] and names["Only"] == ["Length"]
+    log("GH-29496 rows of group Cam:", names, "PASS" if ok else "FAIL")
+
+
 # the property view detaches from the selection while the window is minimised (macOS cannot
 # restore it from a script), so these run first with the window shown
 NEEDS_WINDOW = {
@@ -1325,6 +1350,7 @@ NEEDS_WINDOW = {
     "t_34623",
     "t_15973",
     "t_34722",
+    "t_29496",
 }
 names = os.environ.get("TESTS", "").split()
 tests = [n for n in sorted(globals()) if n.startswith("t_") and (not names or n in names)]

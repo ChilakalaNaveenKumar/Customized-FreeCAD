@@ -24,6 +24,8 @@
 #include <algorithm>
 #include <limits>
 #include <boost/algorithm/string/predicate.hpp>
+#include <set>
+#include <string>
 
 #include <Base/Tools.h>
 
@@ -254,12 +256,21 @@ QModelIndex PropertyModel::propertyIndexFromPath(const QStringList& path) const
     return index;
 }
 
-static void setPropertyItemName(PropertyItem* item, const char* propName, QString groupName)
+// The group prefix is not shown, unless that would give two rows the same name (GH-29496)
+static void setPropertyItemName(
+    PropertyItem* item,
+    const char* propName,
+    QString groupName,
+    const std::set<std::string>& siblingNames
+)
 {
     QString name = QString::fromUtf8(propName);
     QString realName = name;
     if (name.size() > groupName.size() + 1 && name.startsWith(groupName + QLatin1Char('_'))) {
-        name = name.right(name.size() - groupName.size() - 1);
+        QString stripped = name.right(name.size() - groupName.size() - 1);
+        if (!siblingNames.contains(stripped.toUtf8().toStdString())) {
+            name = stripped;
+        }
     }
 
     item->setPropertyName(name, realName);
@@ -389,8 +400,16 @@ void PropertyModel::findOrCreateChildren(const PropertyModel::PropertyList& prop
         GroupInfo& groupInfo = getGroupInfo(prop);
         groupInfo.children.push_back(item);
 
+        std::set<std::string> siblingNames;
+        for (const auto& kt : props) {
+            App::Property* other = kt.second.front();
+            if (other != prop && &getGroupInfo(other) == &groupInfo) {
+                siblingNames.insert(other->getName());
+            }
+        }
+
         item->setLinked(boost::ends_with(jt.first, "*"));
-        setPropertyItemName(item, prop->getName(), groupInfo.groupItem->propertyName());
+        setPropertyItemName(item, prop->getName(), groupInfo.groupItem->propertyName(), siblingNames);
 
         if (jt.second != item->getPropertyData()) {
             for (auto prop : item->getPropertyData()) {
@@ -560,7 +579,13 @@ void PropertyModel::appendProperty(const App::Property& _prop)
     QModelIndex midx = this->index(groupInfo.groupItem->_row, 0, QModelIndex());
     beginInsertRows(midx, row, row);
     groupInfo.groupItem->insertChild(row, item);
-    setPropertyItemName(item, prop->getName(), groupInfo.groupItem->propertyName());
+    std::set<std::string> siblingNames;
+    for (int c = 0, n = groupInfo.groupItem->childCount(); c < n; ++c) {
+        if (auto* first = groupInfo.groupItem->child(c)->getFirstProperty()) {
+            siblingNames.insert(first->getName());
+        }
+    }
+    setPropertyItemName(item, prop->getName(), groupInfo.groupItem->propertyName(), siblingNames);
     item->setPropertyData({prop});
     endInsertRows();
 }
