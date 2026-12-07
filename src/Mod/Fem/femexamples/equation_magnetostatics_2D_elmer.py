@@ -40,8 +40,8 @@ from .meshes import generate_mesh
 def get_information():
     return {
         "name": "Magnetostatic - Elmer 2D",
-        "meshtype": "solid",
-        "meshelement": "Tet10",
+        "meshtype": "face",
+        "meshelement": "Tria3",
         "constraints": ["magnetization"],
         "solvers": ["elmer"],
         "material": "solid",
