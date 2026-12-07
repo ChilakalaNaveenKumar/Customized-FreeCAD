@@ -232,3 +232,13 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
         lines = [line.strip() for line in module.parse(obj).splitlines() if line.strip()]
         self.assertIn("G43 H3", lines)
         self.assertTrue(all("M6" not in l or "G43" not in l for l in lines))
+
+    def test97_legacy_peck_drill_shallower_than_the_step(self):
+        """A G83 hole shallower than Q is still drilled."""
+        for name in ("marlin_legacy_post", "rrf_legacy_post"):
+            with self.subTest(post=name):
+                module = importlib.import_module(f"Path.Post.scripts.{name}")
+                module.CURRENT_Z = FreeCAD.Units.Quantity(10, "mm")
+                params = {"X": 1.0, "Y": 2.0, "Z": 1.0, "R": 2.0, "F": 100.0, "Q": 5.0}
+                gcode = module.drill_translate(["G83", "X1", "Y2"], "G83", params)
+                self.assertIn("G1 Z1.000", gcode)

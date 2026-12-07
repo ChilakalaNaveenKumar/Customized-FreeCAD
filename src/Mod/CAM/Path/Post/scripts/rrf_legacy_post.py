@@ -741,7 +741,7 @@ def drill_translate(outlist, cmd, params):
 
     elif cmd == "G83":  # Peck drill cycle:
         chip_Space = drill_Step * 0.5
-        next_Stop_Z = drill_R - drill_Step
+        next_Stop_Z = max(drill_R - drill_Step, drill_Z)  # a shallow hole is one peck
         while next_Stop_Z >= drill_Z:
             feed_Z_to(next_Stop_Z)  # Drill one peck of depth
 
