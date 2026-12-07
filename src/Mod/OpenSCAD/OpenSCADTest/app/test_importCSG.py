@@ -96,6 +96,49 @@ class TestImportCSG(unittest.TestCase):
         f.close()
         return importCSG.open(filename)
 
+    def utility_create_csg(self, csgCode, name):
+        filename = self.temp_dir.name + os.path.sep + name + ".csg"
+        with open(filename, "w+") as f:
+            f.write(csgCode)
+        return importCSG.open(filename)
+
+    def test_import_nested_multi_union_in_difference(self):
+        # Issue #31390 - a 3-child union inside a difference inside an intersection
+        def cube(x, y, z, dx=0, dy=0, dz=0):
+            c = f"cube(size = [{x}, {y}, {z}], center = false);"
+            return (
+                f"multmatrix([[1, 0, 0, {dx}], [0, 1, 0, {dy}], [0, 0, 1, {dz}], [0, 0, 0, 1]]) {{ {c} }}"
+            )
+
+        csg = (
+            "intersection() { difference() { union() { "
+            + cube(20, 20, 10)
+            + cube(20, 20, 10, 10, 0, 0)
+            + cube(20, 20, 10, 0, 10, 0)
+            + "} "
+            + cube(6, 6, 12, 5, 5, -1)
+            + "} "
+            + cube(25, 25, 10)
+            + "}"
+        )
+        doc = self.utility_create_csg(csg, "nested_multi_union")
+        obj = doc.RootObjects[-1]
+        self.assertFalse(obj.Shape.isNull())
+        self.assertTrue(obj.Shape.isValid())
+        self.assertGreater(obj.Shape.Volume, 0)
+        FreeCAD.closeDocument(doc.Name)
+
+    def test_import_intersection_three_children(self):
+        # Issue #29309 - a 3-child intersection creates a MultiCommon without Base/Tool
+        csg = (
+            "intersection() { cube(size = [10, 10, 10], center = false); "
+            "cube(size = [8, 8, 8], center = false); cube(size = [6, 6, 6], center = false); }"
+        )
+        doc = self.utility_create_csg(csg, "intersection3")
+        obj = doc.RootObjects[-1]
+        self.assertAlmostEqual(obj.Shape.Volume, 216.0, 3)
+        FreeCAD.closeDocument(doc.Name)
+
     def test_import_sphere(self):
         doc = self.utility_create_scad("sphere(10.0);","sphere")
         sphere = doc.getObject("sphere")

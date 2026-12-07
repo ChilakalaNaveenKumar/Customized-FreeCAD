@@ -453,6 +453,9 @@ def checkObjShape(obj):
             if printverbose: print('Shape is Null - recompute')
             obj.recompute()
         if obj.Shape.isNull():
+            # The object may depend on other uncomputed objects
+            doc.recompute()
+        if obj.Shape.isNull():
             print(f'Recompute failed : {obj.Name}')
     else:
         if hasattr(obj, 'Name'):
