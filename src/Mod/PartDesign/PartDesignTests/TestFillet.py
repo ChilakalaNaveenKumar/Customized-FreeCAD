@@ -439,3 +439,44 @@ class TestFillet(unittest.TestCase):
                         self.assertIn("invalid shape", blend.getStatusString())
                     body.removeObject(blend)
                     self.Doc.removeObject(blend.Name)
+
+    def testBlendOfPacmanMouthAddsMaterial(self):
+        """GH-27112: the bottom of a pacman's mouth is a concave edge from pole to pole of the
+        sphere; OCC 'filleted' it into a valid solid that lost a tenth of the volume"""
+        from math import radians
+
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.AttachmentSupport = (self.Doc.getObject("XZ_Plane"), [""])
+        sketch.MapMode = "FlatFace"
+        circle = Part.Circle(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(0, 0, 1), 10)
+        sketch.addGeometry(Part.ArcOfCircle(circle, radians(-90), radians(90)))
+        sketch.addGeometry(Part.LineSegment(FreeCAD.Vector(0, 10, 0), FreeCAD.Vector(0, -10, 0)))
+        self.Doc.recompute()
+        pacman = body.newObject("PartDesign::Revolution", "Pacman")
+        pacman.Profile = sketch
+        pacman.ReferenceAxis = (sketch, ["V_Axis"])
+        pacman.Angle = 300
+        self.Doc.recompute()
+        self.assertAlmostEqual(pacman.Shape.Volume, 4 / 3 * pi * 1000 * 300 / 360, 2)
+        mouth = [
+            "Edge%d" % index
+            for index, edge in enumerate(pacman.Shape.Edges, 1)
+            if abs(edge.Length - 20) < 1e-6
+        ]
+        self.assertEqual(len(mouth), 1)
+        for kind, prop in (("PartDesign::Fillet", "Radius"), ("PartDesign::Chamfer", "Size")):
+            for size in (1.0, 3.0):
+                with self.subTest(kind=kind, size=size):
+                    blend = body.newObject(kind, "Blend")
+                    blend.Base = (pacman, mouth)
+                    setattr(blend, prop, size)
+                    self.Doc.recompute()
+                    if blend.isValid():
+                        self.assertTrue(blend.Shape.isValid())
+                        self.assertGreater(blend.Shape.Volume, pacman.Shape.Volume)
+                        self.assertLess(blend.Shape.Volume, pacman.Shape.Volume + 20 * size * size)
+                    else:
+                        self.assertIn("invalid shape", blend.getStatusString())
+                    body.removeObject(blend)
+                    self.Doc.removeObject(blend.Name)

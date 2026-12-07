@@ -212,7 +212,9 @@ App::DocumentObjectExecReturn* Chamfer::execute()
         shape = refineShapeIfActive(shape);
         // a valid solid must not become an invalid one (e.g. size above a neighbouring blend)
         const auto invalid = [&](const TopoShape& result) {
-            return TopShape.isValid() && (!result.isValid() || leavesBase(TopShape, result));
+            return TopShape.isValid()
+                && (!result.isValid() || leavesBase(TopShape, result)
+                    || changesVolumeTheWrongWay(TopShape, result, edges));
         };
         if (invalid(shape)) {
             TopoShape retry(0, getDocument()->getStringHasher());

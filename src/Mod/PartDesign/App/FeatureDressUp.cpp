@@ -33,6 +33,7 @@
 #include <BRep_Builder.hxx>
 #include <GProp_GProps.hxx>
 #include <BRep_Tool.hxx>
+#include <ChFi3d.hxx>
 #include <Standard_Failure.hxx>
 #include <TopExp.hxx>
 #include <TopoDS.hxx>
@@ -326,6 +327,55 @@ bool DressUp::leavesBase(const TopoShape& base, const TopoShape& result)
     BRepBndLib::AddOptimal(base.getShape(), exactBase, false, false);
     BRepBndLib::AddOptimal(result.getShape(), exactResult, false, false);
     return exceeds(exactResult, exactBase);
+}
+
+bool DressUp::changesVolumeTheWrongWay(
+    const TopoShape& base,
+    const TopoShape& result,
+    const std::vector<TopoShape>& edges
+)
+{
+    if (base.isNull() || result.isNull() || edges.empty()) {
+        return false;
+    }
+    TopTools_IndexedDataMapOfShapeListOfShape edgeFaces;
+    TopExp::MapShapesAndAncestors(base.getShape(), TopAbs_EDGE, TopAbs_FACE, edgeFaces);
+    bool convex = false;
+    bool concave = false;
+    for (const auto& edge : edges) {
+        if (!edgeFaces.Contains(edge.getShape())) {
+            return false;
+        }
+        const TopTools_ListOfShape& faces = edgeFaces.FindFromKey(edge.getShape());
+        if (faces.Extent() != 2) {
+            return false;
+        }
+        const auto type = ChFi3d::DefineConnectType(
+            TopoDS::Edge(edge.getShape()),
+            TopoDS::Face(faces.First()),
+            TopoDS::Face(faces.Last()),
+            1e-4,
+            Standard_True
+        );
+        if (type == ChFiDS_Convex) {
+            convex = true;
+        }
+        else if (type == ChFiDS_Concave) {
+            concave = true;
+        }
+        else {
+            return false;
+        }
+    }
+    if (convex == concave) {
+        return false;
+    }
+    GProp_GProps before;
+    GProp_GProps after;
+    BRepGProp::VolumeProperties(base.getShape(), before);
+    BRepGProp::VolumeProperties(result.getShape(), after);
+    const double slack = 1e-6 * std::abs(before.Mass());
+    return convex ? after.Mass() > before.Mass() + slack : after.Mass() < before.Mass() - slack;
 }
 
 bool DressUp::dressEdgeGroupsSeparately(

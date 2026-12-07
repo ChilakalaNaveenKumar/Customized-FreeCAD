@@ -94,6 +94,13 @@ protected:
     // True if the blend left the bounding box of its base or is inside out: OCC can
     // return such a solid as valid.
     static bool leavesBase(const TopoShape& base, const TopoShape& result);
+    // True if a blend of only convex edges gained material or one of only concave edges
+    // lost some.
+    static bool changesVolumeTheWrongWay(
+        const TopoShape& base,
+        const TopoShape& result,
+        const std::vector<TopoShape>& edges
+    );
 
     void onChanged(const App::Property* prop) override;
     void onBaseFeatureRerouted(
