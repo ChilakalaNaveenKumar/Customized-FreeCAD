@@ -401,6 +401,12 @@ void DlgExpressionInput::checkExpression(const QString& text)
                         );
                     }
 
+                    if (value.isDimensionless()) {
+                        // App evaluates a bare number in internal units: say so (GH-16861)
+                        value.setUnit(impliedUnit);
+                        msg = QString::fromStdString(value.getUserString())
+                            + tr(" (no unit given: internal unit used)");
+                    }
                     value.setUnit(impliedUnit);
                 }
                 else if (!value.isDimensionless()) {

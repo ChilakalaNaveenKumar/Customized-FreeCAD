@@ -1334,6 +1334,46 @@ def t_29496():
     log("GH-29496 rows of group Cam:", names, "PASS" if ok else "FAIL")
 
 
+def t_16861():
+    # the expression dialog says which unit a bare number gets (GH-16861)
+    doc = App.newDocument("T16861")
+    doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    editor = property_editor()
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc.Name, "Box")
+    pump(1500)
+    editor.expand(find_row(editor.model(), ["Box"]))
+    idx = find_row(editor.model(), ["Box", "Length"])
+    editor.setCurrentIndex(idx.siblingAtColumn(1))
+    editor.edit(idx.siblingAtColumn(1))
+    pump(300)
+    lines = [w for w in editor.viewport().findChildren(QtWidgets.QLineEdit) if w.isVisible()]
+    QtWidgets.QApplication.sendEvent(
+        lines[-1].parentWidget(),
+        QtGui.QKeyEvent(QtCore.QEvent.KeyPress, QtCore.Qt.Key_Equal, QtCore.Qt.NoModifier, "="),
+    )
+    pump(800)
+    dlg = next(
+        (
+            w
+            for w in QtWidgets.QApplication.topLevelWidgets()
+            if w.objectName() == "DlgExpressionInput" and w.isVisible()
+        ),
+        None,
+    )
+    texts = {}
+    for expr in ("2", "2 in"):
+        dlg.findChild(QtWidgets.QWidget, "expression").setPlainText(expr)
+        pump(600)
+        texts[expr] = dlg.findChild(QtWidgets.QLabel, "msg").text()
+    dlg._expected = True
+    dlg.reject()
+    App.closeDocument(doc.Name)
+    ok = "no unit given" in texts["2"] and "no unit given" not in texts["2 in"]
+    log("GH-16861 result lines:", texts, "PASS" if ok else "FAIL")
+
+
 # the property view detaches from the selection while the window is minimised (macOS cannot
 # restore it from a script), so these run first with the window shown
 NEEDS_WINDOW = {
@@ -1351,6 +1391,7 @@ NEEDS_WINDOW = {
     "t_15973",
     "t_34722",
     "t_29496",
+    "t_16861",
 }
 names = os.environ.get("TESTS", "").split()
 tests = [n for n in sorted(globals()) if n.startswith("t_") and (not names or n in names)]
