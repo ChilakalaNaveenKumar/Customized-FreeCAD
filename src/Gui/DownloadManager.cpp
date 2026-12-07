@@ -151,7 +151,6 @@ void DownloadManager::download(const QNetworkRequest& request, bool requestFileN
         return;
     }
 
-    std::cout << request.url().toString().toStdString() << std::endl;
     handleUnsupportedContent(m_manager->get(request), requestFileName);
 }
 

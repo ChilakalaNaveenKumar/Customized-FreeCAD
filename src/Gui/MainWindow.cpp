@@ -2629,8 +2629,7 @@ void MainWindow::loadUrls(App::Document* doc, const QList<QUrl>& urls)
             QUrlQuery urlq(url);
             if (urlq.hasQueryItem(QLatin1String("sid"))) {
                 urlq.removeAllQueryItems(QLatin1String("sid"));
-                url.setQuery(urlq);
-                url.setScheme(QLatin1String("http"));
+                url.setQuery(urlq);  // keep https: never downgrade a dropped link
             }
             Gui::Dialog::DownloadManager* dm = Gui::Dialog::DownloadManager::getInstance();
             dm->download(dm->redirectUrl(url));
