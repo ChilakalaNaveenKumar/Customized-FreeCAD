@@ -146,6 +146,7 @@ class TechDrawFixesTest(unittest.TestCase):
         """PIT-P0710: adding a view to a clip that is not on a page does not crash"""
         clip = self.doc.addObject("TechDraw::DrawViewClip", "Clip")
         clip.addView(self.view)
+        clip.addView(self.view)  # a second add must not duplicate the view
         self.assertEqual(len(clip.Views), 1)
 
     def testIsoCountPreferenceIsInteger(self):
@@ -193,6 +194,14 @@ class TechDrawFixesTest(unittest.TestCase):
         """decorateLine reports an unknown edge instead of crashing"""
         with self.assertRaises(ValueError):
             self.view.decorateLine("Edge9999", 1, 0.5, (0.0, 0.0, 0.0, 1.0), True)
+
+    def testProjGroupPositionOfMissingView(self):
+        """getXYPosition of a projection that is not in the group does not crash"""
+        group = self.doc.addObject("TechDraw::DrawProjGroup", "PosGroup")
+        self.page.addView(group)
+        group.Source = [self.doc.Box]
+        group.addProjection("Front")
+        self.assertEqual(group.getXYPosition("Top"), FreeCAD.Vector())
 
     def testSpreadsheetViewEscapesText(self):
         """PIT-P0720: markup characters in the label and cells are escaped in the SVG"""

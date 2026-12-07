@@ -642,6 +642,10 @@ Base::Vector3d DrawProjGroup::getXYPosition(const char* viewTypeCStr)
     std::array<DrawProjGroupItem*, MAXPROJECTIONCOUNT> viewPtrs;
     arrangeViewPointers(viewPtrs);
     int viewIndex = getViewIndex(viewTypeCStr);
+    if (!viewPtrs[viewIndex]) {
+        // the group has no view of this type
+        return Base::Vector3d();
+    }
 
     // TODO: bounding boxes do not take view orientation into account
     //       i.e. X&Y widths might be swapped on page

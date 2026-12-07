@@ -24,6 +24,8 @@
  ***************************************************************************/
 
 
+#include <algorithm>
+
 #include <App/Link.h>
 
 #include <App/FeaturePythonPyImp.h>
@@ -85,6 +87,10 @@ void DrawViewClip::addView(App::DocumentObject* docObj)
     auto* view = static_cast<DrawView*>(docObj);
 
     std::vector<App::DocumentObject*> newViews(Views.getValues());
+    if (std::ranges::find(newViews, docObj) != newViews.end()) {
+        // already in the clip
+        return;
+    }
     newViews.push_back(docObj);
     Views.setValues(newViews);
     QRectF viewRect = view->getRectAligned();
