@@ -26,6 +26,7 @@
 #include <TopExp.hxx>
 #include <TopTools_IndexedMapOfShape.hxx>
 #include <QMessageBox>
+#include <App/Application.h>
 #include <App/Document.h>
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
@@ -66,16 +67,23 @@ bool handleBooleanDeletion(
         return true;
     }
 
-    QMessageBox::StandardButton choice = QMessageBox::question(
-        Gui::getMainWindow(),
-        QObject::tr("Delete %1 content?").arg(operationName),
-        QObject::tr("The %1 '%2' has %3. Do you want to delete them as well?")
-            .arg(operationName.toLower())
-            .arg(objectLabel)
-            .arg(inputDescription),
-        QMessageBox::Yes | QMessageBox::No | QMessageBox::Cancel,
-        QMessageBox::No
-    );
+    // Mod/Part/General/DeleteContentPolicy: 0 = ask (default), 1 = delete, 2 = keep
+    long policy = App::GetApplication()
+                      .GetParameterGroupByPath("User parameter:BaseApp/Preferences/Mod/Part/General")
+                      ->GetInt("DeleteContentPolicy", 0);
+    QMessageBox::StandardButton choice = policy == 1 ? QMessageBox::Yes : QMessageBox::No;
+    if (policy != 1 && policy != 2) {
+        choice = QMessageBox::question(
+            Gui::getMainWindow(),
+            QObject::tr("Delete %1 content?").arg(operationName),
+            QObject::tr("The %1 '%2' has %3. Do you want to delete them as well?")
+                .arg(operationName.toLower())
+                .arg(objectLabel)
+                .arg(inputDescription),
+            QMessageBox::Yes | QMessageBox::No | QMessageBox::Cancel,
+            QMessageBox::No
+        );
+    }
 
     if (choice == QMessageBox::Cancel) {
         return false;

@@ -28,6 +28,7 @@
 #include <QMessageBox>
 #include <algorithm>
 
+#include <App/Application.h>
 #include <App/Document.h>
 #include <Gui/Application.h>
 #include <Gui/Document.h>
@@ -89,15 +90,22 @@ bool ViewProviderCompound::onDelete(const std::vector<std::string>& subNames)
         if (inGroupDeletion) {
             return deleteAllLinks();
         }
-        QMessageBox::StandardButton choice = QMessageBox::question(
-            Gui::getMainWindow(),
-            QObject::tr("Delete compound content?"),
-            QObject::tr("The compound '%1' has %2 child objects. Do you want to delete them as well?")
-                .arg(QString::fromUtf8(pComp->Label.getValue()))
-                .arg(pLinks.size()),
-            QMessageBox::Yes | QMessageBox::No | QMessageBox::Cancel,
-            QMessageBox::No
-        );
+        // Mod/Part/General/DeleteContentPolicy: 0 = ask (default), 1 = delete, 2 = keep
+        long policy = App::GetApplication()
+                          .GetParameterGroupByPath("User parameter:BaseApp/Preferences/Mod/Part/General")
+                          ->GetInt("DeleteContentPolicy", 0);
+        QMessageBox::StandardButton choice = policy == 1 ? QMessageBox::Yes : QMessageBox::No;
+        if (policy != 1 && policy != 2) {
+            choice = QMessageBox::question(
+                Gui::getMainWindow(),
+                QObject::tr("Delete compound content?"),
+                QObject::tr("The compound '%1' has %2 child objects. Do you want to delete them as well?")
+                    .arg(QString::fromUtf8(pComp->Label.getValue()))
+                    .arg(pLinks.size()),
+                QMessageBox::Yes | QMessageBox::No | QMessageBox::Cancel,
+                QMessageBox::No
+            );
+        }
 
         if (choice == QMessageBox::Cancel) {
             return false;
