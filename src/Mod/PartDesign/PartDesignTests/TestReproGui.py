@@ -339,3 +339,30 @@ class TestPartDesignReproGui(unittest.TestCase):
         self.assertNotIn("Datum", info["menuText"])
         self.assertNotIn("datum", info["toolTip"])
         self.assertEqual(info["whatsThis"], "PartDesign_CompSketches")
+
+    # GH-31068
+    def test_new_features_take_the_body_line_width_and_point_size(self):
+        body = self.doc.addObject("PartDesign::Body", "Body")
+        FreeCADGui.activeView().setActiveObject("pdbody", body)
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.AttachmentSupport = [(body.Origin.OriginFeatures[3], "")]
+        sketch.MapMode = "FlatFace"
+        sketch.addGeometry(Part.Circle(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(0, 0, 1), 5))
+        self.doc.recompute()
+        body.ViewObject.LineWidth = 5
+        body.ViewObject.PointSize = 7
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(sketch)
+        FreeCADGui.runCommand("PartDesign_Pad")
+        self.flush(100)
+        FreeCADGui.Control.activeTaskDialog().accept()
+        self.flush(100)
+        FreeCADGui.runCommand("PartDesign_CompPrimitiveSubtractive", 0)
+        self.flush(100)
+        FreeCADGui.Control.activeTaskDialog().accept()
+        self.flush(100)
+        features = [o for o in body.Group if o.isDerivedFrom("PartDesign::Feature")]
+        self.assertEqual(len(features), 2)
+        for feature in features:
+            self.assertEqual(feature.ViewObject.LineWidth, 5, feature.Name)
+            self.assertEqual(feature.ViewObject.PointSize, 7, feature.Name)
