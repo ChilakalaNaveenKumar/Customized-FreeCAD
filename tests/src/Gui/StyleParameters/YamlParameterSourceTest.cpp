@@ -24,6 +24,10 @@
 #include <filesystem>
 #include <fstream>
 
+#include <QDir>
+#include <QFileInfo>
+#include <QStringList>
+
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -208,4 +212,41 @@ TEST_F(YamlParameterSourceTest, FlushAndReloadPreservesSequenceValue)
     ASSERT_TRUE(result.has_value());
     ASSERT_TRUE(result->holds<Tuple>());
     EXPECT_EQ(result->get<Tuple>().size(), 2);
+}
+
+// GH-24488: a theme file found in a read-only install folder is saved to the first (user) path
+TEST_F(YamlParameterSourceTest, FlushOfSearchPathFileWritesToFirstSearchPath)
+{
+    const auto userDir = tempDir.path() / "user";
+    const auto installDir = tempDir.path() / "install";
+    std::filesystem::create_directories(installDir / "parameters");
+    {
+        std::ofstream out(installDir / "parameters" / "Theme.yaml");
+        out << "BasePadding: 10px\n";
+    }
+    std::filesystem::permissions(
+        installDir / "parameters" / "Theme.yaml",
+        std::filesystem::perms::owner_read | std::filesystem::perms::group_read
+    );
+    QDir::setSearchPaths(
+        QStringLiteral("fcyamltest"),
+        {QString::fromStdString(userDir.string()), QString::fromStdString(installDir.string())}
+    );
+
+    YamlParameterSource source("fcyamltest:parameters/Theme.yaml");
+    source.define(Parameter {.name = "BasePadding", .value = "12px"});
+    source.flush();
+
+    EXPECT_TRUE(std::filesystem::exists(userDir / "parameters" / "Theme.yaml"));
+    YamlParameterSource reloaded("fcyamltest:parameters/Theme.yaml");
+    const auto param = reloaded.get("BasePadding");
+    ASSERT_TRUE(param.has_value());
+    EXPECT_EQ(param->value, "12px");
+
+    std::filesystem::permissions(
+        installDir / "parameters" / "Theme.yaml",
+        std::filesystem::perms::owner_write,
+        std::filesystem::perm_options::add
+    );
+    QDir::setSearchPaths(QStringLiteral("fcyamltest"), {});
 }

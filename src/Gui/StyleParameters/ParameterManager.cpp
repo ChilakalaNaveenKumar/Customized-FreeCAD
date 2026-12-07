@@ -25,7 +25,9 @@
 #include "Diagnostics.h"
 #include "Parser.h"
 
+#include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <format>
 #include <fstream>
 #include <yaml-cpp/yaml.h>
@@ -327,9 +329,21 @@ void YamlParameterSource::flush()
         root[name] = param.value;
     }
 
-    QFile file(QString::fromStdString(filePath));
+    QString path = QString::fromStdString(filePath);
+    // "prefix:file" resolves to the first folder holding the file, which may be a read-only
+    // install folder; edits always go to the first (user) search path instead.
+    const auto colon = path.indexOf(QLatin1Char(':'));
+    if (colon > 1) {
+        const QStringList searchPaths = QDir::searchPaths(path.left(colon));
+        if (!searchPaths.isEmpty()) {
+            path = QDir(searchPaths.first()).filePath(path.mid(colon + 1));
+            QDir().mkpath(QFileInfo(path).absolutePath());
+        }
+    }
+
+    QFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
-        FC_WARN("StyleParameters: Unable to open file " << filePath);
+        FC_WARN("StyleParameters: Unable to open file " << path.toStdString());
         return;
     }
 
