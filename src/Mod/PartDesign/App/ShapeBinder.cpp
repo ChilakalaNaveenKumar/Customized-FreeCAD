@@ -972,6 +972,13 @@ void SubShapeBinder::update(SubShapeBinder::UpdateOption options)
                     shapeOwners.emplace_back(sidx, subidx);
                     shapeMats.push_back(&res.first->second);
                 }
+                else if (Data::hasMissingElement(sub.c_str())) {
+                    // the referenced face or edge was renamed: keep the old shape and say so
+                    if (errMsg.empty()) {
+                        errMsg = "Missing element " + obj->getFullName() + '.'
+                            + Data::oldElementName(sub.c_str());
+                    }
+                }
                 else {
                     emptySupport = true;
                 }
@@ -1292,7 +1299,11 @@ void SubShapeBinder::collapseGeoChildren()
         for (auto itSub = subvals.begin(); itSub != subvals.end();) {
             auto& sub = *itSub;
             App::SubObjectT sobjT(obj, sub.c_str());
-            if (sobjT.normalize(App::SubObjectT::NormalizeOption::KeepSubName)) {
+            // a missing element must stay in the reference, or the binder silently binds the whole
+            // object
+            const bool hadElement = Data::findElementName(sub.c_str())[0] != '\0';
+            if (sobjT.normalize(App::SubObjectT::NormalizeOption::KeepSubName)
+                && !(hadElement && Data::findElementName(sobjT.getSubName().c_str())[0] == '\0')) {
                 touched = true;
                 auto newobj = sobjT.getObject();
                 sub = sobjT.getSubName();

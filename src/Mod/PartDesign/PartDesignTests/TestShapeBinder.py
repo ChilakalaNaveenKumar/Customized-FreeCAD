@@ -235,6 +235,44 @@ class TestSubShapeBinder(unittest.TestCase):
         self.assertAlmostEqual(self.Doc.getObject("ByFeature").Shape.BoundBox.ZMin, 90, delta=1e-6)
         self.assertAlmostEqual(self.Doc.getObject("SameBody").Shape.BoundBox.ZMin, 10, delta=1e-6)
 
+    def testBinderOfFaceKeepsItsReferenceWhenTheFaceIsRenamed(self):
+        # GH-23454: a taper angle renames the pad's faces; the binder turned into the whole pad
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.AttachmentSupport = [(self.Doc.getObject("XY_Plane"), "")]
+        sketch.MapMode = "FlatFace"
+        corners = [(0, 0), (40, 0), (40, 20), (0, 20)]
+        for index, (x, y) in enumerate(corners):
+            nextX, nextY = corners[(index + 1) % 4]
+            sketch.addGeometry(
+                Part.LineSegment(FreeCAD.Vector(x, y, 0), FreeCAD.Vector(nextX, nextY, 0))
+            )
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = sketch
+        pad.Length = 10
+        self.Doc.recompute()
+        top = next(
+            index
+            for index, face in enumerate(pad.Shape.Faces, 1)
+            if abs(face.CenterOfMass.z - 10) < 1e-6
+        )
+        other = self.Doc.addObject("PartDesign::Body", "Body001")
+        binder = other.newObject("PartDesign::SubShapeBinder", "Binder")
+        binder.Support = [(body, "Pad.Face" + str(top))]
+        self.Doc.recompute()
+        self.assertEqual(len(binder.Shape.Faces), 1)
+        for angle in (10, 0, -5, 0):
+            pad.TaperAngle = angle
+            self.Doc.recompute()
+            if not binder.isValid():
+                self.assertIn("Missing element", binder.getStatusString())
+            self.assertEqual(len(binder.Shape.Faces), 1, angle)
+            self.assertAlmostEqual(binder.Shape.BoundBox.ZLength, 0, 6)
+            self.assertEqual(len(binder.Support[0][1]), 1)
+            self.assertTrue(binder.Support[0][1][0].endswith("Face" + str(top)))
+        self.assertTrue(binder.isValid(), binder.getStatusString())
+        self.assertAlmostEqual(binder.Shape.Area, 800, 6)
+
     def tearDown(self):
         FreeCAD.closeDocument("PartDesignTestSubShapeBinder")
 
