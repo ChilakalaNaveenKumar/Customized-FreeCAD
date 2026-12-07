@@ -26,12 +26,14 @@
 #include <Mod/Part/App/FCBRepAlgoAPI_Cut.h>
 #include <Mod/Part/App/FCBRepAlgoAPI_Fuse.h>
 #include <BRep_Tool.hxx>
+#include <BRepAdaptor_Curve.hxx>
 #include <BRepBndLib.hxx>
 #include <BRepBuilderAPI_Sewing.hxx>
 #include <BRepBuilderAPI_MakeSolid.hxx>
 #include <BRepBuilderAPI_MakeWire.hxx>
 #include <BRepClass3d_SolidClassifier.hxx>
 #include <BRepOffsetAPI_MakePipeShell.hxx>
+#include <BRepTools_WireExplorer.hxx>
 #include <gp_Ax2.hxx>
 #include <Law_Function.hxx>
 #include <BRepGProp.hxx>
@@ -47,6 +49,7 @@
 
 #include <App/Document.h>
 #include <App/DocumentObject.h>
+#include <Base/Console.h>
 #include <Base/Exception.h>
 #include <Base/Reader.h>
 #include <Mod/Part/App/FaceMakerCheese.h>
@@ -167,6 +170,41 @@ static std::vector<Part::TopoShape> cutNestedSolids(const std::vector<Part::Topo
     return {hollow};
 }
 
+
+// true if two consecutive edges of the path meet at an angle
+static bool pathHasSharpCorner(const TopoDS_Shape& path)
+{
+    if (path.IsNull() || path.ShapeType() != TopAbs_WIRE) {
+        return false;
+    }
+    auto tangent = [](const TopoDS_Edge& edge, bool atEnd, gp_Vec& dir) {
+        BRepAdaptor_Curve curve(edge);
+        bool reversed = edge.Orientation() == TopAbs_REVERSED;
+        bool last = atEnd != reversed;
+        gp_Pnt pnt;
+        curve.D1(last ? curve.LastParameter() : curve.FirstParameter(), pnt, dir);
+        if (reversed) {
+            dir.Reverse();
+        }
+        return dir.Magnitude() > gp::Resolution();
+    };
+    const double angularTolerance = 1e-4;
+    TopoDS_Edge first, previous;
+    auto corner = [&](const TopoDS_Edge& from, const TopoDS_Edge& to) {
+        gp_Vec out, in;
+        return tangent(from, true, out) && tangent(to, false, in) && out.Angle(in) > angularTolerance;
+    };
+    for (BRepTools_WireExplorer xp(TopoDS::Wire(path)); xp.More(); xp.Next()) {
+        if (previous.IsNull()) {
+            first = xp.Current();
+        }
+        else if (corner(previous, xp.Current())) {
+            return true;
+        }
+        previous = xp.Current();
+    }
+    return !previous.IsNull() && !previous.IsSame(first) && path.Closed() && corner(previous, first);
+}
 
 App::DocumentObjectExecReturn* Pipe::execute()
 {
@@ -393,6 +431,16 @@ App::DocumentObjectExecReturn* Pipe::execute()
         Part::TopoShape copyProfilePoint(profilePoint);
         if (!profilePoint.isNull()) {
             copyProfilePoint.move(invObjLoc);
+        }
+
+        // OCC does not turn the section at a corner in this mode: the solid is sheared
+        if (Transition.getValue() == 0 && pathHasSharpCorner(path.getShape())) {
+            Base::Console().warning(
+                "{}: the path has sharp corners and with the 'Transformed' transition the "
+                "profile is not turned at the corners. Use the 'Right corner' or 'Round "
+                "corner' transition to keep the cross-section\n",
+                getFullLabel()
+            );
         }
 
         std::vector<Part::TopoShape> frontwires, backwires;

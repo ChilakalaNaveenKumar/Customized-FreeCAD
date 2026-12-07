@@ -105,3 +105,34 @@ class TestPartDesignReproGuiB(unittest.TestCase):
         self.flush(200)
         self.assertFalse(FreeCADGui.Control.activeDialog())
         self.assertTrue(pad.isValid())
+
+    # GH-21699
+    def test_transformed_pipe_with_a_sharp_corner_warns_once(self):
+        body = self.doc.addObject("PartDesign::Body", "Body")
+        profile = body.newObject("Sketcher::SketchObject", "Profile")
+        profile.AttachmentSupport = (self.doc.XY_Plane, [""])
+        profile.MapMode = "FlatFace"
+        profile.addGeometry(Part.Circle(FreeCAD.Vector(), FreeCAD.Vector(0, 0, 1), 2))
+        spine = body.newObject("Sketcher::SketchObject", "Spine")
+        spine.AttachmentSupport = (self.doc.XZ_Plane, [""])
+        spine.MapMode = "FlatFace"
+        corner = FreeCAD.Vector(0, 40, 0)
+        spine.addGeometry(Part.LineSegment(FreeCAD.Vector(), corner))
+        spine.addGeometry(Part.LineSegment(corner, FreeCAD.Vector(40, 40, 0)))
+        pipe = body.newObject("PartDesign::AdditivePipe", "Pipe")
+        pipe.Profile = profile
+        pipe.Spine = spine
+        pipe.Transition = "Transformed"
+        report = FreeCADGui.getMainWindow().findChild(QtGui.QTextEdit, "Report view")
+        before = len(report.toPlainText())
+        self.doc.recompute()
+        self.flush(200)
+        self.assertTrue(pipe.isValid(), pipe.getStatusString())
+        self.assertEqual(report.toPlainText()[before:].count("is not turned at the corners"), 1)
+        # a smooth path or a corner transition has nothing to warn about
+        before = len(report.toPlainText())
+        pipe.Transition = "Right corner"
+        self.doc.recompute()
+        self.flush(200)
+        self.assertTrue(pipe.isValid(), pipe.getStatusString())
+        self.assertNotIn("is not turned at the corners", report.toPlainText()[before:])
