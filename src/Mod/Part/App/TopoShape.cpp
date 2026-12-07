@@ -2769,6 +2769,17 @@ TopoDS_Shape TopoShape::makeOffsetShape(
     );
 
     if (!mkOffset.IsDone()) {
+        // OCCT fails to offset e.g. a sphere that is away from the origin: retry centred there
+        auto center = getBoundBox().GetCenter();
+        gp_Trsf toOrigin;
+        toOrigin.SetTranslation(gp_Vec(-center.x, -center.y, -center.z));
+        if (toOrigin.TranslationPart().Modulus() > Precision::Confusion()) {
+            TopoShape moved(*this);
+            moved.move(TopLoc_Location(toOrigin));
+            TopoDS_Shape result
+                = moved.makeOffsetShape(offset, tol, intersection, selfInter, offsetMode, join, fill);
+            return result.Moved(TopLoc_Location(toOrigin.Inverted()));
+        }
         throw Standard_Failure("BRepOffsetAPI_MakeOffsetShape not done");
     }
     const TopoDS_Shape& res = mkOffset.Shape();
@@ -3564,9 +3575,7 @@ TopoDS_Shape TopoShape::removeSplitter() const
         for (xp.Init(_Shape, TopAbs_SHELL, TopAbs_SOLID); xp.More(); xp.Next()) {
             const TopoDS_Shell& shell = TopoDS::Shell(xp.Current());
             ModelRefine::FaceUniter uniter(shell);
-            if (uniter.process()) {
-                builder.Add(comp, uniter.getShell());
-            }
+            builder.Add(comp, uniter.process() ? uniter.getShell() : shell);
         }
         // the rest
         for (xp.Init(_Shape, TopAbs_FACE, TopAbs_SHELL); xp.More(); xp.Next()) {

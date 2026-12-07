@@ -1389,3 +1389,31 @@ class PartFaceMakerBuildFaceTests(unittest.TestCase):
             2,
             f"Expected >=2 faces in InternalShape, got {len(sk.InternalShape.Faces)}",
         )
+
+
+class PartOffsetAwayFromOrigin(unittest.TestCase):
+    # OCCT's offset failed for a sphere away from the origin (GH-11617)
+    def testOffsetOfTranslatedSphere(self):
+        sphere = Part.makeSphere(10)
+        sphere.translate(FreeCAD.Vector(5, 5, 0))
+        result = sphere.makeOffsetShape(2.0, 1e-6)
+        self.assertTrue(result.isValid())
+        self.assertAlmostEqual(result.Volume, 4 / 3 * math.pi * 12**3, delta=1e-3 * result.Volume)
+        self.assertTrue(result.BoundBox.Center.isEqual(FreeCAD.Vector(5, 5, 0), 1e-6))
+
+    def testOffsetFeatureOfPlacedSphere(self):
+        doc = FreeCAD.newDocument("OffsetPlacedSphere")
+        try:
+            sphere = doc.addObject("Part::Sphere", "Sphere")
+            sphere.Radius = 10
+            sphere.Placement.Base = FreeCAD.Vector(5, 5, 0)
+            offset = doc.addObject("Part::Offset", "Offset")
+            offset.Source = sphere
+            offset.Value = 2.0
+            doc.recompute()
+            self.assertNotIn("Invalid", offset.State)
+            self.assertAlmostEqual(
+                offset.Shape.Volume, 4 / 3 * math.pi * 12**3, delta=1e-3 * offset.Shape.Volume
+            )
+        finally:
+            FreeCAD.closeDocument(doc.Name)

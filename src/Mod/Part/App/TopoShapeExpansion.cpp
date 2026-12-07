@@ -2541,6 +2541,27 @@ TopoShape& TopoShape::makeElementOffset(
     );
 
     if (!mkOffset.IsDone()) {
+        // OCCT fails to offset e.g. a sphere that is away from the origin: retry centred there
+        auto center = shape.getBoundBox().GetCenter();
+        gp_Trsf toOrigin;
+        toOrigin.SetTranslation(gp_Vec(-center.x, -center.y, -center.z));
+        if (toOrigin.TranslationPart().Modulus() > Precision::Confusion()) {
+            TopoShape result(Tag, Hasher);
+            result.makeElementOffset(
+                shape.moved(TopLoc_Location(toOrigin)),
+                offset,
+                tol,
+                intersection,
+                selfInter,
+                offsetMode,
+                join,
+                fill,
+                op
+            );
+            result.move(TopLoc_Location(toOrigin.Inverted()));
+            *this = result;
+            return *this;
+        }
         FC_THROWM(Base::CADKernelError, "BRepOffsetAPI_MakeOffsetShape not done");
     }
 

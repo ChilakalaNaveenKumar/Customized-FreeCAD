@@ -1189,6 +1189,7 @@ bool FaceUniter::process()
     }
     modifiedShapes.clear();
     deletedShapes.clear();
+    typeObjects.clear();
     typeObjects.push_back(&getPlaneObject());
     typeObjects.push_back(&getCylinderObject());
     typeObjects.push_back(&getBSplineObject());
