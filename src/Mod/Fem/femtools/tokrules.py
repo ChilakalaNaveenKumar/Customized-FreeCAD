@@ -95,8 +95,8 @@ lex.lex()
 precedence = (
     ("left", "PLUS", "MINUS"),
     ("left", "TIMES", "DIVIDE"),
-    ("left", "POWER"),
     ("right", "UMINUS"),
+    ("right", "POWER"),
 )
 
 # dictionary of names (for storing variables)
@@ -161,7 +161,10 @@ def p_expression_name(p):
 
 
 def p_error(p):
-    print("Syntax error at '%s'" % p.value)
+    if p is None:
+        print("Syntax error at the end of the formula")
+    else:
+        print("Syntax error at '%s'" % p.value)
 
 
 import ply.yacc as yacc

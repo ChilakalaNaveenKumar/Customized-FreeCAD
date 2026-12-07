@@ -665,3 +665,26 @@ class TestConstants(unittest.TestCase):
         with mock.patch.object(femutils, "get_beside_base", return_value="/dev/null/missing"):
             path = femutils.get_beside_dir(obj)
         self.assertTrue(os.path.isdir(path))
+
+
+class TestFormulaParser(unittest.TestCase):
+    def evaluate(self, formula):
+        import ply.lex as lex
+        import ply.yacc as yacc
+
+        from femtools import tokrules
+
+        tokrules.names = {}
+        yacc.parse(input=f"result={formula}", lexer=lex.lex(module=tokrules))
+        result = tokrules.names.get("result")
+        tokrules.names = {}
+        return result
+
+    def test_power_is_right_associative(self):
+        self.assertEqual(self.evaluate("2^3^2"), 512)
+
+    def test_unary_minus_binds_weaker_than_power(self):
+        self.assertEqual(self.evaluate("-2^2"), -4)
+
+    def test_incomplete_formula_does_not_crash(self):
+        self.assertIsNone(self.evaluate("2*"))
