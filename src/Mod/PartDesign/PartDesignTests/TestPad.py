@@ -405,6 +405,27 @@ class TestPad(unittest.TestCase):
         self.assertNotIn("Invalid", boss.State)
         self.assertAlmostEqual(boss.Shape.Volume - ring.Shape.Volume, 9 * 20 * 3.141592653589793, 3)
 
+    def testTwoSidedPadKeepsTheNameOfItsTopFace(self):
+        # GH-24915: a sketch on the top face jumped to the bottom when the pad got a second side
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.AttachmentSupport = [(body.Origin.OriginFeatures[3], "")]
+        sketch.MapMode = "FlatFace"
+        TestSketcherApp.CreateRectangleSketch(sketch, (-10, -10), (20, 20))
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = sketch
+        pad.Length = 20
+        self.Doc.recompute()
+        top = [i for i, f in enumerate(pad.Shape.Faces, 1) if abs(f.CenterOfMass.z - 20) < 1e-6][0]
+        sketch2 = body.newObject("Sketcher::SketchObject", "Sketch2")
+        sketch2.AttachmentSupport = [(pad, "Face%d" % top)]
+        sketch2.MapMode = "FlatFace"
+        self.Doc.recompute()
+        pad.SideType = "Two sides"
+        pad.Length2 = 20
+        self.Doc.recompute()
+        self.assertAlmostEqual(sketch2.Placement.Base.z, 20.0)
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestPad")

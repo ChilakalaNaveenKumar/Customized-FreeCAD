@@ -679,7 +679,10 @@ App::DocumentObjectExecReturn* FeatureExtrude::buildExtrusion(ExtrudeOptions opt
             bool method2LengthBased = method2 == "Length" || method2 == "ThroughAll";
             bool hasStartOffset = std::fabs(startOffset) > Precision::Confusion();
 
-            if (!hasStartOffset && method1LengthBased && method2 != "UpToFirst" && noTaper) {
+            // both sides by length extrude from the far end of side 2, like a one-sided pad,
+            // so the end faces keep their names when the side type changes
+            if (!hasStartOffset && method1LengthBased && !method2LengthBased
+                && method2 != "UpToFirst" && noTaper) {
                 gp_Trsf start_transform;
                 start_transform.SetTranslation(gp_Vec(dir) * L);
 
