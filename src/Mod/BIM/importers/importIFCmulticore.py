@@ -116,7 +116,10 @@ def insert(filename, docname=None, preferences=None):
     # process objects
     for item in iterator:
         brep = item.geometry.brep_data
-        ifcproduct = ifcfile.by_id(item.guid)
+        if isinstance(item.guid, str):
+            ifcproduct = ifcfile.by_guid(item.guid)
+        else:
+            ifcproduct = ifcfile.by_id(item.guid)
         obj = createProduct(ifcproduct, brep)
         progressbar.next(True)
         writeProgress(count, productscount, starttime)

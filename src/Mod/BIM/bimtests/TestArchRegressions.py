@@ -605,3 +605,27 @@ class TestArchRegressions(TestArchBase.TestArchBase):
         vobj = types.SimpleNamespace(Object=site, CompassPosition=App.Vector(1, 2, 3))
         ArchSite._ViewProviderSite.updateCompassLocation(provider, vobj)
         self.assertEqual(calls, [(1, 2, 3)])
+
+    def test_ifc_round_trip_with_the_default_importer(self):
+        """A wall exported to IFC comes back through the default (multicore) importer."""
+        from importers import exportIFC, importIFC
+
+        line = Draft.make_line(App.Vector(0, 0, 0), App.Vector(5000, 0, 0))
+        wall = Arch.makeWall(line, width=200, height=2500)
+        self.document.recompute()
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "wall.ifc")
+            exportIFC.export([wall], path)
+            newdoc = App.newDocument("RoundTripBack")
+            try:
+                importIFC.insert(path, newdoc.Name)
+                newdoc.recompute()
+                shapes = [
+                    o
+                    for o in newdoc.Objects
+                    if hasattr(o, "Shape") and not o.Shape.isNull() and o.Shape.Volume > 0
+                ]
+                self.assertTrue(shapes)
+                self.assertAlmostEqual(shapes[0].Shape.Volume, 200 * 2500 * 5000, delta=1e3)
+            finally:
+                App.closeDocument(newdoc.Name)
