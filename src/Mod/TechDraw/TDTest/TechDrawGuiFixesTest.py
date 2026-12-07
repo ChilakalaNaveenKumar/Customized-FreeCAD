@@ -1,0 +1,226 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+# window tests for TechDraw commands, task panels and scene items
+
+import unittest
+
+import FreeCAD
+import FreeCADGui
+from PySide import QtCore, QtWidgets
+
+from .TechDrawTestUtilities import createPageWithSVGTemplate
+
+
+def wait(ms):
+    loop = QtCore.QEventLoop()
+    QtCore.QTimer.singleShot(ms, loop.quit)
+    loop.exec()
+
+
+class ModalCloser:
+    """Closes message boxes and modal dialogs that a command opens, and records their text"""
+
+    def __init__(self, answer=None):
+        self.answer = answer
+        self.texts = []
+        self.timer = QtCore.QTimer()
+        self.timer.timeout.connect(self.close)
+        self.timer.start(100)
+
+    def close(self):
+        w = QtWidgets.QApplication.activeModalWidget()
+        if w:
+            if isinstance(w, QtWidgets.QMessageBox):
+                self.texts.append(w.text())
+                if self.answer is not None and w.button(self.answer):
+                    w.button(self.answer).click()
+                    return
+            w.reject()
+
+    def stop(self):
+        self.timer.stop()
+
+
+class TechDrawGuiFixesTest(unittest.TestCase):
+    def setUp(self):
+        self.doc = FreeCAD.newDocument("TDGuiFixes")
+        self.box = self.doc.addObject("Part::Box", "Box")
+        self.page = createPageWithSVGTemplate(self.doc)
+        self.view = self.doc.addObject("TechDraw::DrawViewPart", "View")
+        self.page.addView(self.view)
+        self.view.Source = [self.box]
+        self.doc.recompute()
+        self.page.ViewObject.show()
+        self.waitForViews()
+        FreeCADGui.Selection.clearSelection()
+
+    def tearDown(self):
+        FreeCADGui.Control.closeDialog()
+        FreeCADGui.Selection.clearSelection()
+        FreeCAD.closeDocument(self.doc.Name)
+
+    def waitForViews(self):
+        for _ in range(100):
+            wait(100)
+            parts = [v for v in self.page.Views if v.isDerivedFrom("TechDraw::DrawViewPart")]
+            if all(v.getVisibleEdges() for v in parts):
+                break
+        wait(200)
+
+    def runCommand(self, name, answer=None):
+        closer = ModalCloser(answer)
+        try:
+            FreeCADGui.runCommand(name)
+            wait(300)
+        finally:
+            closer.stop()
+        return closer.texts
+
+    def testEraserMissingVertex(self):
+        """PIT-P0758: the cosmetic eraser skips a vertex the view does not have"""
+        FreeCADGui.Selection.addSelection(self.doc.Name, self.view.Name, "Vertex999")
+        sel = FreeCADGui.Selection.getSelectionEx()
+        self.assertEqual(sel[0].SubElementNames, ("Vertex999",))
+        self.runCommand("TechDraw_CosmeticEraser")
+        self.assertTrue(self.view.isValid())
+
+    def testCosmeticArcNoTransactionLeftOpen(self):
+        """PIT-P0761: the cosmetic arc/circle tools leave no transaction open when they do nothing"""
+        for cmd in ("TechDraw_ExtensionDrawCosmArc", "TechDraw_ExtensionDrawCosmCircle"):
+            FreeCADGui.Selection.clearSelection()
+            FreeCADGui.Selection.addSelection(self.doc.Name, self.view.Name, "Vertex0")
+            self.assertEqual(len(FreeCADGui.Selection.getSelectionEx()), 1)
+            self.runCommand(cmd)
+            self.assertIsNone(FreeCAD.getActiveTransaction(), cmd)
+
+    def testCosmeticArcFromThreeVertices(self):
+        """PIT-P0761: with enough vertices the arc is made in one undoable step"""
+        FreeCADGui.Selection.addSelection(self.view, ["Vertex0", "Vertex1", "Vertex2"])
+        before = len(self.view.CosmeticEdges)
+        self.runCommand("TechDraw_ExtensionDrawCosmArc")
+        self.assertIsNone(FreeCAD.getActiveTransaction())
+        self.assertEqual(len(self.view.CosmeticEdges), before + 1)
+        self.doc.undo()
+        self.assertEqual(len(self.view.CosmeticEdges), before)
+
+    def addPartView(self, name):
+        view = self.doc.addObject("TechDraw::DrawViewPart", name)
+        self.page.addView(view)
+        view.Source = [self.box]
+        self.doc.recompute()
+        return view
+
+    def testPositionSectionViewIgnoresThreeViews(self):
+        """PIT-P0786: three selected views do nothing instead of raising NameError"""
+        from TechDrawTools.CommandPositionSectionView import CommandPositionSectionView
+
+        views = [self.view, self.addPartView("View2"), self.addPartView("View3")]
+        self.waitForViews()
+        before = [(v.X.Value, v.Y.Value) for v in views]
+        for v in views:
+            FreeCADGui.Selection.addSelection(v)
+        CommandPositionSectionView().Activated()
+        self.assertEqual([(v.X.Value, v.Y.Value) for v in views], before)
+        self.assertIsNone(FreeCAD.getActiveTransaction())
+
+    def testMoveViewIsOneUndoStep(self):
+        """PIT-P0783: moving a view to another page happens inside the transaction"""
+        from TechDrawTools.TaskMoveView import TaskMoveView
+
+        page2 = self.doc.addObject("TechDraw::DrawPage", "Page2")
+        template2 = self.doc.addObject("TechDraw::DrawSVGTemplate", "Template2")
+        template2.Template = self.doc.Template.Template
+        page2.Template = template2
+        self.doc.recompute()
+        self.doc.UndoMode = 1
+        task = TaskMoveView()
+        task.setValues(self.view.Name, self.page.Name, page2.Name)
+        task.accept()
+        names = lambda page: [v.Name for v in page.Views]
+        self.assertIn(self.view.Name, names(page2))
+        self.assertNotIn(self.view.Name, names(self.page))
+        self.doc.undo()
+        self.assertIn(self.view.Name, names(self.page))
+        self.assertNotIn(self.view.Name, names(page2))
+
+    def testDecimalAndPrefixToolsTolerateFormatWithoutPrecision(self):
+        """PIT-P0760: formats without '%.' are left alone, the others still change"""
+        dims = []
+        for name, spec in (("DimG", "%g"), ("DimF", "%.2f"), ("DimP", "R%.1f")):
+            dim = self.doc.addObject("TechDraw::DrawViewDimension", name)
+            dim.Type = "DistanceX"
+            dim.References2D = [(self.view, "Edge0")]
+            dim.FormatSpec = spec
+            self.page.addView(dim)
+            dims.append(dim)
+        self.doc.recompute()
+        for cmd in ("TechDraw_ExtensionIncreaseDecimal", "TechDraw_ExtensionRemovePrefixChar"):
+            FreeCADGui.Selection.clearSelection()
+            for dim in dims:
+                FreeCADGui.Selection.addSelection(dim)
+            self.runCommand(cmd)
+            self.assertIsNone(FreeCAD.getActiveTransaction(), cmd)
+        self.assertEqual([d.FormatSpec for d in dims], ["%g", "%.3f", "%.2f"])
+
+    def testSectionRecoversAfterEmptyCut(self):
+        """PIT-P0715: a section whose plane missed the shape updates once the plane is moved back"""
+        section = self.doc.addObject("TechDraw::DrawViewSection", "Section")
+        self.page.addView(section)
+        section.Source = [self.box]
+        section.BaseView = self.view
+        section.Direction = (0.0, 1.0, 0.0)
+        section.SectionNormal = (0.0, 1.0, 0.0)
+        section.SectionOrigin = (5.0, -0.5, 5.0)  # the cutting prism covers the whole box
+        self.doc.recompute()
+        wait(2000)
+        self.assertFalse(section.getVisibleEdges())
+        section.SectionOrigin = (5.0, 5.0, 5.0)
+        self.doc.recompute()
+        self.waitForViews()
+        self.assertTrue(section.getVisibleEdges())
+
+    def testDeleteProjectionGroupWithBalloon(self):
+        """PIT-P0797: deleting a projection group that owns a balloon only reads its items"""
+        group = self.doc.addObject("TechDraw::DrawProjGroup", "ProjGroup")
+        self.page.addView(group)
+        group.Source = [self.box]
+        group.addProjection("Front")
+        self.doc.recompute()
+        balloon = self.doc.addObject("TechDraw::DrawViewBalloon", "Balloon")
+        balloon.SourceView = group
+        self.page.addView(balloon)
+        self.doc.recompute()
+        self.waitForViews()
+        self.assertIn(balloon.Name, [o.Name for o in group.ViewObject.claimChildren()])
+        FreeCADGui.Selection.addSelection(group)
+        self.runCommand("Std_Delete", QtWidgets.QMessageBox.Yes)
+        self.assertIsNone(self.doc.getObject("ProjGroup"))
+
+    def testBrokenViewTakesLinkedSourcesOfBaseView(self):
+        """PIT-P0756: a broken view of a base view keeps its XSource links and recomputes"""
+        link = self.doc.addObject("App::Link", "BoxLink")
+        link.LinkedObject = self.box
+        base = self.doc.addObject("TechDraw::DrawViewPart", "LinkView")
+        self.page.addView(base)
+        base.XSource = [link]
+        lines = []
+        for i, x in enumerate((3.0, 6.0)):
+            line = self.doc.addObject("Part::Line", "Break%d" % i)
+            line.X1, line.Y1, line.Z1 = x, -5.0, 5.0
+            line.X2, line.Y2, line.Z2 = x, 15.0, 5.0
+            lines.append(line)
+        self.doc.recompute()
+        self.waitForViews()
+        FreeCADGui.Selection.addSelection(base)
+        for line in lines:
+            FreeCADGui.Selection.addSelection(line)
+        self.runCommand("TechDraw_BrokenView")
+        broken = [o for o in self.doc.Objects if o.isDerivedFrom("TechDraw::DrawBrokenView")]
+        self.assertEqual(len(broken), 1)
+        self.assertEqual([o.Name for o in broken[0].XSource], [link.Name])
+        self.assertFalse(self.doc.RecomputesFrozen)
+        self.assertIsNone(FreeCAD.getActiveTransaction())
+
+
+if __name__ == "__main__":
+    unittest.main()
