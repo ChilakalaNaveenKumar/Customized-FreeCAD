@@ -1623,6 +1623,97 @@ def t_24921():
     )
 
 
+def t_14139():
+    # Gesture navigation: a plain drag on a part of an assembly in edit mode moves the part,
+    # Alt + drag and a drag on empty space still orbit (GH-14139)
+    import JointObject
+
+    C = QtCore
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    doc = App.newDocument("T14139")
+    asm = doc.addObject("Assembly::AssemblyObject", "Assembly")
+    jg = asm.newObject("Assembly::JointGroup", "Joints")
+    b1 = asm.newObject("Part::Box", "Box1")
+    b2 = asm.newObject("Part::Box", "Box2")
+    home = App.Vector(25, 15, 10)
+    b2.Placement.Base = home
+    doc.recompute()
+    ground = jg.newObject("App::FeaturePython", "Ground")
+    JointObject.GroundedJoint(ground, b1)
+    asm.solve()
+    doc.recompute()
+    view = Gui.getDocument(doc.Name).activeView()
+    view.viewIsometric()
+    view.fitAll()
+    pump(500)
+    Gui.getDocument(doc.Name).setEdit(asm)
+    pump(400)
+    vp = view.graphicsView().viewport()
+    w, h = view.getSize()
+    dpr = w / vp.width()
+
+    def send(kind, x, y, button, buttons, mods):
+        pos = C.QPointF(x, y)
+        ev = QtGui.QMouseEvent(
+            kind, pos, C.QPointF(vp.mapToGlobal(pos.toPoint())), button, buttons, mods
+        )
+        QtWidgets.QApplication.sendEvent(vp, ev)
+        pump(60)
+
+    def drag(x, y, mods):
+        # (how far Box2 moved, whether the camera turned)
+        b2.Placement.Base = home
+        asm.solve()
+        doc.recompute()
+        Gui.Selection.clearSelection()
+        pump(200)
+        L, N = C.Qt.LeftButton, C.Qt.NoButton
+        for k in range(3):
+            send(C.QEvent.MouseMove, x + k, y, N, N, mods)
+        start = App.Vector(b2.Placement.Base)
+        rot = view.getCameraOrientation()
+        send(C.QEvent.MouseButtonPress, x, y, L, L, mods)
+        for i in range(1, 9):
+            send(C.QEvent.MouseMove, x + 6 * i, y + 3 * i, N, L, mods)
+        send(C.QEvent.MouseButtonRelease, x + 48, y + 24, L, N, mods)
+        pump(200)
+        turned = not view.getCameraOrientation().isSame(rot, 1e-6)
+        moved = round((b2.Placement.Base - start).Length, 2)
+        view.viewIsometric()
+        view.fitAll()
+        pump(300)
+        return moved, turned
+
+    def on_box2():
+        x, y = view.getPointOnViewport(App.Vector(30, 20, 20))
+        return int(x / dpr), int((h - y) / dpr)
+
+    old = view.getNavigationType()
+    res = {}
+    for style in ("Gui::CADNavigationStyle", "Gui::GestureNavigationStyle"):
+        view.setNavigationType(style)
+        pump(200)
+        name = style[5:-15]
+        res[name + " plain"] = drag(*on_box2(), C.Qt.NoModifier)
+        res[name + " empty"] = drag(vp.width() // 2, vp.height() - 40, C.Qt.NoModifier)
+        view.stopAnimating()
+        res[name + " alt"] = drag(*on_box2(), C.Qt.AltModifier)
+        view.stopAnimating()
+    view.setNavigationType(old)
+    Gui.getDocument(doc.Name).resetEdit()
+    mw.showMinimized()
+    App.closeDocument(doc.Name)
+    g = "Gesture"
+    ok = (
+        res[g + " plain"][0] > 0.5
+        and not res[g + " plain"][1]
+        and res[g + " alt"] == (0.0, True)
+        and res[g + " empty"] == (0.0, True)
+    )
+    log("GH-14139", res, "PASS" if ok else "FAIL")
+
+
 def t_15824():
     # A 3D pick inside Part > Group > Box gives the same path as the tree (GH-15824)
     doc = App.newDocument("T15824")
@@ -1660,6 +1751,268 @@ def t_15824():
         picked,
         "PASS" if info and "Group.Box." in info.get("SubName", "") else "FAIL",
     )
+
+
+def _pick(view, point):
+    x, y = view.getPointOnViewport(point)
+    return view.getObjectInfo((int(x), int(y))) or {}
+
+
+def _select_pick(doc, info, without=()):
+    # select what a 3D click on this pick selects; 'without' drops group names (the old form)
+    sub = info.get("SubName", info.get("Component", ""))
+    for name in without:
+        sub = sub.replace(name + ".", "")
+    top = info["ParentObject"].Name if "ParentObject" in info else info["Object"]
+    Gui.Selection.addSelection(doc.Name, top, sub, info["x"], info["y"], info["z"])
+    return top, sub
+
+
+def t_15824_consumers():
+    # 3D picks name plain groups (GH-15824): nested groups, a Link, Measure, Assembly joints
+    # and a sketch on a face give the same result as the form without the group names
+    from PySide6 import QtTest, QtOpenGLWidgets
+    import Part
+
+    C = QtCore
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    res = {}
+
+    def view_of(doc):
+        view = Gui.getDocument(doc.Name).activeView()
+        view.viewIsometric()
+        view.fitAll()
+        pump(800)
+        return view
+
+    # nested groups and a Link to the Part
+    doc = App.newDocument("T15824n")
+    part = doc.addObject("App::Part", "Part")
+    g1 = doc.addObject("App::DocumentObjectGroup", "G1")
+    g2 = doc.addObject("App::DocumentObjectGroup", "G2")
+    part.addObject(g1)
+    g1.addObject(g2)
+    box = doc.addObject("Part::Box", "Box")
+    g2.addObject(box)
+    doc.recompute()
+    view = view_of(doc)
+    info = _pick(view, App.Vector(5, 5, 10))
+    sub = info.get("SubName", "")
+    res["nested"] = sub
+    face = part.getSubObject(sub) if sub else None
+    ok = sub.startswith("G1.G2.Box.Face") and face is not None and face.ShapeType == "Face"
+    # a real click selects that path, the hover preselects it, Ctrl+click deselects it
+    gl = max(
+        (w for w in mw.findChildren(QtOpenGLWidgets.QOpenGLWidget) if w.isVisible()),
+        key=lambda w: w.width() * w.height(),
+    )
+    r = view.getSize()[0] / gl.width()
+    x, y = view.getPointOnViewport(App.Vector(5, 5, 10))
+    pos = C.QPoint(int(x / r), gl.height() - int(y / r))
+    Gui.Selection.clearSelection()
+    QtTest.QTest.mouseMove(gl, pos + C.QPoint(2, 2))
+    pump(200)
+    QtTest.QTest.mouseMove(gl, pos)
+    pump(400)
+    pre = Gui.Selection.getPreselection()
+    res["preselect"] = (pre.Object.Name if pre.Object else None, pre.SubElementNames)
+    QtTest.QTest.mouseClick(gl, C.Qt.LeftButton, C.Qt.NoModifier, pos)
+    pump(400)
+    res["click"] = [(s.Object.Name, s.SubElementNames) for s in Gui.Selection.getSelectionEx("", 0)]
+    QtTest.QTest.mouseClick(gl, C.Qt.LeftButton, C.Qt.ControlModifier, pos)
+    pump(400)
+    res["ctrl click"] = [
+        (s.Object.Name, s.SubElementNames) for s in Gui.Selection.getSelectionEx("", 0)
+    ]
+    ok = ok and res["click"] == [("Part", (sub,))] and res["ctrl click"] == []
+    ok = ok and res["preselect"] == ("Part", (sub,))
+    part.ViewObject.Visibility = False
+    link = doc.addObject("App::Link", "Link")
+    link.LinkedObject = part
+    link.Placement.Base = App.Vector(40, 0, 0)
+    doc.recompute()
+    view.fitAll()
+    pump(800)
+    info = _pick(view, App.Vector(45, 5, 10))
+    sub = info.get("SubName", "")
+    res["link"] = (info.get("ParentObject", info.get("Object")), sub)
+    res["link"] = (getattr(res["link"][0], "Name", res["link"][0]), sub)
+    face = link.getSubObject(sub) if sub else None
+    ok = ok and res["link"][0] == "Link" and sub.startswith("G1.G2.Box.Face")
+    ok = ok and face is not None and face.ShapeType == "Face"
+    res["rows 1-2"] = ok
+    App.closeDocument(doc.Name)
+
+    # Measure: distance between a face in Part > Group and a face of a second box
+    doc = App.newDocument("T15824m")
+    part = doc.addObject("App::Part", "Part")
+    grp = doc.addObject("App::DocumentObjectGroup", "Group")
+    part.addObject(grp)
+    box = doc.addObject("Part::Box", "Box")
+    grp.addObject(box)
+    other = doc.addObject("Part::Box", "Other")
+    other.Placement.Base = App.Vector(0, 0, 30)
+    doc.recompute()
+    view = view_of(doc)
+    info = _pick(view, App.Vector(10, 5, 5))
+    dist = []
+    for without in ((), ("Group",)):
+        sub = info["SubName"]
+        for name in without:
+            sub = sub.replace(name + ".", "")
+        m = doc.addObject("Measure::MeasureDistance", "Dist")
+        m.Element1 = (part, [sub])
+        m.Element2 = (other, ["Face5"])
+        doc.recompute()
+        dist.append((sub, round(m.Distance.Value, 6)))
+    res["measure"] = dist
+    ok_measure = dist[0][0].startswith("Group.Box.Face") and dist[0][1] == dist[1][1] > 0
+    App.closeDocument(doc.Name)
+
+    # Assembly: a fixed joint between a face in Part > Group and a face of a second part
+    Gui.activateWorkbench("AssemblyWorkbench")
+    pump(500)
+    joints = []
+    for without in ((), ("Group",)):
+        doc = App.newDocument("T15824a")
+        asm = doc.addObject("Assembly::AssemblyObject", "Assembly")
+        asm.newObject("Assembly::JointGroup", "Joints")
+        p1 = asm.newObject("App::Part", "Part1")
+        grp = doc.addObject("App::DocumentObjectGroup", "Group")
+        p1.addObject(grp)
+        b1 = doc.addObject("Part::Box", "Box1")
+        grp.addObject(b1)
+        p2 = asm.newObject("App::Part", "Part2")
+        b2 = doc.addObject("Part::Box", "Box2")
+        p2.addObject(b2)
+        p2.Placement.Base = App.Vector(30, 0, 0)
+        doc.recompute()
+        view = view_of(doc)
+        Gui.getDocument(doc.Name).setEdit(asm)
+        pump(500)
+        i1 = _pick(view, App.Vector(5, 5, 10))
+        i2 = _pick(view, App.Vector(35, 5, 10))
+        Gui.Selection.clearSelection()
+        s1 = _select_pick(doc, i1, without)
+        s2 = _select_pick(doc, i2)
+        pump(300)
+        Gui.runCommand("Assembly_CreateJointFixed", 0)
+        pump(1200)
+        for box_ in mw.findChildren(QtWidgets.QDialogButtonBox):
+            b = box_.button(QtWidgets.QDialogButtonBox.Ok)
+            if b is not None and b.isVisible():
+                b.click()
+                break
+        pump(800)
+        doc.recompute()
+        made = [o for o in doc.Objects if hasattr(o, "JointType")]
+        base = p2.Placement.Base
+        joints.append(
+            (s1[1], s2[1], len(made), tuple(round(v, 4) for v in (base.x, base.y, base.z)))
+        )
+        Gui.getDocument(doc.Name).resetEdit()
+        pump(300)
+        App.closeDocument(doc.Name)
+    res["assembly"] = joints
+    ok_asm = (
+        joints[0][0].startswith("Part1.Group.Box1.Face")
+        and joints[0][2] == 1
+        and joints[0][2:] == joints[1][2:]
+        and joints[0][3] != (30.0, 0.0, 0.0)
+    )
+
+    # PartDesign: a new sketch on a face of a Body inside Part > Group
+    Gui.activateWorkbench("PartDesignWorkbench")
+    pump(500)
+    sketches = []
+    for without in ((), ("Group",)):
+        doc = App.newDocument("T15824p")
+        part = doc.addObject("App::Part", "Part")
+        grp = doc.addObject("App::DocumentObjectGroup", "Group")
+        part.addObject(grp)
+        body, sk, pad = body_with_pad(doc)
+        grp.addObject(body)
+        doc.recompute()
+        view = view_of(doc)
+        info = _pick(view, App.Vector(5, 5, 5))
+        Gui.Selection.clearSelection()
+        s = _select_pick(doc, info, without)
+        pump(300)
+        before = set(o.Name for o in doc.Objects)
+        timer = answer_dialogs("Yes")
+        Gui.runCommand("PartDesign_NewSketch", 0)
+        pump(1500)
+        timer.stop()
+        new = [
+            o
+            for o in doc.Objects
+            if o.Name not in before and o.isDerivedFrom("Sketcher::SketchObject")
+        ]
+        support = [(o.Name, subs) for o, subs in new[0].AttachmentSupport] if new else None
+        sketches.append((s[1], support))
+        Gui.getDocument(doc.Name).resetEdit()
+        Gui.Control.closeDialog()
+        pump(300)
+        App.closeDocument(doc.Name)
+    res["sketch"] = sketches
+    ok_sketch = (
+        sketches[0][0].startswith("Group.Body.Pad.Face")
+        and sketches[0][1] is not None
+        and sketches[0][1] == sketches[1][1]
+        and sketches[0][1][0][0] == "Pad"
+    )
+    mw.showMinimized()
+    ok = res["rows 1-2"] and ok_measure and ok_asm and ok_sketch
+    log("GH-15824 consumers", res, "PASS" if ok else "FAIL")
+
+
+def t_32123():
+    # copy + paste and duplicate of a TechDraw page take the hatches of its views (GH-32123)
+    doc = App.newDocument("T32123")
+    box = doc.addObject("Part::Box", "Box")
+    page = doc.addObject("TechDraw::DrawPage", "Page")
+    view = doc.addObject("TechDraw::DrawViewPart", "View")
+    view.Source = [box]
+    page.addView(view)
+    hatch = doc.addObject("TechDraw::DrawHatch", "Hatch")
+    hatch.Source = (view, ["Face0"])
+    doc.recompute()
+    pump(500)
+    clip = QtWidgets.QApplication.clipboard()
+    old_text = clip.text()
+    res = {}
+
+    def accept_dialog():
+        w = QtWidgets.QApplication.activeModalWidget()
+        if isinstance(w, QtWidgets.QDialog):
+            w.accept()
+
+    timer = QtCore.QTimer()
+    timer.timeout.connect(accept_dialog)
+    timer.start(300)
+    for tag, commands in (
+        ("paste", ("Std_Copy", "Std_Paste")),
+        ("duplicate", ("Std_DuplicateSelection",)),
+    ):
+        before = set(o.Name for o in doc.Objects)
+        Gui.Selection.clearSelection()
+        Gui.Selection.addSelection(doc.Name, page.Name)
+        for c in commands:
+            Gui.runCommand(c, 0)
+            pump(800)
+        new = [o for o in doc.Objects if o.Name not in before]
+        views = [o for o in new if o.isDerivedFrom("TechDraw::DrawViewPart")]
+        hatches = [o for o in new if o.isDerivedFrom("TechDraw::DrawHatch")]
+        res[tag] = {
+            "new": sorted(o.Name for o in new),
+            "hatch on the new view": bool(views and hatches and hatches[0].Source[0] == views[0]),
+        }
+    timer.stop()
+    clip.setText(old_text)
+    App.closeDocument(doc.Name)
+    ok = all(v["hatch on the new view"] for v in res.values())
+    log("GH-32123", res, "PASS" if ok else "FAIL")
 
 
 def t_29672():

@@ -83,6 +83,7 @@
 #include "SoTouchEvents.h"
 #include "Selection.h"
 #include "View3DInventorViewer.h"
+#include "ViewProvider.h"
 
 #include <boost/statechart/custom_reaction.hpp>
 #include <boost/statechart/state_machine.hpp>
@@ -94,6 +95,14 @@ namespace sc = boost::statechart;
 
 namespace Gui
 {
+
+// An assembly in edit mode moves its preselected part with a plain drag (GH-14139)
+static bool editDragsPreselection(const View3DInventorViewer* viewer)
+{
+    auto vp = viewer->getEditingViewProvider();
+    Base::Type type = Base::Type::fromName("AssemblyGui::ViewProviderAssembly");
+    return vp && !type.isBad() && vp->isDerivedFrom(type) && Selection().hasPreselection();
+}
 
 class NS::Event: public sc::event<NS::Event>
 {
@@ -520,7 +529,8 @@ public:
                     case 0x100: {
                         if (!long_click) {
                             bool alt = ev.modifiers & NS::Event::ALTDOWN;
-                            bool allowSpin = alt == ns.is2DViewing();
+                            bool drags = ns.is2DViewing() || editDragsPreselection(ns.viewer);
+                            bool allowSpin = alt == drags;
                             if (allowSpin) {
                                 return transit<NS::RotateState>();
                             }
@@ -529,7 +539,10 @@ public:
                                 return transit<NS::IdleState>();
                             }
                         }
-                        else if (ns.viewer->isEditing() && Selection().hasPreselection()) {
+                        else if (
+                            (ns.viewer->isEditing() && Selection().hasPreselection())
+                            || editDragsPreselection(ns.viewer)
+                        ) {
                             // a slow drag of a preselected element of the edited object moves it
                             refire();
                             return transit<NS::IdleState>();
