@@ -251,6 +251,93 @@ class TestThickness(unittest.TestCase):
         self.assertEqual(len(thickness.Shape.Solids), 1)
         self.assertEqual(thickness.Placement, base.Placement)
 
+    def _create_box_with_sphere(self, sphereCenter):
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        box = self.Doc.addObject("PartDesign::AdditiveBox", "Box")
+        box.Length = 20.0
+        box.Width = 10.0
+        box.Height = 5.0
+        box.Placement = FreeCAD.Placement(FreeCAD.Vector(-10, -5, -5), FreeCAD.Rotation())
+        body.addObject(box)
+        sphere = self.Doc.addObject("PartDesign::SubtractiveSphere", "Sphere")
+        sphere.Radius = 3.0
+        sphere.Placement = FreeCAD.Placement(sphereCenter, FreeCAD.Rotation())
+        body.addObject(sphere)
+        self.Doc.recompute()
+        return body, sphere
+
+    def _add_thickness_on_bottom_face(self, body, base, bottomZ, join="Arc"):
+        bottom = max(
+            (
+                index
+                for index, face in enumerate(base.Shape.Faces, 1)
+                if isinstance(face.Surface, Part.Plane)
+                and abs(face.CenterOfMass.z - bottomZ) < 1.0e-7
+            ),
+            key=lambda index: base.Shape.Faces[index - 1].Area,
+        )
+        thickness = self.Doc.addObject("PartDesign::Thickness", "Thickness")
+        thickness.Base = (base, ["Face" + str(bottom)])
+        thickness.Value = 0.5
+        thickness.Reversed = True
+        thickness.Join = join
+        body.addObject(thickness)
+        self.Doc.recompute()
+        return thickness
+
+    def _assert_one_valid_solid(self, thickness):
+        self.assertTrue(thickness.isValid(), thickness.getStatusString())
+        self.assertTrue(thickness.Shape.isValid())
+        self.assertEqual(len(thickness.Shape.Solids), 1)
+
+    def testThicknessOnPatternedSphere(self):
+        # GH-33974, port of upstream PR 34030
+        body, sphere = self._create_box_with_sphere(FreeCAD.Vector(-6, 0, 0))
+        pattern = self.Doc.addObject("PartDesign::LinearPattern", "LinearPattern")
+        pattern.Originals = [sphere]
+        pattern.Direction = (self.Doc.getObject("X_Axis"), [""])
+        pattern.Length = 12.0
+        pattern.Occurrences = 2
+        body.addObject(pattern)
+        self.Doc.recompute()
+        self.assertTrue(pattern.isValid())
+        self._assert_one_valid_solid(self._add_thickness_on_bottom_face(body, pattern, -5.0))
+
+    def testThicknessOnPathPatternedSphere(self):
+        # GH-33974: the reported steps, sphere radius 3, two copies 12 mm apart along a sketch
+        body, sphere = self._create_box_with_sphere(FreeCAD.Vector(-6, 0, 0))
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch001")
+        sketch.AttachmentSupport = [(self.Doc.getObject("XY_Plane"), "")]
+        sketch.MapMode = "FlatFace"
+        sketch.addGeometry(Part.LineSegment(FreeCAD.Vector(-6, 0, 0), FreeCAD.Vector(8, 0, 0)))
+        self.Doc.recompute()
+        pattern = body.newObject("PartDesign::PathPattern", "PathPattern")
+        pattern.Originals = [sphere]
+        pattern.Path = (sketch, ["Edge1"])
+        pattern.SpacingMode = "Fixed count and spacing"
+        pattern.Count = 2
+        pattern.Spacing = 12.0
+        self.Doc.recompute()
+        self.assertTrue(pattern.isValid(), pattern.getStatusString())
+        self.assertLess(pattern.Shape.Volume, sphere.Shape.Volume - 1)
+        # with the Arc join OCC still fails on these two sphere caps (reported as an error)
+        thickness = self._add_thickness_on_bottom_face(body, pattern, -5.0, "Intersection")
+        self._assert_one_valid_solid(thickness)
+        self.assertLess(thickness.Shape.Volume, pattern.Shape.Volume / 2)
+
+    def testThicknessOnSphereFollowedByPlacedFeature(self):
+        # GH-33974, port of upstream PR 34030
+        body, sphere = self._create_box_with_sphere(FreeCAD.Vector())
+        box = self.Doc.addObject("PartDesign::AdditiveBox", "LowerBox")
+        box.Length = 20.0
+        box.Width = 10.0
+        box.Height = 3.0
+        box.Placement = FreeCAD.Placement(FreeCAD.Vector(-10, -5, -8), FreeCAD.Rotation())
+        body.addObject(box)
+        self.Doc.recompute()
+        self.assertTrue(box.isValid())
+        self._assert_one_valid_solid(self._add_thickness_on_bottom_face(body, box, -8.0))
+
     def tearDown(self):
         FreeCAD.closeDocument("PartDesignTestThickness")
 
