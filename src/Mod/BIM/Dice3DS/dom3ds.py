@@ -236,7 +236,7 @@ class UndefinedChunkMetaclass(ChunkMetaclass):
 # Base class of chunks.
 
 
-class ChunkBase(object):
+class ChunkBase(object, metaclass=ChunkMetaclass):
     """Base class of chunks.
 
     The methods of this class are mostly for input/output.  When
@@ -244,8 +244,6 @@ class ChunkBase(object):
     attributes.
 
     """
-
-    __metaclass__ = ChunkMetaclass
 
     # Defaults for some parameters
 
@@ -544,8 +542,7 @@ class ChunkBase(object):
 # Chunks we don't know anything about, maybe not even the tag
 
 
-class UndefinedChunk(ChunkBase):
-    __metaclass__ = UndefinedChunkMetaclass
+class UndefinedChunk(ChunkBase, metaclass=UndefinedChunkMetaclass):
 
     def read(self, fbuf, flags):
         self.data = fbuf.read_rest()

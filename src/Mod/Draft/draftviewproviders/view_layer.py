@@ -32,6 +32,8 @@
 
 ## \addtogroup draftviewproviders
 # @{
+import re
+
 from pivy import coin
 from PySide import QtCore
 from PySide import QtGui
@@ -588,9 +590,9 @@ class ViewProviderLayerContainer:
 
         to_delete = []
         for layer in layers:
-            # Remove trailing digits (usually 3 but there might be more) and
-            # trailing spaces from Label before comparing:
-            base_label = layer.Label.rstrip("0123456789 ")
+            # Remove the automatic numbering (3 or more digits directly after the
+            # name, as in "Layer001") from the Label before comparing:
+            base_label = re.sub(r"(?<=[^\d\s])\d{3,}$", "", layer.Label)
 
             # Try to find the `'base'` layer:
             base = None

@@ -120,6 +120,21 @@ class DraftWorkingPlaneRegressions(test_base.DraftTestCaseNoDoc):
         self.assertEqual(history["idx"], 3)
 
 
+class DraftLayerRegressions(test_base.DraftTestCaseDoc):
+    """Layer container tools."""
+
+    def test_merge_by_name_keeps_numbered_names(self):
+        """Layers like "Floor 1" and "Floor 2" are not merged; "Wall001" joins "Wall"."""
+        import types
+        from draftviewproviders import view_layer
+
+        for label in ("Floor 1", "Floor 2", "Wall001", "Wall"):
+            Draft.make_layer(label)
+        container = self.doc.getObject("LayerContainer")
+        view_layer.ViewProviderLayerContainer.merge_by_name(types.SimpleNamespace(Object=container))
+        self.assertEqual(sorted(o.Label for o in container.Group), ["Floor 1", "Floor 2", "Wall"])
+
+
 class DraftHyperlinkRegressions(test_base.DraftTestCaseNoDoc):
     """Hyperlink detection in texts."""
 

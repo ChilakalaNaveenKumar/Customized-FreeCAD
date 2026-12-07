@@ -137,10 +137,10 @@ def calculate_normals_by_cross_product(pointarray, facearray, smarray):
 
     lex = numpy.lexsort(numpy.transpose(points))
     brs = numpy.nonzero(numpy.any(points[lex[1:], :] - points[lex[:-1], :], axis=1))[0] + 1
-    lslice = numpy.empty((len(brs) + 1,), numpy.int)
+    lslice = numpy.empty((len(brs) + 1,), int)
     lslice[0] = 0
     lslice[1:] = brs
-    rslice = numpy.empty((len(brs) + 1,), numpy.int)
+    rslice = numpy.empty((len(brs) + 1,), int)
     rslice[:-1] = brs
     rslice[-1] = 3 * m
     for i in range(len(brs) + 1):
@@ -238,10 +238,10 @@ def calculate_normals_by_angle_subtended(pointarray, facearray, smarray):
 
     lex = numpy.lexsort(numpy.transpose(points))
     brs = numpy.nonzero(numpy.any(points[lex[1:], :] - points[lex[:-1], :], axis=1))[0] + 1
-    lslice = numpy.empty((len(brs) + 1,), numpy.int)
+    lslice = numpy.empty((len(brs) + 1,), int)
     lslice[0] = 0
     lslice[1:] = brs
-    rslice = numpy.empty((len(brs) + 1,), numpy.int)
+    rslice = numpy.empty((len(brs) + 1,), int)
     rslice[:-1] = brs
     rslice[-1] = 3 * m
     for i in range(len(brs) + 1):

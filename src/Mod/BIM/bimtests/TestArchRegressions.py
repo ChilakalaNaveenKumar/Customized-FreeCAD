@@ -369,3 +369,19 @@ class TestArchRegressions(TestArchBase.TestArchBase):
             return round(box.XLength), round(box.YLength), round(box.Center.x, 1)
 
         self.assertEqual(first_bar("4@980")[:2], first_bar("")[:2])
+
+    def test_dice3ds_runs_on_python3(self):
+        """The 3DS reader registers its chunk types and the normal helpers run."""
+        import struct
+        import numpy
+        from Dice3DS import dom3ds, util
+
+        self.assertTrue(dom3ds.ChunkMetaclass.chunk_taghash)
+        data = struct.pack("<HIHII", 0x4D4D, 16, 0x0002, 10, 3)
+        dom = dom3ds.read_3ds_mem(data)
+        self.assertEqual(dom.version.number, 3)
+        points = numpy.array([[0, 0, 0], [1, 0, 0], [0, 1, 0]], numpy.float32)
+        faces = numpy.array([[0, 1, 2]], numpy.uint16)
+        smoothing = numpy.array([1], numpy.uint32)
+        normals = util.calculate_normals_by_cross_product(points, faces, smoothing)
+        self.assertEqual(len(normals), 2)
