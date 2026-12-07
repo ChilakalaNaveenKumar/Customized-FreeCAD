@@ -410,6 +410,50 @@ def t_30819():
     )
 
 
+def t_25061():
+    # a Body deleted and recreated with the same name inside a Part shows under the Part (GH-25061)
+    doc = App.newDocument("T25061")
+    boat = doc.addObject("App::Part", "boat")
+    doc.recompute()
+
+    def float_boat():
+        if "hull" in [o.Label for o in doc.Objects]:
+            doc.getObject("hull").removeObjectsFromDocument()
+            doc.removeObject("hull")
+            doc.recompute()
+        hull = doc.addObject("PartDesign::Body", "hull")
+        doc.recompute()
+        boat.addObject(hull)
+        doc.recompute()
+        Gui.activateView("Gui::View3DInventor", True)
+        Gui.activeView().setActiveObject("pdbody", hull)
+        pump(300)
+
+    def hull_parents():
+        # parent label of every 'hull' row, via model indices (item wrappers go stale on reuse)
+        res = []
+        for tree in Gui.getMainWindow().findChildren(QtWidgets.QTreeWidget):
+            if not tree.inherits("Gui::TreeWidget"):
+                continue
+            m = tree.model()
+            stack = [(m.index(r, 0), None) for r in range(m.rowCount())]
+            while stack:
+                idx, parent_text = stack.pop()
+                text = m.data(idx)
+                if text == "hull":
+                    res.append(parent_text)
+                stack.extend((m.index(r, 0, idx), text) for r in range(m.rowCount(idx)))
+        return res
+
+    runs = []
+    for _ in range(4):
+        float_boat()
+        runs.append(hull_parents())
+    App.closeDocument(doc.Name)
+    good = all(r and all(p == "boat" for p in r) for r in runs)
+    log("GH-25061 hull tree parents per run:", runs, "PASS" if good else "FAIL")
+
+
 def property_editors():
     return [
         w
