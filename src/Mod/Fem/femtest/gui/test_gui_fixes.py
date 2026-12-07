@@ -8,7 +8,7 @@ import unittest
 import FreeCAD
 import FreeCADGui
 import ObjectsFem
-from PySide import QtCore
+from PySide import QtCore, QtWidgets
 
 
 def wait(ms):
@@ -624,3 +624,96 @@ class TestFemGuiFixes(unittest.TestCase):
 
         self.assertIn("Fem", modules("unv"))
         self.assertNotIn("Fem", modules("dat"))
+
+    def test_post_object_scene_has_triangle_strips(self):
+        """PIT-P1108: the post object puts its triangle strip set into the scene graph"""
+        result, pipeline = self.make_result_pipeline()
+        pipeline.ViewObject.show()
+        wait(300)
+        self.assertIn("IndexedTriangleStripSet", pipeline.ViewObject.toString())
+
+    def test_netgen_double_click_with_the_active_analysis_elsewhere(self):
+        """PIT-P1191: Netgen mesh double click opens the editor when the active analysis is in another document"""
+        import FemGui
+
+        other = FreeCAD.newDocument("FemGuiOther")
+        try:
+            foreign = ObjectsFem.makeAnalysis(other, "Foreign")
+            box = self.doc.addObject("Part::Box", "Box")
+            analysis = ObjectsFem.makeAnalysis(self.doc, "Analysis")
+            mesh = ObjectsFem.makeMeshNetgen(self.doc, "NetgenMesh")
+            mesh.Shape = box
+            analysis.addObject(mesh)
+            self.doc.recompute()
+            FreeCAD.setActiveDocument(self.doc.Name)
+            FemGui.setActiveAnalysis(foreign)
+            mesh.ViewObject.Proxy.doubleClicked(mesh.ViewObject)
+            wait(300)
+            self.assertTrue(FreeCADGui.getDocument(self.doc).getInEdit())
+            FreeCADGui.getDocument(self.doc).resetEdit()
+        finally:
+            FreeCAD.closeDocument(other.Name)
+
+    def test_mass_flow_rate_panel_label(self):
+        """PIT-P1073: a mass flow rate inlet shows the flow rate in kg/s in its panel"""
+        from PySide import QtWidgets
+
+        box = self.doc.addObject("Part::Box", "Box")
+        inlet = ObjectsFem.makeConstraintFluidBoundary(self.doc, "Inlet")
+        inlet.BoundaryType = "inlet"
+        inlet.Subtype = "massFlowRate"
+        inlet.References = [(box, "Face1")]
+        self.doc.recompute()
+        FreeCADGui.getDocument(self.doc).setEdit(inlet.Name)
+        wait(300)
+        label = FreeCADGui.getMainWindow().findChild(QtWidgets.QLabel, "labelBoundaryValue")
+        self.assertIsNotNone(label)
+        self.assertEqual(label.text(), "flowrate [kg/s]")
+        FreeCADGui.Control.closeDialog()
+
+    def test_mesh_view_colours_and_displacements_tolerate_odd_input(self):
+        """PIT-P1106: empty or partial node data does nothing harmful; an empty displacement keeps the colours"""
+        import Fem
+
+        mesh_obj = self.doc.addObject("Fem::FemMeshObject", "Mesh")
+        mesh = Fem.FemMesh()
+        for i, p in enumerate([(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)], 1):
+            mesh.addNode(*p, i)
+        mesh.addVolume([1, 2, 3, 4], 1)
+        mesh_obj.FemMesh = mesh
+        self.doc.recompute()
+        view = mesh_obj.ViewObject
+        view.show()
+        view.NodeColor = {1: (1.0, 0.0, 0.0, 0.0), 2: (0.0, 1.0, 0.0, 0.0)}
+        self.assertTrue(view.NodeColor)
+        view.NodeDisplacement = {}
+        self.assertTrue(view.NodeColor)
+        view.NodeDisplacement = {1: FreeCAD.Vector(1, 0, 0)}
+        view.setNodeColorByScalars([1, 2], [0.0, 1.0])
+        view.NodeColor = {1000: (0.0, 0.0, 1.0, 0.0)}
+        view.NodeDisplacement = {}
+        view.resetNodeColor()
+        self.assertFalse(
+            view.NodeColor and any(c == (0.0, 0.0, 1.0, 0.0) for c in view.NodeColor.values())
+        )
+
+    def test_open_file_with_dots_in_the_name_gets_its_highlighter(self):
+        """PIT-P1103: FemGui.open picks the highlighter from the last suffix of the name"""
+        import os
+
+        import FemGui
+        from PySide import QtGui
+
+        path = os.path.join(FreeCAD.getUserCachePath(), "model.v2.inp")
+        with open(path, "w") as f:
+            f.write("*NODE\n1, 0, 0, 0\n")
+        mw = FreeCADGui.getMainWindow()
+        before = len(mw.findChildren(QtGui.QSyntaxHighlighter))
+        FemGui.open(path, self.doc.Name)
+        wait(300)
+        after = len(mw.findChildren(QtGui.QSyntaxHighlighter))
+        for view in mw.findChildren(QtWidgets.QMdiSubWindow):
+            if "model.v2.inp" in view.windowTitle():
+                view.close()
+        wait(200)
+        self.assertEqual(after, before + 1)
