@@ -225,9 +225,6 @@ void Transformed::Restore(Base::XMLReader& reader)
 
 bool Transformed::isMultiTransformChild() const
 {
-    // Checking for a MultiTransform in the dependency list is not reliable on initialization
-    // because the dependencies are only established after creation.
-    /*
     for (auto const* obj : getInList()) {
         auto mt = freecad_cast<PartDesign::MultiTransform*>(obj);
         if (!mt) {
@@ -238,13 +235,6 @@ bool Transformed::isMultiTransformChild() const
         if (std::find(transfmt.begin(), transfmt.end(), this) != transfmt.end()) {
             return true;
         }
-    }
-    */
-
-    // instead check for default property values because these are invalid for a standalone
-    // transform feature. This will mislabel standalone features during the initialization phase.
-    if (TransformMode.getValue() == 0 && Originals.getValue().empty()) {
-        return true;
     }
 
     return false;

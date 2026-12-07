@@ -33,8 +33,9 @@ class QModelIndex;
 
 namespace PartDesign
 {
+class Body;
 class Transformed;
-}
+}  // namespace PartDesign
 
 namespace App
 {
@@ -98,6 +99,7 @@ private:
     void updateUI();
     void closeSubTask();
     void moveTransformFeature(int increment);
+    void createTransformChild(PartDesign::Body* body, const char* type, const std::string& name);
     void finishAdd(std::string& newFeatName);
 
 private:

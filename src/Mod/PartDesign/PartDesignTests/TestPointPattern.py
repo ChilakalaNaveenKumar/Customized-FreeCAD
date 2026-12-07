@@ -96,10 +96,11 @@ class TestPointPattern(unittest.TestCase):
         multi.Originals = [box]
         multi.Shape = box.Shape
 
-        point_pattern = body.newObject("PartDesign::PointPattern", "PointPattern")
+        point_pattern = self.doc.addObject("PartDesign::PointPattern", "PointPattern")
         point_pattern.PointObject = points
         point_pattern.RelativeToFirst = True
         multi.Transformations = [point_pattern]
+        body.addObject(point_pattern)
         self.doc.recompute()
 
         self.assertEqual(multi.getStatusString(), "Valid")
@@ -128,10 +129,11 @@ class TestPointPattern(unittest.TestCase):
         pattern = body.newObject("PartDesign::MultiTransform", "MultiTransform")
         pattern.Originals = [box]
         pattern.Shape = box.Shape
-        helper = body.newObject("PartDesign::PointPattern", "PointPattern")
+        helper = self.doc.addObject("PartDesign::PointPattern", "PointPattern")
         helper.PointObject = points
         helper.RelativeToFirst = True
         pattern.Transformations = [helper]
+        body.addObject(helper)
         self.doc.recompute()
 
         self.assertEqual(pattern.getStatusString(), "Valid")

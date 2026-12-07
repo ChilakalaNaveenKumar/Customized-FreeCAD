@@ -23,6 +23,8 @@
  ******************************************************************************/
 
 
+#include <algorithm>
+
 #include <QAction>
 
 
@@ -308,7 +310,7 @@ void TaskMultiTransformParameters::onTransformAddMirrored()
         pcBody->getDocument()->openTransaction(QT_TRANSLATE_NOOP("Command", "Mirror"));
     }
 
-    FCMD_OBJ_CMD(pcBody, "newObject('PartDesign::Mirrored','" << newFeatName << "')");
+    createTransformChild(pcBody, "PartDesign::Mirrored", newFeatName);
     auto Feat = pcBody->getDocument()->getObject(newFeatName.c_str());
     if (!Feat) {
         return;
@@ -348,7 +350,7 @@ void TaskMultiTransformParameters::onTransformAddLinearPattern()
         pcBody->getDocument()->openTransaction(QT_TRANSLATE_NOOP("Command", "Linear Pattern"));
     }
 
-    FCMD_OBJ_CMD(pcBody, "newObject('PartDesign::LinearPattern','" << newFeatName << "')");
+    createTransformChild(pcBody, "PartDesign::LinearPattern", newFeatName);
     auto Feat = pcBody->getDocument()->getObject(newFeatName.c_str());
     if (!Feat) {
         return;
@@ -397,7 +399,7 @@ void TaskMultiTransformParameters::onTransformAddPolarPattern()
         pcBody->getDocument()->openTransaction(QT_TRANSLATE_NOOP("Command", "Polar Pattern"));
     }
 
-    FCMD_OBJ_CMD(pcBody, "newObject('PartDesign::PolarPattern','" << newFeatName << "')");
+    createTransformChild(pcBody, "PartDesign::PolarPattern", newFeatName);
     auto Feat = pcBody->getDocument()->getObject(newFeatName.c_str());
     if (!Feat) {
         return;
@@ -438,7 +440,7 @@ void TaskMultiTransformParameters::onTransformAddCircularPattern()
         pcBody->getDocument()->openTransaction(QT_TRANSLATE_NOOP("Command", "Circular Pattern"));
     }
 
-    FCMD_OBJ_CMD(pcBody, "newObject('PartDesign::CircularPattern','" << newFeatName << "')");
+    createTransformChild(pcBody, "PartDesign::CircularPattern", newFeatName);
     auto* feat = pcBody->getDocument()->getObject(newFeatName.c_str());
     if (!feat) {
         return;
@@ -477,7 +479,7 @@ void TaskMultiTransformParameters::onTransformAddPathPattern()
         pcBody->getDocument()->openTransaction(QT_TRANSLATE_NOOP("Command", "Path Pattern"));
     }
 
-    FCMD_OBJ_CMD(pcBody, "newObject('PartDesign::PathPattern','" << newFeatName << "')");
+    createTransformChild(pcBody, "PartDesign::PathPattern", newFeatName);
     if (!pcBody->getDocument()->getObject(newFeatName.c_str())) {
         return;
     }
@@ -501,7 +503,7 @@ void TaskMultiTransformParameters::onTransformAddPointPattern()
         pcBody->getDocument()->openTransaction(QT_TRANSLATE_NOOP("Command", "Point Pattern"));
     }
 
-    FCMD_OBJ_CMD(pcBody, "newObject('PartDesign::PointPattern','" << newFeatName << "')");
+    createTransformChild(pcBody, "PartDesign::PointPattern", newFeatName);
     if (!pcBody->getDocument()->getObject(newFeatName.c_str())) {
         return;
     }
@@ -523,7 +525,7 @@ void TaskMultiTransformParameters::onTransformAddScaled()
         pcBody->getDocument()->openTransaction(QT_TRANSLATE_NOOP("Command", "Scale"));
     }
 
-    FCMD_OBJ_CMD(pcBody, "newObject('PartDesign::Scaled','" << newFeatName << "')");
+    createTransformChild(pcBody, "PartDesign::Scaled", newFeatName);
     auto Feat = pcBody->getDocument()->getObject(newFeatName.c_str());
     if (!Feat) {
         return;
@@ -537,6 +539,26 @@ void TaskMultiTransformParameters::onTransformAddScaled()
     if (!Feat->isError()) {
         TransformedView->getObject()->Visibility.setValue(true);
     }
+}
+
+void TaskMultiTransformParameters::createTransformChild(
+    PartDesign::Body* body,
+    const char* type,
+    const std::string& name
+)
+{
+    // The feature must be listed in Transformations before it enters the body, so that the
+    // body does not take it for a stand-alone pattern and move the Tip to it.
+    auto multiTransform = TransformedView->getObject<PartDesign::MultiTransform>();
+    FCMD_DOC_CMD(multiTransform->getDocument(), "addObject('" << type << "','" << name << "')");
+    auto feature = multiTransform->getDocument()->getObject(name.c_str());
+    if (!feature) {
+        return;
+    }
+    auto transformFeatures = multiTransform->Transformations.getValues();
+    transformFeatures.push_back(feature);
+    multiTransform->Transformations.setValues(transformFeatures);
+    FCMD_OBJ_CMD(body, "addObject(" << Gui::Command::getObjectCmd(feature) << ")");
 }
 
 void TaskMultiTransformParameters::finishAdd(std::string& newFeatName)
@@ -566,6 +588,11 @@ void TaskMultiTransformParameters::finishAdd(std::string& newFeatName)
     // menu
     App::DocumentObject* newFeature = pcMultiTransform->getDocument()->getObject(newFeatName.c_str());
     std::vector<App::DocumentObject*> transformFeatures = pcMultiTransform->Transformations.getValues();
+    // createTransformChild() already listed it; it goes to the selected position below
+    transformFeatures.erase(
+        std::remove(transformFeatures.begin(), transformFeatures.end(), newFeature),
+        transformFeatures.end()
+    );
     if (row == ui->listTransformFeatures->model()->rowCount() - 1) {
         // Note: Inserts always happen before the specified iterator so in order to append at the
         // end we need to use push_back() and append()

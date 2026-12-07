@@ -33,12 +33,7 @@ class TestLinearPattern(unittest.TestCase):
     def setUp(self):
         self.Doc = FreeCAD.newDocument("PartDesignTestLinearPattern")
 
-    def makeSuppressionPattern(self):
-        body = self.Doc.addObject("PartDesign::Body", "Body")
-        box = body.newObject("PartDesign::AdditiveBox", "Box")
-        box.Length = box.Width = box.Height = 10
-        self.Doc.recompute()
-        pattern = body.newObject("PartDesign::LinearPattern", "LinearPattern")
+    def configureSuppressionPattern(self, pattern, box):
         pattern.Originals = [box]
         pattern.Direction = (self.Doc.X_Axis, [""])
         pattern.Direction2 = (self.Doc.Y_Axis, [""])
@@ -46,8 +41,31 @@ class TestLinearPattern(unittest.TestCase):
         pattern.Offset = pattern.Offset2 = 10
         pattern.Occurrences = pattern.Occurrences2 = 3
         pattern.Spacings = pattern.Spacings2 = [-1, -1]
+
+    def makeSuppressionPattern(self):
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
+        box.Length = box.Width = box.Height = 10
+        self.Doc.recompute()
+        pattern = body.newObject("PartDesign::LinearPattern", "LinearPattern")
+        self.configureSuppressionPattern(pattern, box)
         self.Doc.recompute()
         return pattern
+
+    def makeSuppressionMultiTransform(self):
+        """Pattern listed in a MultiTransform before it enters the body, as the GUI does."""
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
+        box.Length = box.Width = box.Height = 10
+        self.Doc.recompute()
+        multi = body.newObject("PartDesign::MultiTransform", "MultiTransform")
+        multi.Originals = [box]
+        pattern = self.Doc.addObject("PartDesign::LinearPattern", "LinearPattern")
+        self.configureSuppressionPattern(pattern, box)
+        multi.Transformations = [pattern]
+        body.addObject(pattern)
+        self.Doc.recompute()
+        return pattern, multi, body
 
     def testSuppressionKeepsGridPosition(self):
         pattern = self.makeSuppressionPattern()
@@ -116,11 +134,8 @@ class TestLinearPattern(unittest.TestCase):
         self.assertEqual(len(pattern.Spacings2), maximum - 1)
 
     def testSuppressedOriginalInMultiTransform(self):
-        pattern = self.makeSuppressionPattern()
+        pattern, multi, body = self.makeSuppressionMultiTransform()
         pattern.Occurrences2 = 1
-        multi = self.Doc.Body.newObject("PartDesign::MultiTransform", "MultiTransform")
-        multi.Originals = [self.Doc.Box]
-        multi.Transformations = [pattern]
         self.Doc.recompute()
         pattern.SuppressedIndices = [0]
         self.Doc.recompute()
@@ -137,16 +152,15 @@ class TestLinearPattern(unittest.TestCase):
         self.assertAlmostEqual(multi.Shape.Volume, 3000)
 
     def testSuppressionComposesAcrossHelpers(self):
-        pattern = self.makeSuppressionPattern()
+        pattern, multi, body = self.makeSuppressionMultiTransform()
         pattern.Occurrences2 = 1
-        multi = self.Doc.Body.newObject("PartDesign::MultiTransform", "MultiTransform")
-        multi.Originals = [self.Doc.Box]
-        second = self.Doc.Body.newObject("PartDesign::LinearPattern", "SecondPattern")
+        second = self.Doc.addObject("PartDesign::LinearPattern", "SecondPattern")
         second.Direction = (self.Doc.Y_Axis, [""])
         second.Mode = "Spacing"
         second.Offset = 10
         second.Occurrences = 2
         multi.Transformations = [pattern, second]
+        body.addObject(second)
         pattern.SuppressedIndices = [0]
         self.Doc.recompute()
         self.assertAlmostEqual(multi.Shape.Volume, 4000)
@@ -156,10 +170,7 @@ class TestLinearPattern(unittest.TestCase):
         self.assertTrue(multi.Shape.isNull() or multi.Shape.Volume == 0)
 
     def testSuppressionInMultiTransform(self):
-        pattern = self.makeSuppressionPattern()
-        multi = self.Doc.Body.newObject("PartDesign::MultiTransform", "MultiTransform")
-        multi.Originals = [self.Doc.Box]
-        multi.Transformations = [pattern]
+        pattern, multi, body = self.makeSuppressionMultiTransform()
         pattern.SuppressedIndices = [5]
         self.Doc.recompute()
         self.assertAlmostEqual(multi.Shape.Volume, 8000)

@@ -70,6 +70,19 @@ class TestMultiTransform(unittest.TestCase):
         self.Doc.recompute()
         self.assertAlmostEqual(self.MultiTransform.Shape.Volume, 20000)
 
+    def testPatternCreatedInBodyMovesTheTip(self):
+        """A pattern created in a body is a solid feature: it takes the Tip and shows in the result."""
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
+        box.Length = box.Width = box.Height = 10
+        self.Doc.recompute()
+        mirrored = body.newObject("PartDesign::Mirrored", "Mirrored")
+        mirrored.Originals = [box]
+        mirrored.MirrorPlane = (self.Doc.getObject("YZ_Plane"), [""])
+        self.Doc.recompute()
+        self.assertEqual(body.Tip, mirrored)
+        self.assertAlmostEqual(body.Shape.Volume, 2000.0)
+
     def testMultiTransformDressup(self):
         # Arrange
         Doc = self.Doc

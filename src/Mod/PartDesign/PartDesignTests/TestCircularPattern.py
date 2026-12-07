@@ -71,9 +71,8 @@ class TestCircularPattern(unittest.TestCase):
         circular.TangentialDistance = 20
         circular.NumberCircles = 1
         circular.Symmetry = 4
-        body.addObject(circular)
-
         multi.Transformations = [circular]
+        body.addObject(circular)
         self.doc.recompute()
 
         self.assertEqual(multi.getStatusString(), "Valid")

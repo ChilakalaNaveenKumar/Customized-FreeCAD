@@ -1091,7 +1091,7 @@ class TestTopologicalNamingProblem(unittest.TestCase):
         scaled.Factor = 2
         scaled.Occurrences = 2
         multitransform.Transformations = scaled
-        multitransform.Shape = box.Shape
+        multitransform.Originals = [box]
 
         # Act / Assert
         self.Doc.recompute()
