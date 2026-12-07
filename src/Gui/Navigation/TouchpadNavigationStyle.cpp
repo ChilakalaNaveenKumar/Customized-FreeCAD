@@ -180,7 +180,17 @@ SbBool TouchpadNavigationStyle::processSoEvent(const SoEvent* const ev)
     if (type.isDerivedFrom(SoLocation2Event::getClassTypeId())) {
         this->lockrecenter = true;
         const auto event = (const SoLocation2Event*)ev;
-        if (this->currentmode == NavigationStyle::SELECTION && this->button1down) {
+        // A modifier released outside of the key events is only noticed here: end the
+        // modifier-driven mode instead of applying one more step of it (GH-16824)
+        const bool nothingHeld = !this->button1down && !this->button2down && !this->button3down
+            && !this->ctrldown && !this->shiftdown && !this->altdown;
+        if (nothingHeld
+            && (this->currentmode == NavigationStyle::DRAGGING
+                || this->currentmode == NavigationStyle::PANNING
+                || this->currentmode == NavigationStyle::ZOOMING)) {
+            processed = false;
+        }
+        else if (this->currentmode == NavigationStyle::SELECTION && this->button1down) {
             triedSelectionDrag = true;
             processed = handleSelectionDragMotion(event, newmode, this->ctrldown);
         }
