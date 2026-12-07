@@ -2951,9 +2951,23 @@ bool ViewProviderLink::onDelete(const std::vector<std::string>&)
         auto linked = ext->getLinkedObjectValue();
         auto doc = ext->getContainer()->getDocument();
         if (linked->getDocument() == doc) {
+            // only the owned copies; the copy may also depend on other objects (e.g. by expression)
+            auto group = freecad_cast<App::LinkGroup*>(ext->getLinkCopyOnChangeGroupValue());
+            std::set<App::DocumentObject*> copies {linked};
+            if (group) {
+                const auto& elements = group->ElementList.getValues();
+                copies.insert(elements.begin(), elements.end());
+            }
+            auto isOwnedCopy = [&](App::DocumentObject* obj) {
+                if (group || copies.count(obj)) {
+                    return copies.count(obj) > 0;
+                }
+                auto prop = obj->getPropertyByName("_SourceUUID");
+                return prop && prop->getContainer() == obj;
+            };
             std::deque<std::string> objs;
             for (auto obj : ext->getOnChangeCopyObjects(nullptr, linked)) {
-                if (obj->getDocument() == doc) {
+                if (isOwnedCopy(obj) && obj->getDocument() == doc) {
                     // getOnChangeCopyObjects() returns object in depending
                     // order. So we delete it in reverse to avoid error
                     // reported by some parent object failing to find child

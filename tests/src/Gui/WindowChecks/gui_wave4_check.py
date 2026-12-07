@@ -1,0 +1,992 @@
+# Window checks for Gui fixes (wave 4); run: RESULT=out.txt TESTS=t_13501 lane_tools/fcgui.sh gui_wave4_check.py
+import os, traceback, tempfile
+import FreeCAD as App, FreeCADGui as Gui
+from PySide import QtCore, QtGui, QtWidgets
+
+OUT = os.environ.get("RESULT", os.path.join(tempfile.gettempdir(), "gui_wave4_results.txt"))
+out = open(OUT, "w")
+
+
+def log(*a):
+    out.write(" ".join(str(x) for x in a) + "\n")
+    out.flush()
+
+
+def pump(ms=400):
+    loop = QtCore.QEventLoop()
+    QtCore.QTimer.singleShot(ms, loop.quit)
+    loop.exec_()
+
+
+def answer_dialogs(button="Yes"):
+    def check():
+        w = QtWidgets.QApplication.activeModalWidget()
+        if isinstance(w, QtWidgets.QMessageBox):
+            for b in w.buttons():
+                if b.text().replace("&", "") == button:
+                    b.click()
+                    return
+            w.accept()
+
+    timer = QtCore.QTimer()
+    timer.timeout.connect(check)
+    timer.start(200)
+    return timer
+
+
+def guarded(func):
+    # run a dialog-driving callback; never leave a modal dialog open on an error
+    def run():
+        try:
+            func()
+        except Exception:
+            log(func.__name__, "CALLBACK ERROR", traceback.format_exc().replace("\n", " | "))
+            w = QtWidgets.QApplication.activeModalWidget()
+            while w is not None:
+                w.reject()
+                pump(200)
+                w = QtWidgets.QApplication.activeModalWidget()
+
+    return run
+
+
+tmp = tempfile.mkdtemp()
+
+
+def body_with_pad(doc):
+    import Part
+
+    body = doc.addObject("PartDesign::Body", "Body")
+    sk = body.newObject("Sketcher::SketchObject", "Sketch")
+    sk.MapMode = "Deactivated"
+    pts = [App.Vector(0, 0, 0), App.Vector(10, 0, 0), App.Vector(10, 10, 0), App.Vector(0, 10, 0)]
+    for i in range(4):
+        sk.addGeometry(Part.LineSegment(pts[i], pts[(i + 1) % 4]))
+    pad = body.newObject("PartDesign::Pad", "Pad")
+    pad.Profile = sk
+    pad.Length = 5
+    doc.recompute()
+    return body, sk, pad
+
+
+def t_13501():
+    # Deleting an owned CopyOnChange link must not delete objects its copy only references
+    d1 = App.newDocument("problem_part")
+    p = d1.addObject("App::Part", "Part")
+    p.Label = "ProblemPart"
+    p.addProperty("App::PropertyFloat", "NonCopiedProp")
+    p.addProperty("App::PropertyFloat", "CopiedProp")
+    p.setPropertyStatus("CopiedProp", "CopyOnChange")
+    d1.saveAs(os.path.join(tmp, "problem-part.FCStd"))
+    d2 = App.newDocument("assembly")
+    s = d2.addObject("App::Part", "Part")
+    s.Label = "SacrificialPart"
+    d2.saveAs(os.path.join(tmp, "assembly.FCStd"))
+    link = d2.addObject("App::Link", "Link")
+    link.LinkedObject = p
+    d2.recompute()
+    link.LinkCopyOnChange = "Owned"
+    d2.recompute()
+    copy = link.LinkedObject
+    copy.setExpression("NonCopiedProp", "<<SacrificialPart>>.Placement.Base.x")
+    d2.recompute()
+    copyName = copy.Name
+    App.setActiveDocument(d2.Name)
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(d2.Name, "Link")
+    timer = answer_dialogs()
+    Gui.runCommand("Std_Delete", 0)
+    pump()
+    timer.stop()
+    alive = d2.getObject("Part") is not None
+    gone = d2.getObject("Link") is None and d2.getObject(copyName) is None
+    log(
+        "GH-13501 sacrificial alive:",
+        alive,
+        "link+copy gone:",
+        gone,
+        "PASS" if alive and gone else "FAIL",
+    )
+    App.closeDocument(d2.Name)
+    App.closeDocument(d1.Name)
+
+
+class EditModeRecorder:
+    def __init__(self, vobj):
+        vobj.Proxy = self
+        self.modes = []
+
+    def attach(self, vobj):
+        pass
+
+    def setEdit(self, vobj, mode):
+        self.modes.append(mode)
+        return True
+
+    def unsetEdit(self, vobj, mode):
+        return True
+
+    def dumps(self):
+        return None
+
+    def loads(self, state):
+        return None
+
+
+def t_12124():
+    # Double-click on a Python geometry object passes the Std_UserEditMode choice
+    doc = App.newDocument("T12124")
+    obj = doc.addObject("App::GeometryPython", "Geo")
+    rec = EditModeRecorder(obj.ViewObject)
+    old = Gui.getUserEditMode()
+    cutting = next(m for m in Gui.listUserEditModes() if m.replace("&", "") == "Cutting")
+    Gui.setUserEditMode(cutting)
+    obj.ViewObject.doubleClicked()
+    pump()
+    Gui.ActiveDocument.resetEdit()
+    Gui.setUserEditMode(old)
+    log("GH-12124 modes:", rec.modes, "PASS" if rec.modes == [2] else "FAIL")
+    App.closeDocument(doc.Name)
+
+
+def set_autosave_minutes(minutes):
+    def accept():
+        w = QtWidgets.QApplication.activeModalWidget()
+        if w is None:
+            QtCore.QTimer.singleShot(300, guarded(accept))
+            return
+        w.findChild(QtWidgets.QCheckBox, "prefAutoSaveEnabled").setChecked(True)
+        w.findChild(QtWidgets.QSpinBox, "prefAutoSaveTimeout").setValue(minutes)
+        w.accept()
+
+    QtCore.QTimer.singleShot(800, guarded(accept))
+    Gui.showPreferences("General", 1)
+
+
+def has_snapshot(doc):
+    d = doc.TransientDir
+    return os.path.exists(os.path.join(d, "fc_recovery_file.fcstd")) or os.path.exists(
+        os.path.join(d, "fc_recovery_files")
+    )
+
+
+def t_21218():
+    # A document loaded only for its links gets no recovery snapshot
+    db = App.newDocument("linked_b")
+    db.addObject("Part::Box", "Box")
+    db.recompute()
+    db.saveAs(os.path.join(tmp, "b21218.FCStd"))
+    da = App.newDocument("main_a")
+    da.saveAs(os.path.join(tmp, "a21218.FCStd"))
+    da.addObject("App::Link", "Link").LinkedObject = db.Box
+    da.recompute()
+    da.save()
+    App.closeDocument(da.Name)
+    App.closeDocument(db.Name)
+    pump()
+    da = App.openDocument(os.path.join(tmp, "a21218.FCStd"))
+    db = next(
+        (d for d in App.listDocuments().values() if d.FileName.endswith("b21218.FCStd")), None
+    )
+    names = list(App.listDocuments())
+    pump(1000)
+    set_autosave_minutes(1)
+    da.addObject("Part::Cylinder", "Cyl")
+    da.recompute()
+    pump(75000)
+    a_snap = has_snapshot(da)
+    b_snap = has_snapshot(db) if db else None
+    log(
+        "GH-21218 docs:",
+        names,
+        "main snapshot:",
+        a_snap,
+        "linked-only snapshot:",
+        b_snap,
+        "PASS" if a_snap and db and not b_snap else "FAIL",
+    )
+    set_autosave_minutes(15)
+    App.closeDocument(da.Name)
+    if db:
+        App.closeDocument(db.Name)
+
+
+def t_up05():
+    # Finder Open With: a QFileOpenEvent for a STEP file opens it (OUR-UP-05/GH-34675)
+    import Part
+
+    path = os.path.join(tmp, "openwith.step")
+    Part.makeBox(3, 4, 5).exportStep(path)
+    before = set(App.listDocuments())
+    seen = []
+
+    def pick():
+        w = QtWidgets.QApplication.activeModalWidget()
+        if w is not None:
+            seen.append(type(w).__name__)
+            w.accept()
+        if len(seen) < 3:
+            QtCore.QTimer.singleShot(300, pick)
+
+    QtCore.QTimer.singleShot(300, pick)
+    QtCore.QCoreApplication.postEvent(QtWidgets.QApplication.instance(), QtGui.QFileOpenEvent(path))
+    pump(4000)
+    new = [App.getDocument(n) for n in set(App.listDocuments()) - before]
+    shapes = [o for d in new for o in d.Objects if hasattr(o, "Shape") and o.Shape.Volume > 59]
+    log(
+        "OUR-UP-05 dialogs:", seen, "new docs:", [d.Name for d in new], "PASS" if shapes else "FAIL"
+    )
+    for d in new:
+        App.closeDocument(d.Name)
+
+
+def t_p0220():
+    # Workbench switches must not leak the previous menu bar menus (PIT-P0220)
+    mb = Gui.getMainWindow().menuBar()
+    wbs = [
+        w
+        for w in ("PartWorkbench", "PartDesignWorkbench", "SketcherWorkbench")
+        if w in Gui.listWorkbenches()
+    ]
+    counts = []
+    for i in range(12):
+        Gui.activateWorkbench(wbs[i % len(wbs)])
+        pump(200)
+        counts.append(len(mb.findChildren(QtWidgets.QMenu)))
+    log("PIT-P0220 QMenu counts:", counts, "PASS" if counts[-3:] == counts[2:5] else "FAIL")
+
+
+def t_10422():
+    # Changing anti-aliasing shows no popup; a permanent note is on the page (GH-10422)
+    res = {}
+
+    def drive():
+        w = QtWidgets.QApplication.activeModalWidget()
+        if w is None:
+            QtCore.QTimer.singleShot(300, guarded(drive))
+            return
+        combo = w.findChild(QtWidgets.QComboBox, "comboAliasing")
+        note = w.findChild(QtWidgets.QLabel, "aliasingNote")
+        res["note"] = bool(note and note.isVisible())
+        popups = []
+        for i in (1, 0):
+            combo.setCurrentIndex(i)
+            pump(300)
+            m = QtWidgets.QApplication.activeModalWidget()
+            if isinstance(m, QtWidgets.QMessageBox):
+                popups.append(m.text())
+                m.accept()
+        res["popups"] = popups
+        w.reject()
+
+    QtCore.QTimer.singleShot(800, guarded(drive))
+    Gui.showPreferences("Display", 0)
+    log("GH-10422", res, "PASS" if res.get("note") and res.get("popups") == [] else "FAIL")
+
+
+def pref_texts(group, index, names):
+    res = {}
+
+    def read():
+        w = QtWidgets.QApplication.activeModalWidget()
+        if w is None:
+            QtCore.QTimer.singleShot(300, guarded(read))
+            return
+        for n in names:
+            c = w.findChild(QtWidgets.QWidget, n)
+            res[n] = (c.text() if hasattr(c, "text") else "") + " | " + c.toolTip() if c else None
+        w.reject()
+
+    QtCore.QTimer.singleShot(800, guarded(read))
+    Gui.showPreferences(group, index)
+    return res
+
+
+def t_docs():
+    # GH-27799 compression wording, GH-34811 macOS touchpad tooltip
+    r = pref_texts("General", 1, ["textLabel1", "prefCompression"])
+    ok1 = all(v and "slowest save" in v for v in r.values())
+    log("GH-27799", r, "PASS" if ok1 else "FAIL")
+    nav = [i for i in range(6)]
+    found = None
+    for i in nav:
+        r = pref_texts("Display", i, ["checkBoxTouchpadScrollPans"])
+        if r.get("checkBoxTouchpadScrollPans"):
+            found = r["checkBoxTouchpadScrollPans"]
+            break
+    log("GH-34811", found, "PASS" if found and "Magic Mouse" in found else "FAIL")
+
+
+def t_29017():
+    # Up/Down past the end of a combo in a task panel keep the focus there (GH-29017)
+    class Panel:
+        def __init__(self):
+            self.form = QtWidgets.QWidget()
+            lay = QtWidgets.QVBoxLayout(self.form)
+            self.a = QtWidgets.QComboBox()
+            self.a.addItems(["one", "two"])
+            self.b = QtWidgets.QComboBox()
+            self.b.addItems(["x", "y"])
+            lay.addWidget(self.a)
+            lay.addWidget(self.b)
+
+        def reject(self):
+            return True
+
+    doc = App.newDocument("T29017")
+    panel = Panel()
+    Gui.Control.showDialog(panel)
+    pump(600)
+    Gui.getMainWindow().showNormal()
+    Gui.getMainWindow().activateWindow()
+    panel.a.setCurrentIndex(1)
+    panel.a.setFocus()
+    pump(300)
+    if QtWidgets.QApplication.focusWidget() is not panel.a:
+        log("GH-29017 could not focus the combo box in this session")
+    results = []
+    for key in (QtCore.Qt.Key_Down, QtCore.Qt.Key_Up, QtCore.Qt.Key_Up):
+        for t in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
+            QtWidgets.QApplication.sendEvent(panel.a, QtGui.QKeyEvent(t, key, QtCore.Qt.NoModifier))
+        pump(100)
+        results.append((panel.a.currentIndex(), QtWidgets.QApplication.focusWidget() is panel.a))
+    Gui.Control.closeDialog()
+    Gui.getMainWindow().showMinimized()
+    App.closeDocument(doc.Name)
+    log("GH-29017 (index, focus kept):", results, "PASS" if all(f for _, f in results) else "FAIL")
+
+
+def t_p0205():
+    # Typing into a bound InputField adds no undo steps; Return stores one expression (PIT-P0205)
+    doc = App.newDocument("TP0205")
+    box = doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    doc.UndoMode = 1
+    field = Gui.UiLoader().createWidget("Gui::InputField")
+    field.setProperty("unit", "mm")
+    Gui.ExpressionBinding(field).bind(box, "Length")
+    field.show()
+    pump(200)
+    start = doc.UndoCount
+    for t in ("1", "12", "12 ", "12 m", "12 mm"):
+        field.setText(t)
+        pump(50)
+    typing = doc.UndoCount - start
+    QtWidgets.QApplication.sendEvent(
+        field, QtGui.QKeyEvent(QtCore.QEvent.KeyPress, QtCore.Qt.Key_Return, QtCore.Qt.NoModifier)
+    )
+    pump(200)
+    after = doc.UndoCount - start
+    expr = [e for e in box.ExpressionEngine if e[0] == "Length"]
+    field.deleteLater()
+    App.closeDocument(doc.Name)
+    log(
+        "PIT-P0205 undo while typing:",
+        typing,
+        "after Return:",
+        after,
+        "expr:",
+        expr,
+        "PASS" if typing == 0 and after == 1 and expr else "FAIL",
+    )
+
+
+def t_33727():
+    # Std_Part on objects inside a placed Part creates the new Part there (GH-33727)
+    doc = App.newDocument("T33727")
+    p = doc.addObject("App::Part", "P")
+    p.Placement.Base = App.Vector(100, 0, 0)
+    a = doc.addObject("Part::Box", "A")
+    b = doc.addObject("Part::Box", "B")
+    p.addObject(a)
+    p.addObject(b)
+    doc.recompute()
+    Gui.activeDocument().activeView().setActiveObject("part", None)
+    before = a.getGlobalPlacement().Base
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(a)
+    Gui.Selection.addSelection(b)
+    Gui.runCommand("Std_Part", 0)
+    pump()
+    new = doc.Tip
+    after = a.getGlobalPlacement().Base
+    ok = (
+        new.getParentGeoFeatureGroup() == p
+        and a.getParentGeoFeatureGroup() == new
+        and before == after
+    )
+    log(
+        "GH-33727 new parent:",
+        new.getParentGeoFeatureGroup().Name if new.getParentGeoFeatureGroup() else None,
+        "A global before/after:",
+        before,
+        after,
+        "PASS" if ok else "FAIL",
+    )
+    App.closeDocument(doc.Name)
+
+
+def t_32600():
+    # Std_Alignment works on Bodies when features inside them are picked (GH-32600)
+    doc = App.newDocument("T32600")
+    b1, s1, p1 = body_with_pad(doc)
+    b2, s2, p2 = body_with_pad(doc)
+    pump(500)
+    cmd = Gui.Command.get("Std_Alignment")
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(p1, "Face1")
+    Gui.Selection.addSelection(s1)
+    same_body = cmd.isActive()
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(p1, "Face1")
+    Gui.Selection.addSelection(p2, "Face1")
+    two_bodies = cmd.isActive()
+    Gui.Selection.clearSelection()
+    log(
+        "GH-32600 active for 2 features of one body:",
+        same_body,
+        "for 2 bodies:",
+        two_bodies,
+        "PASS" if not same_body and two_bodies else "FAIL",
+    )
+    App.closeDocument(doc.Name)
+
+
+def t_32385():
+    # Transform edit works on a free Part datum plane, not on origin or attached datums (GH-32385)
+    doc = App.newDocument("T32385")
+    free = doc.addObject("Part::DatumPlane", "Free")
+    att = doc.addObject("Part::DatumPlane", "Att")
+    part = doc.addObject("App::Part", "Part")
+    doc.recompute()
+    att.AttachmentSupport = [(part.Origin.OriginFeatures[3], "")]
+    att.MapMode = "FlatFace"
+    doc.recompute()
+    origin_plane = part.Origin.OriginFeatures[3]
+    gdoc = Gui.getDocument(doc.Name)
+    res = {}
+    for name, obj in (("free", free), ("attached", att), ("origin", origin_plane)):
+        ret = gdoc.setEdit(obj, 1)
+        pump(300)
+        res[name] = bool(ret and gdoc.getInEdit() is not None and Gui.Control.activeDialog())
+        res[name + "_detail"] = (ret, gdoc.getInEdit() is not None, Gui.Control.activeDialog())
+        gdoc.resetEdit()
+        pump(200)
+    App.closeDocument(doc.Name)
+    log(
+        "GH-32385 in Transform edit:",
+        res,
+        "PASS" if res["free"] and not res["attached"] and not res["origin"] else "FAIL",
+    )
+
+
+def t_6220():
+    # MEASURE (GH-6220): acceptance matrix for "undo back to the save point clears Modified"
+    doc = App.newDocument("T6220")
+    doc.UndoMode = 1
+    box = doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    path = os.path.join(tmp, "t6220.FCStd")
+    doc.saveAs(path)
+    gdoc = Gui.getDocument(doc.Name)
+    rows = []
+
+    def edit(value):
+        doc.openTransaction("edit")
+        box.Length = value
+        doc.commitTransaction()
+        doc.recompute()
+        pump(100)
+
+    edit(20)
+    doc.undo()
+    pump(100)
+    rows.append(("undo to save point -> clean", gdoc.Modified is False))
+    doc.redo()
+    pump(100)
+    rows.append(("redo -> modified", gdoc.Modified is True))
+    doc.undo()
+    doc.save()
+    box.Width = 33  # outside a transaction
+    pump(100)
+    doc.undo()
+    pump(100)
+    rows.append(("untracked edit then undo -> modified", gdoc.Modified is True))
+    doc.save()
+    doc.UndoMode = 0
+    box.Height = 44
+    pump(100)
+    rows.append(("undo disabled edit -> modified", gdoc.Modified is True))
+    doc.UndoMode = 1
+    doc.save()
+    edit(25)
+    doc.undo()
+    doc.save()
+    doc.redo()
+    pump(100)
+    redo_mod = gdoc.Modified is True
+    doc.undo()
+    pump(100)
+    rows.append(("save after undo is a new save point", redo_mod and gdoc.Modified is False))
+    doc.save()
+    box.touch()
+    doc.recompute()
+    pump(100)
+    rows.append(("recompute-only touch -> modified", gdoc.Modified is True))
+    App.closeDocument(doc.Name)
+    log("GH-6220 MEASURE", rows, "pass", sum(1 for _, ok in rows if ok), "of", len(rows))
+
+
+def t_p0149():
+    # MEASURE (PIT-P0149): tree status update time per edit/recompute batch on a large document
+    import time
+
+    doc = App.newDocument("TP0149")
+    n = int(os.environ.get("P0149_N", "5000"))
+    for i in range(n):
+        doc.addObject("Part::Box", "B%d" % i)
+    doc.recompute()
+    pump(1500)
+    times = []
+    for i in range(5):
+        t0 = time.perf_counter()
+        doc.getObject("B%d" % (i * 7)).Length = 11 + i
+        doc.recompute()
+        Gui.updateGui()
+        pump(50)
+        times.append(time.perf_counter() - t0 - 0.05)
+    log(
+        "PIT-P0149 MEASURE objects:",
+        n,
+        "edit+recompute+tree update s:",
+        [round(t, 3) for t in times],
+    )
+    App.closeDocument(doc.Name)
+
+
+def t_17351():
+    # Parameter editor: close button hint set, group tree cannot be collapsed away (GH-17351)
+    res = {}
+
+    def check():
+        w = QtWidgets.QApplication.activeModalWidget() or next(
+            (
+                t
+                for t in QtWidgets.QApplication.topLevelWidgets()
+                if t.metaObject().className() == "Gui::Dialog::DlgParameterImp" and t.isVisible()
+            ),
+            None,
+        )
+        if w is None:
+            QtCore.QTimer.singleShot(300, guarded(check))
+            return
+        sp = w.findChild(QtWidgets.QSplitter, "splitter3")
+        res["close_hint"] = bool(w.windowFlags() & QtCore.Qt.WindowCloseButtonHint)
+        res["collapsible"] = sp.childrenCollapsible() if sp else None
+        w.close()
+
+    QtCore.QTimer.singleShot(500, guarded(check))
+    Gui.runCommand("Std_DlgParameter", 0)
+    pump(2500)
+    log(
+        "GH-17351",
+        res,
+        "PASS" if res.get("close_hint") and res.get("collapsible") is False else "FAIL",
+    )
+
+
+def t_26672():
+    # Toggle Overlay for All Panels does not open closed panels (GH-26672)
+    mw = Gui.getMainWindow()
+    dock = mw.findChild(QtWidgets.QDockWidget, "Python console")
+    dock.toggleViewAction().setChecked(False) if dock.toggleViewAction().isChecked() else None
+    dock.hide()
+    pump(300)
+    seen = []
+    for i in range(2):
+        Gui.runCommand("Std_DockOverlayAll", 0)
+        pump(800)
+        seen.append(dock.isVisible() or dock.toggleViewAction().isChecked())
+    log(
+        "GH-26672 closed Python console shown after toggles:",
+        seen,
+        "PASS" if not any(seen) else "FAIL",
+    )
+
+
+def t_18430():
+    # Shown origins of linked bodies must not keep the 3D view redrawing (GH-18430)
+    from pivy import coin
+
+    doc = App.newDocument("T18430")
+    body, sk, pad = body_with_pad(doc)
+    links = []
+    for i, x in enumerate((0, 300, 900)):
+        l = doc.addObject("App::Link", "L%d" % i)
+        l.LinkedObject = body
+        l.Placement.Base = App.Vector(x, 0, -x)
+        links.append(l)
+    body.ViewObject.Visibility = False
+    doc.recompute()
+    view = Gui.getDocument(doc.Name).activeView()
+    view.setCameraType("Perspective")
+    view.viewIsometric()
+    view.fitAll()
+    body.Origin.ViewObject.Visibility = True
+    for f in body.Origin.OriginFeatures:
+        f.ViewObject.Visibility = True
+    count = [0]
+
+    def cb(ud, action):
+        if action.isOfType(coin.SoGLRenderAction.getClassTypeId()):
+            count[0] += 1
+
+    node = coin.SoCallback()
+    node.setCallback(cb)
+    root = view.getViewer().getSoRenderManager().getSceneGraph()
+    root.insertChild(node, 0)
+    Gui.getMainWindow().showNormal()
+    pump(1500)
+    count[0] = 0
+    pump(2000)
+    idle = count[0]
+    root.removeChild(node)
+    Gui.getMainWindow().showMinimized()
+    App.closeDocument(doc.Name)
+    log(
+        "GH-18430 renders in 2 s idle with origins shown in 3 link instances:",
+        idle,
+        "PASS" if idle < 10 else "FAIL",
+    )
+
+
+def t_20692():
+    # Touchpad style keeps the mouse on the 3D view while Shift-panning (GH-20692)
+    doc = App.newDocument("T20692")
+    doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    Gui.getMainWindow().showNormal()
+    pump(500)
+    view = Gui.getDocument(doc.Name).activeView()
+    view.setNavigationType("Gui::TouchpadNavigationStyle")
+    from PySide import QtCore as C
+
+    mdi = Gui.getMainWindow().findChild(QtWidgets.QMdiArea)
+    gl = next(
+        w
+        for w in mdi.findChildren(QtWidgets.QWidget)
+        if w.inherits("QOpenGLWidget") and w.isVisible()
+    )
+
+    def move(pos, mods):
+        ev = QtGui.QMouseEvent(
+            C.QEvent.MouseMove,
+            C.QPointF(pos, pos),
+            C.QPointF(gl.mapToGlobal(C.QPoint(pos, pos))),
+            C.Qt.NoButton,
+            C.Qt.NoButton,
+            mods,
+        )
+        QtWidgets.QApplication.sendEvent(gl, ev)
+        pump(100)
+
+    move(50, C.Qt.NoModifier)
+    move(60, C.Qt.ShiftModifier)
+    move(70, C.Qt.ShiftModifier)
+    grabbed = QtWidgets.QWidget.mouseGrabber() is gl
+    move(80, C.Qt.NoModifier)
+    released = QtWidgets.QWidget.mouseGrabber() is None
+    view.setNavigationType("Gui::CADNavigationStyle")
+    Gui.getMainWindow().showMinimized()
+    App.closeDocument(doc.Name)
+    log(
+        "GH-20692 grabbed while Shift-panning:",
+        grabbed,
+        "released after:",
+        released,
+        "PASS" if grabbed and released else "FAIL",
+    )
+
+
+def t_18086():
+    # Clipping: each document gets its own panel, shown only while it is active (GH-18086)
+    mw = Gui.getMainWindow()
+    a = App.newDocument("ClipA")
+    a.addObject("Part::Box", "Box")
+    a.recompute()
+    pump(300)
+    Gui.runCommand("Std_ToggleClipPlane", 0)
+    pump(300)
+    b = App.newDocument("ClipB")
+    b.addObject("Part::Box", "Box")
+    b.recompute()
+    App.setActiveDocument(b.Name)
+    Gui.getDocument(b.Name).activeView()
+    pump(300)
+    docks = lambda: [
+        d for d in mw.findChildren(QtWidgets.QDockWidget) if d.objectName() == "Clipping"
+    ]
+    a_hidden = all(not d.isVisible() for d in docks())
+    Gui.runCommand("Std_ToggleClipPlane", 0)
+    pump(300)
+    visible = [d for d in docks() if d.isVisible()]
+    log(
+        "GH-18086 docks:",
+        len(docks()),
+        "A panel hidden on B:",
+        a_hidden,
+        "visible on B:",
+        len(visible),
+        "PASS" if a_hidden and len(visible) == 1 else "FAIL",
+    )
+    for d in docks():
+        d.close()
+    App.closeDocument(a.Name)
+    App.closeDocument(b.Name)
+
+
+def t_23304():
+    # After theme reloads of the preferences, choosing Custom opens the camera dialog once (GH-23304)
+    res = {"dialogs": 0}
+
+    def select_page(w, text):
+        tree = w.findChild(QtWidgets.QTreeView, "groupsTreeView")
+        model = tree.model()
+
+        def walk(parent):
+            for r in range(model.rowCount(parent)):
+                idx = model.index(r, 0, parent)
+                if model.data(idx) == text:
+                    return idx
+                found = walk(idx)
+                if found is not None:
+                    return found
+            return None
+
+        idx = walk(QtCore.QModelIndex())
+        tree.setCurrentIndex(idx)
+        pump(300)
+
+    def switch_theme(w):
+        combo = w.findChild(QtWidgets.QComboBox, "themesCombobox")
+        combo.setCurrentIndex((combo.currentIndex() + 1) % combo.count())
+        bb = w.findChild(QtWidgets.QDialogButtonBox, "buttonBox")
+        bb.button(QtWidgets.QDialogButtonBox.Apply).click()
+        pump(800)
+
+    def drive():
+        w = QtWidgets.QApplication.activeModalWidget()
+        if w is None:
+            QtCore.QTimer.singleShot(300, guarded(drive))
+            return
+        select_page(w, "Navigation")
+        nav = w.findChild(QtWidgets.QComboBox, "comboNewDocView")
+        select_page(w, "General")
+        switch_theme(w)
+        switch_theme(w)
+
+        def count_camera():
+            m = QtWidgets.QApplication.activeModalWidget()
+            if m is not None and m is not w:
+                res["dialogs"] += 1
+                m.reject()
+            if res.get("counting"):
+                QtCore.QTimer.singleShot(100, count_camera)
+
+        res["counting"] = True
+        QtCore.QTimer.singleShot(100, count_camera)
+        nav.setCurrentIndex(nav.findData(QtCore.QByteArray(b"Custom")))
+        pump(1500)
+        res["counting"] = False
+        w.reject()
+
+    QtCore.QTimer.singleShot(800, guarded(drive))
+    Gui.showPreferences("General", 0)
+    log(
+        "GH-23304 camera dialogs for one Custom choice:",
+        res["dialogs"],
+        "PASS" if res["dialogs"] == 1 else "FAIL",
+    )
+
+
+def t_22289():
+    # The preferences search popup follows the dialog when it moves (GH-22289)
+    res = {}
+
+    def popup(w):
+        return next(
+            (x for x in w.findChildren(QtWidgets.QListWidget) if x.isWindow() and x.isVisible()),
+            None,
+        )
+
+    def drive():
+        w = QtWidgets.QApplication.activeModalWidget()
+        if w is None:
+            QtCore.QTimer.singleShot(300, guarded(drive))
+            return
+        search = w.findChild(QtWidgets.QLineEdit, "searchBox")
+        search.setFocus()
+        search.setText("color")
+        pump(1200)
+        p = popup(w)
+        if p is None:
+            res["error"] = "no popup"
+        else:
+            before = p.pos() - search.mapToGlobal(QtCore.QPoint(0, 0))
+            w.move(w.pos() + QtCore.QPoint(40, 30))
+            pump(500)
+            after = p.pos() - search.mapToGlobal(QtCore.QPoint(0, 0))
+            res["offsets"] = ((before.x(), before.y()), (after.x(), after.y()))
+        w.reject()
+
+    QtCore.QTimer.singleShot(800, guarded(drive))
+    Gui.showPreferences("General", 0)
+    o = res.get("offsets")
+    log("GH-22289", res, "PASS" if o and o[0] == o[1] else "FAIL")
+
+
+def t_34728():
+    # Help menu URLs stored by old versions on freecadweb.org fall back to the default (GH-34728)
+    import webbrowser
+
+    opened = []
+    orig = webbrowser.open
+    webbrowser.open = lambda url, *a, **k: opened.append(url) or True
+    grp = App.ParamGet("User parameter:BaseApp/Preferences/Websites")
+    grp.SetString("WebPage", "https://www.freecadweb.org")
+    grp.SetString("UserForum", "https://forum.freecadweb.org")
+    try:
+        Gui.runCommand("Std_FreeCADWebsite", 0)
+        Gui.runCommand("Std_FreeCADForum", 0)
+    finally:
+        webbrowser.open = orig
+    ok = (
+        opened
+        and all("freecadweb" not in u for u in opened)
+        and "freecadweb" not in grp.GetString("WebPage")
+    )
+    log("GH-34728 opened:", opened, "PASS" if ok else "FAIL")
+
+
+def t_29740():
+    # The bottom-panels toggle follows panels closed or opened elsewhere (GH-29740)
+    mw = Gui.getMainWindow()
+    btn = mw.findChild(QtWidgets.QToolButton, "toggleBottomPanelsButton")
+    bottom = [
+        d
+        for d in mw.findChildren(QtWidgets.QDockWidget)
+        if mw.dockWidgetArea(d) == QtCore.Qt.BottomDockWidgetArea
+    ]
+    report = mw.findChild(QtWidgets.QDockWidget, "Report view")
+    for d in bottom:
+        d.hide()
+    pump(1500)
+    after_close = btn.isChecked() if btn else None
+    report.show()
+    pump(1500)
+    after_open = btn.isChecked() if btn else None
+    log(
+        "GH-29740 button checked after closing all:",
+        after_close,
+        "after opening Report view:",
+        after_open,
+        "PASS" if after_close is False and after_open is True else "FAIL",
+    )
+
+
+def t_33204():
+    # Space presses a focused button even when objects are selected (GH-33204)
+    from PySide import QtTest
+
+    doc = App.newDocument("T33204")
+    box = doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    Gui.getMainWindow().showNormal()
+    Gui.getMainWindow().activateWindow()
+    Gui.Selection.addSelection(box)
+    clicked = []
+    holder = QtWidgets.QWidget(Gui.getMainWindow(), QtCore.Qt.Tool)
+    btn = QtWidgets.QPushButton("press", holder)
+    btn.clicked.connect(lambda: clicked.append(1))
+    holder.show()
+    pump(300)
+    btn.setFocus()
+    pump(200)
+    QtTest.QTest.keyClick(btn, QtCore.Qt.Key_Space)
+    pump(500)
+    visible = box.ViewObject.Visibility
+    holder.close()
+    Gui.Selection.clearSelection()
+    Gui.getMainWindow().showMinimized()
+    App.closeDocument(doc.Name)
+    log(
+        "GH-33204 button clicked:",
+        bool(clicked),
+        "box still visible:",
+        visible,
+        "PASS" if clicked and visible else "FAIL",
+    )
+
+
+def t_33598():
+    # A command run after a multi-key wait leaves no armed shortcut: one Escape closes its dialog (GH-33598)
+    from PySide import QtTest
+
+    res = {"escapes": 0, "closed": False}
+
+    class First:
+        def GetResources(self):
+            return {"MenuText": "W4First", "Accel": "Shift+F7"}
+
+        def IsActive(self):
+            return True
+
+        def Activated(self):
+            box = QtWidgets.QMessageBox(Gui.getMainWindow())
+            box.setText("first")
+
+            def esc():
+                if box.isVisible() and res["escapes"] < 3:
+                    res["escapes"] += 1
+                    QtTest.QTest.keyClick(box, QtCore.Qt.Key_Escape)
+                    QtCore.QTimer.singleShot(400, esc)
+
+            QtCore.QTimer.singleShot(400, esc)
+            box.exec()
+            res["closed"] = True
+
+    class Second:
+        def GetResources(self):
+            return {"MenuText": "W4Second", "Accel": "Shift+F7, Shift+F8"}
+
+        def IsActive(self):
+            return True
+
+        def Activated(self):
+            pass
+
+    Gui.addCommand("W4_First", First())
+    Gui.addCommand("W4_Second", Second())
+    mw = Gui.getMainWindow()
+    for name in ("W4_First", "W4_Second"):
+        mw.addAction(Gui.Command.get(name).getAction()[0])
+    mw.showNormal()
+    mw.activateWindow()
+    pump(500)
+    QtTest.QTest.keyClick(mw, QtCore.Qt.Key_F7, QtCore.Qt.ShiftModifier)
+    pump(3500)
+    mw.showMinimized()
+    log("GH-33598", res, "PASS" if res["closed"] and res["escapes"] == 1 else "FAIL")
+
+
+Gui.getMainWindow().showMinimized()
+names = os.environ.get("TESTS", "").split()
+for t in [
+    f for n, f in sorted(globals().items()) if n.startswith("t_") and (not names or n in names)
+]:
+    try:
+        t()
+    except Exception:
+        log(t.__name__, "ERROR", traceback.format_exc().replace("\n", " | "))
+out.close()
+os._exit(0)
