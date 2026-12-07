@@ -79,6 +79,17 @@ class TestScripts(unittest.TestCase):
         expected = (10 * 10 - math.pi * 4 * 4) * 20
         self.assertAlmostEqual(obj.Shape.Volume, expected, places=3)
 
+    def testFilletArcRejectsCoincidentPoints(self):
+        import PartDesign
+
+        p = Vector(1, 0, 0)
+        with self.assertRaises((ValueError, RuntimeError)):
+            PartDesign.makeFilletArc(Vector(0, 0, 0), p, p, Vector(0, 0, 1), 1.0, True)
+        module = loadScript("FilletArc")
+        v = module.Vector(1, 0, 0)
+        with self.assertRaises(ValueError):
+            module.makeFilletArc(module.Vector(0, 0, 0), v, v, module.Vector(0, 0, 1), 1.0, True)
+
     def testFilletArcSelfTest(self):
         module = loadScript("FilletArc")
         module.test()  # used to raise NameError (makeArc)

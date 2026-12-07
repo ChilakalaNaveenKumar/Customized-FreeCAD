@@ -86,9 +86,15 @@ private:
         double uu = u * u;
         double uv = u * v;
         double r1 = v.Length();
+        if (uu == 0.0) {
+            throw Py::ValueError("The points P and Q must be different");
+        }
 
         // distinguish between internal and external fillets
         r2 *= Base::sgn(uv);
+        if (r1 + r2 == 0.0) {
+            throw Py::RuntimeError("Unable to calculate intersection points");
+        }
 
         double cc = 2.0 * r2 * (b * v - r1);
         double d = uv * uv - uu * cc;

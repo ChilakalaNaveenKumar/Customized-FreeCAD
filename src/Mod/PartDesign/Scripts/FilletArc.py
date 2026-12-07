@@ -81,9 +81,13 @@ def makeFilletArc(M1, P, Q, N, r2, ccw):
     uu = u.dot(u)
     uv = u.dot(v)
     r1 = v.length()
+    if uu == 0.0:
+        raise ValueError("The points P and Q must be different")
 
     # distinguish between internal and external fillets
     r2 *= sgn(uv)
+    if r1 + r2 == 0.0:
+        raise RuntimeError("Unable to calculate intersection points")
 
     cc = 2.0 * r2 * (b.dot(v) - r1)
     dd = uv * uv - uu * cc

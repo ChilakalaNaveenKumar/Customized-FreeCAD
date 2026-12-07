@@ -115,6 +115,37 @@ class TestThickness(unittest.TestCase):
         # + 8 vertexes outer, 8 inner + 1 solid = 51
         self.assertEqual(self.Thickness.Shape.ElementMapSize, 51)
 
+    def testSecondSolidIsThickenedOnItsOwn(self):
+        # Only the second of two solids has an opening; the first used to be thickened
+        # as the whole shape without any opening
+        self.Body = self.Doc.addObject("PartDesign::Body", "Body")
+        self.Body.AllowCompound = True
+        first = self.Doc.addObject("PartDesign::AdditiveBox", "Box1")
+        self.Body.addObject(first)
+        second = self.Doc.addObject("PartDesign::AdditiveBox", "Box2")
+        second.Placement.Base = FreeCAD.Vector(50, 0, 0)
+        self.Body.addObject(second)
+        self.Doc.recompute()
+        solids = second.Shape.Solids
+        self.assertEqual(len(solids), 2)
+        index = [i for i, s in enumerate(solids) if s.BoundBox.XMin > 40][0]
+        face = [
+            i
+            for i, f in enumerate(second.Shape.Faces)
+            if f.BoundBox.XMin > 40 and abs(f.CenterOfMass.z - 10) < 1e-6
+        ][0]
+        thickness = self.Doc.addObject("PartDesign::Thickness", "Thickness")
+        thickness.Base = (second, ["Face" + str(face + 1)])
+        thickness.Value = 1.0
+        thickness.Reversed = True
+        self.Body.addObject(thickness)
+        self.Doc.recompute()
+        self.assertTrue(thickness.isValid())
+        volumes = sorted(s.Volume for s in thickness.Shape.Solids)
+        self.assertEqual(len(volumes), 2)
+        self.assertAlmostEqual(volumes[1], 1000.0)  # the untouched box stays solid
+        self.assertLess(volumes[0], 1000.0)
+
     def testCase5829ThicknessOnRotatedFillet(self):
         """Verify thickness succeeds on the rotated fillet from issue 5829."""
         body, fillet = self._create_case_5829()

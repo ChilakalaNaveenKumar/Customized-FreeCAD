@@ -219,7 +219,7 @@ Part::Feature* ProfileBased::getVerifiedObject(bool silent) const
         throw Base::RuntimeError(err);
     }
 
-    return static_cast<Part::Feature*>(result);
+    return err ? nullptr : static_cast<Part::Feature*>(result);
 }
 TopoShape ProfileBased::getTopoShapeVerifiedFace(
     bool silent,
@@ -1609,32 +1609,31 @@ Base::Vector3d ProfileBased::getProfileNormal() const
     // If the shape is a line, then return an arbitrary direction that is perpendicular to the line
     auto geom = Part::Geometry::fromShape(shape.getSubShape(TopAbs_EDGE, 1), true);
     auto geomLine = freecad_cast<Part::GeomLine*>(geom.get());
-    if (geomLine) {
-        Base::Vector3d dir = geomLine->getDir();
+    auto geomSegment = freecad_cast<Part::GeomLineSegment*>(geom.get());
+    if (geomLine || geomSegment) {
+        Base::Vector3d dir = geomLine ? geomLine->getDir()
+                                      : geomSegment->getEndPoint() - geomSegment->getStartPoint();
         double x = std::fabs(dir.x);
         double y = std::fabs(dir.y);
         double z = std::fabs(dir.z);
-        if (x > y && x > z && x > 1e-7) {
-            if (y + z < 1e-7) {
-                return Base::Vector3d(0, 0, 1);
-            }
-            dir.x = -(dir.z + dir.y) / dir.x;
-        }
-        else if (y > x && y > z && y > 1e-7) {
-            if (x + z < 1e-7) {
-                return Base::Vector3d(0, 0, 1);
-            }
-            dir.y = -(dir.z + dir.x) / dir.y;
-        }
-        else if (z > 1e-7) {
-            if (x + y < 1e-7) {
-                return Base::Vector3d(1, 0, 0);
-            }
-            dir.z = -(dir.x + dir.y) / dir.z;
-        }
-        else {
+        if (x < 1e-7 && y < 1e-7 && z < 1e-7) {
             return SketchVector;
         }
+        if (y + z < 1e-7 || x + z < 1e-7) {
+            return Base::Vector3d(0, 0, 1);
+        }
+        if (x + y < 1e-7) {
+            return Base::Vector3d(1, 0, 0);
+        }
+        // The cross product with the axis least aligned to the line is perpendicular to it
+        Base::Vector3d axis(1, 0, 0);
+        if (y <= x && y <= z) {
+            axis = Base::Vector3d(0, 1, 0);
+        }
+        else if (z <= x && z <= y) {
+            axis = Base::Vector3d(0, 0, 1);
+        }
+        dir = dir.Cross(axis);
         return dir.Normalize();
     }
     return SketchVector;

@@ -132,7 +132,8 @@ Thickness::Thickness()
 
 int16_t Thickness::mustExecute() const
 {
-    if (Placement.isTouched() || Value.isTouched() || Mode.isTouched() || Join.isTouched()) {
+    if (Placement.isTouched() || Value.isTouched() || Mode.isTouched() || Join.isTouched()
+        || Reversed.isTouched() || Intersection.isTouched()) {
         return 1;
     }
     return DressUp::mustExecute();
@@ -208,16 +209,19 @@ App::DocumentObjectExecReturn* Thickness::execute()
     }
 
     if (fabs(thickness) > 2 * tol) {
-        auto mapIterator = closeFaces.begin();
         for (auto loopIndex = 1; loopIndex <= count; ++loopIndex) {
             std::vector<TopoShape> dummy;
             const auto* faces = &dummy;
-            TopoShape solid = TopShape;
-            // expect the sub element indexes in the map to be in order and matching our loop index,
-            // and effectively ignore them if they are not.
-            if (mapIterator != closeFaces.end() && loopIndex >= mapIterator->first) {
-                faces = &mapIterator->second;
-                solid = TopShape.getSubTopoShape(TopAbs_SOLID, mapIterator->first);
+            TopoShape solid = count > 1 ? TopShape.getSubTopoShape(TopAbs_SOLID, loopIndex)
+                                        : TopShape;
+            if (auto found = closeFaces.find(loopIndex); found != closeFaces.end()) {
+                faces = &found->second;
+                solid = TopShape.getSubTopoShape(TopAbs_SOLID, loopIndex);
+            }
+            else if (count > 1) {
+                // no opening was selected on this solid, so it is left as it is
+                shapes.push_back(solid);
+                continue;
             }
             TopoShape res(0);
             try {
@@ -249,9 +253,6 @@ App::DocumentObjectExecReturn* Thickness::execute()
             catch (Standard_Failure& e) {
                 FC_ERR("Exception on making thick solid: " << e.GetMessageString());
                 return new App::DocumentObjectExecReturn("Failed to make thick solid");
-            }
-            if (mapIterator != closeFaces.end()) {
-                ++mapIterator;
             }
         }
     }

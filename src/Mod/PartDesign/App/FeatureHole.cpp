@@ -2597,12 +2597,16 @@ bool Hole::CutDimensionKey::operator<(const CutDimensionKey& b) const
 
 const Hole::CutDimensionSet& Hole::find_cutDimensionSet(const std::string& t, const std::string& c)
 {
-    return HoleCutTypeMap.find(CutDimensionKey(t, c))->second;
+    return find_cutDimensionSet(CutDimensionKey(t, c));
 }
 
 const Hole::CutDimensionSet& Hole::find_cutDimensionSet(const CutDimensionKey& k)
 {
-    return HoleCutTypeMap.find(k)->second;
+    auto it = HoleCutTypeMap.find(k);
+    if (it == HoleCutTypeMap.end()) {
+        throw Base::IndexError("No hole cut definition for the requested thread type and cut");
+    }
+    return it->second;
 }
 
 Hole::CutDimensionSet::CutDimensionSet(
@@ -2712,11 +2716,9 @@ void Hole::readCutDefinitions()
         ::App::Application::getUserAppDataDir() + "PartDesign/Hole"
     };
 
-    std::clog << "Looking for thread definitions in: ";
     for (auto& i : dirs) {
-        std::clog << i << " ";
+        Base::Console().log("Looking for thread definitions in: {}\n", i);
     }
-    std::clog << "\n";
     for (auto& dir : dirs) {
         std::vector<::Base::FileInfo> files {::Base::FileInfo(dir).getDirectoryContent()};
         for (const auto& f : files) {
@@ -2729,7 +2731,7 @@ void Hole::readCutDefinitions()
                     addCutType(screwtype);
                 }
                 catch (std::exception& e) {
-                    std::cerr << "Failed reading '" << f.filePath() << "' with: " << e.what() << "\n";
+                    Base::Console().error("Failed reading '{}' with: {}\n", f.filePath(), e.what());
                 }
             }
         }

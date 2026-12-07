@@ -325,13 +325,13 @@ std::vector<TopoShape> DressUp::getFaces(const TopoShape& shape)
     std::vector<TopoShape> ret;
     const auto& vals = Base.getSubValues();
     const auto& subs = Base.getShadowSubs();
-    size_t i = 0;
-    for (auto& val : vals) {
+    for (size_t i = 0; i < vals.size(); ++i) {
+        const std::string& val = vals[i];
         if (!boost::starts_with(val, "Face")) {
             continue;
         }
-        auto& sub = subs[i++];
-        auto& ref = sub.newName.size() ? sub.newName : val;
+        // The shadow subs run parallel to all sub values, not only to the faces
+        const std::string& ref = (i < subs.size() && subs[i].newName.size()) ? subs[i].newName : val;
         TopoShape subshape;
         try {
             subshape = shape.getSubTopoShape(ref.c_str());
