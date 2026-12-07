@@ -3171,6 +3171,12 @@ bool TreeWidget::dropInObject(
                 }
                 else {
                     TREE_WARN("ignore replace operation without parent");
+                    getMainWindow()->showMessage(
+                        TreeWidget::tr(
+                            "Alt+drop replaces the target with the dragged object "
+                            "inside the target's parent; the target has no parent"
+                        )
+                    );
                     continue;
                 }
 
