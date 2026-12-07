@@ -29,4 +29,43 @@ FreeCAD version in {}".format("${FREECAD_LIBRARY_INSTALL_DIR}"))
 #!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
 from pkgutil import extend_path as _extend_path
-__path__ = _extend_path(__path__, __name__)
+
+
+class _NamespacePath:
+    """The portions of this package, searched again whenever sys.path changes (as PEP 420 does)."""
+
+    def __init__(self, base):
+        self._base = list(base)
+        self._key = None
+        self._path = []
+
+    def _recalculate(self):
+        import sys
+
+        key = tuple(sys.path)
+        if key != self._key:
+            self._path = _extend_path(list(self._base), __name__)
+            self._key = key
+        return self._path
+
+    def __iter__(self):
+        return iter(self._recalculate())
+
+    def __getitem__(self, index):
+        return self._recalculate()[index]
+
+    def __len__(self):
+        return len(self._recalculate())
+
+    def __contains__(self, item):
+        return item in self._recalculate()
+
+    def __repr__(self):
+        return f"_NamespacePath({self._recalculate()!r})"
+
+    def append(self, item):
+        self._base.append(item)
+        self._key = None
+
+
+__path__ = _NamespacePath(__path__)
