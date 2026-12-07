@@ -3204,6 +3204,44 @@ inline static Base::Color wheel(int hue, double blackLevel, double multiplier = 
         (float)(level(hue - 16, blackLevel) * multiplier)
     );
 }
+// Brightness of the 3D view background, as the Draft importer decides it (importDXF.py)
+static bool backgroundIsBright(bool& bright)
+{
+    auto group = App::GetApplication().GetParameterGroupByPath(
+        "User parameter:BaseApp/Preferences/View"
+    );
+    const unsigned missing1 = 0x01020304;
+    const unsigned missing2 = 0x05060708;
+    auto read = [&](const char* name, double& r, double& g, double& b) {
+        unsigned value = group->GetUnsigned(name, missing1);
+        if (value == missing1 && group->GetUnsigned(name, missing2) == missing2) {
+            return false;
+        }
+        r = (value >> 24) & 0xFF;
+        g = (value >> 16) & 0xFF;
+        b = (value >> 8) & 0xFF;
+        return true;
+    };
+    double r = 0;
+    double g = 0;
+    double b = 0;
+    if (group->GetBool("Gradient", false)) {
+        double r2 = 0;
+        double g2 = 0;
+        double b2 = 0;
+        if (!read("BackgroundColor2", r, g, b) || !read("BackgroundColor3", r2, g2, b2)) {
+            return false;
+        }
+        r = (r + r2) / 2;
+        g = (g + g2) / 2;
+        b = (b + b2) / 2;
+    }
+    else if (!read("BackgroundColor", r, g, b)) {
+        return false;
+    }
+    bright = r * 0.3 + g * 0.59 + b * 0.11 >= 128;
+    return true;
+}
 Base::Color CDxfRead::ObjectColor(ColorIndex_t index)
 {
     // TODO: If it is ColorByBlock we need to use the color of the INSERT entity.
@@ -3232,10 +3270,12 @@ Base::Color CDxfRead::ObjectColor(ColorIndex_t index)
         result = wheel((index - 1) * 4, 0x00);
     }
     else if (index == 7) {
-        // DXF color 7 is "black/white" and should adapt to the background.
-        // Since we cannot easily query the background theme from here, we will use a
-        // neutral mid-gray, which is visible on both light and dark themes.
-        result = Base::Color(0.5f, 0.5f, 0.5f);
+        // DXF color 7 is "black/white" and contrasts with the 3D view background; a neutral
+        // mid-gray is kept when the view parameters hold no background.
+        bool bright = false;
+        result = backgroundIsBright(bright)
+            ? (bright ? Base::Color(0.0F, 0.0F, 0.0F) : Base::Color(1.0F, 1.0F, 1.0F))
+            : Base::Color(0.5F, 0.5F, 0.5F);
     }
     else if (index == 8) {
         result = Base::Color(0.5, 0.5, 0.5);

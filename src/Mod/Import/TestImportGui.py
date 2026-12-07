@@ -91,3 +91,81 @@ class ExportImportTest(unittest.TestCase):
 
         mat = paths.get(1).getTail()
         self.assertEqual(mat.diffuseColor.getNum(), 6)
+
+
+class DxfAci7ColorTest(unittest.TestCase):
+    """ACI colour 7 is black on a bright 3D view background and white on a dark one (GH-19281)"""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.params = App.ParamGet("User parameter:BaseApp/Preferences/View")
+        self.saved = (
+            self.params.GetBool("Gradient", False),
+            self.params.GetUnsigned("BackgroundColor", 0x333333FF),
+        )
+        self.params.SetBool("Gradient", False)
+        # without layers the colour of the entity itself is what shows
+        self.draft = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Draft")
+        self.savedLayers = self.draft.GetBool("dxfUseDraftVisGroups", True)
+        self.draft.SetBool("dxfUseDraftVisGroups", False)
+
+    def tearDown(self):
+        self.draft.SetBool("dxfUseDraftVisGroups", self.savedLayers)
+        self.params.SetBool("Gradient", self.saved[0])
+        self.params.SetUnsigned("BackgroundColor", self.saved[1])
+        for name in list(App.listDocuments()):
+            App.closeDocument(name)
+
+    def lineColor(self, background):
+        self.params.SetUnsigned("BackgroundColor", background)
+        path = os.path.join(self.tmp, "aci7.dxf")
+        lines = [
+            "0", "SECTION", "2", "ENTITIES",
+            "0", "LINE", "8", "0", "62", "7",
+            "10", "0.0", "20", "0.0", "30", "0.0",
+            "11", "10.0", "21", "0.0", "31", "0.0",
+            "0", "ENDSEC", "0", "EOF",
+        ]  # fmt: skip
+        with open(path, "w") as f:
+            f.write("\n".join(lines) + "\n")
+        doc = App.newDocument("DxfAci7")
+        ImportGui.readDXF(path, doc.Name)
+        shapes = [o for o in doc.Objects if hasattr(o, "Shape") and not o.Shape.isNull()]
+        self.assertEqual(len(shapes), 1)
+        color = shapes[0].ViewObject.LineColor
+        App.closeDocument(doc.Name)
+        return color[:3]
+
+    def testBrightBackgroundGivesBlack(self):
+        self.assertEqual(self.lineColor(0xFFFFFFFF), (0.0, 0.0, 0.0))
+
+    def testDarkBackgroundGivesWhite(self):
+        self.assertEqual(self.lineColor(0x000000FF), (1.0, 1.0, 1.0))
+
+
+class ImportGuiErrorPathsTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.doc = App.newDocument("ImportGuiErr")
+
+    def tearDown(self):
+        App.closeDocument(self.doc.Name)
+
+    def testExportToUnsupportedExtensionRaises(self):
+        # PIT-P1244: an unsupported extension is an error, not a silent success
+        box = self.doc.addObject("Part::Box", "Box")
+        self.doc.recompute()
+        path = os.path.join(self.tmp, "box.unknown")
+        with self.assertRaises(IOError):
+            ImportGui.export([box], path)
+        self.assertFalse(os.path.exists(path))
+
+    def testRepeatedFailedExportsDoNotLeakTheXcafDocument(self):
+        # PIT-P1244: every exit path closes the document, so repeating the failure stays fine
+        box = self.doc.addObject("Part::Box", "Box")
+        self.doc.recompute()
+        for _ in range(20):
+            with self.assertRaises(IOError):
+                ImportGui.export([box], os.path.join(self.tmp, "box.unknown"))
+        ImportGui.export([box], os.path.join(self.tmp, "box.step"))
+        self.assertTrue(os.path.exists(os.path.join(self.tmp, "box.step")))
