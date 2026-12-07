@@ -53,7 +53,8 @@ public:
 
     /** STEP settings */
     //@{
-    // OCCT's STEP writer loses which side of a revolved face reaching its axis is meant (GH-26161)
+    // Rewrites geometry OCCT's STEP writer gets wrong: revolved faces reaching their axis
+    // (GH-26161) and edges on offset curves (GH-30860)
     static TopoDS_Shape prepareForStepWrite(const TopoDS_Shape& shape);
     static void writeStepAssembly(Assembly);
     static Standard_CString writeStepScheme();
