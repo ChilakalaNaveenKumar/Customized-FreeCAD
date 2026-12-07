@@ -56,6 +56,13 @@ class StepExportColorTest(unittest.TestCase):
             self.assertGreaterEqual(value, 0.0)
             self.assertLessEqual(value, 1.0)
 
+    def testExportWithNothingToWriteRaises(self):
+        """GH-20641: a STEP export that transfers no shape is an error, not a missing file"""
+        empty = self.doc.addObject("Part::Feature", "Empty")
+        with self.assertRaises(Exception):
+            Import.export([empty], self.fileName)
+        self.assertFalse(os.path.exists(self.fileName))
+
 
 class StepNestedAssemblyBudgetTest(unittest.TestCase):
     """GH-31724: a few kilobytes of nested assemblies must not expand without bound."""
