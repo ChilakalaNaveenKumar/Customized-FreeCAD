@@ -2558,7 +2558,9 @@ public:
         }
         else {
             //if it is already selected we unselect it.
-            selVector.pop_back();
+            std::erase_if(selVector, [&](const SelIdPair& x) {
+                return x.GeoId == selIdPair.GeoId && x.PosId == selIdPair.PosId;
+            });
             if (!selectionEmpty()) {
                 makeAppropriateConstraint(onSketchPos);
             }
@@ -2981,12 +2983,14 @@ protected:
         return !contains(selPoints, elem)
             && !contains(selLine, elem)
             && !contains(selCircleArc, elem)
-            && !contains(selEllipseAndCo, elem);
+            && !contains(selEllipseAndCo, elem)
+            && !contains(selSplineAndCo, elem);
     }
 
     bool selectionEmpty() const
     {
-        return selPoints.empty() && selLine.empty() && selCircleArc.empty() && selEllipseAndCo.empty();
+        return selPoints.empty() && selLine.empty() && selCircleArc.empty()
+            && selEllipseAndCo.empty() && selSplineAndCo.empty();
     }
 
     bool makeAppropriateConstraint(Base::Vector2d onSketchPos) {

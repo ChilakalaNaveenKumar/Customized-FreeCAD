@@ -1559,6 +1559,10 @@ bool DrawSketchHandler::filterRedundantAutoConstraints(
 
         // NOTE: If we removed all redundants in the list, then at this moment there are no
         // redundants anymore
+
+        // the conflict indices below must refer to the list without the removed entries
+        constraints = toPointerVector(autoConstraints);
+        sketchobject->diagnoseAdditionalConstraints(constraints);
     }
 
     // This can happen if OVP generated constraints and autoconstraints are conflicting

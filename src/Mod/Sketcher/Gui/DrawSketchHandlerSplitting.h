@@ -130,7 +130,11 @@ public:
         }
         else {
             // No curve of interest is preselected. Try preselected point.
-            int pointGeoId = getPreselectPoint();
+            int pointGeoId = GeoEnum::GeoUndef;
+            Sketcher::PointPos pointPos = Sketcher::PointPos::none;
+            if (int vertexId = getPreselectPoint(); vertexId >= 0) {
+                getSketchObject()->getGeoVertexIndex(vertexId, pointGeoId, pointPos);
+            }
 
             if (pointGeoId >= 0) {
                 // TODO: This has to be a knot. Find the spline.
