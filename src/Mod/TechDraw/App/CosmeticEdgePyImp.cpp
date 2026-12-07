@@ -24,6 +24,8 @@
 
 
 # include <BRepBuilderAPI_MakeEdge.hxx>
+# include <BRepBuilderAPI_Transform.hxx>
+# include <TopoDS.hxx>
 
 #include <Base/PyWrapParseTupleAndKeywords.h>
 
@@ -35,6 +37,16 @@
 
 
 using namespace TechDraw;
+
+namespace
+{
+// an arc keeps its angles: move/scale its own edge instead of building a full circle
+BaseGeomPtr transformedArc(const BaseGeomPtr& geom, const gp_Trsf& xform)
+{
+    BRepBuilderAPI_Transform mkTrf(geom->getOCCEdge(), xform, true);
+    return BaseGeom::baseFactory(TopoDS::Edge(mkTrf.Shape()), true);
+}
+}  // namespace
 
 // returns a string which represents the object e.g. when printed in python
 std::string CosmeticEdgePy::representation() const
@@ -252,10 +264,22 @@ void CosmeticEdgePy::setRadius(Py::Float arg)
     }
 
     double r = static_cast<double>(arg);
+    if (r <= 0.0) {
+        throw Py::ValueError("Radius must be positive");
+    }
     getCosmeticEdgePtr()->permaRadius = r;
 //    auto oldGeom = getCosmeticEdgePtr()->m_geometry;
-    getCosmeticEdgePtr()->m_geometry
-        = std::make_shared<TechDraw::Circle>(getCosmeticEdgePtr()->permaStart, r);
+    if (gt == GeomType::ARCOFCIRCLE) {
+        auto oldCircle = std::static_pointer_cast<TechDraw::Circle>(getCosmeticEdgePtr()->m_geometry);
+        gp_Trsf xform;
+        const Base::Vector3d& c = oldCircle->center;
+        xform.SetScale(gp_Pnt(c.x, c.y, c.z), r / oldCircle->radius);
+        getCosmeticEdgePtr()->m_geometry = transformedArc(oldCircle, xform);
+    }
+    else {
+        getCosmeticEdgePtr()->m_geometry
+            = std::make_shared<TechDraw::Circle>(getCosmeticEdgePtr()->permaStart, r);
+    }
     getCosmeticEdgePtr()->initialize();
 //    delete oldGeom;
 }
@@ -292,8 +316,16 @@ void CosmeticEdgePy::setCenter(Py::Vector arg)
     getCosmeticEdgePtr()->permaStart = pNew;
     getCosmeticEdgePtr()->permaEnd = pNew;
     getCosmeticEdgePtr()->permaRadius = oldCircle->radius;
-    getCosmeticEdgePtr()->m_geometry
-        = std::make_shared<TechDraw::Circle>(getCosmeticEdgePtr()->permaStart, oldCircle->radius);
+    if (gt == GeomType::ARCOFCIRCLE) {
+        gp_Trsf xform;
+        Base::Vector3d move = pNew - oldCircle->center;
+        xform.SetTranslation(gp_Vec(move.x, move.y, move.z));
+        getCosmeticEdgePtr()->m_geometry = transformedArc(oldCircle, xform);
+    }
+    else {
+        getCosmeticEdgePtr()->m_geometry
+            = std::make_shared<TechDraw::Circle>(getCosmeticEdgePtr()->permaStart, oldCircle->radius);
+    }
     getCosmeticEdgePtr()->initialize();
 //    delete oldGeom;
 }
