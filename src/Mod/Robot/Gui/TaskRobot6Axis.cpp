@@ -27,6 +27,8 @@
 
 
 #include <Gui/BitmapFactory.h>
+#include <Gui/Application.h>
+#include <Gui/Document.h>
 #include <Gui/Placement.h>
 #include <Gui/Selection/Selection.h>
 
@@ -63,6 +65,24 @@ TaskRobot6Axis::TaskRobot6Axis(Robot::RobotObject* pcRobotObject, QWidget* paren
             this, &TaskRobot6Axis::changeSliderA5);
     connect(ui->horizontalSlider_Axis6, &QSlider::sliderMoved,
             this, &TaskRobot6Axis::changeSliderA6);
+    // one drag of a slider is one undo step
+    for (auto slider : {ui->horizontalSlider_Axis1,
+                        ui->horizontalSlider_Axis2,
+                        ui->horizontalSlider_Axis3,
+                        ui->horizontalSlider_Axis4,
+                        ui->horizontalSlider_Axis5,
+                        ui->horizontalSlider_Axis6}) {
+        connect(slider, &QSlider::sliderPressed, this, []() {
+            if (auto doc = Gui::Application::Instance->activeDocument()) {
+                doc->openCommand(QT_TRANSLATE_NOOP("Command", "Move robot axis"));
+            }
+        });
+        connect(slider, &QSlider::sliderReleased, this, []() {
+            if (auto doc = Gui::Application::Instance->activeDocument()) {
+                doc->commitCommand();
+            }
+        });
+    }
     connect(ui->pushButtonChooseTool, &QPushButton::clicked,
             this, &TaskRobot6Axis::createPlacementDlg);
     // clang-format on

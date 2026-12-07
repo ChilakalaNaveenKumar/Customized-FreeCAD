@@ -6,6 +6,7 @@ import FreeCAD
 
 try:
     import FreeCADGui
+    from PySide import QtCore, QtWidgets
 except ImportError:
     FreeCADGui = None
 
@@ -25,6 +26,11 @@ class TestRobotGui(unittest.TestCase):
         FreeCADGui.Selection.clearSelection()
         FreeCAD.closeDocument(self.doc.Name)
 
+    def pump(self):
+        loop = QtCore.QEventLoop()
+        QtCore.QTimer.singleShot(100, loop.quit)
+        loop.exec_()
+
     def select(self, *objs):
         for obj in objs:
             FreeCADGui.Selection.addSelection(obj)
@@ -39,3 +45,29 @@ class TestRobotGui(unittest.TestCase):
         self.select(self.trajectory, self.box, self.robot)
         FreeCADGui.runCommand("Robot_InsertWaypoint")
         self.assertEqual(len(self.trajectory.Trajectory.Waypoints), 1)
+
+    def testSliderDragIsOneUndoStep(self):
+        # PIT-P1387: one drag of an axis slider in the task panel is one undo step
+        self.select(self.robot)
+        self.pump()
+        FreeCADGui.ActiveDocument.setEdit(self.robot.Name)
+        self.pump()
+        slider = [
+            w
+            for w in QtWidgets.QApplication.allWidgets()
+            if isinstance(w, QtWidgets.QSlider)
+            if w.objectName() == "horizontalSlider_Axis1"
+        ][0]
+        before = self.robot.Axis1
+        self.doc.clearUndos()
+        for position in (slider.minimum(), slider.maximum()):
+            slider.setSliderDown(True)
+            slider.setSliderPosition(position)
+            slider.setSliderDown(False)
+        self.assertNotEqual(self.robot.Axis1, before)
+        self.assertEqual(self.doc.UndoCount, 2)
+        self.doc.undo()
+        self.assertEqual(self.doc.UndoCount, 1)
+        self.doc.undo()
+        self.assertEqual(self.robot.Axis1, before)
+        FreeCADGui.Control.closeDialog()
