@@ -587,7 +587,8 @@ if App.GuiUp:
                     color = QtWidgets.QColorDialog.getColor(
                         QtGui.QColor(int(c[0] * 255), int(c[1] * 255), int(c[2] * 255))
                     )
-                    editor.setText(str(color.getRgbF()))
+                    if color.isValid():
+                        editor.setText(str(color.getRgbF()))
                     self.first = False
             elif index.column() == 5:  # Shape color
                 editor.setText(str(index.data(QtCore.Qt.UserRole)))
@@ -596,7 +597,8 @@ if App.GuiUp:
                     color = QtWidgets.QColorDialog.getColor(
                         QtGui.QColor(int(c[0] * 255), int(c[1] * 255), int(c[2] * 255))
                     )
-                    editor.setText(str(color.getRgbF()))
+                    if color.isValid():
+                        editor.setText(str(color.getRgbF()))
                     self.first = False
             elif index.column() == 6:  # Transparency
                 editor.setValue(index.data())
@@ -607,7 +609,8 @@ if App.GuiUp:
                     color = QtWidgets.QColorDialog.getColor(
                         QtGui.QColor(int(c[0] * 255), int(c[1] * 255), int(c[2] * 255))
                     )
-                    editor.setText(str(color.getRgbF()))
+                    if color.isValid():
+                        editor.setText(str(color.getRgbF()))
                     self.first = False
 
         def setModelData(self, editor, model, index):

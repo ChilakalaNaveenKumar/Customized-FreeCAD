@@ -197,7 +197,7 @@ class TaskPanelOrthoArray:
                 "Z": (self.v_z.z, self.n_z),
             }
 
-            values = axis_values.get(self.active_axis)
+            values = axis_values.get(self.active_axis) if self.linear_mode else None
             if values is not None:
                 interval, num_elements = values
                 # Set interval
@@ -457,6 +457,8 @@ class TaskPanelOrthoArray:
                     title = translate("draft", "Y-Axis")
                 case "Z":
                     title = translate("draft", "Z-Axis")
+                case _:
+                    title = ""
             self.form.group_linearmode.setTitle(title)
         else:  # ortho mode
             self.form.button_linear_mode.setText(translate("draft", "Switch to Linear Mode"))

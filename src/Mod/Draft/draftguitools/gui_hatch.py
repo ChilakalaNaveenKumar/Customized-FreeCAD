@@ -123,7 +123,7 @@ class Draft_Hatch_TaskPanel:
 
     def onFileChanged(self, filename):
 
-        if filename[0] == "." and self.baseobj:
+        if filename and filename[0] == "." and self.baseobj:
             # File path relative to the FreeCAD file directory.
             filename = os.path.join(os.path.dirname(self.baseobj.Document.FileName), filename)
             filename = os.path.abspath(filename)

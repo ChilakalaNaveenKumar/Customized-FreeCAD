@@ -527,7 +527,7 @@ class ViewProviderDraft(object):
             return ":/icons/Draft_N-Polygon.svg"
         if tp in ("Circle", "Ellipse", "BSpline", "BezCurve", "Fillet"):
             return ":/icons/Draft_N-Curve.svg"
-        if tp in ("ShapeString"):
+        if tp == "ShapeString":
             return ":/icons/Draft_ShapeString_tree.svg"
         if hasattr(self.Object, "AutoUpdate") and not self.Object.AutoUpdate:
             import TechDrawGui
@@ -553,7 +553,7 @@ class ViewProviderDraft(object):
             List of objects.
         """
         objs = []
-        if hasattr(self.Object, "Base"):
+        if getattr(self.Object, "Base", None):
             objs.append(self.Object.Base)
         if hasattr(self.Object, "Objects"):
             objs.extend(self.Object.Objects)

@@ -73,7 +73,7 @@ class Downgrade(gui_base_original.Modifier):
             return
         if not Gui.Selection.getSelection():
             self.ui.selectUi(on_close_call=self.finish)
-            _msg(translate("draft", "Select an object to upgrade"))
+            _msg(translate("draft", "Select an object to downgrade"))
             self.call = self.view.addEventCallback("SoEvent", gui_tool_utils.selectObject)
         else:
             self.proceed()
