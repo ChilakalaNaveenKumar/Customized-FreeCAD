@@ -21,6 +21,7 @@
 
 
 #include <memory>
+#include <optional>
 
 #include <FCConfig.h>
 
@@ -55,6 +56,8 @@
 #include <App/Application.h>
 #include <App/Document.h>
 
+#include "Application.h"
+#include "Command.h"
 #include "FileDialog.h"
 #include "FileDialogInternal.h"
 #include "MainWindow.h"
@@ -420,6 +423,36 @@ qsizetype indexOfFilterString(const FileDialog::FilterList& filterList, const QS
     return filterList.indexOf(FileDialog::Filter::fromFilterString(filterString));
 }
 
+namespace
+{
+// On macOS the native panel's Cmd+A/C/V/X/Z go through the main menu's key equivalents,
+// which FreeCAD's Edit commands would take: keep commands disabled while it is open (GH-34389)
+class NativePanelCommandBlocker
+{
+public:
+    NativePanelCommandBlocker()
+    {
+#ifdef FC_OS_MACOSX
+        Command::blockCommand(true);
+        if (Application::Instance) {
+            Application::Instance->commandManager().testActive();
+        }
+#endif
+    }
+    ~NativePanelCommandBlocker()
+    {
+#ifdef FC_OS_MACOSX
+        Command::blockCommand(false);
+        if (Application::Instance) {
+            Application::Instance->commandManager().testActive();
+        }
+#endif
+    }
+    NativePanelCommandBlocker(const NativePanelCommandBlocker&) = delete;
+    NativePanelCommandBlocker& operator=(const NativePanelCommandBlocker&) = delete;
+};
+}  // namespace
+
 #ifndef FC_OS_WIN32
 QStringList FileDialogInternal::nativeFileDialog(
     NativeFileDialogMode mode,
@@ -435,6 +468,7 @@ QStringList FileDialogInternal::nativeFileDialog(
     const auto qtFilterList = toQtFilterList(filters, showPatterns);
     QString selectedQtFilter = (selectedFilterIndex >= 0) ? qtFilterList[selectedFilterIndex] : "";
     QStringList selected;
+    NativePanelCommandBlocker blocker;
     if (mode == NativeFileDialogMode::OpenSingle) {
         selected << QFileDialog::getOpenFileName(
             parent,
@@ -710,7 +744,14 @@ QString FileDialog::getExistingDirectory(
         dirName = getPreferredDialogDirectory();
     }
 
-    QString path = QFileDialog::getExistingDirectory(parent, caption, dirName, options);
+    QString path;
+    {
+        std::optional<NativePanelCommandBlocker> blocker;
+        if (!(options & QFileDialog::DontUseNativeDialog)) {
+            blocker.emplace();
+        }
+        path = QFileDialog::getExistingDirectory(parent, caption, dirName, options);
+    }
     // valid path was selected
     if (!path.isEmpty()) {
         QDir d(path);
