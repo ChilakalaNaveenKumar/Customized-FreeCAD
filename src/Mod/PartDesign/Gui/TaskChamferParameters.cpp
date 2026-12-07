@@ -223,6 +223,9 @@ void TaskChamferParameters::onTypeChanged(int index)
         chamfer->recomputeFeature();
         // hide the chamfer if there was a computation error
         hideOnError();
+        if (gizmoContainer && !gizmoContainer->visible.getValue() && !chamfer->isError()) {
+            setGizmoPositions();  // the gizmos come back once the size is valid again
+        }
     }
 }
 
@@ -235,6 +238,9 @@ void TaskChamferParameters::onSizeChanged(double len)
         chamfer->recomputeFeature();
         // hide the chamfer if there was a computation error
         hideOnError();
+        if (gizmoContainer && !gizmoContainer->visible.getValue() && !chamfer->isError()) {
+            setGizmoPositions();  // the gizmos come back once the size is valid again
+        }
     }
 }
 
@@ -247,6 +253,9 @@ void TaskChamferParameters::onSize2Changed(double len)
         chamfer->recomputeFeature();
         // hide the chamfer if there was a computation error
         hideOnError();
+        if (gizmoContainer && !gizmoContainer->visible.getValue() && !chamfer->isError()) {
+            setGizmoPositions();  // the gizmos come back once the size is valid again
+        }
     }
 }
 
@@ -259,6 +268,9 @@ void TaskChamferParameters::onAngleChanged(double angle)
         chamfer->recomputeFeature();
         // hide the chamfer if there was a computation error
         hideOnError();
+        if (gizmoContainer && !gizmoContainer->visible.getValue() && !chamfer->isError()) {
+            setGizmoPositions();  // the gizmos come back once the size is valid again
+        }
     }
 }
 

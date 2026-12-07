@@ -284,3 +284,51 @@ class TestPartDesignReproGui(unittest.TestCase):
                 self.assertIsNotNone(FreeCADGui.Control.activeTaskDialog())
                 FreeCADGui.Control.activeTaskDialog().reject()
                 self.flush(100)
+
+    def dragger_switches(self):
+        from pivy import coin
+
+        viewer = FreeCADGui.ActiveDocument.ActiveView.getViewer()
+        search = coin.SoSearchAction()
+        search.setType(coin.SoType.fromName("SoLinearDraggerContainer"))
+        search.setInterest(coin.SoSearchAction.ALL)
+        search.setSearchingAll(True)
+        search.apply(viewer.getSoRenderManager().getSceneGraph())
+        states = []
+        for i in range(search.getPaths().getLength()):
+            path = search.getPaths()[i]
+            for j in range(path.getLength()):
+                field = path.getNode(j).getField("on")
+                if field is not None:
+                    states.append(bool(field.getValue()))
+                    break
+        return states
+
+    # GH-33588
+    def test_dressup_gizmos_return_after_a_too_large_size(self):
+        from PySide import QtWidgets
+
+        params = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Gui/Gizmos")
+        if not params.GetBool("EnableGizmos", True):
+            self.skipTest("gizmos are disabled")
+        for kind, spin_name in (("Chamfer", "chamferSize"), ("Fillet", "filletRadius")):
+            with self.subTest(kind=kind):
+                body = self.doc.addObject("PartDesign::Body", "Body")
+                box = body.newObject("PartDesign::AdditiveBox", "Box")
+                box.Length = box.Width = box.Height = 0.9
+                self.doc.recompute()
+                FreeCADGui.activeView().setActiveObject("pdbody", body)
+                FreeCADGui.Selection.clearSelection()
+                FreeCADGui.Selection.addSelection(box, "Edge1")
+                FreeCADGui.runCommand("PartDesign_" + kind)
+                self.flush(200)
+                feature = [o for o in body.Group if o.TypeId == "PartDesign::" + kind][0]
+                self.assertFalse(feature.isValid())  # 1 mm default is too large
+                spin = FreeCADGui.getMainWindow().findChild(QtWidgets.QAbstractSpinBox, spin_name)
+                spin.setProperty("rawValue", 0.3)
+                self.flush(200)
+                self.assertTrue(feature.isValid())
+                states = self.dragger_switches()
+                self.assertTrue(states and all(states), states)
+                FreeCADGui.Control.activeTaskDialog().reject()
+                self.flush(100)
