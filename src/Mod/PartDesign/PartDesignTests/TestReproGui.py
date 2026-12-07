@@ -332,3 +332,10 @@ class TestPartDesignReproGui(unittest.TestCase):
                 self.assertTrue(states and all(states), states)
                 FreeCADGui.Control.activeTaskDialog().reject()
                 self.flush(100)
+
+    # GH-29587 (the sketch group carried the datum group's texts)
+    def test_sketch_group_command_has_its_own_texts(self):
+        info = FreeCADGui.Command.get("PartDesign_CompSketches").getInfo()
+        self.assertNotIn("Datum", info["menuText"])
+        self.assertNotIn("datum", info["toolTip"])
+        self.assertEqual(info["whatsThis"], "PartDesign_CompSketches")
