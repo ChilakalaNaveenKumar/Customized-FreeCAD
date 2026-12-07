@@ -6,7 +6,7 @@ import unittest
 
 import FreeCAD
 import FreeCADGui
-from PySide import QtCore, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 
 from .TechDrawTestUtilities import createPageWithSVGTemplate
 
@@ -384,6 +384,43 @@ class TechDrawGuiFixesTest(unittest.TestCase):
             wait(300)
             self.assertEqual(self.selectedEdgeCount(view), 1, view.Name)
         FreeCADGui.Selection.clearSelection()
+
+    def cosmeticVertexName(self, view, tag):
+        for i in range(200):
+            cv = view.getCosmeticVertexBySelection("Vertex%d" % i)
+            if cv and cv.Tag == tag:
+                return "Vertex%d" % i
+        return None
+
+    def testDeleteKeyActsOnTheViewThatGetsIt(self):
+        """PIT-P0766: Delete on a view removes that view's selected cosmetic vertex"""
+        import TechDrawGui
+
+        view2 = self.addPartView("View2")
+        self.view.X, view2.X = 80.0, 200.0
+        self.doc.recompute()
+        self.waitForViews()
+        tag1 = self.view.makeCosmeticVertex(FreeCAD.Vector(1, 1, 0))
+        tag2 = view2.makeCosmeticVertex(FreeCAD.Vector(2, 2, 0))
+        self.doc.recompute()
+        self.waitForViews()
+        name2 = None
+        for _ in range(50):
+            name2 = self.cosmeticVertexName(view2, tag2)
+            if name2:
+                break
+            wait(100)
+        self.assertIsNotNone(name2, [cv.Tag for cv in view2.CosmeticVertexes])
+        FreeCADGui.Selection.addSelection(self.view, "Vertex0")
+        FreeCADGui.Selection.addSelection(view2, name2)
+        scene = TechDrawGui.getSceneForPage(self.page)
+        item = [i for i in scene.items() if i.data(0) == "QGIV" and i.data(1) == view2.Name][0]
+        event = QtGui.QKeyEvent(QtCore.QEvent.ShortcutOverride, QtCore.Qt.Key_Delete, QtCore.Qt.NoModifier)
+        scene.sendEvent(item, event)
+        wait(300)
+        self.assertIsNone(view2.getCosmeticVertex(tag2))
+        self.assertIsNotNone(self.view.getCosmeticVertex(tag1))
+        self.assertIn("Delete cosmetic elements", self.doc.UndoNames)
 
 
 if __name__ == "__main__":
