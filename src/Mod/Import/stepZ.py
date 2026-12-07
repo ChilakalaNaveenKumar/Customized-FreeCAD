@@ -112,6 +112,9 @@ def open(filename, doc=None):
                 with fz.open(fn) as zfile:
                     file_content = zfile.read()
                     import_stpz(filename, file_content, doc)
+                # put the remaining members into the document the first one created
+                if doc is None:
+                    doc = FreeCAD.ActiveDocument
     else:
         with gz.open(filename, "rb") as f:
             fnm = os.path.splitext(os.path.basename(filename))[0]
@@ -125,7 +128,8 @@ def open(filename, doc=None):
 
 def insert(filename, doc):
 
-    doc = FreeCAD.ActiveDocument
+    if doc is None:
+        doc = FreeCAD.ActiveDocument
     open(filename, doc)
 
 
@@ -137,10 +141,8 @@ def export(objs, filename):
 
     # sayz(filename)
     sayz("stpZ version " + ___stpZversion___)
-    ext = os.path.splitext(os.path.basename(filename))[1]
     fname = os.path.splitext(os.path.basename(filename))[0]
-    basepath = os.path.split(filename)[0]
-    outfpath = os.path.join(basepath, fname) + ".stpZ"
+    outfpath = filename
 
     # Private directory avoids predictable-path link attacks (GHSA-78hj-4hh8-w6f9)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tempdir:

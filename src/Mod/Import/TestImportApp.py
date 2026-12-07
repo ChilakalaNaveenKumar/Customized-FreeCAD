@@ -22,6 +22,7 @@
 
 import os
 import re
+import shutil
 import tempfile
 import unittest
 import FreeCAD as App
@@ -53,3 +54,34 @@ class StepExportColorTest(unittest.TestCase):
         for value in values:
             self.assertGreaterEqual(value, 0.0)
             self.assertLessEqual(value, 1.0)
+
+
+class StepZTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.doc = App.newDocument("StepZSource")
+        self.doc.addObject("Part::Box", "Box")
+        self.doc.recompute()
+
+    def tearDown(self):
+        for name in list(App.listDocuments()):
+            App.closeDocument(name)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def testExportKeepsChosenFileName(self):
+        import stepZ
+
+        target = os.path.join(self.tmp, "box.custom")
+        stepZ.export([self.doc.Box], target)
+        self.assertTrue(os.path.isfile(target))
+
+    def testInsertGoesIntoGivenDocument(self):
+        import stepZ
+
+        target = os.path.join(self.tmp, "box.stpZ")
+        stepZ.export([self.doc.Box], target)
+        other = App.newDocument("StepZTarget")
+        App.setActiveDocument(self.doc.Name)
+        stepZ.insert(target, other)
+        self.assertGreater(len(other.Objects), 0)
+        self.assertEqual(len(self.doc.Objects), 1)
