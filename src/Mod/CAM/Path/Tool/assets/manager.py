@@ -1010,7 +1010,8 @@ class AssetManager:
         copied_uris: Set[AssetUri] = set()
         for asset_data in assets_to_copy:
             # Prevent duplicate processing of the same asset
-            asset_uri = dest if asset_data.uri == src else asset_data.uri
+            is_top_level = asset_data.uri == src
+            asset_uri = dest if is_top_level else asset_data.uri
             if asset_uri in copied_uris:
                 logger.debug(
                     f"Dependency '{asset_uri}' already added to '{dest_store}'," " skipping copy."
@@ -1021,7 +1022,7 @@ class AssetManager:
             # Check if the dependency already exists in the destination store
             # Dependencies should be skipped if they exist, top-level should be overwritten.
             exists_in_dest = await dest_store.exists(asset_uri)
-            if exists_in_dest and asset_uri != src:
+            if exists_in_dest and not is_top_level:
                 logger.debug(
                     f"Dependency '{asset_uri}' already exists in '{dest_store}'," " skipping copy."
                 )

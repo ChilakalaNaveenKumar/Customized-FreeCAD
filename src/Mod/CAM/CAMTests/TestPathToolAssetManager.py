@@ -846,6 +846,37 @@ class TestPathToolAssetManager(unittest.TestCase):
         self.assertIn("Destination store", str(cm.exception))
         self.assertIn("not registered", str(cm.exception))
 
+    def test_deepcopy_overwrites_renamed_destination(self):
+        """A second deepcopy to an existing renamed destination replaces its data."""
+        store_src = MemoryStore("memory_dc_rename_src")
+        store_dest = MemoryStore("memory_dc_rename_dest")
+        manager = AssetManager()
+        manager.register_store(store_src)
+        manager.register_store(store_dest)
+        manager.register_asset(MockAssetWithDeps, DummyAssetSerializer)
+
+        src_uri = manager.add_raw(
+            MockAssetWithDeps.asset_type,
+            "rename_source",
+            b'{"data": "first", "deps": []}',
+            "memory_dc_rename_src",
+        )
+        dest_uri = AssetUri.build(MockAssetWithDeps.asset_type, "rename_target", "1")
+        manager.deepcopy(src_uri, "memory_dc_rename_dest", "memory_dc_rename_src", dest_uri)
+
+        new_src_uri = manager.add_raw(
+            MockAssetWithDeps.asset_type,
+            "rename_source",
+            b'{"data": "second", "deps": []}',
+            "memory_dc_rename_src",
+        )
+        result = manager.deepcopy(
+            new_src_uri, "memory_dc_rename_dest", "memory_dc_rename_src", dest_uri
+        )
+
+        raw = manager.get_raw(result, store="memory_dc_rename_dest")
+        self.assertIn(b"second", raw)
+
     def test_exists(self):
         # Setup AssetManager with a MemoryStore
         memory_store = MemoryStore("memory_exists")
