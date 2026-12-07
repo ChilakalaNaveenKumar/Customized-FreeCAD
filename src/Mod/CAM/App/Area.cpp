@@ -3244,15 +3244,10 @@ struct ShapeInfo
 
                 Standard_Real first, last;
                 Handle(Geom_Curve) curve = BRep_Tool::Curve(edge, first, last);
-                pt = curve->Value(last);
-                bool reversed;
-                if (pprev.SquareDistance(pt) <= Precision::SquareConfusion()) {
-                    reversed = true;
-                    pt = curve->Value(first);
-                }
-                else {
-                    reversed = false;
-                }
+                // the wire explorer gives the edge in traversal order, so its orientation says
+                // which end of the curve comes last (a distance test breaks on offset wires)
+                bool reversed = edge.Orientation() == TopAbs_REVERSED;
+                pt = curve->Value(reversed ? first : last);
 
                 // state!=0 means we've found the new start of wire, now just
                 // keep adding new edges

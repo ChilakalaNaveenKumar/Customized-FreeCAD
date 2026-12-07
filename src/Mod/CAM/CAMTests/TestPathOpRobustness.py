@@ -318,3 +318,29 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
         check_canned_cycles(values)
         check_canned_cycles(values)
         self.assertEqual(values["SUPPRESS_COMMANDS"], ["G99", "G98", "G80"])
+
+    def test109_from_shapes_on_an_offset_wire_keeps_the_loop(self):
+        import Path.Op.Util as PathOpUtil
+
+        face = Part.makePlane(40, 30, FreeCAD.Vector(-20, -15, 0))
+        offset = PathOpUtil.offsetWire(face.OuterWire, None, -3)[0][0]
+        corners = {(-17.0, -12.0), (17.0, -12.0), (17.0, 12.0), (-17.0, 12.0)}
+        for start in (FreeCAD.Vector(), FreeCAD.Vector(15, 10, 0)):
+            for orientation in (0, 1, 2):
+                with self.subTest(start=tuple(start), orientation=orientation):
+                    path, _ = Path.fromShapes(
+                        shapes=[offset],
+                        start=start,
+                        orientation=orientation,
+                        resume_height=20,
+                        retraction=25,
+                        return_end=True,
+                        preamble=False,
+                    )
+                    points = [
+                        (round(c.Parameters["X"], 2), round(c.Parameters["Y"], 2))
+                        for c in path.Commands
+                        if c.Name == "G1" and "X" in c.Parameters and "Y" in c.Parameters
+                    ]
+                    self.assertTrue(corners <= set(points))
+                    self.assertEqual(points[0], points[-1])
