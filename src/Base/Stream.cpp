@@ -540,7 +540,10 @@ PyStreambuf::int_type PyStreambuf::underflow()
 
     std::size_t n {};
     Py::Tuple arg(1);
-    long len = static_cast<long>(buffer.size() - (start - base));
+    const auto room = static_cast<std::size_t>(buffer.size() - (start - base));
+    // a text stream counts characters: ask for at most one UTF-8 maximum (4 bytes) per char
+    const bool isText = Py::Object(inp).hasAttr("encoding");
+    long len = static_cast<long>(isText ? std::max<std::size_t>(room / 4, 1) : room);
     arg.setItem(0, Py::Long(len));
     Py::Callable meth(Py::Object(inp).getAttr("read"));
 
@@ -558,13 +561,13 @@ PyStreambuf::int_type PyStreambuf::underflow()
             return traits_type::eof();
         }
 
-        n = c.size();
+        n = std::min(c.size(), room);
         if (n == 0) {
             return traits_type::eof();
         }
 
         // Check: bugprone-not-null-terminated-result
-        std::memcpy(start, c.data(), c.size());
+        std::memcpy(start, c.data(), n);
     }
     catch (Py::Exception& e) {
         e.clear();

@@ -6,6 +6,9 @@
 #include <Python.h>
 
 #include <exception>
+#include <istream>
+#include <iterator>
+#include <string>
 #include <numbers>
 #include <stdexcept>
 
@@ -14,6 +17,7 @@
 #include "Base/Exception.h"
 #include "Base/PyException.h"
 #include "Base/SmartPtrPy.h"
+#include "Base/Stream.h"
 
 #include "CXX/Objects.hxx"
 
@@ -133,4 +137,60 @@ TEST_F(PyExceptionTest, smartPtrSelfAssignmentKeepsObject)  // NOLINT
         Py_XDECREF(target);
     }
     Py_DECREF(ref);
+}
+
+// PIT-P0128: a text stream returns more UTF-8 bytes than characters requested
+TEST_F(PyExceptionTest, pyStreambufReadsMultibyteText)  // NOLINT
+{
+    std::string text;
+    for (int i = 0; i < 200; ++i) {
+        text += "\xE2\x82\xAC\xF0\x9F\x98\x80";  // three and four byte characters
+    }
+    PyObject* io = PyImport_ImportModule("io");
+    ASSERT_NE(io, nullptr);
+    PyObject* stringIO = PyObject_CallMethod(io, "StringIO", "s", text.c_str());
+    ASSERT_NE(stringIO, nullptr);
+    {
+        Base::PyStreambuf buf(stringIO);
+        std::istream in(&buf);
+        std::string result {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        EXPECT_EQ(result, text);
+    }
+    Py_DECREF(stringIO);
+    Py_DECREF(io);
+}
+
+TEST_F(PyExceptionTest, pyStreambufTextRequestFitsBuffer)  // NOLINT
+{
+    PyObject* globals = PyDict_New();
+    PyDict_SetItemString(globals, "__builtins__", PyEval_GetBuiltins());
+    PyObject* res = PyRun_String(
+        "class Reader:\n"
+        "    encoding = 'utf-8'\n"
+        "    def __init__(self):\n"
+        "        self.left, self.most = 1000, 0\n"
+        "    def read(self, n):\n"
+        "        self.most = max(self.most, n)\n"
+        "        k = min(n, self.left)\n"
+        "        self.left -= k\n"
+        "        return '\\u00e9' * k\n"
+        "reader = Reader()\n",
+        Py_file_input,
+        globals,
+        globals
+    );
+    ASSERT_NE(res, nullptr);
+    Py_DECREF(res);
+    PyObject* reader = PyDict_GetItemString(globals, "reader");
+    std::string result;
+    {
+        Base::PyStreambuf buf(reader, 256, 8);
+        std::istream in(&buf);
+        result.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    EXPECT_EQ(result.size(), 2000U);
+    PyObject* most = PyObject_GetAttrString(reader, "most");
+    EXPECT_LE(PyLong_AsLong(most) * 4, 256 + 8);  // worst-case UTF-8 size fits the buffer
+    Py_DECREF(most);
+    Py_DECREF(globals);
 }
