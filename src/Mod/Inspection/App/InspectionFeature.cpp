@@ -37,6 +37,7 @@
 #include <TopTools_IndexedMapOfShape.hxx>
 #include <gp_Pnt.hxx>
 
+#include <QCoreApplication>
 #include <QEventLoop>
 #include <QFuture>
 #include <QFutureWatcher>
@@ -1018,16 +1019,21 @@ App::DocumentObjectExecReturn* Feature::execute()
                 }
             }
         );
-        // Keep UI responsive during computation
-        QEventLoop loop;
-        QObject::connect(
-            &watcher,
-            &QFutureWatcher<DistanceInspectionRMS>::finished,
-            &loop,
-            &QEventLoop::quit
-        );
         watcher.setFuture(future);
-        loop.exec();
+        // Keep the UI responsive; without a Qt application (FreeCADCmd) no loop could quit
+        if (QCoreApplication::instance()) {
+            QEventLoop loop;
+            QObject::connect(
+                &watcher,
+                &QFutureWatcher<DistanceInspectionRMS>::finished,
+                &loop,
+                &QEventLoop::quit
+            );
+            if (!watcher.isFinished()) {
+                loop.exec();
+            }
+        }
+        future.waitForFinished();
         res = future.result();
     }
     else {
