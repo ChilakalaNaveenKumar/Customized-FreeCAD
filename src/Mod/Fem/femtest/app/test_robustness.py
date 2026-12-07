@@ -688,3 +688,14 @@ class TestFormulaParser(unittest.TestCase):
 
     def test_incomplete_formula_does_not_crash(self):
         self.assertIsNone(self.evaluate("2*"))
+
+
+class TestGeomTools(unittest.TestCase):
+    def test_wire_is_named_as_the_edge_it_matches(self):
+        import Part
+
+        from femtools.geomtools import find_element_in_shape
+
+        circle = Part.makeCircle(5)
+        wire = Part.Wire(circle)
+        self.assertEqual(find_element_in_shape(Part.Compound([circle]), wire), "Edge1")

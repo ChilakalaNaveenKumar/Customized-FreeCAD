@@ -40,7 +40,7 @@ def find_element_in_shape(aShape, anElement):
             if is_same_geometry(solid, anElement):
                 # FreeCAD.Console.PrintMessage("{}\n".format(index))
                 # Part.show(aShape.Solids[index])
-                ele = ele_st + str(index + 1)
+                ele = "Solid" + str(index + 1)
                 return ele
         FreeCAD.Console.PrintError(
             "Solid " + str(anElement) + " not found in: " + str(aShape) + "\n"
@@ -60,7 +60,7 @@ def find_element_in_shape(aShape, anElement):
             if is_same_geometry(face, anElement):
                 # FreeCAD.Console.PrintMessage("{}\n".format(index))
                 # Part.show(aShape.Faces[index])
-                ele = ele_st + str(index + 1)
+                ele = "Face" + str(index + 1)
                 return ele
     elif ele_st == "Edge" or ele_st == "Wire":
         for index, edge in enumerate(aShape.Edges):
@@ -68,7 +68,7 @@ def find_element_in_shape(aShape, anElement):
             if is_same_geometry(edge, anElement):
                 # FreeCAD.Console.PrintMessage(index, "\n")
                 # Part.show(aShape.Edges[index])
-                ele = ele_st + str(index + 1)
+                ele = "Edge" + str(index + 1)
                 return ele
     elif ele_st == "Vertex":
         for index, vertex in enumerate(aShape.Vertexes):
