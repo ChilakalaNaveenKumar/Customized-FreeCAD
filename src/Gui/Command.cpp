@@ -46,6 +46,7 @@
 #include <Base/Tools.h>
 
 #include "Command.h"
+#include "TryAndReport.h"
 #include "Action.h"
 #include "App/Application.h"
 #include "Application.h"
@@ -602,12 +603,16 @@ void Command::testActive()
             }
             Command* cmd = rcCmdMgr.getCommandByName(name);
             if (cmd) {
-                action->setEnabled(cmd->isActive());
+                bool active = false;
+                tryAndReport([&] { active = cmd->isActive(); }, cmd->getName());
+                action->setEnabled(active);
             }
         }
     }
 
-    bool bActive = isActive();
+    // runs from the action update timer: an exception must not reach Qt (GH-16905)
+    bool bActive = false;
+    tryAndReport([&] { bActive = isActive(); }, getName());
     _pcAction->setEnabled(bActive);
 }
 

@@ -174,7 +174,13 @@ bool StdOrthographicCamera::isActive()
         return false;
     }
 
-    const std::string& camera = view->getCamera();
+    std::string camera;
+    try {
+        camera = view->getCamera();
+    }
+    catch (const Base::Exception&) {
+        return false;  // the view has no camera (yet)
+    }
     const bool mode = camera.find("OrthographicCamera") != std::string_view::npos;
     _pcAction->setChecked(mode);
 
@@ -221,7 +227,13 @@ bool StdPerspectiveCamera::isActive()
         return false;
     }
 
-    const std::string& camera = view->getCamera();
+    std::string camera;
+    try {
+        camera = view->getCamera();
+    }
+    catch (const Base::Exception&) {
+        return false;  // the view has no camera (yet)
+    }
     const bool mode = camera.find("PerspectiveCamera") != std::string_view::npos;
     _pcAction->setChecked(mode);
 
