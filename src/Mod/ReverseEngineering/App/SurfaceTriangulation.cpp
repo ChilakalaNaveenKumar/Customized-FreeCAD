@@ -724,6 +724,12 @@ void MeshConversion::convert(const pcl::PolygonMesh& pclMesh, Mesh::MeshObject& 
 {
     // number of points
     size_t nr_points = pclMesh.cloud.width * pclMesh.cloud.height;
+    if (nr_points == 0) {
+        // nothing was triangulated: the result is an empty mesh
+        MeshCore::MeshKernel empty;
+        meshObject.swap(empty);
+        return;
+    }
     size_t point_size = pclMesh.cloud.data.size() / nr_points;
     // number of faces for header
     size_t nr_faces = pclMesh.polygons.size();
