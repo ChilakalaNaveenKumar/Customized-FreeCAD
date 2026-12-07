@@ -71,10 +71,14 @@ protected:
     ViewProjMethod();
     void transformInput(const Base::Vector3f&, Base::Vector3f&) const;
     void transformInput(const Base::Vector3d&, Base::Vector3d&) const;
+    /** Undo the additional transformation, so that inverse() gives back the input point */
+    void transformOutput(Base::Vector3f&) const;
+    void transformOutput(Base::Vector3d&) const;
 
 private:
     bool hasTransform {false};
     Base::Matrix4D transform;
+    Base::Matrix4D transformInv;
 };
 
 /**

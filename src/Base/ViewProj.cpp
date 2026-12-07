@@ -58,6 +58,8 @@ void ViewProjMethod::setTransform(const Base::Matrix4D& mat)
 {
     transform = mat;
     hasTransform = (mat != Base::Matrix4D());
+    transformInv = mat;
+    transformInv.inverseGauss();
 }
 
 void ViewProjMethod::transformInput(const Base::Vector3f& src, Base::Vector3f& dst) const
@@ -73,6 +75,20 @@ void ViewProjMethod::transformInput(const Base::Vector3d& src, Base::Vector3d& d
     dst = src;
     if (hasTransform) {
         transform.multVec(dst, dst);
+    }
+}
+
+void ViewProjMethod::transformOutput(Base::Vector3f& pnt) const
+{
+    if (hasTransform) {
+        transformInv.multVec(pnt, pnt);
+    }
+}
+
+void ViewProjMethod::transformOutput(Base::Vector3d& pnt) const
+{
+    if (hasTransform) {
+        transformInv.multVec(pnt, pnt);
     }
 }
 
@@ -126,7 +142,9 @@ void perspectiveTransform(const Base::Matrix4D& mat, Vec& pnt)
            + static_cast<double>(pnt.z) * m32 + m33);
 
     mat.multVec(pnt, pnt);
-    pnt /= static_cast<typename Vec::num_type>(ww);
+    if (ww != 0.0) {  // a point on the eye plane has no projection: leave it undivided
+        pnt /= static_cast<typename Vec::num_type>(ww);
+    }
 }
 
 Vector3f ViewProjMatrix::operator()(const Vector3f& inp) const
@@ -176,6 +194,7 @@ Vector3f ViewProjMatrix::inverse(const Vector3f& src) const
         _clMtxInv.multVec(src, dst);
     }
 
+    transformOutput(dst);
     return dst;
 }
 
@@ -190,6 +209,7 @@ Vector3d ViewProjMatrix::inverse(const Vector3d& src) const
         _clMtxInv.multVec(src, dst);
     }
 
+    transformOutput(dst);
     return dst;
 }
 
@@ -209,20 +229,28 @@ Matrix4D ViewOrthoProjMatrix::getProjectionMatrix() const
 
 Vector3f ViewOrthoProjMatrix::operator()(const Vector3f& rclPt) const
 {
-    return Vector3f(_clMtx * rclPt);
+    Vector3f src;
+    transformInput(rclPt, src);
+    return Vector3f(_clMtx * src);
 }
 
 Vector3d ViewOrthoProjMatrix::operator()(const Vector3d& rclPt) const
 {
-    return Vector3d(_clMtx * rclPt);
+    Vector3d src;
+    transformInput(rclPt, src);
+    return Vector3d(_clMtx * src);
 }
 
 Vector3f ViewOrthoProjMatrix::inverse(const Vector3f& rclPt) const
 {
-    return Vector3f(_clMtxInv * rclPt);
+    Vector3f dst(_clMtxInv * rclPt);
+    transformOutput(dst);
+    return dst;
 }
 
 Vector3d ViewOrthoProjMatrix::inverse(const Vector3d& rclPt) const
 {
-    return Vector3d(_clMtxInv * rclPt);
+    Vector3d dst(_clMtxInv * rclPt);
+    transformOutput(dst);
+    return dst;
 }
