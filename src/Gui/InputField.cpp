@@ -319,11 +319,8 @@ void InputField::newInput(const QString& text)
     // Preserve previous format
     res.setFormat(this->actQuantity.getFormat());
 
-    // Commit the expression and value only after parsing, evaluation, unit validation, and range
-    // handling have all succeeded.
-    if (isBound()) {
-        setExpression(result.expression);
-    }
+    // Typing only updates the value: commitInput() (Return, focus out) stores the expression,
+    // as setExpression() opens an undo transaction per call (PIT-P0205).
     actQuantity = res;
 
     if (iconLabel->isVisible()) {
