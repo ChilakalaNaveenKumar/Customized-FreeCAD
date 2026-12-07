@@ -34,6 +34,7 @@
 #include <map>
 #include <numbers>
 #include <set>
+#include <stdexcept>
 #include <string>
 
 namespace ClipperLib
@@ -1883,6 +1884,9 @@ std::list<AdaptiveOutput> Adaptive2d::Execute(
     clipof.AddPath(p, JoinType::jtRound, EndType::etOpenRound);
     Paths toolGeometryPaths;
     clipof.Execute(toolGeometryPaths, toolRadiusScaled);
+    if (toolGeometryPaths.empty()) {
+        throw std::invalid_argument("Adaptive: tool geometry is empty, check the tool diameter");
+    }
     toolGeometry = toolGeometryPaths[0];
     // calculate reference area
     Path slotCut;
@@ -1892,6 +1896,9 @@ std::list<AdaptiveOutput> Adaptive2d::Execute(
     clip.AddPath(slotCut, PolyType::ptClip, true);
     Paths crossing;
     clip.Execute(ClipType::ctDifference, crossing);
+    if (crossing.empty()) {
+        throw std::invalid_argument("Adaptive: tool geometry is empty, check the tool diameter");
+    }
     referenceCutArea = fabs(Area(crossing[0]));
     optimalCutAreaPD = 2 * stepOverFactor * referenceCutArea / toolRadiusScaled;
 #ifdef DEV_MODE

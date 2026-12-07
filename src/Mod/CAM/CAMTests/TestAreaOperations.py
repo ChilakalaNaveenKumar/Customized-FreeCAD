@@ -191,6 +191,24 @@ class TestAreaOperations(unittest.TestCase):
         self.assertFalse(curves[0].IsClockwise(), "Offset curve should be counter-clockwise")
         self.assertAreaNear(a, 12 * 12, msg="Offset(1.0)")
 
+    def test_pocket_rejects_non_positive_stepover(self):
+        """A zero stepover raises instead of dividing by zero."""
+        a = self.create_square(0, 0, 10)
+        for zigzag in (False, True):
+            with self.subTest(zigzag=zigzag):
+                with self.assertRaises(ValueError):
+                    a.MakePocketToolpath(1.0, 0.0, 0.0, False, zigzag, 0.0)
+
+    def test_pocket_spiral_still_works(self):
+        a = self.create_square(0, 0, 10)
+        self.assertGreater(len(a.MakePocketToolpath(1.0, 0.0, 1.0, False, False, 0.0)), 0)
+
+    def test_empty_curve_remove_tiny_spans_is_safe(self):
+        """Offsetting an area that holds an empty curve does not crash."""
+        a = area.Area()
+        a.append(area.Curve())
+        a.Offset(1.0)
+
     def test_offset_inward_reversed(self):
         """Test offsetting a clockwise square inward."""
         a = self.create_square_reversed(0, 0, 10)

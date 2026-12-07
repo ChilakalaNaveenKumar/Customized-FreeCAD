@@ -44,8 +44,8 @@ class CAreaOrderer;
 
 class CInnerCurves: public std::enable_shared_from_this<CInnerCurves>
 {
-    std::shared_ptr<CInnerCurves> m_pOuter;
-    std::shared_ptr<CCurve> m_curve;  // always empty if top level
+    std::weak_ptr<CInnerCurves> m_pOuter;  // weak: the parent already owns this node
+    std::shared_ptr<CCurve> m_curve;       // always empty if top level
     std::set<std::shared_ptr<CInnerCurves>> m_inner_curves;
     std::shared_ptr<CArea> m_unite_area;  // new curves made by uniting are stored here
 

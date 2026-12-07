@@ -120,7 +120,9 @@ void CCurve::Discretize()
 
                 // what is the delta phi to get an accuracy of aber
                 double radius = sqrt(dx * dx + dy * dy);
-                dphi = 2 * acos((radius - CArea::m_accuracy) / radius);
+                // an arc smaller than the accuracy needs no fine interpolation
+                dphi = radius > CArea::m_accuracy ? 2 * acos((radius - CArea::m_accuracy) / radius)
+                                                  : M_PI;
 
                 // set the number of segments
                 if (phit > 0) {
@@ -427,6 +429,10 @@ void CCurve::ExtractSeparateCurves(
 
 void CCurve::RemoveTinySpans()
 {
+    if (m_vertices.empty()) {
+        return;
+    }
+
     CCurve new_curve;
 
     std::list<CVertex>::const_iterator VIt = m_vertices.begin();

@@ -9,6 +9,7 @@
 #include "Area.h"
 
 #include <map>
+#include <stdexcept>
 #include <set>
 
 namespace heeks
@@ -533,6 +534,9 @@ void CArea::MakeOnePocketCurve(std::list<CCurve>& curve_list, const CAreaPocketP
 {
     if (CArea::m_please_abort) {
         return;
+    }
+    if (!(params.stepover > 0.0)) {
+        throw std::invalid_argument("pocket stepover must be positive");
     }
     pocket_params = &params;
     if (m_curves.size() == 0) {

@@ -10,6 +10,7 @@
 
 #include <limits>
 #include <map>
+#include <stdexcept>
 
 namespace heeks
 {
@@ -515,6 +516,9 @@ void CArea::SplitAndMakePocketToolpath(std::list<CCurve>& curve_list, const CAre
 
 void CArea::MakePocketToolpath(std::list<CCurve>& curve_list, const CAreaPocketParams& params) const
 {
+    if (!(params.stepover > 0.0)) {
+        throw std::invalid_argument("pocket stepover must be positive");
+    }
     double radians_angle = params.zig_angle * M_PI / 180;
     sin_angle_for_zigs = sin(-radians_angle);
     cos_angle_for_zigs = cos(-radians_angle);

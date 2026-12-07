@@ -711,7 +711,9 @@ Path64 CArea::MakePoly(const CCurve& curve, ConversionMetadata& metadata) const
             // Compute the maximum angular step to achieve the required accuracy (using the larger
             // radius, which needs the smaller step)
             const double rMax = std::max(rStart, rEnd);
-            const double max_dphi = 2 * acos((rMax - CArea::m_accuracy) / rMax);
+            const double max_dphi = rMax > CArea::m_accuracy
+                ? 2 * acos((rMax - CArea::m_accuracy) / rMax)
+                : M_PI;
 
             // Determine the number of segments
             const int num_segments
