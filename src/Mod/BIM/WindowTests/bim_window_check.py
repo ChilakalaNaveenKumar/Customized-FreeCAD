@@ -345,6 +345,61 @@ def test_site_wind_rose_follows_the_solar_diagram_scale():  # GH-21979
         App.closeDocument(doc.Name)
 
 
+def test_ifc_quantities_dialog_typed_lengths_and_undo():  # PIT-P0340
+    import Arch
+    from bimcommands import BimIfcQuantities
+
+    doc = App.newDocument("IfcQto")
+    doc.UndoMode = 1
+    wall = Arch.makeWall(length=1000, width=200, height=3000)
+    doc.recompute()
+    doc.commitTransaction()
+    dlg = BimIfcQuantities.BIM_IfcQuantities.__new__(BimIfcQuantities.BIM_IfcQuantities)
+    dlg.form = QtGui.QWidget()
+    dlg.ifcqtolist = {}
+    dlg.qmodel = QtGui.QStandardItemModel(1, len(BimIfcQuantities.QPROPS) + 1)
+    first = QtGui.QStandardItem(wall.Label)
+    first.setToolTip(wall.Name)
+    dlg.qmodel.setItem(0, 0, first)
+    texts = ["2.5 m", "not a length", "3000 mm"]  # Length, Width, Height as typed
+    for i in range(len(BimIfcQuantities.QPROPS)):
+        dlg.qmodel.setItem(0, i + 1, QtGui.QStandardItem(texts[i] if i < 3 else ""))
+    try:
+        dlg.accept()
+        ok = abs(wall.Length.Value - 2500) < 1e-6 and abs(wall.Width.Value - 200) < 1e-6
+        doc.undo()
+        check(
+            ok and abs(wall.Length.Value - 1000) < 1e-6,
+            "a typed length is applied, a bad one skipped, and Undo restores (%s)" % wall.Length,
+        )
+    except Exception as e:
+        check(False, "accept with a bad quantity raised %r" % (e,))
+    App.closeDocument(doc.Name)
+
+
+def test_project_manager_reports_an_invalid_quantity():  # PIT-P0340
+    from bimcommands import BimProjectManager
+
+    doc = App.newDocument("ProjMgr")
+    pm = BimProjectManager.BIM_ProjectManager()
+    pm.Activated()
+    pm.form.buildingWidth.setText("not a length")
+    names = [o.Name for o in doc.Objects]
+    docs = len(App.listDocuments())
+    try:
+        result = pm.accept()
+        check(
+            result is False
+            and [o.Name for o in doc.Objects] == names
+            and len(App.listDocuments()) == docs,
+            "an invalid building width is reported and nothing is created (%r)" % (result,),
+        )
+    except Exception as e:
+        check(False, "accept with an invalid width raised %r" % (e,))
+    pm.form.hide()
+    App.closeDocument(doc.Name)
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
