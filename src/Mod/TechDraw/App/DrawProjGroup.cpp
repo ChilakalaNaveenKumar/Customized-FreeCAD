@@ -196,8 +196,8 @@ App::DocumentObjectExecReturn* DrawProjGroup::execute()
         return DrawViewCollection::execute();
     }
 
-    if (!Anchor.getValue()) {
-        // no anchor yet.  nothing to do.
+    if (!hasAnchor()) {
+        // no (valid) anchor yet.  nothing to do.
         return DrawViewCollection::execute();
     }
 
@@ -1096,36 +1096,28 @@ App::Enumeration DrawProjGroup::usedProjectionType()
 
 bool DrawProjGroup::hasAnchor()
 {
-    App::DocumentObject* docObj = Anchor.getValue();
-    if (docObj) {
-        return true;
-    }
-    return false;
+    return getAnchor() != nullptr;
 }
 
 TechDraw::DrawProjGroupItem* DrawProjGroup::getAnchor()
 {
-    App::DocumentObject* docObj = Anchor.getValue();
-    if (docObj) {
-        return static_cast<DrawProjGroupItem*>(docObj);
-    }
-    return nullptr;
+    // the property accepts any object, but only an item can anchor the group
+    return freecad_cast<DrawProjGroupItem*>(Anchor.getValue());
 }
 
 void DrawProjGroup::setAnchorDirection(const Base::Vector3d dir)
 {
-    App::DocumentObject* docObj = Anchor.getValue();
-    auto* item = static_cast<DrawProjGroupItem*>(docObj);
-    item->Direction.setValue(dir);
+    if (auto* item = getAnchor()) {
+        item->Direction.setValue(dir);
+    }
 }
 
 Base::Vector3d DrawProjGroup::getAnchorDirection()
 {
-    App::DocumentObject* docObj = Anchor.getValue();
-    if (!docObj) {
+    auto* item = getAnchor();
+    if (!item) {
         return Base::Vector3d();
     }
-    auto* item = static_cast<DrawProjGroupItem*>(docObj);
     return item->Direction.getValue();
 }
 

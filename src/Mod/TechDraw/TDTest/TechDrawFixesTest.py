@@ -120,6 +120,15 @@ class TechDrawFixesTest(unittest.TestCase):
         page.addView(view)
         self.assertEqual(len(page.Views), 1)
 
+    def testProjGroupRejectsNonItemAnchor(self):
+        """GH-32829: a projection group whose Anchor is not an item recomputes safely"""
+        group = self.doc.addObject("TechDraw::DrawProjGroup", "Group")
+        self.page.addView(group)
+        group.Source = [self.doc.Box]
+        group.Anchor = self.page
+        self.doc.recompute()
+        self.assertEqual(group.Anchor.Name, self.page.Name)
+
 
 if __name__ == "__main__":
     unittest.main()
