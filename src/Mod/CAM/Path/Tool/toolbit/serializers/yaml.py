@@ -78,7 +78,8 @@ class YamlToolBitSerializer(AssetSerializer):
         data_dict = yaml.safe_load(data)
         if not isinstance(data_dict, dict):
             raise ValueError("Invalid YAML data for ToolBit")
-        toolbit = ToolBit.from_dict(data_dict)
+        # Without dependencies the shape is not loaded, as in the FCTB serializer.
+        toolbit = ToolBit.from_dict(data_dict, shallow=dependencies is None)
         if id:
             toolbit.id = id
         return toolbit

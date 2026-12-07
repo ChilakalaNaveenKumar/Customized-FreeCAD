@@ -246,6 +246,22 @@ class TestYamlToolBitSerializer(_BaseToolBitSerializerTestCase, PathTestWithAsse
         self.assertEqual(len(dependencies), 1)
         self.assertEqual(dependencies[0], AssetUri.build("toolbitshape", "endmill"))
 
+    def test_deserialize_without_dependencies_does_not_load_the_shape(self):
+        """No dependencies means a shallow load, as in the FCTB serializer (PIT-P1022)."""
+        from unittest.mock import patch
+        from Path.Tool.shape import ToolBitShape
+
+        yaml_data = (
+            b"id: TestID\nname: Test Tool\nshape: endmill\nshape-type: Endmill\n"
+            b"parameter:\n  Diameter: 4.12 mm\nattribute: {}\n"
+        )
+        with patch.object(ToolBitShape, "resolve_asset") as resolve:
+            bit = self.serializer_class.deserialize(yaml_data, "TestID", dependencies=None)
+            resolve.assert_not_called()
+        self.assertEqual(bit.id, "TestID")
+        self.assertEqual(bit.get_shape_name(), "Endmill")
+        self.assertEqual(bit.get_diameter(), FreeCAD.Units.Quantity(4.12, FreeCAD.Units.Length))
+
     def test_deserialize(self):
         # Create a known serialized data string based on the YAML format
         yaml_data = (
