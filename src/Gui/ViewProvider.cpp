@@ -20,6 +20,7 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <set>
 #include <boost_graph_adjacency_list.hpp>
 #include <boost/graph/topological_sort.hpp>
 
@@ -988,20 +989,33 @@ std::vector<App::DocumentObject*> ViewProvider::claimChildren() const
     return vec;
 }
 
-std::vector<App::DocumentObject*> ViewProvider::claimChildrenRecursive() const
+namespace
 {
-    std::vector<App::DocumentObject*> children = claimChildren();
-    for (auto* child : claimChildren()) {
-        auto* vp = Application::Instance->getViewProvider(child);
-        if (!vp) {
-            continue;
-        }
-
-        std::vector<App::DocumentObject*> nvec = vp->claimChildrenRecursive();
-        if (!nvec.empty()) {
-            children.insert(std::end(children), std::begin(nvec), std::end(nvec));
+// path holds the view providers being expanded, so a claim cycle stops instead of recursing forever
+void collectClaimedChildren(
+    const ViewProvider* vp,
+    std::vector<App::DocumentObject*>& out,
+    std::set<const ViewProvider*>& path
+)
+{
+    const std::vector<App::DocumentObject*> direct = vp->claimChildren();
+    out.insert(out.end(), direct.begin(), direct.end());
+    path.insert(vp);
+    for (auto* child : direct) {
+        auto* childVp = Application::Instance->getViewProvider(child);
+        if (childVp && !path.contains(childVp)) {
+            collectClaimedChildren(childVp, out, path);
         }
     }
+    path.erase(vp);
+}
+}  // namespace
+
+std::vector<App::DocumentObject*> ViewProvider::claimChildrenRecursive() const
+{
+    std::vector<App::DocumentObject*> children;
+    std::set<const ViewProvider*> path;
+    collectClaimedChildren(this, children, path);
     return children;
 }
 

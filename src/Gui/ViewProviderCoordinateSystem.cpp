@@ -151,8 +151,10 @@ void ViewProviderCoordinateSystem::setTemporaryVisibility(DatumElements elements
         Base::Console().error("{}\n", ex.what());
     }
 
-    // Remember & Set self visibility
-    tempVisMap[this] = isVisible();
+    // Remember & Set self visibility (only on the first call, like the elements above)
+    if (saveState) {
+        tempVisMap[this] = isVisible();
+    }
     setVisible(true);
 }
 

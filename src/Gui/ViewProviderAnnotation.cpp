@@ -553,9 +553,9 @@ void ViewProviderAnnotationLabel::previewTextPosition(DragState& state, const Ba
 void ViewProviderAnnotationLabel::drawImage(const std::vector<std::string>& s)
 {
     if (s.empty()) {
+        // clear the image only: hiding would change the saved Visibility and never come back
         pImage->image = SoSFImage();
         pImageHitProxy->image = SoSFImage();
-        this->hide();
         return;
     }
 
