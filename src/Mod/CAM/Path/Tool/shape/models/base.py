@@ -48,6 +48,18 @@ else:
     Path.Log.setLevel(Path.Log.Level.ERROR, Path.Log.thisModule())
 
 
+def _leave_a_shank(parameters: Dict[str, Any]) -> Dict[str, Any]:
+    """The shape sketches need some shank above the cutting edge to revolve."""
+    length = parameters.get("Length")
+    edge = parameters.get("CuttingEdgeHeight")
+    if length is None or edge is None:
+        return parameters
+    minimum = float(getattr(edge, "Value", edge)) + 1e-4
+    if float(getattr(length, "Value", length)) >= minimum:
+        return parameters
+    return {**parameters, "Length": FreeCAD.Units.Quantity(minimum, FreeCAD.Units.Length)}
+
+
 class ToolBitShape(Asset):
     """Abstract base class for tool bit shapes."""
 
@@ -803,7 +815,7 @@ class ToolBitShape(Asset):
                 )
                 return None
 
-            update_shape_object_properties(props, self.get_parameters())
+            update_shape_object_properties(props, _leave_a_shank(self.get_parameters()))
 
             # Recompute the document to apply property changes
             tmp_doc.recompute()

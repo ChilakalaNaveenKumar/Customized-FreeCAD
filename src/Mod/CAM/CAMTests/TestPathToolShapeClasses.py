@@ -137,6 +137,23 @@ class TestPathToolShapeClasses(PathTestWithAssets):
         # Dimensioned, it compares equal to the stored value: no second write.
         self.assertEqual(shape.apply_derived_parameters(), {})
 
+    def test_cutting_edge_as_long_as_the_tool_still_has_a_body(self):
+        """A cutting edge as long as the tool left a stale 5 mm tool behind (GH-23068)."""
+        for edge in (30, 40):
+            shape = self.assets.get(ToolBitShape.resolve_name("endmill"))
+            shape.set_parameters(
+                Length=FreeCAD.Units.Quantity("30 mm"),
+                CuttingEdgeHeight=FreeCAD.Units.Quantity(f"{edge} mm"),
+                Diameter=FreeCAD.Units.Quantity("0.8 mm"),
+                ShankDiameter=FreeCAD.Units.Quantity("3 mm"),
+            )
+            doc = FreeCAD.newDocument("EdgeAsLong")
+            try:
+                body = shape.make_body(doc)
+                self.assertAlmostEqual(body.Shape.BoundBox.ZLength, edge, delta=0.01)
+            finally:
+                FreeCAD.closeDocument(doc.Name)
+
     def test_base_get_parameters(self):
         """Test getting the full parameter dictionary."""
         # Provide a dummy filepath for instantiation
