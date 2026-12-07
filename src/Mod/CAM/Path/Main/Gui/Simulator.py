@@ -162,7 +162,7 @@ class PathSimulation:
         self.busy = False
         self.tool = None
         for i in range(len(self.activeOps)):
-            self.SetupOperation(0)
+            self.SetupOperation(i)
             if self.tool is not None:
                 break
         self.iprogress = 0
