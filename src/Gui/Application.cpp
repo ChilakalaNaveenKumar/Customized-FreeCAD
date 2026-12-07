@@ -2271,6 +2271,8 @@ void setCategoryFilterRules()
     stream << "qt.qpa.wayland.warning=false\n";
     stream << "qt.qpa.wayland.*.warning=false\n";
     stream << "qt.accessibility.table.warning=false\n";
+    // floods of AT-SPI warnings (e.g. with a screen magnifier) make the GUI crawl (GH-22346)
+    stream << "qt.accessibility.atspi.warning=false\n";
     stream << "qt.svg.warning=false\n";
     stream << "qt.xkb.compose.warning=false\n";
     stream << "kf.*.warning=false\n";
