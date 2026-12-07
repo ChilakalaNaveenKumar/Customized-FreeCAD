@@ -733,6 +733,26 @@ bool ViewProviderDocumentObject::getElementPicked(const SoPickedPoint* pp, std::
         return false;
     }
     std::ostringstream str;
+    // plain groups between this group and the picked child have no 3D node: name them as the
+    // tree does, 'Group.Box.Face6' instead of 'Box.Face6' (GH-15824; off: consumers differ)
+    static const ParameterGrp::handle hView = App::GetApplication().GetParameterGroupByPath(
+        "User parameter:BaseApp/Preferences/View"
+    );
+    if (hView->GetBool("PickPathIncludesGroups", false)) {
+        std::vector<App::DocumentObject*> groups;
+        const auto geoGroup = App::GeoFeatureGroupExtension::getExtensionClassTypeId();
+        for (auto group = App::GroupExtension::getGroupOfObject(obj);
+             group && group != getObject() && !group->hasExtension(geoGroup);
+             group = App::GroupExtension::getGroupOfObject(group)) {
+            groups.insert(groups.begin(), group);
+        }
+        if (!groups.empty()
+            && App::GeoFeatureGroupExtension::getGroupOfObject(groups.front()) == getObject()) {
+            for (auto group : groups) {
+                str << group->getNameInDocument() << '.';
+            }
+        }
+    }
     str << obj->getNameInDocument() << '.';
     if (vp->getElementPicked(pp, subname)) {
         str << subname;
