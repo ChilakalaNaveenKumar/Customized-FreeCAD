@@ -164,6 +164,10 @@ class FileStore(AssetStore):
         except ValueError:
             return None  # Path not under base_dir
 
+        # Patterns that name files by id alone match every file; among the matches an
+        # asset type named after the file's extension (toolbitshapesvg for .svg) wins.
+        fallback_uri = None
+        extension = file_path.suffix.lstrip(".").lower()
         for asset_type_key in self._sorted_mapping_keys:
             path_format_str = self._mapping[asset_type_key]  # Pattern uses /
             try:
@@ -193,14 +197,18 @@ class FileStore(AssetStore):
                 else:
                     version_str = "1"
 
-                return AssetUri.build(
+                uri = AssetUri.build(
                     asset_type=current_asset_type,
                     asset_id=asset_id,
                     version=version_str,
                 )
+                if extension and current_asset_type.lower().endswith(extension):
+                    return uri
+                if fallback_uri is None:
+                    fallback_uri = uri
             except ValueError:  # No match
                 continue
-        return None
+        return fallback_uri
 
     def set_dir(self, new_dir: pathlib.Path):
         """Sets the base directory for the store."""

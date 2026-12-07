@@ -383,6 +383,30 @@ class TestPathToolFileStore(BaseTestPathToolAssetStore, unittest.TestCase):
         asyncio.run(async_test())
 
 
+class TestPathToolFileStoreIconTypes(unittest.TestCase):
+    def test_svg_and_png_files_get_their_own_asset_type(self):
+        import tempfile
+        import pathlib
+
+        mapping = {
+            "toolbitshapepng": "Tools/Shape/{asset_id}",
+            "toolbitshapesvg": "Tools/Shape/{asset_id}",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp).resolve()
+            shape_dir = base / "Tools" / "Shape"
+            shape_dir.mkdir(parents=True)
+            (shape_dir / "endmill.svg").write_text("<svg/>")
+            (shape_dir / "endmill.png").write_bytes(b"png")
+            store = FileStore("icons", base, mapping)
+            self.assertEqual(
+                store._path_to_uri(shape_dir / "endmill.svg").asset_type, "toolbitshapesvg"
+            )
+            self.assertEqual(
+                store._path_to_uri(shape_dir / "endmill.png").asset_type, "toolbitshapepng"
+            )
+
+
 class TestPathToolMemoryStore(BaseTestPathToolAssetStore, unittest.TestCase):
     """Test suite for MemoryStore."""
 
