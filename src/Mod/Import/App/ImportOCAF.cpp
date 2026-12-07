@@ -314,14 +314,14 @@ void ImportOCAF::createShape(
                 }
             }
 
-            for (xp.Init(aShape, TopAbs_EDGE); xp.More(); xp.Next(), ctEdges++) {
+            for (xp.Init(aShape, TopAbs_EDGE, TopAbs_FACE); xp.More(); xp.Next(), ctEdges++) {
                 const TopoDS_Shape& sh = xp.Current();
                 if (!sh.IsNull()) {
                     builder.Add(comp, sh);
                 }
             }
 
-            for (xp.Init(aShape, TopAbs_VERTEX); xp.More(); xp.Next(), ctVertices++) {
+            for (xp.Init(aShape, TopAbs_VERTEX, TopAbs_EDGE); xp.More(); xp.Next(), ctVertices++) {
                 const TopoDS_Shape& sh = xp.Current();
                 if (!sh.IsNull()) {
                     builder.Add(comp, sh);

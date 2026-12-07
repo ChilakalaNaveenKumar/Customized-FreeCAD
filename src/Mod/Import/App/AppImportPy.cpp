@@ -687,9 +687,10 @@ private:
                     shapeToExport = SketchExportHelper::getFlatSketchXY(obj);
                 }
                 else {
-                    // TODO: do we know that obj is a Part::Feature? is this checked somewhere
-                    // before this?
                     // TODO: this should be a located shape??
+                    if (!obj->isDerivedFrom<Part::Feature>()) {
+                        throw Py::TypeError("object has no shape to export");
+                    }
                     Part::Feature* part = static_cast<Part::Feature*>(obj);
                     shapeToExport = part->Shape.getValue();
                 }

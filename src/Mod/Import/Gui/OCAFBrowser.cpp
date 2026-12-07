@@ -104,8 +104,6 @@ void OCAFBrowser::load(QTreeWidget* theTree)
 
 void OCAFBrowser::load(const TDF_Label& label, QTreeWidgetItem* item, const QString& str)
 {
-    label.Dump(std::cout);
-
     Handle(TDataStd_Name) name;
     if (label.FindAttribute(TDataStd_Name::GetID(), name)) {
         QString text

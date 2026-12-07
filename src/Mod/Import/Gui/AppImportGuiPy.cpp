@@ -84,6 +84,30 @@ FC_LOG_LEVEL_INIT("Import", true, true)
 namespace ImportGui
 {
 
+namespace
+{
+// Closes the XCAF document on every exit path, including exceptions
+struct XcafDocumentCloser
+{
+    XcafDocumentCloser(Handle(XCAFApp_Application) app, Handle(TDocStd_Document) doc)
+        : app {std::move(app)}
+        , doc {std::move(doc)}
+    {}
+    XcafDocumentCloser(const XcafDocumentCloser&) = delete;
+    XcafDocumentCloser& operator=(const XcafDocumentCloser&) = delete;
+    ~XcafDocumentCloser()
+    {
+        if (!doc.IsNull()) {
+            app->Close(doc);
+        }
+    }
+
+    Handle(XCAFApp_Application) app;
+    Handle(TDocStd_Document) doc;
+};
+}  // namespace
+
+
 class Module: public Py::ExtensionModule<Module>
 {
 public:
@@ -238,6 +262,7 @@ private:
             Handle(XCAFApp_Application) hApp = XCAFApp_Application::GetApplication();
             Handle(TDocStd_Document) hDoc;
             hApp->NewDocument(TCollection_ExtendedString("MDTV-CAF"), hDoc);
+            XcafDocumentCloser closer(hApp, hDoc);
             ImportOCAFGui ocaf(hDoc, pcDoc, file.fileNamePure());
             ocaf.setImportOptions(ImportOCAFGui::customImportOptions());
 
@@ -374,7 +399,6 @@ private:
                 ocaf.setMode(mode);
             }
             auto ret = ocaf.loadShapes();
-            hApp->Close(hDoc);
 
             if (ret) {
                 App::GetApplication().setActiveDocument(pcDoc);
@@ -572,6 +596,7 @@ private:
             Handle(XCAFApp_Application) hApp = XCAFApp_Application::GetApplication();
             Handle(TDocStd_Document) hDoc;
             hApp->NewDocument(TCollection_ExtendedString("MDTV-CAF"), hDoc);
+            XcafDocumentCloser closer(hApp, hDoc);
 
             Import::ExportOCAF2 ocaf(hDoc, &getShapeColors);
             if (!legacyExport || !ocaf.canFallback(objs)) {
@@ -609,8 +634,9 @@ private:
                 Import::WriterGltf writer(file);
                 writer.write(hDoc);
             }
-
-            hApp->Close(hDoc);
+            else {
+                throw Py::Exception(PyExc_IOError, "no supported file format");
+            }
         }
         catch (Standard_Failure& e) {
             throw Py::Exception(Base::PyExc_FC_GeneralError, e.GetMessageString());
@@ -635,6 +661,7 @@ private:
             Handle(XCAFApp_Application) hApp = XCAFApp_Application::GetApplication();
             Handle(TDocStd_Document) hDoc;
             hApp->NewDocument(TCollection_ExtendedString("MDTV-CAF"), hDoc);
+            XcafDocumentCloser closer(hApp, hDoc);
 
             if (file.hasExtension({"stp", "step"})) {
                 Import::ReaderStep reader(file);
@@ -653,7 +680,6 @@ private:
             }
 
             OCAFBrowser::showDialog(QString::fromStdString(file.fileName()), hDoc);
-            hApp->Close(hDoc);
         }
         catch (Standard_Failure& e) {
             throw Py::Exception(Base::PyExc_FC_GeneralError, e.GetMessageString());

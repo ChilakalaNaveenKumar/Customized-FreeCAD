@@ -85,3 +85,36 @@ class StepZTest(unittest.TestCase):
         stepZ.insert(target, other)
         self.assertGreater(len(other.Objects), 0)
         self.assertEqual(len(self.doc.Objects), 1)
+
+
+class LegacyImportTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.doc = App.newDocument("LegacyImportSource")
+
+    def tearDown(self):
+        for name in list(App.listDocuments()):
+            App.closeDocument(name)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def testMergedCompoundHasNoLooseEdgesOrVertices(self):
+        import Part
+
+        boxes = Part.makeCompound(
+            [Part.makeBox(1, 1, 1), Part.makeBox(1, 1, 1, App.Vector(5, 0, 0))]
+        )
+        obj = self.doc.addObject("Part::Feature", "Boxes")
+        obj.Shape = boxes
+        path = os.path.join(self.tmp, "boxes.step")
+        Import.export([obj], path)
+
+        target = App.newDocument("LegacyImportTarget")
+        Import.insert(path, target.Name, merge=True, useLinkGroup=False)
+        shapes = [o.Shape for o in target.Objects if hasattr(o, "Shape")]
+        self.assertEqual(len(shapes), 1)
+        self.assertEqual({c.ShapeType for c in shapes[0].childShapes(False)}, {"Solid"})
+
+    def testWriteDxfObjectRejectsObjectWithoutShape(self):
+        obj = self.doc.addObject("App::FeaturePython", "NoShape")
+        with self.assertRaises(TypeError):
+            Import.writeDXFObject(obj, os.path.join(self.tmp, "x.dxf"))

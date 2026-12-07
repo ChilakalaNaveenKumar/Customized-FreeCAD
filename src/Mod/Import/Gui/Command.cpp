@@ -69,7 +69,8 @@ void FCCmdImportReadBREP::activated(int iMsg)
     const std::string escaped = Base::Tools::escapeEncodeFilename(
         std::string(fnUtf8.constData(), fnUtf8.size())
     );
-    doCommand(Doc, "TopoShape = Import.ReadBREP(\"%s\")", escaped.c_str());
+    addModule(Doc, "Part");
+    doCommand(Doc, "Part.show(Part.read(\"%s\"))", escaped.c_str());
     commitCommand();
 }
 

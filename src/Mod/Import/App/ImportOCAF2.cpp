@@ -439,10 +439,11 @@ App::Document* ImportOCAF2::getDocument(App::Document* doc, TDF_Label label)
     }
     for (int i = 0; i < 1000; ++i) {
         ss.str("");
-        ss << path << '/' << newDoc->getName() << ".fcstd";
+        ss << path << '/' << newDoc->getName();
         if (i > 0) {
             ss << '_' << std::setfill('0') << std::setw(3) << i;
         }
+        ss << ".fcstd";
         Base::FileInfo fi(ss.str());
         if (!fi.exists()) {
             if (!newDoc->saveAs(fi.filePath().c_str())) {
