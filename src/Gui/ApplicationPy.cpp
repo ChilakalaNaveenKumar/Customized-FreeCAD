@@ -1485,6 +1485,12 @@ PyObject* ApplicationPy::sAddCommand(PyObject* /*self*/, PyObject* args)
     try {
         Base::PyGILStateLocker lock;
 
+        // First registration wins (as in CommandManager::addCommand); don't create a leaked copy
+        if (Application::Instance->commandManager().getCommandByName(pName)) {
+            Base::Console().log("duplicate command {}, first registration kept\n", pName);
+            Py_Return;
+        }
+
         Py::Object cmd(pcCmdObj);
         if (cmd.hasAttr("GetCommands")) {
             Command* cmd = new PythonGroupCommand(pName, pcCmdObj);
