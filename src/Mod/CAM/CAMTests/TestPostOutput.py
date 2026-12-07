@@ -101,6 +101,12 @@ class TestFileNameGenerator(unittest.TestCase):
     def setUpClass(cls):
         FreeCAD.ConfigSet("SuppressRecomputeRequiredDialog", "True")
 
+        # the tests change the output file preferences; put them back afterwards
+        cls._savedOutputDefaults = (
+            Path.Preferences.defaultOutputFile(),
+            Path.Preferences.defaultOutputPolicy(),
+        )
+
         # Create a new document instead of opening external file
         cls.doc = FreeCAD.newDocument("TestFileNaming")
         cls.testfilename = cls.doc.Name
@@ -149,6 +155,7 @@ class TestFileNameGenerator(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        Path.Preferences.setOutputFileDefaults(*cls._savedOutputDefaults)
         FreeCAD.closeDocument(cls.doc.Name)
         FreeCAD.ConfigSet("SuppressRecomputeRequiredDialog", "")
 
