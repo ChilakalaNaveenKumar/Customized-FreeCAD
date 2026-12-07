@@ -141,6 +141,14 @@ def newtempfilename():
 tempfilenamegen = newtempfilename()
 
 
+def could_not_start(executable, error):
+    '''the message for an OpenSCAD binary that exists in the settings but cannot be run,
+    for example from inside a sandboxed (flatpak, snap) FreeCAD'''
+    return ("Could not start the OpenSCAD executable '%s': %s. Check the executable in the "
+            "OpenSCAD preferences; a sandboxed FreeCAD may not be allowed to run it."
+            % (executable, error))
+
+
 def callopenscad(inputfilename,outputfilename=None, outputext='csg', keepname=False):
     '''call the open scad binary
     returns the filename of the result (or None),
@@ -148,7 +156,10 @@ def callopenscad(inputfilename,outputfilename=None, outputext='csg', keepname=Fa
 
     def check_output2(*args, **kwargs):
         kwargs.update({'stdout':subprocess.PIPE,'stderr':subprocess.PIPE})
-        p = subprocess.Popen(*args, **kwargs)
+        try:
+            p = subprocess.Popen(*args, **kwargs)
+        except OSError as e:
+            raise OpenSCADError(could_not_start(args[0][0], e))
         stdoutd, stderrd = p.communicate()
         stdoutd = stdoutd.decode("utf8")
         stderrd = stderrd.decode("utf8")
@@ -205,10 +216,16 @@ def call_openscad_with_pipes(input_filename, output_filename, output_extension, 
         # On the command line this looks like:
         #   $ cat myfile.scad | openscad --export-format csg -o - -
         export_format = {"stl": "asciistl"}.get(output_extension, output_extension)
-        p = subprocess.Popen([getopenscadexe(), "--export-format", export_format, "-o", "-", "-"],
-                             stdin=subprocess.PIPE,
-                             stdout=subprocess.PIPE,
-                             stderr=subprocess.PIPE)
+        executable = getopenscadexe()
+        if not executable:
+            raise OpenSCADError('OpenSCAD executable unavailable')
+        try:
+            p = subprocess.Popen([executable, "--export-format", export_format, "-o", "-", "-"],
+                                 stdin=subprocess.PIPE,
+                                 stdout=subprocess.PIPE,
+                                 stderr=subprocess.PIPE)
+        except OSError as e:
+            raise OpenSCADError(could_not_start(executable, e))
         stdoutd,stderrd = p.communicate (input = openscad_data.encode('utf8'), timeout=15)
         stdoutd = stdoutd.decode("utf8")
         stderrd = stderrd.decode("utf8")

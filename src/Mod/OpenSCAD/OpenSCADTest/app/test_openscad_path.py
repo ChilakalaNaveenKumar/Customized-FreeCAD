@@ -47,6 +47,45 @@ class TestPipeTransfer(unittest.TestCase):
             args = popen.call_args[0][0]
             return args[args.index("--export-format") + 1]
 
+    def _call_with(self, executable, popen_error=None, mechanism=2):
+        import FreeCAD
+        import OpenSCADUtils
+
+        prefs = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/OpenSCAD")
+        before = prefs.GetInt("transfermechanism", 0)
+        prefs.SetInt("transfermechanism", mechanism)
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                scad = os.path.join(tmp, "a.scad")
+                with open(scad, "w") as f:
+                    f.write("cube(1);")
+                with patch("OpenSCADUtils.subprocess.Popen", side_effect=popen_error), patch(
+                    "OpenSCADUtils.getopenscadexe", return_value=executable
+                ), patch("OpenSCADUtils.resolve_openscad_exe", return_value=executable):
+                    OpenSCADUtils.callopenscad(scad, os.path.join(tmp, "o.csg"))
+        finally:
+            prefs.SetInt("transfermechanism", before)
+
+    def test_missing_executable_is_reported_as_such(self):
+        # GH-15926: an empty path went to Popen and came back as "Permission denied: ''"
+        import OpenSCADUtils
+
+        for executable in ("", None):
+            with self.assertRaises(OpenSCADUtils.OpenSCADError) as caught:
+                self._call_with(executable, PermissionError(13, "Permission denied", ""))
+            self.assertIn("executable unavailable", str(caught.exception))
+
+    def test_executable_that_cannot_be_started_is_named(self):
+        import OpenSCADUtils
+
+        for mechanism in (0, 2):
+            with self.assertRaises(OpenSCADUtils.OpenSCADError) as caught:
+                self._call_with(
+                    "/app/bin/openscad", PermissionError(13, "Permission denied"), mechanism
+                )
+            self.assertIn("/app/bin/openscad", str(caught.exception))
+            self.assertIn("Permission denied", str(caught.exception))
+
     def test_requested_format_is_exported(self):
         self.assertEqual(self._export_format_used("csg"), "csg")
         self.assertEqual(self._export_format_used("dxf"), "dxf")
