@@ -1106,10 +1106,12 @@ class ToolBit(Asset, ABC):
 
         # Otherwise use power from defined attribute.
         if hasattr(self.obj, "SpindleDirection") and self.obj.SpindleDirection is not None:
-            if self.obj.SpindleDirection.lower() in ("cw", "forward"):
+            direction = self.obj.SpindleDirection.lower()
+            if direction in ("cw", "forward"):
                 return toolchange.SpindleDirection.CW
-            else:
-                return toolchange.SpindleDirection.CCW
+            if direction in ("none", "off", ""):
+                return toolchange.SpindleDirection.OFF
+            return toolchange.SpindleDirection.CCW
 
         # Default to keeping spindle off.
         return toolchange.SpindleDirection.OFF

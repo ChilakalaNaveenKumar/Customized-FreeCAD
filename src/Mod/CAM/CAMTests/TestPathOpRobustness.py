@@ -256,3 +256,13 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
             [str(d) for d in deps],
             [str(d) for d in FCTBSerializer.extract_dependencies(b'{"shape": "endmill"}')],
         )
+
+    def test100_spindle_direction_none_is_off(self):
+        bit = ToolBitEndmill(ToolBitShapeEndmill("e1"), id="spindle_test")
+        directions = {}
+        for name in ("Forward", "Reverse", "None"):
+            bit.obj.SpindleDirection = name
+            directions[name] = bit.get_spindle_direction().name
+        self.assertEqual(directions["Forward"], "CW")
+        self.assertEqual(directions["Reverse"], "CCW")
+        self.assertEqual(directions["None"], "OFF")
