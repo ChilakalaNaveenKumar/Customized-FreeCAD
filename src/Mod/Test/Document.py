@@ -2945,11 +2945,16 @@ class FeatureTestAttribute(unittest.TestCase):
 
 class DocumentAutoCreatedCases(unittest.TestCase):
     def setUp(self):
+        self.existing_documents = set(FreeCAD.listDocuments())
+        self.temp_dir = tempfile.TemporaryDirectory()
         self.doc = FreeCAD.newDocument("TestDoc")
 
     def tearDown(self):
-        for doc_name in FreeCAD.listDocuments().keys():
-            FreeCAD.closeDocument(doc_name)
+        # Only close what this test created, not the user's documents
+        for doc_name in list(FreeCAD.listDocuments()):
+            if doc_name not in self.existing_documents:
+                FreeCAD.closeDocument(doc_name)
+        self.temp_dir.cleanup()
 
     def test_set_get_auto_created(self):
         self.doc.setAutoCreated(True)
@@ -2962,7 +2967,7 @@ class DocumentAutoCreatedCases(unittest.TestCase):
         self.doc.setAutoCreated(True)
         self.assertEqual(len(self.doc.Objects), 0)
         saved_doc = FreeCAD.newDocument("SavedDoc")
-        file_path = tempfile.gettempdir() + os.sep + "SavedDoc.FCStd"
+        file_path = os.path.join(self.temp_dir.name, "SavedDoc.FCStd")
         saved_doc.saveAs(file_path)
         FreeCAD.closeDocument("SavedDoc")
         FreeCAD.setActiveDocument("TestDoc")
@@ -2975,7 +2980,7 @@ class DocumentAutoCreatedCases(unittest.TestCase):
         self.assertFalse(self.doc.isAutoCreated())
         self.assertEqual(len(self.doc.Objects), 0)
         saved_doc = FreeCAD.newDocument("SavedDoc")
-        file_path = tempfile.gettempdir() + os.sep + "SavedDoc.FCStd"
+        file_path = os.path.join(self.temp_dir.name, "SavedDoc.FCStd")
         saved_doc.saveAs(file_path)
         FreeCAD.closeDocument("SavedDoc")
         FreeCAD.setActiveDocument("TestDoc")
