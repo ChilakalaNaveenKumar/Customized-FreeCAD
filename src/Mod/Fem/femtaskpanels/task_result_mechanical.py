@@ -46,7 +46,7 @@ except Exception:
 
 import matplotlib.pyplot as plt
 import numpy as np
-import time, math
+import math
 
 from PySide import QtCore
 from PySide import QtGui
@@ -880,7 +880,12 @@ class _TaskPanel:
             if not self.startAnimate:
                 done = True
                 break
-            time.sleep(1.0 / frame_rate)  # modify the time here
+            # wait in an event loop so the panel stays responsive between frames
+            wait = QtCore.QEventLoop()
+            QtCore.QTimer.singleShot(int(1000 / frame_rate), wait.quit)
+            wait.exec()
+            if not self.startAnimate:
+                break
             st += 1
         # if done:
         #         break
