@@ -323,7 +323,10 @@ void GraphvizView::convertDotError()
 void GraphvizView::convertUnflattenStart()
 {
     unflattenProc->setEnvironment(QProcess::systemEnvironment());
-    unflattenProc->start(joinPath(path, QStringLiteral("unflatten")), {QLatin1String("-c2 -l2")});
+    unflattenProc->start(
+        joinPath(path, QStringLiteral("unflatten")),
+        {QLatin1String("-c2"), QLatin1String("-l2")}
+    );
 }
 void GraphvizView::convertUnflattenStarted()
 {
