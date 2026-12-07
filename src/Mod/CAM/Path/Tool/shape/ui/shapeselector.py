@@ -45,7 +45,6 @@ class ShapeSelector:
         if toolbox in self.flows:
             return self.flows[toolbox]
         flow = FlowLayout(toolbox, orientation=QtGui.Qt.Horizontal)
-        flow.widthChanged.connect(lambda x: toolbox.setMinimumWidth(x))
         self.flows[toolbox] = flow
         return flow
 
