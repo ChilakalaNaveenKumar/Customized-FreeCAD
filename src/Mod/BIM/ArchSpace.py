@@ -402,8 +402,14 @@ class _Space(ArchComponent.Component):
         "removes subobjects to this space"
         bounds = obj.Boundaries
         for o in subobjects:
+            if isinstance(o, (tuple, list)):
+                name = o[0].Name
+            elif hasattr(o, "SubElementNames"):
+                name = o.Object.Name
+            else:
+                name = o.Name
             for b in bounds:
-                if o.Name == b[0].Name:
+                if name == b[0].Name:
                     bounds.remove(b)
                     break
         obj.Boundaries = bounds

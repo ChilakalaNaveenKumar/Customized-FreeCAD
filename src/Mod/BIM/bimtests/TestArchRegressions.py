@@ -492,3 +492,15 @@ class TestArchRegressions(TestArchBase.TestArchBase):
                 os.remove(guifile)
         self.assertEqual(text.count("<Property "), 2)
         self.assertIn('Properties Count="2"', text)
+
+    def test_space_remove_subobjects_accepts_tuples(self):
+        """Boundaries can be removed with objects, (object, subelement) tuples or lists."""
+        box = self.document.addObject("Part::Box", "Box")
+        box2 = self.document.addObject("Part::Box", "Box2")
+        self.document.recompute()
+        space = Arch.makeSpace()
+        space.Boundaries = [(box, "Face1"), (box2, "Face2")]
+        space.Proxy.removeSubobjects(space, [(box, "Face1")])
+        self.assertEqual([b[0] for b in space.Boundaries], [box2])
+        space.Proxy.removeSubobjects(space, [box2])
+        self.assertEqual(space.Boundaries, [])
