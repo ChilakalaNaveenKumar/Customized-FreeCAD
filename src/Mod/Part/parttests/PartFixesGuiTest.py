@@ -636,3 +636,9 @@ class PartFixesGuiTest(unittest.TestCase):
         self.flush(150)
         mirror = [o for o in self.doc.Objects if o.TypeId == "Part::Mirroring"][0]
         self.assertIn(mirror, group.Group)
+
+    # OUR-UP-07
+    def test_pick_curve_net_command_icon_exists(self):
+        info = FreeCADGui.Command.get("Part_PickCurveNet").getInfo()
+        icon = QtGui.QIcon(":/icons/" + info["pixmap"] + ".svg")
+        self.assertFalse(icon.isNull(), "no icon named " + info["pixmap"])

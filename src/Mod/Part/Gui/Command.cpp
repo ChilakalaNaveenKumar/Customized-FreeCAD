@@ -93,7 +93,7 @@ CmdPartPickCurveNet::CmdPartPickCurveNet()
     sToolTipText = QT_TR_NOOP("Picks a curve network");
     sWhatsThis = "Part_PickCurveNet";
     sStatusTip = sToolTipText;
-    sPixmap = "Test1";
+    sPixmap = "Part_Feature";
 }
 
 void CmdPartPickCurveNet::activated(int iMsg)
