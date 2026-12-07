@@ -448,6 +448,53 @@ class TestPad(unittest.TestCase):
         self.Doc.recompute()
         self.assertNotIn("Fuzzy Tolerance", pad.getStatusString())
 
+    def testPadUpToCylinderNarrowerThanProfileIsRefused(self):
+        """A profile wider than the cylinder it should end on gives an error, not a long prism (GH-18987)"""
+        for width, reaches in ((60, True), (128, True), (131, False), (140, False)):
+            body = self.Doc.addObject("PartDesign::Body", "Body")
+            origin = {f.Role: f for f in body.Origin.OriginFeatures}
+            ring = body.newObject("Sketcher::SketchObject", "Ring")
+            ring.AttachmentSupport = (origin["XZ_Plane"], [""])
+            ring.MapMode = "FlatFace"
+            ring.addGeometry(Part.Circle(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(0, 0, 1), 64))
+            shell = body.newObject("PartDesign::Pad", "Shell")
+            shell.Profile = ring
+            shell.Length = 70
+            shell.Midplane = True
+            self.Doc.recompute()
+            cylinder = [
+                i + 1
+                for i, f in enumerate(shell.Shape.Faces)
+                if f.Surface.TypeId == "Part::GeomCylinder"
+            ][0]
+            sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+            sketch.AttachmentSupport = (origin["XY_Plane"], [""])
+            sketch.MapMode = "FlatFace"
+            sketch.AttachmentOffset = FreeCAD.Placement(
+                FreeCAD.Vector(0, 0, 150), FreeCAD.Rotation()
+            )
+            pts = [(-width / 2, -15), (width / 2, -15), (width / 2, 15), (-width / 2, 15)]
+            for i in range(4):
+                a, b = pts[i], pts[(i + 1) % 4]
+                sketch.addGeometry(
+                    Part.LineSegment(FreeCAD.Vector(a[0], a[1], 0), FreeCAD.Vector(b[0], b[1], 0))
+                )
+            pad = body.newObject("PartDesign::Pad", "Pad")
+            pad.Profile = sketch
+            pad.Type = "UpToFace"
+            pad.UpToFace = (shell, ["Face%d" % cylinder])
+            pad.Reversed = True
+            self.Doc.recompute()
+            if reaches:
+                self.assertTrue(pad.isValid(), pad.getStatusString())
+                self.assertTrue(pad.Shape.isValid())
+                self.assertGreater(pad.Shape.BoundBox.ZMin, -64.001)
+                self.assertAlmostEqual(pad.Shape.BoundBox.ZMax, 150, places=4)
+            else:
+                self.assertFalse(pad.isValid())
+                self.assertIn("wider than the selected face", pad.getStatusString())
+                self.assertAlmostEqual(body.Shape.Volume, shell.Shape.Volume, places=3)
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestPad")

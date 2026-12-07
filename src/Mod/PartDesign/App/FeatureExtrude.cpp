@@ -28,11 +28,15 @@
 #include <limits>
 #include <Mod/Part/App/FCBRepAlgoAPI_Fuse.h>
 #include <BRep_Builder.hxx>
+#include <BRepAdaptor_Curve.hxx>
 #include <BRepAdaptor_Surface.hxx>
 #include <BRepGProp.hxx>
 #include <BRepFeat_MakePrism.hxx>
 #include <BRepPrimAPI_MakePrism.hxx>
+#include <GProp_GProps.hxx>
 #include <gp_Dir.hxx>
+#include <IntAna_IntConicQuad.hxx>
+#include <IntAna_Quadric.hxx>
 #include <TopoDS.hxx>
 #include <gp_Ax2.hxx>
 #include <Precision.hxx>
@@ -56,6 +60,52 @@
 FC_LOG_LEVEL_INIT("PartDesign", true, true)
 
 using namespace PartDesign;
+
+namespace
+{
+// Lines along the extrusion through the profile outline must all meet the extended surface
+// of a cylindrical, conical or spherical target; otherwise OCC returns an arbitrary prism.
+bool profileMeetsSurface(const TopoShape& upToFace, const TopoShape& profile, const gp_Dir& dir)
+{
+    if (upToFace.isNull() || profile.isNull() || upToFace.shapeType(true) != TopAbs_FACE) {
+        return true;
+    }
+    BRepAdaptor_Surface surface(TopoDS::Face(upToFace.getShape()));
+    IntAna_Quadric quadric;
+    switch (surface.GetType()) {
+        case GeomAbs_Cylinder:
+            quadric.SetQuadric(surface.Cylinder());
+            break;
+        case GeomAbs_Cone:
+            quadric.SetQuadric(surface.Cone());
+            break;
+        case GeomAbs_Sphere:
+            quadric.SetQuadric(surface.Sphere());
+            break;
+        default:
+            return true;
+    }
+    GProp_GProps props;
+    BRepGProp::LinearProperties(profile.getShape(), props);
+    const gp_Pnt center = props.CentreOfMass();
+    const int samples = 8;
+    for (TopExp_Explorer exp(profile.getShape(), TopAbs_EDGE); exp.More(); exp.Next()) {
+        BRepAdaptor_Curve curve(TopoDS::Edge(exp.Current()));
+        const double first = curve.FirstParameter();
+        const double step = (curve.LastParameter() - first) / samples;
+        for (int i = 0; i <= samples; ++i) {
+            gp_Pnt point = curve.Value(first + i * step);
+            // pull the point slightly inwards, so that a profile touching the surface passes
+            point.Translate(gp_Vec(point, center) * 1e-6);
+            IntAna_IntConicQuad hit(gp_Lin(point, dir), quadric);
+            if (hit.IsDone() && !hit.IsParallel() && !hit.IsInQuadric() && hit.NbPoints() == 0) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+}  // namespace
 
 const char* FeatureExtrude::SideTypesEnums[] = {"One side", "Two sides", "Symmetric", nullptr};
 
@@ -943,6 +993,12 @@ TopoShape FeatureExtrude::generateSingleExtrusionSide(
         if (faceCount == 1) {
             getUpToFace(upToShape, base, sketchshape, method, dir);
             addOffsetToFace(upToShape, dir, offsetVal);
+            if (!profileMeetsSurface(upToShape, sketchshape, dir)) {
+                throw Base::ValueError(
+                    "Extrude: The profile is wider than the selected face's surface and cannot "
+                    "end on it"
+                );
+            }
         }
         else {
             if (fabs(offsetVal) > Precision::Confusion()) {
