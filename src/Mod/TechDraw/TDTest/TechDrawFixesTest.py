@@ -385,6 +385,34 @@ class TechDrawFixesTest(unittest.TestCase):
         with zipfile.ZipFile(resaved) as zin:
             self.assertNotIn(b'Version="2"', zin.read("Document.xml"))
 
+    def testImageViewSizeIsLength(self):
+        """GH-17066: Width and Height of an image view are lengths and old float files load"""
+        image = self.doc.addObject("TechDraw::DrawViewImage", "Image")
+        self.page.addView(image)
+        image.Width = 42
+        image.Height = 21
+        self.assertEqual(image.getTypeIdOfProperty("Width"), "App::PropertyLength")
+        self.assertEqual(image.getTypeIdOfProperty("Height"), "App::PropertyLength")
+        self.assertEqual(image.Width.getValueAs("mm"), 42)
+        folder = tempfile.mkdtemp()
+        path = os.path.join(folder, "image.FCStd")
+        self.doc.saveAs(path)
+        old = os.path.join(folder, "old.FCStd")
+        with zipfile.ZipFile(path) as zin, zipfile.ZipFile(old, "w") as zout:
+            for item in zin.infolist():
+                data = zin.read(item.filename)
+                if item.filename == "Document.xml":
+                    for name in (b"Width", b"Height"):
+                        data = data.replace(
+                            b'<Property name="%s" type="App::PropertyLength"' % name,
+                            b'<Property name="%s" type="App::PropertyFloat"' % name,
+                        )
+                zout.writestr(item, data)
+        FreeCAD.closeDocument(self.doc.Name)
+        self.doc = FreeCAD.openDocument(old)
+        self.assertEqual(self.doc.Image.Width.getValueAs("mm"), 42)
+        self.assertEqual(self.doc.Image.Height.getValueAs("mm"), 21)
+
 
 def _loadTools():
     """Import the TechDrawTools modules; Gui.addCommand does not exist without a window"""

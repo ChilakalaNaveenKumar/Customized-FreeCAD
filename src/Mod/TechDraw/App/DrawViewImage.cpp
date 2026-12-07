@@ -86,6 +86,19 @@ App::DocumentObjectExecReturn* DrawViewImage::execute()
     return DrawView::execute();
 }
 
+void DrawViewImage::handleChangedPropertyType(Base::XMLReader& reader, const char* TypeName,
+                                              App::Property* prop)
+{
+    DrawView::handleChangedPropertyType(reader, TypeName, prop);
+
+    // Width and Height were App::PropertyFloat and are now App::PropertyLength
+    if ((prop == &Width || prop == &Height) && strcmp(TypeName, "App::PropertyFloat") == 0) {
+        App::PropertyFloat oldValue;
+        oldValue.Restore(reader);
+        static_cast<App::PropertyLength*>(prop)->setValue(oldValue.getValue());
+    }
+}
+
 QRectF DrawViewImage::getRect() const { return {0.0, 0.0, Width.getValue(), Height.getValue()}; }
 
 void DrawViewImage::replaceImageIncluded(std::string newImageFile)

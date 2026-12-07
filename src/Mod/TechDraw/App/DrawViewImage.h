@@ -46,8 +46,8 @@ public:
 
     App::PropertyFile         ImageFile;
     App::PropertyFileIncluded ImageIncluded;
-    App::PropertyFloat        Width;
-    App::PropertyFloat        Height;
+    App::PropertyLength       Width;
+    App::PropertyLength       Height;
     App::PropertyLink         Owner;
 
     /** @name methods override Feature */
@@ -65,6 +65,8 @@ public:
 
     QRectF getRect() const override;
     void setupObject() override;
+    void handleChangedPropertyType(Base::XMLReader& reader, const char* TypeName,
+                                   App::Property* prop) override;
 
 protected:
     void replaceImageIncluded(std::string newImageFile);
