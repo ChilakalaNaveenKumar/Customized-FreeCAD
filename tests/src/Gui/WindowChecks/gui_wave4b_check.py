@@ -1290,6 +1290,25 @@ def t_qss_wave5():
     log("GH-20838/23202/32695 resolved rules:", out, "PASS" if ok else "FAIL")
 
 
+def t_17587():
+    # the colour bar legend ignores the scene depth so it stays on top (GH-17587)
+    from pivy import coin
+
+    bar = coin.SoType.fromName("SoFCColorBar").createInstance()
+    first = bar.getChild(0)
+    ok = first.getTypeId().getName().getString() == "DepthBuffer"
+    res = None
+    if ok:
+        res = (first.getField("test").getValue(), first.getField("write").getValue())
+        ok = res == (False, False)
+    log(
+        "GH-17587 first child of the colour bar:",
+        first.getTypeId().getName().getString(),
+        res,
+        "PASS" if ok else "FAIL",
+    )
+
+
 # the property view detaches from the selection while the window is minimised (macOS cannot
 # restore it from a script), so these run first with the window shown
 NEEDS_WINDOW = {

@@ -35,6 +35,7 @@
 #include <Inventor/nodes/SoFont.h>
 #include <Inventor/nodes/SoGroup.h>
 #include <Inventor/nodes/SoIndexedFaceSet.h>
+#include <Inventor/nodes/SoDepthBuffer.h>
 #include <Inventor/nodes/SoLightModel.h>
 #include <Inventor/nodes/SoMaterial.h>
 #include <Inventor/nodes/SoMaterialBinding.h>
@@ -492,6 +493,12 @@ SoFCColorBar::SoFCColorBar()
     , windowSize(0, 0)
 {
     SO_NODE_CONSTRUCTOR(SoFCColorBar);
+
+    // the legend always goes on top of whatever depth the scene left behind (GH-17587)
+    auto depthBuffer = new SoDepthBuffer;
+    depthBuffer->test = false;
+    depthBuffer->write = false;
+    addChild(depthBuffer);
 
     auto lightModel = new SoLightModel;
     lightModel->model = SoLightModel::BASE_COLOR;
