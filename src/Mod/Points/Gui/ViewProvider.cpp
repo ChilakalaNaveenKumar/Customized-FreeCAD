@@ -22,6 +22,7 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <algorithm>
 #include <boost/math/special_functions/fpclassify.hpp>
 #include <limits>
 
@@ -132,9 +133,21 @@ void ViewProviderPoints::setVertexGreyvalueMode(Points::PropertyGreyValueList* p
     pcColorMat->diffuseColor.setNum(val.size());
     SbColor* col = pcColorMat->diffuseColor.startEditing();
 
+    // values outside 0..1 (e.g. 8 or 16 bit scanner intensities) are scaled into that range
+    float low = 0.0F;
+    float scale = 1.0F;
+    if (!val.empty()) {
+        auto [mn, mx] = std::minmax_element(val.begin(), val.end());
+        if ((*mn < 0.0F || *mx > 1.0F) && *mx > *mn) {
+            low = *mn;
+            scale = 1.0F / (*mx - *mn);
+        }
+    }
+
     std::size_t i = 0;
     for (float it : val) {
-        col[i++].setValue(it, it, it);
+        float grey = (it - low) * scale;
+        col[i++].setValue(grey, grey, grey);
     }
 
     pcColorMat->diffuseColor.finishEditing();
