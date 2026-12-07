@@ -43,3 +43,6 @@ IF(Python3_Interpreter_FOUND)
 ELSE()
     set(MATPLOTLIB_FOUND FALSE)
 ENDIF()
+
+include(FindPackageHandleStandardArgs)
+find_package_handle_standard_args(Matplotlib REQUIRED_VARS MATPLOTLIB_PATH_DIRS VERSION_VAR MATPLOTLIB_VERSION)
