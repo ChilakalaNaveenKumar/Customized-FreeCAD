@@ -218,5 +218,19 @@ class DraftSVGExportRegression(test_base.DraftTestCaseDoc):
         self.assertIn("<circle ", svg)
         self.assertNotIn("fill-rule: evenodd", svg)
 
+    def test_import_closed_path_with_rounding_gap_stays_closed(self):  # GH-16935
+        path = os.path.join(tempfile.mkdtemp(), "gap.svg")
+        for gap in (0.0, 2e-6, 8e-6, 5e-5):
+            with open(path, "w", encoding="utf-8") as svg_file:
+                svg_file.write(
+                    '<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm" '
+                    'viewBox="0 0 100 100"><path d="M 10,10 l 20,0 l 0,20 l -20,0 '
+                    'l 0,-%r z" fill="none" stroke="black"/></svg>' % (20 - gap)
+                )
+            importSVG.insert(path, self.doc.Name)
+            shape = self.doc.Objects[-1].Shape
+            self.assertTrue(all(wire.isClosed() for wire in shape.Wires), gap)
+            self.assertEqual(len(shape.Wires), 1)
+
 
 ## @}
