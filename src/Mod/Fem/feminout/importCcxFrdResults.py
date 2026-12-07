@@ -69,7 +69,8 @@ def setupPipeline(doc, analysis, results_name, result_data):
 
     # create a results pipeline (dependent on user settings)
     pipeline_name = "Pipeline_" + results_name
-    pipelines = analysis.getObjectsOfType("Fem::FemPostPipeline")
+    # a pure frd file opened without analysis gets its pipeline in the document
+    pipelines = analysis.getObjectsOfType("Fem::FemPostPipeline") if analysis else []
     fem_prefs = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Fem/General")
     keep_results_on_rerun = fem_prefs.GetBool("KeepResultsOnReRun", False)
 
@@ -83,7 +84,7 @@ def setupPipeline(doc, analysis, results_name, result_data):
         # by default get the last one
         pipeline_obj = pipelines[-1]
         # maybe there is one with the correct name
-        named_pipeline = analysis.getObject(pipeline_name)
+        named_pipeline = analysis.getObject(pipeline_name) if analysis else None
         if named_pipeline:
             pipeline_obj = named_pipeline
 
@@ -143,6 +144,7 @@ def importFrd(filename, analysis=None, result_name_prefix="", result_analysis_ty
 
         multistep_result = []
         multistep_value = []
+        multistep_mode = []
         if len(m["Results"]) > 0:
             for result_set in m["Results"]:
                 if "number" in result_set:
@@ -152,7 +154,7 @@ def importFrd(filename, analysis=None, result_name_prefix="", result_analysis_ty
                 step_time = result_set["time"]
                 if not math.isfinite(step_time):
                     step_time = 0
-                step_time = round(step_time, 2)
+                step_name = round(step_time, 2)  # rounded for the name only
                 if eigenmode_number > 0:
                     results_name = "{}EigenMode_{}_Results".format(
                         result_name_prefix, eigenmode_number
@@ -160,10 +162,10 @@ def importFrd(filename, analysis=None, result_name_prefix="", result_analysis_ty
                 elif number_of_increments > 1:
                     if result_analysis_type == "buckling":
                         results_name = "{}BucklingFactor_{}_Results".format(
-                            result_name_prefix, step_time
+                            result_name_prefix, step_name
                         )
                     else:
-                        results_name = f"{result_name_prefix}Time_{step_time}_Results"
+                        results_name = f"{result_name_prefix}Time_{step_name}_Results"
                 else:
                     results_name = f"{result_name_prefix}Results"
 
@@ -239,10 +241,17 @@ def importFrd(filename, analysis=None, result_name_prefix="", result_analysis_ty
                     setupPipeline(doc, analysis, results_name, [res_obj])
                 else:
                     multistep_value.append(step_time)
+                    multistep_mode.append(eigenmode_number)
                     multistep_result.append(res_obj)
 
             # we have collected all result objects, lets create the multistep result pipeline
             if number_of_increments > 1:
+                # frame values must be unique, fall back to the mode number or step index
+                if len(set(multistep_value)) != len(multistep_value):
+                    if len(set(multistep_mode)) == len(multistep_mode):
+                        multistep_value = [float(n) for n in multistep_mode]
+                    else:
+                        multistep_value = [float(i + 1) for i in range(len(multistep_value))]
                 # figure out type and unit
                 match result_analysis_type:
                     case "frequency":
@@ -381,6 +390,7 @@ def read_frd_result(frd_input):
     elemType = 0
     timestep = 0
     timetemp = 0
+    time_pending = None
 
     for line in frd_file:
 
@@ -650,12 +660,12 @@ def read_frd_result(frd_input):
             mode_time_found = True
         if mode_time_found and (line[2:7] == "100CL"):
             # we found the new time step line
-            # !!! be careful here, there is timetemp and timestep!
-            # TODO: use more differ names
             timetemp = float(line[13:25])
             if timetemp > timestep:
                 timestep = timetemp
                 mode_time_changed = True
+            # every step keeps its own value, even if it does not increase (rigid body modes)
+            time_pending = timetemp
 
         # Check if we found displacement section
         if line[5:9] == "DISP":
@@ -866,9 +876,9 @@ def read_frd_result(frd_input):
             mode_results["number"] = eigenmode
             mode_eigen_changed = False
 
-        if mode_time_changed:
-            mode_results["time"] = timestep
-            # mode_results["time"] = 0  # Don't return time if static  # Why?
+        if mode_time_changed or time_pending is not None:
+            mode_results["time"] = time_pending if time_pending is not None else timestep
+            time_pending = None
             mode_time_found = False
             mode_time_changed = False
 

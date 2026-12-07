@@ -45,7 +45,14 @@ from .importToolsFem import get_MaxDimElementFromList
 ENCODING_ASCII = "ASCII"
 ENCODING_HDF5 = "HDF5"
 
-FreeCAD_Group_Dimensions = {"Vertex": 0, "Edge": 1, "Face": 2, "Volume": 3}
+FreeCAD_Group_Dimensions = {
+    "Vertex": 0,
+    "Node": 0,
+    "0DElement": 0,
+    "Edge": 1,
+    "Face": 2,
+    "Volume": 3,
+}
 
 FreeCAD_to_Fenics_XDMF_dict = {
     ("Node", 1): ("Polyvertex", 1),
@@ -126,13 +133,16 @@ def write_fenics_mesh_codim_xdmf(
     ) for (fen_ind, fc_volume_ind) in enumerate(fc_cells)]
     """
     writeout_element_dimension = mesh_dimension - codim
+    order = element_order
 
     num_topo, name_topo, dim_topo = (0, "", 0)
     for num, name, dim in element_types:
         if writeout_element_dimension == dim:
             num_topo, name_topo, dim_topo = (num, name, dim)
+            if dim == 0:
+                order = 1  # node topology has no element order
 
-    topology_type, nodes_per_element = FreeCAD_to_Fenics_XDMF_dict[(name_topo, element_order)]
+    topology_type, nodes_per_element = FreeCAD_to_Fenics_XDMF_dict[(name_topo, order)]
 
     topologynode.set("TopologyType", topology_type)
     topologynode.set("NumberOfElements", str(num_topo))
@@ -145,17 +155,20 @@ def write_fenics_mesh_codim_xdmf(
     elif dim_topo == 1:
         fc_topo = fem_mesh_obj.FemMesh.Edges
     elif dim_topo == 0:
-        fc_topo = fem_mesh_obj.FemMesh.Nodes
+        fc_topo = list(fem_mesh_obj.FemMesh.Nodes)
     else:
         fc_topo = []
         Console.PrintError(
             "Dimension of mesh incompatible with export" + f" XDMF function: {dim_topo}\n"
         )
 
-    nodeindices = [
-        (nodes_dict[ind] for ind in fem_mesh_obj.FemMesh.getElementNodes(fc_topo_ind))
-        for (fen_ind, fc_topo_ind) in enumerate(fc_topo)
-    ]
+    if dim_topo == 0:
+        nodeindices = [(nodes_dict[ind],) for ind in fc_topo]
+    else:
+        nodeindices = [
+            (nodes_dict[ind] for ind in fem_mesh_obj.FemMesh.getElementNodes(fc_topo_ind))
+            for (fen_ind, fc_topo_ind) in enumerate(fc_topo)
+        ]
 
     if encoding == ENCODING_ASCII:
         dataitem = ET.SubElement(
@@ -303,6 +316,8 @@ def write_fenics_mesh_xdmf(fem_mesh_obj, outputfile, group_values_dict={}, encod
         # which fixes the default value and the mark value
 
         for e in fem_mesh.getGroupElements(g):
+            if mesh_function_type == "0DElement":
+                e = fem_mesh.getElementNodes(e)[0]  # 0D elements are marked by their node
             elem_dict[e] = elem_mark_group
 
         val_array = np.array(

@@ -667,3 +667,30 @@ class TestMeshGroups(unittest.TestCase):
             new_fm.getGroupElements(new_fm.Groups[0]),
             msg="Group elements not retained",
         )
+
+    # ********************************************************************************************
+    def test_group_xdmf_node_group(self):
+        """
+        Node groups must be written to xdmf as Polyvertex (was KeyError 'Node')
+        """
+
+        from feminout import writeFenicsXDMF
+
+        mesh = Fem.FemMesh()
+        for i, p in enumerate([(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)], 1):
+            mesh.addNode(*p, i)
+        mesh.addVolume([1, 2, 3, 4], 1)
+        for a, b in [(1, 2), (1, 3), (1, 4), (2, 3), (2, 4), (3, 4)]:
+            mesh.addEdge(a, b)
+        group = mesh.addGroup("nodes", "Node")
+        mesh.addGroupElements(group, [2, 3])
+        mesh_obj = self.document.addObject("Fem::FemMeshObject", "Mesh")
+        mesh_obj.FemMesh = mesh
+
+        testfile = join(testtools.get_fem_test_tmp_dir(), "node_group.xdmf")
+        writeFenicsXDMF.write_fenics_mesh_xdmf(mesh_obj, testfile)
+
+        with open(testfile) as f:
+            content = f.read()
+        self.assertIn('TopologyType="Polyvertex"', content, msg="Node group not written")
+        self.assertIn('Name="nodes"', content, msg="Node group attribute missing")

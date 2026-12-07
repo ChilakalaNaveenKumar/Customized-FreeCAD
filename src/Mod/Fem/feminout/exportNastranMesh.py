@@ -82,8 +82,11 @@ def write(fem_mesh, filename):
     femelement_table = meshtools.get_femelement_table(fem_mesh)
     export_element_type = get_export_element_type(fem_mesh, femelement_table)
 
-    model = BDF()
     mesh_pynas_code = get_pynastran_mesh(femnodes_mesh, femelement_table, export_element_type)
+    if mesh_pynas_code is None:
+        Console.PrintError("Nastran mesh export: this element type is not supported.\n")
+        return
+    model = BDF()
     mesh_pynas_code += missing_code_pnynasmesh
 
     # pynas file
@@ -100,7 +103,7 @@ def write(fem_mesh, filename):
     # execute pyNastran code to add grid to the model
     # print(model)
     # print(model.get_bdf_stats())
-    exec(mesh_pynas_code)
+    add_mesh_to_model(model, femnodes_mesh, femelement_table, export_element_type)
     # print(model)
     # print(model.get_bdf_stats())
 
@@ -174,6 +177,35 @@ def get_pynastran_mesh(
 
     mesh_pynas_code = f"{pynas_nodes}\n\n{pynas_elements}\n\n"
     return mesh_pynas_code
+
+
+def add_mesh_to_model(model, femnodes_mesh, femelement_table, export_element_type):
+    """Do what the code written by write() does, on the model, without exec."""
+    add_mesh_cards(model, femnodes_mesh, femelement_table, export_element_type)
+    model.sol = 101
+    from pyNastran.bdf.bdf import CaseControlDeck
+
+    model.case_control_deck = CaseControlDeck(
+        ["TITLE = pyNastran for generating solverinput for for Mystran"]
+    )
+
+
+def add_mesh_cards(model, femnodes_mesh, femelement_table, export_element_type):
+    """Do what the code from get_pynastran_mesh does, on the model, without exec."""
+    for node in femnodes_mesh:
+        vec = femnodes_mesh[node]
+        model.add_grid(node, [vec.x, vec.y, vec.z])
+    for element in femelement_table:
+        nodes = femelement_table[element]
+        if export_element_type == "cbar":
+            model.add_cbar(element, 1, nodes, x=[0.0, 0.0, 1.0], g0=None)
+        elif export_element_type == "ctetra4":
+            model.add_ctetra(element, 1, [nodes[0], nodes[2], nodes[1], nodes[3]])
+        elif export_element_type == "ctetra10":
+            order = (0, 2, 1, 3, 6, 5, 4, 7, 9, 8)
+            model.add_ctetra(element, 1, [nodes[i] for i in order])
+        else:
+            getattr(model, "add_" + export_element_type)(element, 1, nodes)
 
 
 # Helper

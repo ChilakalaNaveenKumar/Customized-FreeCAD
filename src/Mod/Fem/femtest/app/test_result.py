@@ -193,3 +193,50 @@ class TestResult(unittest.TestCase):
         self.assertEqual(
             disp_abs, expected_dispabs, "Calculated displacement abs are not the expected values."
         )
+
+    # ********************************************************************************************
+    def test_frd_close_frequencies(self):
+        """
+        Modes with (near) zero frequencies must keep their own frame value
+        """
+        from os.path import join
+
+        from feminout.importCcxFrdResults import read_frd_result
+
+        src = join(testtools.get_fem_test_home_dir(), "calculix", "box_frequency.frd")
+        with open(src) as f:
+            lines = f.read().split("\n")
+        # nodes and elements, then one mode block (PSTEP .. closing -3)
+        head, block = lines[:553], lines[553:846]
+        frequencies = [0.0, 1.2e-4, 0.0, 5.0]
+        out = list(head)
+        for number, freq in enumerate(frequencies, 1):
+            for line in block:
+                if line.startswith("    1PMODE"):
+                    line = "    1PMODE" + str(number).rjust(26)
+                elif line[2:7] == "100CL":
+                    line = line[:13] + ("%.5E" % freq).ljust(12) + line[25:]
+                out.append(line)
+        out += [" -3", " 9999", ""]
+
+        frd_file = join(testtools.get_fem_test_tmp_dir(), "close_frequencies.frd")
+        with open(frd_file, "w") as f:
+            f.write("\n".join(out))
+
+        results = read_frd_result(frd_file)["Results"]
+        self.assertEqual([r["number"] for r in results], [1, 2, 3, 4])
+        self.assertEqual([r["time"] for r in results], frequencies)
+    # ********************************************************************************************
+    def test_frd_open_without_analysis(self):
+        """
+        Opening a pure frd file creates the results and a pipeline in the document
+        """
+        from os.path import join
+
+        from feminout import importCcxFrdResults
+
+        src = join(testtools.get_fem_test_home_dir(), "calculix", "box_frequency.frd")
+        importCcxFrdResults.insert(src, self.document.Name)
+        self.assertTrue(self.document.findObjects("Fem::FemResultObjectPython"))
+        if "BUILD_FEM_VTK" in FreeCAD.__cmake__:
+            self.assertTrue(self.document.findObjects("Fem::FemPostPipeline"))

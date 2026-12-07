@@ -54,10 +54,10 @@ def add_mesh(f, model, mystran_writer):
     # write the pyNastran code
     f.write(mesh_pynas_code)
 
-    # execute pyNastran code to add grid to the model
-    # print(model.get_bdf_stats())
-    exec(mesh_pynas_code)
-    # print(model.get_bdf_stats())
+    # add grid and elements to the model: the same calls as the code written above
+    exportNastranMesh.add_mesh_cards(
+        model, mystran_writer.femnodes_mesh, mystran_writer.femelement_table, mesh_eletype
+    )
 
     return model
 
