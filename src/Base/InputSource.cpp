@@ -22,7 +22,9 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <algorithm>
 #include <istream>
+#include <string>
 #include <cstddef>
 #include <cstdint>
 
@@ -161,10 +163,42 @@ void sanitizeUtf8Bytes(XMLByte* const toFill, const std::size_t len)
     }
 }
 
+// Length of a UTF-8 sequence that starts with lead byte b0, 0 if b0 is not a multi-byte lead.
+std::size_t utf8SequenceLength(std::uint8_t b0)
+{
+    if (b0 >= 0xC2 && b0 <= 0xDF) {
+        return 2;
+    }
+    if (b0 >= 0xE0 && b0 <= 0xEF) {
+        return 3;
+    }
+    if (b0 >= 0xF0 && b0 <= 0xF4) {
+        return 4;
+    }
+    return 0;
+}
+
+// Size of an unfinished multi-byte sequence at the end of data[0, len), 0 if there is none.
+std::size_t incompleteTailSize(const XMLByte* data, std::size_t len)
+{
+    for (std::size_t back = 1; back <= 3 && back <= len; ++back) {
+        const std::uint8_t b = data[len - back];
+        if ((b & 0xC0) == 0x80) {
+            continue;
+        }
+        const std::size_t need = utf8SequenceLength(b);
+        return need > back ? back : 0;
+    }
+    return 0;
+}
+
 }  // namespace
 
 struct StdInputStream::TextCodec
 {
+    // Bytes of a sequence split across two reads, handed out at the start of the next read
+    std::string pending;
+
     void validateBytes(XMLByte* const toFill, std::streamsize len)
     {
         if (len <= 0) {
@@ -193,7 +227,7 @@ StdInputStream::~StdInputStream() = default;
 // ---------------------------------------------------------------------------
 XMLFilePos StdInputStream::curPos() const
 {
-    return static_cast<XMLFilePos>(stream.tellg());
+    return static_cast<XMLFilePos>(stream.tellg()) - codec->pending.size();
 }
 
 XMLSize_t StdInputStream::readBytes(XMLByte* const toFill, const XMLSize_t maxToRead)
@@ -202,11 +236,27 @@ XMLSize_t StdInputStream::readBytes(XMLByte* const toFill, const XMLSize_t maxTo
     //  Read up to the maximum bytes requested. We return the number
     //  actually read.
     //
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
-    stream.read(reinterpret_cast<char*>(toFill), static_cast<std::streamsize>(maxToRead));
-    std::streamsize len = stream.gcount();
+    std::size_t carried = std::min<std::size_t>(codec->pending.size(), maxToRead);
+    std::copy_n(codec->pending.begin(), carried, toFill);
+    codec->pending.erase(0, carried);
 
-    codec->validateBytes(toFill, len);
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+    stream.read(
+        reinterpret_cast<char*>(toFill + carried),
+        static_cast<std::streamsize>(maxToRead - carried)
+    );
+    std::size_t len = carried + static_cast<std::size_t>(stream.gcount());
+
+    // Hold back a sequence cut off by the read size so it is validated whole next time
+    if (codec->pending.empty() && stream.good()) {
+        const std::size_t tail = incompleteTailSize(toFill, len);
+        if (tail > 0 && tail < len) {
+            len -= tail;
+            codec->pending.assign(reinterpret_cast<const char*>(toFill + len), tail);
+        }
+    }
+
+    codec->validateBytes(toFill, static_cast<std::streamsize>(len));
 
     return static_cast<XMLSize_t>(len);
 }

@@ -40,3 +40,35 @@ TEST(StdInputStream, SanitizesNullAndInvalidUtf8)
     EXPECT_EQ(out[5], static_cast<XMLByte>('C'));
     EXPECT_EQ(out[6], static_cast<XMLByte>('?'));  // stray continuation replaced
 }
+
+TEST(StdInputStream, KeepsUtf8SequenceSplitAcrossReads)
+{
+    // GH-34689: a multi-byte character straddling two reads must not become "??"
+    const std::string bytes = "abc\xC3\xA9xy\xE2\x82\xAC!\xF0\x9F\x98\x80";
+    // Xerces reads large blocks; any block that can hold the longest sequence (4 bytes) must work
+    for (XMLSize_t chunk = 4; chunk <= 8; ++chunk) {
+        std::istringstream in(bytes, std::ios::binary);
+        Base::StdInputStream stream(in);
+        std::string result;
+        XMLByte out[8] {};
+        XMLSize_t n = 0;
+        while ((n = stream.readBytes(out, chunk)) > 0) {
+            result.append(reinterpret_cast<const char*>(out), n);
+        }
+        EXPECT_EQ(result, bytes) << "chunk size " << chunk;
+    }
+}
+
+TEST(StdInputStream, IncompleteSequenceAtEndIsReplaced)
+{
+    const std::string bytes = "ab\xE2\x82";
+    std::istringstream in(bytes, std::ios::binary);
+    Base::StdInputStream stream(in);
+    std::string result;
+    XMLByte out[8] {};
+    XMLSize_t n = 0;
+    while ((n = stream.readBytes(out, 3)) > 0) {
+        result.append(reinterpret_cast<const char*>(out), n);
+    }
+    EXPECT_EQ(result, "ab??");
+}
