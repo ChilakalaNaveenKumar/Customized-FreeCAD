@@ -503,6 +503,32 @@ static bool isSameElementWithPostfix(const std::string& a, const std::string& b,
         && !(oneStep && tail.find(Data::POSTFIX_TAG) != std::string_view::npos);
 }
 
+// True if 'longer' is 'shorter' plus modification steps only (';:M...', e.g. a fuse and a refine
+// merge); the names of other sources, in parentheses, are not looked at (GH-24530)
+static bool isModifiedElement(const std::string& longer, const std::string& shorter)
+{
+    if (longer.size() <= shorter.size() || !longer.starts_with(shorter)) {
+        return false;
+    }
+    std::string tail;
+    int depth = 0;
+    for (char c : std::string_view(longer).substr(shorter.size())) {
+        depth += c == '(' ? 1 : 0;
+        if (depth == 0) {
+            tail += c;
+        }
+        depth -= c == ')' && depth > 0 ? 1 : 0;
+    }
+    // the shorter name comes without its tags: skip what is left of them
+    while (tail.starts_with(Data::POSTFIX_TAG) && tail.find(';', 1) != std::string::npos) {
+        tail.erase(0, tail.find(';', 1));
+    }
+    return tail.starts_with(Data::POSTFIX_MOD) && tail.find(Data::POSTFIX_MODGEN) == std::string::npos
+        && tail.find(Data::POSTFIX_GEN) == std::string::npos
+        && tail.find(Data::POSTFIX_UPPER) == std::string::npos
+        && tail.find(Data::POSTFIX_LOWER) == std::string::npos;
+}
+
 // A referenced name that only gained or lost a postfix (e.g. ';:G;OFF;...' when a binder's
 // offset turns on or off) still identifies the element if exactly one name matches (GH-23339)
 static std::vector<std::string> rescueRenamedElement(const GeoFeature& geo, const char* element)
@@ -526,7 +552,9 @@ static std::vector<std::string> rescueRenamedElement(const GeoFeature& geo, cons
         std::string current = dehashedElementName(data->Hasher, item.name.toString());
         // also without the tags: a shape passed on unchanged is only re-tagged (GH-27709)
         bool renamed = isSameElementWithPostfix(mapped, current, false)
-            || isSameElementWithPostfix(untagged, withoutTagPostfix(current), true);
+            || isSameElementWithPostfix(untagged, withoutTagPostfix(current), true)
+            || isModifiedElement(mapped, withoutTagPostfix(current))
+            || isModifiedElement(current, untagged);
         if (renamed && (type.empty() || type == item.index.getType())) {
             names.push_back(item.index.toString());
         }

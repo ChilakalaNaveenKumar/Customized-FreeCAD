@@ -1339,6 +1339,48 @@ TEST(ElementReference, upperEdgeIsNotARenamedProfileEdge)
     EXPECT_TRUE(Base::Interpreter().runStringObject("_result").isTrue());
 }
 
+// GH-24530: a face named after a refine merge is found again when the merge partner is buried
+TEST(ElementReference, mergedFaceFollowsItsRemainingSource)
+{
+    tests::initApplication();
+    Base::Interpreter().runString(
+        "import FreeCAD, Part, PartDesign, Sketcher\n"
+        "_d = FreeCAD.newDocument('MergedTopFace')\n"
+        "_b = _d.addObject('PartDesign::Body', 'Body')\n"
+        "def _sketch(name, support, a, b):\n"
+        "    sk = _b.newObject('Sketcher::SketchObject', name)\n"
+        "    sk.AttachmentSupport = support\n"
+        "    sk.MapMode = 'FlatFace'\n"
+        "    p = [(a, a), (b, a), (b, b), (a, b)]\n"
+        "    for i in range(4):\n"
+        "        sk.addGeometry(Part.LineSegment(FreeCAD.Vector(*p[i], 0), "
+        "FreeCAD.Vector(*p[(i + 1) % 4], 0)))\n"
+        "    _d.recompute()\n"
+        "    return sk\n"
+        "def _top(pad, z):\n"
+        "    return ['Face%d' % (i + 1) for i, f in enumerate(pad.Shape.Faces) "
+        "if abs(f.CenterOfMass.z - z) < 1e-6]\n"
+        "_xy = [(_d.getObject('XY_Plane'), '')]\n"
+        "_pad = _b.newObject('PartDesign::Pad', 'Pad')\n"
+        "_pad.Profile = _sketch('Sk', _xy, 0, 40)\n"
+        "_pad.Length = 10\n"
+        "_d.recompute()\n"
+        "_pad2 = _b.newObject('PartDesign::Pad', 'Pad001')\n"
+        "_pad2.Profile = _sketch('Sk2', _xy, 10, 30)\n"
+        "_pad2.Length = 20\n"
+        "_pad2.Midplane = True\n"
+        "_d.recompute()\n"
+        "_s3 = _sketch('Sk3', [(_pad2, _top(_pad2, 10)[0])], 32, 36)\n"
+        "_pad.Length = 15\n"
+        "_d.recompute()\n"
+        "_result = _s3.AttachmentSupport[0][1] == tuple(_top(_pad2, 15)) "
+        "and _s3.isValid() and abs(_s3.Placement.Base.z - 15) < 1e-6\n"
+        "FreeCAD.closeDocument(_d.Name)\n"
+    );
+    Base::PyGILStateLocker lock;
+    EXPECT_TRUE(Base::Interpreter().runStringObject("_result").isTrue());
+}
+
 // GH-23339, GH-27709: a sketch's external edge from a binder follows the binder's Offset turning
 // on and off, although the edge names gain or lose the offset postfix
 TEST(ElementReference, followsBinderOffsetPostfix)
