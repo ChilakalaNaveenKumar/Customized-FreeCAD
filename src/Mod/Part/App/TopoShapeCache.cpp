@@ -93,11 +93,6 @@ TopoShape TopoShapeCache::Ancestry::_getTopoShape(const TopoShape& parent, int i
 }
 
 
-void TopoShapeCache::Ancestry::clear()
-{
-    topoShapes.clear();
-}
-
 TopoShape TopoShapeCache::Ancestry::getTopoShape(const TopoShape& parent, int index)
 {
     TopoShape res;
