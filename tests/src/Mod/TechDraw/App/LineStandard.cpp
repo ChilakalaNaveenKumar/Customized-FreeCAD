@@ -7,6 +7,7 @@
 
 #include "Mod/TechDraw/App/LineGenerator.h"
 #include "Mod/TechDraw/App/LineNameEnum.h"
+#include "Mod/TechDraw/App/Preferences.h"
 #include "src/App/InitApplication.h"
 
 class TestLineStandard: public ::testing::Test
@@ -46,4 +47,14 @@ TEST_F(TestLineStandard, translationContextIncludesFirstStandard)
     EXPECT_EQ(TechDraw::LineName::translationContext(0), "ANSILineTypeEnum");
     EXPECT_EQ(TechDraw::LineName::translationContext(2), "ISOLineTypeEnum");
     EXPECT_TRUE(TechDraw::LineName::translationContext(3).empty());
+}
+
+// an out of range stored line standard must not throw
+TEST_F(TestLineStandard, outOfRangeStandardIsHandled)
+{
+    useStandard(99);
+
+    EXPECT_NO_THROW(TechDraw::Preferences::currentLineDefFile());
+    EXPECT_NO_THROW(TechDraw::Preferences::currentElementDefFile());
+    useStandard(1);
 }

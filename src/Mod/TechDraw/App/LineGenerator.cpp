@@ -225,7 +225,15 @@ std::map<std::string, int> LineGenerator::loadElements()
         }
         std::vector<std::string> tokens = DU::tokenize(line, ",");
         // should be 2 tokens: elementName, elementLength
-        result[tokens.front()] = std::stoi(tokens.back(), nullptr);
+        if (tokens.size() < 2) {
+            continue;
+        }
+        try {
+            result[tokens.front()] = std::stoi(tokens.back(), nullptr);
+        }
+        catch (const std::exception&) {
+            Base::Console().warning("Line element def file: bad line '{}'\n", line);
+        }
     }
     inFile.close();
     return result;
