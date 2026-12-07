@@ -85,8 +85,7 @@ std::string toFormatSpec(const std::string& spec)
     }
     if (next(".")) {
         digits += *character++;
-        for (; character != end && std::isdigit(static_cast<unsigned char>(*character));
-             ++character) {
+        for (; character != end && std::isdigit(static_cast<unsigned char>(*character)); ++character) {
             digits += *character;
         }
     }
@@ -121,24 +120,27 @@ std::string printfFormat(const std::string& spec, double value)
 
 bool DimensionFormatter::isMultiValueSchema() const
 {
-    const bool angularMeasure =
-        (m_dimension->Type.isValue("Angle") || m_dimension->Type.isValue("Angle3Pt"));
+    const bool angularMeasure
+        = (m_dimension->Type.isValue("Angle") || m_dimension->Type.isValue("Angle3Pt"));
 
     return (Base::UnitsApi::isMultiUnitAngle() && angularMeasure)
         || (Base::UnitsApi::isMultiUnitLength() && !angularMeasure);
 }
 
-std::string DimensionFormatter::formatValue(const qreal value,
-                                            const QString& qFormatSpec,
-                                            const Format partial,
-                                            const bool isDim) const
+std::string DimensionFormatter::formatValue(
+    const qreal value,
+    const QString& qFormatSpec,
+    const Format partial,
+    const bool isDim,
+    const std::optional<qreal> unitValue
+) const
 {
-    bool distanceMeasure{true};
-    const bool angularMeasure =
-        m_dimension->Type.isValue("Angle") || m_dimension->Type.isValue("Angle3Pt");
+    bool distanceMeasure {true};
+    const bool angularMeasure = m_dimension->Type.isValue("Angle")
+        || m_dimension->Type.isValue("Angle3Pt");
     const bool areaMeasure = m_dimension->Type.isValue("Area");
 
-    Base::Unit unit{Base::Unit::Length};
+    Base::Unit unit {Base::Unit::Length};
     if (angularMeasure) {
         unit = Base::Unit::Angle;
         distanceMeasure = false;
@@ -164,9 +166,11 @@ std::string DimensionFormatter::formatValue(const qreal value,
     }
 
     if (formatSpecifier.isEmpty()) {
-        Base::Console().warning("Warning - no numeric format in Format Spec {} - {}\n",
-                                qPrintable(qFormatSpec),
-                                m_dimension->getNameInDocument());
+        Base::Console().warning(
+            "Warning - no numeric format in Format Spec {} - {}\n",
+            qPrintable(qFormatSpec),
+            m_dimension->getNameInDocument()
+        );
         return qFormatSpec.toStdString();
     }
 
@@ -178,22 +182,28 @@ std::string DimensionFormatter::formatValue(const qreal value,
         && formatSpecifier.contains(QStringLiteral("%g"), Qt::CaseInsensitive)) {
         const int globalPrecision = Base::UnitsApi::getDecimals();
         // change formatSpecifier to e.g. "%.2f"
-        const QString newSpecifier =
-            QString::fromStdString("%." + std::to_string(globalPrecision) + "f");
+        const QString newSpecifier = QString::fromStdString(
+            "%." + std::to_string(globalPrecision) + "f"
+        );
         formatSpecifier.replace(QStringLiteral("%g"), newSpecifier, Qt::CaseInsensitive);
     }
 
-    double factor{1.0};
-    std::string unitText{""};
-    asQuantity.getUserString(factor, unitText);
-    std::string squareTag{"^2"};
+    double factor {1.0};
+    std::string unitText {""};
+    // the unit follows the nominal dimension, not the size of the value, so a tolerance of
+    // 0.05 mm next to a 10 mm dimension is not shown as "50" micrometres
+    Base::Quantity unitQuantity = unitValue ? Base::Quantity {*unitValue, unit} : asQuantity;
+    unitQuantity.getUserString(factor, unitText);
+    std::string squareTag {"^2"};
 
     if (unitText.empty()) {
         if (distanceMeasure) {
             unitText = Base::UnitsApi::getBasicLengthUnit();
-        } else if (areaMeasure) {
+        }
+        else if (areaMeasure) {
             unitText = Base::UnitsApi::getBasicLengthUnit() + squareTag;
-        } else if (angularMeasure) {
+        }
+        else if (angularMeasure) {
             unitText = "°";
         }
     }
@@ -230,8 +240,9 @@ std::string DimensionFormatter::formatValue(const qreal value,
         if (angularMeasure) {
             unitStr = "°";
         }
-        else if ((m_dimension->showUnits() || areaMeasure)
-                 && !(isDim && m_dimension->haveTolerance())) {
+        else if (
+            (m_dimension->showUnits() || areaMeasure) && !(isDim && m_dimension->haveTolerance())
+        ) {
             unitStr = " " + unitText;
         }
 
@@ -253,37 +264,58 @@ std::string DimensionFormatter::getFormattedToleranceValue(const Format partial)
     QString FormatSpec = QString::fromUtf8(m_dimension->FormatSpecOverTolerance.getStrValue().data());
     QString ToleranceString;
 
-    if (m_dimension->ArbitraryTolerances.getValue())
+    if (m_dimension->ArbitraryTolerances.getValue()) {
         ToleranceString = FormatSpec;
-    else
-        ToleranceString = QString::fromUtf8(formatValue(m_dimension->OverTolerance.getValue(),
-                                                        FormatSpec,
-                                                        partial,
-                                                        false).c_str());
+    }
+    else {
+        ToleranceString = QString::fromUtf8(formatValue(
+                                                m_dimension->OverTolerance.getValue(),
+                                                FormatSpec,
+                                                partial,
+                                                false,
+                                                m_dimension->getDimValue()
+        )
+                                                .c_str());
+    }
 
     return ToleranceString.toStdString();
 }
 
 //! get formatted over and under tolerances
-std::pair<std::string, std::string> DimensionFormatter::getFormattedToleranceValues(const Format partial) const
+std::pair<std::string, std::string> DimensionFormatter::getFormattedToleranceValues(
+    const Format partial
+) const
 {
-    QString underFormatSpec = QString::fromUtf8(m_dimension->FormatSpecUnderTolerance.getStrValue().data());
-    QString overFormatSpec = QString::fromUtf8(m_dimension->FormatSpecOverTolerance.getStrValue().data());
+    QString underFormatSpec = QString::fromUtf8(
+        m_dimension->FormatSpecUnderTolerance.getStrValue().data()
+    );
+    QString overFormatSpec = QString::fromUtf8(
+        m_dimension->FormatSpecOverTolerance.getStrValue().data()
+    );
     std::pair<std::string, std::string> tolerances;
     QString underTolerance, overTolerance;
 
     if (m_dimension->ArbitraryTolerances.getValue()) {
         underTolerance = underFormatSpec;
         overTolerance = overFormatSpec;
-    } else {
-        underTolerance = QString::fromUtf8(formatValue(m_dimension->UnderTolerance.getValue(),
-                                                           underFormatSpec,
-                                                           partial,
-                                                           false).c_str());
-        overTolerance = QString::fromUtf8(formatValue(m_dimension->OverTolerance.getValue(),
-                                                          overFormatSpec,
-                                                          partial,
-                                                          false).c_str());
+    }
+    else {
+        underTolerance = QString::fromUtf8(formatValue(
+                                               m_dimension->UnderTolerance.getValue(),
+                                               underFormatSpec,
+                                               partial,
+                                               false,
+                                               m_dimension->getDimValue()
+        )
+                                               .c_str());
+        overTolerance = QString::fromUtf8(formatValue(
+                                              m_dimension->OverTolerance.getValue(),
+                                              overFormatSpec,
+                                              partial,
+                                              false,
+                                              m_dimension->getDimValue()
+        )
+                                              .c_str());
     }
 
     tolerances.first = underTolerance.toStdString();
@@ -292,13 +324,13 @@ std::pair<std::string, std::string> DimensionFormatter::getFormattedToleranceVal
     return tolerances;
 }
 
-//partial = 2 unit only
+// partial = 2 unit only
 std::string DimensionFormatter::getFormattedDimensionValue(const Format partial) const
 {
     QString qFormatSpec = QString::fromUtf8(m_dimension->FormatSpec.getStrValue().data());
 
-    if ( (m_dimension->Arbitrary.getValue() && !m_dimension->EqualTolerance.getValue())
-        || (m_dimension->Arbitrary.getValue() && m_dimension->TheoreticalExact.getValue()) ) {
+    if ((m_dimension->Arbitrary.getValue() && !m_dimension->EqualTolerance.getValue())
+        || (m_dimension->Arbitrary.getValue() && m_dimension->TheoreticalExact.getValue())) {
         return m_dimension->FormatSpec.getStrValue();
     }
 
@@ -314,28 +346,35 @@ std::string DimensionFormatter::getFormattedDimensionValue(const Format partial)
     // concatenate the tolerance to dimension
 
     // TODO: why all this QString if returned as std::string???
-    if (m_dimension->EqualTolerance.getValue() &&
-        !m_dimension->TheoreticalExact.getValue() &&
-        (!DrawUtil::fpCompare(m_dimension->OverTolerance.getValue(), 0.0) ||
-          m_dimension->ArbitraryTolerances.getValue())) {
-        QString labelText = QString::fromUtf8(formatValue(m_dimension->getDimValue(),
-                                                          qFormatSpec,
-                                                          Format::FORMATTED,
-                                                          true).c_str()); //just the number pref/spec[unit]/suf
-        QString unitText = QString::fromUtf8(formatValue(m_dimension->getDimValue(),
-                                                         qFormatSpec,
-                                                         Format::UNIT,
-                                                         false).c_str()); //just the unit
-        QString tolerance = QString::fromStdString(getFormattedToleranceValue(Format::FORMATTED).c_str());
+    if (m_dimension->EqualTolerance.getValue() && !m_dimension->TheoreticalExact.getValue()
+        && (!DrawUtil::fpCompare(m_dimension->OverTolerance.getValue(), 0.0)
+            || m_dimension->ArbitraryTolerances.getValue())) {
+        QString labelText = QString::fromUtf8(formatValue(
+                                                  m_dimension->getDimValue(),
+                                                  qFormatSpec,
+                                                  Format::FORMATTED,
+                                                  true
+        )
+                                                  .c_str());  // just the number pref/spec[unit]/suf
+        QString unitText = QString::fromUtf8(formatValue(
+                                                 m_dimension->getDimValue(),
+                                                 qFormatSpec,
+                                                 Format::UNIT,
+                                                 false
+        )
+                                                 .c_str());  // just the unit
+        QString tolerance = QString::fromStdString(
+            getFormattedToleranceValue(Format::FORMATTED).c_str()
+        );
 
         // tolerance might start with a plus sign that we don't want, so cut it off
         // note plus sign is not at pos = 0!
         QRegularExpression plus(QStringLiteral("^\\s*\\+"));
         tolerance.remove(plus);
 
-        return (labelText +
-                 QString::fromUtf8(" \xC2\xB1 ") +          // +/- symbol
-                 tolerance).toStdString();
+        return (labelText + QString::fromUtf8(" \xC2\xB1 ") +  // +/- symbol
+                tolerance)
+            .toStdString();
 
         // Unreachable code??
         if (partial == Format::UNIT) {
@@ -345,7 +384,7 @@ std::string DimensionFormatter::getFormattedDimensionValue(const Format partial)
         return "";
     }
 
-    //tolerance not specified, so just format dimension value?
+    // tolerance not specified, so just format dimension value?
     std::string formattedValue = formatValue(m_dimension->getDimValue(), qFormatSpec, partial, true);
 
     return formattedValue;
@@ -358,14 +397,14 @@ QString DimensionFormatter::formatValueToSpec(const double value, QString format
 {
     QString formattedValue;
 
-    constexpr auto format = [](QString f, double value){
+    constexpr auto format = [](QString f, double value) {
         return QString::fromStdString(printfFormat(f.toStdString(), value));
     };
 
     QRegularExpression wrRegExp(QStringLiteral("%(?<dec>.*)(?<spec>[wWrR])"));
     QRegularExpressionMatch wrMatch = wrRegExp.match(formatSpecifier);
 
-    if (! wrMatch.hasMatch()) {
+    if (!wrMatch.hasMatch()) {
         if (isNumericFormat(formatSpecifier)) {
             formattedValue = format(formatSpecifier, value);
         }
@@ -377,15 +416,13 @@ QString DimensionFormatter::formatValueToSpec(const double value, QString format
 
     if (spec == QStringLiteral("w")) {
         formattedValue = format(QStringLiteral("%") + dec + QStringLiteral("f"), value);
-        if (formattedValue.contains(QStringLiteral("."))){
+        if (formattedValue.contains(QStringLiteral("."))) {
             // First, cut trailing zeros
-            while(formattedValue.endsWith(QStringLiteral("0")))
-            {
+            while (formattedValue.endsWith(QStringLiteral("0"))) {
                 formattedValue.chop(1);
             }
             // Second, try to cut also decimal dot
-            if(formattedValue.endsWith(QStringLiteral(".")))
-            {
+            if (formattedValue.endsWith(QStringLiteral("."))) {
                 formattedValue.chop(1);
             }
         }
@@ -397,10 +434,9 @@ QString DimensionFormatter::formatValueToSpec(const double value, QString format
         // format the result with the same decimal count than the rounder
         int dotIndex = dec.indexOf(QStringLiteral("."));
         int nDecimals = 0;
-        if (dotIndex >= 0){
+        if (dotIndex >= 0) {
             // remove trailing zeros to avoid decimal overwriting
-            while(dec.endsWith(QStringLiteral("0")))
-            {
+            while (dec.endsWith(QStringLiteral("0"))) {
                 dec.chop(1);
             }
             nDecimals = dec.size() - dotIndex - 1;
@@ -414,30 +450,36 @@ QString DimensionFormatter::formatValueToSpec(const double value, QString format
 
 bool DimensionFormatter::isNumericFormat(const QString& formatSpecifier) const
 {
-    //printf double format spec
+    // printf double format spec
     const QRegularExpression rxFormat(QStringLiteral("%[+-]?[0-9]*\\.*[0-9]*[aefgwAEFGW]"));
     QRegularExpressionMatch rxMatch;
     return formatSpecifier.indexOf(rxFormat, 0, &rxMatch) != -1;
 }
 
-//TODO: similar code here and above
+// TODO: similar code here and above
 QStringList DimensionFormatter::getPrefixSuffixSpec(const QString& fSpec) const
 {
     QStringList result;
-    //find the %x.y tag in FormatSpec
-    QRegularExpression rxFormat(QStringLiteral("%[+-]?[0-9]*\\.*[0-9]*[aefgrwAEFGRW]")); //printf double format spec
+    // find the %x.y tag in FormatSpec
+    QRegularExpression rxFormat(
+        QStringLiteral("%[+-]?[0-9]*\\.*[0-9]*[aefgrwAEFGRW]")
+    );  // printf double format spec
     QRegularExpressionMatch rxMatch;
     int pos = fSpec.indexOf(rxFormat, 0, &rxMatch);
-    if (pos != -1)  {
-        QString match = rxMatch.captured(0);                                  //entire capture of rx
+    if (pos != -1) {
+        QString match = rxMatch.captured(0);  // entire capture of rx
         QString formatPrefix = fSpec.left(pos);
         result.append(formatPrefix);
         QString formatSuffix = fSpec.right(fSpec.size() - pos - match.size());
         result.append(formatSuffix);
         result.append(match);
-    } else {       //printf format not found!
-        Base::Console().warning("Warning - no numeric format in formatSpec {} - {}\n",
-                                qPrintable(fSpec), m_dimension->getNameInDocument());
+    }
+    else {  // printf format not found!
+        Base::Console().warning(
+            "Warning - no numeric format in formatSpec {} - {}\n",
+            qPrintable(fSpec),
+            m_dimension->getNameInDocument()
+        );
         result.append(QString());
         result.append(QString());
         result.append(fSpec);
@@ -456,7 +498,8 @@ std::string DimensionFormatter::getDefaultFormatSpec(bool isToleranceFormat) con
         int precision;
         if (m_dimension->useDecimals()) {
             precision = Base::UnitsApi::getDecimals();
-        } else {
+        }
+        else {
             precision = Preferences::altDecimals();
         }
         QString formatPrecision = QString::number(precision);
@@ -468,12 +511,12 @@ std::string DimensionFormatter::getDefaultFormatSpec(bool isToleranceFormat) con
         }
 
         formatSpec = qPrefix + format1 + formatPrecision + format2;
-    } else {
+    }
+    else {
 
         std::string prefix = m_dimension->getPrefixForDimType();
         qPrefix = QString::fromUtf8(prefix.data(), prefix.size());
         formatSpec = qPrefix + QString::fromStdString(prefFormat);
-
     }
 
     if (isToleranceFormat) {
@@ -482,4 +525,3 @@ std::string DimensionFormatter::getDefaultFormatSpec(bool isToleranceFormat) con
 
     return formatSpec.toStdString();
 }
-

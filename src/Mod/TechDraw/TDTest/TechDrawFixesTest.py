@@ -256,6 +256,17 @@ class TechDrawFixesTest(unittest.TestCase):
         self.doc.recompute()
         self.assertIn("<svg", view.Symbol)
 
+    def testToleranceUsesNominalUnit(self):
+        """GH-29490: a 0.05 mm tolerance next to a 10 mm dimension reads 0.05, not 50"""
+        dim = TechDraw.makeExtentDim(self.view, [], 0)
+        self.doc.recompute()
+        dim.EqualTolerance = True
+        dim.OverTolerance = FreeCAD.Units.Quantity("0.05 mm")
+        self.doc.recompute()
+        text = dim.getText()
+        self.assertIn("0.05", text)
+        self.assertNotIn("50", text)
+
     def testSpreadsheetViewEscapesText(self):
         """PIT-P0720: markup characters in the label and cells are escaped in the SVG"""
         sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")
