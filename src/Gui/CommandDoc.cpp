@@ -1431,6 +1431,60 @@ StdCmdDuplicateSelection::StdCmdDuplicateSelection()
     sPixmap = "Std_DuplicateSelection";
 }
 
+// Put each copy into the group of its original, as a duplicate is expected next to it;
+// copies come back in export order; children of another copy already sit in it (GH-5720, GH-19250)
+static void moveCopiesToOriginalGroups(
+    App::Document* doc,
+    const std::vector<App::DocumentObject*>& originals,
+    const std::vector<App::DocumentObject*>& copies
+)
+{
+    if (originals.size() != copies.size()) {
+        return;
+    }
+    const std::set<App::DocumentObject*> copySet(copies.begin(), copies.end());
+    auto groupOf = [](const App::DocumentObject* obj) {
+        auto group = App::GeoFeatureGroupExtension::getGroupOfObject(obj);
+        return group ? group : App::GroupExtension::getGroupOfObject(obj);
+    };
+    for (std::size_t i = 0; i < originals.size(); ++i) {
+        auto original = originals[i];
+        auto copy = copies[i];
+        if (!original || !copy || copy == original || !original->isAttachedToDocument()
+            || original->getDocument() != doc) {
+            continue;
+        }
+        auto currentGroup = groupOf(copy);
+        if (currentGroup && copySet.count(currentGroup) > 0) {
+            continue;
+        }
+        auto originalGroup = groupOf(original);
+        if (!originalGroup || originalGroup == currentGroup) {
+            continue;
+        }
+        auto ext = originalGroup->getExtensionByType<App::GroupExtension>(true);
+        if (!ext || !ext->allowObject(copy)) {
+            continue;
+        }
+        try {
+            if (currentGroup) {
+                if (auto curExt = currentGroup->getExtensionByType<App::GroupExtension>(true)) {
+                    curExt->removeObject(copy);
+                }
+            }
+            ext->addObject(copy);
+        }
+        catch (const Base::Exception& e) {
+            Base::Console().warning(
+                "Duplicate: {} stays outside {}: {}\n",
+                copy->getNameInDocument(),
+                originalGroup->getNameInDocument(),
+                e.what()
+            );
+        }
+    }
+}
+
 void StdCmdDuplicateSelection::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
@@ -1504,8 +1558,9 @@ void StdCmdDuplicateSelection::activated(int iMsg)
             // restore objects from file and add to active document
             Base::ifstream str(fi, std::ios::in | std::ios::binary);
             MergeDocuments mimeView(doc);
-            mimeView.importObjects(str);
+            auto copies = mimeView.importObjects(str);
             str.close();
+            moveCopiesToOriginalGroups(doc, sel, copies);
             doc->commitTransaction();
         }
     }

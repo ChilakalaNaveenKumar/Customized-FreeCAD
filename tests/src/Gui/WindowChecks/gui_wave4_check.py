@@ -2840,6 +2840,56 @@ def t_33083():
     log("GH-33083", res, "PASS" if ok else "FAIL")
 
 
+def t_5720():
+    # Duplicate Selection puts the copy into the original's group (GH-5720, GH-19250)
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    doc = App.newDocument("T5720")
+    part = doc.addObject("App::Part", "Part")
+    body = doc.addObject("PartDesign::Body", "Body")
+    part.addObject(body)
+    box = body.newObject("PartDesign::AdditiveBox", "Box")
+    loose = doc.addObject("App::FeaturePython", "Loose")
+    doc.recompute()
+    pump(300)
+
+    def accept_dialog():
+        w = QtWidgets.QApplication.activeModalWidget()
+        if w is not None:
+            w.accept()
+
+    def duplicate(obj):
+        before = set(o.Name for o in doc.Objects)
+        Gui.Selection.clearSelection()
+        Gui.Selection.addSelection(obj)
+        timer = QtCore.QTimer()
+        timer.timeout.connect(guarded(accept_dialog))
+        timer.start(300)
+        Gui.runCommand("Std_DuplicateSelection", 0)
+        pump(500)
+        timer.stop()
+        doc.recompute()
+        return [o for o in doc.Objects if o.Name not in before]
+
+    res = {}
+    new = duplicate(body)
+    copies = [o for o in new if o.TypeId == "PartDesign::Body"]
+    res["body copied"] = len(copies) == 1
+    if copies:
+        cb = copies[0]
+        res["copy in Part"] = cb in part.Group
+        res["copy features under copy"] = all(
+            f in cb.Group for f in new if f.TypeId == "PartDesign::AdditiveBox"
+        )
+    new2 = duplicate(loose)
+    res["root copy stays at root"] = bool(new2) and all(o.getParentGroup() is None for o in new2)
+    doc.undo()
+    res["one undo removes it"] = not any(o.Name == n.Name for o in doc.Objects for n in new2)
+    mw.showMinimized()
+    App.closeDocument(doc.Name)
+    log("GH-5720", res, "PASS" if all(res.values()) else "FAIL")
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 
