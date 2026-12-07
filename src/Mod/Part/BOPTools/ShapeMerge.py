@@ -54,6 +54,8 @@ def findSharedElements(shape_list, element_extractor):
 def isConnected(shape1, shape2, shape_dim=-1):
     if shape_dim == -1:
         shape_dim = dimensionOfShapes([shape1, shape2])
+    if shape_dim == -1:
+        raise ValueError("Shapes have no dimension (empty compounds)")
     extractor = {
         0: None,
         1: (lambda sh: sh.Vertexes),
@@ -219,7 +221,7 @@ def mergeShapes(list_of_shapes, flag_single=False, split_connections=[], bool_co
         args.append(bool_compsolid)
         return mergeSolids(*args)
     else:
-        assert dim >= 0 and dim <= 3
+        raise ValueError("Shapes to merge have no dimension (empty compounds)")
 
 
 def removeDuplicates(list_of_shapes):
@@ -237,20 +239,31 @@ def removeDuplicates(list_of_shapes):
 
 def dimensionOfShapes(list_of_shapes):
     """dimensionOfShapes(list_of_shapes): returns dimension (0D, 1D, 2D, or 3D) of shapes
-    in the list. If dimension of shapes varies, TypeError is raised."""
+    in the list; a compound counts as the dimension of its leaves (-1 if empty). If
+    dimension of shapes varies, ValueError is raised."""
 
     dimensions = [["Vertex"], ["Edge", "Wire"], ["Face", "Shell"], ["Solid", "CompSolid"]]
+
+    def leafDimensions(sh):
+        if sh.ShapeType == "Compound":
+            for child in sh.childShapes():
+                yield from leafDimensions(child)
+        else:
+            for iDim in range(len(dimensions)):
+                if sh.ShapeType in dimensions[iDim]:
+                    yield iDim, sh.ShapeType
+
     dim = -1
+    first_type = None
     for sh in list_of_shapes:
-        sht = sh.ShapeType
-        for iDim in range(len(dimensions)):
-            if sht in dimensions[iDim]:
-                if dim == -1:
-                    dim = iDim
-                if iDim != dim:
-                    raise TypeError(
-                        "Shapes are of different dimensions ({t1} and {t2}), and cannot be merged or compared.".format(
-                            t1=list_of_shapes[0].ShapeType, t2=sht
-                        )
+        for iDim, sht in leafDimensions(sh):
+            if dim == -1:
+                dim = iDim
+                first_type = sht
+            if iDim != dim:
+                raise ValueError(
+                    "Shapes are of different dimensions ({t1} and {t2}), and cannot be merged or compared.".format(
+                        t1=first_type, t2=sht
                     )
+                )
     return dim

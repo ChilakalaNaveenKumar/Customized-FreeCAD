@@ -265,8 +265,9 @@ class _CompoundFilter:
             obj.Shape = Part.makeCompound(rst)
         else:  # don't make compound of one shape, output it directly
             sh = rst[0]
-            sh.transformShape(sh.Placement.toMatrix(), True)  # True = make copy
+            pl = sh.Placement
             sh.Placement = FreeCAD.Placement()
+            sh.transformShape(pl.toMatrix(), True)  # True = make copy
             obj.Shape = sh
 
         return

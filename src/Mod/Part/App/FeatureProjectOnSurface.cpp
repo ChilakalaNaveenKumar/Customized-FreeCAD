@@ -332,8 +332,9 @@ std::vector<TopoDS_Wire> ProjectOnSurface::createWiresFromWires(
             edgesInParametricSpace.push_back(edgeInParametricSpace);
         }
 
-        auto aWire = fixWire(edgesInParametricSpace, supportFace);
-        wiresInParametricSpace.push_back(aWire);
+        for (const auto& aWire : fixWire(edgesInParametricSpace, supportFace)) {
+            wiresInParametricSpace.push_back(aWire);
+        }
     }
 
     return wiresInParametricSpace;
@@ -373,7 +374,10 @@ std::vector<TopoDS_Wire> ProjectOnSurface::getWires(const TopoDS_Face& face) con
     return wires;
 }
 
-TopoDS_Wire ProjectOnSurface::fixWire(const TopoDS_Shape& shape, const TopoDS_Face& supportFace) const
+std::vector<TopoDS_Wire> ProjectOnSurface::fixWire(
+    const TopoDS_Shape& shape,
+    const TopoDS_Face& supportFace
+) const
 {
     std::vector<TopoDS_Edge> edges;
     for (TopExp_Explorer xp(shape, TopAbs_EDGE); xp.More(); xp.Next()) {
@@ -382,7 +386,7 @@ TopoDS_Wire ProjectOnSurface::fixWire(const TopoDS_Shape& shape, const TopoDS_Fa
     return fixWire(edges, supportFace);
 }
 
-TopoDS_Wire ProjectOnSurface::fixWire(
+std::vector<TopoDS_Wire> ProjectOnSurface::fixWire(
     const std::vector<TopoDS_Edge>& edges,
     const TopoDS_Face& supportFace
 ) const
@@ -404,6 +408,7 @@ TopoDS_Wire ProjectOnSurface::fixWire(
     if (!aWireWireHandle) {
         return {};
     }
+    std::vector<TopoDS_Wire> wires;
     for (auto it = 1; it <= aWireWireHandle->Length(); ++it) {
         auto aShape = TopoDS::Wire(aWireWireHandle->Value(it));
         ShapeFix_Wire aWireRepair(aShape, supportFace, tolerance);
@@ -414,9 +419,9 @@ TopoDS_Wire ProjectOnSurface::fixWire(
         ShapeFix_Wireframe aWireFramFix(aWireRepair.Wire());
         aWireFramFix.FixWireGaps();
         aWireFramFix.FixSmallEdges();
-        return TopoDS::Wire(aWireFramFix.Shape());
+        wires.push_back(TopoDS::Wire(aWireFramFix.Shape()));
     }
-    return {};
+    return wires;
 }
 
 namespace
@@ -452,8 +457,9 @@ std::vector<TopoDS_Shape> ProjectOnSurface::projectFace(
     for (const auto& wire : wires) {
         BRepProj_Projection aProjection(wire, supportFace, dir);
         TopoDS_Wire wireToTake = getProjectedWire(aProjection, face);
-        auto aWire = fixWire(wireToTake, supportFace);
-        shapes.push_back(aWire);
+        for (const auto& aWire : fixWire(wireToTake, supportFace)) {
+            shapes.push_back(aWire);
+        }
     }
 
     return shapes;

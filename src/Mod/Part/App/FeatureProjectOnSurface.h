@@ -91,8 +91,11 @@ private:
         const TopoDS_Face& supportFace,
         const gp_Dir& dir
     );
-    TopoDS_Wire fixWire(const TopoDS_Shape& shape, const TopoDS_Face& supportFace) const;
-    TopoDS_Wire fixWire(const std::vector<TopoDS_Edge>& edges, const TopoDS_Face& supportFace) const;
+    std::vector<TopoDS_Wire> fixWire(const TopoDS_Shape& shape, const TopoDS_Face& supportFace) const;
+    std::vector<TopoDS_Wire> fixWire(
+        const std::vector<TopoDS_Edge>& edges,
+        const TopoDS_Face& supportFace
+    ) const;
     std::vector<TopoDS_Shape> filterShapes(const std::vector<TopoDS_Shape>& shapes) const;
     TopoDS_Shape createCompound(const std::vector<TopoDS_Shape>& shapes);
     TopLoc_Location getOffsetPlacement() const;

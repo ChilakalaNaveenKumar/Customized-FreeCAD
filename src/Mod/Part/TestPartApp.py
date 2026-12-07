@@ -1417,3 +1417,99 @@ class PartOffsetAwayFromOrigin(unittest.TestCase):
             )
         finally:
             FreeCAD.closeDocument(doc.Name)
+
+
+class PartDecisionTests(unittest.TestCase):
+    def setUp(self):
+        self.doc = FreeCAD.newDocument("PartDecisionTests")
+
+    def tearDown(self):
+        FreeCAD.closeDocument(self.doc.Name)
+
+    def testTaperedExtrusionKeepsPlanarSideFaces(self):
+        # PIT-P0455: the offset join of a tapered prism is Intersection (sharp corners)
+        sketch = self.doc.addObject("Part::Feature", "Square")
+        V = FreeCAD.Vector
+        sketch.Shape = Part.Face(
+            Part.makePolygon([V(0, 0, 0), V(10, 0, 0), V(10, 10, 0), V(0, 10, 0), V(0, 0, 0)])
+        )
+        ext = self.doc.addObject("Part::Extrusion", "Extrude")
+        ext.Base = sketch
+        ext.DirMode = "Normal"
+        ext.LengthFwd = 5
+        ext.LengthRev = 3
+        ext.TaperAngle = 5
+        ext.TaperAngleRev = 5
+        ext.Solid = True
+        self.doc.recompute()
+        self.assertNotIn("Invalid", ext.State)
+        self.assertEqual(len(ext.Shape.Faces), 10)
+        for face in ext.Shape.Faces:
+            n1 = face.normalAt(0.2, 0.2)
+            n2 = face.normalAt(0.8, 0.7)
+            self.assertAlmostEqual((n1 - n2).Length, 0, places=6)
+
+    def testProjectedFaceAcrossCylinderSeamKeepsItsArea(self):
+        # PIT-P0431: the wire is split at the seam in parametric space
+        V = FreeCAD.Vector
+        cyl = self.doc.addObject("Part::Cylinder", "Cyl")
+        cyl.Radius = 10
+        cyl.Height = 20
+        face = self.doc.addObject("Part::Feature", "Face")
+        face.Shape = Part.Face(
+            Part.makePolygon([V(5, -4, 2), V(5, 4, 2), V(5, 4, 12), V(5, -4, 12), V(5, -4, 2)])
+        )
+        proj = self.doc.addObject("Part::ProjectOnSurface", "Proj")
+        proj.Projection = [(face, "Face1")]
+        proj.SupportFace = (cyl, ["Face1"])
+        proj.Mode = "Faces"
+        proj.Direction = V(1, 0, 0)
+        self.doc.recompute()
+        self.assertNotIn("Invalid", proj.State)
+        arc = 2 * 10 * math.asin(0.4)
+        self.assertAlmostEqual(proj.Shape.Area, arc * 10, delta=0.5)
+
+    def testMergeShapesDimensionOfCompounds(self):
+        # PIT-P0474
+        from BOPTools import ShapeMerge
+
+        V = FreeCAD.Vector
+
+        def square(x):
+            return Part.Face(
+                Part.makePolygon(
+                    [V(x, 0, 0), V(x + 1, 0, 0), V(x + 1, 1, 0), V(x, 1, 0), V(x, 0, 0)]
+                )
+            )
+
+        faces = [Part.Compound([square(0), square(1)]), Part.Compound([square(5)])]
+        self.assertEqual(ShapeMerge.dimensionOfShapes(faces), 2)
+        self.assertEqual(ShapeMerge.dimensionOfShapes([Part.Compound([])]), -1)
+        with self.assertRaises(ValueError):
+            ShapeMerge.dimensionOfShapes([faces[0], Part.makeBox(1, 1, 1)])
+        with self.assertRaises(ValueError):
+            ShapeMerge.mergeShapes([Part.Compound([])])
+
+    def testCompoundFilterKeepsPlacementOfChildren(self):
+        # GH-29413: the single filtered child gets its placement baked in
+        V = FreeCAD.Vector
+        box1 = Part.makeBox(1, 2, 3)
+        box1.Placement = FreeCAD.Placement(V(10, 0, 0), FreeCAD.Rotation(V(0, 0, 1), 90))
+        box2 = Part.makeBox(4, 5, 6)
+        box2.Placement = FreeCAD.Placement(V(0, 20, 0), FreeCAD.Rotation())
+        comp = self.doc.addObject("Part::Feature", "Comp")
+        comp.Shape = Part.Compound([box1, box2])
+        from CompoundTools.CompoundFilter import makeCompoundFilter
+
+        for index, box in enumerate((box1, box2)):
+            filt = makeCompoundFilter(name="Filter")
+            filt.Base = comp
+            filt.FilterType = "specific items"
+            filt.items = str(index)
+            self.doc.recompute()
+            self.assertNotIn("Invalid", filt.State)
+            for attr in ("XMin", "XMax", "YMin", "YMax", "ZMin", "ZMax"):
+                self.assertAlmostEqual(
+                    getattr(filt.Shape.BoundBox, attr), getattr(box.BoundBox, attr), places=6
+                )
+            self.assertEqual(filt.Shape.Solids[0].Faces[0].Surface.TypeId, "Part::GeomPlane")

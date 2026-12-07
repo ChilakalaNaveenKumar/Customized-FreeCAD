@@ -509,7 +509,6 @@ void ExtrusionHelper::createTaperedPrismOffset(
         TopLoc_Location edgeLocation;
         // create the offset shape
         BRepOffsetAPI_MakeOffsetFix mkOffset;
-        mkOffset.Init(GeomAbs_Arc);
         mkOffset.Init(GeomAbs_Intersection);
         mkOffset.AddWire(movedSourceWire);
         try {
@@ -661,7 +660,7 @@ void ExtrusionHelper::makeElementDraft(
                 TopoDS::Wire(sourceWire.getShape()),
                 vecRev,
                 distanceRev,
-                false,
+                true,
                 offsetWire
             );
             list_of_sections.push_back(TopoShape(offsetWire, sourceWire.Tag));

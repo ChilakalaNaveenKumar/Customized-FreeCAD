@@ -30,6 +30,16 @@
 
 using namespace PartGui;
 
+namespace
+{
+// A dropped object must be able to give a shape (spreadsheets, variable sets etc. cannot)
+bool canGiveShape(const App::DocumentObject* obj)
+{
+    using Part::ShapeOption;
+    return !Part::Feature::getTopoShape(obj, ShapeOption::ResolveLink | ShapeOption::Transform).isNull();
+}
+}  // namespace
+
 //**************************************************************************
 // Construction/Destruction
 
@@ -78,9 +88,7 @@ bool ViewProviderFace::canDragObjects() const
 
 bool ViewProviderFace::canDragObject(App::DocumentObject* obj) const
 {
-    (void)obj;
-    // return Part::Feature::hasShapeOwner(obj);
-    return true;
+    return canGiveShape(obj);
 }
 
 void ViewProviderFace::dragObject(App::DocumentObject* obj)
