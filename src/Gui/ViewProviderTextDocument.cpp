@@ -26,6 +26,7 @@
 
 
 #include <App/Application.h>
+#include <Base/Tools.h>
 #include <Base/Type.h>
 
 #include "ViewProviderTextDocument.h"
@@ -115,8 +116,17 @@ bool ViewProviderTextDocument::doubleClicked()
     if (!activateView()) {
         editorWidget = new QPlainTextEdit {};
         editorWidget->setReadOnly(ReadOnly.getValue());
-        FontName.touch();
-        SyntaxHighlighter.touch();
+        // apply the stored settings to the new editor without marking the document
+        // modified (GH-13755)
+        for (App::Property* prop :
+             {static_cast<App::Property*>(&FontName),
+              static_cast<App::Property*>(&SyntaxHighlighter)}) {
+            Base::ObjectStatusLocker<App::Property::Status, App::Property> guard(
+                App::Property::NoModify,
+                prop
+            );
+            prop->touch();
+        }
 
         getMainWindow()->addWindow(
             new TextDocumentEditorView {getObject<App::TextDocument>(), editorWidget, getMainWindow()}
