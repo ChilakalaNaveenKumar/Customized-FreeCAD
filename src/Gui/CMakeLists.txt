@@ -1295,6 +1295,8 @@ SET(FreeCADGui_CPP_SRCS
     FileHandler.h
     FreeCADStyle.cpp
     GuiApplication.cpp
+    TryAndReport.cpp
+    TryAndReport.h
     GuiApplicationNativeEventAware.cpp
     GuiConsole.cpp
     InputHintWidget.cpp

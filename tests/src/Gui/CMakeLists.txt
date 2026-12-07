@@ -45,6 +45,7 @@ add_executable(Gui_tests_run
         SoFCOffscreenRendererTest.cpp
         SoFCSelectionContextTest.cpp
         SoMouseWheelEventTest.cpp
+        TryAndReportTest.cpp
 )
 
 # Qt tests

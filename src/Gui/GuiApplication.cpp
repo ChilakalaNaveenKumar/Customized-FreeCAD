@@ -58,6 +58,7 @@
 #include "MainWindow.h"
 #include "ModuleIO.h"
 #include "SpaceballEvent.h"
+#include "TryAndReport.h"
 
 
 using namespace Gui;
@@ -134,15 +135,6 @@ bool GUIApplication::notify(QObject* receiver, QEvent* event)
         return false;
     }
 
-    // https://github.com/FreeCAD/FreeCAD/issues/16905
-    std::string exceptionWarning =
-#if FC_DEBUG
-        "Exceptions must be caught before they go through Qt."
-        " Ignoring this will cause crashes on some systems.\n";
-#else
-        "";
-#endif
-
     try {
         if (event->type() == Spaceball::ButtonEvent::ButtonEventType
             || event->type() == Spaceball::MotionEvent::MotionEventType) {
@@ -157,27 +149,8 @@ bool GUIApplication::notify(QObject* receiver, QEvent* event)
         qApp->exit(e.getExitCode());
         return true;
     }
-    catch (const Base::Exception& e) {
-        Base::Console().error(
-            "Unhandled Base::Exception caught in GUIApplication::notify.\n"
-            "The error message is: {}\n{}",
-            e.what(),
-            exceptionWarning
-        );
-    }
-    catch (const std::exception& e) {
-        Base::Console().error(
-            "Unhandled std::exception caught in GUIApplication::notify.\n"
-            "The error message is: {}\n{}",
-            e.what(),
-            exceptionWarning
-        );
-    }
     catch (...) {
-        Base::Console().error(
-            "Unhandled unknown exception caught in GUIApplication::notify.\n{}",
-            exceptionWarning
-        );
+        reportCurrentException("GUIApplication::notify");
     }
 
     // Print some more information to the log file (if active) to ease bug fixing
