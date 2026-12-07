@@ -52,6 +52,7 @@
 
 #include <App/Document.h>
 #include <Base/Converter.h>
+#include <Base/Tools.h>
 #include <Gui/Document.h>
 #include <Gui/MainWindow.h>
 #include <Gui/Utilities.h>
@@ -348,7 +349,8 @@ void CurveOnMeshHandler::setParameters(int maxDegree, GeomAbs_Shape cont, double
     d_ptr->par.maxDegree = maxDegree;
     d_ptr->par.cont = cont;
     d_ptr->par.tol3d = tol3d;
-    d_ptr->cosAngle = cos(angle);
+    // the angle comes from a quantity spin box and is in degrees
+    d_ptr->cosAngle = cos(Base::toRadians(angle));
 }
 
 void CurveOnMeshHandler::onContextMenu()
