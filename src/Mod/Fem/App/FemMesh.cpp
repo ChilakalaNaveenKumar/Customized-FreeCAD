@@ -2396,6 +2396,15 @@ void FemMesh::write(const char* FileName) const
 {
     Base::FileInfo File(FileName);
 
+    // these writers take the raw nodes, so a placed mesh is exported from a moved copy
+    if (!_Mtrx.isUnity() && File.hasExtension({"unv", "med", "stl", "dat", "vtk", "vtu"})) {
+        FemMesh placed(*this);
+        placed.transformGeometry(_Mtrx);
+        placed.setTransform(Base::Matrix4D());
+        placed.write(FileName);
+        return;
+    }
+
     if (File.hasExtension("unv")) {
         Base::Console().log("FEM mesh object will be exported to unv format.\n");
         // write UNV file

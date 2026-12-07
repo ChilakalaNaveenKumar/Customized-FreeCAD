@@ -1094,3 +1094,53 @@ class TestNastran95Read(unittest.TestCase):
         ]
         mesh = self.read_mesh(cards)
         self.assertEqual(mesh.VolumeCount, 1)
+
+
+class TestPlacedMeshExport(unittest.TestCase):
+    """PIT-P1064: a placed mesh is exported at its placed coordinates by every writer"""
+
+    def make_mesh(self):
+        import Fem
+
+        mesh = Fem.FemMesh()
+        for i, p in enumerate([(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)], 1):
+            mesh.addNode(*p, i)
+        mesh.addVolume([1, 2, 3, 4], 1)
+        return mesh
+
+    def read_box(self, path):
+        import Fem
+        import Mesh
+
+        if path.endswith(".stl"):
+            return Mesh.Mesh(path).BoundBox
+        return Fem.read(path).BoundBox
+
+    def test_exports_agree_with_placement(self):
+        import os
+        import tempfile
+
+        mesh = self.make_mesh()
+        mesh.Placement = FreeCAD.Placement(FreeCAD.Vector(10, 0, 0), FreeCAD.Rotation())
+        with tempfile.TemporaryDirectory() as tmp:
+            for ext in ("inp", "unv", "vtk", "vtu", "stl"):
+                path = os.path.join(tmp, "placed." + ext)
+                mesh.write(path)
+                box = self.read_box(path)
+                self.assertAlmostEqual(box.XMin, 10.0, places=6, msg=ext)
+                self.assertAlmostEqual(box.XMax, 11.0, places=6, msg=ext)
+            # the mesh itself keeps its placement and raw nodes
+            self.assertAlmostEqual(mesh.Placement.Base.x, 10.0)
+            self.assertAlmostEqual(mesh.getNodeById(2).x, 11.0)
+
+    def test_unplaced_export_unchanged(self):
+        import os
+        import tempfile
+
+        mesh = self.make_mesh()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "plain.unv")
+            mesh.write(path)
+            box = self.read_box(path)
+            self.assertAlmostEqual(box.XMin, 0.0, places=6)
+            self.assertAlmostEqual(box.XMax, 1.0, places=6)
