@@ -717,3 +717,86 @@ class TestFemGuiFixes(unittest.TestCase):
                 view.close()
         wait(200)
         self.assertEqual(after, before + 1)
+
+    def test_element_set_copy_without_selection_does_nothing(self):
+        """PIT-P1077: the copy-result-mesh button of the element set panel does nothing when nothing is selected"""
+        from PySide import QtWidgets
+
+        import Fem
+
+        mesh_obj = self.doc.addObject("Fem::FemMeshObject", "Mesh")
+        mesh = Fem.FemMesh()
+        for i, p in enumerate([(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)], 1):
+            mesh.addNode(*p, i)
+        mesh.addVolume([1, 2, 3, 4], 1)
+        mesh_obj.FemMesh = mesh
+        elements = self.doc.addObject("Fem::FemSetElementNodesObject", "Elements")
+        elements.FemMesh = mesh_obj
+        self.doc.recompute()
+        FreeCADGui.getDocument(self.doc).setEdit(elements.Name)
+        wait(300)
+        button = FreeCADGui.getMainWindow().findChild(QtWidgets.QToolButton, "toolButton_Rename")
+        self.assertIsNotNone(button)
+        FreeCADGui.Selection.clearSelection()
+        button.click()
+        wait(200)
+        self.assertTrue(FreeCADGui.Control.activeDialog())
+        FreeCADGui.Control.closeDialog()
+
+    def test_histogram_property_tooltips_describe_their_property(self):
+        """PIT-P1192: the histogram view's hatch density, line colour and line width tooltips say what they set"""
+        hist = ObjectsFem.makePostHistogram(self.doc)
+        self.doc.recompute()
+        data = ObjectsFem.makePostHistogramFieldData(self.doc)
+        hist.addObject(data)
+        self.doc.recompute()
+        view = data.ViewObject
+        doc = view.getDocumentationOfProperty
+        self.assertEqual(doc("HatchDensity"), "The density of the hatch pattern")
+        self.assertEqual(doc("LineColor"), "The color of the bin outline")
+        self.assertEqual(doc("LineWidth"), "The width of the bin outline")
+
+    def test_elmer_prepare_reports_a_failing_elmergrid(self):
+        """PIT-P1153: ElmerTools.prepare raises when ElmerGrid exits with an error"""
+        import os
+        import stat
+        import tempfile
+
+        from femsolver.elmer import elmertools
+
+        work = tempfile.mkdtemp()
+        script = os.path.join(work, "fake_elmergrid.sh")
+        with open(script, "w") as f:
+            f.write("#!/bin/sh\nexit 3\n")
+        os.chmod(script, os.stat(script).st_mode | stat.S_IXUSR)
+
+        class _Mesh:
+            class FemMesh:
+                @staticmethod
+                def write(path):
+                    open(path, "w").close()
+
+        class _Writer:
+            frames_info = None
+            frames_values_file = ""
+
+            def __init__(self, obj, directory):
+                pass
+
+            def write_solver_input(self):
+                pass
+
+            def getMesh(self):
+                return _Mesh
+
+        tools = elmertools.ElmerTools.__new__(elmertools.ElmerTools)
+        tools.obj = _Stub(WorkingDirectory=work)
+        old_writer, old_binary = elmertools.writer.Writer, elmertools.settings.get_binary
+        elmertools.writer.Writer = _Writer
+        elmertools.settings.get_binary = lambda name: script
+        try:
+            with self.assertRaises(RuntimeError):
+                tools.prepare()
+        finally:
+            elmertools.writer.Writer = old_writer
+            elmertools.settings.get_binary = old_binary
