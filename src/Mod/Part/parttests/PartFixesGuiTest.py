@@ -638,10 +638,10 @@ class PartFixesGuiTest(unittest.TestCase):
         self.assertIn(mirror, group.Group)
 
     # OUR-UP-07
-    def test_pick_curve_net_command_icon_exists(self):
-        info = FreeCADGui.Command.get("Part_PickCurveNet").getInfo()
-        icon = QtGui.QIcon(":/icons/" + info["pixmap"] + ".svg")
-        self.assertFalse(icon.isNull(), "no icon named " + info["pixmap"])
+    def test_no_curve_net_command_without_function(self):
+        # Part_PickCurveNet was an empty stub; Part_ImportCurveNet is the working command
+        self.assertNotIn("Part_PickCurveNet", FreeCADGui.Command.listAll())
+        self.assertIn("Part_ImportCurveNet", FreeCADGui.Command.listAll())
 
     # GH-23937
     def test_scale_factor_fields_show_no_trailing_zeros(self):

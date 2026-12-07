@@ -80,28 +80,6 @@
 #include "TaskLinkArrayParameters.h"
 
 //===========================================================================
-// Part_PickCurveNet
-//===========================================================================
-DEF_STD_CMD(CmdPartPickCurveNet)
-
-CmdPartPickCurveNet::CmdPartPickCurveNet()
-    : Command("Part_PickCurveNet")
-{
-    sAppModule = "Part";
-    sGroup = QT_TR_NOOP("Part");
-    sMenuText = QT_TR_NOOP("Pick Curve Network");
-    sToolTipText = QT_TR_NOOP("Picks a curve network");
-    sWhatsThis = "Part_PickCurveNet";
-    sStatusTip = sToolTipText;
-    sPixmap = "Part_Feature";
-}
-
-void CmdPartPickCurveNet::activated(int iMsg)
-{
-    Q_UNUSED(iMsg);
-}
-
-//===========================================================================
 // Part_NewDoc
 //===========================================================================
 DEF_STD_CMD(CmdPartNewDoc)
@@ -3034,7 +3012,6 @@ void CreatePartCommands()
     rcCmdMgr.addCommand(new CmdPartImport());
     rcCmdMgr.addCommand(new CmdPartExport());
     rcCmdMgr.addCommand(new CmdPartImportCurveNet());
-    rcCmdMgr.addCommand(new CmdPartPickCurveNet());
     rcCmdMgr.addCommand(new CmdShapeInfo());
     rcCmdMgr.addCommand(new CmdPartRuledSurface());
     rcCmdMgr.addCommand(new CmdPartBuilder());
