@@ -56,3 +56,25 @@ TEST(UnlimitedUnsigned, TestSubtraction2)
 }
 
 // NOLINTEND(cppcoreguidelines-*,readability-*)
+
+// PIT-P0141: zero has one representation whichever way it is made
+TEST(UnlimitedUnsigned, ZeroHasOneForm)
+{
+    const Base::UnlimitedUnsigned zero(0);
+    const auto parsedZero = Base::UnlimitedUnsigned::fromString("0");
+    const auto emptyZero = Base::UnlimitedUnsigned::fromString("");
+    EXPECT_EQ(zero, parsedZero);
+    EXPECT_EQ(zero, emptyZero);
+    EXPECT_TRUE(zero == 0);
+    EXPECT_TRUE(zero <= emptyZero);
+    EXPECT_TRUE(emptyZero <= zero);
+    EXPECT_EQ(Base::UnlimitedUnsigned(1) - Base::UnlimitedUnsigned(1), zero);
+    EXPECT_EQ(Base::UnlimitedUnsigned(zero).toString(), "0");
+}
+
+TEST(UnlimitedUnsigned, ZeroMinusSmallZero)
+{
+    const auto zero = Base::UnlimitedUnsigned::fromString("");
+    EXPECT_TRUE(zero - 0 == 0);
+    EXPECT_THROW((void)(zero - 1), std::overflow_error);
+}

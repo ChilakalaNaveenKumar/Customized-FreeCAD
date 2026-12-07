@@ -56,8 +56,9 @@ private:
                                                         // can't call pow in a const ctor.
 
 public:
+    // zero is always stored as no parts, the form fromString and the arithmetic produce
     explicit UnlimitedUnsigned(SmallDeltaType value)
-        : parts(std::vector<PartType>(1, value))
+        : parts(value == 0 ? std::vector<PartType>() : std::vector<PartType>(1, value))
     {}
     // Parse a decimal digit string into an UnlimitedUnsigned. There should be no white space,
     // only digits. a zero-length string parses as zero.
@@ -93,6 +94,9 @@ public:
     }
     std::string toString()
     {
+        if (parts.empty()) {
+            return "0";
+        }
         std::string result;
         result.reserve(parts.size() * partDigitCount);
         // Format the chunks from most- to least-significant
@@ -205,9 +209,8 @@ public:
         if (borrow > 0) {
             throw std::overflow_error("UnlimitedUnsigned arithmetic produced a negative result");
         }
-        // Note that by here resultSize > 0, otherwise the original this == 0 and we would have
-        // the above exception.
-        if (result[resultSize - 1] == 0) {
+        // resultSize is 0 only for zero minus zero
+        if (resultSize > 0 && result[resultSize - 1] == 0) {
             result.resize(resultSize - 1);
         }
         return UnlimitedUnsigned(std::move(result));
