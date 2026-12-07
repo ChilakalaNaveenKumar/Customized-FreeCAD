@@ -258,7 +258,7 @@ public:
     }
     static void toggleShowOnCritical()
     {
-        bool show = showOnMessage();
+        bool show = showOnCritical();
         getGroup()->SetBool("checkShowReportViewOnCritical", !show);
     }
 
