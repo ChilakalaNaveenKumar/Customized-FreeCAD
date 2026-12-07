@@ -40,6 +40,8 @@
 #include <BRepBuilderAPI_Sewing.hxx>
 #include <Geom_BSplineSurface.hxx>
 #include <Geom_Conic.hxx>
+#include <GeomConvert_SurfToAnaSurf.hxx>
+#include <Geom_SurfaceOfLinearExtrusion.hxx>
 #include <Geom_CylindricalSurface.hxx>
 #include <Geom_Plane.hxx>
 #include <Geom_RectangularTrimmedSurface.hxx>
@@ -255,11 +257,18 @@ void FaceAdjacencySplitter::recursiveFind(const TopoDS_Face& face, FaceVectorTyp
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+static Handle(Geom_CylindricalSurface) getGeomCylinder(const TopoDS_Face& faceIn);
+
 GeomAbs_SurfaceType FaceTypedBase::getFaceType(const TopoDS_Face& faceIn)
 {
     Handle(Geom_Surface) surface = BRep_Tool::Surface(faceIn);
     GeomAdaptor_Surface surfaceTest(surface);
-    return surfaceTest.GetType();
+    GeomAbs_SurfaceType type = surfaceTest.GetType();
+    if (type == GeomAbs_SurfaceOfExtrusion && !getGeomCylinder(faceIn).IsNull()) {
+        // an extrusion that is a cylinder merges with cylinder faces
+        return GeomAbs_Cylinder;
+    }
+    return type;
 }
 
 void FaceTypedBase::boundarySplit(
@@ -448,6 +457,16 @@ static Handle(Geom_CylindricalSurface) getGeomCylinder(const TopoDS_Face& faceIn
                     trimmedSurface->BasisSurface()
                 );
             }
+        }
+        if (cylinderSurfaceOut.IsNull()
+            && surface->IsKind(STANDARD_TYPE(Geom_SurfaceOfLinearExtrusion))) {
+            // e.g. a pad of the elliptical end arc of a fillet along the fillet axis
+            GeomConvert_SurfToAnaSurf converter(surface);
+            converter.SetConvType(GeomConvert_Target);
+            converter.SetTarget(GeomAbs_Cylinder);
+            cylinderSurfaceOut = Handle(Geom_CylindricalSurface)::DownCast(
+                converter.ConvertToAnalytical(Precision::Confusion())
+            );
         }
     }
 

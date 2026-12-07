@@ -447,6 +447,58 @@ class RegressionTests(unittest.TestCase):
         # a short helix is the same curve as before
         self.assertEqual(Part.makeHelix(10, 100, 2.5).Edges[0].Curve.NbPoles, 98)
 
+    def test_refine_merges_cylinder_with_extruded_arc_of_the_same_cylinder(self):
+        """GH-13217: a pad along a fillet's axis left the fillet split in two faces"""
+        doc = self.Doc
+        cube = doc.addObject("Part::Box", "Cube")
+        body = doc.addObject("PartDesign::Body", "Body")
+        body.BaseFeature = cube
+        doc.recompute()
+        base = body.Group[0]
+        draft = body.newObject("PartDesign::Draft", "Draft")
+        draft.Base = (base, ["Face2"])
+        draft.NeutralPlane = (base, ["Face5"])
+        draft.Angle = 10
+        doc.recompute()
+        edges = [
+            "Edge%d" % (i + 1)
+            for i, e in enumerate(draft.Shape.Edges)
+            if abs(e.CenterOfMass.y - 10) < 1e-6
+            and e.CenterOfMass.x > 8
+            and 4 < e.CenterOfMass.z < 6
+        ]
+        fillet = body.newObject("PartDesign::Fillet", "Fillet")
+        fillet.Base = (draft, edges[:1])
+        fillet.Radius = 2
+        doc.recompute()
+        self.assertTrue(fillet.isValid(), fillet.getStatusString())
+        top = [
+            "Face%d" % (i + 1)
+            for i, f in enumerate(fillet.Shape.Faces)
+            if abs(f.CenterOfMass.z - 10) < 1e-6
+        ][0]
+        cylinder = [f for f in fillet.Shape.Faces if f.Surface.TypeId == "Part::GeomCylinder"][0]
+        axis = cylinder.Surface.Axis
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = (fillet, [top])
+        pad.Length = 5
+        pad.UseCustomVector = True
+        pad.Direction = axis if axis.z > 0 else axis * -1
+        pad.AlongSketchNormal = False
+        pad.Refine = False
+        doc.recompute()
+        self.assertTrue(pad.isValid(), pad.getStatusString())
+        raw = pad.Shape
+        self.assertIn("Part::GeomSurfaceOfExtrusion", [f.Surface.TypeId for f in raw.Faces])
+
+        refined = raw.removeSplitter()
+        self.assertTrue(refined.isValid())
+        self.assertAlmostEqual(refined.Volume, raw.Volume, places=6)
+        types = [f.Surface.TypeId for f in refined.Faces]
+        self.assertNotIn("Part::GeomSurfaceOfExtrusion", types)
+        self.assertEqual(types.count("Part::GeomCylinder"), 1)
+        self.assertEqual(len(refined.Faces), 8)
+
     def tearDown(self):
         """Clean up our test, optionally preserving the test document"""
         # This flag allows doing something like this:
