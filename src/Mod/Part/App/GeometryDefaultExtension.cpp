@@ -23,6 +23,7 @@
  ***************************************************************************/
 
 
+#include <Base/Persistence.h>
 #include <Base/Writer.h>
 #include <Base/Reader.h>
 
@@ -64,7 +65,12 @@ void GeometryDefaultExtension<T>::saveAttributes(Base::Writer& writer) const
 {
     Part::GeometryPersistenceExtension::saveAttributes(writer);
 
-    writer.Stream() << "\" value=\"" << value;
+    if constexpr (std::is_same_v<T, std::string>) {
+        writer.Stream() << "\" value=\"" << Base::Persistence::encodeAttribute(value);
+    }
+    else {
+        writer.Stream() << "\" value=\"" << value;
+    }
 }
 
 template<typename T>

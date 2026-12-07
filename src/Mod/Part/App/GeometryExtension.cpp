@@ -23,6 +23,7 @@
  ***************************************************************************/
 
 
+#include <Base/Persistence.h>
 #include <Base/Reader.h>
 #include <Base/Writer.h>
 
@@ -62,7 +63,7 @@ void GeometryPersistenceExtension::saveAttributes(Base::Writer& writer) const
     const std::string name = getName();
 
     if (!name.empty()) {
-        writer.Stream() << "\" name=\"" << name;
+        writer.Stream() << "\" name=\"" << Base::Persistence::encodeAttribute(name);
     }
 }
 
@@ -82,10 +83,8 @@ void GeometryPersistenceExtension::Restore(Base::XMLReader& reader)
 
 bool GeometryPersistenceExtension::isSame(const GeometryPersistenceExtension& other) const
 {
-    static Base::StringWriter writer, writer2;
-    //    writer.clear();
+    Base::StringWriter writer, writer2;
     Save(writer);
-    //    writer2.clear();
     other.Save(writer2);
     return writer.getString() == writer2.getString();
 }

@@ -1028,8 +1028,8 @@ bool GeomCurve::intersect(
         GeomAPI_ExtremaCurveCurve intersector(curve1, curve2);
 
         if (intersector.NbExtrema() == 0 || intersector.LowerDistance() > tol) {
-            // No intersection
-            return false;
+            // No extrema within tolerance: keep any coincident end points found above
+            return !points.empty();
         }
 
         for (int index = 1; index <= intersector.NbExtrema(); index++) {
