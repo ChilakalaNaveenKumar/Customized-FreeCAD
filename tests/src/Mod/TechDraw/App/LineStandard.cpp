@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+
+#include <gtest/gtest.h>
+
+#include <App/Application.h>
+#include <Base/Parameter.h>
+
+#include "Mod/TechDraw/App/LineGenerator.h"
+#include "src/App/InitApplication.h"
+
+class TestLineStandard: public ::testing::Test
+{
+protected:
+    static void SetUpTestSuite()
+    {
+        tests::initApplication();
+    }
+
+    static void useStandard(int index)
+    {
+        auto group = App::GetApplication()
+                         .GetUserParameter()
+                         .GetGroup("BaseApp/Preferences/Mod/TechDraw")
+                         ->GetGroup("Standards");
+        group->SetInt("LineStandard", index);
+    }
+};
+
+// the preference indexes the sorted standard files: ANSI, ASME, ISO
+TEST_F(TestLineStandard, qtDotLineFollowsStandardFileOrder)
+{
+    useStandard(1);  // ASME
+    EXPECT_EQ(TechDraw::LineGenerator::fromQtStyle(Qt::DotLine), 16);
+
+    useStandard(2);  // ISO
+    EXPECT_EQ(TechDraw::LineGenerator::fromQtStyle(Qt::DotLine), 7);
+
+    useStandard(0);  // ANSI
+    EXPECT_EQ(TechDraw::LineGenerator::fromQtStyle(Qt::DotLine), 2);
+}
