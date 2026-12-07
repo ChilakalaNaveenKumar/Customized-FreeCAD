@@ -375,6 +375,8 @@ private Q_SLOTS:
         // Expression parser and refer to other variables will be associated
         // with the property as an expression.
         input.setText(QStringLiteral("input_field#VarSet.ValueToRead + 2 mm"));
+        // typing alone stores no expression, Return commits it (PIT-P0205)
+        QTest::keyClick(&input, Qt::Key_Return);
 
         QVERIFY(input.hasValidInput());
         QCOMPARE(input.rawValue(), 125.0);
@@ -384,6 +386,7 @@ private Q_SLOTS:
         // This parses as an expression but does not evaluate to NumberExpression. It must not
         // replace the last valid expression or reset the stored quantity to zero.
         input.setText(QStringLiteral("str(1)"));
+        QTest::keyClick(&input, Qt::Key_Return);
 
         QVERIFY(!input.hasValidInput());
         QCOMPARE(input.rawValue(), 125.0);
@@ -410,6 +413,7 @@ private Q_SLOTS:
         // Expression parser and refer to other variables will be associated
         // with the property as an expression.
         input.setText(QStringLiteral("input_field#VarSet.ValueToRead + 2 mm"));
+        QTest::keyClick(&input, Qt::Key_Return);
         input.apply();
         owner.recompute();
 
@@ -423,6 +427,7 @@ private Q_SLOTS:
         // parser. The expression should have been removed and not participate
         // any longer.
         input.setText("2 mm");
+        QTest::keyClick(&input, Qt::Key_Return);
         input.apply();
         owner.recompute();
 
