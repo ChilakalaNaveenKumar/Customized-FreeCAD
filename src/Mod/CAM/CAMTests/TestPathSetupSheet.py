@@ -303,6 +303,7 @@ class TestPathSetupSheet(PathTestBase):
         o1 = PathSetupSheet.Create()
 
         PathSetupSheet.RegisterOperation(opname, SomeOp.Create, SomeOp.SetupProperties)
+        self.addCleanup(PathSetupSheet._RegisteredOps.pop, opname, None)
         ptt = PathSetupSheet._RegisteredOps[opname].prototype("whoopsy")
         pptt = ptt.getProperty("StepOver")
         pptt.setupProperty(
