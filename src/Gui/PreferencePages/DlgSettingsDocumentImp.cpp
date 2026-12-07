@@ -21,6 +21,7 @@
  ***************************************************************************/
 
 #include <limits>
+#include <QSignalBlocker>
 
 #include <zlib.h>
 #include <App/License.h>
@@ -204,6 +205,8 @@ void DlgSettingsDocumentImp::changeEvent(QEvent* e)
     if (e->type() == QEvent::LanguageChange) {
         ui->retranslateUi(this);
         int index = ui->prefLicenseType->currentIndex();
+        // refilling the combo must not clear a custom 'Other' URL
+        const QSignalBlocker blocker(ui->prefLicenseType);
         addLicenseTypes();
         ui->prefLicenseType->setCurrentIndex(index);
     }
