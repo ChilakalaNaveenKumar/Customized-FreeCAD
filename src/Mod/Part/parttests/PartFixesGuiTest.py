@@ -642,3 +642,19 @@ class PartFixesGuiTest(unittest.TestCase):
         info = FreeCADGui.Command.get("Part_PickCurveNet").getInfo()
         icon = QtGui.QIcon(":/icons/" + info["pixmap"] + ".svg")
         self.assertFalse(icon.isNull(), "no icon named " + info["pixmap"])
+
+    # GH-23937
+    def test_scale_factor_fields_show_no_trailing_zeros(self):
+        self.doc.addObject("Part::Box", "Box")
+        self.doc.recompute()
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.runCommand("Part_Scale")
+        self.flush(150)
+        window = FreeCADGui.getMainWindow()
+        spin = window.findChild(QtGui.QDoubleSpinBox, "dsbUniformScale")
+        self.assertIsNotNone(spin)
+        self.assertEqual(spin.text(), "1")
+        spin.setValue(1.5)
+        self.assertEqual(spin.text(), "1.5")
+        spin.setValue(1.25)
+        self.assertEqual(spin.text(), "1.25")

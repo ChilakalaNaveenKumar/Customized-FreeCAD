@@ -107,6 +107,7 @@ SET(PartGui_SRCS
     DlgExtrusion.ui
     DlgScale.cpp
     DlgScale.h
+    FactorSpinBox.h
     DlgScale.ui
     DlgFilletEdges.cpp
     DlgFilletEdges.h
