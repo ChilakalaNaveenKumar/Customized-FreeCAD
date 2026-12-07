@@ -2004,7 +2004,7 @@ void ViewProviderSketch::initDragging(int geoId, Sketcher::PointPos pos, Gui::Vi
         }
         else {
             // For group dragging, we skip the internal geos.
-            const Part::Geometry* geo = getSketchObject()->getGeometry(geoId);
+            const Part::Geometry* geo = getSketchObject()->getGeometry(geoIdi);
             if (!GeometryFacade::isInternalAligned(geo)) {
                 drag.Dragged.emplace_back(geoIdi);
             }

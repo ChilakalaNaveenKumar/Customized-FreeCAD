@@ -29,7 +29,7 @@
      <item>
       <widget class="Gui::PrefSpinBox" name="sidesQuantitySpinBox">
        <property name="toolTip">
-        <string>Number of columns of the linear array</string>
+        <string>Number of sides of the regular polygon</string>
        </property>
        <property name="minimum">
         <number>3</number>

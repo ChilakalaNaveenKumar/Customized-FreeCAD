@@ -703,13 +703,9 @@ void SketcherGui::removeRedundantHorizontalVertical(
            (secondorig && firstaxis));
 
     if (rmvhorvert) {
-        for (std::vector<AutoConstraint>::reverse_iterator it = sug2.rbegin(); it != sug2.rend();
-             ++it) {
-            if ((*it).Type == Sketcher::Horizontal || (*it).Type == Sketcher::Vertical) {
-                sug2.erase(std::next(it).base());
-                it = sug2.rbegin();  // erase invalidates the iterator
-            }
-        }
+        std::erase_if(sug2, [](const AutoConstraint& c) {
+            return c.Type == Sketcher::Horizontal || c.Type == Sketcher::Vertical;
+        });
     }
 }
 
@@ -935,7 +931,7 @@ std::string SketcherGui::angleToDisplayFormat(double value, int digits)
 
     // get the numeric part of the user string
     QRegularExpression rxNoUnits(
-        QStringLiteral("(\\d*\\%1?\\d*)(\\D*)$").arg(decimalSep)
+        QStringLiteral("(-?\\d*\\%1?\\d*)(\\D*)$").arg(decimalSep)
     );  // number + non digits at end of string
     QRegularExpressionMatch match = rxNoUnits.match(qUserString);
     if (!match.hasMatch()) {

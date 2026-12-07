@@ -785,7 +785,7 @@ void TaskSketcherSolverAdvanced::onCheckBoxRedundantSketchSizeMultiplierStateCha
     else if (state == Qt::Unchecked) {
         ui->checkBoxRedundantSketchSizeMultiplier->onSave();
         const_cast<Sketcher::Sketch&>(sketchView->getSketchObject()->getSolvedSketch())
-            .setSketchSizeMultiplierRedundant(true);
+            .setSketchSizeMultiplierRedundant(false);
     }
 }
 

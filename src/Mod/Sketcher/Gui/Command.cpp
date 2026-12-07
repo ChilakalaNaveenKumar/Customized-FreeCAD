@@ -1036,18 +1036,18 @@ void CmdSketcherMirrorSketch::activated(int iMsg)
              ++itc) {
 
             if ((*itc)->First != Sketcher::GeoEnum::GeoUndef
-                || (*itc)->First == Sketcher::GeoEnum::HAxis
-                || (*itc)->First == Sketcher::GeoEnum::VAxis)
+                && (*itc)->First != Sketcher::GeoEnum::HAxis
+                && (*itc)->First != Sketcher::GeoEnum::VAxis)
                 // not x, y axes or origin
                 (*itc)->First -= (addedGeometries + 1);
             if ((*itc)->Second != Sketcher::GeoEnum::GeoUndef
-                || (*itc)->Second == Sketcher::GeoEnum::HAxis
-                || (*itc)->Second == Sketcher::GeoEnum::VAxis)
+                && (*itc)->Second != Sketcher::GeoEnum::HAxis
+                && (*itc)->Second != Sketcher::GeoEnum::VAxis)
                 // not x, y axes or origin
                 (*itc)->Second -= (addedGeometries + 1);
             if ((*itc)->Third != Sketcher::GeoEnum::GeoUndef
-                || (*itc)->Third == Sketcher::GeoEnum::HAxis
-                || (*itc)->Third == Sketcher::GeoEnum::VAxis)
+                && (*itc)->Third != Sketcher::GeoEnum::HAxis
+                && (*itc)->Third != Sketcher::GeoEnum::VAxis)
                 // not x, y axes or origin
                 (*itc)->Third -= (addedGeometries + 1);
         }

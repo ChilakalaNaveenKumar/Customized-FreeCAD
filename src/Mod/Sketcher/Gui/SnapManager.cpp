@@ -226,6 +226,11 @@ Base::Vector2d SnapManager::snap(Base::Vector2d inputPos, SnapType mask)
 
 bool SnapManager::snapAtAngle(Base::Vector2d inputPos, Base::Vector2d& snapPos)
 {
+    // a snap angle of 0 (or a full turn) means no angular snapping
+    if (!(snapAngle > 0.)) {
+        return false;
+    }
+
     double length = (inputPos - referencePoint).Length();
 
     double angle1 = (inputPos - referencePoint).Angle();

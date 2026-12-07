@@ -257,7 +257,10 @@ void SketcherValidation::onFixConstraintClicked()
         return;
     }
 
+    App::Document* doc = sketch->getDocument();
+    doc->openTransaction("Fix invalid constraints");
     Gui::cmdAppObjectArgs(sketch.get(), "validateConstraints()");
+    doc->commitTransaction();
     ui->fixConstraint->setEnabled(false);
 }
 
@@ -518,7 +521,7 @@ void SketcherValidation::onFixDegeneratedClicked()
     double prec = Precision::Confusion();
     Gui::cmdAppObjectArgs(sketch.get(), "removeDegeneratedGeometries(%.12f)", prec);
 
-    ui->fixButton->setEnabled(false);
+    ui->fixDegenerated->setEnabled(false);
     hidePoints();
 
     // finish the transaction and update
