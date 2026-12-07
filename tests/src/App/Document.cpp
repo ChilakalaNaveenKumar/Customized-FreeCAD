@@ -497,3 +497,10 @@ TEST_F(DocumentTest, hiddenOpenKeepsActiveDocument)
     );
     std::remove(path.c_str());
 }
+
+// GH-32286: the document's map properties are hidden from the property editor
+TEST_F(DocumentTest, documentMapPropertiesAreHidden)
+{
+    EXPECT_TRUE(doc()->getPropertyType(&doc()->Meta) & App::Prop_Hidden);
+    EXPECT_TRUE(doc()->getPropertyType(&doc()->Material) & App::Prop_Hidden);
+}

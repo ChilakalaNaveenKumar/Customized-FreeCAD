@@ -1069,8 +1069,9 @@ Document::Document(const char* documentName)
         GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/Units");
     UnitSystem.setValue(hGrpu->GetInt("UserSchema", 0));
     ADD_PROPERTY_TYPE(Comment, (""), 0, Prop_None, "Additional tag to save a comment");
-    ADD_PROPERTY_TYPE(Meta, (), 0, Prop_None, "Map with additional meta information");
-    ADD_PROPERTY_TYPE(Material, (), 0, Prop_None, "Map with material properties");
+    // map properties are not for the property editor (26.3 shows maps) (GH-32286)
+    ADD_PROPERTY_TYPE(Meta, (), 0, Prop_Hidden, "Map with additional meta information");
+    ADD_PROPERTY_TYPE(Material, (), 0, Prop_Hidden, "Map with material properties");
     // create the uuid for the document
     Base::Uuid id;
     ADD_PROPERTY_TYPE(Id, (""), 0, Prop_None, "ID of the document");
