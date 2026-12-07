@@ -95,6 +95,27 @@ class TestMeshCommon(unittest.TestCase):
         )
 
     # ********************************************************************************************
+    def test_mesh_get_surface_nodes(self):
+        # two hexa8 elements side by side along x
+        m = Fem.FemMesh()
+        coords = {
+            1: (0, 0, 0), 2: (1, 0, 0), 3: (1, 1, 0), 4: (0, 1, 0),
+            5: (0, 0, 1), 6: (1, 0, 1), 7: (1, 1, 1), 8: (0, 1, 1),
+            9: (2, 0, 0), 10: (2, 1, 0), 11: (2, 0, 1), 12: (2, 1, 1),
+        }  # fmt: skip
+        for i, c in coords.items():
+            m.addNode(*c, i)
+        m.addVolume([1, 2, 3, 4, 5, 6, 7, 8])
+        m.addVolume([2, 9, 10, 3, 6, 11, 12, 7])
+        elem = m.Volumes[0]
+        # face 1 is the bottom, face 3 the y = 0 side (numbering of the mesh view)
+        self.assertEqual(sorted(m.getSurfaceNodes(elem, 1, 30)), [1, 2, 3, 4, 9, 10])
+        self.assertEqual(sorted(m.getSurfaceNodes(elem, 2, 30)), [5, 6, 7, 8, 11, 12])
+        self.assertEqual(sorted(m.getSurfaceNodes(elem, 3, 30)), [1, 2, 5, 6, 9, 11])
+        self.assertEqual(sorted(m.getSurfaceNodes(elem, 1, 360)), list(range(1, 13)))
+        self.assertEqual(m.getSurfaceNodes(elem, 7, 30), [])
+
+    # ********************************************************************************************
     def test_mesh_seg3_python(self):
         seg3 = Fem.FemMesh()
         seg3.addNode(0, 0, 0, 1)

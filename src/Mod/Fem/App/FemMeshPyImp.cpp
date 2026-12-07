@@ -1537,6 +1537,22 @@ PyObject* FemMeshPy::getNodesBySolid(PyObject* args) const
     }
 }
 
+PyObject* FemMeshPy::getSurfaceNodes(PyObject* args) const
+{
+    long elem;
+    short face;
+    float angle = 30.0F;
+    if (!PyArg_ParseTuple(args, "lh|f", &elem, &face, &angle)) {
+        return nullptr;
+    }
+
+    Py::List ret;
+    for (long it : getFemMeshPtr()->getSurfaceNodes(elem, face, angle)) {
+        ret.append(Py::Long(it));
+    }
+    return Py::new_reference_to(ret);
+}
+
 PyObject* FemMeshPy::getNodesByFace(PyObject* args) const
 {
     PyObject* pW;

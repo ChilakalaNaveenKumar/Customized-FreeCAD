@@ -61,6 +61,51 @@ class TestFemGuiFixes(unittest.TestCase):
                 return True
         return False
 
+    def test_nodeset_pick_selects_face_nodes(self):
+        """PIT-P1078: the node-set Pick tool collects the nodes of the picked mesh face"""
+        import Fem
+        from PySide import QtWidgets
+
+        fm = Fem.FemMesh()
+        pts = [
+            (0, 0, 0),
+            (1, 0, 0),
+            (1, 1, 0),
+            (0, 1, 0),
+            (0, 0, 1),
+            (1, 0, 1),
+            (1, 1, 1),
+            (0, 1, 1),
+        ]
+        for i, c in enumerate(pts, 1):
+            fm.addNode(*c, i)
+        for i, c in enumerate([(2, 0, 0), (2, 1, 0), (2, 0, 1), (2, 1, 1)], 9):
+            fm.addNode(*c, i)
+        fm.addVolume([1, 2, 3, 4, 5, 6, 7, 8])
+        fm.addVolume([2, 9, 10, 3, 6, 11, 12, 7])
+        mesh = self.doc.addObject("Fem::FemMeshObject", "Mesh")
+        mesh.FemMesh = fm
+        nodes = self.doc.addObject("Fem::FemSetNodesObject", "NodeSet")
+        nodes.FemMesh = mesh
+        self.doc.recompute()
+        FreeCADGui.ActiveDocument.setEdit(nodes.Name)
+        wait(300)
+        mw = FreeCADGui.getMainWindow()
+        pick = [
+            b for b in mw.findChildren(QtWidgets.QToolButton) if b.objectName() == "toolButton_Pick"
+        ]
+        self.assertEqual(len(pick), 1)
+        combo = [c for c in mw.findChildren(QtWidgets.QComboBox) if c.objectName() == "comboBox"]
+        self.assertEqual(len(combo), 1)
+        combo[0].setCurrentIndex(1)
+        combo[0].activated.emit(1)
+        self.assertTrue(pick[0].isEnabled())
+        pick[0].click()
+        FreeCADGui.Selection.addSelection(mesh, "Elem%dF1" % fm.Volumes[0])
+        wait(200)
+        self.assertTrue(self.click_task_ok())
+        self.assertEqual(sorted(nodes.Nodes), [1, 2, 3, 4, 9, 10])
+
     def test_calculator_edits_kept_on_ok(self):
         """PIT-P1079: calculator function typed in the panel is kept when OK is pressed"""
         from PySide import QtWidgets

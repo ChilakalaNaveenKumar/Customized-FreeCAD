@@ -485,6 +485,7 @@ void writeToFile(
 
 TaskCreateElementSet::TaskCreateElementSet(Fem::FemSetElementNodesObject* pcObject, QWidget* parent)
     : TaskBox(Gui::BitmapFactory().pixmap("FEM_CreateElementsSet"), tr("Elements set"), true, parent)
+    , Gui::SelectionObserver(true, Gui::ResolveMode::NoResolve)
     , pcObject(pcObject)
     , selectionMode(none)
 {
@@ -858,7 +859,8 @@ void TaskCreateElementSet::onSelectionChanged(const Gui::SelectionChanges& msg)
         std::set<long> tmp
             = pcObject->FemMesh.getValue<Fem::FemMeshObject*>()->FemMesh.getValue().getSurfaceNodes(
                 elem,
-                face
+                face,
+                30.0F
             );
         elementTempSet.insert(tmp.begin(), tmp.end());
 

@@ -196,6 +196,11 @@ class FemMesh(ComplexGeoData):
         """Return a list of node IDs which belong to a TopoSolid"""
 
     @constmethod
+    def getSurfaceNodes(self, element_id: int, face_id: int, angle: float = 30.0, /) -> list[int]:
+        """Return the node IDs of an element face and of the connected surface faces
+        whose normals deviate by at most angle degrees from their neighbour"""
+
+    @constmethod
     def getNodesByFace(self, face: TopoShapeFace, /) -> list[int]:
         """Return a list of node IDs which belong to a TopoFace"""
 

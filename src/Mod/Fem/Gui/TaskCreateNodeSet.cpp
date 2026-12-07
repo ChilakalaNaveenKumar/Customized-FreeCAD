@@ -53,6 +53,7 @@ using namespace Gui;
 
 TaskCreateNodeSet::TaskCreateNodeSet(Fem::FemSetNodesObject* pcObject, QWidget* parent)
     : TaskBox(Gui::BitmapFactory().pixmap("FEM_CreateNodesSet"), tr("Nodes set"), true, parent)
+    , Gui::SelectionObserver(true, Gui::ResolveMode::NoResolve)
     , pcObject(pcObject)
     , selectionMode(none)
     , ui(new Ui_TaskCreateNodeSet)
@@ -93,7 +94,11 @@ void TaskCreateNodeSet::setSelectionGate()
         Gui::Selection().rmvSelectionGate();
     }
     else if (selectionMode == PickElement) {
-        Gui::Selection().addSelectionGate(new FemSelectionGate(FemSelectionGate::Element));
+        // mesh element names (ElemNFn) are not indexed names, so the gate must see them unresolved
+        Gui::Selection().addSelectionGate(
+            new FemSelectionGate(FemSelectionGate::Element),
+            Gui::ResolveMode::NoResolve
+        );
     }
 }
 
@@ -221,7 +226,8 @@ void TaskCreateNodeSet::onSelectionChanged(const Gui::SelectionChanges& msg)
         std::set<long> picked
             = pcObject->FemMesh.getValue<Fem::FemMeshObject*>()->FemMesh.getValue().getSurfaceNodes(
                 elem,
-                face
+                face,
+                30.0F
             );
         tempSet.insert(picked.begin(), picked.end());
 

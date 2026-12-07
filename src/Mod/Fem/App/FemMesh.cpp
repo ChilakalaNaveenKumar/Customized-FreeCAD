@@ -23,7 +23,11 @@
  ***************************************************************************/
 
 #include <Python.h>
+#include <algorithm>
+#include <cmath>
 #include <cstdlib>
+#include <map>
+#include <set>
 #include <memory>
 
 #include <BRepBndLib.hxx>
@@ -346,9 +350,166 @@ void FemMesh::compute()
     getGenerator()->Compute(*myMesh, myMesh->GetShapeToMesh());
 }
 
-std::set<long> FemMesh::getSurfaceNodes(long /*ElemId*/, short /*FaceId*/, float /*Angle*/) const
+namespace
+{
+// corner indices of the element face as numbered by the FEM mesh view (FaceId is 1-based)
+std::vector<int> viewFaceCorners(int corners, int faceId)
+{
+    static const std::map<int, std::vector<std::vector<int>>> tables = {
+        {4, {{0, 1, 2}, {0, 3, 1}, {1, 3, 2}, {2, 3, 0}}},
+        {5, {{0, 1, 2, 3}, {0, 4, 1}, {1, 4, 2}, {2, 4, 3}, {3, 4, 0}}},
+        {6, {{0, 1, 2}, {3, 5, 4}, {0, 3, 4, 1}, {1, 4, 5, 2}, {2, 5, 3, 0}}},
+        {8, {{0, 1, 2, 3}, {4, 7, 6, 5}, {0, 4, 5, 1}, {1, 5, 6, 2}, {2, 6, 7, 3}, {3, 7, 4, 0}}}
+    };
+    auto it = tables.find(corners);
+    if (it == tables.end() || faceId < 1 || faceId > static_cast<int>(it->second.size())) {
+        return {};
+    }
+    return it->second[faceId - 1];
+}
+
+struct SurfaceFace
+{
+    std::vector<const SMDS_MeshNode*> corners;
+    std::vector<const SMDS_MeshNode*> all;
+    int count = 0;
+    bool surface = false;
+};
+
+using FaceKey = std::vector<int>;
+
+FaceKey faceKey(const std::vector<const SMDS_MeshNode*>& corners)
+{
+    FaceKey key;
+    for (auto n : corners) {
+        key.push_back(n->GetID());
+    }
+    std::sort(key.begin(), key.end());
+    return key;
+}
+
+Base::Vector3d faceNormal(const SurfaceFace& f)
+{
+    Base::Vector3d p0(f.corners[0]->X(), f.corners[0]->Y(), f.corners[0]->Z());
+    Base::Vector3d p1(f.corners[1]->X(), f.corners[1]->Y(), f.corners[1]->Z());
+    Base::Vector3d p2(f.corners[2]->X(), f.corners[2]->Y(), f.corners[2]->Z());
+    Base::Vector3d n = (p1 - p0).Cross(p2 - p0);
+    n.Normalize();
+    return n;
+}
+}  // namespace
+
+/*! Nodes of the picked element face and of the surface faces connected to it whose
+    normals deviate by at most Angle degrees from their neighbour. */
+std::set<long> FemMesh::getSurfaceNodes(long ElemId, short FaceId, float Angle) const
 {
     std::set<long> result;
+    const SMESHDS_Mesh* meshDS = myMesh->GetMeshDS();
+    const SMDS_MeshElement* picked = meshDS->FindElement(ElemId);
+    if (!picked) {
+        return result;
+    }
+
+    std::map<FaceKey, SurfaceFace> faces;
+    auto addFace = [&](std::vector<const SMDS_MeshNode*> corners,
+                       std::vector<const SMDS_MeshNode*> all,
+                       bool surface) {
+        SurfaceFace& f = faces[faceKey(corners)];
+        if (f.corners.empty()) {
+            f.corners = std::move(corners);
+            f.all = std::move(all);
+        }
+        f.count++;
+        f.surface = f.surface || surface;
+    };
+
+    SMDS_FaceIteratorPtr faceIter = meshDS->facesIterator();
+    while (faceIter && faceIter->more()) {
+        const SMDS_MeshElement* e = faceIter->next();
+        std::vector<const SMDS_MeshNode*> all;
+        for (int i = 0; i < e->NbNodes(); i++) {
+            all.push_back(e->GetNode(i));
+        }
+        std::vector<const SMDS_MeshNode*> corners(all.begin(), all.begin() + e->NbCornerNodes());
+        addFace(corners, all, true);
+    }
+
+    SMDS_VolumeTool tool;
+    SMDS_VolumeIteratorPtr volIter = meshDS->volumesIterator();
+    while (volIter && volIter->more()) {
+        const SMDS_MeshVolume* vol = volIter->next();
+        if (!tool.Set(vol)) {
+            continue;
+        }
+        for (int f = 0; f < tool.NbFaces(); f++) {
+            const SMDS_MeshNode** fn = tool.GetFaceNodes(f);
+            int count = tool.NbFaceNodes(f);
+            std::vector<const SMDS_MeshNode*> all(fn, fn + count);
+            int step = vol->IsQuadratic() ? 2 : 1;
+            std::vector<const SMDS_MeshNode*> corners;
+            for (int i = 0; i < count; i += step) {
+                corners.push_back(fn[i]);
+            }
+            addFace(corners, all, false);
+        }
+    }
+
+    // the face the user picked
+    std::vector<const SMDS_MeshNode*> seedCorners;
+    if (picked->GetType() == SMDSAbs_Volume) {
+        for (int idx : viewFaceCorners(picked->NbCornerNodes(), FaceId)) {
+            seedCorners.push_back(picked->GetNode(idx));
+        }
+    }
+    else if (picked->GetType() == SMDSAbs_Face) {
+        for (int i = 0; i < picked->NbCornerNodes(); i++) {
+            seedCorners.push_back(picked->GetNode(i));
+        }
+    }
+    if (seedCorners.size() < 3 || !faces.count(faceKey(seedCorners))) {
+        return result;
+    }
+
+    std::map<std::pair<int, int>, std::vector<FaceKey>> edgeFaces;
+    for (const auto& [key, f] : faces) {
+        if (!f.surface && f.count != 1) {
+            continue;
+        }
+        for (size_t i = 0; i < f.corners.size(); i++) {
+            int a = f.corners[i]->GetID();
+            int b = f.corners[(i + 1) % f.corners.size()]->GetID();
+            edgeFaces[{std::min(a, b), std::max(a, b)}].push_back(key);
+        }
+    }
+
+    // Angle >= 360 means no limit
+    double minCos = std::cos(std::min<double>(Angle, 180.0) * M_PI / 180.0);
+    std::set<FaceKey> visited;
+    std::vector<FaceKey> queue {faceKey(seedCorners)};
+    visited.insert(queue.front());
+    while (!queue.empty()) {
+        FaceKey key = queue.back();
+        queue.pop_back();
+        const SurfaceFace& f = faces[key];
+        for (auto n : f.all) {
+            result.insert(n->GetID());
+        }
+        Base::Vector3d nf = faceNormal(f);
+        for (size_t i = 0; i < f.corners.size(); i++) {
+            int a = f.corners[i]->GetID();
+            int b = f.corners[(i + 1) % f.corners.size()]->GetID();
+            for (const auto& nk : edgeFaces[{std::min(a, b), std::max(a, b)}]) {
+                if (visited.count(nk)) {
+                    continue;
+                }
+                double c = std::abs(nf.Dot(faceNormal(faces[nk])));
+                if (Angle >= 360 || c >= minCos) {
+                    visited.insert(nk);
+                    queue.push_back(nk);
+                }
+            }
+        }
+    }
     return result;
 }
 
