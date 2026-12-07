@@ -10,7 +10,7 @@
 # 2012/02/01: The script was extended to support git
 # 2011/02/05: The script was extended to support also Bazaar
 
-import os, sys, re, datetime, time, getopt
+import io, os, sys, re, datetime, time, getopt
 from urllib.parse import urlparse
 import xml.sax
 import xml.sax.handler
@@ -405,7 +405,7 @@ class GitControl(VersionControl):
         # if the branch name contained any slashes but was not a remote
         # there might be no result by now. Hence we assume origin
         if self.url == "Unknown":
-            for i in info:
+            for i in os.popen("git remote -v").read().splitlines():
                 r = re.match("origin\\W+(\\S+)", i)
                 if r is not None:
                     self.url = r.groups()[0]
@@ -442,7 +442,7 @@ class Subversion(VersionControl):
         Info = os.popen("svn info %s --xml" % (srcdir)).read()
         try:
             inpsrc = xml.sax.InputSource()
-            strio = StringIO.StringIO(Info)
+            strio = io.BytesIO(Info.encode("utf-8"))
             inpsrc.setByteStream(strio)
             parser.parse(inpsrc)
         except Exception:
@@ -504,8 +504,9 @@ def main():
 
     srcdir = "."
     bindir = "."
+    opts = []
     try:
-        opts, args = getopt.getopt(sys.argv[1:], "sb:", ["srcdir=", "bindir="])
+        opts, args = getopt.getopt(sys.argv[1:], "s:b:", ["srcdir=", "bindir="])
     except getopt.GetoptError:
         pass
 
@@ -514,6 +515,11 @@ def main():
             srcdir = a
         if o in ("-b", "--bindir"):
             bindir = a
+
+    # the git commands below run in the current directory, so work inside the source tree
+    srcdir = os.path.abspath(srcdir)
+    bindir = os.path.abspath(bindir)
+    os.chdir(srcdir)
 
     vcs = [
         GitControl(),
