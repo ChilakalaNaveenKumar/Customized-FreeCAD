@@ -134,13 +134,13 @@ class RegressionTests(unittest.TestCase):
         tangent plane setup."""
 
         location = os.path.dirname(os.path.realpath(__file__))
-        FreeCAD.openDocument(os.path.join(location, "TestTangentMode3-0.21.FCStd"), True)
+        doc = FreeCAD.openDocument(os.path.join(location, "TestTangentMode3-0.21.FCStd"), True)
+        self.addCleanup(FreeCAD.closeDocument, doc.Name)
 
         def check_plane(name, expected_pos, expected_normal, expected_xaxis):
             obj = FreeCAD.ActiveDocument.getObject(name)
             if not obj:
-                FreeCAD.Console.PrintError(f"{name}: object not found\n")
-                return
+                self.fail(f"{name}: object not found")
 
             pos = obj.Placement.Base
             rot = obj.Placement.Rotation

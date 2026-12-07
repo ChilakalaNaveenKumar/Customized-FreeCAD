@@ -13,7 +13,7 @@ class TopoShapeAssertions:
             result = toposhape.__getattribute__(attr)  # Look up each attribute by string name
             if result.__str__() != value.__str__():
                 if msg == None:
-                    msg = (f"TopoShape {attr} is incorrect:  {result} should be {value}",)
+                    msg = f"TopoShape {attr} is incorrect:  {result} should be {value}"
                 raise AssertionError(msg)
 
     def assertAttrAlmostEqual(self, toposhape, attr_value_list, places=5, msg=None):

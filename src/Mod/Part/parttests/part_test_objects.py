@@ -95,7 +95,7 @@ def _create_frame():
     frame.Shape = poly
 
 
-def create_test_file(file_name="part_test_objects", file_path=os.environ["HOME"], save=False):
+def create_test_file(file_name="part_test_objects", file_path=None, save=False):
     """Create a complete test file of Part objects.
 
     It draws a frame with information on the software used to create
@@ -278,7 +278,7 @@ def create_test_file(file_name="part_test_objects", file_path=os.environ["HOME"]
 
     # Export
     if not file_path:
-        file_path = App.getUserAppDataDir()
+        file_path = os.environ.get("HOME") or App.getUserAppDataDir()
     out_name = os.path.join(file_path, file_name + ".FCStd")
     doc.FileName = out_name
     if save:
