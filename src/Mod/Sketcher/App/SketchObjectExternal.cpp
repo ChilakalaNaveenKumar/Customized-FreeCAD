@@ -811,6 +811,7 @@ int SketchObject::addExternal(App::DocumentObject* Obj, const char* SubName, boo
     std::vector<std::string> SubElements = ExternalGeometry.getSubValues();
     Types.resize(Objects.size(), static_cast<long>(ExtType::Projection));
 
+    const std::vector<long> originalTypes = ExternalTypes.getValues();
     const std::vector<DocumentObject*> originalObjects = Objects;
     const std::vector<std::string> originalSubElements = SubElements;
 
@@ -859,6 +860,7 @@ int SketchObject::addExternal(App::DocumentObject* Obj, const char* SubName, boo
         Base::Console().error("{}\n", e.what());
         // revert to original values
         ExternalGeometry.setValues(originalObjects, originalSubElements);
+        ExternalTypes.setValues(originalTypes);
         return -1;
     }
 

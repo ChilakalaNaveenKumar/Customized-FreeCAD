@@ -5,6 +5,7 @@ add_executable(Sketcher_tests_run
         PythonConverter.cpp
         SketcherTestHelpers.cpp
         SketchObject.cpp
+        SketchObjectRegressions.cpp
         SketchObjectChanges.cpp
         SketchObjectSymmetric.cpp
 )

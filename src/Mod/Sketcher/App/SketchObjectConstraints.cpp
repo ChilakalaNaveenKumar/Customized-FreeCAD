@@ -897,6 +897,8 @@ int SketchObject::addCopyOfConstraints(const SketchObject& orig)
 
     newVals.reserve(vals.size() + origvals.size());
 
+    const std::size_t firstNew = vals.size();
+
     for (auto& v : origvals)
         newVals.push_back(v->copy());
 
@@ -904,9 +906,7 @@ int SketchObject::addCopyOfConstraints(const SketchObject& orig)
 
     auto& uvals = this->Constraints.getValues();
 
-    std::size_t uvalssize = uvals.size();
-
-    for (std::size_t i = uvalssize, j = 0; i < uvals.size(); i++, j++) {
+    for (std::size_t i = firstNew, j = 0; i < uvals.size(); i++, j++) {
         if (uvals[i]->isDriving && uvals[i]->isDimensional()) {
 
             App::ObjectIdentifier spath = orig.Constraints.createPath(j);

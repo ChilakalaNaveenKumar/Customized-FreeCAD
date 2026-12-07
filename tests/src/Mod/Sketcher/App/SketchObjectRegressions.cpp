@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+
+#include <gtest/gtest.h>
+
+#include <FCConfig.h>
+
+#include <App/Document.h>
+#include <App/Expression.h>
+#include <App/ObjectIdentifier.h>
+#include <Base/Exception.h>
+#include <Mod/Part/App/FeaturePartBox.h>
+#include <Mod/Sketcher/App/GeoEnum.h>
+#include <Mod/Sketcher/App/SketchAnalysis.h>
+#include <Mod/Sketcher/App/SketchObject.h>
+#include "SketcherTestHelpers.h"
+
+using namespace Sketcher;
+
+namespace
+{
+int addLine(SketchObject* obj, double x1, double y1, double x2, double y2)
+{
+    Part::GeomLineSegment line;
+    line.setPoints(Base::Vector3d(x1, y1, 0.0), Base::Vector3d(x2, y2, 0.0));
+    return obj->addGeometry(&line);
+}
+}  // namespace
+
+TEST_F(SketchObjectTest, testDelGeometryOnExternalGeoIdDeletesThatGeometry)
+{
+    auto* doc = getObject()->getDocument();
+    auto box = doc->addObject("Part::Box");
+    doc->recompute();
+    getObject()->addExternal(box, "Edge6");
+    getObject()->addExternal(box, "Edge4");
+    ASSERT_EQ(getObject()->ExternalGeometry.getSize(), 2);
+
+    getObject()->delGeometry(GeoEnum::RefExt);
+
+    // the first external (Edge6) is gone, the second remains
+    ASSERT_EQ(getObject()->ExternalGeometry.getSize(), 1);
+    EXPECT_EQ(getObject()->ExternalGeometry.getSubValues()[0], "Edge4");
+}
+
+TEST_F(SketchObjectTest, testAddCopyOfConstraintsCopiesExpressions)
+{
+    auto* doc = getObject()->getDocument();
+    auto* other = static_cast<SketchObject*>(doc->addObject("Sketcher::SketchObject"));
+    int geo = addLine(getObject(), 0, 0, 10, 0);
+    auto* dist = new Constraint();
+    dist->Type = Distance;
+    dist->First = geo;
+    dist->setValue(10.0);
+    int cid = getObject()->addConstraint(dist);
+    delete dist;
+    getObject()->setExpression(
+        getObject()->Constraints.createPath(cid),
+        App::Expression::parse(getObject(), "2 + 3")
+    );
+    addLine(other, 0, 0, 5, 5);
+
+    int last = other->addCopyOfConstraints(*getObject());
+
+    auto info = other->getExpression(other->Constraints.createPath(last));
+    EXPECT_TRUE(info.expression != nullptr);
+}
+
+TEST_F(SketchObjectTest, testChamferWithoutTrimConstrainsLineEnds)
+{
+    int l1 = addLine(getObject(), 0, 0, 10, 0);
+    int l2 = addLine(getObject(), 0, 0, 0, 10);
+    auto* coinc = new Constraint();
+    coinc->Type = Coincident;
+    coinc->First = l1;
+    coinc->FirstPos = PointPos::start;
+    coinc->Second = l2;
+    coinc->SecondPos = PointPos::start;
+    getObject()->addConstraint(coinc);
+    delete coinc;
+    int numCstr = getObject()->Constraints.getSize();
+
+    int res = getObject()->fillet(
+        l1,
+        l2,
+        Base::Vector3d(5, 0, 0),
+        Base::Vector3d(0, 5, 0),
+        2.0,
+        false,
+        false,
+        true
+    );
+
+    ASSERT_EQ(res, 0);
+    ASSERT_EQ(getObject()->Constraints.getSize(), numCstr + 2);
+    for (int i = numCstr; i < numCstr + 2; i++) {
+        auto* c = getObject()->Constraints[i];
+        EXPECT_EQ(c->Type, Coincident);
+        EXPECT_NE(c->FirstPos, PointPos::none);
+    }
+}
+
+TEST_F(SketchObjectTest, testMissingCoincidenceDetectedWithOtherConstraintTypes)
+{
+    int l1 = addLine(getObject(), 0, 0, 10, 0);
+    int l2 = addLine(getObject(), 10, 0, 10, 10);
+    auto* horiz = new Constraint();
+    horiz->Type = Horizontal;
+    horiz->First = l1;
+    horiz->FirstPos = PointPos::end;
+    horiz->Second = l2;
+    horiz->SecondPos = PointPos::start;
+    getObject()->addConstraint(horiz);
+    delete horiz;
+
+    SketchAnalysis analysis(getObject());
+
+    EXPECT_EQ(analysis.detectMissingPointOnPointConstraints(0.001, true), 1);
+}
+
+TEST_F(SketchObjectTest, testJoinRejectsInvalidPointPosition)
+{
+    int l1 = addLine(getObject(), 0, 0, 10, 0);
+    int l2 = addLine(getObject(), 10, 0, 10, 10);
+
+    EXPECT_THROW(getObject()->join(l1, PointPos::mid, l2, PointPos::start), Base::ValueError);
+    EXPECT_THROW(getObject()->join(l1, PointPos::end, l2, PointPos::mid), Base::ValueError);
+}

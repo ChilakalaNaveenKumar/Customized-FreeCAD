@@ -521,7 +521,7 @@ int SketchAnalysis::detectMissingPointOnPointConstraints(double precision, bool 
 
     // Build a list of all coincidences in the sketch
 
-    std::vector<Sketcher::Constraint*> coincidences = sketch->Constraints.getValues();
+    std::vector<Sketcher::Constraint*> coincidences;
     for (auto& constraint : sketch->Constraints.getValues()) {
         // clang-format off
         if (constraint->Type == Sketcher::Coincident ||

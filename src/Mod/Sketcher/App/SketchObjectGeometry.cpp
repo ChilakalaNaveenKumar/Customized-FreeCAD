@@ -229,7 +229,7 @@ int SketchObject::delGeometry(int GeoId, DeleteOptions options)
     if (GeoId < 0) {
         if(GeoId > GeoEnum::RefExt)
             return -1;
-        return delExternal(-GeoId-1);
+        return delExternal(GeoId);
     }
 
     // no need to check input data validity as this is an sketchobject managed operation.

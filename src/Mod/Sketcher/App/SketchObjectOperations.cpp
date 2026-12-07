@@ -303,15 +303,15 @@ int SketchObject::fillet(int GeoId1, int GeoId2, const Base::Vector3d& refPnt1,
 
     PointPos PosId1 = static_cast<PointPos>(pos1);
     PointPos PosId2 = static_cast<PointPos>(pos2);
-    PointPos filletPosId1 = PointPos::none;
-    PointPos filletPosId2 = PointPos::none;
-
     Base::Vector3d p1 = arc->getStartPoint(true);
     Base::Vector3d p2 = arc->getEndPoint(true);
 
     if(!reverse) {
         std::swap(p1, p2);
     }
+
+    PointPos filletPosId1 = reverse ? PointPos::start : PointPos::end;
+    PointPos filletPosId2 = reverse ? PointPos::end : PointPos::start;
 
     if (trim) {
         // Stays undefined/-1 if createCorner=false
@@ -384,8 +384,6 @@ int SketchObject::fillet(int GeoId1, int GeoId2, const Base::Vector3d& refPnt1,
             delConstraintOnPoint(GeoId2, PosId2, false);
         }
 
-        filletPosId1 = reverse ? PointPos::start : PointPos::end;
-        filletPosId2 = reverse ? PointPos::end : PointPos::start;
         moveGeometry(GeoId1, PosId1, p1, false, true);
         moveGeometry(GeoId2, PosId2, p2, false, true);
 
@@ -1297,8 +1295,10 @@ int SketchObject::join(
 
     Base::StateLocker lock(managedoperation, true);
 
-    if (Sketcher::PointPos::start != posId1 && Sketcher::PointPos::end != posId1
-        && Sketcher::PointPos::start != posId2 && Sketcher::PointPos::end != posId2) {
+    auto isEndPoint = [](Sketcher::PointPos pos) {
+        return pos == Sketcher::PointPos::start || pos == Sketcher::PointPos::end;
+    };
+    if (!isEndPoint(posId1) || !isEndPoint(posId2)) {
         THROWM(ValueError, "Invalid positions: points must be start or end points of a curve.");
         return -1;
     }
