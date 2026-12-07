@@ -727,3 +727,24 @@ class TestArchRegressions(TestArchBase.TestArchBase):
                                     )
                                 )
         self.assertEqual(colors, {(1.0, 0.0, 0.0)})
+
+    def test_constraint_bounds_survive_save_and_reload(self):
+        """Measure for GH-27333: integer and float constraint bounds are stored in the file."""
+        obj = self.document.addObject("App::FeaturePython", "Bounded")
+        obj.addProperty("App::PropertyIntegerConstraint", "Month")
+        obj.addProperty("App::PropertyFloatConstraint", "Hour")
+        obj.Month = (6, 1, 12, 1)
+        obj.Hour = (12.0, 0.0, 23.5, 0.5)
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "bounded.FCStd")
+            self.document.saveAs(path)
+            App.closeDocument(self.document.Name)
+            self.document = App.openDocument(path)
+        obj = self.document.getObject("Bounded")
+        self.assertEqual(obj.Month, 6)
+        obj.Month = 40
+        obj.Hour = 99.0
+        self.assertEqual(obj.Month, 12)
+        self.assertAlmostEqual(obj.Hour, 23.5)
+        obj.Month = -3
+        self.assertEqual(obj.Month, 1)
