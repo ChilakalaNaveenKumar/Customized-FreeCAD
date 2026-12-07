@@ -36,6 +36,36 @@ __author__ = "Chris Hennes"
 __url__ = "https://www.freecad.org"
 
 
+class TestImportDXFFace(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+
+    def tearDown(self):
+        import shutil
+
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def testHeaderlessDxfFromOpenSCADGivesAFace(self):
+        """2D results come back from OpenSCAD as DXF without a HEADER section (#12955)"""
+        import OpenSCAD2Dgeom
+
+        lines = ["0", "SECTION", "2", "ENTITIES"]
+        corners = [(0, 0), (10, 0), (10, 10), (0, 10)]
+        for (x1, y1), (x2, y2) in zip(corners, corners[1:] + corners[:1]):
+            lines += ["0", "LINE", "8", "0", "10", str(x1), "20", str(y1), "11", str(x2), "21", str(y2)]
+        lines += ["0", "LINE", "8", "other", "10", "50", "20", "0", "11", "60", "21", "0"]
+        lines += ["0", "ENDSEC", "0", "EOF"]
+        path = join(self.dir, "hull.dxf")
+        with open(path, "w") as f:
+            f.write("\n".join(lines) + "\n")
+        documents = set(FreeCAD.listDocuments())
+        face = OpenSCAD2Dgeom.importDXFface(path, "0", None)
+        self.assertAlmostEqual(face.Area, 100.0, 5)
+        self.assertEqual(set(FreeCAD.listDocuments()), documents)
+        with self.assertRaises(ValueError):
+            OpenSCAD2Dgeom.importDXFface(path, "missing", None)
+
+
 class TestImportCSG(unittest.TestCase):
 
     MODULE = 'test_importCSG' # file name without extension

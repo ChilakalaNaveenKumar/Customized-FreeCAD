@@ -436,36 +436,29 @@ def superWireReverse(debuglist,closed=False):
     return Part.Wire(newedges)
 
 def importDXFface(filename,layer=None,doc=None):
+    """Faces from the edges of a DXF file (of one layer if given).
+
+    The C++ reader is used: OpenSCAD writes DXF files without a HEADER section,
+    which the legacy Python reader rejects, and it needs no downloaded library.
+    doc is no longer used; the file is read into a temporary document."""
     import FreeCAD
-    import importDXF
-    importDXF.readPreferences()
-    importDXF.getDXFlibs()
-    importDXF.dxfMakeBlocks = False
-    doc = doc or FreeCAD.activeDocument()
-    layers = importDXF.processdxf(doc,filename,False,False) or importDXF.layers
-    for l in layers:
-        if FreeCAD.GuiUp:
-            for o in l.Group:
-                o.ViewObject.hide()
-            l.ViewObject.hide()
-    groupobj=[go for go in layers if (not layer) or go.Label == layer]
-    edges=[]
-    if not groupobj:
-        raise ValueError('import of layer %s failed' % layer)
-    for shapeobj in groupobj[0].Group:
-        edges.extend(shapeobj.Shape.Edges)
-    faces = edgestofaces(edges)
-    # in order to allow multiple import with the same layer name
-    # we need to remove used objects from the layer group
-    container = None
-    for layer in layers: #remove everything that has been imported
-        if container is None:
-            container = layer.getParentGroup()
-        removeOp = getattr(layer, "removeObjectsFromDocument", None)
-        if callable(removeOp):
-            layer.removeObjectsFromDocument()
-        for obj in layer.Group:
-            obj.Document.removeObject(obj.Name)
-        layer.Document.removeObject(layer.Name)
-    container.Document.removeObject(container.Name)
-    return faces
+    import Import
+    tmp = FreeCAD.newDocument("OpenSCADDXF", hidden=True, temp=True)
+    try:
+        Import.readDXF(filename, tmp.Name)
+        layerOf = {}
+        for obj in tmp.Objects:
+            if obj.isDerivedFrom("App::FeaturePython") and hasattr(obj, "Group"):
+                for member in obj.Group:
+                    layerOf[member.Name] = obj.Label
+        shapes = [obj for obj in tmp.Objects
+                  if hasattr(obj, "Shape") and not obj.Shape.isNull()
+                  and ((not layer) or layerOf.get(obj.Name) == layer)]
+        if not shapes:
+            raise ValueError('import of layer %s failed' % layer)
+        edges = []
+        for obj in shapes:
+            edges.extend(obj.Shape.Edges)
+        return edgestofaces(edges)
+    finally:
+        FreeCAD.closeDocument(tmp.Name)
