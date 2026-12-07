@@ -99,3 +99,26 @@ class TestPartDesignReproGui(unittest.TestCase):
         self.doc = FreeCAD.openDocument(path)
         self.flush(200)
         self.assertEqual(self.count_textures(self.doc.getObject("Body")), 3)
+
+    # GH-33335
+    def test_boolean_tip_bounding_box_is_the_result(self):
+        body = self.doc.addObject("PartDesign::Body", "Body")
+        base = body.newObject("PartDesign::AdditiveBox", "Long")
+        base.Length, base.Width, base.Height = 100, 100, 1000
+        tool = self.doc.addObject("PartDesign::Body", "Tool")
+        tool_box = tool.newObject("PartDesign::AdditiveBox", "ToolBox")
+        tool_box.Length = tool_box.Width = tool_box.Height = 20
+        tool_box.Placement.Base = FreeCAD.Vector(40, 40, 990)
+        self.doc.recompute()
+        boolean = body.newObject("PartDesign::Boolean", "Boolean")
+        boolean.Type = 1
+        boolean.setObjects([tool])
+        self.doc.recompute()
+        for visible in (True, False):
+            tool.ViewObject.Visibility = visible
+            self.flush(100)
+            for obj in (body, boolean):
+                box = obj.ViewObject.getBoundingBox()
+                self.assertTrue(box.isValid(), obj.Name)
+                self.assertAlmostEqual(box.ZMin, 0, delta=1e-4)
+                self.assertAlmostEqual(box.XMax, 100, delta=1e-4)

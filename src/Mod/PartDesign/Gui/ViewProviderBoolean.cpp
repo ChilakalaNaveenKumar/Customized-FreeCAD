@@ -403,6 +403,21 @@ std::vector<App::DocumentObject*> ViewProviderBoolean::claimChildren3D() const
     return feature ? feature->Group.getValues() : std::vector<App::DocumentObject*> {};
 }
 
+Base::BoundBox3d ViewProviderBoolean::_getBoundingBox(
+    const char* subname,
+    const Base::Matrix4D* mat,
+    bool transform,
+    const Gui::View3DInventorViewer* viewer,
+    int depth
+) const
+{
+    if (!subname || !subname[0]) {
+        // the whole Boolean is its displayed result, not only the group of its tools
+        return Gui::ViewProvider::_getBoundingBox(subname, mat, transform, viewer, depth);
+    }
+    return ViewProvider::_getBoundingBox(subname, mat, transform, viewer, depth);
+}
+
 void ViewProviderBoolean::onChanged(const App::Property* prop)
 {
 
