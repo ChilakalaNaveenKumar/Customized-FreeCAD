@@ -137,6 +137,10 @@ void ViewProviderFemConstraintFluidBoundary::updateData(const App::Property* pro
             Base::Vector3d forceDirection = pcConstraint->DirectionVector.getValue();
             if (forceDirection.Length() < Precision::Confusion()) {
                 forceDirection = normal;
+                // same default as when only the direction changes
+                if (boundaryType == "inlet") {
+                    forceDirection = -normal;
+                }
             }
 
             SbVec3f dir(forceDirection.x, forceDirection.y, forceDirection.z);
