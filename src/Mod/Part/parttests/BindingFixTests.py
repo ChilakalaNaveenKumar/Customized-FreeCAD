@@ -192,6 +192,37 @@ class PartBindingFixTests2(unittest.TestCase):
         hyper = Part.Geom2d.Hyperbola2d(Base.Vector2d(0, 0), 3, 1)
         self.assertAlmostEqual(hyper.Focus1.y, 0, places=6)
 
+    def test_poly_hlr_iterators_return_edges(self):
+        # PIT-P0462
+        box = Part.makeBox(10, 10, 10)
+        box.tessellate(0.1)
+        from Part import HLRBRep
+
+        algo = HLRBRep.PolyAlgo()
+        algo.load(box)
+        algo.setProjector(
+            Origin=Base.Vector(0, 0, 0), ZDir=Base.Vector(1, 1, 1), XDir=Base.Vector(1, -1, 0)
+        )
+        algo.update()
+        shown = []
+        algo.initShow()
+        while algo.moreShow():
+            shown.append(algo.show())
+            algo.nextShow()
+        self.assertGreater(len(shown), 0)
+        self.assertEqual(len(shown), 12)
+        self.assertEqual(shown[0][0].ShapeType, "Edge")
+        self.assertIsInstance(shown[0][1], FreeCAD.Vector)
+        hidden = []
+        algo.initHide()
+        while algo.moreHide():
+            hidden.append(algo.hide())
+            algo.nextHide()
+        self.assertGreater(len(hidden), 0)
+        self.assertIsInstance(hidden[0][3], list)
+        with self.assertRaises(StopIteration):
+            algo.hide()
+
 
 class PartBiArcTests(unittest.TestCase):
     def test_to_biarcs_s_curve_with_unit_knots(self):
