@@ -84,6 +84,10 @@ class FemInputWriter:
         self.ccx_efaces = "Efaces"
         self.ccx_eedges = "Eedges"
         self.mat_geo_sets = mat_geo_sets
+        # set by the solver specific writers
+        self.split_inpfile = False
+        self.mesh_name = ""
+        self.femmesh = None
         if self.mesh_object:
             self.femmesh = self.mesh_object.FemMesh
         else:

@@ -717,3 +717,23 @@ class TestFemMeshToMesh(unittest.TestCase):
         mesh.addVolume([1, 2, 3, 4])
         femmesh_2_mesh(mesh)
         self.assertEqual(doc.Objects, [])
+
+
+class TestWriterBase(unittest.TestCase):
+    def tearDown(self):
+        for name in list(FreeCAD.listDocuments()):
+            FreeCAD.closeDocument(name)
+
+    def test_defaults_without_a_mesh_object(self):
+        import ObjectsFem
+        from femsolver import writerbase
+        from femtools import membertools
+
+        doc = FreeCAD.newDocument("WriterBase")
+        analysis = ObjectsFem.makeAnalysis(doc, "Analysis")
+        solver = ObjectsFem.makeSolverCalculiX(doc, "SolverCalculiX")
+        analysis.addObject(solver)
+        member = membertools.AnalysisMember(analysis)
+        writer = writerbase.FemInputWriter(analysis, solver, None, member, None, None)
+        self.assertIsNone(writer.femmesh)
+        self.assertFalse(writer.split_inpfile)
