@@ -186,10 +186,15 @@ std::shared_ptr<Material> MaterialManager::defaultMaterial()
     MaterialManager manager;
 
     auto mat = defaultAppearance();
-    auto material = getManager().getMaterial(defaultMaterialUUID());
-    if (!material) {
+    std::shared_ptr<Material> material;
+    try {
+        material = getManager().getMaterial(defaultMaterialUUID());
+    }
+    catch (const MaterialNotFound&) {
         material = getManager().getMaterial(QStringLiteral("7f9fd73b-50c9-41d8-b7b2-575a030c1eeb"));
     }
+    // work on a copy so the colours do not change the cached library material
+    material = std::make_shared<Material>(*material);
     if (material->hasAppearanceModel(ModelUUIDs::ModelUUID_Rendering_Basic)) {
         material->getAppearanceProperty(QStringLiteral("DiffuseColor"))
             ->setColor(mat->diffuseColor);

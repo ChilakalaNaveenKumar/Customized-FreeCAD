@@ -254,6 +254,19 @@ class MaterialTestCases(unittest.TestCase):
         self.assertEqual(material.LibraryRoot, "")
         self.assertEqual(material.LibraryIcon, b"")
 
+    def testUnknownDefaultMaterialFallsBack(self):
+        """A DefaultMaterial preference that names no material does not break new shapes"""
+        param = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Material")
+        saved = param.GetString("DefaultMaterial", "")
+        param.SetString("DefaultMaterial", "00000000-0000-0000-0000-000000000001")
+        doc = FreeCAD.newDocument("DefaultMaterialTest")
+        try:
+            box = doc.addObject("Part::Box", "Box")
+            self.assertTrue(box.ShapeMaterial.UUID)
+        finally:
+            FreeCAD.closeDocument(doc.Name)
+            param.SetString("DefaultMaterial", saved)
+
     def testMaterialsWithModel(self):
         """
         Test functions that return a list of models supporting specific material models
