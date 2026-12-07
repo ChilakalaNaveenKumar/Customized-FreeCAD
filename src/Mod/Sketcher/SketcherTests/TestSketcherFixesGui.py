@@ -195,6 +195,212 @@ class TestSketcherFixesGui(SketcherGuiTestCase):
             self.doc.UndoCount, undo_count, "A failed fix must not leave a transaction"
         )
 
+    def set_param_bool(self, path, name, value):
+        group = FreeCAD.ParamGet(path)
+        previous = group.GetBool(name, False)
+        self.addCleanup(group.SetBool, name, previous)
+        group.SetBool(name, value)
+
+    # PIT-P0669
+    def test_unchecking_redundant_size_multiplier_turns_it_off(self):
+        import re
+
+        prefs = "User parameter:BaseApp/Preferences/Mod/Sketcher"
+        self.set_param_bool(prefs, "ShowSolverAdvancedWidget", True)
+        self.addCleanup(FreeCAD.ParamGet(prefs).RemGroup, "SolverAdvanced")
+        self.set_param_bool("User parameter:BaseApp/Preferences/OutputWindow", "checkLogging", True)
+        # a redundant horizontal constraint makes the solver run its redundant pass
+        line = self.sketch.addGeometry(
+            Part.LineSegment(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(10, 0, 0)), False
+        )
+        self.sketch.addConstraint(Sketcher.Constraint("Horizontal", line))
+        self.sketch.addConstraint(Sketcher.Constraint("Horizontal", line))
+        self.doc.recompute()
+        FreeCADGui.ActiveDocument.setEdit(self.sketch.Name)
+        self.flush_gui(150)
+        mw = FreeCADGui.getMainWindow()
+        box = mw.findChild(QtGui.QCheckBox, "checkBoxRedundantSketchSizeMultiplier")
+        self.assertIsNotNone(box, "Advanced solver panel not shown")
+        mw.findChild(QtGui.QSpinBox, "spinBoxMaxIter").setValue(100)
+        mw.findChild(QtGui.QCheckBox, "checkBoxSketchSizeMultiplier").setChecked(False)
+        mw.findChild(QtGui.QSpinBox, "spinBoxRedundantSolverMaxIterations").setValue(37)
+        mw.findChild(QtGui.QComboBox, "comboBoxDebugMode").setCurrentIndex(2)
+        report = mw.findChild(QtGui.QTextEdit, "Report view")
+
+        def logged_max_iterations():
+            report.clear()
+            self.sketch.solve()
+            self.flush_gui(100)
+            return set(re.findall(r"maxIter: (\d+)", report.toPlainText()))
+
+        box.setChecked(True)
+        self.assertNotIn("37", logged_max_iterations(), "Checked: 37 times the sketch size")
+        box.setChecked(False)
+        self.assertEqual(logged_max_iterations(), {"37"})
+
+    def edit_in_top_view(self):
+        self.doc.recompute()
+        FreeCADGui.ActiveDocument.setEdit(self.sketch.Name)
+        self.flush_gui(150)
+        self.view = FreeCADGui.ActiveDocument.ActiveView
+        self.view.viewTop()
+        self.view.setCameraType("Orthographic")
+        self.view.fitAll()
+        self.flush_gui(100)
+        self.viewport = self.view.graphicsView().viewport()
+
+    def world_pos(self, point):
+        return self.viewport_to_qpoint(self.view, self.viewport, self.view.getPointOnScreen(point))
+
+    def click_world(self, point):
+        pos = self.world_pos(point)
+        self.move(self.viewport, pos)
+        self.click(self.viewport, pos)
+
+    # PIT-P0683
+    def test_split_at_a_preselected_knot_splits_the_spline(self):
+        poles = [
+            FreeCAD.Vector(x, y, 0)
+            for x, y in ((0, 0), (10, 20), (20, -20), (30, 20), (40, -20), (50, 0))
+        ]
+        spline = Part.BSplineCurve()
+        spline.buildFromPolesMultsKnots(poles, [4, 1, 1, 4], [0, 1, 2, 3], False, 3)
+        self.sketch.addGeometry(spline, False)
+        self.sketch.exposeInternalGeometry(0)
+        knot = spline.value(1.0)
+        self.edit_in_top_view()
+        before = self.sketch.GeometryCount
+        FreeCADGui.runCommand("Sketcher_Split")
+        self.flush_gui(100)
+        self.click_world(knot)
+        self.flush_gui(100)
+        self.key_click(self.viewport, QtCore.Qt.Key_Escape)
+        splines = [g for g in self.sketch.Geometry if isinstance(g, Part.BSplineCurve)]
+        self.assertEqual(len(splines), 2, "the spline was not split at the knot")
+        self.assertGreater(self.sketch.GeometryCount, before - 1)
+
+    # PIT-P0679
+    def test_dimension_tool_deselects_the_clicked_line(self):
+        V = FreeCAD.Vector
+        self.sketch.addGeometry(Part.LineSegment(V(0, 0, 0), V(20, 0, 0)), False)
+        self.sketch.addGeometry(Part.LineSegment(V(30, 5, 0), V(30, 25, 0)), False)
+        self.set_param_bool(
+            "User parameter:BaseApp/Preferences/Mod/Sketcher",
+            "ShowDialogOnDistanceConstraint",
+            False,
+        )
+        self.edit_in_top_view()
+        FreeCADGui.runCommand("Sketcher_Dimension")
+        self.flush_gui(100)
+        self.click_world(V(10, 0, 0))
+        self.click_world(V(30, 15, 0))
+        self.click_world(V(10, 0, 0))
+        self.click_world(V(45, 40, 0))
+        self.flush_gui(100)
+        self.key_click(self.viewport, QtCore.Qt.Key_Escape)
+        dimensions = [
+            c
+            for c in self.sketch.Constraints
+            if c.Type in ("Distance", "Angle", "DistanceX", "DistanceY")
+        ]
+        self.assertEqual(len(dimensions), 1, [(c.Type, c.First, c.Second) for c in dimensions])
+        self.assertEqual(dimensions[0].First, 1, "the dimension is on the deselected line")
+
+    # GH-31412
+    def test_drag_released_over_an_icon_on_an_xz_sketch_keeps_the_height(self):
+        V = FreeCAD.Vector
+        self.sketch.Placement = FreeCAD.Placement(V(), FreeCAD.Rotation(V(1, 0, 0), 90))
+        line = self.sketch.addGeometry(Part.LineSegment(V(20, 10, 0), V(20, 30, 0)), False)
+        self.sketch.addConstraint(Sketcher.Constraint("Vertical", line))
+        self.doc.recompute()
+        FreeCADGui.ActiveDocument.setEdit(self.sketch.Name)
+        self.flush_gui(150)
+        self.view = FreeCADGui.ActiveDocument.ActiveView
+        self.view.setCameraType("Orthographic")
+        self.view.fitAll()
+        self.flush_gui(100)
+        self.viewport = self.view.graphicsView().viewport()
+        start = self.world_pos(self.sketch.Placement.multVec(V(20, 20, 0)))
+        self.move(self.viewport, start)
+        self.send_mouse(
+            self.viewport,
+            QtCore.QEvent.MouseButtonPress,
+            start,
+            QtCore.Qt.LeftButton,
+            QtCore.Qt.LeftButton,
+        )
+        pos = QtCore.QPoint(start)
+        for _ in range(6):
+            pos = QtCore.QPoint(pos.x() + 5, pos.y())
+            self.send_mouse(
+                self.viewport,
+                QtCore.QEvent.MouseMove,
+                pos,
+                QtCore.Qt.NoButton,
+                QtCore.Qt.LeftButton,
+            )
+            self.pump(40)
+        self.send_mouse(
+            self.viewport,
+            QtCore.QEvent.MouseButtonRelease,
+            pos,
+            QtCore.Qt.LeftButton,
+            QtCore.Qt.NoButton,
+        )
+        self.flush_gui(100)
+        moved = self.sketch.Geometry[line]
+        self.assertGreater(moved.StartPoint.x, 20.5, "the line was not dragged")
+        self.assertAlmostEqual(moved.StartPoint.y, 10, delta=0.5)
+        self.assertAlmostEqual(moved.EndPoint.y, 30, delta=0.5)
+
+    # GH-34161
+    def test_rotate_copies_with_equal_get_one_equal_each(self):
+        V = FreeCAD.Vector
+        circle = self.sketch.addGeometry(Part.Circle(V(20, 10, 0), V(0, 0, 1), 3), False)
+        self.sketch.addConstraint(Sketcher.Constraint("Radius", circle, 3))
+        # dimensions from the circle centre to the sketch origin (the second element is external)
+        self.sketch.addConstraint(Sketcher.Constraint("DistanceX", circle, 3, -1, 1, -20))
+        self.sketch.addConstraint(Sketcher.Constraint("DistanceY", circle, 3, -1, 1, -10))
+        self.edit_in_top_view()
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(self.sketch, "Edge1")
+        FreeCADGui.runCommand("Sketcher_Rotate")
+        self.flush_gui(150)
+        mw = FreeCADGui.getMainWindow()
+        mw.findChild(QtGui.QCheckBox, "checkBoxTS1").setChecked(True)
+        copies = mw.findChild(QtGui.QAbstractSpinBox, "parameterOne")
+        copies.setProperty("rawValue", 4)  # number of elements, the original included
+        self.flush_gui(50)
+        for point in (V(0, 0, 0), V(30, 0, 0), V(0, 30, 0)):
+            self.click_world(point)
+        self.flush_gui(150)
+        self.key_click(self.viewport, QtCore.Qt.Key_Escape)
+        circles = [g for g in self.sketch.Geometry if isinstance(g, Part.Circle)]
+        self.assertEqual(len(circles), 4)
+        equals = [c for c in self.sketch.Constraints if c.Type == "Equal"]
+        self.assertEqual(len(equals), 3, [(c.First, c.Second) for c in equals])
+
+    # GH-32374
+    def test_rotate_copy_keeps_the_text_constraint(self):
+        V = FreeCAD.Vector
+        line = self.sketch.addGeometry(Part.LineSegment(V(10, 5, 0), V(30, 5, 0)), True)
+        self.sketch.addConstraint(Sketcher.Constraint("Text", [line, 0], "A", "", True))
+        self.edit_in_top_view()
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(self.sketch, "Edge1")
+        FreeCADGui.runCommand("Sketcher_Rotate")
+        self.flush_gui(150)
+        copies = FreeCADGui.getMainWindow().findChild(QtGui.QAbstractSpinBox, "parameterOne")
+        copies.setProperty("rawValue", 2)
+        self.flush_gui(50)
+        for point in (V(0, 0, 0), V(30, 0, 0), V(0, 30, 0)):
+            self.click_world(point)
+        self.flush_gui(150)
+        self.key_click(self.viewport, QtCore.Qt.Key_Escape)
+        self.assertEqual(self.sketch.GeometryCount, 2, "no copy made")
+        texts = [c for c in self.sketch.Constraints if c.Type == "Text"]
+        self.assertEqual(len(texts), 2, "the copy lost its text constraint")
+
     def open_text_dialog(self, handler):
         line = self.sketch.addGeometry(
             Part.LineSegment(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(20, 0, 0)), True
