@@ -11,6 +11,7 @@
 
 #include <src/App/InitApplication.h>
 #include <Base/Console.h>
+#include <Base/Exception.h>
 #include <Base/Interpreter.h>
 #include <Base/Reader.h>
 #include <Base/Writer.h>
@@ -35,16 +36,22 @@ template<typename PropertyT>
 void restoreLegacySupport(TestablePlane& plane, PropertyT& property)
 {
     const std::string typeName(property.getTypeId().getName());
-    Base::StringWriter writer;
-    property.Save(writer);
+    // Base::Exception is not a std::exception: report its text instead of "unknown exception"
+    try {
+        Base::StringWriter writer;
+        property.Save(writer);
 
-    std::stringstream data;
-    data << "<?xml version='1.0' encoding='utf-8'?>\n"
-         << "<Property name='Support' type='" << typeName << "'>\n"
-         << writer.getString() << "</Property>\n";
-    Base::XMLReader reader("Document.xml", data);
+        std::stringstream data;
+        data << "<?xml version='1.0' encoding='utf-8'?>\n"
+             << "<Property name='Support' type='" << typeName << "'>\n"
+             << writer.getString() << "</Property>\n";
+        Base::XMLReader reader("Document.xml", data);
 
-    EXPECT_TRUE(plane.restoreLegacySupport(reader, typeName.c_str()));
+        EXPECT_TRUE(plane.restoreLegacySupport(reader, typeName.c_str()));
+    }
+    catch (const Base::Exception& e) {
+        ADD_FAILURE() << "restoring legacy Support (" << typeName << ") threw: " << e.what();
+    }
 }
 
 
