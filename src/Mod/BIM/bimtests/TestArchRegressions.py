@@ -552,3 +552,14 @@ class TestArchRegressions(TestArchBase.TestArchBase):
         fence = types.SimpleNamespace(Path=path)
         wire = ArchFence._Fence.calculatePathWire(None, fence)
         self.assertEqual(wire.ShapeType, "Wire")
+
+    def test_make_face_needs_three_vertices(self):
+        """A wire with fewer than three vertices is reported with a clear error."""
+        import Part
+        import ArchCommands
+
+        wire = Part.Wire(Part.makeLine(App.Vector(0, 0, 0), App.Vector(1, 0, 0)))
+        with self.assertRaises(ValueError):
+            ArchCommands.makeFace(wire)
+        with self.assertRaises(ValueError):
+            ArchCommands.makeFace([wire])

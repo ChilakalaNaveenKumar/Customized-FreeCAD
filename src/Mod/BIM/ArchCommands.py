@@ -414,12 +414,12 @@ def makeFace(wires, method=2, cleanup=False):
 
     if not isinstance(wires, list):
         if len(wires.Vertexes) < 3:
-            raise
+            raise ValueError("makeFace: a face needs at least 3 vertices")
         return Part.Face(wires)
     elif len(wires) == 1:
         # import Draft;Draft.printShape(wires[0])
         if len(wires[0].Vertexes) < 3:
-            raise
+            raise ValueError("makeFace: a face needs at least 3 vertices")
         return Part.Face(wires[0])
 
     wires = wires[:]

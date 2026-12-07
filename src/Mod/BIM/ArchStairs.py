@@ -1523,7 +1523,7 @@ class _Stairs(ArchComponent.Component):
             numberofsteps = obj.NumberOfSteps
         v = DraftGeomUtils.vec(edge)
         vLength = Vector(v.x, v.y, 0)
-        vWidth = vWidth = DraftVecUtils.scaleTo(vLength.cross(Vector(0, 0, 1)), obj.Width.Value)
+        vWidth = DraftVecUtils.scaleTo(vLength.cross(Vector(0, 0, 1)), obj.Width.Value)
         vBase = edge.Vertexes[0].Point
 
         # if not call by makeStraightStairsWithLanding() - not 're-base' in function there, then 're-base' here

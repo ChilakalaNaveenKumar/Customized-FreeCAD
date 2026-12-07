@@ -1577,7 +1577,7 @@ class RoomHandler(BaseHandler):
             self_intersect = self._self_intersect(offset_wire.Edges)
             multiplier += 1
         else:
-            if self_intersect:
+            if self_intersect and inward:
                 return self._get_offset_wire(wire, False)
         return offset_wire
 

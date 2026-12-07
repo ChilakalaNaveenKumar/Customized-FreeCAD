@@ -286,8 +286,8 @@ class _ArchSchedule:
         sp.recompute()
         sp.purgeTouched()  # Remove the confusing blue checkmark from the spreadsheet.
         for o in sp.InList:  # Also recompute TechDraw views.
-            o.TypeId == "TechDraw::DrawViewSpreadsheet"
-            o.recompute()
+            if o.TypeId == "TechDraw::DrawViewSpreadsheet":
+                o.recompute()
 
     def execute(self, obj):
 
