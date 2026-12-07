@@ -24,6 +24,9 @@
 
 #pragma once
 
+#include <numeric>
+#include <vector>
+
 #include <App/FeaturePython.h>
 #include <App/IndexedName.h>
 #include <App/PropertyFile.h>
@@ -1288,6 +1291,12 @@ inline int SketchObject::initTemporaryBSplinePieceMove(
 inline GCS::SolveStatus SketchObject::
     moveGeometriesTemporary(std::vector<GeoElementId> geoEltIds, Base::Vector3d toPoint, bool relative /*=false*/)
 {
+    // the solver caches Constraint pointers that a driven-dimension update may have replaced
+    const std::vector<Constraint*>& currentConstraints = Constraints.getValues();
+    std::vector<int> constraintIds(currentConstraints.size());
+    std::iota(constraintIds.begin(), constraintIds.end(), 0);
+    solvedSketch.updateConstraints(constraintIds, currentConstraints);
+
     return solvedSketch.moveGeometries(geoEltIds, toPoint, relative);
 }
 inline GCS::SolveStatus SketchObject::
