@@ -398,8 +398,12 @@ TDF_Label ExportOCAF2::exportObject(
         &obj
     );
     if (!obj || shape.isNull()) {
-        if (obj) {
+        // objects without a Shape property (e.g. App::Part, data-only Python features) have none
+        if (obj && obj->getPropertyByName("Shape")) {
             FC_WARN(obj->getFullName() << " has null shape");
+        }
+        else if (obj) {
+            FC_LOG(obj->getFullName() << " has no shape");
         }
         return {};
     }

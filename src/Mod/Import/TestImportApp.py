@@ -92,6 +92,35 @@ class ExportEdgeWithoutCurveTest(unittest.TestCase):
                 Import.export([self._mirroredCylinder(True)], fileName)
 
 
+class StepExportShapelessObjectTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.doc = App.newDocument()
+
+    def tearDown(self):
+        App.closeDocument(self.doc.Name)
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def testDataOnlyObjectIsNotReportedAsNullShape(self):
+        """A shape-less Python feature in an exported part printed a null-shape warning (#24091)"""
+        part = self.doc.addObject("App::Part", "Part")
+        box = self.doc.addObject("Part::Box", "Box")
+        variables = self.doc.addObject("App::FeaturePython", "Variables")
+        part.addObjects([box, variables])
+        self.doc.recompute()
+        log = os.path.join(self.dir, "stderr.txt")
+        saved = os.dup(2)
+        with open(log, "w") as f:
+            os.dup2(f.fileno(), 2)
+            try:
+                Import.export([part], os.path.join(self.dir, "part.step"))
+            finally:
+                os.dup2(saved, 2)
+                os.close(saved)
+        with open(log) as f:
+            self.assertNotIn("Variables has null shape", f.read())
+
+
 class StepZTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
