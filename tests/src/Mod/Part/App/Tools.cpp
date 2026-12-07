@@ -3,6 +3,9 @@
 #include <gtest/gtest.h>
 
 #include <BRepBuilderAPI_MakeFace.hxx>
+#include <Geom_CylindricalSurface.hxx>
+#include <Precision.hxx>
+#include <gp_Ax3.hxx>
 #include <BRepMesh_IncrementalMesh.hxx>
 #include <BRepPrimAPI_MakeBox.hxx>
 #include <BRepPrimAPI_MakeSphere.hxx>
@@ -91,6 +94,25 @@ TEST_F(PartToolsTest, testAnUnmeshableFaceLeavesItsDegenerateEdgeBare)
     const TopoDS_Edge degenerate = findEdgeWithoutCurve(face);
     ASSERT_FALSE(degenerate.IsNull());
     EXPECT_TRUE(BRep_Tool::PolygonOnTriangulation(degenerate, mesh, loc).IsNull());
+}
+
+TEST_F(PartToolsTest, testFallbackMeshFollowsTheRequestedDeflection)
+{
+    // GH-12522, GH-25134: the fallback meshed with a fixed 0.005 mm, a huge mesh on big faces
+    Handle(Geom_CylindricalSurface) surface = new Geom_CylindricalSurface(gp_Ax3(), 1000.0);
+    const TopoDS_Face face = BRepBuilderAPI_MakeFace(surface, Precision::Confusion()).Face();
+    TopLoc_Location loc;
+    ASSERT_TRUE(BRep_Tool::Triangulation(face, loc).IsNull());
+
+    const Handle(Poly_Triangulation) relative = Part::Tools::triangulationOfFace(face);
+    ASSERT_FALSE(relative.IsNull());
+    EXPECT_LT(relative->NbNodes(), 500);
+
+    const Handle(Poly_Triangulation) coarse = Part::Tools::triangulationOfFace(face, 5.0, 0.5);
+    const Handle(Poly_Triangulation) fine = Part::Tools::triangulationOfFace(face, 0.5, 0.5);
+    ASSERT_FALSE(coarse.IsNull());
+    ASSERT_FALSE(fine.IsNull());
+    EXPECT_LT(coarse->NbNodes(), fine->NbNodes());
 }
 
 TEST_F(PartToolsTest, testAnEdgeWithoutACurveYieldsNoPolygon)

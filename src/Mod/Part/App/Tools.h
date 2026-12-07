@@ -265,10 +265,16 @@ public:
      * \brief triangulationOfInfinite
      * Returns the triangulation of the face of the tessellated shape. In case the face has infinite
      * lengths the triangulation of a limited parameter range is computed.
-     * \param edge
-     * \param loc
+     * \param face
+     * \param deflection linear deflection of the fallback mesh; 0 means relative to the face size
+     * \param angularDeflection angular deflection in radians
+     * \return the triangulation, or null if the face cannot be meshed
      */
-    static Handle(Poly_Triangulation) triangulationOfFace(const TopoDS_Face& face);
+    static Handle(Poly_Triangulation) triangulationOfFace(
+        const TopoDS_Face& face,
+        double deflection = 0.0,
+        double angularDeflection = 0.1
+    );
     /*!
      * \brief polygonOfEdge
      * Returns the polygon of the edge of the tessellated shape. In case the edge has infinite
