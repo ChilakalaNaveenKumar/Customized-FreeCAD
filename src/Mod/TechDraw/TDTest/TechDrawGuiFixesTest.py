@@ -637,5 +637,218 @@ class TechDrawGuiFixesTest(unittest.TestCase):
         FreeCADGui.Control.closeDialog()
 
 
+    def viewItem(self, view):
+        import TechDrawGui
+
+        scene = TechDrawGui.getSceneForPage(self.pageOf(view))
+        return [i for i in scene.items() if i.data(0) == "QGIV" and i.data(1) == view.Name][0]
+
+    def pageOf(self, view):
+        for o in view.InList:
+            if o.isDerivedFrom("TechDraw::DrawPage"):
+                return o
+        return self.page
+
+    def dragView(self, view, dx, dy):
+        """Move the scene item as a drag does, then let go of it"""
+        item = self.viewItem(view)
+        item.setPos(item.pos() + QtCore.QPointF(dx, dy))
+        event = QtWidgets.QGraphicsSceneMouseEvent(QtCore.QEvent.GraphicsSceneMouseRelease)
+        event.setButton(QtCore.Qt.LeftButton)
+        event.setButtons(QtCore.Qt.NoButton)
+        item.scene().sendEvent(item, event)
+        wait(200)
+
+    def testDragWritesToTheViewsOwnDocumentAndUndoes(self):
+        """PIT-P0750, GH-28298: a drag moves the view of a page in a background document, and undo reverts it"""
+        other = FreeCAD.newDocument("TDGuiOther")
+        try:
+            FreeCAD.setActiveDocument(other.Name)
+            self.doc.UndoMode = 1
+            x0, y0 = self.view.X.Value, self.view.Y.Value
+            self.dragView(self.view, 60.0, 40.0)
+            self.assertNotAlmostEqual(self.view.X.Value, x0, delta=1.0)
+            self.assertNotAlmostEqual(self.view.Y.Value, y0, delta=1.0)
+            self.assertIn("Drag view", self.doc.UndoNames)
+            self.doc.undo()
+            self.assertAlmostEqual(self.view.X.Value, x0, delta=0.01)
+            self.assertAlmostEqual(self.view.Y.Value, y0, delta=0.01)
+        finally:
+            FreeCAD.closeDocument(other.Name)
+
+
+    def circleEdgeName(self, view, tag):
+        for i in range(200):
+            try:
+                ce = view.getCosmeticEdgeBySelection("Edge%d" % i)
+            except ValueError:
+                continue
+            if ce and ce.Tag == tag:
+                return "Edge%d" % i
+        return None
+
+    def testCosmeticCircleEditTask(self):
+        """PIT-P0777: the cosmetic circle tool opens its panel on a cosmetic circle and accepts it"""
+        tag = self.view.makeCosmeticCircle(FreeCAD.Vector(5, 5, 0), 3.0)
+        self.doc.recompute()
+        self.waitForViews()
+        name = None
+        for _ in range(50):
+            name = self.circleEdgeName(self.view, tag)
+            if name:
+                break
+            wait(100)
+        self.assertIsNotNone(name)
+        FreeCADGui.Selection.addSelection(self.view, name)
+        texts = self.runCommand("TechDraw_CosmeticCircle")
+        self.assertEqual(texts, [])
+        self.assertTrue(FreeCADGui.Control.activeDialog())
+        FreeCADGui.Control.activeTaskDialog().accept()
+        wait(300)
+        self.assertFalse(FreeCADGui.Control.activeDialog())
+        self.assertEqual(len(self.view.CosmeticEdges), 1)
+
+    def testDeletePageWarnsOnlyWhenNotEmpty(self):
+        """PIT-P0800: deleting a page with only its template is silent, with a view it asks first"""
+        page2 = self.doc.addObject("TechDraw::DrawPage", "PageWithView")
+        template2 = self.doc.addObject("TechDraw::DrawSVGTemplate", "Template2")
+        template2.Template = self.doc.Template.Template
+        page2.Template = template2
+        self.doc.recompute()
+        view2 = self.doc.addObject("TechDraw::DrawViewPart", "ViewOnPage2")
+        page2.addView(view2)
+        view2.Source = [self.box]
+        self.doc.recompute()
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(page2)
+        texts = self.runCommand("Std_Delete", QtWidgets.QMessageBox.No)
+        self.assertTrue(any("page is not empty" in t for t in texts), texts)
+        self.assertIsNotNone(self.doc.getObject("PageWithView"))
+        # an empty page (template only) goes without the question
+        page3 = self.doc.addObject("TechDraw::DrawPage", "EmptyPage")
+        template3 = self.doc.addObject("TechDraw::DrawSVGTemplate", "Template3")
+        template3.Template = self.doc.Template.Template
+        page3.Template = template3
+        self.doc.recompute()
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(page3)
+        texts = self.runCommand("Std_Delete", QtWidgets.QMessageBox.No)
+        self.assertFalse(any("page is not empty" in t for t in texts), texts)
+        self.assertIsNone(self.doc.getObject("EmptyPage"))
+
+    def testCompassAdvanceEmitsOnce(self):
+        """PIT-P0803: a click on the compass advance button reports the new angle once"""
+        section = self.doc.addObject("TechDraw::DrawViewSection", "Section")
+        self.page.addView(section)
+        section.Source = [self.box]
+        section.BaseView = self.view
+        section.Direction = (0.0, 1.0, 0.0)
+        section.SectionNormal = (0.0, 1.0, 0.0)
+        section.SectionOrigin = (5.0, 5.0, 5.0)
+        self.doc.recompute()
+        self.waitForViews()
+        FreeCADGui.getDocument(self.doc).setEdit(section.Name)
+        wait(300)
+        compass = FreeCADGui.getMainWindow().findChild(QtWidgets.QWidget, "Compass")
+        self.assertIsNotNone(compass)
+        got = []
+        QtCore.QObject.connect(compass, QtCore.SIGNAL("angleChanged(double)"), got.append)
+        compass.findChild(QtWidgets.QPushButton, "pbCWAdvance").click()
+        wait(200)
+        FreeCADGui.Control.closeDialog()
+        self.assertEqual(len(got), 1, got)
+
+
+    def makeComplexSection(self, name, profile):
+        dcs = self.doc.addObject("TechDraw::DrawComplexSection", name)
+        self.page.addView(dcs)
+        dcs.BaseView = self.view
+        dcs.Source = self.view.Source
+        dcs.CuttingToolWireObject = profile
+        dcs.Direction = (0.0, 1.0, 0.0)
+        dcs.SectionNormal = (0.0, 1.0, 0.0)
+        self.doc.recompute()
+        self.waitForViews()
+        wait(1000)
+        return dcs
+
+    def testComplexSectionProfileInsideAPartIsLocated(self):
+        """GH-33766: a profile inside a placed App::Part cuts where it is drawn, not at its local position"""
+        flat = self.doc.addObject("Part::Line", "FlatProfile")
+        flat.X1, flat.Y1, flat.X2, flat.Y2 = -5.0, 5.0, 15.0, 5.0
+        reference = self.makeComplexSection("RefSection", flat)
+        part = self.doc.addObject("App::Part", "Holder")
+        part.Placement = FreeCAD.Placement(FreeCAD.Vector(0, 5, 0), FreeCAD.Rotation())
+        inner = self.doc.addObject("Part::Line", "InnerProfile")
+        inner.X1, inner.Y1, inner.X2, inner.Y2 = -5.0, 0.0, 15.0, 0.0
+        part.addObject(inner)
+        self.doc.recompute()
+        moved = self.makeComplexSection("PartSection", inner)
+        self.assertGreater(len(reference.getVisibleEdges()), 0)
+        self.assertEqual(len(moved.getVisibleEdges()), len(reference.getVisibleEdges()))
+
+
+    def testBitmapHatchSetsNoQtBrushWarning(self):
+        """GH-26802: a bitmap hatch on a face is drawn without Qt's invalid TexturePattern warning"""
+        import os
+        import TechDrawGui
+
+        messages = []
+        previous = QtCore.qInstallMessageHandler(lambda kind, ctx, text: messages.append(text))
+        try:
+            hatch = self.doc.addObject("TechDraw::DrawHatch", "Hatch")
+            hatch.Source = (self.view, ["Face0"])
+            image = QtGui.QImage(8, 8, QtGui.QImage.Format_RGB32)
+            image.fill(QtGui.QColor("red"))
+            png = os.path.join(FreeCAD.getUserCachePath(), "td_bitmap_hatch.png")
+            self.assertTrue(image.save(png))
+            hatch.HatchPattern = png
+            self.doc.recompute()
+            self.waitForViews()
+            wait(1000)
+            scene = TechDrawGui.getSceneForPage(self.page)
+            item = [i for i in scene.items() if i.data(0) == "QGIV" and i.data(1) == self.view.Name][0]
+            self.assertTrue(item.childItems())
+            QtCore.qWarning("TexturePattern probe")
+        finally:
+            QtCore.qInstallMessageHandler(previous)
+        self.assertEqual([m for m in messages if "TexturePattern" in m], ["TexturePattern probe"])
+
+
+    def testAxoDimensionPlumbAngleAndPreferredUnit(self):
+        """PIT-P0789, GH-30684: the axo dimension snaps -90 degrees to plumb and shows the user's length unit"""
+        import math
+        from TechDrawTools.CommandAxoLengthDimension import makePlumb
+
+        self.assertAlmostEqual(makePlumb(-math.pi / 2 + 0.001), -math.pi / 2)
+        self.assertAlmostEqual(makePlumb(math.pi / 2 - 0.001), math.pi / 2)
+        schemas = FreeCAD.Units.listSchemas()
+        imperial = [i for i, n in enumerate(schemas) if "Imperial" in n and "Decimal" in n]
+        self.assertTrue(imperial, schemas)
+        old = FreeCAD.Units.getSchema()
+        try:
+            FreeCAD.Units.setSchema(imperial[0])
+            self.view.Direction = (1.0, 1.0, 1.0)
+            self.view.Scale = 1.0
+            self.doc.recompute()
+            self.waitForViews()
+            wait(500)
+            FreeCADGui.Selection.clearSelection()
+            names = []
+            for i in range(self.view.getVisibleEdges().__len__()):
+                names.append("Edge%d" % i)
+            FreeCADGui.Selection.addSelection(self.view, names[:2])
+            before = len(self.page.Views)
+            FreeCADGui.runCommand("TechDraw_AxoLengthDimension")
+            wait(500)
+            dims = [v for v in self.page.Views if v.isDerivedFrom("TechDraw::DrawViewDimension")]
+            self.assertTrue(dims, "no dimension made")
+            self.assertTrue(any(d.Arbitrary for d in dims))
+            text = [d.FormatSpec for d in dims if d.Arbitrary][0]
+            self.assertTrue(text and "mm" not in text, text)
+        finally:
+            FreeCAD.Units.setSchema(old)
+
+
 if __name__ == "__main__":
     unittest.main()

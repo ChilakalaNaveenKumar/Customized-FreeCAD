@@ -153,7 +153,7 @@ class CommandAxoLengthDimension:
             if value3D != 1.0:
                 # the 3D length is in mm; show it in the user's preferred length unit
                 length = Units.Quantity(value3D, Units.Length)
-                value3D = length.getValueAs(length.getUserPreferred()[2])
+                value3D = length.getValueAs(length.getUserPreferred()[2]).Value
                 fomatted3DValue = self._formatValueToSpec(value3D, distanceDim.FormatSpec)
                 distanceDim.Arbitrary = True
                 distanceDim.Label = distanceDim.Label.replace('Dimension','Dimension3D')
