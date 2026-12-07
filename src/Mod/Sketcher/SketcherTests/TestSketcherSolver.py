@@ -284,6 +284,7 @@ class TestSketcherSolver(unittest.TestCase):
         self.Box.addConstraint(Sketcher.Constraint("DistanceX", 1, 2, 90.0))
         self.Box.addConstraint(Sketcher.Constraint("DistanceY", 1, 2, -50.0))
         self.Doc.recompute()
+        self.assertEqual(self.Box.solve(), 0)
 
     def testSlotCase(self):
         self.Slot = self.Doc.addObject("Sketcher::SketchObject", "SketchSlot")
@@ -456,15 +457,15 @@ class TestSketcherSolver(unittest.TestCase):
             Sketcher.Constraint("Distance", 2, 11.747233)
         )  # Length of minor axis
         ActiveSketch.setDatum(7, App.Units.Quantity("15.000000 mm"))
-        ActiveSketch.solve()
+        status = ActiveSketch.solve()
         self.assertTrue(status == 0)  # no redundants/conflicts/convergence issues
         ActiveSketch.addConstraint(Sketcher.Constraint("Block", 2))
-        ActiveSketch.solve()
+        status = ActiveSketch.solve()
         self.assertTrue(status == 0)  # no redundants/conflicts/convergence issues
         ActiveSketch.addConstraint(
             Sketcher.Constraint("Horizontal", 1)
         )  # Make major axis horizontal (together with horizontal and length driving constraints)
-        ActiveSketch.solve()
+        status = ActiveSketch.solve()
         self.assertTrue(status == 0)  # no redundants/conflicts/convergence issues
         ActiveSketch.addConstraint(
             Sketcher.Constraint("DistanceX", 0, 3, -1, 1, 27.655024)
@@ -472,7 +473,7 @@ class TestSketcherSolver(unittest.TestCase):
         ActiveSketch.addConstraint(Sketcher.Constraint("DistanceY", 0, 3, -1, 1, -20.877021))
         ActiveSketch.setDatum(10, App.Units.Quantity("25.000000 mm"))
         ActiveSketch.setDatum(11, App.Units.Quantity("-20.000000 mm"))
-        ActiveSketch.solve()
+        status = ActiveSketch.solve()
         self.assertTrue(status == 0)  # no redundants/conflicts/convergence issues
         FreeCAD.closeDocument(self.Doc3.Name)
 
