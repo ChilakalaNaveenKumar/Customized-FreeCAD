@@ -217,3 +217,18 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
         group = self.job.Operations.Group
         self.assertIn(dressup, group)
         self.assertNotIn(op, group)
+
+    def test95_wedm_legacy_accepts_fractional_scale(self):
+        module = importlib.import_module("Path.Post.scripts.wedm_legacy_post")
+        self.assertTrue(module.processArguments("--scale=0.5"))
+        self.assertEqual(module.SCALE, 0.5)
+        module.processArguments("--scale=1")
+
+    def test96_uccnc_legacy_tool_offset_on_its_own_line(self):
+        module = importlib.import_module("Path.Post.scripts.uccnc_legacy_post")
+        obj = self.doc.addObject("Path::Feature", "Uccnc")
+        obj.Path = Path.Path([Path.Command("M6", {"T": 3})])
+        module.USE_TLO = True
+        lines = [line.strip() for line in module.parse(obj).splitlines() if line.strip()]
+        self.assertIn("G43 H3", lines)
+        self.assertTrue(all("M6" not in l or "G43" not in l for l in lines))

@@ -669,6 +669,11 @@ def parse(pathobj):
 
                 # append the line to the final output
                 for w in commandlist:
+                    if w.startswith("\n"):
+                        # a word that asks for its own line, like the G43 after M6
+                        out = out.rstrip() + "\n"
+                        if OUTPUT_LINE_NUMBERS:
+                            out += linenumber()
                     out += w.strip() + COMMAND_SPACE
                 if trace_gcode:
                     print("parse : >>{}".format(out))

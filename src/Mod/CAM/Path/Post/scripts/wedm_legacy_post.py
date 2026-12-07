@@ -209,7 +209,7 @@ def processArguments(argstring):
             OUTPUT_LINE_NUMBERS = True
         if args.no_show_editor:
             SHOW_EDITOR = False
-        SCALE = int(args.scale)
+        SCALE = float(args.scale)
         PRECISION = args.precision
         FIXED_LENGTH = int(args.fixed_length)
         if args.preamble is not None:
