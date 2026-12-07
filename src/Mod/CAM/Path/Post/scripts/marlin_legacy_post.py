@@ -690,7 +690,7 @@ def drill_translate(outlist, cmd, params):
         return Drill.gcode
 
     # Z height to retract to when drill cycle is done:
-    if DRILL_RETRACT_MODE == "G98" and CURRENT_Z > drill_R:
+    if DRILL_RETRACT_MODE == "G98" and CURRENT_Z is not None and CURRENT_Z > drill_R:
         RETRACT_Z = CURRENT_Z
     else:
         RETRACT_Z = drill_R
@@ -706,7 +706,7 @@ def drill_translate(outlist, cmd, params):
         Drill.gcode += format(float(drill_F.getValueAs(UNIT_FEED_FORMAT)), ".2f") + "\n"
 
     # Make sure that Z is not below RETRACT_Z:
-    if CURRENT_Z < RETRACT_Z:
+    if CURRENT_Z is None or CURRENT_Z < RETRACT_Z:
         rapid_Z_to(RETRACT_Z)
 
     # Rapid to hole position XY:
@@ -733,6 +733,9 @@ def drill_translate(outlist, cmd, params):
         if cmd == "G82":  # Dwell time delay at the bottom of the hole
             Drill.gcode += linenumber() + "G4 S" + str(drill_DwellTime) + "\n"
             # Marlin uses P for milliseconds, S for seconds, change P to S
+
+    elif cmd == "G83" and drill_Step.Value <= 0:  # No usable Q: one full-depth peck
+        feed_Z_to(drill_Z)
 
     elif cmd == "G83":  # Peck drill cycle:
         chip_Space = drill_Step * 0.5

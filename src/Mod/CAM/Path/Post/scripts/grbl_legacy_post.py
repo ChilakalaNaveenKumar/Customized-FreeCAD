@@ -715,7 +715,7 @@ def drill_translate(outstring, cmd, params):
         pass
 
     if MOTION_MODE == "G91":
-        trBuff += linenumber() + "G91"  # Restore if changed
+        trBuff += linenumber() + "G91\n"  # Restore if changed
 
     return trBuff
 

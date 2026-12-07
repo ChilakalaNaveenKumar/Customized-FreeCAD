@@ -244,7 +244,7 @@ def export(objectslist, filename, argstring):
     print("done postprocessing.")
 
     if not filename == "-":
-        gfile = pyopen(filename, "wb")
+        gfile = pyopen(filename, "w")
         gfile.write(final)
         gfile.close()
 

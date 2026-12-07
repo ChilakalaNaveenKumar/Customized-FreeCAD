@@ -187,3 +187,11 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
         obj.Path = Path.Path([Path.Command("M3")])
         module.SPINDLE_SPEED = 0
         self.assertIn("M3", module.parse(obj))
+
+    def test93_marlin_legacy_peck_drill_without_step(self):
+        """G83 with Q0 drills in one pass and an unknown Z does not stop the translation."""
+        module = importlib.import_module("Path.Post.scripts.marlin_legacy_post")
+        module.CURRENT_Z = None
+        params = {"X": 1.0, "Y": 2.0, "Z": -5.0, "R": 2.0, "F": 100.0, "Q": 0.0}
+        gcode = module.drill_translate(["G83", "X1", "Y2"], "G83", params)
+        self.assertIn("G1 Z-5.000", gcode)

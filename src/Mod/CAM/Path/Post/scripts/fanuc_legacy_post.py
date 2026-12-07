@@ -429,7 +429,6 @@ def parse(pathobj):
     lastcommand = None
     precision_string = "." + str(PRECISION) + "f"
     currLocation = {}  # keep track for no doubles
-    print("Startup!")
 
     # the order of parameters
     # arcs need work.  original code from mach3_4 doesn't want K properties on XY plane.  Not sure
