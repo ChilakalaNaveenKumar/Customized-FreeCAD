@@ -97,3 +97,24 @@ TEST_F(GCSTest, subSystemKeepsParameterOrder)  // NOLINT
     subsystem.getParamList(result);
     EXPECT_EQ(result, params);
 }
+
+TEST_F(GCSTest, chainOfEqualConstraintsIsReduced)  // NOLINT
+{
+    double values[5] = {1.0, 2.0, 3.0, 4.0, 5.0};
+    double target = 7.0;
+    System()->addConstraintEqual(&values[3], &values[4], 1, true);
+    System()->addConstraintEqual(&values[0], &values[1], 2, true);
+    System()->addConstraintEqual(&values[2], &values[3], 3, true);
+    System()->addConstraintEqual(&values[1], &values[2], 4, true);
+    System()->addConstraintEqual(&values[0], &target, 5, true);
+    GCS::VEC_pD unknowns {&values[0], &values[1], &values[2], &values[3], &values[4]};
+    System()->declareUnknowns(unknowns);
+    System()->initSolution();
+
+    System()->solve(unknowns);
+    System()->applySolution();
+
+    for (double value : values) {
+        EXPECT_NEAR(value, 7.0, 1e-6);
+    }
+}

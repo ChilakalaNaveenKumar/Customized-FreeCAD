@@ -53,6 +53,7 @@
 #include <iostream>
 #include <limits>
 #include <numbers>
+#include <numeric>
 #include <utility>
 
 #include <Base/Tools.h>
@@ -1809,7 +1810,16 @@ void System::initSolution(Algorithm alg)
     reductionmaps.clear();                 // destroy any maps
     reductionmaps.resize(componentsSize);  // create empty maps to be filled in
     {
-        VEC_pD reducedParams = plist;
+        // union-find over parameter indices; a group keeps the parameter of its root
+        std::vector<size_t> parent(plist.size());
+        std::iota(parent.begin(), parent.end(), size_t {0});
+        auto findRoot = [&parent](size_t i) {
+            while (parent[i] != i) {
+                parent[i] = parent[parent[i]];
+                i = parent[i];
+            }
+            return i;
+        };
 
         for (const auto& constr : clistR) {
             if (!(constr->getTag() >= 0 && constr->getTypeId() == Equal)
@@ -1822,14 +1832,17 @@ void System::initSolution(Algorithm alg)
                 continue;
             }
             reducedConstrs.insert(constr);
-            double* p_kept = reducedParams[it1->second];
-            double* p_replaced = reducedParams[it2->second];
-            std::ranges::replace(reducedParams, p_replaced, p_kept);
+            size_t rootKept = findRoot(it1->second);
+            size_t rootReplaced = findRoot(it2->second);
+            if (rootKept != rootReplaced) {
+                parent[rootReplaced] = rootKept;
+            }
         }
         for (size_t i = 0; i < plist.size(); ++i) {
-            if (plist[i] != reducedParams[i]) {
+            double* reduced = plist[findRoot(i)];
+            if (plist[i] != reduced) {
                 int cid = components[i];
-                reductionmaps[cid][plist[i]] = reducedParams[i];
+                reductionmaps[cid][plist[i]] = reduced;
             }
         }
     }
