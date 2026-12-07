@@ -126,6 +126,7 @@ from drafttests.test_regressions import DraftHyperlinkRegressions as DraftTest18
 from drafttests.test_regressions import DraftLayerRegressions as DraftTest19
 from drafttests.test_regressions import DraftLinkArrayRegressions as DraftTest20
 from drafttests.test_lane_regressions import DraftOcaRegressions as DraftTest21
+from drafttests.test_lane_regressions import DraftPointFrames as DraftTest22
 
 # Use the modules so that code checkers don't complain (flake8)
 True if DraftTest01 else False
@@ -150,3 +151,4 @@ True if DraftTest18 else False
 True if DraftTest19 else False
 True if DraftTest20 else False
 True if DraftTest21 else False
+True if DraftTest22 else False

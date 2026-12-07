@@ -57,7 +57,8 @@ def make_wire(pointslist, closed=False, placement=None, face=None, support=None,
         the created polyline will be closed.
 
     placement : Base.Placement
-        If a placement is given, it is used.
+        If a placement is given, it is used. The points are global coordinates:
+        they are moved into the placement's local frame.
 
     face : Bool
         If face is False, the rectangle is shown as a wireframe,

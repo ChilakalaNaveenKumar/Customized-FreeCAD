@@ -58,7 +58,8 @@ def make_bspline(pointslist, closed=False, placement=None, face=None, support=No
         the created BSpline will be closed.
 
     placement : Base.Placement
-        If a placement is given, it is used.
+        If a placement is given, it is used. The points are local coordinates
+        of that placement and are stored as given.
 
     face : Bool
         If face is False, the rectangle is shown as a wireframe,
