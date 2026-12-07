@@ -164,8 +164,10 @@ class Shape2DView(DraftObject):
             edge_compounds = edge_compounds[0:5]
         for compound in edge_compounds:
             edges.extend(compound.Edges)
-        if edges:
-            edges = TechDraw.scrubEdges(edges)  # Remove overlapping edges.
+        if edges and shape.Faces:
+            # Remove overlapping edges. It also drops edges that are not connected at both
+            # ends, so it is left out for wires and lines such as axes.
+            edges = TechDraw.scrubEdges(edges)
         edges = self.cleanExcluded(obj, edges)
         if getattr(obj, "Tessellation", False):
             return geo_wires.cleanProjection(
@@ -403,6 +405,17 @@ class Shape2DView(DraftObject):
 
                     comp = Part.makeCompound(shapes)
                     obj.Shape = self.getProjected(obj, comp, obj.Projection)
+
+            elif hasattr(obj.Base, "Axes") and not hasattr(obj.Base, "Shape"):
+                # an Arch axis system holds its axes but has no shape of its own
+                shapes = []
+                for axis in obj.Base.Axes:
+                    if hasattr(axis, "Shape"):
+                        shapes.extend(self._get_shapes(axis.Shape))
+                if shapes:
+                    import Part
+
+                    obj.Shape = self.getProjected(obj, Part.makeCompound(shapes), obj.Projection)
 
             elif hasattr(obj.Base, "Shape"):
                 if not DraftVecUtils.isNull(obj.Projection):

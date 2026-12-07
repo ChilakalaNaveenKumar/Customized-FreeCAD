@@ -327,3 +327,16 @@ class TestArchLaneRegressions(TestArchBase.TestArchBase):
         self.assertIn("#ff0000", solid)
         plain = ArchSectionPlane.getSVG(section, renderMode="Solid", showFill=False)
         self.assertNotIn("#ff0000", plain)
+
+    def test_shape2dview_of_axes_keeps_their_lines(self):  # GH-19620
+        first = Arch.makeAxis(num=2, size=1000)
+        second = Arch.makeAxis(num=3, size=800)
+        second.Placement.Base = App.Vector(0, 3000, 0)
+        system = Arch.makeAxisSystem([first, second])
+        self.document.recompute()
+        up = App.Vector(0, 0, 1)
+        view_of_axis = Draft.make_shape_2d_view(first, up)
+        view_of_system = Draft.make_shape_2d_view(system, up)
+        self.document.recompute()
+        self.assertEqual(len(view_of_axis.Shape.Edges), 2)
+        self.assertEqual(len(view_of_system.Shape.Edges), 5)
