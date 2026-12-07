@@ -28,6 +28,7 @@
 #include <atomic>
 #include <Base/Console.h>
 #include <Base/Reader.h>
+#include <Base/Tools.h>
 #include <Base/Writer.h>
 
 #include "Transactions.h"
@@ -40,6 +41,12 @@ FC_LOG_LEVEL_INIT("App", true, true)
 
 using namespace App;
 using namespace std;
+
+namespace
+{
+// Set while undo removes a locked property it added, so the redo record keeps the lock
+bool undoingLockedAddition = false;
+}  // namespace
 
 TYPESYSTEM_SOURCE(App::Transaction, Base::Persistence)
 
@@ -352,6 +359,13 @@ void TransactionObject::applyChn(Document& /*Doc*/, TransactionalObject* pcObj, 
 
             if (!data.property) {
                 // here means we are undoing/redoing and property add operation
+                auto added = pcObj->getDynamicPropertyByName(v.second.name.c_str());
+                if (added && added->testStatus(Property::LockDynamic)) {
+                    added->setStatus(Property::LockDynamic, false);
+                    Base::FlagToggler<> flag(undoingLockedAddition);
+                    pcObj->removeDynamicProperty(v.second.name.c_str());
+                    continue;
+                }
                 pcObj->removeDynamicProperty(v.second.name.c_str());
                 continue;
             }
@@ -501,6 +515,9 @@ void TransactionObject::addOrRemoveProperty(const Property* pcProp, bool add)
         data.property = pcProp->Copy();
         data.propertyType = pcProp->getTypeId();
         data.property->setStatusValue(pcProp->getStatus());
+        if (undoingLockedAddition) {
+            data.property->setStatus(Property::LockDynamic, true);
+        }
     }
 }
 

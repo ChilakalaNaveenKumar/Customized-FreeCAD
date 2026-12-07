@@ -9,6 +9,8 @@
 #include "App/Application.h"
 #include "App/Document.h"
 #include "App/MergeDocuments.h"
+#include "App/PropertyStandard.h"
+#include "App/DocumentObject.h"
 #include "App/StringHasher.h"
 #include "Base/Exception.h"
 #include "Base/Writer.h"
@@ -133,6 +135,29 @@ TEST_F(DocumentTest, importObjectsRestoresSourceStringHasher)
     EXPECT_GT(restoredStringCount, 0);
     connection.disconnect();
     std::remove(savedPath.c_str());
+}
+
+// GH-32285: undo removes a locked property added in the undone step, redo brings it back locked
+TEST_F(DocumentTest, undoRemovesLockedPropertyAddedInTheStep)
+{
+    doc()->openTransaction("create");
+    auto obj = doc()->addObject("App::FeaturePython", "Obj");
+    doc()->commitTransaction();
+
+    doc()->openTransaction("add locked");
+    auto prop = obj->addDynamicProperty("App::PropertyInteger", "Locked", "Group");
+    prop->setStatus(App::Property::LockDynamic, true);
+    static_cast<App::PropertyInteger*>(prop)->setValue(123);
+    doc()->commitTransaction();
+
+    EXPECT_TRUE(doc()->undo());
+    EXPECT_EQ(obj->getDynamicPropertyByName("Locked"), nullptr);
+
+    EXPECT_TRUE(doc()->redo());
+    auto redone = obj->getDynamicPropertyByName("Locked");
+    ASSERT_NE(redone, nullptr);
+    EXPECT_TRUE(redone->testStatus(App::Property::LockDynamic));
+    EXPECT_EQ(static_cast<App::PropertyInteger*>(redone)->getValue(), 123);
 }
 
 // NOLINTEND(readability-magic-numbers)
