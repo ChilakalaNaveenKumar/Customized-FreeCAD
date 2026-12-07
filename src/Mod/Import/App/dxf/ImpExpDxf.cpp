@@ -2131,6 +2131,13 @@ void ImpExpDxfWrite::exportBSpline(BRepAdaptor_Curve& c)
     for (int i = poles.Lower(); i <= poles.Upper(); i++) {
         sd.control.push_back(gPntTopoint3D(poles(i)));
     }
+    if (spline->IsRational()) {
+        TColStd_Array1OfReal weights(1, spline->NbPoles());
+        spline->Weights(weights);
+        for (int i = weights.Lower(); i <= weights.Upper(); i++) {
+            sd.weight.push_back(weights(i));
+        }
+    }
     // OCC doesn't have separate lists for control points and fit points.
 
     writeSpline(sd);
