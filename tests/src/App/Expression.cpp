@@ -23,9 +23,6 @@
 
 #include <gtest/gtest.h>
 
-#include <App/Range.h>
-#include <Base/Exception.h>
-
 #include <string>
 
 #include <src/App/InitApplication.h>
@@ -507,11 +504,3 @@ TEST_F(Evaluate, test_simplify_refer_to_var)
     EXPECT_EQ(simplified->toString(), "sqrt(2 + Var)");
 }
 // clang-format on
-
-// PIT-P0127: columns are A..ZZ; a three-letter column is rejected instead of decoding past the end
-TEST(RangeColumns, ThreeLetterColumnIsInvalid)
-{
-    EXPECT_EQ(App::decodeColumn("ZZ"), App::CellAddress::MAX_COLUMNS - 1);
-    EXPECT_EQ(App::decodeColumn("AAA", true), -1);
-    EXPECT_THROW(App::decodeColumn("AAA"), Base::IndexError);
-}

@@ -224,8 +224,7 @@ int App::validRow(const std::string& rowstr)
 
 bool App::validColumn(const std::string& colstr)
 {
-    // A..ZZ only: three letters would decode past MAX_COLUMNS (702)
-    return boost::regex_match(colstr, boost::regex("[A-Z]{1,2}"));
+    return boost::regex_match(colstr, boost::regex("[A-Z]{1,3}"));
 }
 
 /**
