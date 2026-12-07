@@ -32,6 +32,7 @@
 #include <App/DocumentObjectGroup.h>
 #include <App/Link.h>
 #include <Mod/Measure/App/MeasureDistance.h>
+#include <Mod/Measure/App/MeasureTypeIds.h>
 #include <Mod/Measure/App/Preferences.h>
 #include <App/PropertyStandard.h>
 #include <Gui/MainWindow.h>
@@ -91,14 +92,16 @@ Base::Unit unitForMeasureType(const App::MeasureType* measureType)
     }
 
     const std::string& type = measureType->identifier;
-    if (type == "LENGTH" || type == "DISTANCE" || type == "DISTANCEFREE" || type == "RADIUS"
-        || type == "DIAMETER" || type == "POSITION" || type == "CENTEROFMASS") {
+    if (type == Measure::TypeIds::length || type == Measure::TypeIds::distance
+        || type == Measure::TypeIds::distanceFree || type == Measure::TypeIds::radius
+        || type == Measure::TypeIds::diameter || type == Measure::TypeIds::position
+        || type == Measure::TypeIds::centerOfMass) {
         return Base::Unit::Length;
     }
-    if (type == "ANGLE") {
+    if (type == Measure::TypeIds::angle) {
         return Base::Unit::Angle;
     }
-    if (type == "AREA") {
+    if (type == Measure::TypeIds::area) {
         return Base::Unit::Area;
     }
     return Base::Unit();
@@ -756,7 +759,7 @@ void TaskMeasure::setModeSilent(App::MeasureType* mode)
 
 void TaskMeasure::createTypeInfo(const std::string& type)
 {
-    if (type == "DISTANCE" || type == "DISTANCEFREE") {
+    if (type == Measure::TypeIds::distance || type == Measure::TypeIds::distanceFree) {
         typeInfo = std::make_unique<TaskMeasureDistanceInfo>(*formLayout, [this]() {
             return _mMeasureObject;
         });

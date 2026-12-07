@@ -38,6 +38,7 @@
 #include "MeasureBase.h"
 #include "MeasureBasePy.h"
 
+#include "MeasureTypeIds.h"
 #include "MeasureAngle.h"
 #include "MeasureCOM.h"
 #include "MeasureDistance.h"
@@ -102,7 +103,7 @@ PyMOD_INIT_FUNC(Measure)
     // Add fundamental umf Measure Types
 
     App::MeasureManager::addMeasureType(
-        "DISTANCE",
+        TypeIds::distance,
         QT_TRANSLATE_NOOP("TaskMeasure", "Distance"),
         "Measure::MeasureDistance",
         MeasureDistance::isValidSelection,
@@ -110,7 +111,7 @@ PyMOD_INIT_FUNC(Measure)
     );
 
     App::MeasureManager::addMeasureType(
-        "DISTANCEFREE",
+        TypeIds::distanceFree,
         QT_TRANSLATE_NOOP("TaskMeasure", "Distance Free"),
         "Measure::MeasureDistanceDetached",
         MeasureDistanceDetached::isValidSelection,
@@ -118,7 +119,7 @@ PyMOD_INIT_FUNC(Measure)
     );
 
     App::MeasureManager::addMeasureType(
-        "ANGLE",
+        TypeIds::angle,
         QT_TRANSLATE_NOOP("TaskMeasure", "Angle"),
         "Measure::MeasureAngle",
         MeasureAngle::isValidSelection,
@@ -126,7 +127,7 @@ PyMOD_INIT_FUNC(Measure)
     );
 
     App::MeasureManager::addMeasureType(
-        "LENGTH",
+        TypeIds::length,
         QT_TRANSLATE_NOOP("TaskMeasure", "Length"),
         "Measure::MeasureLength",
         MeasureLength::isValidSelection,
@@ -134,7 +135,7 @@ PyMOD_INIT_FUNC(Measure)
     );
 
     App::MeasureManager::addMeasureType(
-        "POSITION",
+        TypeIds::position,
         QT_TRANSLATE_NOOP("TaskMeasure", "Position"),
         "Measure::MeasurePosition",
         MeasurePosition::isValidSelection,
@@ -142,7 +143,7 @@ PyMOD_INIT_FUNC(Measure)
     );
 
     App::MeasureManager::addMeasureType(
-        "AREA",
+        TypeIds::area,
         QT_TRANSLATE_NOOP("TaskMeasure", "Area"),
         "Measure::MeasureArea",
         MeasureArea::isValidSelection,
@@ -150,7 +151,7 @@ PyMOD_INIT_FUNC(Measure)
     );
 
     App::MeasureManager::addMeasureType(
-        "DIAMETER",
+        TypeIds::diameter,
         QT_TRANSLATE_NOOP("TaskMeasure", "Diameter"),
         "Measure::MeasureDiameter",
         MeasureDiameter::isValidSelection,
@@ -158,7 +159,7 @@ PyMOD_INIT_FUNC(Measure)
     );
 
     App::MeasureManager::addMeasureType(
-        "RADIUS",
+        TypeIds::radius,
         QT_TRANSLATE_NOOP("TaskMeasure", "Radius"),
         "Measure::MeasureRadius",
         MeasureRadius::isValidSelection,
@@ -166,7 +167,7 @@ PyMOD_INIT_FUNC(Measure)
     );
 
     App::MeasureManager::addMeasureType(
-        "CENTEROFMASS",
+        TypeIds::centerOfMass,
         QT_TRANSLATE_NOOP("TaskMeasure", "Geometric Center"),
         "Measure::MeasureCOM",
         MeasureCOM::isValidSelection,

@@ -52,6 +52,7 @@ SET(MeasureModule_SRCS
 
     Preferences.cpp
     Preferences.h
+    MeasureTypeIds.h
 
     ShapeFinder.cpp
     ShapeFinder.h
