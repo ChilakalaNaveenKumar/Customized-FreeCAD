@@ -47,6 +47,7 @@
 #include <QPointer>
 #include <QSignalBlocker>
 #include <QTextStream>
+#include <QTimer>
 #include <QToolButton>
 
 #include <App/ComplexGeoDataPy.h>
@@ -3889,6 +3890,35 @@ StdCmdToggleBottomPanels::StdCmdToggleBottomPanels()
     eType = NoTransaction;
 }
 
+namespace
+{
+// Follow the real panel state: panels can also be closed or opened elsewhere (GH-29740)
+void syncBottomPanelsToggle(Action* action)
+{
+    auto* mainWindow = getMainWindow();
+    if (!mainWindow) {
+        return;
+    }
+    bool visible = false;
+    for (auto* panel : mainWindow->findChildren<QDockWidget*>()) {
+        if (mainWindow->dockWidgetArea(panel) == Qt::BottomDockWidgetArea && panel->isVisible()) {
+            visible = true;
+            break;
+        }
+    }
+    if (action && action->isChecked() != visible) {
+        action->setBlockedChecked(visible);
+    }
+    auto* toggleButton = mainWindow->findChild<QToolButton*>(
+        QStringLiteral("toggleBottomPanelsButton")
+    );
+    if (toggleButton && toggleButton->isChecked() != visible) {
+        QSignalBlocker blocker(toggleButton);
+        toggleButton->setChecked(visible);
+    }
+}
+}  // namespace
+
 void StdCmdToggleBottomPanels::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
@@ -3960,11 +3990,19 @@ Action* StdCmdToggleBottomPanels::createAction()
     _pcAction = Command::createAction();
     // Checkable so the action reflects panel visibility when placed in a toolbar or menu
     _pcAction->setCheckable(true);
+    QPointer<Action> action = _pcAction;
+    for (auto* panel : getMainWindow()->findChildren<QDockWidget*>()) {
+        QObject::connect(panel, &QDockWidget::visibilityChanged, _pcAction, [action]() {
+            QTimer::singleShot(0, action, [action]() { syncBottomPanelsToggle(action); });
+        });
+    }
     return _pcAction;
 }
 
+
 bool StdCmdToggleBottomPanels::isActive()
 {
+    syncBottomPanelsToggle(_pcAction);
     // Always enabled, even when no document is open
     return true;
 }
