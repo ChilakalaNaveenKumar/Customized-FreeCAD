@@ -73,7 +73,12 @@ private:
             auto filename = file.fileNamePure();
             auto* pcSheet = pcDoc->addObject<Spreadsheet::Sheet>(filename.c_str());
 
-            pcSheet->importFromFile(Name, '\t', '"', '\\');
+            char delim, quote, escape;
+            std::string errMsg = "Import";
+            if (!pcSheet->getCharsFromPrefs(delim, quote, escape, errMsg)) {
+                throw Base::RuntimeError(errMsg);
+            }
+            pcSheet->importFromFile(Name, delim, quote, escape);
             pcSheet->execute();
         }
         catch (const Base::Exception& e) {

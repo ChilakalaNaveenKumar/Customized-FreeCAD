@@ -326,7 +326,8 @@ void QtColorPicker::buttonPressed(bool toggled)
     if (!toggled)
         return;
 
-    const QRect desktop = QApplication::activeWindow()->geometry();
+    const QWidget* window = QApplication::activeWindow();
+    const QRect desktop = window ? window->geometry() : screen()->availableGeometry();
 
     // Make sure the popup is inside the desktop.
     QPoint pos = mapToGlobal(rect().bottomLeft());
