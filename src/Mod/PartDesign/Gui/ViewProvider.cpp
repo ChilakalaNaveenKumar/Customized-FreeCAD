@@ -147,6 +147,10 @@ bool ViewProvider::setEdit(int ModNum)
 
         // this is feature so we need to forward the transform to the body
         forwardedViewProvider = getBodyViewProvider();
+        if (!forwardedViewProvider) {
+            // a feature outside a body has no body to forward to: transform the feature itself
+            return PartGui::ViewProviderPart::setEdit(ModNum);
+        }
         return forwardedViewProvider->startEditing(ModNum);
     }
     else if (ModNum == ViewProvider::Default) {
@@ -316,11 +320,12 @@ Gui::ViewProvider* ViewProvider::startEditing(int ModNum)
     if (ModNum == Transform) {
         forwardedViewProvider = nullptr;
 
-        if (!ViewProviderPart::startEditing(ModNum)) {
+        Gui::ViewProvider* editing = ViewProviderPart::startEditing(ModNum);
+        if (!editing) {
             return nullptr;
         }
 
-        return forwardedViewProvider;
+        return forwardedViewProvider ? forwardedViewProvider : editing;
     }
 
     return ViewProviderPart::startEditing(ModNum);
