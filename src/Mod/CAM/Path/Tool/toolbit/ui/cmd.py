@@ -98,7 +98,7 @@ class CommandToolBitSave:
     def IsActive(self):
         tool = self.selectedTool()
         if tool:
-            if tool.File:
+            if getattr(tool, "File", None):
                 return True
             return self.saveAs
         return False

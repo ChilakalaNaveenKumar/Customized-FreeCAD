@@ -396,7 +396,7 @@ class ObjectArray:
             tcs.append(toolController(sel))
             cms.append(PathUtil.coolantModeForOp(sel))
 
-        if tcs == {None} or len(set(tcs)) > 1:
+        if set(tcs) == {None} or len(set(tcs)) > 1:
             Path.Log.warning(
                 translate(
                     "PathArray",
