@@ -114,11 +114,7 @@ class TechDrawFixesTest(unittest.TestCase):
     def testMakeGeomHatchOptionalArgs(self):
         """PIT-P0692: TechDraw.makeGeomHatch(face) accepts omitted pattern arguments"""
         face = self.doc.Box.Shape.Faces[0]
-        try:
-            TechDraw.makeGeomHatch(face)
-        except Exception as e:
-            # a missing hatch file may raise, but never crash on a null string
-            self.assertNotIsInstance(e, (SystemError, MemoryError))
+        self.assertIsInstance(TechDraw.makeGeomHatch(face), Part.Compound)
 
     def testPageAddViewWithoutTemplate(self):
         """PIT-P0702: adding a view to a page that has no template does not throw"""
