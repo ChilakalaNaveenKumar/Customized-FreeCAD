@@ -22,9 +22,9 @@
  *                                                                         *
  ***************************************************************************/
 
-# include <gp_Ax3.hxx>
-# include <gp_Trsf.hxx>
-# include <gp_Vec.hxx>
+#include <gp_Ax3.hxx>
+#include <gp_Trsf.hxx>
+#include <gp_Vec.hxx>
 
 
 #include <Base/Console.h>
@@ -42,19 +42,17 @@ using DU = DrawUtil;
 
 pointPair::pointPair(const pointPair& pp)
 {
-    first(pp.first());
-    second(pp.second());
-    overrideFirst(pp.extensionLineFirst());
-    overrideSecond(pp.extensionLineSecond());
+    *this = pp;
 }
 
 // set extension line points from argument base points
-void pointPair::setExtensionLine(const pointPair& pp){
+void pointPair::setExtensionLine(const pointPair& pp)
+{
     overrideFirst(pp.first());
     overrideSecond(pp.second());
 }
 
-//move the points by offset
+// move the points by offset
 void pointPair::move(const Base::Vector3d& offset)
 {
     m_first = m_first - offset;
@@ -63,7 +61,7 @@ void pointPair::move(const Base::Vector3d& offset)
     m_overrideSecond = m_overrideSecond - offset;
 }
 
-//move the points by factor
+// move the points by factor
 void pointPair::scale(double factor)
 {
     m_first = m_first * factor;
@@ -115,8 +113,11 @@ void pointPair::invertY()
 void pointPair::dump(const std::string& text) const
 {
     Base::Console().message("pointPair - {}\n", text);
-    Base::Console().message("pointPair - first: {}  second: {}\n",
-                            DU::formatVector(first()), DU::formatVector(second()));
+    Base::Console().message(
+        "pointPair - first: {}  second: {}\n",
+        DU::formatVector(first()),
+        DU::formatVector(second())
+    );
 }
 
 //! return unscaled, unrotated version of this pointPair.  caller is responsible for
@@ -129,6 +130,8 @@ pointPair pointPair::toCanonicalForm(DrawViewPart* dvp) const
     result.m_second = CosmeticVertex::makeCanonicalPoint(dvp, m_second);
     result.m_overrideFirst = CosmeticVertex::makeCanonicalPoint(dvp, m_overrideFirst);
     result.m_overrideSecond = CosmeticVertex::makeCanonicalPoint(dvp, m_overrideSecond);
+    result.m_useOverrideFirst = m_useOverrideFirst;
+    result.m_useOverrideSecond = m_useOverrideSecond;
     return result;
 }
 
@@ -143,6 +146,8 @@ pointPair pointPair::toDisplayForm(DrawViewPart* dvp) const
     result.m_second = m_second * dvp->getScale();
     result.m_overrideFirst = m_overrideFirst * dvp->getScale();
     result.m_overrideSecond = m_overrideSecond * dvp->getScale();
+    result.m_useOverrideFirst = m_useOverrideFirst;
+    result.m_useOverrideSecond = m_useOverrideSecond;
     auto rotationDeg = dvp->Rotation.getValue();
     if (rotationDeg != 0.0) {
         auto rotationRad = Base::toRadians(rotationDeg);
@@ -155,7 +160,6 @@ pointPair pointPair::toDisplayForm(DrawViewPart* dvp) const
 }
 
 
-
 anglePoints::anglePoints()
 {
     m_ends.first(Base::Vector3d(0.0, 0.0, 0.0));
@@ -163,7 +167,10 @@ anglePoints::anglePoints()
     m_vertex = Base::Vector3d(0.0, 0.0, 0.0);
 }
 
-anglePoints::anglePoints(const anglePoints& ap) : m_ends(ap.ends()), m_vertex(ap.vertex()) {}
+anglePoints::anglePoints(const anglePoints& ap)
+    : m_ends(ap.ends())
+    , m_vertex(ap.vertex())
+{}
 
 anglePoints& anglePoints::operator=(const anglePoints& ap)
 {
@@ -234,15 +241,18 @@ anglePoints anglePoints::toDisplayForm(DrawViewPart* dvp) const
 void anglePoints::dump(const std::string& text) const
 {
     Base::Console().message("anglePoints - {}\n", text);
-    Base::Console().message("anglePoints - ends - first: {}  second: {}\n",
-                            DU::formatVector(first()), DU::formatVector(second()));
+    Base::Console().message(
+        "anglePoints - ends - first: {}  second: {}\n",
+        DU::formatVector(first()),
+        DU::formatVector(second())
+    );
     Base::Console().message("anglePoints - vertex: {}\n", DU::formatVector(vertex()));
 }
 
-arcPoints::arcPoints() :
-    isArc(false),
-    radius(0.0),
-    arcCW(false)
+arcPoints::arcPoints()
+    : isArc(false)
+    , radius(0.0)
+    , arcCW(false)
 {
     center = Base::Vector3d(0.0, 0.0, 0.0);
     onCurve.first(Base::Vector3d(0.0, 0.0, 0.0));
@@ -325,6 +335,8 @@ arcPoints arcPoints::toDisplayForm(DrawViewPart* dvp) const
     result.center = center * dvp->getScale();
     result.midArc = midArc * dvp->getScale();
     result.radius = radius * dvp->getScale();
+    result.isArc = isArc;
+    result.arcCW = arcCW;
     auto rotationDeg = dvp->Rotation.getValue();
     if (rotationDeg != 0.0) {
         auto rotationRad = Base::toRadians(rotationDeg);
@@ -344,6 +356,8 @@ arcPoints arcPoints::toCanonicalForm(DrawViewPart* dvp) const
     result.center = CosmeticVertex::makeCanonicalPoint(dvp, center);
     result.midArc = CosmeticVertex::makeCanonicalPoint(dvp, midArc);
     result.radius = radius / dvp->getScale();
+    result.isArc = isArc;
+    result.arcCW = arcCW;
     return result;
 }
 
@@ -351,25 +365,28 @@ arcPoints arcPoints::toCanonicalForm(DrawViewPart* dvp) const
 void arcPoints::dump(const std::string& text) const
 {
     Base::Console().message("arcPoints - {}\n", text);
-    Base::Console().message("arcPoints - radius: {:.3f} center: {}\n", radius,
-                            DrawUtil::formatVector(center));
+    Base::Console()
+        .message("arcPoints - radius: {:.3f} center: {}\n", radius, DrawUtil::formatVector(center));
     Base::Console().message("arcPoints - isArc: {} arcCW: {}\n", isArc, arcCW);
-    Base::Console().message("arcPoints - onCurve: {}  {}\n",
-                            DrawUtil::formatVector(onCurve.first()),
-                            DrawUtil::formatVector(onCurve.second()));
-    Base::Console().message("arcPoints - arcEnds: {}  {}\n",
-                            DrawUtil::formatVector(arcEnds.first()),
-                            DrawUtil::formatVector(arcEnds.second()));
+    Base::Console().message(
+        "arcPoints - onCurve: {}  {}\n",
+        DrawUtil::formatVector(onCurve.first()),
+        DrawUtil::formatVector(onCurve.second())
+    );
+    Base::Console().message(
+        "arcPoints - arcEnds: {}  {}\n",
+        DrawUtil::formatVector(arcEnds.first()),
+        DrawUtil::formatVector(arcEnds.second())
+    );
     Base::Console().message("arcPoints - midArc: {}\n", DrawUtil::formatVector(midArc));
 }
 
 
-areaPoint::areaPoint() :
-    area(0.0),
-    actualArea(0.0),
-    center(Base::Vector3d())
-{
-}
+areaPoint::areaPoint()
+    : area(0.0)
+    , actualArea(0.0)
+    , center(Base::Vector3d())
+{}
 
 areaPoint& areaPoint::operator=(const areaPoint& ap)
 {
@@ -397,6 +414,6 @@ void areaPoint::invertY()
 void areaPoint::dump(const std::string& text) const
 {
     Base::Console().message("areaPoint - {}\n", text);
-    Base::Console().message("areaPoint - area: {:.3f} center: {}\n", area,
-        DrawUtil::formatVector(center));
+    Base::Console()
+        .message("areaPoint - area: {:.3f} center: {}\n", area, DrawUtil::formatVector(center));
 }
