@@ -232,7 +232,7 @@ const QList<Base::Vector3d>& VectorTableModel::values() const
 
 bool VectorTableModel::insertRows(int row, int count, const QModelIndex& parent)
 {
-    if (vectors.size() >= row) {
+    if (row >= 0 && count > 0 && vectors.size() >= row) {
         beginInsertRows(parent, row, row + count - 1);
         Base::Vector3d v;
         for (int i = 0; i < count; i++) {
@@ -247,7 +247,8 @@ bool VectorTableModel::insertRows(int row, int count, const QModelIndex& parent)
 
 bool VectorTableModel::removeRows(int row, int count, const QModelIndex& parent)
 {
-    if (vectors.size() > row) {
+    // the whole range must exist, QList::removeAt does not check (PIT-P0150)
+    if (row >= 0 && count > 0 && row + count <= vectors.size()) {
         beginRemoveRows(parent, row, row + count - 1);
         for (int i = 0; i < count; i++) {
             vectors.removeAt(row);
