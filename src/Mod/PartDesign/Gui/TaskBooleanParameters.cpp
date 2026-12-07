@@ -30,6 +30,7 @@
 
 
 #include <App/Document.h>
+#include <App/Link.h>
 #include <App/DocumentObject.h>
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
@@ -75,6 +76,11 @@ public:
     bool allow(App::Document* document, App::DocumentObject* object, const char*) override
     {
         if (!boolean) {
+            return false;
+        }
+
+        if (object && object->isDerivedFrom<App::Link>()) {
+            notAllowedReason = QT_TR_NOOP("Use the Body or a SubShapeBinder, not a link.");
             return false;
         }
 

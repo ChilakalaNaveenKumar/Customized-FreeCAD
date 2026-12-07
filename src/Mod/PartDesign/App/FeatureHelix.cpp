@@ -398,6 +398,12 @@ App::DocumentObjectExecReturn* Helix::execute()
         );  // significant precision reduction due to helical approximation - needed to allow fusion
             // to succeed
 
+        if (result.IsNull() || result.ShapeType() != TopAbs_SOLID) {
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Helix did not make a solid")
+            );
+        }
+
         // try to auto-fix possible invalid result
         ShapeFix_Solid fixer;
         fixer.Init(TopoDS::Solid(result));
