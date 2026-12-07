@@ -26,6 +26,7 @@
 #include <QGridLayout>
 #include <QLabel>
 #include <QLayout>
+#include <QSignalBlocker>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -222,6 +223,8 @@ void GeneralSettingsWidget::retranslateUi()
     _languageLabel->setText(createLabelText(tr("Language")));
     _unitSystemLabel->setText(createLabelText(tr("Unit System")));
 
+    // Refilling the lists must not store the transient first entry as the user's choice
+    const QSignalBlocker unitBlocker(_unitSystemComboBox);
     _unitSystemComboBox->clear();
 
     const ParameterGrp::handle hGrpUnits = App::GetApplication().GetParameterGroupByPath(
@@ -238,6 +241,7 @@ void GeneralSettingsWidget::retranslateUi()
     _unitSystemComboBox->setCurrentIndex(userSchema);
 
     _navigationStyleLabel->setText(createLabelText(tr("Navigation Style")));
+    const QSignalBlocker navigationBlocker(_navigationStyleComboBox);
     _navigationStyleComboBox->clear();
     ParameterGrp::handle hGrpNav = App::GetApplication().GetParameterGroupByPath(
         "User parameter:BaseApp/Preferences/View"
