@@ -178,6 +178,94 @@ class TestCore(AssemblyTestBase):
         self.assertEqual(local_joint.Reference1, (local_array, ["1." + sub]))
         self.assertIsNotNone(local_array.getSubObject("1." + sub))
 
+    def test_utils_assembly_calls_match_signatures(self):
+        import ast
+
+        module_dir = os.path.dirname(UtilsAssembly.__file__)
+        with open(UtilsAssembly.__file__, encoding="utf-8") as f:
+            signatures = {
+                n.name: n.args for n in ast.parse(f.read()).body if isinstance(n, ast.FunctionDef)
+            }
+        problems = []
+        for fname in sorted(os.listdir(module_dir)):
+            if not fname.endswith(".py") or fname == "UtilsAssembly.py":
+                continue
+            with open(os.path.join(module_dir, fname), encoding="utf-8") as f:
+                tree = ast.parse(f.read())
+            for call in ast.walk(tree):
+                func = getattr(call, "func", None)
+                if not (
+                    isinstance(call, ast.Call)
+                    and isinstance(func, ast.Attribute)
+                    and isinstance(func.value, ast.Name)
+                    and func.value.id == "UtilsAssembly"
+                ):
+                    continue
+                args = signatures.get(func.attr)
+                if args is None:
+                    problems.append(f"{fname}:{call.lineno} unknown {func.attr}")
+                    continue
+                if any(isinstance(a, ast.Starred) for a in call.args) or any(
+                    k.arg is None for k in call.keywords
+                ):
+                    continue
+                names = {a.arg for a in args.args + args.kwonlyargs}
+                required = len(args.args) - len(args.defaults)
+                too_many = len(call.args) > len(args.args) and args.vararg is None
+                too_few = len(call.args) + len(call.keywords) < required
+                bad_kw = args.kwarg is None and any(k.arg not in names for k in call.keywords)
+                if too_many or too_few or bad_kw:
+                    problems.append(f"{fname}:{call.lineno} {func.attr}")
+        self.assertEqual(problems, [])
+
+    def test_parent_placement_of_plain_object_is_identity(self):
+        box = self.assembly.newObject("Part::Box", "Box")
+        self.assertTrue(UtilsAssembly.getParentPlacementIfNeeded(box).isIdentity())
+
+    def test_prevent_parallel_rotation_is_undone(self):
+        box = self.assembly.newObject("Part::Box", "Box")
+        box2 = self.assembly.newObject("Part::Box", "Box")
+        box2.Placement = App.Placement(App.Vector(40, 50, 60), App.Rotation())
+        ground = self.jointgroup.newObject("App::FeaturePython", "GroundedJoint")
+        JointObject.GroundedJoint(ground, box2)
+        joint = self.jointgroup.newObject("App::FeaturePython", "testJoint")
+        JointObject.Joint(joint, 0)
+        joint.Reference1 = (box2, ["Face6"])
+        joint.Reference2 = (box, ["Face6"])
+        joint.Proxy.updateJCSPlacements(joint)
+        before = App.Placement(box.Placement)
+
+        joint.Proxy.preventParallel(joint)
+        self.assertFalse(box.Placement.isSame(before, 1e-6))
+
+        joint.Proxy.undoPreSolve(joint)
+        self.assertTrue(box.Placement.isSame(before, 1e-6))
+
+    def test_generated_property_settings_record_references_and_distance(self):
+        box = self.assembly.newObject("Part::Box", "Box")
+        box2 = self.assembly.newObject("Part::Box", "Box")
+        joint = self.jointgroup.newObject("App::FeaturePython", "testJoint")
+        JointObject.Joint(joint, 0)
+        joint.Reference1 = (box2, ["Face6"])
+        joint.Reference2 = (box, ["Face6"])
+        joint.Distance = 7
+
+        commands = UtilsAssembly.generatePropertySettings(joint)
+
+        self.assertIn("Reference1", commands)
+        self.assertIn("Reference2", commands)
+        self.assertIn("obj.Distance = 7.00000", commands)
+
+    def test_generate_simulation_rejects_non_object(self):
+        with self.assertRaises(TypeError):
+            self.assembly.generateSimulation(5)
+
+    def test_flexible_assembly_link_without_parent_assembly(self):
+        link = self.doc.addObject("Assembly::AssemblyLink", "Orphan")
+        link.Rigid = False
+        link.Rigid = True
+        self.assertTrue(link.Rigid)
+
     def test_create_assembly(self):
         """Create an assembly."""
         operation = "Create Assembly Object"

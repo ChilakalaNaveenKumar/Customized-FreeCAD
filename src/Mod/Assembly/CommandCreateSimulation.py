@@ -46,6 +46,7 @@ if App.GuiUp:
         QGridLayout,
         QLabel,
         QDialogButtonBox,
+        QApplication,
         QFileDialog,
         QProgressDialog,
     )
@@ -782,6 +783,8 @@ class TaskAssemblyCreateSimulation(QtCore.QObject):
         Gui.Selection.clearSelection()
 
         self.assembly = UtilsAssembly.activeAssembly()
+        if not self.assembly:
+            return
 
         self.initialPlcs = UtilsAssembly.saveAssemblyPartsPlacements(self.assembly)
 
@@ -790,7 +793,7 @@ class TaskAssemblyCreateSimulation(QtCore.QObject):
 
         self.view = self.gui_doc.activeView()
 
-        if not self.assembly or not self.view or not self.doc:
+        if not self.view or not self.doc:
             return
 
         self.runKinematicsTimer = QtCore.QTimer()
@@ -924,7 +927,14 @@ class TaskAssemblyCreateSimulation(QtCore.QObject):
             self.form.motionList.addItem(motion.Label)
 
     def runKinematics(self):
-        self.assembly.generateSimulation(self.simFeaturePy)
+        status = self.assembly.generateSimulation(self.simFeaturePy)
+        if status != 0:
+            App.Console.PrintError(
+                translate("Assembly", "The simulation could not be generated.") + "\n"
+            )
+            self.form.groupBox_player.hide()
+            self.form.SaveAnimationButton.hide()
+            return
         nFrms = self.assembly.numberOfFrames()
         self.form.frameSlider.setMaximum(nFrms - 1)
         self.setFrameValue(nFrms - 1)

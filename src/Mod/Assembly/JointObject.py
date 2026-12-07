@@ -846,7 +846,7 @@ class Joint:
         else:
             joint.Reference1 = None
             joint.Placement1 = App.Placement()
-            self.partMovedByPresolved = None
+            self.partsMovedByPresolved = {}
 
         if len(refs) >= 2:
             joint.Reference2 = refs[1]
@@ -1011,8 +1011,7 @@ class Joint:
             part2ConnectedByJoint = True
 
         if part2ConnectedByJoint:
-            self.partMovedByPresolved = part2
-            self.presolveBackupPlc = part2.Placement
+            self.partsMovedByPresolved = {part2: part2.Placement}
 
             # Get the global JCS placement to find a suitable rotation axis (its own X-axis)
             globalJcsPlc = UtilsAssembly.getJcsGlobalPlc(joint.Placement2, joint.Reference2)
@@ -1024,8 +1023,7 @@ class Joint:
             )
 
         elif part1ConnectedByJoint:
-            self.partMovedByPresolved = part1
-            self.presolveBackupPlc = part1.Placement
+            self.partsMovedByPresolved = {part1: part1.Placement}
 
             # Get the global JCS placement to find a suitable rotation axis (its own X-axis)
             globalJcsPlc = UtilsAssembly.getJcsGlobalPlc(joint.Placement1, joint.Reference1)
@@ -1880,11 +1878,10 @@ class TaskAssemblyCreateJoint(QtCore.QObject):
 
         if self.activeType == "Assembly":
             self.joint.Visibility = self.visibilityBackup
+            Gui.doCommand(UtilsAssembly.generatePropertySettings(self.joint))
         else:
+            # The joint is deleted in Part mode: there is nothing left to record.
             self.joint.Document.removeObject(self.joint.Name)
-
-        cmds = UtilsAssembly.generatePropertySettings(self.joint)
-        Gui.doCommand(cmds)
 
         self.assembly.recompute(True)
 

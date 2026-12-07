@@ -598,7 +598,7 @@ class ExplodedViewStep:
 
     def applyStep(self, move, com=App.Vector(), size=100):
         if not UtilsAssembly.isRefValid(move.References, 1):
-            return
+            return []
 
         positions = []
         if move.MoveType == "Radial":
@@ -1348,7 +1348,7 @@ class TaskAssemblyCreateView(QtCore.QObject):
             vertex_name = ""
         else:
             newPos = App.Vector(cursor_info["x"], cursor_info["y"], cursor_info["z"])
-            vertex_name = UtilsAssembly.findElementClosestVertex(self.assembly, ref, newPos)
+            vertex_name = UtilsAssembly.findElementClosestVertex(ref, newPos)
 
         ref = UtilsAssembly.addVertexToReference(ref, vertex_name)
 

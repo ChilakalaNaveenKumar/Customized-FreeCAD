@@ -1483,7 +1483,7 @@ def getParentPlacementIfNeeded(part):
         if linkGroup:
             return linkGroup.Placement
 
-    return Base.Placement()
+    return App.Placement()
 
 
 def generatePropertySettings(documentObject):
@@ -1507,6 +1507,13 @@ def generatePropertySettings(documentObject):
                 f"App.Vector({propertyValue.Base.x:.5f},{propertyValue.Base.y:.5f},{propertyValue.Base.z:.5f}),"
                 f"App.Rotation(*{[round(n,5) for n in propertyValue.Rotation.getYawPitchRoll()]}))"
             )
+        elif propertyType in ("App::PropertyLength", "App::PropertyAngle"):
+            commands.append(f"obj.{propertyName} = {propertyValue.Value:.5f}")
+        elif propertyType == "App::PropertyXLinkSub":
+            if propertyValue is not None:
+                commands.append(
+                    f'obj.{propertyName} = [App.ActiveDocument.getObject("{propertyValue[0].Name}"), {propertyValue[1]}]'
+                )
         elif propertyType == "App::PropertyXLinkSubHidden":
             commands.append(
                 f'obj.{propertyName} = [App.ActiveDocument.getObject("{propertyValue[0].Name}"), {propertyValue[1]}]'
