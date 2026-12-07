@@ -26,6 +26,7 @@
 
 #include <Mod/Part/PartGlobal.h>
 #include <Standard_CString.hxx>
+#include <TopoDS_Shape.hxx>
 
 
 namespace Part
@@ -52,6 +53,8 @@ public:
 
     /** STEP settings */
     //@{
+    // OCCT's STEP writer loses which side of a revolved face reaching its axis is meant (GH-26161)
+    static TopoDS_Shape prepareForStepWrite(const TopoDS_Shape& shape);
     static void writeStepAssembly(Assembly);
     static Standard_CString writeStepScheme();
     static bool writeStepScheme(Standard_CString);

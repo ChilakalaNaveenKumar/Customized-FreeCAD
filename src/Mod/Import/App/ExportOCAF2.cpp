@@ -407,6 +407,7 @@ TDF_Label ExportOCAF2::exportObject(
         }
         return {};
     }
+    shape.setShape(Part::Interface::prepareForStepWrite(shape.getShape()), false);
 
     // sub may contain more than one hierarchy, e.g. Assembly container may use
     // getSubObjects to skip some hierarchy containing constraints and stuff

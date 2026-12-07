@@ -925,7 +925,8 @@ void TopoShape::exportStep(const char* filename) const
         const Handle(XSControl_TransferWriter) & hTransferWriter = aWriter.WS()->TransferWriter();
         Handle(Transfer_FinderProcess) hFinder = hTransferWriter->FinderProcess();
 
-        if (aWriter.Transfer(this->_Shape, STEPControl_AsIs) != IFSelect_RetDone) {
+        if (aWriter.Transfer(Interface::prepareForStepWrite(this->_Shape), STEPControl_AsIs)
+            != IFSelect_RetDone) {
             throw Base::FileException("Error in transferring STEP", filename);
         }
 

@@ -52,6 +52,7 @@ from parttests.BindingFixTests import (
     PartAttachAcrossContainersTests,
 )
 from parttests.AttachFrameTests import PartAttachContainerFrameTests, PartAttachWarningNameTests
+from parttests.StepWriteTests import PartStepWriteTests
 from parttests.BRep_tests import BRepTests
 from parttests.Geom2d_tests import Geom2dTests
 from parttests.regression_tests import RegressionTests

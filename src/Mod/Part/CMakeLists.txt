@@ -74,6 +74,7 @@ set(CompoundTools_Scripts
 set(Part_tests
     parttests/__init__.py
     parttests/BindingFixTests.py
+    parttests/StepWriteTests.py
     parttests/AttachFrameTests.py
     parttests/BRep_tests.py
     parttests/Geom2d_tests.py

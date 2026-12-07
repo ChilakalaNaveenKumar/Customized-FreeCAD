@@ -22,13 +22,58 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <BRepAdaptor_Surface.hxx>
+#include <BRepTools_Modifier.hxx>
+#include <GeomAbs_SurfaceType.hxx>
 #include <Interface_Static.hxx>
+#include <ShapeCustom_ConvertToBSpline.hxx>
+#include <TopExp.hxx>
+#include <TopExp_Explorer.hxx>
+#include <TopoDS.hxx>
+#include <TopoDS_Face.hxx>
+#include <TopoDS_Vertex.hxx>
+#include <gp_Lin.hxx>
+#include <BRep_Tool.hxx>
+#include <Precision.hxx>
 
 
 #include "Interface.h"
 
 
 using namespace Part;
+
+TopoDS_Shape Interface::prepareForStepWrite(const TopoDS_Shape& shape)
+{
+    if (shape.IsNull()) {
+        return shape;
+    }
+    // A revolved face with a vertex on its axis (a sphere-like patch) reads back as its
+    // complement from STEP; revolution faces written as B-spline surfaces read back right.
+    bool needed = false;
+    for (TopExp_Explorer ex(shape, TopAbs_FACE); ex.More() && !needed; ex.Next()) {
+        BRepAdaptor_Surface surface(TopoDS::Face(ex.Current()));
+        if (surface.GetType() != GeomAbs_SurfaceOfRevolution) {
+            continue;
+        }
+        gp_Lin axis(surface.AxeOfRevolution());
+        for (TopExp_Explorer vx(ex.Current(), TopAbs_VERTEX); vx.More(); vx.Next()) {
+            if (axis.Distance(BRep_Tool::Pnt(TopoDS::Vertex(vx.Current()))) < Precision::Confusion()) {
+                needed = true;
+                break;
+            }
+        }
+    }
+    if (!needed) {
+        return shape;
+    }
+    Handle(ShapeCustom_ConvertToBSpline) convert = new ShapeCustom_ConvertToBSpline;
+    convert->SetExtrusionMode(Standard_False);
+    convert->SetRevolutionMode(Standard_True);
+    convert->SetOffsetMode(Standard_False);
+    convert->SetPlaneMode(Standard_False);
+    BRepTools_Modifier modifier(shape, convert);
+    return modifier.IsDone() ? modifier.ModifiedShape(shape) : shape;
+}
 
 /* Further parameters from
  * https://dev.opencascade.org/doc/overview/html/occt_user_guides__step.html and
