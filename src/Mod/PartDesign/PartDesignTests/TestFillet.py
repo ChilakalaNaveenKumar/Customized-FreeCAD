@@ -276,3 +276,32 @@ class TestFillet(unittest.TestCase):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestFillet")
         # print ("omit closing document for debugging")
+
+    def testOverlappingFilletsOnRingAreRejected(self):
+        # GH-27918: both rim fillets of a ring wider than the wall must give an error, not a hollow solid
+        import Part
+
+        body = self.Doc.addObject("PartDesign::Body", "RingBody")
+        sketch = body.newObject("Sketcher::SketchObject", "RingSketch")
+        sketch.AttachmentSupport = [(body.Origin.OriginFeatures[3], "")]
+        sketch.MapMode = "FlatFace"
+        sketch.addGeometry(Part.Circle(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(0, 0, 1), 10))
+        sketch.addGeometry(Part.Circle(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(0, 0, 1), 6))
+        pad = body.newObject("PartDesign::Pad", "RingPad")
+        pad.Profile = sketch
+        pad.Length = 10
+        self.Doc.recompute()
+        rim = [
+            "Edge%d" % (i + 1)
+            for i, e in enumerate(pad.Shape.Edges)
+            if abs(e.Vertexes[0].Z - 10) < 1e-6 and e.Curve.TypeId == "Part::GeomCircle"
+        ]
+        fillet = body.newObject("PartDesign::Fillet", "RingFillet")
+        fillet.Base = (pad, rim)
+        fillet.Radius = 3
+        self.Doc.recompute()
+        self.assertIn("Invalid", fillet.State)
+        fillet.Radius = 1.5
+        self.Doc.recompute()
+        self.assertNotIn("Invalid", fillet.State)
+        self.assertTrue(fillet.Shape.isValid())
