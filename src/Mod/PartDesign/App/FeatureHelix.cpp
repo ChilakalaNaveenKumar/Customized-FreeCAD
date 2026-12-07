@@ -540,11 +540,6 @@ TopoDS_Shape Helix::generateHelixPath(double breakAtTurn)
     double axisOffset = 100.0 * (profileCenter * start - baseVector * start);
     double radius = std::fabs(axisOffset);
     bool turned = axisOffset < 0;
-    // since the factor does not only change the radius but also the path position, we must shift
-    // its offset back using the square of the factor
-    double startOffset = 10000.0
-        * std::fabs((angle <= 0. ? 1. : 0.) * (profileCenter * axisVector) - baseVector * axisVector);
-
     if (radius < Precision::Confusion()) {
         // in this case ensure that axis is not in the sketch plane
         if (fabs(axisVector * normal) < Precision::Confusion()) {
@@ -565,6 +560,15 @@ TopoDS_Shape Helix::generateHelixPath(double breakAtTurn)
     // build the helix path
     TopoDS_Shape path
         = TopoShape().makeSpiralHelix(radius, radiusTop, height, turns, breakAtTurn, leftHanded);
+    // The sweep starts at the path point nearest to the profile. Keep the path start level with
+    // the profile and lift a narrowing path just enough that its later turns are not nearer.
+    double startOffset = (profileCenter - baseVector) * axisVector;
+    if (reversed) {
+        startOffset = -startOffset;
+    }
+    if (radiusTop < radius && height > Precision::Confusion()) {
+        startOffset += 1.5 * radius * (radius - radiusTop) / height;
+    }
 
     /*
      * The helix wire is created with the axis coinciding with z-axis and the start point at
@@ -577,15 +581,13 @@ TopoDS_Shape Helix::generateHelixPath(double breakAtTurn)
     gp_Dir dir_axis2(1.0, 0.0, 0.0);  // pointing towards the helix start point, as created.
     gp_Trsf mov;
 
-    if (abs(startOffset) > 0) {  // translate the helix so that the starting point aligns with the
-                                 // profile
+    if (fabs(startOffset) > 0) {
         mov.SetTranslation(startOffset * gp_Vec(dir_axis1));
         TopLoc_Location loc(mov);
         path.Move(loc);
     }
 
-    // because of the radius factor we used above, we must reverse after the
-    // startOffset movement (that brings the path back to the desired position)
+    // reverse after the startOffset movement, so that the start stays at the profile
     if (reversed) {
         mov.SetRotation(gp_Ax1(origo, dir_axis2), std::numbers::pi);
         TopLoc_Location loc(mov);

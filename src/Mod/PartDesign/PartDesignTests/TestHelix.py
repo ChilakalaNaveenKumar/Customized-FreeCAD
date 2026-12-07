@@ -425,7 +425,50 @@ class TestHelix(unittest.TestCase):
         helix.Mode = 0
         helix.Reversed = False
         self.Doc.recompute()
-        self.assertAlmostEqual(helix.Shape.Volume / 1e5, 6.0643, places=4)
+        # profile area 500 swept over 2.2 turns at a mean centroid radius of 87.68 mm
+        self.assertAlmostEqual(helix.Shape.Volume / 1e5, 6.0600, places=3)
+
+    def testConeIsIndependentOfProfilePositionAlongAxis(self):
+        """Moving the profile along the axis only moves the helix, for both cone directions (GH-27475)"""
+        import math
+
+        def make(offset, angle, reversed_):
+            body = self.Doc.addObject("PartDesign::Body", "Body")
+            sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+            origin = {f.Role: f for f in body.Origin.OriginFeatures}
+            sketch.AttachmentSupport = (origin["XZ_Plane"], [""])
+            sketch.MapMode = "FlatFace"
+            pts = [(8, offset), (10, offset), (10, offset + 2), (8, offset + 2)]
+            for i in range(4):
+                a, b = pts[i], pts[(i + 1) % 4]
+                sketch.addGeometry(
+                    Part.LineSegment(FreeCAD.Vector(a[0], a[1], 0), FreeCAD.Vector(b[0], b[1], 0))
+                )
+            helix = body.newObject("PartDesign::AdditiveHelix", "Helix")
+            helix.Profile = sketch
+            helix.ReferenceAxis = (origin["Z_Axis"], [""])
+            helix.Mode = 0
+            helix.Pitch = 15
+            helix.Height = 30
+            helix.Angle = angle
+            helix.Reversed = reversed_
+            self.Doc.recompute()
+            self.assertTrue(helix.isValid())
+            self.assertTrue(helix.Shape.isValid())
+            box = helix.Shape.BoundBox
+            return helix.Shape.Volume, (box.ZMin - offset, box.ZMax - offset, box.XMax)
+
+        for angle in (10, -10):
+            # exact volume: profile area times the angle swept times the mean centroid radius
+            exact = 4 * 4 * math.pi * (9 + 15 * math.tan(math.radians(angle)))
+            for reversed_ in (False, True):
+                reference = make(0, angle, reversed_)
+                self.assertAlmostEqual(reference[0] / exact, 1.0, places=3)
+                for offset in (3, 7, -7, 40):
+                    volume, box = make(offset, angle, reversed_)
+                    self.assertAlmostEqual(volume, reference[0], places=3)
+                    for got, expected in zip(box, reference[1]):
+                        self.assertAlmostEqual(got, expected, places=3)
 
     def testModeChangeDropsFormulaOfDerivedParameter(self):
         """GH-29727: a parameter that becomes derived loses its old formula"""
