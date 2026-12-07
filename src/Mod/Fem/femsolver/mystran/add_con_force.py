@@ -48,7 +48,6 @@ def add_con_force(f, model, mystran_writer):
 
         force_code += f"# {force_obj.Name}\n"
         dirvec = femobj["Object"].DirectionVector
-        print(femobj["NodeLoadTable"])
         for ref_shape in femobj["NodeLoadTable"]:
             force_code += f"# {ref_shape[0]}\n"
             for n in sorted(ref_shape[1]):
