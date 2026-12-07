@@ -1239,7 +1239,16 @@ void Application::checkForRecomputes()
         return;
     }
     bool hasError = false;
-    for (auto doc : App::Document::getDependentDocuments(docs, true)) {
+    std::vector<App::Document*> sortedDocs;
+    try {
+        sortedDocs = App::Document::getDependentDocuments(docs, true);
+    }
+    catch (Base::Exception& e) {
+        // cyclic dependencies between documents cannot be sorted
+        e.reportException();
+        sortedDocs = docs;
+    }
+    for (auto doc : sortedDocs) {
         try {
             doc->recompute({}, false, &hasError);
         }
@@ -3017,7 +3026,16 @@ App::Document* Application::reopen(App::Document* doc)
     }
     else {
         std::vector<std::string> docs;
-        for (auto d : doc->getDependentDocuments(true)) {
+        std::vector<App::Document*> deps;
+        try {
+            deps = doc->getDependentDocuments(true);
+        }
+        catch (Base::Exception& e) {
+            // cyclic dependencies between documents cannot be sorted
+            e.reportException();
+            deps = doc->getDependentDocuments(false);
+        }
+        for (auto d : deps) {
             if (d->testStatus(App::Document::PartialDoc)
                 || d->testStatus(App::Document::PartialRestore)) {
                 docs.emplace_back(d->FileName.getValue());
