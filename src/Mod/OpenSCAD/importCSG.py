@@ -418,17 +418,21 @@ def CGALFeatureObj(name, children,arguments=[]):
 
 def p_offset_action(p):
     'offset_action : offset LPAREN keywordargument_list RPAREN OBRACE block_list EBRACE'
-    subobj = None
     if len(p[6]) == 0:
-        newobj = placeholder('group',[],'{}')
+        p[0] = [placeholder('group',[],'{}')]
+        return
     elif (len(p[6]) == 1 ): #single object
         subobj = p[6][0]
     else:
         subobj = fuse(p[6],"Offset Union")
     if 'r' in p[3]:
         offset = float(p[3]['r'])
-    if 'delta' in p[3]:
+    elif 'delta' in p[3]:
         offset = float(p[3]['delta'])
+    else:
+        FreeCAD.Console.PrintWarning("OpenSCAD CSG import: offset() without r or delta is ignored\n")
+        p[0] = [subobj]
+        return
     checkObjShape(subobj)
     if subobj.Shape.Volume == 0 :
         newobj = doc.addObject("Part::Offset2D",'Offset2D')
@@ -440,7 +444,8 @@ def p_offset_action(p):
             newobj.Join = 2
     else:
         newobj = doc.addObject("Part::Offset",'offset')
-        newobj.Shape = subobj[0].Shape.makeOffset(offset)
+        newobj.Source = subobj
+        newobj.Value = offset
     newobj.Document.recompute()
     if gui:
         subobj.ViewObject.hide()

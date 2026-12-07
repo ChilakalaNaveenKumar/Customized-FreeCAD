@@ -139,6 +139,25 @@ class TestImportCSG(unittest.TestCase):
         self.assertAlmostEqual(obj.Shape.Volume, 216.0, 3)
         FreeCAD.closeDocument(doc.Name)
 
+    def test_import_offset_of_a_solid(self):
+        # offset() of a 3D object used to fail with a TypeError
+        doc = self.utility_create_csg(
+            "offset(r = 1) { cube(size = [10, 10, 10], center = false); }", "offset3d"
+        )
+        obj = doc.RootObjects[-1]
+        self.assertGreater(obj.Shape.Volume, 1000.0)
+        FreeCAD.closeDocument(doc.Name)
+
+    def test_import_offset_without_children_or_distance(self):
+        doc = self.utility_create_csg("offset(r = 1) { }", "offset_empty")
+        self.assertIsNotNone(doc)
+        FreeCAD.closeDocument(doc.Name)
+        doc = self.utility_create_csg(
+            "offset() { cube(size = [10, 10, 10], center = false); }", "offset_nodist"
+        )
+        self.assertAlmostEqual(doc.RootObjects[-1].Shape.Volume, 1000.0, 3)
+        FreeCAD.closeDocument(doc.Name)
+
     def test_import_sphere(self):
         doc = self.utility_create_scad("sphere(10.0);","sphere")
         sphere = doc.getObject("sphere")
