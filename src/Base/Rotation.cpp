@@ -22,6 +22,8 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <algorithm>
+#include <cmath>
 #include <limits>
 
 #include <boost/algorithm/string/predicate.hpp>
@@ -306,7 +308,8 @@ void Rotation::setValue(const Vector3d& rotateFrom, const Vector3d& rotateTo)
         // Note: A quaternion is not well-defined by specifying a point and its transformed point.
         // Every quaternion with a rotation axis having the same angle to the vectors of both points
         // is okay.
-        double angle = acos(dot);
+        // atan2 stays finite where rounding pushes dot slightly above 1 and acos gives NaN
+        double angle = std::atan2(wlen, dot);
         this->setValue(w, angle);
     }
 }
@@ -790,9 +793,14 @@ bool Rotation::isSame(const Rotation& q, double tol) const
     // Is it safe to assume that?
     // Because a quaternion (x1,x2,x3,x4) is equal to (-x1,-x2,-x3,-x4) we use the
     // absolute value of the scalar product
-    double dot = q.quat[0] * quat[0] + q.quat[1] * quat[1] + q.quat[2] * quat[2]
-        + q.quat[3] * quat[3];
-    return fabs(dot) >= 1.0 - tol / 2;
+    // Sum the squared differences directly: 1 - |dot| cancels to 0 for angles below ~1e-7 rad
+    double diff = 0.0;
+    double sum = 0.0;
+    for (int i = 0; i < 4; ++i) {
+        diff += (q.quat[i] - quat[i]) * (q.quat[i] - quat[i]);
+        sum += (q.quat[i] + quat[i]) * (q.quat[i] + quat[i]);
+    }
+    return std::min(diff, sum) <= tol;
 }
 
 bool Rotation::isIdentity() const
