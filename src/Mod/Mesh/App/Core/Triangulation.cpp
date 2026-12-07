@@ -313,7 +313,8 @@ bool EarClippingTriangulator::Triangulate()
     std::vector<PointIndex> result;
 
     //  Invoke the triangulator to triangulate this polygon.
-    Triangulate::Process(pts, result);
+    bool invert = false;
+    Triangulate::Process(pts, result, invert);
 
     // print out the results.
     size_t tcount = result.size() / 3;
@@ -326,7 +327,7 @@ bool EarClippingTriangulator::Triangulate()
     MeshGeomFacet clFacet;
     MeshFacet clTopFacet;
     for (size_t i = 0; i < tcount; i++) {
-        if (Triangulate::_invert) {
+        if (invert) {
             clFacet._aclPoints[0] = _points[result[i * 3 + 0]];
             clFacet._aclPoints[2] = _points[result[i * 3 + 1]];
             clFacet._aclPoints[1] = _points[result[i * 3 + 2]];
@@ -444,11 +445,10 @@ bool EarClippingTriangulator::Triangulate::Snip(
     return true;
 }
 
-bool EarClippingTriangulator::Triangulate::_invert = false;
-
 bool EarClippingTriangulator::Triangulate::Process(
     const std::vector<Base::Vector3f>& contour,
-    std::vector<PointIndex>& result
+    std::vector<PointIndex>& result,
+    bool& invert
 )
 {
     /* allocate and initialize list of Vertices in polygon */
@@ -466,14 +466,14 @@ bool EarClippingTriangulator::Triangulate::Process(
         for (int v = 0; v < n; v++) {
             V[v] = v;
         }
-        _invert = true;
+        invert = true;
     }
     //    for(int v=0; v<n; v++) V[v] = (n-1)-v;
     else {
         for (int v = 0; v < n; v++) {
             V[v] = (n - 1) - v;
         }
-        _invert = false;
+        invert = false;
     }
 
     int nv = n;

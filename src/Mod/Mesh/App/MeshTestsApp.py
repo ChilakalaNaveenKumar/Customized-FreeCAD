@@ -846,3 +846,34 @@ class MeshRobustnessCases(unittest.TestCase):
             self.assertFalse(fix.isValid())
         finally:
             FreeCAD.closeDocument(doc.Name)
+
+    def testFacetEdgeIndexWrapsAround(self):
+        mesh = self._box()
+        facet = mesh.Facets[0]
+        self.assertEqual(facet.getEdge(-1).Points, facet.getEdge(2).Points)
+        self.assertEqual(facet.getEdge(-3).Points, facet.getEdge(0).Points)
+
+    def testDecimateDropsStaleSegments(self):
+        mesh = Mesh.createSphere(5.0, 3)
+        mesh.addSegment(list(range(10)))
+        self.assertEqual(mesh.countSegments(), 1)
+        mesh.decimate(0.0, 0.5)
+        self.assertEqual(mesh.countSegments(), 0)
+
+    def testSetOperationsOnNestedMeshes(self):
+        doc = FreeCAD.newDocument("MeshNested")
+        try:
+            outer = doc.addObject("Mesh::Feature", "Outer")
+            outer.Mesh = Mesh.createBox(2.0, 2.0, 2.0)
+            inner = doc.addObject("Mesh::Feature", "Inner")
+            inner.Mesh = Mesh.createBox(1.0, 1.0, 1.0)
+            expected = {"union": 8.0, "intersection": 1.0, "difference": 7.0}
+            for kind, volume in expected.items():
+                op = doc.addObject("Mesh::SetOperations", kind)
+                op.Source1 = outer
+                op.Source2 = inner
+                op.OperationType = kind
+                doc.recompute()
+                self.assertAlmostEqual(op.Mesh.Volume, volume, 3, kind)
+        finally:
+            FreeCAD.closeDocument(doc.Name)

@@ -194,7 +194,12 @@ private:
     public:
         // triangulate a contour/polygon, places results in STL vector
         // as series of triangles.indicating the points
-        static bool Process(const std::vector<Base::Vector3f>& contour, std::vector<PointIndex>& result);
+        // invert is set when the contour had to be reversed to get a counter-clockwise polygon
+        static bool Process(
+            const std::vector<Base::Vector3f>& contour,
+            std::vector<PointIndex>& result,
+            bool& invert
+        );
 
         // compute area of a contour/polygon
         static float Area(const std::vector<Base::Vector3f>& contour);
@@ -211,8 +216,6 @@ private:
             float Px,
             float Py
         );
-
-        static bool _invert;
 
     private:
         static bool Snip(const std::vector<Base::Vector3f>& contour, int u, int v, int w, int n, int* V);

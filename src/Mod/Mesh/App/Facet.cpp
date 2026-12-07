@@ -97,7 +97,7 @@ Facet& Facet::operator=(Facet&& f)
 
 Edge Facet::getEdge(int index) const
 {
-    index = index % 3;
+    index = ((index % 3) + 3) % 3;
     Edge edge;
     // geometric coordinates
     edge._aclPoints[0] = this->_aclPoints[index];

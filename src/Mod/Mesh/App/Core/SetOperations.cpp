@@ -37,12 +37,30 @@
 #include "Grid.h"
 #include "Iterator.h"
 #include "SetOperations.h"
+#include "TopoAlgorithm.h"
 #include "Triangulation.h"
 #include "Visitor.h"
 
 
 using namespace Base;
 using namespace MeshCore;
+
+namespace
+{
+// Tests whether the first facet of 'inner' lies inside the closed mesh 'outer'
+bool IsInside(const MeshKernel& inner, const MeshKernel& outer)
+{
+    if (inner.CountFacets() == 0) {
+        return false;
+    }
+
+    MeshKernel probe;
+    probe = std::vector<MeshGeomFacet> {inner.GetFacet(0)};
+    std::vector<FacetIndex> inside;
+    MeshAlgorithm(probe).GetFacetsFromToolMesh(outer, Base::Vector3f(0.0F, 0.0F, 1.0F), inside);
+    return !inside.empty();
+}
+}  // namespace
 
 
 SetOperations::SetOperations(
@@ -75,18 +93,62 @@ void SetOperations::Do()
 
     // no intersection curve of the meshes found
     if (facetsCuttingEdge0.empty() || facetsCuttingEdge1.empty()) {
+        // the meshes are either apart or one is completely inside the other
+        const bool oneInZero = IsInside(_cutMesh1, _cutMesh0);
+        const bool zeroInOne = !oneInZero && IsInside(_cutMesh0, _cutMesh1);
         switch (_operationType) {
             case Union: {
-                _resultMesh = _cutMesh0;
-                _resultMesh.Merge(_cutMesh1);
+                if (oneInZero) {
+                    _resultMesh = _cutMesh0;
+                }
+                else if (zeroInOne) {
+                    _resultMesh = _cutMesh1;
+                }
+                else {
+                    _resultMesh = _cutMesh0;
+                    _resultMesh.Merge(_cutMesh1);
+                }
             } break;
             case Intersect: {
-                _resultMesh.Clear();
+                if (oneInZero) {
+                    _resultMesh = _cutMesh1;
+                }
+                else if (zeroInOne) {
+                    _resultMesh = _cutMesh0;
+                }
+                else {
+                    _resultMesh.Clear();
+                }
             } break;
-            case Difference:
-            case Inner:
+            case Difference: {
+                if (zeroInOne) {
+                    _resultMesh.Clear();
+                }
+                else {
+                    _resultMesh = _cutMesh0;
+                    if (oneInZero) {
+                        // the second mesh becomes a cavity
+                        MeshKernel cavity(_cutMesh1);
+                        MeshTopoAlgorithm(cavity).FlipNormals();
+                        _resultMesh.Merge(cavity);
+                    }
+                }
+            } break;
+            case Inner: {
+                if (zeroInOne) {
+                    _resultMesh = _cutMesh0;
+                }
+                else {
+                    _resultMesh.Clear();
+                }
+            } break;
             case Outer: {
-                _resultMesh = _cutMesh0;
+                if (zeroInOne) {
+                    _resultMesh.Clear();
+                }
+                else {
+                    _resultMesh = _cutMesh0;
+                }
             } break;
             default: {
                 _resultMesh.Clear();

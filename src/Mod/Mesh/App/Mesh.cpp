@@ -1116,12 +1116,16 @@ void MeshObject::decimate(float fTolerance, float fReduction)
 {
     MeshCore::MeshSimplify dm(this->_kernel);
     dm.simplify(fTolerance, fReduction);
+    // the facet indices changed
+    this->_segments.clear();
 }
 
 void MeshObject::decimate(int targetSize)
 {
     MeshCore::MeshSimplify dm(this->_kernel);
     dm.simplify(targetSize);
+    // the facet indices changed
+    this->_segments.clear();
 }
 
 Base::Vector3d MeshObject::getPointNormal(PointIndex index) const
