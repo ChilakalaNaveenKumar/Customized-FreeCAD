@@ -575,6 +575,8 @@ def getClearedAreas(currentOp, bbox):
     tol = job.GeometryTolerance.getValueAs("mm")
     currentFrame = PathUtil.workplaneForOp(currentOp)
     for op in job.Operations.Group:
+        if not hasattr(op, "Path"):
+            continue  # a group of operations
         baseOp = PathDressup.baseOp(op)
         if baseOp.Name == currentOp.Name:
             break
