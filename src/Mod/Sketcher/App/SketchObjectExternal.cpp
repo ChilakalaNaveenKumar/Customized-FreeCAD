@@ -2572,6 +2572,14 @@ void SketchObject::rebuildExternalGeometry(std::optional<ExternalToAdd> extToAdd
                 TopoDS_Vertex v = TopoDS::Vertex(eBuilder.Shape());
                 refSubShape = v;
             }
+            else if (auto linkShape = Part::Feature::getTopoShape(
+                         resolvedObj,
+                         Part::ShapeOption::ResolveLink | Part::ShapeOption::Transform
+                     );
+                     !linkShape.isNull()) {
+                // e.g. an App::Link to a sketch or body, possibly in another document
+                refSubShape = linkShape.getSubShape(SubElement.c_str());
+            }
             else {
                 throw Base::TypeError(
                     "Datum feature type is not yet supported as external geometry for a sketch");

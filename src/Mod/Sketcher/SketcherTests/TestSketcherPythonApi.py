@@ -153,3 +153,19 @@ class TestSketcherPythonApi(unittest.TestCase):
         sketch.setDriving(index, False)
         sketch.solve()
         self.assertAlmostEqual(sketch.Constraints[index].Value, 4.2, places=6)
+
+    def testExternalGeometryFromALinkToASketch(self):
+        source = self.doc.addObject("Sketcher::SketchObject", "Source")
+        source.addGeometry(Part.LineSegment(App.Vector(), App.Vector(10, 5, 0)))
+        link = self.doc.addObject("App::Link", "Link")
+        link.setLink(source)
+        self.doc.recompute()
+        target = self.doc.addObject("Sketcher::SketchObject", "Target")
+        self.doc.recompute()
+        target.addExternal("Link", "Edge1")
+        self.doc.recompute()
+        projected = target.ExternalGeo[-1]
+        self.assertIsInstance(projected, Part.LineSegment)
+        self.assertAlmostEqual(
+            (projected.EndPoint - projected.StartPoint).Length, 11.1803, places=3
+        )
