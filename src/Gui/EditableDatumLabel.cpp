@@ -151,6 +151,12 @@ EditableDatumLabel::EditableDatumLabel(
 EditableDatumLabel::~EditableDatumLabel()
 {
     deactivate();
+    if (viewer) {
+        auto sceneGraph = static_cast<SoSeparator*>(viewer->getSceneGraph());
+        if (int index = sceneGraph ? sceneGraph->findChild(root) : -1; index >= 0) {
+            sceneGraph->removeChild(index);
+        }
+    }
     transform->unref();
     annotation->unref();
     eventCallback->unref();
