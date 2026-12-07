@@ -169,7 +169,7 @@ def find_row(model, path, parent=QtCore.QModelIndex()):
     return None
 
 
-def edit_row(editor, path, text):
+def edit_row(editor, path, text, key=QtCore.Qt.Key_Return):
     # type into the row's editor like a user and press Enter
     idx = find_row(editor.model(), path)
     if idx is None:
@@ -186,11 +186,13 @@ def edit_row(editor, path, text):
         log("no line edit; focus:", QtWidgets.QApplication.focusWidget())
         return False
     line.selectAll()
-    line.insert(text)
-    for t in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
+    for ch in text:  # typed key by key, as numeric editors apply while typing
         QtWidgets.QApplication.sendEvent(
-            line, QtGui.QKeyEvent(t, QtCore.Qt.Key_Return, QtCore.Qt.NoModifier)
+            line, QtGui.QKeyEvent(QtCore.QEvent.KeyPress, 0, QtCore.Qt.NoModifier, ch)
         )
+    pump(200)
+    for t in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
+        QtWidgets.QApplication.sendEvent(line, QtGui.QKeyEvent(t, key, QtCore.Qt.NoModifier))
     pump(500)
     return True
 
@@ -263,9 +265,48 @@ def t_22847v():
     log("GH-22847 vector edited:", ok, a, b, "PASS" if good else "FAIL")
 
 
+def t_30992():
+    # Escape in a property editor restores the value, Return keeps it (GH-30992)
+    doc = App.newDocument("T30992")
+    vs = doc.addObject("App::VarSet", "VarSet")
+    res = []
+    for kind, initial, typed, expect in (
+        ("Integer", 7, "42", 42),
+        ("Float", 7.0, "42", 42.0),
+        ("String", "original", "changed", "changed"),
+    ):
+        name = "Esc" + kind
+        vs.addProperty("App::Property" + kind, name, "Base")
+        vs.addProperty("App::Property" + kind, "Ret" + kind, "Base")
+        setattr(vs, name, initial)
+        setattr(vs, "Ret" + kind, initial)
+    doc.recompute()
+    pump(500)
+    editor = property_editor()
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc.Name, vs.Name)
+    pump(1500)
+    good = True
+    for kind, initial, typed, expect in (
+        ("Integer", 7, "42", 42),
+        ("Float", 7.0, "42", 42.0),
+        ("String", "original", "changed", "changed"),
+    ):
+        e = edit_row(editor, ["Base", "Esc " + kind], typed, QtCore.Qt.Key_Escape)
+        r = edit_row(editor, ["Base", "Ret " + kind], typed, QtCore.Qt.Key_Return)
+        esc, ret = getattr(vs, "Esc" + kind), getattr(vs, "Ret" + kind)
+        res.append((kind, e, esc, r, ret))
+        good = good and e and r and esc == initial and ret == expect
+    Gui.Selection.clearSelection()
+    App.closeDocument(doc.Name)
+    log(
+        "GH-30992 (kind, edited, after Esc, edited, after Return):", res, "PASS" if good else "FAIL"
+    )
+
+
 # the property view detaches from the selection while the window is minimised (macOS cannot
 # restore it from a script), so these run first with the window shown
-NEEDS_WINDOW = {"t_22847", "t_22847v"}
+NEEDS_WINDOW = {"t_22847", "t_22847v", "t_30992"}
 names = os.environ.get("TESTS", "").split()
 tests = [n for n in sorted(globals()) if n.startswith("t_") and (not names or n in names)]
 for n in sorted(tests, key=lambda n: n not in NEEDS_WINDOW):
