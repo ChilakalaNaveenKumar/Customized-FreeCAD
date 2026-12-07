@@ -102,12 +102,11 @@ using namespace TechDraw;
 using DU = DrawUtil;
 
 // class to store geometry of points where the section line changes direction
-ChangePoint::ChangePoint(QPointF location, QPointF preDirection, QPointF postDirection) :
-    m_location(location),
-    m_preDirection(preDirection),
-    m_postDirection(postDirection)
-{
-}
+ChangePoint::ChangePoint(QPointF location, QPointF preDirection, QPointF postDirection)
+    : m_location(location)
+    , m_preDirection(preDirection)
+    , m_postDirection(postDirection)
+{}
 
 ChangePoint::ChangePoint(gp_Pnt location, gp_Dir preDirection, gp_Dir postDirection)
 {
@@ -124,19 +123,18 @@ void ChangePoint::scale(double scaleFactor)
     m_location = m_location * scaleFactor;
 }
 
-//NOLINTBEGIN
-const char* DrawViewSection::SectionDirEnums[] =
-    {"Right", "Left", "Up", "Down", "Aligned", nullptr};
+// NOLINTBEGIN
+const char* DrawViewSection::SectionDirEnums[] = {"Right", "Left", "Up", "Down", "Aligned", nullptr};
 
 const char* DrawViewSection::CutSurfaceEnums[] = {"Hide", "Color", "SvgHatch", "PatHatch", nullptr};
-//NOLINTEND
+// NOLINTEND
 
-constexpr double stretchMinimum{EWTOLERANCE};
-constexpr double stretchMaximum{std::numeric_limits<double>::max()};
-constexpr double stretchStep{0.1};
+constexpr double stretchMinimum {EWTOLERANCE};
+constexpr double stretchMaximum {std::numeric_limits<double>::max()};
+constexpr double stretchStep {0.1};
 
-App::PropertyFloatConstraint::Constraints DrawViewSection::stretchRange = {
-                            stretchMinimum, stretchMaximum, stretchStep};
+App::PropertyFloatConstraint::Constraints DrawViewSection::stretchRange
+    = {stretchMinimum, stretchMaximum, stretchStep};
 
 //===========================================================================
 // DrawViewSection
@@ -154,99 +152,121 @@ DrawViewSection::DrawViewSection()
     static const char* agroup = "Appearance";
 
     // general section properties
-    ADD_PROPERTY_TYPE(SectionSymbol,
-                      (""),
-                      sgroup,
-                      App::Prop_Output,
-                      "The identifier for this section");
-    ADD_PROPERTY_TYPE(BaseView,
-                      (nullptr),
-                      sgroup,
-                      App::Prop_None,
-                      "2D View source for this Section");
+    ADD_PROPERTY_TYPE(SectionSymbol, (""), sgroup, App::Prop_Output, "The identifier for this section");
+    ADD_PROPERTY_TYPE(BaseView, (nullptr), sgroup, App::Prop_None, "2D View source for this Section");
     BaseView.setScope(App::LinkScope::Global);
 
     // default of (0, -1, 0) matches default 'Front' direction in DVP
-    ADD_PROPERTY_TYPE(SectionNormal,
-                      (0, -1, 0),
-                      sgroup,
-                      App::Prop_None,
-                      "Section Plane normal direction");// direction of extrusion
-                                                        // of cutting prism
+    ADD_PROPERTY_TYPE(
+        SectionNormal,
+        (0, -1, 0),
+        sgroup,
+        App::Prop_None,
+        "Section Plane normal direction"
+    );  // direction of extrusion
+        // of cutting prism
     ADD_PROPERTY_TYPE(SectionOrigin, (0, 0, 0), sgroup, App::Prop_None, "Section Plane Origin");
 
     // TODO: SectionDirection is a legacy from when SectionViews were only
     // available along cardinal directions.  It should be made obsolete and
     // replaced with Aligned sections and local unit vectors.
-    SectionDirection.setEnums(SectionDirEnums);   //NOLINT
-    ADD_PROPERTY_TYPE(SectionDirection,
-                      ((long)0),
-                      sgroup,
-                      App::Prop_None,
-                      "Orientation of this Section in the Base View");
+    SectionDirection.setEnums(SectionDirEnums);  // NOLINT
+    ADD_PROPERTY_TYPE(
+        SectionDirection,
+        ((long)0),
+        sgroup,
+        App::Prop_None,
+        "Orientation of this Section in the Base View"
+    );
     SectionDirection.setStatus(App::Property::Hidden, true);
     SectionDirection.setStatus(App::Property::ReadOnly, true);
 
     // properties related to the cut operation
-    ADD_PROPERTY_TYPE(FuseBeforeCut,
-                      (false),
-                      ggroup,
-                      App::Prop_None,
-                      "Merge Source(s) into a single shape before cutting");
-    ADD_PROPERTY_TYPE(TrimAfterCut,
-                      (false),
-                      ggroup,
-                      App::Prop_None,
-                      "Trim the resulting shape after the section cut");
-    ADD_PROPERTY_TYPE(UsePreviousCut,
-                      (Preferences::SectionUsePreviousCut()),
-                      ggroup,
-                      App::Prop_None,
-                      "Use the cut shape from the base view instead of the original object");
+    ADD_PROPERTY_TYPE(
+        FuseBeforeCut,
+        (false),
+        ggroup,
+        App::Prop_None,
+        "Merge Source(s) into a single shape before cutting"
+    );
+    ADD_PROPERTY_TYPE(
+        TrimAfterCut,
+        (false),
+        ggroup,
+        App::Prop_None,
+        "Trim the resulting shape after the section cut"
+    );
+    ADD_PROPERTY_TYPE(
+        UsePreviousCut,
+        (Preferences::SectionUsePreviousCut()),
+        ggroup,
+        App::Prop_None,
+        "Use the cut shape from the base view instead of the original object"
+    );
 
     // properties related to the display of the cut surface
-    CutSurfaceDisplay.setEnums(CutSurfaceEnums);    //NOLINT
-    ADD_PROPERTY_TYPE(CutSurfaceDisplay,
-                      (prefCutSurface()),
-                      fgroup,
-                      App::Prop_None,
-                      "Appearance of Cut Surface");
-    ADD_PROPERTY_TYPE(FileHatchPattern,
-                      (DrawHatch::prefSvgHatch()),
-                      fgroup,
-                      App::Prop_None,
-                      "The hatch pattern file for the cut surface");
-    ADD_PROPERTY_TYPE(FileGeomPattern,
-                      (DrawGeomHatch::prefGeomHatchFile()),
-                      fgroup,
-                      App::Prop_None,
-                      "The PAT pattern file for geometric hatching");
+    CutSurfaceDisplay.setEnums(CutSurfaceEnums);  // NOLINT
+    ADD_PROPERTY_TYPE(
+        CutSurfaceDisplay,
+        (prefCutSurface()),
+        fgroup,
+        App::Prop_None,
+        "Appearance of Cut Surface"
+    );
+    ADD_PROPERTY_TYPE(
+        FileHatchPattern,
+        (DrawHatch::prefSvgHatch()),
+        fgroup,
+        App::Prop_None,
+        "The hatch pattern file for the cut surface"
+    );
+    ADD_PROPERTY_TYPE(
+        FileGeomPattern,
+        (DrawGeomHatch::prefGeomHatchFile()),
+        fgroup,
+        App::Prop_None,
+        "The PAT pattern file for geometric hatching"
+    );
 
-    ADD_PROPERTY_TYPE(SvgIncluded,
-                      (""),
-                      fgroup,
-                      App::Prop_None,
-                      "Embedded Svg hatch file. System use only.");// n/a to end users
-    ADD_PROPERTY_TYPE(PatIncluded,
-                      (""),
-                      fgroup,
-                      App::Prop_None,
-                      "Embedded Pat pattern file. System use only.");// n/a to end users
-    ADD_PROPERTY_TYPE(NameGeomPattern,
-                      (DrawGeomHatch::prefGeomHatchName()),
-                      fgroup,
-                      App::Prop_None,
-                      "The pattern name for geometric hatching");
+    ADD_PROPERTY_TYPE(
+        SvgIncluded,
+        (""),
+        fgroup,
+        App::Prop_None,
+        "Embedded Svg hatch file. System use only."
+    );  // n/a to end users
+    ADD_PROPERTY_TYPE(
+        PatIncluded,
+        (""),
+        fgroup,
+        App::Prop_None,
+        "Embedded Pat pattern file. System use only."
+    );  // n/a to end users
+    ADD_PROPERTY_TYPE(
+        NameGeomPattern,
+        (DrawGeomHatch::prefGeomHatchName()),
+        fgroup,
+        App::Prop_None,
+        "The pattern name for geometric hatching"
+    );
     ADD_PROPERTY_TYPE(HatchScale, (1.0), fgroup, App::Prop_None, "Hatch pattern size adjustment");
-    ADD_PROPERTY_TYPE(HatchRotation,
-                      (0.0),
-                      fgroup,
-                      App::Prop_None,
-                      "Rotation of hatch pattern in degrees anti-clockwise");
+    ADD_PROPERTY_TYPE(
+        HatchRotation,
+        (0.0),
+        fgroup,
+        App::Prop_None,
+        "Rotation of hatch pattern in degrees anti-clockwise"
+    );
     ADD_PROPERTY_TYPE(HatchOffset, (0.0, 0.0, 0.0), fgroup, App::Prop_None, "Hatch pattern offset");
 
-    ADD_PROPERTY_TYPE(SectionLineStretch, (1.0), agroup, App::Prop_None,
-                      "Adjusts the length of the section line.  1.0 is normal length.  1.1 would be 10% longer, 0.9 would be 10% shorter.");
+    ADD_PROPERTY_TYPE(
+        SectionLineStretch,
+        (1.0),
+        agroup,
+        App::Prop_None,
+        "Adjusts the length of the section line.  1.0 is normal length.  1.1 would be 10% longer, "
+        "0.9 would be 10% shorter."
+    );
     SectionLineStretch.setConstraints(&stretchRange);
 
     getParameters();
@@ -262,7 +282,6 @@ DrawViewSection::DrawViewSection()
     // SectionNormal is used instead to Direction
     Direction.setStatus(App::Property::ReadOnly, true);
     Direction.setValue(SectionNormal.getValue());
-
 }
 
 DrawViewSection::~DrawViewSection()
@@ -276,7 +295,7 @@ DrawViewSection::~DrawViewSection()
 short DrawViewSection::mustExecute() const
 {
     if (isRestoring()) {
-        return TechDraw::DrawView::mustExecute();   //NOLINT
+        return TechDraw::DrawView::mustExecute();  // NOLINT
     }
 
     if (Scale.isTouched() || Direction.isTouched() || BaseView.isTouched()
@@ -284,7 +303,7 @@ short DrawViewSection::mustExecute() const
         return 1;
     }
 
-    return TechDraw::DrawView::mustExecute();   //NOLINT
+    return TechDraw::DrawView::mustExecute();  // NOLINT
 }
 
 void DrawViewSection::onChanged(const App::Property* prop)
@@ -355,7 +374,7 @@ void DrawViewSection::onChanged(const App::Property* prop)
         BaseView.getValue()->touch();
     }
 
-    DrawView::onChanged(prop);      //NOLINT
+    DrawView::onChanged(prop);  // NOLINT
 }
 
 TopoDS_Shape DrawViewSection::getShapeToCut()
@@ -382,8 +401,8 @@ TopoDS_Shape DrawViewSection::getShapeToCut()
     }
     else if (base->isDerivedFrom<TechDraw::DrawViewPart>()) {
         dvp = static_cast<TechDraw::DrawViewPart*>(base);
-        constexpr bool fuseBefore{true};
-        constexpr bool allow2d{false};
+        constexpr bool fuseBefore {true};
+        constexpr bool allow2d {false};
         shapeToCut = dvp->getSourceShape(!fuseBefore, allow2d);
         if (FuseBeforeCut.getValue()) {
             shapeToCut = dvp->getSourceShape(fuseBefore);
@@ -412,13 +431,13 @@ App::DocumentObjectExecReturn* DrawViewSection::execute()
     }
 
     if (waitingForCut() || waitingForHlr()) {
-        return DrawView::execute();     //NOLINT
+        return DrawView::execute();  // NOLINT
     }
 
     TopoDS_Shape baseShape = getShapeToCut();
 
     if (baseShape.IsNull()) {
-        return DrawView::execute();     //NOLINT
+        return DrawView::execute();  // NOLINT
     }
 
     // is SectionOrigin valid?
@@ -428,8 +447,10 @@ App::DocumentObjectExecReturn* DrawViewSection::execute()
     Base::Vector3d orgPnt = SectionOrigin.getValue();
 
     if (!isReallyInBox(gp_Pnt(orgPnt.x, orgPnt.y, orgPnt.z), centerBox)) {
-        Base::Console().warning("DVS: SectionOrigin doesn't intersect part in {}\n",
-                                getNameInDocument());
+        Base::Console().warning(
+            "DVS: SectionOrigin doesn't intersect part in {}\n",
+            getNameInDocument()
+        );
     }
 
     // save important info for later use
@@ -441,13 +462,13 @@ App::DocumentObjectExecReturn* DrawViewSection::execute()
         // block touch/onChanged stuff
         Base::Vector3d newX = getXDirection();
         XDirection.setValue(newX);
-        XDirection.purgeTouched();// don't trigger updates!
-                                  // unblock
+        XDirection.purgeTouched();  // don't trigger updates!
+                                    // unblock
     }
 
     sectionExec(baseShape);
 
-    return DrawView::execute();     //NOLINT
+    return DrawView::execute();  // NOLINT
 }
 
 bool DrawViewSection::isBaseValid() const
@@ -482,15 +503,17 @@ void DrawViewSection::sectionExec(TopoDS_Shape& baseShape)
         // but using the 4 parameter signature instead of the 3 parameter signature
         // prevents clazy warning:
         // https://github.com/KDE/clazy/blob/1.11/docs/checks/README-connect-3arg-lambda.md
-        connectCutWatcher =
-            QObject::connect(&m_cutWatcher, &QFutureWatcherBase::finished, &m_cutWatcher, [this] {
-                this->onSectionCutFinished();
-            });
+        connectCutWatcher
+            = QObject::connect(&m_cutWatcher, &QFutureWatcherBase::finished, &m_cutWatcher, [this] {
+                  this->onSectionCutFinished();
+              });
 
         // We create a lambda closure to hold a copy of baseShape.
         // This is important because this variable might be local to the calling
         // function and might get destructed before the parallel processing finishes.
-        auto lambda = [this, baseShape]{this->makeSectionCut(baseShape);};
+        auto lambda = [this, baseShape] {
+            this->makeSectionCut(baseShape);
+        };
         m_cutFuture = QtConcurrent::run(std::move(lambda));
         m_cutWatcher.setFuture(m_cutFuture);
         waitingForCut(true);
@@ -508,14 +531,14 @@ void DrawViewSection::makeSectionCut(const TopoDS_Shape& baseShape)
     // We need to copy the shape to not modify the BRepstructure
     BRepBuilderAPI_Copy BuilderCopy(baseShape);
     TopoDS_Shape myShape = BuilderCopy.Shape();
-    m_saveShape = myShape;// save shape for 2nd pass
+    m_saveShape = myShape;  // save shape for 2nd pass
 
     if (debugSection()) {
-        BRepTools::Write(myShape, "DVSCopy.brep");// debug
+        BRepTools::Write(myShape, "DVSCopy.brep");  // debug
     }
 
     if (debugSection()) {
-        BRepTools::Write(m_cuttingTool, "DVSTool.brep");// debug
+        BRepTools::Write(m_cuttingTool, "DVSTool.brep");  // debug
     }
 
     // perform the cut. We cut each solid in myShape individually to avoid issues
@@ -537,7 +560,7 @@ void DrawViewSection::makeSectionCut(const TopoDS_Shape& baseShape)
     // cutPieces contains result of cutting each subshape in baseShape with tool
     m_cutPieces = cutPieces;
     if (debugSection()) {
-        BRepTools::Write(cutPieces, "DVSCutPieces1.brep");// debug
+        BRepTools::Write(cutPieces, "DVSCutPieces1.brep");  // debug
     }
 
     // second cut if requested.  Sometimes the first cut includes extra uncut
@@ -547,7 +570,7 @@ void DrawViewSection::makeSectionCut(const TopoDS_Shape& baseShape)
         if (mkCut2.IsDone()) {
             m_cutPieces = mkCut2.Shape();
             if (debugSection()) {
-                BRepTools::Write(m_cutPieces, "DVSCutPieces2.brep");// debug
+                BRepTools::Write(m_cutPieces, "DVSCutPieces2.brep");  // debug
             }
         }
     }
@@ -556,10 +579,12 @@ void DrawViewSection::makeSectionCut(const TopoDS_Shape& baseShape)
     Bnd_Box testBox;
     BRepBndLib::AddOptimal(m_cutPieces, testBox);
     testBox.SetGap(0.0);
-    if (testBox.IsVoid()) {// prism & input don't intersect.  rawShape is
-                           // garbage, don't bother.
-        Base::Console().warning("DVS::makeSectionCut - prism & input don not intersect - {}\n",
-                                Label.getValue());
+    if (testBox.IsVoid()) {  // prism & input don't intersect.  rawShape is
+                             // garbage, don't bother.
+        Base::Console().warning(
+            "DVS::makeSectionCut - prism & input don not intersect - {}\n",
+            Label.getValue()
+        );
         return;
     }
 
@@ -570,8 +595,8 @@ void DrawViewSection::makeSectionCut(const TopoDS_Shape& baseShape)
 //! save the cut shape for further processing
 TopoDS_Shape DrawViewSection::prepareShape(const TopoDS_Shape& uncenteredCutShape, double shapeSize)
 {
-    (void)shapeSize;// shapeSize is not used in this base class, but is
-                    // interesting for derived classes
+    (void)shapeSize;  // shapeSize is not used in this base class, but is
+                      // interesting for derived classes
     // build display geometry as in DVP, with minor mods
     TopoDS_Shape preparedShape;
     try {
@@ -585,7 +610,7 @@ TopoDS_Shape DrawViewSection::prepareShape(const TopoDS_Shape& uncenteredCutShap
         // move the cut shape to the origin.  Note this is slightly different than the move to
         // origin in regular views. Here we move by the SectionOrigin instead of by the geo center
         // (shape centroid).
-        Base::Vector3d moveToOrigin{SectionOrigin.getValue() * -1};
+        Base::Vector3d moveToOrigin {SectionOrigin.getValue() * -1};
         preparedShape = ShapeUtils::moveShape(uncenteredCutShape, moveToOrigin);
         m_cutShape = preparedShape;
         m_saveCentroid = centroid;
@@ -593,19 +618,20 @@ TopoDS_Shape DrawViewSection::prepareShape(const TopoDS_Shape& uncenteredCutShap
         preparedShape = ShapeUtils::scaleShape(preparedShape, getScale());
 
         if (!DrawUtil::fpCompare(Rotation.getValue(), 0.0)) {
-            preparedShape =
-                ShapeUtils::rotateShape(preparedShape, m_projectionCS, Rotation.getValue());
+            preparedShape = ShapeUtils::rotateShape(preparedShape, m_projectionCS, Rotation.getValue());
         }
         if (debugSection()) {
-            BRepTools::Write(m_cutShape, "DVSCutShape.brep");// debug
+            BRepTools::Write(m_cutShape, "DVSCutShape.brep");  // debug
             //            DrawUtil::dumpCS("DVS::makeSectionCut - CS to GO",
             //            viewAxis);
         }
     }
     catch (Standard_Failure& e1) {
-        Base::Console().warning("DVS::prepareShape - failed to build shape {} - {} **\n",
-                                getNameInDocument(),
-                                e1.GetMessageString());
+        Base::Console().warning(
+            "DVS::prepareShape - failed to build shape {} - {} **\n",
+            getNameInDocument(),
+            e1.GetMessageString()
+        );
     }
     return preparedShape;
 }
@@ -620,7 +646,7 @@ TopoDS_Shape DrawViewSection::makeCuttingTool(double shapeSize)
         return {};
     }
     if (debugSection()) {
-        BRepTools::Write(mkFace.Face(), "DVSSectionFace.brep");// debug
+        BRepTools::Write(mkFace.Face(), "DVSSectionFace.brep");  // debug
     }
     gp_Vec extrudeDir = shapeSize * gp_Vec(gpNormal);
     return BRepPrimAPI_MakePrism(mkFace.Face(), extrudeDir, false, true).Shape();
@@ -628,6 +654,8 @@ TopoDS_Shape DrawViewSection::makeCuttingTool(double shapeSize)
 
 void DrawViewSection::onSectionCutFinished()
 {
+    // an empty cut returns early from makeSectionCut without clearing the flag
+    waitingForCut(false);
     if (DU::isGuiUp()) {
         QObject::disconnect(connectCutWatcher);
         showProgressMessage(getNameInDocument(), "has finished making section cut");
@@ -635,7 +663,7 @@ void DrawViewSection::onSectionCutFinished()
 
     m_preparedShape = prepareShape(getShapeToPrepare(), m_shapeSize);
     if (debugSection()) {
-        BRepTools::Write(m_preparedShape, "DVSPreparedShape.brep");// debug
+        BRepTools::Write(m_preparedShape, "DVSPreparedShape.brep");  // debug
     }
 
     postSectionCutTasks();
@@ -652,8 +680,10 @@ TopoDS_Shape DrawViewSection::getShapeForGeometryBuild() const
     return m_preparedShape;
 }
 
-void DrawViewSection::assignFaceRepresentations(const std::vector<TechDraw::FacePtr>& faces,
-                                                const std::vector<TopoDS_Face>& occFaces)
+void DrawViewSection::assignFaceRepresentations(
+    const std::vector<TechDraw::FacePtr>& faces,
+    const std::vector<TopoDS_Face>& occFaces
+)
 {
     showProgressMessage(getNameInDocument(), "is mapping section faces");
 
@@ -662,7 +692,8 @@ void DrawViewSection::assignFaceRepresentations(const std::vector<TechDraw::Face
 
     // Collect the 3D faces identified as sections
     std::vector<TopoDS_Face> sectionFaces;
-    for (TopExp_Explorer explorer(unprojectedSectionFaces, TopAbs_FACE); explorer.More(); explorer.Next()) {
+    for (TopExp_Explorer explorer(unprojectedSectionFaces, TopAbs_FACE); explorer.More();
+         explorer.Next()) {
         sectionFaces.push_back(TopoDS::Face(explorer.Current()));
     }
 
@@ -688,8 +719,11 @@ void DrawViewSection::assignFaceRepresentations(const std::vector<TechDraw::Face
     }
 
     // Finally, create all geometry section faces from the OCC section faces
-    for (TopExp_Explorer explorer(m_sectionTopoDSFaces, TopAbs_FACE); explorer.More(); explorer.Next()) {
-        TechDraw::FacePtr sectionFace = std::make_shared<TechDraw::Face>(TopoDS::Face(explorer.Current()));
+    for (TopExp_Explorer explorer(m_sectionTopoDSFaces, TopAbs_FACE); explorer.More();
+         explorer.Next()) {
+        TechDraw::FacePtr sectionFace = std::make_shared<TechDraw::Face>(
+            TopoDS::Face(explorer.Current())
+        );
         m_tdSectionFaces.push_back(sectionFace);
     }
 
@@ -717,21 +751,21 @@ void DrawViewSection::postHlrTasks()
         return;
     }
     if (debugSection()) {
-        BRepTools::Write(faceIntersections, "DVSFaceIntersections.brep");// debug
+        BRepTools::Write(faceIntersections, "DVSFaceIntersections.brep");  // debug
     }
 
     m_sectionTopoDSFaces = alignSectionFaces(faceIntersections);
     if (debugSection()) {
-        BRepTools::Write(m_sectionTopoDSFaces, "DVSTopoSectionFaces.brep");// debug
+        BRepTools::Write(m_sectionTopoDSFaces, "DVSTopoSectionFaces.brep");  // debug
     }
     m_tdSectionFaces = makeTDSectionFaces(m_sectionTopoDSFaces);
 
     auto* dvp = dynamic_cast<TechDraw::DrawViewPart*>(BaseView.getValue());
     if (dvp) {
-        dvp->requestPaint();// to refresh section line
+        dvp->requestPaint();  // to refresh section line
     }
-    requestPaint();// this will be a duplicate paint if we are making a
-                   // standalone ComplexSection
+    requestPaint();  // this will be a duplicate paint if we are making a
+                     // standalone ComplexSection
 }
 
 // activities that depend on a valid section cut
@@ -771,18 +805,15 @@ TopoDS_Compound DrawViewSection::findSectionPlaneIntersections(const TopoDS_Shap
         // this shouldn't happen
         Base::Console().warning(
             "DrawViewSection::findSectionPlaneInter - {} - input shape is Null\n",
-            getNameInDocument());
+            getNameInDocument()
+        );
         return {};
     }
 
     gp_Pln plnSection = getSectionPlane();
     if (debugSection()) {
-        BRepBuilderAPI_MakeFace mkFace(plnSection,
-                                       -m_shapeSize,
-                                       m_shapeSize,
-                                       -m_shapeSize,
-                                       m_shapeSize);
-        BRepTools::Write(mkFace.Face(), "DVSSectionPlane.brep");// debug
+        BRepBuilderAPI_MakeFace mkFace(plnSection, -m_shapeSize, m_shapeSize, -m_shapeSize, m_shapeSize);
+        BRepTools::Write(mkFace.Face(), "DVSSectionPlane.brep");  // debug
         BRepTools::Write(shape, "DVSShapeToIntersect.brep");
     }
     BRep_Builder builder;
@@ -807,14 +838,18 @@ TopoDS_Compound DrawViewSection::findSectionPlaneIntersections(const TopoDS_Shap
 // move section faces to line up with cut shape
 TopoDS_Compound DrawViewSection::alignSectionFaces(const TopoDS_Shape& faceIntersections)
 {
-    TopoDS_Shape scaledSection = scaleAndRotate(ShapeUtils::centerShape(faceIntersections, SectionOrigin.getValue()));
+    TopoDS_Shape scaledSection = scaleAndRotate(
+        ShapeUtils::centerShape(faceIntersections, SectionOrigin.getValue())
+    );
     if (debugSection()) {
         BRepTools::Write(scaledSection, "DVSScaledSectionFaces.brep");
     }
 
-    if (handleFaces() && Preferences::faceFinderVersion() == FaceFinderVersion::v26_3 && identifyVoids()) {
-        // Face Finder v26.3 with voids identification active constructs projected section faces once all drawing faces
-        // are extracted, thus here we will only store the 3D section faces for later use and return an empty compound
+    if (handleFaces() && Preferences::faceFinderVersion() == FaceFinderVersion::v26_3
+        && identifyVoids()) {
+        // Face Finder v26.3 with voids identification active constructs projected section faces
+        // once all drawing faces are extracted, thus here we will only store the 3D section faces
+        // for later use and return an empty compound
         unprojectedSectionFaces = TopoDS::Compound(scaledSection);
         return TopoDS_Compound();
     }
@@ -832,7 +867,7 @@ TopoDS_Compound DrawViewSection::mapToPage(const TopoDS_Shape& shapeToAlign)
     //    Base::Console().message("DVS::mapToPage() - shapeToAlign.null: {}\n",
     //    shapeToAlign.IsNull());
     if (debugSection()) {
-        BRepTools::Write(shapeToAlign, "DVSShapeToAlign.brep");// debug
+        BRepTools::Write(shapeToAlign, "DVSShapeToAlign.brep");  // debug
     }
 
     BRep_Builder builder;
@@ -845,7 +880,7 @@ TopoDS_Compound DrawViewSection::mapToPage(const TopoDS_Shape& shapeToAlign)
         if (debugSection()) {
             std::stringstream ss;
             ss << "DVSFace" << iFace << ".brep";
-            BRepTools::Write(face, ss.str().c_str());// debug
+            BRepTools::Write(face, ss.str().c_str());  // debug
         }
 
 
@@ -857,7 +892,7 @@ TopoDS_Compound DrawViewSection::mapToPage(const TopoDS_Shape& shapeToAlign)
             if (debugSection()) {
                 std::stringstream ss;
                 ss << "DVSProjectedWire" << iFace << ".brep";
-                BRepTools::Write(projectedShape, ss.str().c_str());// debug
+                BRepTools::Write(projectedShape, ss.str().c_str());  // debug
             }
             std::vector<TopoDS_Edge> wireEdges;
             // projectedShape is just a bunch of edges. we have to rebuild the wire.
@@ -873,17 +908,17 @@ TopoDS_Compound DrawViewSection::mapToPage(const TopoDS_Shape& shapeToAlign)
 
         // validate section face wires
         std::vector<TopoDS_Wire> goodWires;
-        constexpr double minWireArea = 0.000001;// arbitrary very small face size
+        constexpr double minWireArea = 0.000001;  // arbitrary very small face size
         for (auto& wire : faceWires) {
             if (wire.IsNull()) {
                 continue;
             }
             if (!BRep_Tool::IsClosed(wire)) {
-                continue;// can not make a face from open wire
+                continue;  // can not make a face from open wire
             }
             double area = ShapeAnalysis::ContourArea(wire);
             if (area <= minWireArea) {
-                continue;// can not make a face from wire with no area
+                continue;  // can not make a face from wire with no area
             }
             goodWires.push_back(wire);
         }
@@ -892,8 +927,10 @@ TopoDS_Compound DrawViewSection::mapToPage(const TopoDS_Shape& shapeToAlign)
             // this may or may not be significant.  In the offset or noparallel
             // strategies, a profile segment that is parallel to the SectionNormal
             // will not generate a face.
-            Base::Console().log("DVS::mapToPage - {} - section face has no valid wires.\n",
-                                getNameInDocument());
+            Base::Console().log(
+                "DVS::mapToPage - {} - section face has no valid wires.\n",
+                getNameInDocument()
+            );
             continue;
         }
 
@@ -906,7 +943,7 @@ TopoDS_Compound DrawViewSection::mapToPage(const TopoDS_Shape& shapeToAlign)
         if (debugSection()) {
             std::stringstream ss;
             ss << "DVSFaceFromWires" << iFace << ".brep";
-            BRepTools::Write(holeyShape, ss.str().c_str());// debug
+            BRepTools::Write(holeyShape, ss.str().c_str());  // debug
         }
     }
 
@@ -943,8 +980,10 @@ TopoDS_Shape DrawViewSection::makeFaceFromWires(std::vector<TopoDS_Wire>& inWire
         }
 
         if (!mkFace.IsDone()) {
-            Base::Console().warning("DVS::makeFaceFromWires - {} - failed to make section face.\n",
-                                    getNameInDocument());
+            Base::Console().warning(
+                "DVS::makeFaceFromWires - {} - failed to make section face.\n",
+                getNameInDocument()
+            );
             return {};
         }
         faceToFix = mkFace.Face();
@@ -964,8 +1003,11 @@ std::vector<TechDraw::FacePtr> DrawViewSection::makeTDSectionFaces(const TopoDS_
     //    Base::Console().message("DVS::makeTDSectionFaces()\n");
     std::vector<TechDraw::FacePtr> tdSectionFaces;
 
-    for (TopExp_Explorer sectionExpl(topoDSFaces, TopAbs_FACE); sectionExpl.More(); sectionExpl.Next()) {
-        TechDraw::FacePtr sectionFace = std::make_shared<TechDraw::Face>(TopoDS::Face(sectionExpl.Current()));
+    for (TopExp_Explorer sectionExpl(topoDSFaces, TopAbs_FACE); sectionExpl.More();
+         sectionExpl.Next()) {
+        TechDraw::FacePtr sectionFace = std::make_shared<TechDraw::Face>(
+            TopoDS::Face(sectionExpl.Current())
+        );
         tdSectionFaces.push_back(sectionFace);
     }
 
@@ -980,7 +1022,7 @@ std::pair<Base::Vector3d, Base::Vector3d> DrawViewSection::sectionLineEnds()
     Base::Vector3d dir = getSectionDirectionOnBaseView();
 
     Base::Vector3d sectionOrg = SectionOrigin.getValue() - getBaseDVP()->getOriginalCentroid();
-    sectionOrg = getBaseDVP()->projectPoint(sectionOrg);// convert to base view CS
+    sectionOrg = getBaseDVP()->projectPoint(sectionOrg);  // convert to base view CS
     double halfSize = (getBaseDVP()->getSizeAlongVector(dir) / 2) * SectionLineStretch.getValue();
     result.first = sectionOrg + dir * halfSize;
     result.second = sectionOrg - dir * halfSize;
@@ -995,7 +1037,7 @@ Base::Vector3d DrawViewSection::getSectionDirectionOnBaseView()
     auto axis = getBaseDVP()->Direction.getValue();
     Base::Vector3d sectionLineDir = -axis.Cross(sNorm);
     sectionLineDir.Normalize();
-    sectionLineDir = getBaseDVP()->projectPoint(sectionLineDir);// convert to base view CS
+    sectionLineDir = getBaseDVP()->projectPoint(sectionLineDir);  // convert to base view CS
     sectionLineDir.Normalize();
 
     return sectionLineDir;
@@ -1087,14 +1129,18 @@ void DrawViewSection::setCSFromBase(const Base::Vector3d& localUnit)
 {
     gp_Ax2 newSectionCS = getBaseDVP()->localVectorToCS(localUnit);
 
-    Base::Vector3d vDir(newSectionCS.Direction().X(),
-                        newSectionCS.Direction().Y(),
-                        newSectionCS.Direction().Z());
+    Base::Vector3d vDir(
+        newSectionCS.Direction().X(),
+        newSectionCS.Direction().Y(),
+        newSectionCS.Direction().Z()
+    );
     Direction.setValue(vDir);
     SectionNormal.setValue(vDir);
-    Base::Vector3d vXDir(newSectionCS.XDirection().X(),
-                         newSectionCS.XDirection().Y(),
-                         newSectionCS.XDirection().Z());
+    Base::Vector3d vXDir(
+        newSectionCS.XDirection().X(),
+        newSectionCS.XDirection().Y(),
+        newSectionCS.XDirection().Z()
+    );
     XDirection.setValue(vXDir);
 }
 
@@ -1128,7 +1174,7 @@ gp_Ax2 DrawViewSection::getCSFromBase(const std::string& sectionName) const
     gp_Dir dvsDir;
     gp_Dir dvsXDir;
 
-    if (sectionName == "Up") {// looking up
+    if (sectionName == "Up") {  // looking up
         dvsDir = dvpUp.Reversed();
         dvsXDir = dvpRight;
     }
@@ -1137,8 +1183,8 @@ gp_Ax2 DrawViewSection::getCSFromBase(const std::string& sectionName) const
         dvsXDir = dvpRight;
     }
     else if (sectionName == "Left") {
-        dvsDir = dvpRight;          // dvpX
-        dvsXDir = dvpDir.Reversed();//-dvpZ
+        dvsDir = dvpRight;            // dvpX
+        dvsXDir = dvpDir.Reversed();  //-dvpZ
     }
     else if (sectionName == "Right") {
         dvsDir = dvpRight.Reversed();
@@ -1179,8 +1225,10 @@ gp_Ax2 DrawViewSection::getSectionCS() const
         sectionCS = gp_Ax2(gOrigin, gNormal, gXDir);
     }
     catch (...) {
-        Base::Console().error("DVS::getSectionCS - {} - failed to create section CS\n",
-                              getNameInDocument());
+        Base::Console().error(
+            "DVS::getSectionCS - {} - failed to create section CS\n",
+            getNameInDocument()
+        );
     }
     return sectionCS;
 }
@@ -1200,12 +1248,14 @@ std::vector<LineSet> DrawViewSection::getDrawableLines(int i)
         makeLineSets();
     }
     std::vector<LineSet> result;
-    return DrawGeomHatch::getTrimmedLinesSection(this,
-                                                 m_lineSets,
-                                                 getSectionTopoDSFace(i),
-                                                 HatchScale.getValue(),
-                                                 HatchRotation.getValue(),
-                                                 HatchOffset.getValue());
+    return DrawGeomHatch::getTrimmedLinesSection(
+        this,
+        m_lineSets,
+        getSectionTopoDSFace(i),
+        HatchScale.getValue(),
+        HatchRotation.getValue(),
+        HatchOffset.getValue()
+    );
 }
 
 TopoDS_Face DrawViewSection::getSectionTopoDSFace(int i)
@@ -1256,7 +1306,11 @@ void DrawViewSection::setupObject()
     DrawViewPart::setupObject();
 }
 
-void DrawViewSection::handleChangedPropertyType(Base::XMLReader &reader, const char * TypeName, App::Property * prop)
+void DrawViewSection::handleChangedPropertyType(
+    Base::XMLReader& reader,
+    const char* TypeName,
+    App::Property* prop
+)
 {
     DrawViewPart::handleChangedPropertyType(reader, TypeName, prop);
 
@@ -1296,9 +1350,7 @@ bool DrawViewSection::checkSectionCS() const
     vXDirection.Normalize();
     auto vDirection = Direction.getValue();
 
-    if (vNormal.Length() == 0 ||
-        vXDirection.Length() == 0 ||
-        vDirection.Length() == 0) {
+    if (vNormal.Length() == 0 || vXDirection.Length() == 0 || vDirection.Length() == 0) {
         return false;
     }
 
@@ -1322,9 +1374,7 @@ void DrawViewSection::makeLineSets()
     std::string fileSpec = PatIncluded.getValue();
     Base::FileInfo fi(fileSpec);
     if (!fi.isReadable()) {
-        Base::Console().message("{} can not read hatch file: {}\n",
-                                getNameInDocument(),
-                                fileSpec);
+        Base::Console().message("{} can not read hatch file: {}\n", getNameInDocument(), fileSpec);
         return;
     }
 
@@ -1381,9 +1431,10 @@ bool DrawViewSection::debugSection() const
 
 int DrawViewSection::prefCutSurface() const
 {
-    //NOLINTNEXTLINE
-    return Preferences::getPreferenceGroup("Decorations")
-        ->GetInt("CutSurfaceDisplay", 2);// default to SvgHatch
+    // NOLINTNEXTLINE
+    return Preferences::getPreferenceGroup("Decorations")->GetInt("CutSurfaceDisplay", 2);  // default
+                                                                                            // to
+                                                                                            // SvgHatch
 }
 
 bool DrawViewSection::showSectionEdges()
@@ -1405,7 +1456,7 @@ PROPERTY_SOURCE_TEMPLATE(TechDraw::DrawViewSectionPython, TechDraw::DrawViewSect
 template<>
 const char* TechDraw::DrawViewSectionPython::getViewProviderName() const
 {
-    return "TechDrawGui::ViewProviderDrawingView";
+    return "TechDrawGui::ViewProviderViewSection";
 }
 template<>
 PyObject* TechDraw::DrawViewSectionPython::getPyObject()
@@ -1420,4 +1471,4 @@ PyObject* TechDraw::DrawViewSectionPython::getPyObject()
 
 // explicit template instantiation
 template class TechDrawExport FeaturePythonT<TechDraw::DrawViewSection>;
-}// namespace App
+}  // namespace App
