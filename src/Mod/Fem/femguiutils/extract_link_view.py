@@ -268,8 +268,7 @@ class _TreeChoiceButton(QtGui.QToolButton):
         self.setPopupMode(QtGui.QToolButton.InstantPopup)
         self.addAction(self.popup)
 
-    QtCore.Slot(QtCore.QModelIndex)
-
+    @QtCore.Slot(QtCore.QModelIndex)
     def selectIndex(self, index):
         item = self.model.itemFromIndex(index)
 
@@ -370,8 +369,8 @@ class _SummaryWidget(QtGui.QWidget):
             self.viewButton.hide()
 
             self.warning = QtGui.QLabel(self)
-            self.warning.full_text = translate("FEM", "{}: Data source not available").format(
-                extractor.Label
+            self.warning.setText(
+                translate("FEM", "{}: Data source not available").format(extractor.Label)
             )
             hbox.addWidget(self.warning)
 
@@ -632,8 +631,7 @@ class ExtractLinkView(QtGui.QWidget):
 
         return None
 
-    QtCore.Slot(object, object)  # visualization data, extraction data
-
+    @QtCore.Slot(object, object)  # visualization data, extraction data
     def newVisualization(self, vis_data, ext_data):
 
         FreeCADGui.addModule(vis_data.module)
@@ -666,8 +664,7 @@ class ExtractLinkView(QtGui.QWidget):
         self._post_dialog._recompute()
         self.repopulate()
 
-    QtCore.Slot(object, object)  # visualization object, extraction data
-
+    @QtCore.Slot(object, object)  # visualization object, extraction data
     def addExtractionToVisualization(self, vis_obj, ext_data):
 
         FreeCADGui.addModule(ext_data.module)
@@ -691,8 +688,7 @@ class ExtractLinkView(QtGui.QWidget):
         self._post_dialog._recompute()
         self.repopulate()
 
-    QtCore.Slot(object, object)  # post object, extraction data
-
+    @QtCore.Slot(object, object)  # post object, extraction data
     def addExtractionToPostObject(self, post_obj, ext_data):
 
         FreeCADGui.addModule(ext_data.module)

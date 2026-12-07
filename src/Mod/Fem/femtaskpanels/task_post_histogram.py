@@ -143,18 +143,15 @@ class _TaskPanel(base_fempostpanel._BasePostTaskPanel):
         dialog.resize(1500, 900)
         dialog.show()
 
-    QtCore.Slot(int)
-
+    @QtCore.Slot(int)
     def binsChanged(self, bins):
         self.obj.ViewObject.Bins = bins
 
-    QtCore.Slot(int)
-
+    @QtCore.Slot(int)
     def typeChanged(self, idx):
         self.obj.ViewObject.Type = idx
 
-    QtCore.Slot(bool)
-
+    @QtCore.Slot(bool)
     def comulativeChanged(self, state):
         self.obj.ViewObject.Cumulative = state
 
@@ -170,22 +167,18 @@ class _TaskPanel(base_fempostpanel._BasePostTaskPanel):
     def yLabelChanged(self):
         self.obj.ViewObject.YLabel = self.view_widget.YLabel.text()
 
-    QtCore.Slot(int)
-
+    @QtCore.Slot(int)
     def legendPosChanged(self, idx):
         self.obj.ViewObject.LegendLocation = idx
 
-    QtCore.Slot(bool)
-
+    @QtCore.Slot(bool)
     def legendShowChanged(self, state):
         self.obj.ViewObject.Legend = state
 
-    QtCore.Slot(float)
-
+    @QtCore.Slot(float)
     def barWidthChanged(self, value):
         self.obj.ViewObject.BarWidth = value
 
-    QtCore.Slot(float)
-
+    @QtCore.Slot(float)
     def hatchWidthChanged(self, value):
         self.obj.ViewObject.HatchLineWidth = value

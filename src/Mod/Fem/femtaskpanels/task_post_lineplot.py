@@ -137,13 +137,11 @@ class _TaskPanel(base_fempostpanel._BasePostTaskPanel):
         dialog.resize(1500, 900)
         dialog.show()
 
-    QtCore.Slot(int)
-
+    @QtCore.Slot(int)
     def scaleChanged(self, idx):
         self.obj.ViewObject.Scale = idx
 
-    QtCore.Slot(bool)
-
+    @QtCore.Slot(bool)
     def gridChanged(self, state):
         self.obj.ViewObject.Grid = state
 
@@ -159,12 +157,10 @@ class _TaskPanel(base_fempostpanel._BasePostTaskPanel):
     def yLabelChanged(self):
         self.obj.ViewObject.YLabel = self.view_widget.YLabel.text()
 
-    QtCore.Slot(int)
-
+    @QtCore.Slot(int)
     def legendPosChanged(self, idx):
         self.obj.ViewObject.LegendLocation = idx
 
-    QtCore.Slot(bool)
-
+    @QtCore.Slot(bool)
     def legendShowChanged(self, state):
         self.obj.ViewObject.Legend = state
