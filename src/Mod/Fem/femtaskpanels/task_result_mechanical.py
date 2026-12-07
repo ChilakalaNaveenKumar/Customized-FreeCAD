@@ -472,9 +472,9 @@ class _TaskPanel:
                     ),
                 )
 
-    def user_defined_text(self, equation):
+    def user_defined_text(self):
+        # QPlainTextEdit.textChanged has no argument
         FreeCAD.FEM_dialog["results_type"] = "user"
-        self.result_widget.user_def_eq.toPlainText()
 
     def calculate(self):
         # Convert existing result values to numpy array

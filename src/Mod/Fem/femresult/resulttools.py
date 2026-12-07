@@ -134,7 +134,7 @@ def reset_mesh_color(resultobj):
         if resultobj.Mesh:
             resultobj.Mesh.ViewObject.NodeColor = {}
             resultobj.Mesh.ViewObject.ElementColor = {}
-            node_numbers = resultobj.Mesh.FemMesh.Nodes.keys()
+            node_numbers = list(resultobj.Mesh.FemMesh.Nodes.keys())
             zero_values = [0] * len(node_numbers)
             resultobj.Mesh.ViewObject.setNodeColorByScalars(node_numbers, zero_values)
 
