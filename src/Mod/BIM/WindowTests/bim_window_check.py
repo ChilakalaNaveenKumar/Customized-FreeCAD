@@ -400,6 +400,25 @@ def test_project_manager_reports_an_invalid_quantity():  # PIT-P0340
     App.closeDocument(doc.Name)
 
 
+def test_project_setup_finds_the_ifc_project_of_the_document():  # GH-20290
+    from bimcommands import BimProjectManager
+    from nativeifc import ifc_tools
+
+    doc = App.newDocument("ProjSetup")
+    project = ifc_tools.create_document_object(doc, silent=True)
+    doc.recompute()
+    Gui.Selection.clearSelection()
+    pm = BimProjectManager.BIM_ProjectManager()
+    pm.Activated()
+    check(
+        pm.project == project and not pm.form.groupNewProject.isEnabled(),
+        "Project Setup reuses the document's IFC project (%r, new project enabled %r)"
+        % (getattr(pm.project, "Name", pm.project), pm.form.groupNewProject.isEnabled()),
+    )
+    pm.form.hide()
+    App.closeDocument(doc.Name)
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
