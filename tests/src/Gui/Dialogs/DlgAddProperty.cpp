@@ -151,6 +151,16 @@ private Q_SLOTS:
         QVERIFY(!buttonBox->button(QDialogButtonBox::Ok)->isEnabled());
     }
 
+    // The dialog opens with the name field focused, not the group.
+    // see: https://github.com/FreeCAD/FreeCAD/issues/34542
+    void test_NameHasInitialFocus()  // NOLINT
+    {
+        Gui::Dialog::DlgAddProperty dlg(nullptr, varSet);
+        dlg.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&dlg));
+        QCOMPARE(dlg.focusWidget(), dlg.findChild<QLineEdit*>("lineEditName"));
+    }
+
 private:
     std::string docName;
     App::Document* doc {};
