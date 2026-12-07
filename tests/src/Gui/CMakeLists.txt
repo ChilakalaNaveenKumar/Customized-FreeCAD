@@ -31,6 +31,7 @@ add_executable(Gui_tests_run
         NavigationStyleWheelTest.cpp
         QuarterKeyboardTest.cpp
         SelectionTest.cpp
+        SoFCSelectionContextTest.cpp
         SoMouseWheelEventTest.cpp
 )
 
