@@ -246,6 +246,28 @@ TEST_F(ExpressionParserTest, simpleExpressionsParse)
     EXPECT_THAT(parseExpr("True mm"), IsQuantity(mm(1))) << "boolean constant treated as scalar";
 }
 
+// GH-14471: a number followed by a compound unit written with '*'
+TEST_F(ExpressionParserTest, compoundUnitWithProduct)
+{
+    EXPECT_THAT(parseExpr("1 mm*kg"), IsQuantity(App::any_cast<Base::Quantity>(parseExpr("1 (mm*kg)"))));
+    EXPECT_THAT(
+        parseExpr("2 mm*kg*s"),
+        IsQuantity(App::any_cast<Base::Quantity>(parseExpr("2 (mm*kg*s)")))
+    );
+    EXPECT_THAT(
+        parseExpr("1 mm*kg^2"),
+        IsQuantity(App::any_cast<Base::Quantity>(parseExpr("1 (mm*kg^2)")))
+    );
+    EXPECT_THAT(parseExpr("2000000 mm^2*kg/(s^3*A)"), IsQuantity(Base::Quantity::parse("2 V")));
+    EXPECT_THAT(
+        parseExpr("1 mm*kg + 1 (mm*kg)"),
+        IsQuantity(App::any_cast<Base::Quantity>(parseExpr("2 (mm*kg)")))
+    );
+    EXPECT_THAT(parseExpr("1mm * 3"), IsQuantity(mm(3))) << "a factor still multiplies";
+    EXPECT_THAT(parseExpr("pow(2, 3) * mm^3"), IsQuantity(mm3(8)))
+        << "combining dimensionless math with explicit units";
+}
+
 TEST_F(ExpressionParserTest, expressionUserInputKeepsGroupingSeparateFromDecimals)
 {
     const Base::NumericLocaleContext deDe {"de_DE", ",", ".", "+", "-", 3, 3, "0"};
@@ -383,12 +405,15 @@ TEST_F(ExpressionParserTest, expressionsWithMultiplyDivideParse)
     ) << "division of electrical quantities";
 }
 
-TEST_F(ExpressionParserTest, expressionsWithUnitsMultipliedDontParse_LikelyBug)
+TEST_F(ExpressionParserTest, expressionsWithUnitsMultipliedParse)
 {
     // https://github.com/FreeCAD/FreeCAD/issues/14471
     // https://github.com/FreeCAD/FreeCAD/issues/26470
-    EXPECT_THAT(parseExpr("10 mm * kg"), IsParserError(_));
-    EXPECT_THAT(parseExpr("1234000.00 mm*kg/s^2"), IsParserError(_));
+    EXPECT_THAT(
+        parseExpr("10 mm * kg"),
+        IsQuantity(App::any_cast<Base::Quantity>(parseExpr("10 (mm*kg)")))
+    );
+    EXPECT_THAT(parseExpr("1234000.00 mm*kg/s^2"), IsQuantity(Base::Quantity::parse("1234 N")));
 }
 
 TEST_F(ExpressionParserTest, dimensionlessExpressionsParseAsLongOrDouble)
@@ -433,8 +458,6 @@ TEST_F(ExpressionParserTest, expressionsThatLookValidButDoNotParse)
     // Documenting current behaviour
     // Note, for some/all of these, it's not clear to me whether it's intended that
     // it doesn't parse
-    EXPECT_THAT(parseExpr("pow(2, 3) * mm^3"), IsParserError(_))
-        << "combining dimensionless math with explicit units";
     EXPECT_THAT(parseExpr("(vector(1 mm,2 mm,3 mm)[0]) * 2"), IsParserError(_))
         << "extract component before arithmetic";
 }
