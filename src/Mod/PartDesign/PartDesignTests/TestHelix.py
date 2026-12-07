@@ -427,5 +427,30 @@ class TestHelix(unittest.TestCase):
         self.Doc.recompute()
         self.assertAlmostEqual(helix.Shape.Volume / 1e5, 6.0643, places=4)
 
+    def testModeChangeDropsFormulaOfDerivedParameter(self):
+        """GH-29727: a parameter that becomes derived loses its old formula"""
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.AttachmentSupport = (self.Doc.getObject("XZ_Plane"), [""])
+        sketch.MapMode = "FlatFace"
+        sketch.addGeometry(Part.Circle(Base.Vector(10, 0, 0), Base.Vector(0, 0, 1), 1))
+        self.Doc.recompute()
+        helix = body.newObject("PartDesign::AdditiveHelix", "Helix")
+        helix.Profile = sketch
+        helix.ReferenceAxis = (sketch, ["V_Axis"])
+        helix.Mode = "pitch-height-angle"
+        helix.Height = 20
+        helix.setExpression("Pitch", "2 * 2.5")
+        self.Doc.recompute()
+        self.assertAlmostEqual(helix.Turns, 4)
+        helix.Mode = "height-turns-angle"
+        helix.setExpression("Turns", "2 + 1")
+        self.Doc.recompute()
+        paths = [path for path, _ in helix.ExpressionEngine]
+        self.assertNotIn("Pitch", paths)
+        self.assertIn("Turns", paths)
+        self.assertAlmostEqual(helix.Pitch.Value, 20 / 3)
+        self.assertTrue(helix.isValid())
+
     def tearDown(self):
         FreeCAD.closeDocument("PartDesignTestHelix")

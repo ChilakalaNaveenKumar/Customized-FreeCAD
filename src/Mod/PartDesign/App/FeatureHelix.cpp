@@ -44,6 +44,7 @@
 #include <gp_Ax3.hxx>
 
 #include <Standard_Version.hxx>
+#include <App/ObjectIdentifier.h>
 #include <Base/Axis.h>
 #include <Base/Exception.h>
 #include <Base/Placement.h>
@@ -749,6 +750,20 @@ void Helix::onChanged(const App::Property* prop)
         // Depending on the mode, the derived properties are set read-only
         auto inputMode = static_cast<HelixMode>(Mode.getValue());
         setReadWriteStatusForMode(inputMode);
+        // a parameter that became derived drops its formula, it is computed now
+        if (!isRestoring()) {
+            for (App::Property* param :
+                 {static_cast<App::Property*>(&Pitch),
+                  static_cast<App::Property*>(&Height),
+                  static_cast<App::Property*>(&Turns),
+                  static_cast<App::Property*>(&Angle),
+                  static_cast<App::Property*>(&Growth)}) {
+                App::ObjectIdentifier path(*param);
+                if (param->testStatus(App::Property::ReadOnly) && getExpression(path).expression) {
+                    setExpression(path, nullptr);
+                }
+            }
+        }
     }
 
     // Reflect Operation property value to deprectated Outside
