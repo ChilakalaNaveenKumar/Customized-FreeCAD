@@ -1087,6 +1087,7 @@ bool MainWindow::closeAllDocuments(bool close)
             if (*it == activeDoc) {
                 docs.erase(it);
                 docs.insert(docs.begin(), activeDoc);
+                break;
             }
         }
     }
