@@ -290,7 +290,7 @@ def Create(baseObject, name="DressupPathBoundary2", mode=0):
     obj = FreeCAD.ActiveDocument.addObject("Path::FeaturePython", name)
     ObjectDressup(obj, baseObject)
     job = PathUtils.findParentJob(baseObject)
-    job.Proxy.addOperation(obj, baseObject)
+    job.Proxy.addOperation(obj, baseObject, True)
     ViewProviderDressup(obj.ViewObject)
     FreeCAD.ActiveDocument.commitTransaction()
     obj.ViewObject.Document.setEdit(obj.ViewObject, mode)

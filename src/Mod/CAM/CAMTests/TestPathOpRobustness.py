@@ -15,6 +15,7 @@ import Path.Base.Property as PathProperty
 import Path.Base.SetupSheetOpPrototype as PathPrototype
 import Path.Main.Job as PathJob
 import PathScripts.PathUtils as PathUtils
+import Path.Dressup.Tags as PathDressupTags
 import Path.Op.Custom as PathCustom
 import Path.Op.Probe as PathProbe
 from Path.Tool.shape.doc import get_unset_value_for
@@ -195,3 +196,24 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
         params = {"X": 1.0, "Y": 2.0, "Z": -5.0, "R": 2.0, "F": 100.0, "Q": 0.0}
         gcode = module.drill_translate(["G83", "X1", "Y2"], "G83", params)
         self.assertIn("G1 Z-5.000", gcode)
+
+    def test94_tag_dressup_replaces_base_in_job(self):
+        """Creating a tag dressup from Python leaves only the dressup in Job.Operations."""
+        op = PathCustom.Create("Op", parentJob=self.job)
+        op.ToolController.Tool.Diameter = 5.0
+        op.Gcode = [
+            "G0 X0 Y0 Z5",
+            "G1 Z-1 F100",
+            "G1 X20 Y0",
+            "G1 X20 Y20",
+            "G1 X0 Y20",
+            "G1 X0 Y0",
+        ]
+        self.doc.recompute()
+
+        dressup = PathDressupTags.Create(op)
+        self.doc.recompute()
+
+        group = self.job.Operations.Group
+        self.assertIn(dressup, group)
+        self.assertNotIn(op, group)
