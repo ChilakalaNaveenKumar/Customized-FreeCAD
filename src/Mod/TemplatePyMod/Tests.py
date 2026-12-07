@@ -21,7 +21,8 @@ class ParameterTestCase(unittest.TestCase):
         # check on Group creation
         Temp = self.TestPar.GetGroup("44")
         self.assertTrue(self.TestPar.HasGroup("44"),"Test on created group failed")
-        # check on Deletion
+        # check on Deletion: the group stays while a handle to it is alive
+        Temp = None
         self.TestPar.RemGroup("44")
         self.assertTrue(not self.TestPar.HasGroup("44"),"Test on delete group failed")
         Temp =0
@@ -71,14 +72,14 @@ class ParameterTestCase(unittest.TestCase):
         # Parameter testing
         #FreeCAD.PrintLog("Base::ParameterTestCase::testNesting\n")
         for i in range(50):
-            self.TestPar.SetFloat(i,4711.4711)
-            self.TestPar.SetInt(i,4711)
-            self.TestPar.SetBool(i,1)
-            Temp = self.TestPar.GetGroup(i)
+            self.TestPar.SetFloat(str(i),4711.4711)
+            self.TestPar.SetInt(str(i),4711)
+            self.TestPar.SetBool(str(i),1)
+            Temp = self.TestPar.GetGroup(str(i))
             for l in range(50):
-                Temp.SetFloat(l,4711.4711)
-                Temp.SetInt(l,4711)
-                Temp.SetBool(l,1)
+                Temp.SetFloat(str(l),4711.4711)
+                Temp.SetInt(str(l),4711)
+                Temp.SetBool(str(l),1)
         Temp = 0
         
     def testExportImport(self):
@@ -93,9 +94,11 @@ class ParameterTestCase(unittest.TestCase):
         Temp.SetInt("ExTest",4711)
         Temp.SetString("ExTest","4711")
         Temp.SetBool("ExTest",1)
-        self.TestPar.Export("ExportTest.FCExport")
+        import os, tempfile
+        exportFile = os.path.join(tempfile.mkdtemp(), "ExportTest.FCExport")
+        self.TestPar.Export(exportFile)
         Temp = self.TestPar.GetGroup("ImportTest")
-        Temp.Import("ExportTest.FCExport")
+        Temp.Import(exportFile)
         self.assertTrue(Temp.GetFloat("ExTest") == 4711.4711,"ExportImport error")
         Temp = 0
         
