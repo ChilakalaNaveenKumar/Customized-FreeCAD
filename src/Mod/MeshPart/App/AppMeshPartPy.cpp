@@ -585,6 +585,20 @@ private:
 #endif
         }
 
+        // a bare shape would match the all-optional user format below, so test it first
+        PyErr_Clear();
+        if (args.size() == 1 && kwds.length() == 0
+            && PyArg_ParseTuple(args.ptr(), "O!", &(Part::TopoShapePy::Type), &shape)) {
+            MeshPart::Mesher mesher(static_cast<Part::TopoShapePy*>(shape)->getTopoShapePtr()->getShape());
+#if defined (HAVE_NETGEN)
+            mesher.setMethod(MeshPart::Mesher::Netgen);
+#else
+            mesher.setMethod(MeshPart::Mesher::Mefisto);
+            mesher.setRegular(true);
+#endif
+            return runMesher(mesher);
+        }
+
         static const std::array<const char *, 10> kwds_user{"Shape", "GrowthRate", "SegPerEdge", "SegPerRadius",
                                                             "SecondOrder", "Optimize", "AllowQuad", "MinLength",
                                                             "MaxLength", nullptr};
@@ -608,18 +622,6 @@ private:
 #else
             throw Py::RuntimeError("SMESH was built without NETGEN support");
 #endif
-        }
-
-        PyErr_Clear();
-        if (PyArg_ParseTuple(args.ptr(), "O!", &(Part::TopoShapePy::Type), &shape)) {
-            MeshPart::Mesher mesher(static_cast<Part::TopoShapePy*>(shape)->getTopoShapePtr()->getShape());
-#if defined (HAVE_NETGEN)
-            mesher.setMethod(MeshPart::Mesher::Netgen);
-#else
-            mesher.setMethod(MeshPart::Mesher::Mefisto);
-            mesher.setRegular(true);
-#endif
-            return runMesher(mesher);
         }
 
         throw Py::TypeError("Wrong arguments");

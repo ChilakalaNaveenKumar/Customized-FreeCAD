@@ -24,8 +24,8 @@
 
 #include <algorithm>
 
+#include <BRepBuilderAPI_Copy.hxx>
 #include <BRepMesh_IncrementalMesh.hxx>
-#include <BRepTools.hxx>
 #include <Standard_Version.hxx>
 #include <TopoDS_Shape.hxx>
 
@@ -226,13 +226,15 @@ Mesher::~Mesher() = default;
 
 Mesh::MeshObject* Mesher::createStandard() const
 {
+    // mesh a copy so the triangulation of the caller's shape is left alone
+    TopoDS_Shape meshed = shape;
     if (!shape.IsNull()) {
-        BRepTools::Clean(shape);
-        BRepMesh_IncrementalMesh aMesh(shape, deflection, relative, angularDeflection);
+        meshed = BRepBuilderAPI_Copy(shape, Standard_False, Standard_False).Shape();
+        BRepMesh_IncrementalMesh aMesh(meshed, deflection, relative, angularDeflection);
     }
 
     std::vector<Part::TopoShape::Domain> domains;
-    Part::TopoShape(shape).getDomains(domains);
+    Part::TopoShape(meshed).getDomains(domains);
 
     BrepMesh brepmesh(this->segments, this->colors);
     return brepmesh.create(domains);
