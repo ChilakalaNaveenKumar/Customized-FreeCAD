@@ -118,12 +118,15 @@ public:
         }
         else if (strcmp(Reason, "InvertZoom") == 0) {
             page->m_invertZoom = rGrp.GetBool("InvertZoom", true);
+            page->refreshNavStyleZoom();
         }
         else if (strcmp(Reason, "ZoomStep") == 0) {
             page->m_zoomIncrement = rGrp.GetFloat("ZoomStep", 0.0f);
+            page->refreshNavStyleZoom();
         }
         else if (strcmp(Reason, "ZoomAtCursor") == 0) {
             page->m_atCursor = rGrp.GetBool("ZoomAtCursor", true);
+            page->refreshNavStyleZoom();
             if (page->m_atCursor) {
                 page->setResizeAnchor(QGVPage::AnchorUnderMouse);
                 page->setTransformationAnchor(QGVPage::AnchorUnderMouse);
@@ -226,6 +229,13 @@ void QGVPage::initNavigationStyle()
 {
     std::string navParm = getNavStyleParameter();
     setNavigationStyle(navParm);
+}
+
+void QGVPage::refreshNavStyleZoom()
+{
+    if (m_navStyle) {
+        m_navStyle->refreshZoomPreferences();
+    }
 }
 
 void QGVPage::setNavigationStyle(std::string navParm)

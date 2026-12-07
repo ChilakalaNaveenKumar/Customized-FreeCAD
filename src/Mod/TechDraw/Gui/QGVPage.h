@@ -160,6 +160,8 @@ protected:
 
     void initNavigationStyle();
     void setNavigationStyle(std::string navParm);
+    //! the navigation style re-reads the zoom preferences
+    void refreshNavStyleZoom();
 
     void createStandardCursors();
 

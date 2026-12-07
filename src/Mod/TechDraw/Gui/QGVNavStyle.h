@@ -63,6 +63,8 @@ private:
 class TechDrawGuiExport QGVNavStyle : public Base::BaseClass
 {
 public:
+    //! re-read InvertZoom, ZoomAtCursor and ZoomStep from the preferences
+    void refreshZoomPreferences();
     explicit QGVNavStyle(QGVPage* qgvp);
     ~QGVNavStyle() override;
 

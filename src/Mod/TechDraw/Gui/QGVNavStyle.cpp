@@ -47,14 +47,8 @@ QGVNavStyle::QGVNavStyle(QGVPage* qgvp) : m_viewer(qgvp) { initialize(); }
 
 QGVNavStyle::~QGVNavStyle() {}
 
-void QGVNavStyle::initialize()
+void QGVNavStyle::refreshZoomPreferences()
 {
-    this->button1down = false;
-    this->button2down = false;
-    this->button3down = false;
-    this->ctrldown = false;
-    this->shiftdown = false;
-    this->altdown = false;
     this->invertZoom = App::GetApplication()
                            .GetParameterGroupByPath("User parameter:BaseApp/Preferences/View")
                            ->GetBool("InvertZoom", true);
@@ -64,6 +58,17 @@ void QGVNavStyle::initialize()
     this->zoomStep = App::GetApplication()
                          .GetParameterGroupByPath("User parameter:BaseApp/Preferences/View")
                          ->GetFloat("ZoomStep", 0.2f);
+}
+
+void QGVNavStyle::initialize()
+{
+    this->button1down = false;
+    this->button2down = false;
+    this->button3down = false;
+    this->ctrldown = false;
+    this->shiftdown = false;
+    this->altdown = false;
+    refreshZoomPreferences();
 
     m_reversePan = Preferences::getPreferenceGroup("General")->GetInt("KbPan", 1);
     m_reverseScroll = Preferences::getPreferenceGroup("General")->GetInt("KbScroll", 1);
@@ -291,10 +296,15 @@ void QGVNavStyle::handleWheelEvent(QWheelEvent* event)
 void QGVNavStyle::zoom(double factor)
 {
     constexpr double minimumScale(0.01);
+    // Qt crashes drawing text at extreme magnification (GH-29074)
+    constexpr double maximumScale(100.0);
     QTransform transform = getViewer()->transform();
     double xScale = transform.m11();
     if (xScale <= minimumScale && factor < 1.0) {
         //don't scale any smaller than this
+        return;
+    }
+    if (xScale >= maximumScale && factor > 1.0) {
         return;
     }
 

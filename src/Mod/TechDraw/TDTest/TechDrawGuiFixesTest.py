@@ -889,5 +889,103 @@ class TechDrawGuiFixesTest(unittest.TestCase):
         self.assertAlmostEqual(back, 10.0 - 3.0 + brokenBack.Gap.Value, delta=0.01)
 
 
+    def testRichAnnotationOfAViewSitsAtItsOffset(self):
+        """PIT-P0765: a rich annotation that belongs to a view is a child of that view's item at (X, -Y)"""
+        import TechDrawGui
+
+        anno = self.doc.addObject("TechDraw::DrawRichAnno", "Anno")
+        self.page.addView(anno)
+        anno.AnnoParent = self.view
+        anno.X, anno.Y = 20.0, 10.0
+        anno.AnnoText = "note"
+        self.doc.recompute()
+        self.waitForViews()
+        wait(500)
+        scene = TechDrawGui.getSceneForPage(self.page)
+        parentItem = self.viewItem(self.view)
+        item = [i for i in scene.items() if i.data(0) == "QGIV" and i.data(1) == anno.Name][0]
+        self.assertEqual(item.parentItem(), parentItem)
+        # scene units are 1/Rez of a millimetre
+        pos = item.pos()
+        self.assertAlmostEqual(pos.x(), 20.0 * 10.0, delta=1.0, msg=str(pos))
+        self.assertAlmostEqual(pos.y(), -10.0 * 10.0, delta=1.0, msg=str(pos))
+
+
+    def testRichTextEditorStartsInTheLabelFont(self):
+        """GH-28129: a rich text annotation is drawn in the label font of the preferences"""
+        import TechDrawGui
+
+        anno = self.doc.addObject("TechDraw::DrawRichAnno", "AnnoFont")
+        self.page.addView(anno)
+        anno.AnnoText = "note"
+        self.doc.recompute()
+        self.waitForViews()
+        wait(500)
+        family = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/Labels").GetString(
+            "LabelFont", "osifont"
+        )
+        scene = TechDrawGui.getSceneForPage(self.page)
+        item = [i for i in scene.items() if i.data(0) == "QGIV" and i.data(1) == anno.Name][0]
+        fams = []
+        for child in item.childItems():
+            obj = child.toGraphicsObject()
+            if isinstance(obj, QtWidgets.QGraphicsTextItem):
+                fams.append((obj.font().family(), obj.document().defaultFont().family(), obj.toPlainText()))
+        self.assertIn((family, family, "note"), fams)
+
+
+    def wheelScale(self, delta):
+        """scale of the page view after one wheel click of the given direction"""
+        import TechDrawGui
+
+        scene = TechDrawGui.getSceneForPage(self.page)
+        view = [v for v in FreeCADGui.getMainWindow().findChildren(QtWidgets.QGraphicsView) if v.scene() == scene][0]
+        before = view.transform().m11()
+        center = QtCore.QPointF(view.viewport().rect().center())
+        event = QtGui.QWheelEvent(
+            center,
+            view.viewport().mapToGlobal(center.toPoint()),
+            QtCore.QPoint(0, 0),
+            QtCore.QPoint(0, delta),
+            QtCore.Qt.NoButton,
+            QtCore.Qt.NoModifier,
+            QtCore.Qt.NoScrollPhase,
+            False,
+        )
+        QtWidgets.QApplication.sendEvent(view.viewport(), event)
+        wait(20)
+        return view.transform().m11() / before
+
+    def testInvertZoomPreferenceReachesThePageView(self):
+        """PIT-P0770: changing View/InvertZoom turns the wheel direction of an open page"""
+        group = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View")
+        old = group.GetBool("InvertZoom", True)
+        try:
+            group.SetBool("InvertZoom", False)
+            wait(100)
+            plain = self.wheelScale(120)
+            group.SetBool("InvertZoom", True)
+            wait(100)
+            inverted = self.wheelScale(120)
+        finally:
+            group.SetBool("InvertZoom", old)
+        self.assertNotAlmostEqual(plain, 1.0, delta=0.001)
+        self.assertEqual(plain > 1.0, inverted < 1.0, (plain, inverted))
+
+    def testZoomInStopsAtAMaximumScale(self):
+        """GH-29074: wheel zoom stops at a maximum magnification (Qt crashes drawing text far beyond it)"""
+        import TechDrawGui
+
+        scene = TechDrawGui.getSceneForPage(self.page)
+        view = [v for v in FreeCADGui.getMainWindow().findChildren(QtWidgets.QGraphicsView) if v.scene() == scene][0]
+        biggest = 0.0
+        for delta in (120, -120):
+            for _ in range(80):
+                self.wheelScale(delta)
+                biggest = max(biggest, view.transform().m11())
+        self.assertLessEqual(biggest, 120.0)
+        self.assertGreater(biggest, 20.0)
+
+
 if __name__ == "__main__":
     unittest.main()
