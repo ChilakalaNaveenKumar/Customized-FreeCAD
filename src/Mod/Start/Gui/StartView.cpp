@@ -329,7 +329,14 @@ void StartView::newDraftFile()
 {
     Gui::Application::Instance->commandManager().runCommandByName("Std_New");
     Gui::Application::Instance->activateWorkbench("DraftWorkbench");
-    Gui::Application::Instance->commandManager().runCommandByName("Std_ViewTop");
+    // Draft's "defaultWP" preference: 0 auto, 1 top, 2 front, 3 side
+    const auto defaultWP = App::GetApplication()
+                               .GetParameterGroupByPath("User parameter:BaseApp/Preferences/Mod/Draft")
+                               ->GetInt("defaultWP", 0);
+    const char* view = defaultWP == 2 ? "Std_ViewFront"
+        : defaultWP == 3              ? "Std_ViewRight"
+                                      : "Std_ViewTop";
+    Gui::Application::Instance->commandManager().runCommandByName(view);
     postStart(PostStartBehavior::doNotSwitchWorkbench);
 }
 
