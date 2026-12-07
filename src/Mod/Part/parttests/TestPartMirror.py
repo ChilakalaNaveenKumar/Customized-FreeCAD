@@ -31,9 +31,14 @@ add test to validate App:Link placement
 import unittest
 import FreeCAD as App
 import Part
-import Draft
+
+try:
+    import Draft
+except ImportError:
+    Draft = None
 
 
+@unittest.skipIf(Draft is None, "Draft workbench is not available")
 class TestPartMirroringRegression(unittest.TestCase):
     """Regression test for GitHub issue #27365.
 
