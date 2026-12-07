@@ -4,16 +4,13 @@ import sys
 
 # sys.path.append("")
 
-from PySide import QtGui
+from PySide6 import QtWidgets
 import FreeCADGui
 
 
-class MainWindow(QtGui.QMainWindow):
+class MainWindow(QtWidgets.QMainWindow):
     def __init__(self, parent=None):
         super(MainWindow, self).__init__(parent)
-        from PySide import QtNetwork
-
-        QtNetwork.QNetworkConfigurationManager()
 
     def showEvent(self, event):
         FreeCADGui.showMainWindow()
@@ -35,8 +32,8 @@ class MainWindow(QtGui.QMainWindow):
         FreeCADGui.activateWorkbench("BlankWorkbench")
 
 
-app = QtGui.QApplication(sys.argv)
+app = QtWidgets.QApplication(sys.argv)
 mw = MainWindow()
 mw.resize(1200, 800)
 mw.show()
-app.exec_()
+app.exec()

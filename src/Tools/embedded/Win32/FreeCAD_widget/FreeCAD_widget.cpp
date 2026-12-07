@@ -254,10 +254,18 @@ void OnLoadFreeCAD(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
         }
         PyObject* main = PyImport_AddModule("__main__");
         PyObject* dict = PyModule_GetDict(main);
+        // escape the folder for the Python string literal, so a quote in it cannot end the string
+        std::string quoted;
+        for (char c : path) {
+            if (c == '"' || c == '\\') {
+                quoted += '\\';
+            }
+            quoted += c;
+        }
         std::stringstream cmd;
         cmd << "import sys,os\n"
-            << "sys.path.append(\"" << path << "\")\n"
-            << "os.chdir(\"" << path << "\")\n"
+            << "sys.path.append(\"" << quoted << "\")\n"
+            << "os.chdir(\"" << quoted << "\")\n"
             << "import FreeCADGui\n"
             << "FreeCADGui.showMainWindow()\n";
 
@@ -272,12 +280,14 @@ void OnLoadFreeCAD(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
         else {
             PyObject *ptype, *pvalue, *ptrace;
             PyErr_Fetch(&ptype, &pvalue, &ptrace);
-            PyObject* pystring = PyObject_Str(pvalue);
-            const char* error = PyUnicode_AsUTF8(pystring);
+            PyObject* pystring = pvalue ? PyObject_Str(pvalue) : NULL;
+            const char* error = pystring ? PyUnicode_AsUTF8(pystring) : "unknown error";
             MessageBox(0, error, "Error", MB_OK);
-            Py_DECREF(pystring);
+            Py_XDECREF(pystring);
+            Py_XDECREF(ptype);
+            Py_XDECREF(pvalue);
+            Py_XDECREF(ptrace);
         }
-        Py_DECREF(dict);
     }
 }
 
@@ -294,12 +304,14 @@ void OnNewDocument(HWND hWnd)
     else {
         PyObject *ptype, *pvalue, *ptrace;
         PyErr_Fetch(&ptype, &pvalue, &ptrace);
-        PyObject* pystring = PyObject_Str(pvalue);
-        const char* error = PyUnicode_AsUTF8(pystring);
+        PyObject* pystring = pvalue ? PyObject_Str(pvalue) : NULL;
+        const char* error = pystring ? PyUnicode_AsUTF8(pystring) : "unknown error";
         MessageBox(hWnd, error, "Error", MB_OK);
-        Py_DECREF(pystring);
+        Py_XDECREF(pystring);
+        Py_XDECREF(ptype);
+        Py_XDECREF(pvalue);
+        Py_XDECREF(ptrace);
     }
-    Py_DECREF(dict);
 }
 
 void OnEmbedWidget(HWND hWnd)
@@ -329,10 +341,12 @@ void OnEmbedWidget(HWND hWnd)
     else {
         PyObject *ptype, *pvalue, *ptrace;
         PyErr_Fetch(&ptype, &pvalue, &ptrace);
-        PyObject* pystring = PyObject_Str(pvalue);
-        const char* error = PyUnicode_AsUTF8(pystring);
+        PyObject* pystring = pvalue ? PyObject_Str(pvalue) : NULL;
+        const char* error = pystring ? PyUnicode_AsUTF8(pystring) : "unknown error";
         MessageBox(hWnd, error, "Error", MB_OK);
-        Py_DECREF(pystring);
+        Py_XDECREF(pystring);
+        Py_XDECREF(ptype);
+        Py_XDECREF(pvalue);
+        Py_XDECREF(ptrace);
     }
-    Py_DECREF(dict);
 }

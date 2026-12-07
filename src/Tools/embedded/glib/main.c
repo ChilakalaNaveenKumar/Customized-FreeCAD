@@ -8,13 +8,16 @@ static void helloWorld(GtkWidget* wid, GtkWidget* win)
 {
     PyObject* mmod = PyImport_AddModule("__main__");
     PyObject* dict = PyModule_GetDict(mmod);
-    PyRun_String(
-        "import sys\n"
-        "sys.path.append(\"/home/werner/FreeCAD/lib\")",
-        Py_file_input,
-        dict,
-        dict
-    );
+    /* the FreeCAD lib folder comes from FREECAD_LIB, e.g. /usr/lib/freecad/lib */
+    const char* lib = getenv("FREECAD_LIB");
+    if (lib) {
+        PyObject* path = PySys_GetObject("path");
+        PyObject* item = PyUnicode_DecodeFSDefault(lib);
+        if (path && item) {
+            PyList_Append(path, item);
+        }
+        Py_XDECREF(item);
+    }
     PyObject* result = PyRun_String(
         "import FreeCADGui\n"
         "FreeCADGui.showMainWindow()",
@@ -28,8 +31,8 @@ static void helloWorld(GtkWidget* wid, GtkWidget* win)
     else {
         PyObject *ptype, *pvalue, *ptrace;
         PyErr_Fetch(&ptype, &pvalue, &ptrace);
-        PyObject* pystring = PyObject_Str(pvalue);
-        const char* error = PyUnicode_AsUTF8(pystring);
+        PyObject* pystring = pvalue ? PyObject_Str(pvalue) : NULL;
+        const char* error = pystring ? PyUnicode_AsUTF8(pystring) : "unknown error";
 
         GtkWidget* dialog = NULL;
         dialog = gtk_message_dialog_new(
@@ -44,9 +47,12 @@ static void helloWorld(GtkWidget* wid, GtkWidget* win)
         gtk_dialog_run(GTK_DIALOG(dialog));
         gtk_widget_destroy(dialog);
 
-        Py_DECREF(pystring);
+        Py_XDECREF(pystring);
+        Py_XDECREF(ptype);
+        Py_XDECREF(pvalue);
+        Py_XDECREF(ptrace);
     }
-    Py_DECREF(dict);
+    /* dict is borrowed from __main__ and must not be released */
 }
 
 int main(int argc, char* argv[])

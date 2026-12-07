@@ -7,23 +7,23 @@
 #
 # WARNING! All changes made in this file will be lost!
 
-from PySide import QtCore, QtGui
+from PySide6 import QtCore, QtGui, QtWidgets
 
 
 class Ui_MainWindow(object):
     def setupUi(self, MainWindow):
         MainWindow.setObjectName("MainWindow")
         MainWindow.resize(800, 600)
-        self.centralwidget = QtGui.QWidget(MainWindow)
+        self.centralwidget = QtWidgets.QWidget(MainWindow)
         self.centralwidget.setObjectName("centralwidget")
         MainWindow.setCentralWidget(self.centralwidget)
-        self.menubar = QtGui.QMenuBar(MainWindow)
+        self.menubar = QtWidgets.QMenuBar(MainWindow)
         self.menubar.setGeometry(QtCore.QRect(0, 0, 800, 25))
         self.menubar.setObjectName("menubar")
-        self.menuFreeCAD = QtGui.QMenu(self.menubar)
+        self.menuFreeCAD = QtWidgets.QMenu(self.menubar)
         self.menuFreeCAD.setObjectName("menuFreeCAD")
         MainWindow.setMenuBar(self.menubar)
-        self.statusbar = QtGui.QStatusBar(MainWindow)
+        self.statusbar = QtWidgets.QStatusBar(MainWindow)
         self.statusbar.setObjectName("statusbar")
         MainWindow.setStatusBar(self.statusbar)
         self.actionEmbed = QtGui.QAction(MainWindow)
@@ -41,26 +41,8 @@ class Ui_MainWindow(object):
         QtCore.QMetaObject.connectSlotsByName(MainWindow)
 
     def retranslateUi(self, MainWindow):
-        MainWindow.setWindowTitle(
-            QtGui.QApplication.translate(
-                "MainWindow", "MainWindow", None, QtGui.QApplication.UnicodeUTF8
-            )
-        )
-        self.menuFreeCAD.setTitle(
-            QtGui.QApplication.translate(
-                "MainWindow", "FreeCAD", None, QtGui.QApplication.UnicodeUTF8
-            )
-        )
-        self.actionEmbed.setText(
-            QtGui.QApplication.translate(
-                "MainWindow", "Embed", None, QtGui.QApplication.UnicodeUTF8
-            )
-        )
-        self.actionDocument.setText(
-            QtGui.QApplication.translate(
-                "MainWindow", "Document", None, QtGui.QApplication.UnicodeUTF8
-            )
-        )
-        self.actionCube.setText(
-            QtGui.QApplication.translate("MainWindow", "Cube", None, QtGui.QApplication.UnicodeUTF8)
-        )
+        MainWindow.setWindowTitle(QtCore.QCoreApplication.translate("MainWindow", "MainWindow"))
+        self.menuFreeCAD.setTitle(QtCore.QCoreApplication.translate("MainWindow", "FreeCAD"))
+        self.actionEmbed.setText(QtCore.QCoreApplication.translate("MainWindow", "Embed"))
+        self.actionDocument.setText(QtCore.QCoreApplication.translate("MainWindow", "Document"))
+        self.actionCube.setText(QtCore.QCoreApplication.translate("MainWindow", "Cube"))

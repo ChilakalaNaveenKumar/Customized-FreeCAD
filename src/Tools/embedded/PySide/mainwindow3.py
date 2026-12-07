@@ -4,29 +4,21 @@ import sys
 
 # sys.path.append("")
 
-from PySide import QtCore, QtGui
+from PySide6 import QtCore, QtGui, QtWidgets
 import FreeCAD, FreeCADGui
-import ctypes
 
 from ui_mainwindow import Ui_MainWindow
 
 
-class MainWindow(QtGui.QMainWindow):
+class MainWindow(QtWidgets.QMainWindow):
     def __init__(self, parent=None):
         super(MainWindow, self).__init__(parent)
-        from PySide import QtNetwork
-
-        QtNetwork.QNetworkConfigurationManager()
 
     @QtCore.Slot()
     def on_actionEmbed_triggered(self):
         FreeCADGui.showMainWindow()
-        hwnd = self.winId()
-        PyCObject_AsVoidPtr = ctypes.PYFUNCTYPE(ctypes.c_void_p, ctypes.py_object)(
-            ("PyCObject_AsVoidPtr", ctypes.pythonapi)
-        )
-        addr = PyCObject_AsVoidPtr(hwnd)
-        FreeCADGui.embedToWindow(hex(addr))
+        # PySide6 returns the native window handle as an integer
+        FreeCADGui.embedToWindow(hex(int(self.winId())))
 
         # Need version >= 0.16.5949
         class BlankWorkbench(FreeCADGui.Workbench):
@@ -53,10 +45,10 @@ class MainWindow(QtGui.QMainWindow):
         FreeCADGui.ActiveDocument.ActiveView.fitAll()
 
 
-app = QtGui.QApplication(sys.argv)
+app = QtWidgets.QApplication(sys.argv)
 ui = Ui_MainWindow()
 mw = MainWindow()
 ui.setupUi(mw)
 mw.resize(1200, 800)
 mw.show()
-app.exec_()
+app.exec()
