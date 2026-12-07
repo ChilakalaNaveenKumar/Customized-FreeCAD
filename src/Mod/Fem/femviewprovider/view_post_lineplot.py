@@ -404,9 +404,7 @@ class VPPostLineplot(view_base_fempostvisualization.VPPostVisualization):
                 type="App::PropertyBool",
                 name="Grid",
                 group="Lineplot",
-                doc=QT_TRANSLATE_NOOP(
-                    "FEM", "If be the bars should show the cumulative sum left to right"
-                ),
+                doc=QT_TRANSLATE_NOOP("FEM", "If the plot should show a grid"),
                 value=True,
             ),
             _GuiPropHelper(

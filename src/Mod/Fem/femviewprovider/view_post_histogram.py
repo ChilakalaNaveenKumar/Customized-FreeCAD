@@ -23,7 +23,7 @@
 # *                                                                         *
 # ***************************************************************************
 
-__title__ = "FreeCAD FEM postprocessing line plot ViewProvider for the document object"
+__title__ = "FreeCAD FEM postprocessing histogram ViewProvider for the document object"
 __author__ = "Stefan Tröger"
 __url__ = "https://www.freecad.org"
 
@@ -287,23 +287,21 @@ class VPPostHistogramFieldData(view_base_fempostextractors.VPPostExtractor):
                 type="App::PropertyIntegerConstraint",
                 name="HatchDensity",
                 group="HistogramBar",
-                doc=QT_TRANSLATE_NOOP("FEM", "The line width of the hatch)"),
+                doc=QT_TRANSLATE_NOOP("FEM", "The density of the hatch pattern"),
                 value=(1, 1, 99, 1),
             ),
             _GuiPropHelper(
                 type="App::PropertyColor",
                 name="LineColor",
                 group="HistogramLine",
-                doc=QT_TRANSLATE_NOOP("FEM", "The color the data bin area is drawn with"),
+                doc=QT_TRANSLATE_NOOP("FEM", "The color of the bin outline"),
                 value=(0, 0, 0, 1),  # black
             ),
             _GuiPropHelper(
                 type="App::PropertyFloatConstraint",
                 name="LineWidth",
                 group="HistogramLine",
-                doc=QT_TRANSLATE_NOOP(
-                    "FEM", "The width of the bar, between 0 and 1 (1 being without gaps)"
-                ),
+                doc=QT_TRANSLATE_NOOP("FEM", "The width of the bin outline"),
                 value=(1, 0, 99, 0.1),
             ),
             _GuiPropHelper(
