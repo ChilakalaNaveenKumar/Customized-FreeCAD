@@ -173,4 +173,30 @@ TEST_F(BRepMeshTest, testUnconnectedDomains)
     EXPECT_EQ(points.size(), 6);
     EXPECT_EQ(faces.size(), 4);
 }
+TEST_F(BRepMeshTest, testFacetCollapsedByMergingPointsIsRemoved)
+{
+    Part::BRepMesh::Domain domain;
+    domain.points.emplace_back(0, 0, 0);
+    domain.points.emplace_back(1e-9, 0, 0);
+    domain.points.emplace_back(5, 0, 0);
+    domain.points.emplace_back(0, 5, 0);
+    Part::BRepMesh::Facet collapsing;
+    collapsing.I1 = 0;
+    collapsing.I2 = 1;
+    collapsing.I3 = 2;
+    Part::BRepMesh::Facet valid;
+    valid.I1 = 0;
+    valid.I2 = 2;
+    valid.I3 = 3;
+    domain.facets.push_back(collapsing);
+    domain.facets.push_back(valid);
+
+    std::vector<Base::Vector3d> points;
+    std::vector<Part::BRepMesh::Facet> faces;
+    Part::BRepMesh brepMesh;
+    brepMesh.getFacesFromDomains({domain}, points, faces);
+
+    ASSERT_EQ(faces.size(), 1);
+    EXPECT_EQ(brepMesh.createSegments().at(0).size(), 1);
+}
 // NOLINTEND

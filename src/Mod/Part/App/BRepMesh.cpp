@@ -258,6 +258,8 @@ void BRepMesh::getFacesFromDomains(
         pointIndex = it.first->i;
     };
 
+    domainSizes.clear();
+    std::vector<std::size_t> sizes;
     for (const auto& domain : domains) {
         std::size_t numDomainFaces = 0;
         for (const Facet& df : domain.facets) {
@@ -279,7 +281,7 @@ void BRepMesh::getFacesFromDomains(
             }
         }
 
-        domainSizes.push_back(numDomainFaces);
+        sizes.push_back(numDomainFaces);
     }
 
     std::vector<Base::Vector3d> meshPoints;
@@ -294,7 +296,25 @@ void BRepMesh::getFacesFromDomains(
         merge.mergeDuplicatedPoints();
         points = merge.getPoints();
         faces = merge.getFacets();
+
+        // merging points can collapse facets: drop them and fix the per-domain counts
+        std::vector<Facet> validFaces;
+        validFaces.reserve(faces.size());
+        std::size_t index = 0;
+        for (std::size_t& size : sizes) {
+            std::size_t kept = 0;
+            for (std::size_t i = 0; i < size; ++i, ++index) {
+                const Facet& f = faces[index];
+                if (f.I1 != f.I2 && f.I2 != f.I3 && f.I3 != f.I1) {
+                    validFaces.push_back(f);
+                    ++kept;
+                }
+            }
+            size = kept;
+        }
+        faces.swap(validFaces);
     }
+    domainSizes = sizes;
 }
 
 std::vector<BRepMesh::Segment> BRepMesh::createSegments() const
