@@ -589,13 +589,21 @@ App::DocumentObjectExecReturn* Transformed::execute()
                     if (shapes.size() > 1) {
                         const Part::TopoShape beforeCut(resultShape);
                         resultShape.makeElementCut(shapes);
-                        if (!resultShape.isNull() && !resultShape.isValid()) {
+                        if (!resultShape.isNull()
+                            && (!resultShape.isValid()
+                                || resultShape.countSubShapes(TopAbs_SOLID) == 0)) {
                             // overlapping or degenerate tools can break one multi tool cut,
                             // cutting them one after another still works
                             resultShape = beforeCut;
                             for (size_t i = 1; i < shapes.size(); ++i) {
                                 resultShape.makeElementCut({resultShape, shapes[i]});
                             }
+                        }
+                        // a boolean that gives up returns an empty compound: keep the model
+                        if (resultShape.countSubShapes(TopAbs_SOLID) == 0) {
+                            return new App::DocumentObjectExecReturn(
+                                QT_TRANSLATE_NOOP("Exception", "Resulting shape is not a solid")
+                            );
                         }
                     }
                 }

@@ -25,6 +25,7 @@ import unittest
 import math
 
 import FreeCAD
+import Part
 import TestSketcherApp
 
 App = FreeCAD
@@ -163,6 +164,49 @@ class TestMultiTransform(unittest.TestCase):
         #  write a test here.  Maybe close to  testMultiTransform but with
         #  self.Mirrored.TransformMode="Transform body"  instead of
         #  self.Mirrored.TransformMode="Transform tools"
+
+    def testPolarAndMirrorOfAHelixCutIsNotEmpty(self):
+        """A crossed knurl (helix cut, polar pattern, mirror) is cut, not an empty shape (GH-20699)"""
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        circle = body.newObject("Sketcher::SketchObject", "Circle")
+        circle.addGeometry(Part.Circle(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(0, 0, 1), 5))
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = circle
+        pad.Length = 10
+        pad.Refine = True
+        profile = body.newObject("Sketcher::SketchObject", "Profile")
+        profile.AttachmentSupport = (self.Doc.getObject("XZ_Plane"), [""])
+        profile.MapMode = "FlatFace"
+        points = [(4.6, 0), (5.4, -0.4), (5.4, 0.4)]
+        for i in range(3):
+            a, b = points[i], points[(i + 1) % 3]
+            profile.addGeometry(Part.LineSegment(FreeCAD.Vector(*a, 0), FreeCAD.Vector(*b, 0)))
+        helix = body.newObject("PartDesign::SubtractiveHelix", "Helix")
+        helix.Profile = profile
+        helix.ReferenceAxis = (profile, ["V_Axis"])
+        helix.Pitch = 40
+        helix.Height = 10
+        helix.Refine = True
+        self.Doc.recompute()
+        groove = pad.Shape.Volume - helix.Shape.Volume
+        multi = body.newObject("PartDesign::MultiTransform", "MultiTransform")
+        multi.Originals = [helix]
+        multi.Refine = True
+        polar = body.newObject("PartDesign::PolarPattern", "PolarPattern")
+        polar.Axis = (profile, ["V_Axis"])
+        polar.Angle = 360
+        polar.Occurrences = 10
+        mirror = body.newObject("PartDesign::Mirrored", "Mirrored")
+        mirror.MirrorPlane = (profile, ["V_Axis"])
+        multi.Transformations = [polar, mirror]
+        self.Doc.recompute()
+        self.assertTrue(multi.isValid(), multi.getStatusString())
+        self.assertEqual(len(multi.Shape.Solids), 1)
+        self.assertTrue(multi.Shape.isValid())
+        # 20 grooves that cross each other: less than 20 separate ones, more than 10
+        removed = pad.Shape.Volume - multi.Shape.Volume
+        self.assertLess(removed, 20 * groove)
+        self.assertGreater(removed, 10 * groove)
 
     def tearDown(self):
         # closing doc
