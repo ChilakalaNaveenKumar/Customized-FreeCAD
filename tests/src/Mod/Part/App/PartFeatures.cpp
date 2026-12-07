@@ -171,7 +171,7 @@ TEST_F(PartFeaturesTest, testRefine)
     EXPECT_DOUBLE_EQ(area, 38.0);
     EXPECT_TRUE(PartTestHelpers::boxesMatch(bb, Base::BoundBox3d(0, 0, 0, 1, 4, 3)));
     // Assert element map is correct
-    EXPECT_EQ(0, elementMap.size());  // TODO: Expect this to be non-zero.
+    EXPECT_EQ(26, elementMap.size());
 }
 
 TEST_F(PartFeaturesTest, testReverse)
