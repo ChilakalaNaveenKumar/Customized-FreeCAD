@@ -665,3 +665,41 @@ class TestPartDesignFixesGui(unittest.TestCase):
         FreeCADGui.Selection.addSelection(link)
         self.flush(100)
         self.assertNotIn(link, boolean.Group)
+
+    # PIT-P0590
+    def test_gear_script_reports_generation_errors(self):
+        from Scripts import Gear
+
+        self.addCleanup(Gear.dialog.close)
+        Gear.l1.setText("not a number")
+        Gear.proceed()
+        self.flush(50)
+        self.assertIsNone(QtGui.QApplication.overrideCursor(), "Wait cursor left on")
+
+        def failing_compute():
+            QtGui.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
+            raise RuntimeError("gear test failure")
+
+        compute = Gear.compute
+        Gear.compute = failing_compute
+        self.addCleanup(setattr, Gear, "compute", compute)
+        report = FreeCADGui.getMainWindow().findChild(QtGui.QTextEdit, "Report view")
+        before = report.toPlainText()
+        Gear.proceed()
+        self.flush(50)
+        self.assertIn("gear test failure", report.toPlainText()[len(before) :])
+        self.assertIsNone(QtGui.QApplication.overrideCursor())
+
+    # PIT-P0554
+    def test_cancelling_an_existing_sprocket_edit_keeps_it(self):
+        import SprocketFeature
+
+        body = self.doc.addObject("PartDesign::Body", "Body")
+        self.set_active_body(body)
+        sprocket = SprocketFeature.makeSprocket("Sprocket")
+        self.doc.recompute()
+        FreeCADGui.ActiveDocument.setEdit(sprocket.Name, 1)
+        self.flush(150)
+        FreeCADGui.Control.activeTaskDialog().reject()
+        self.flush(100)
+        self.assertIsNotNone(self.doc.getObject("Sprocket"), "Cancel deleted an existing sprocket")
