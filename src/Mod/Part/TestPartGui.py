@@ -240,6 +240,51 @@ class SectionCutTestCases(unittest.TestCase):
         FreeCAD.closeDocument("SectionCut")
 
 
+class ActivePartGuiTestCases(unittest.TestCase):
+    def setUp(self):
+        self.Doc = FreeCAD.newDocument("ActivePart")
+        FreeCADGui.activateWorkbench("PartWorkbench")
+
+    def testResultOfOperandsInActivePartJoinsIt(self):
+        """GH-22797: results of Part commands were left at the document root"""
+        doc = self.Doc
+        part = doc.addObject("App::Part", "Part")
+        inside = [doc.addObject("Part::Box", "In") for _ in range(4)]
+        for box in inside:
+            part.addObject(box)
+        outside = [doc.addObject("Part::Box", "Out") for _ in range(2)]
+        doc.recompute()
+        FreeCADGui.activeView().setActiveObject("part", part)
+
+        def run(command, operands):
+            known = set(doc.Objects)
+            FreeCADGui.Selection.clearSelection()
+            for operand in operands:
+                FreeCADGui.Selection.addSelection(operand)
+            FreeCADGui.runCommand(command)
+            doc.recompute()
+            return [o for o in doc.Objects if o not in known]
+
+        cut = run("Part_Cut", inside[:2])
+        self.assertEqual(len(cut), 1)
+        self.assertIn(cut[0], part.Group)
+        compound = run("Part_Compound", inside[2:])
+        self.assertEqual(len(compound), 1)
+        self.assertIn(compound[0], part.Group)
+        # one step back takes the result out again and removes it
+        doc.undo()
+        self.assertEqual(len([o for o in part.Group if o.TypeId == "Part::Compound"]), 0)
+        # operands outside the active Part: the result stays where they are
+        fuse = run("Part_Fuse", outside)
+        self.assertEqual(len(fuse), 1)
+        self.assertNotIn(fuse[0], part.Group)
+        self.assertEqual(fuse[0].InList, [])
+
+    def tearDown(self):
+        FreeCADGui.Selection.clearSelection()
+        FreeCAD.closeDocument(self.Doc.Name)
+
+
 class SplitFeaturesGuiTestCases(unittest.TestCase):
     def setUp(self):
         self.Doc = FreeCAD.newDocument("SplitFeatures")

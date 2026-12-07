@@ -79,6 +79,7 @@
 #include "ViewProviderSphereParametric.h"
 #include "ViewProviderSpline.h"
 #include "ViewProviderTorusParametric.h"
+#include "ActivePartObserver.h"
 #include "Workbench.h"
 #include "WorkbenchManipulator.h"
 
@@ -233,6 +234,8 @@ PyMOD_INIT_FUNC(PartGui)
     PartGui::Workbench                              ::init();
     auto manip = std::make_shared<PartGui::WorkbenchManipulator>();
     Gui::WorkbenchManipulator::installManipulator(manip);
+    // lives as long as the application
+    static PartGui::ActivePartObserver activePartObserver;
 
     Base::registerServiceImplementation<Part::PreviewUpdateScheduler>(new PartGui::QtPreviewUpdateScheduler);
 

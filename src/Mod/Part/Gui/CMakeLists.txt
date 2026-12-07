@@ -245,6 +245,8 @@ SET(PartGui_SRCS
     ViewProviderRuledSurface.h
     ViewProviderPrimitive.cpp
     ViewProviderPrimitive.h
+    ActivePartObserver.cpp
+    ActivePartObserver.h
     Workbench.cpp
     Workbench.h
     WorkbenchManipulator.cpp
