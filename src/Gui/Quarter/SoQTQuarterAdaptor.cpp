@@ -47,25 +47,24 @@
 #include <Inventor/nodes/SoText2.h>
 #include <Inventor/nodes/SoTranslation.h>
 
-#ifdef FC_OS_WIN32
-# include <windows.h>
-#endif
-#ifdef FC_OS_MACOSX
+# ifdef FC_OS_WIN32
+#  include <windows.h>
+# endif
+# ifdef FC_OS_MACOSX
 # include <OpenGL/gl.h>
-#else
+# else
 # include <GL/gl.h>
-#endif
+# endif
 
 #include "SoQTQuarterAdaptor.h"
 
 #ifdef BUILD_TRACY_FRAME_PROFILER
-# include <tracy/Tracy.hpp>
+#include <tracy/Tracy.hpp>
 #endif
 
 namespace
 {
-struct OverlayTextState
-{
+struct OverlayTextState {
     SoSeparator* root {nullptr};
     SoOrthographicCamera* camera {nullptr};
     SoDepthBuffer* depth {nullptr};
@@ -123,35 +122,29 @@ OverlayTextState& overlayTextState()
 constexpr const int defaultSize = 100;
 
 // NOLINTBEGIN(readability-implicit-bool-conversion)
-SIM::Coin3D::Quarter::SoQTQuarterAdaptor::SoQTQuarterAdaptor(
-    QWidget* parent,
-    const QOpenGLWidget* sharewidget,
-    Qt::WindowFlags flags
-)
+SIM::Coin3D::Quarter::SoQTQuarterAdaptor::SoQTQuarterAdaptor(QWidget* parent,
+                                                             const QOpenGLWidget* sharewidget,
+                                                             Qt::WindowFlags flags)
     : QuarterWidget(parent, sharewidget, flags)
     , matrixaction(SbViewportRegion(defaultSize, defaultSize))
 {
     init();
 }
 
-SIM::Coin3D::Quarter::SoQTQuarterAdaptor::SoQTQuarterAdaptor(
-    const QSurfaceFormat& format,
-    QWidget* parent,
-    const QOpenGLWidget* shareWidget,
-    Qt::WindowFlags flags
-)
+SIM::Coin3D::Quarter::SoQTQuarterAdaptor::SoQTQuarterAdaptor(const QSurfaceFormat& format,
+                                                             QWidget* parent,
+                                                             const QOpenGLWidget* shareWidget,
+                                                             Qt::WindowFlags flags)
     : QuarterWidget(format, parent, shareWidget, flags)
     , matrixaction(SbViewportRegion(defaultSize, defaultSize))
 {
     init();
 }
 
-SIM::Coin3D::Quarter::SoQTQuarterAdaptor::SoQTQuarterAdaptor(
-    QOpenGLContext* context,
-    QWidget* parent,
-    const QOpenGLWidget* sharewidget,
-    Qt::WindowFlags flags
-)
+SIM::Coin3D::Quarter::SoQTQuarterAdaptor::SoQTQuarterAdaptor(QOpenGLContext* context,
+                                                             QWidget* parent,
+                                                             const QOpenGLWidget* sharewidget,
+                                                             Qt::WindowFlags flags)
     : QuarterWidget(context, parent, sharewidget, flags)
     , matrixaction(SbViewportRegion(defaultSize, defaultSize))
 {
@@ -185,8 +178,8 @@ void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::init()
 
 QWidget* SIM::Coin3D::Quarter::SoQTQuarterAdaptor::getWidget()
 {
-    // we keep the function from SoQt as we want to introduce the QGraphicsView and then the
-    // GLWidget is separated from the Widget used in layouts again
+    //we keep the function from SoQt as we want to introduce the QGraphicsView and then the GLWidget
+    //is separated from the Widget used in layouts again
     return this;
 }
 
@@ -197,8 +190,8 @@ QWidget* SIM::Coin3D::Quarter::SoQTQuarterAdaptor::getGLWidget()
 
 QWidget* SIM::Coin3D::Quarter::SoQTQuarterAdaptor::getWidget() const
 {
-    // we keep the function from SoQt as we want to introduce the QGraphicsView and then the
-    // GLWidget is separated from the Widget used in layouts again
+    //we keep the function from SoQt as we want to introduce the QGraphicsView and then the GLWidget
+    //is separated from the Widget used in layouts again
     return const_cast<SoQTQuarterAdaptor*>(this);  // NOLINT
 }
 
@@ -210,12 +203,10 @@ QWidget* SIM::Coin3D::Quarter::SoQTQuarterAdaptor::getGLWidget() const
 void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::setCameraType(SoType type)
 {
     SoCamera* cam = getSoRenderManager()->getCamera();
-    if (cam && !cam->isOfType(SoPerspectiveCamera::getClassTypeId())
-        && !cam->isOfType(SoOrthographicCamera::getClassTypeId())) {
-        Base::Console().warning(
-            "Quarter::setCameraType",
-            "Only SoPerspectiveCamera and SoOrthographicCamera is supported."
-        );
+    if (cam && !cam->isOfType(SoPerspectiveCamera::getClassTypeId()) &&
+               !cam->isOfType(SoOrthographicCamera::getClassTypeId())) {
+        Base::Console().warning("Quarter::setCameraType",
+                                "Only SoPerspectiveCamera and SoOrthographicCamera is supported.");
         return;
     }
 
@@ -233,23 +224,19 @@ void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::setCameraType(SoType type)
     SoCamera* newcamera = static_cast<SoCamera*>(type.createInstance());  // NOLINT
 
     // Transfer and convert values from one camera type to the other.
-    if (newisperspective) {
-        convertOrtho2Perspective(
-            dynamic_cast<SoOrthographicCamera*>(currentcam),
-            dynamic_cast<SoPerspectiveCamera*>(newcamera)
-        );
+    if(newisperspective) {
+        convertOrtho2Perspective(dynamic_cast<SoOrthographicCamera*>(currentcam),
+                                 dynamic_cast<SoPerspectiveCamera*>(newcamera));
     }
     else {
-        convertPerspective2Ortho(
-            dynamic_cast<SoPerspectiveCamera*>(currentcam),
-            dynamic_cast<SoOrthographicCamera*>(newcamera)
-        );
+        convertPerspective2Ortho(dynamic_cast<SoPerspectiveCamera*>(currentcam),
+                                 dynamic_cast<SoOrthographicCamera*>(newcamera));
     }
 
     getSoRenderManager()->setCamera(newcamera);
     getSoEventManager()->setCamera(newcamera);
 
-    // if the superscene has a camera we need to replace it too
+    //if the superscene has a camera we need to replace it too
     auto superscene = dynamic_cast<SoSeparator*>(getSoRenderManager()->getSceneGraph());
     SoSearchAction sa;
     sa.setInterest(SoSearchAction::FIRST);
@@ -258,7 +245,7 @@ void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::setCameraType(SoType type)
 
     if (sa.getPath()) {
         SoNode* node = sa.getPath()->getTail();
-        SoGroup* parent = static_cast<SoGroup*>(sa.getPath()->getNodeFromTail(1));  //  NOLINT
+        SoGroup* parent = static_cast<SoGroup*>(sa.getPath()->getNodeFromTail(1)); //  NOLINT
 
         if (node && node->isOfType(SoCamera::getClassTypeId())) {
             parent->replaceChild(node, newcamera);
@@ -266,16 +253,12 @@ void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::setCameraType(SoType type)
     }
 }
 
-void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::convertOrtho2Perspective(
-    const SoOrthographicCamera* in,
-    SoPerspectiveCamera* out
-)
+void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::convertOrtho2Perspective(const SoOrthographicCamera* in,
+        SoPerspectiveCamera* out)
 {
     if (!in || !out) {
-        Base::Console().log(
-            "Quarter::convertOrtho2Perspective",
-            "Cannot convert camera settings due to wrong input."
-        );
+        Base::Console().log("Quarter::convertOrtho2Perspective",
+                            "Cannot convert camera settings due to wrong input.");
         return;
     }
     out->aspectRatio.setValue(in->aspectRatio.getValue());
@@ -286,12 +269,12 @@ void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::convertOrtho2Perspective(
 
     SbRotation camrot = in->orientation.getValue();
 
-    float focaldist = float(in->height.getValue() / (2.0 * tan(std::numbers::pi / 8.0)));  // NOLINT
+    float focaldist = float(in->height.getValue() / (2.0*tan(std::numbers::pi / 8.0)));  // NOLINT
 
-    SbVec3f offset(0, 0, focaldist - in->focalDistance.getValue());
+    SbVec3f offset(0,0,focaldist-in->focalDistance.getValue());
 
-    camrot.multVec(offset, offset);
-    out->position.setValue(offset + in->position.getValue());
+    camrot.multVec(offset,offset);
+    out->position.setValue(offset+in->position.getValue());
 
     out->focalDistance.setValue(focaldist);
 
@@ -299,10 +282,8 @@ void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::convertOrtho2Perspective(
     out->heightAngle = (float)(std::numbers::pi / 4.0);  // NOLINT
 }
 
-void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::convertPerspective2Ortho(
-    const SoPerspectiveCamera* in,
-    SoOrthographicCamera* out
-)
+void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::convertPerspective2Ortho(const SoPerspectiveCamera* in,
+        SoOrthographicCamera* out)
 {
     out->aspectRatio.setValue(in->aspectRatio.getValue());
     out->focalDistance.setValue(in->focalDistance.getValue());
@@ -320,7 +301,7 @@ SoCamera* SIM::Coin3D::Quarter::SoQTQuarterAdaptor::getCamera() const
     return getSoRenderManager()->getCamera();
 }
 
-const SbViewportRegion& SIM::Coin3D::Quarter::SoQTQuarterAdaptor::getViewportRegion() const
+const SbViewportRegion & SIM::Coin3D::Quarter::SoQTQuarterAdaptor::getViewportRegion() const
 {
     return getSoRenderManager()->getViewportRegion();
 }
@@ -414,9 +395,9 @@ void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::setPickRadius(float pickRadius)
 {
     this->pickRadius = pickRadius;
     SoEventManager* evm = this->getSoEventManager();
-    if (evm) {
+    if (evm){
         SoHandleEventAction* hea = evm->getHandleEventAction();
-        if (hea) {
+        if (hea){
             hea->setPickRadius(pickRadius);
         }
     }
@@ -433,7 +414,7 @@ bool SIM::Coin3D::Quarter::SoQTQuarterAdaptor::seekToPoint(const SbVec2s& screen
     SoPickedPoint* picked = rpaction.getPickedPoint();
 
     if (!picked) {
-        this->interactiveCountInc();  // decremented in setSeekMode(false)
+        this->interactiveCountInc(); // decremented in setSeekMode(false)
         this->setSeekMode(false);
         return false;
     }
@@ -456,18 +437,16 @@ void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::seekToPoint(const SbVec3f& scenep
     // transformations before camera in the scene graph
     SbMatrix cameramatrix;
     SbMatrix camerainverse;
-    getCameraCoordinateSystem(
-        getSoRenderManager()->getCamera(),
-        getSceneGraph(),
-        cameramatrix,
-        camerainverse
-    );
+    getCameraCoordinateSystem(getSoRenderManager()->getCamera(),
+                              getSceneGraph(),
+                              cameramatrix,
+                              camerainverse);
     camerainverse.multVecMatrix(hitpoint, hitpoint);
 
     float fd = m_seekdistance;
 
-    if (!m_seekdistanceabs) {
-        fd *= (hitpoint - getSoRenderManager()->getCamera()->position.getValue()).length() / 100.0F;
+    if(!m_seekdistanceabs) {
+        fd *= (hitpoint - getSoRenderManager()->getCamera()->position.getValue()).length()/100.0F;
     }
 
     getSoRenderManager()->getCamera()->focalDistance = fd;
@@ -483,7 +462,7 @@ void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::seekToPoint(const SbVec3f& scenep
     m_cameraendposition = hitpoint - fd * dir;
     m_cameraendorient = getSoRenderManager()->getCamera()->orientation.getValue() * diffrot;
 
-    if (m_seeksensor->isScheduled()) {
+    if(m_seeksensor->isScheduled()) {
         m_seeksensor->unschedule();
         interactiveCountDec();
     }
@@ -500,7 +479,7 @@ void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::setSeekDistance(const float dista
 
 void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::setSeekMode(bool enable)
 {
-    if (!enable && m_seeksensor->isScheduled()) {
+    if(!enable && m_seeksensor->isScheduled()) {
         m_seeksensor->unschedule();
         interactiveCountDec();
     }
@@ -518,12 +497,10 @@ void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::setSeekValueAsPercentage(bool on)
     m_seekdistanceabs = !on;
 }
 
-void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::getCameraCoordinateSystem(
-    SoCamera* camera,
-    SoNode* root,
-    SbMatrix& matrix,
-    SbMatrix& inverse
-)
+void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::getCameraCoordinateSystem(SoCamera* camera,
+                                                                         SoNode* root,
+                                                                         SbMatrix& matrix,
+                                                                         SbMatrix& inverse)
 {
     searchaction.reset();
     searchaction.setSearchingAll(true);
@@ -533,7 +510,7 @@ void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::getCameraCoordinateSystem(
 
     matrix = inverse = SbMatrix::identity();
 
-    if (searchaction.getPath()) {
+    if(searchaction.getPath()) {
         matrixaction.apply(searchaction.getPath());
         matrix = matrixaction.getMatrix();
         inverse = matrixaction.getInverse();
@@ -559,10 +536,12 @@ void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::seeksensorCB(void* data, SoSensor
 
     par = (float)((1.0 - cos(std::numbers::pi * par)) * 0.5);  // NOLINT
 
-    thisp->getSoRenderManager()->getCamera()->position = thisp->m_camerastartposition
-        + (thisp->m_cameraendposition - thisp->m_camerastartposition) * par;
-    thisp->getSoRenderManager()->getCamera()->orientation
-        = SbRotation::slerp(thisp->m_camerastartorient, thisp->m_cameraendorient, par);
+    thisp->getSoRenderManager()->getCamera()->position = thisp->m_camerastartposition +
+            (thisp->m_cameraendposition - thisp->m_camerastartposition) * par;
+    thisp->getSoRenderManager()->getCamera()->orientation =
+        SbRotation::slerp(thisp->m_camerastartorient,
+                          thisp->m_cameraendorient,
+                          par);
 
     if (end) {
         thisp->setSeekMode(false);
@@ -580,7 +559,7 @@ void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::saveHomePosition()
     assert(type.isDerivedFrom(SoNode::getClassTypeId()));
     assert(type.canCreateInstance());
 
-    if (m_storedcamera) {
+    if(m_storedcamera) {
         m_storedcamera->unref();
     }
 
@@ -597,7 +576,7 @@ void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::resetToHomePosition()
         return;
     }
 
-    if (!m_storedcamera) {
+    if(!m_storedcamera) {
         return;
     }
 
@@ -612,24 +591,16 @@ void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::resetToHomePosition()
         getSoRenderManager()->getCamera()->copyFieldValues(m_storedcamera);
     }
     // handle common case #1
-    else if (
-        ttype == SoOrthographicCamera::getClassTypeId()
-        && stype == SoPerspectiveCamera::getClassTypeId()
-    ) {
-        convertPerspective2Ortho(
-            dynamic_cast<SoPerspectiveCamera*>(m_storedcamera),
-            dynamic_cast<SoOrthographicCamera*>(getSoRenderManager()->getCamera())
-        );
+    else if(ttype == SoOrthographicCamera::getClassTypeId() &&
+            stype == SoPerspectiveCamera::getClassTypeId()) {
+        convertPerspective2Ortho(dynamic_cast<SoPerspectiveCamera*>(m_storedcamera),
+                                 dynamic_cast<SoOrthographicCamera*>(getSoRenderManager()->getCamera()));
     }
     // handle common case #2
-    else if (
-        ttype == SoPerspectiveCamera::getClassTypeId()
-        && stype == SoOrthographicCamera::getClassTypeId()
-    ) {
-        convertOrtho2Perspective(
-            dynamic_cast<SoOrthographicCamera*>(m_storedcamera),
-            dynamic_cast<SoPerspectiveCamera*>(getSoRenderManager()->getCamera())
-        );
+    else if(ttype == SoPerspectiveCamera::getClassTypeId() &&
+            stype == SoOrthographicCamera::getClassTypeId()) {
+        convertOrtho2Perspective(dynamic_cast<SoOrthographicCamera*>(m_storedcamera),
+                                 dynamic_cast<SoPerspectiveCamera*>(getSoRenderManager()->getCamera()));
     }
 
     // otherwise, cameras have changed in ways we don't understand since
@@ -642,8 +613,7 @@ void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::draw2DString(
     const char* str,
     SbVec2s glsize,
     SbVec2f position,
-    Base::Color color = Base::Color(1.0F, 1.0F, 0.0F)
-)  // retains yellow as default color
+    Base::Color color = Base::Color(1.0F, 1.0F, 0.0F))  // retains yellow as default color
 {
     if (!str || !str[0] || glsize[0] <= 0 || glsize[1] <= 0) {
         return;
@@ -659,19 +629,15 @@ void SIM::Coin3D::Quarter::SoQTQuarterAdaptor::draw2DString(
 
     auto& overlay = overlayTextState();
     overlay.ensureCreated();
-    if (!overlay.root || !overlay.camera || !overlay.translation || !overlay.text
-        || !overlay.baseColor) {
+    if (!overlay.root || !overlay.camera || !overlay.translation || !overlay.text || !overlay.baseColor) {
         return;
     }
 
-    overlay.camera->aspectRatio.setValue(
-        static_cast<float>(viewportWidth) / static_cast<float>(viewportHeight)
-    );
+    overlay.camera->aspectRatio.setValue(static_cast<float>(viewportWidth) / static_cast<float>(viewportHeight));
     overlay.camera->height.setValue(static_cast<float>(viewportHeight));
 
     const float x = (position[0] / static_cast<float>(glsize[0])) * static_cast<float>(viewportWidth);
-    const float y = (position[1] / static_cast<float>(glsize[1]))
-        * static_cast<float>(viewportHeight);
+    const float y = (position[1] / static_cast<float>(glsize[1])) * static_cast<float>(viewportHeight);
     overlay.translation->translation.setValue(
         x - 0.5f * static_cast<float>(viewportWidth),
         y - 0.5f * static_cast<float>(viewportHeight),
@@ -717,30 +683,30 @@ bool SIM::Coin3D::Quarter::SoQTQuarterAdaptor::processSoEvent(const SoEvent* eve
     const SoType type(event->getTypeId());
 
     constexpr const float delta = 0.1F;
-    if (type.isDerivedFrom(SoKeyboardEvent::getClassTypeId())) {
+    if(type.isDerivedFrom(SoKeyboardEvent::getClassTypeId())) {
         const SoKeyboardEvent* keyevent = static_cast<const SoKeyboardEvent*>(event);  // NOLINT
 
-        if (keyevent->getState() == SoButtonEvent::DOWN) {
-            switch (keyevent->getKey()) {
+        if(keyevent->getState() == SoButtonEvent::DOWN) {
+            switch(keyevent->getKey()) {
 
-                case SoKeyboardEvent::LEFT_ARROW:
-                    moveCameraScreen(SbVec2f(-delta, 0.0F));
-                    return true;
+            case SoKeyboardEvent::LEFT_ARROW:
+                moveCameraScreen(SbVec2f(-delta, 0.0F));
+                return true;
 
-                case SoKeyboardEvent::UP_ARROW:
-                    moveCameraScreen(SbVec2f(0.0F, delta));
-                    return true;
+            case SoKeyboardEvent::UP_ARROW:
+                moveCameraScreen(SbVec2f(0.0F, delta));
+                return true;
 
-                case SoKeyboardEvent::RIGHT_ARROW:
-                    moveCameraScreen(SbVec2f(delta, 0.0F));
-                    return true;
+            case SoKeyboardEvent::RIGHT_ARROW:
+                moveCameraScreen(SbVec2f(delta, 0.0F));
+                return true;
 
-                case SoKeyboardEvent::DOWN_ARROW:
-                    moveCameraScreen(SbVec2f(0.0F, -delta));
-                    return true;
+            case SoKeyboardEvent::DOWN_ARROW:
+                moveCameraScreen(SbVec2f(0.0F, -delta));
+                return true;
 
-                default:
-                    break;
+            default:
+                break;
             }
         }
     }
@@ -783,13 +749,13 @@ SbVec2f SIM::Coin3D::Quarter::SoQTQuarterAdaptor::addFrametime(double starttime)
 
     // draw time is the actual time spent on rendering
     double drawtime = timeofday - starttime;
-    this->drawtime = (drawtime * FPS_FACTOR) + this->drawtime * (1.0 - FPS_FACTOR);
+    this->drawtime = (drawtime*FPS_FACTOR) + this->drawtime*(1.0 - FPS_FACTOR);
 
     // frame time is the time spent since the last frame. There could an
     // indefinite pause between the last frame because the scene is not
     // changing. So we limit the skew to 5 second.
-    double frametime = std::min(timeofday - this->starttime, std::max(drawtime, FIVE_SECS));
-    this->frametime = (frametime * FPS_FACTOR) + this->frametime * (1.0 - FPS_FACTOR);
+    double frametime = std::min(timeofday-this->starttime, std::max(drawtime, FIVE_SECS));
+    this->frametime = (frametime*FPS_FACTOR) + this->frametime*(1.0 - FPS_FACTOR);
 
     this->starttime = timeofday;
     return {ONE_SEC * float(this->drawtime), 1.0F / float(this->frametime)};
