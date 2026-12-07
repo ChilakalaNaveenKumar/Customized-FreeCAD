@@ -87,9 +87,7 @@ TaskRobot6Axis::TaskRobot6Axis(Robot::RobotObject* pcRobotObject, QWidget* paren
             this, &TaskRobot6Axis::createPlacementDlg);
     // clang-format on
 
-    if (pcRobotObject) {
-        setRobot(pcRobotObject);
-    }
+    setRobot(pcRobotObject);
 }
 
 TaskRobot6Axis::~TaskRobot6Axis()
@@ -103,6 +101,8 @@ void TaskRobot6Axis::setRobot(Robot::RobotObject* pcRobotObject)
     pcRobot = pcRobotObject;
     delete Rob;
     Rob = nullptr;
+    // without a robot (the selection watcher's panel before a selection) nothing can be moved
+    proxy->setEnabled(pcRobotObject != nullptr);
     if (!pcRobotObject) {
         return;
     }
@@ -140,6 +140,9 @@ void TaskRobot6Axis::setRobot(Robot::RobotObject* pcRobotObject)
 
 void TaskRobot6Axis::createPlacementDlg()
 {
+    if (!pcRobot) {
+        return;
+    }
     Gui::Dialog::Placement plc;
     plc.setSelection(Gui::Selection().getSelectionEx());
     plc.setPlacement(pcRobot->Tool.getValue());
@@ -184,6 +187,9 @@ void TaskRobot6Axis::viewTool(const Base::Placement& pos)
 
 void TaskRobot6Axis::changeSliderA1(int value)
 {
+    if (!pcRobot) {
+        return;
+    }
     pcRobot->Axis1.setValue(float(value));
     viewTcp(pcRobot->Tcp.getValue());
     ui->lineEdit_Axis1->setText(QString::fromUtf8("%1\xc2\xb0").arg((float)value, 0, 'f', 1));
@@ -192,6 +198,9 @@ void TaskRobot6Axis::changeSliderA1(int value)
 
 void TaskRobot6Axis::changeSliderA2(int value)
 {
+    if (!pcRobot) {
+        return;
+    }
     pcRobot->Axis2.setValue(float(value));
     viewTcp(pcRobot->Tcp.getValue());
     ui->lineEdit_Axis2->setText(QString::fromUtf8("%1\xc2\xb0").arg((float)value, 0, 'f', 1));
@@ -200,6 +209,9 @@ void TaskRobot6Axis::changeSliderA2(int value)
 
 void TaskRobot6Axis::changeSliderA3(int value)
 {
+    if (!pcRobot) {
+        return;
+    }
     pcRobot->Axis3.setValue(float(value));
     viewTcp(pcRobot->Tcp.getValue());
     ui->lineEdit_Axis3->setText(QString::fromUtf8("%1\xc2\xb0").arg((float)value, 0, 'f', 1));
@@ -208,6 +220,9 @@ void TaskRobot6Axis::changeSliderA3(int value)
 
 void TaskRobot6Axis::changeSliderA4(int value)
 {
+    if (!pcRobot) {
+        return;
+    }
     pcRobot->Axis4.setValue(float(value));
     viewTcp(pcRobot->Tcp.getValue());
     ui->lineEdit_Axis4->setText(QStringLiteral("%1°").arg((float)value, 0, 'f', 1));
@@ -216,6 +231,9 @@ void TaskRobot6Axis::changeSliderA4(int value)
 
 void TaskRobot6Axis::changeSliderA5(int value)
 {
+    if (!pcRobot) {
+        return;
+    }
     pcRobot->Axis5.setValue(float(value));
     viewTcp(pcRobot->Tcp.getValue());
     ui->lineEdit_Axis5->setText(QStringLiteral("%1°").arg((float)value, 0, 'f', 1));
@@ -224,6 +242,9 @@ void TaskRobot6Axis::changeSliderA5(int value)
 
 void TaskRobot6Axis::changeSliderA6(int value)
 {
+    if (!pcRobot) {
+        return;
+    }
     pcRobot->Axis6.setValue(float(value));
     viewTcp(pcRobot->Tcp.getValue());
     ui->lineEdit_Axis6->setText(QStringLiteral("%1°").arg((float)value, 0, 'f', 1));

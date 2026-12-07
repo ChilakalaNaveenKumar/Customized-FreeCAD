@@ -79,6 +79,36 @@ class TestRobotGui(unittest.TestCase):
         self.assertEqual(self.robot.Axis1, before)
         FreeCADGui.Control.closeDialog()
 
+    def testAxisSliderWithoutRobotIsInert(self):
+        # OUR-MSO-03: the selection watcher's panel kept the robot after deselection; its slider crashed
+        def slider():
+            return [
+                w
+                for w in QtWidgets.QApplication.allWidgets()
+                if isinstance(w, QtWidgets.QSlider)
+                if w.objectName() == "horizontalSlider_Axis1"
+            ][0]
+
+        def drag(position):
+            s = slider()
+            s.setSliderDown(True)
+            s.setSliderPosition(position)
+            s.setSliderDown(False)
+
+        self.select(self.robot)
+        self.pump()
+        self.assertTrue(slider().isEnabled())
+        FreeCADGui.Selection.clearSelection()
+        self.pump()
+        self.assertFalse(slider().isEnabled())
+        before = self.robot.Axis1
+        drag(slider().minimum() + 10)
+        self.assertEqual(self.robot.Axis1, before)
+        self.select(self.robot)
+        self.pump()
+        drag(slider().minimum() + 10)
+        self.assertNotEqual(self.robot.Axis1, before)
+
     def pressTaskButton(self, role):
         for box in FreeCADGui.getMainWindow().findChildren(QtWidgets.QDialogButtonBox):
             button = box.button(role)

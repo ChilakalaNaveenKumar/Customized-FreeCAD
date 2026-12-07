@@ -52,6 +52,9 @@ bool TaskWatcherRobot::shouldShow()
         ctr->setRobot((Robot::RobotObject*)Result[0][0].getObject());
         return true;
     }
+    // drop the robot so the hidden panel keeps no pointer to a deleted object
+    rob->setRobot(nullptr);
+    ctr->setRobot(nullptr);
     return false;
 }
 
