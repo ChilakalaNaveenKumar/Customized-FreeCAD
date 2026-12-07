@@ -4,4 +4,6 @@ add_executable(TechDraw_tests_run
         LineFormat.cpp
         LineStandard.cpp
         DrawUtil.cpp
+        HatchLine.cpp
+        Geometry.cpp
 )

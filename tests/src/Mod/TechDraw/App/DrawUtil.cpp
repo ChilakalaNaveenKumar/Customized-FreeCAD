@@ -7,6 +7,7 @@
 #include <gp_Pnt.hxx>
 
 #include "Mod/TechDraw/App/DrawUtil.h"
+#include "Mod/TechDraw/App/DrawViewDimension.h"
 #include "src/App/InitApplication.h"
 
 class TestDrawUtil: public ::testing::Test
@@ -44,4 +45,15 @@ TEST_F(TestDrawUtil, apparentIntersectionBehind)
     ASSERT_TRUE(TechDraw::DrawUtil::apparentIntersection(edge0, edge1, result));
     EXPECT_NEAR(result.X(), -2.0, 1e-9);
     EXPECT_NEAR(result.Y(), 0.0, 1e-9);
+}
+
+TEST_F(TestDrawUtil, arcAngleIsMeasuredFromTheCentre)
+{
+    auto angle = TechDraw::DrawViewDimension::getArcAngle(
+        Base::Vector3d(0, 0, 0),
+        Base::Vector3d(1, 0, 0),
+        Base::Vector3d(0, 1, 0)
+    );
+
+    EXPECT_NEAR(angle, M_PI / 2.0, 1e-9);
 }
