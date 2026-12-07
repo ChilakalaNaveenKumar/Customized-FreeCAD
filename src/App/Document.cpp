@@ -1931,14 +1931,37 @@ bool Document::saveAs(const char* _file)
 {
     const std::string file = checkFileName(_file);
     const Base::FileInfo fi(file.c_str());
-    if (this->FileName.getStrValue() != file) {
+    const std::string oldFile = this->FileName.getStrValue();
+    const std::string oldLabel = this->Label.getStrValue();
+    const auto oldStamp = d->diskStampFile;
+    const bool rename = oldFile != file;
+    if (rename) {
         this->FileName.setValue(file);
         this->Label.setValue(fi.fileNamePure());
         this->Uid.touch();  // this forces a rename of the transient directory
     }
     d->diskStampFile.clear();  // saveAs is the explicit overwrite
 
-    return save();
+    // A failed save leaves name, label and transient directory as they were
+    auto undoRename = [&]() {
+        if (rename) {
+            this->FileName.setValue(oldFile);
+            this->Label.setValue(oldLabel);
+            this->Uid.touch();
+        }
+        d->diskStampFile = oldStamp;
+    };
+    try {
+        if (save()) {
+            return true;
+        }
+    }
+    catch (...) {
+        undoRename();
+        throw;
+    }
+    undoRename();
+    return false;
 }
 
 bool Document::saveCopy(const char* file) const

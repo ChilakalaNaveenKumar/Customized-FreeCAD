@@ -4,6 +4,7 @@
 #include <gmock/gmock.h>
 
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 
 #include "App/Application.h"
@@ -182,6 +183,26 @@ TEST_F(DocumentTest, undoRestoresGroupOfProperty)
     EXPECT_STREQ(obj->getPropertyGroup(obj->getDynamicPropertyByName("Value")), "Past");
     EXPECT_TRUE(doc()->redo());
     EXPECT_STREQ(obj->getPropertyGroup(obj->getDynamicPropertyByName("Value")), "Next");
+}
+
+// GH-32482: a failed saveAs leaves the document name, label and file name unchanged
+TEST_F(DocumentTest, failedSaveAsKeepsDocumentUnchanged)
+{
+    const std::string label = doc()->Label.getValue();
+    // a regular file used as a folder: the save cannot create its target
+    const auto blocker = std::filesystem::temp_directory_path() / "fc_saveas_blocker";
+    std::ofstream(blocker.string()) << "x";
+    const std::string bad = (blocker / "doc.FCStd").string();
+    bool saved = false;
+    try {
+        saved = doc()->saveAs(bad.c_str());
+    }
+    catch (...) {  // NOLINT(bugprone-empty-catch): the failure itself is expected
+    }
+    EXPECT_FALSE(saved);
+    EXPECT_STREQ(doc()->FileName.getValue(), "");
+    EXPECT_EQ(std::string(doc()->Label.getValue()), label);
+    std::filesystem::remove(blocker);
 }
 
 // NOLINTEND(readability-magic-numbers)
