@@ -23,6 +23,8 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <algorithm>
+
 #include <App/Document.h>
 #include <App/DocumentObjectGroup.h>
 #include <Base/Tools.h>
@@ -174,7 +176,8 @@ GeoFeatureGroupExtension::addObjects(std::vector<App::DocumentObject*> objects)
                 group->getExtensionByType<App::GroupExtension>()->removeObject(obj);
             }
 
-            if (!hasObject(obj)) {
+            // check the list being built: Group is only updated after the loop
+            if (std::find(grp.begin(), grp.end(), obj) == grp.end()) {
                 grp.push_back(obj);
                 ret.push_back(obj);
             }

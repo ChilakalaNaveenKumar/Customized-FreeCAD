@@ -309,7 +309,7 @@ std::vector<const char*> GeoFeature::getElementTypes(bool /*all*/) const
 {
     static std::vector<const char*> nil;
     auto prop = getPropertyOfGeometry();
-    if (!prop) {
+    if (!prop || !prop->getComplexData()) {
         return nil;
     }
     return prop->getComplexData()->getElementTypes();
