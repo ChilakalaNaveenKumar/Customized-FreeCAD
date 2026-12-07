@@ -36,6 +36,8 @@
 #include <App/Datums.h>
 #include <App/ObjectIdentifier.h>
 #include <App/Expression.h>
+#include <App/GeoFeature.h>
+#include <App/GeoFeatureGroupExtension.h>
 #include <App/ExpressionParser.h>
 
 #include "AttachExtension.h"
@@ -349,6 +351,36 @@ bool AttachExtension::changeAttacherType(const char* typeName, bool base)
     throw AttachEngineException(errMsg.str());
 }
 
+namespace
+{
+// References are located in the frame of their root object's container. When that is not the
+// attached object's own container (e.g. a face of a body in another Part), express the result
+// in the attached object's container frame instead of taking the foreign frame as its own.
+Base::Placement containerFrameChange(
+    App::DocumentObject* owner,
+    const std::vector<App::DocumentObject*>& roots
+)
+{
+    if (roots.empty() || !owner) {
+        return {};
+    }
+    auto* rootGroup = App::GeoFeatureGroupExtension::getGroupOfObject(roots.front());
+    for (auto* root : roots) {
+        if (App::GeoFeatureGroupExtension::getGroupOfObject(root) != rootGroup) {
+            return {};
+        }
+    }
+    auto* ownGroup = App::GeoFeatureGroupExtension::getGroupOfObject(owner);
+    if (rootGroup == ownGroup) {
+        return {};
+    }
+    auto globalOf = [](App::DocumentObject* group) {
+        return group ? App::GeoFeature::getGlobalPlacement(group) : Base::Placement();
+    };
+    return globalOf(ownGroup).inverse() * globalOf(rootGroup);
+}
+}  // namespace
+
 bool AttachExtension::positionBySupport()
 {
     _active = 0;
@@ -389,7 +421,9 @@ bool AttachExtension::positionBySupport()
             );
             AttachmentSupport.setValues(AttachmentSupport.getValues(), _props.attacher->getSubValues());
         }
-        getPlacement().setValue(placement);
+        getPlacement().setValue(
+            containerFrameChange(getExtendedObject(), AttachmentSupport.getValues()) * placement
+        );
         _active = 1;
         return true;
     }

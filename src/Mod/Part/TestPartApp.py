@@ -49,6 +49,7 @@ from parttests.BindingFixTests import (
     PartSewShapeToleranceTests,
     PartEmptyShapeRestoreTests,
     PartMeasureSplineCircleTests,
+    PartAttachAcrossContainersTests,
 )
 from parttests.BRep_tests import BRepTests
 from parttests.Geom2d_tests import Geom2dTests

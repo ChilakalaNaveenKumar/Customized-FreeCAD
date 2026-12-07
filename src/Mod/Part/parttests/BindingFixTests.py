@@ -437,3 +437,23 @@ class PartMeasureSplineCircleTests(unittest.TestCase):
         measure.Element = (feature, ["Edge1"])
         doc.recompute()
         self.assertAlmostEqual(measure.Radius.Value, 5.0, places=6)
+
+
+class PartAttachAcrossContainersTests(unittest.TestCase):
+    # GH-14465 GH-30087
+    def test_reference_in_another_moved_part_is_not_offset_twice(self):
+        doc = FreeCAD.newDocument("AttachAcrossParts")
+        self.addCleanup(FreeCAD.closeDocument, doc.Name)
+        part_a = doc.addObject("App::Part", "PartA")
+        part_a.Placement.Base = Base.Vector(100, 50, 20)
+        box = doc.addObject("Part::Box", "Box")
+        part_a.addObject(box)
+        part_b = doc.addObject("App::Part", "PartB")
+        part_b.Placement.Base = Base.Vector(-30, 10, 7)
+        plane = doc.addObject("Part::Plane", "Plane")
+        part_b.addObject(plane)
+        plane.AttachmentSupport = [(part_a, "Box.Face6")]  # top face, rooted at PartA
+        plane.MapMode = "FlatFace"
+        doc.recompute()
+        self.assertTrue(plane.getGlobalPlacement().Base.isEqual(Base.Vector(100, 50, 30), 1e-9))
+        self.assertEqual(plane.Placement.Base, Base.Vector(130, 40, 23))
