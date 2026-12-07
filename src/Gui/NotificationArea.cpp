@@ -1043,6 +1043,18 @@ void NotificationArea::pushNotification(
     Base::LogStyle level
 )
 {
+    // widgets, message boxes and the timer belong to the GUI thread: hand the message over to it
+    if (QThread::currentThread() != thread()) {
+        QMetaObject::invokeMethod(
+            this,
+            [this, notifiername, message, level]() {
+                pushNotification(notifiername, message, level);
+            },
+            Qt::QueuedConnection
+        );
+        return;
+    }
+
     auto confirmation = confirmationRequired(level);
 
     if (confirmation) {

@@ -584,6 +584,15 @@ void ProgressBar::resetObserveEventFilter()
 
 void ProgressBar::enterControlEvents(bool grab)
 {
+    // event filters may only be installed from the GUI thread
+    if (QThread::currentThread() != thread()) {
+        QMetaObject::invokeMethod(
+            this,
+            [this, grab]() { enterControlEvents(grab); },
+            Qt::QueuedConnection
+        );
+        return;
+    }
     qApp->installEventFilter(this);
 
     // Make sure that we get the key events, otherwise the Inventor viewer usurps the key events
@@ -599,6 +608,14 @@ void ProgressBar::enterControlEvents(bool grab)
 
 void ProgressBar::leaveControlEvents(bool release)
 {
+    if (QThread::currentThread() != thread()) {
+        QMetaObject::invokeMethod(
+            this,
+            [this, release]() { leaveControlEvents(release); },
+            Qt::QueuedConnection
+        );
+        return;
+    }
     qApp->removeEventFilter(this);
 
 #if defined(Q_OS_LINUX)
