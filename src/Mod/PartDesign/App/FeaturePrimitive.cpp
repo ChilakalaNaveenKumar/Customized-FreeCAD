@@ -135,6 +135,12 @@ App::DocumentObjectExecReturn* FeaturePrimitive::execute(const TopoDS_Shape& pri
         // store shape before refinement
         this->rawShape = boolOp;
 
+        if (solidBoolOp.countSubShapes(TopAbs_SOLID) == 0) {
+            // everything was removed, leave no phantom empty compound behind
+            Shape.setValue(TopoShape());
+            return App::DocumentObject::StdReturn;
+        }
+
         if (solidBoolOp == base) {
             // solidBoolOp is misplaced but boolOp is ok
             Shape.setValue(boolOp);

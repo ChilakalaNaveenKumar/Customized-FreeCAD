@@ -158,6 +158,20 @@ class TestPrimitive(unittest.TestCase):
         self.Doc.recompute()
         self.assertAlmostEqual(self.Wedge001.Shape.Volume, 1 / 2.0 * (10 * 10 - 9 * 8) * 10)
 
+    def testSubtractingEverythingLeavesNoShape(self):
+        # GH-17374: an empty compound used to stay behind and was drawn as a phantom
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
+        cut = body.newObject("PartDesign::SubtractiveBox", "Cut")
+        for primitive in (box, cut):
+            primitive.Length = 10
+            primitive.Width = 10
+            primitive.Height = 10
+        self.Doc.recompute()
+        self.assertTrue(cut.isValid())
+        self.assertTrue(cut.Shape.isNull())
+        self.assertTrue(body.Shape.isNull())
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestPrimitive")

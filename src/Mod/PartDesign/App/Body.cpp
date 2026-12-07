@@ -430,6 +430,11 @@ App::DocumentObjectExecReturn* Body::execute()
         // get the shape of the tip
         tipShape = static_cast<Part::Feature*>(tip)->Shape.getShape();
 
+        if (tipShape.getShape().IsNull() && tip->isValid()) {
+            // a valid tip that removed everything leaves the body without a shape
+            Shape.setValue(Part::TopoShape());
+            return App::DocumentObject::StdReturn;
+        }
         if (tipShape.getShape().IsNull()) {
             return new App::DocumentObjectExecReturn(
                 QT_TRANSLATE_NOOP("Exception", "Tip shape is empty")
