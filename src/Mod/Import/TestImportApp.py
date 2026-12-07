@@ -121,6 +121,72 @@ class StepExportShapelessObjectTest(unittest.TestCase):
             self.assertNotIn("Variables has null shape", f.read())
 
 
+class StepExportNamingTest(unittest.TestCase):
+    """Product names and units of exported STEP files (#25617, #24962, #20546, #18078)"""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.doc = App.newDocument()
+
+    def tearDown(self):
+        App.closeDocument(self.doc.Name)
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def _export(self, objs):
+        fileName = os.path.join(self.dir, "out.step")
+        Import.export(objs, fileName)
+        with open(fileName, encoding="utf-8") as f:
+            return f.read()
+
+    def _products(self, objs):
+        return re.findall(r"PRODUCT\('([^']*)'", self._export(objs))
+
+    def testBodyIsNamedAfterTheBodyNotItsTip(self):
+        body = self.doc.addObject("PartDesign::Body", "Body")
+        body.Label = "Housing"
+        box = self.doc.addObject("PartDesign::AdditiveBox", "Box")
+        body.addObject(box)
+        self.doc.recompute()
+        fillet = self.doc.addObject("PartDesign::Fillet", "Fillet")
+        fillet.Base = (box, ["Edge1"])
+        body.addObject(fillet)
+        self.doc.recompute()
+        self.assertEqual(body.Tip, fillet)
+        self.assertEqual(self._products([body]), ["Housing"])
+
+    def testPartAndChildrenKeepTheirLabels(self):
+        part = self.doc.addObject("App::Part", "Part")
+        part.Label = "Assembly"
+        box = self.doc.addObject("Part::Box", "Box")
+        box.Label = "Lid"
+        part.addObject(box)
+        link = self.doc.addObject("App::Link", "Link")
+        link.LinkedObject = box
+        link.Label = "LidCopy"
+        self.doc.recompute()
+        self.assertEqual(self._products([part]), ["Assembly", "Lid"])
+        self.assertEqual(self._products([link]), ["LidCopy"])
+
+    def testInchExportWritesInches(self):
+        import Part
+
+        box = self.doc.addObject("Part::Box", "Box")
+        box.Length = box.Width = box.Height = 25.4
+        self.doc.recompute()
+        old = Part.exportUnits()["write.step.unit"]
+        Part.exportUnits("INCH")
+        try:
+            content = self._export([box])
+        finally:
+            Part.exportUnits(old)
+        self.assertIn("INCH", content)
+        coords = re.findall(r"CARTESIAN_POINT\('[^']*',\(([^)]*)\)", content)
+        values = {abs(float(v)) for c in coords for v in c.split(",")}
+        self.assertEqual(max(values), 1.0)
+        shape = Part.read(os.path.join(self.dir, "out.step"))
+        self.assertAlmostEqual(shape.BoundBox.XLength, 25.4, 6)
+
+
 class StepZTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
