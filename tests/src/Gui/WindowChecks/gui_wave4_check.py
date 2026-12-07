@@ -254,7 +254,9 @@ def t_p0220():
         pump(200)
         QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
         counts.append(len(mb.findChildren(QtWidgets.QMenu)))
-    log("PIT-P0220 QMenu counts:", counts, "PASS" if counts[-3:] == counts[2:5] else "FAIL")
+    # refreshing the workbench list (preferences OK) must not touch deleted menus
+    set_autosave_minutes(15)
+    log("PIT-P0220 QMenu counts:", counts, "PASS" if counts[3:6] == counts[9:12] else "FAIL")
 
 
 def t_10422():
@@ -1072,6 +1074,12 @@ def t_32910():
     pump(500)
     grp.SetBool("DontUseNativeDialog", old)
     log("GH-32910 added place shown again:", seen, "PASS" if seen == [True] else "FAIL")
+
+
+def t_22346():
+    # AT-SPI warnings are filtered like the other noisy Qt categories (GH-22346)
+    on = QtCore.QLoggingCategory("qt.accessibility.atspi").isWarningEnabled()
+    log("GH-22346 qt.accessibility.atspi warnings enabled:", on, "PASS" if not on else "FAIL")
 
 
 Gui.getMainWindow().showMinimized()
