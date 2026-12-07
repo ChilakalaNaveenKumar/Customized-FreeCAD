@@ -113,5 +113,17 @@ class DraftGuiRegressions(test_base.DraftTestCaseNoDoc):
             App.closeDocument(doc_a.Name)
             App.closeDocument(doc_b.Name)
 
+    def test_scale_factor_fields_show_no_trailing_zeros(self):
+        """A scale factor of 1 reads 1, so digits can be typed after the decimal point."""
+        from drafttaskpanels.task_scale import ScaleTaskPanel
+
+        panel = ScaleTaskPanel()
+        panel.xValue.setValue(1)
+        self.assertEqual(panel.xValue.text(), "1")
+        panel.xValue.setValue(1.5)
+        self.assertEqual(panel.xValue.text().replace(",", "."), "1.5")
+        panel.xValue.setValue(0)
+        self.assertEqual(panel.xValue.text(), "0")
+
 
 ## @}

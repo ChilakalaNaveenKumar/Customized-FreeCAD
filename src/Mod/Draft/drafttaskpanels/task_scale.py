@@ -43,6 +43,17 @@ from draftutils import utils
 from draftutils.translate import translate
 
 
+class FactorSpinBox(QtWidgets.QDoubleSpinBox):
+    """A spin box without trailing zeros, so that digits can be typed after the decimal point."""
+
+    def textFromValue(self, value):
+        text = super().textFromValue(value)
+        point = self.locale().decimalPoint()
+        if point in text:
+            text = text.rstrip("0").rstrip(point)
+        return text
+
+
 class ScaleTaskPanel:
     """The task panel for the Draft Scale tool."""
 
@@ -54,21 +65,21 @@ class ScaleTaskPanel:
         self.xLabel = QtWidgets.QLabel()
         self.xLabel.setText(translate("Draft", "X-factor"))
         layout.addWidget(self.xLabel, 0, 0, 1, 1)
-        self.xValue = QtWidgets.QDoubleSpinBox()
+        self.xValue = FactorSpinBox()
         self.xValue.setRange(-1000000.0, 1000000.0)
         self.xValue.setDecimals(decimals)
         layout.addWidget(self.xValue, 0, 1, 1, 1)
         self.yLabel = QtWidgets.QLabel()
         self.yLabel.setText(translate("Draft", "Y-factor"))
         layout.addWidget(self.yLabel, 1, 0, 1, 1)
-        self.yValue = QtWidgets.QDoubleSpinBox()
+        self.yValue = FactorSpinBox()
         self.yValue.setRange(-1000000.0, 1000000.0)
         self.yValue.setDecimals(decimals)
         layout.addWidget(self.yValue, 1, 1, 1, 1)
         self.zLabel = QtWidgets.QLabel()
         self.zLabel.setText(translate("Draft", "Z-factor"))
         layout.addWidget(self.zLabel, 2, 0, 1, 1)
-        self.zValue = QtWidgets.QDoubleSpinBox()
+        self.zValue = FactorSpinBox()
         self.zValue.setRange(-1000000.0, 1000000.0)
         self.zValue.setDecimals(decimals)
         layout.addWidget(self.zValue, 2, 1, 1, 1)
