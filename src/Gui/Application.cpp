@@ -78,6 +78,7 @@
 #include "Control.h"
 #include "Dialogs/DlgAbout.h"
 #include "PreferencePages/DlgSettingsCacheDirectory.h"
+#include "DockWindowManager.h"
 #include "DocumentPy.h"
 #include "DocumentRecovery.h"
 #include "EditableDatumLabelPy.h"
@@ -467,7 +468,9 @@ void Application::initStyleParameterManager()
             bool tiledBG = hGrp->GetBool("TiledBackground", false);
 
             setStyleSheet(QString::fromStdString(sheet), tiledBG);
-            OverlayManager::instance()->refresh(nullptr, true);
+            if (DockWindowManager::instance()->isOverlayActivated()) {
+                OverlayManager::instance()->refresh(nullptr, true);
+            }
         }
     );
 
@@ -2919,7 +2922,9 @@ void Application::reloadStyleSheet()
     d->styleParameterManager->reload();
 
     setStyleSheet(qssFile, tiledBackground);
-    OverlayManager::instance()->refresh(nullptr, true);
+    if (DockWindowManager::instance()->isOverlayActivated()) {
+        OverlayManager::instance()->refresh(nullptr, true);
+    }
 }
 
 QString Application::replaceVariablesInQss(const QString& qssText)

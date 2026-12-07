@@ -394,7 +394,9 @@ MainWindow::MainWindow(QWidget* parent, Qt::WindowFlags f)
                 }
             }
             else if (boost::equals(Name, "MainWindowState")) {
-                OverlayManager::instance()->reload(OverlayManager::ReloadMode::ReloadPause);
+                if (DockWindowManager::instance()->isOverlayActivated()) {
+                    OverlayManager::instance()->reload(OverlayManager::ReloadMode::ReloadPause);
+                }
                 d->restoreStateTimer.start(100);
             }
         },
@@ -414,7 +416,9 @@ MainWindow::MainWindow(QWidget* parent, Qt::WindowFlags f)
     connect(&d->restoreStateTimer, &QTimer::timeout, [this]() {
         d->restoreWindowState(QByteArray::fromBase64(d->hGrp->GetASCII("MainWindowState").c_str()));
         ToolBarManager::getInstance()->restoreState();
-        OverlayManager::instance()->reload(OverlayManager::ReloadMode::ReloadResume);
+        if (DockWindowManager::instance()->isOverlayActivated()) {
+            OverlayManager::instance()->reload(OverlayManager::ReloadMode::ReloadResume);
+        }
     });
 
     // support for grouped dragging of dockwidgets
@@ -681,7 +685,9 @@ static inline void _updateDockWidget(
             if (!dock->toggleViewAction()->isChecked()) {
                 dock->toggleViewAction()->activate(QAction::Trigger);
             }
-            OverlayManager::instance()->refresh(dock);
+            if (DockWindowManager::instance()->isOverlayActivated()) {
+                OverlayManager::instance()->refresh(dock);
+            }
         }
     }
 }
@@ -2228,7 +2234,10 @@ void MainWindow::loadWindowSettings()
     ToolBarManager::getInstance()->restoreState();
     std::clog << "Toolbars restored" << std::endl;
 
-    OverlayManager::instance()->restore();
+    // with the ActivateOverlay preference off the overlay manager is not created (GH-24899)
+    if (DockWindowManager::instance()->isOverlayActivated()) {
+        OverlayManager::instance()->restore();
+    }
 }
 
 bool MainWindow::isRestoringWindowState() const
@@ -2281,7 +2290,9 @@ void MainWindow::saveWindowSettings(bool canDelay)
     d->hGrp->SetASCII("Geometry", ss.str().c_str());
 
     DockWindowManager::instance()->saveState();
-    OverlayManager::instance()->save();
+    if (DockWindowManager::instance()->isOverlayActivated()) {
+        OverlayManager::instance()->save();
+    }
     ToolBarManager::getInstance()->saveState();
 }
 
