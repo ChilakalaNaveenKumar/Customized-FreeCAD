@@ -520,9 +520,13 @@ bool PyResource::connect(const char* sender, const char* signal, PyObject* cb)
     }
 
     if (objS) {
+        // sc now owns the callback reference, so report success even if Qt rejects the signal
         auto sc = new SignalConnect(this, cb);
         mySignals.push_back(sc);
-        return QObject::connect(objS, sigStr.toLatin1(), sc, SLOT(onExecute()));
+        if (!QObject::connect(objS, sigStr.toLatin1(), sc, SLOT(onExecute()))) {
+            qWarning("Cannot connect to signal '%s' of '%s'.\n", signal, sender);
+        }
+        return true;
     }
     else {
         qWarning("'%s' does not exist.\n", sender);
@@ -752,6 +756,8 @@ void SignalConnect::onExecute()
     PyObject* arglist;
     PyObject* result;
 
+    // Qt signals arrive without the GIL held
+    Base::PyGILStateLocker lock;
     /* Time to call the callback */
     arglist = Py_BuildValue("(O)", myResource);
     result = PyObject_CallObject(myCallback, arglist);
