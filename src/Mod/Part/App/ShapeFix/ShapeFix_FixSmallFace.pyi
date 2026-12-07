@@ -34,7 +34,7 @@ class ShapeFix_FixSmallFace(ShapeFix_Root):
         Fixing case of spot face, if tol = -1 used local tolerance
         """
 
-    def replaceVerticesInCaseOfSpot(self, face: TopoShapeFace, /) -> TopoShape:
+    def replaceVerticesInCaseOfSpot(self, face: TopoShapeFace, tolerance: float = 0.0, /) -> TopoShape:
         """
         Compute average vertex and replacing vertices by new one
         """

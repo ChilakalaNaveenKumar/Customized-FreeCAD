@@ -93,14 +93,15 @@ PyObject* ShapeFix_FixSmallFacePy::fixSpotFace(PyObject* args)
 PyObject* ShapeFix_FixSmallFacePy::replaceVerticesInCaseOfSpot(PyObject* args)
 {
     PyObject* face;
-    if (!PyArg_ParseTuple(args, "O!", &TopoShapeFacePy::Type, &face)) {
+    double tolerance = 0.0;
+    if (!PyArg_ParseTuple(args, "O!|d", &TopoShapeFacePy::Type, &face, &tolerance)) {
         return nullptr;
     }
 
     TopoDS_Face shape = TopoDS::Face(
         static_cast<TopoShapeFacePy*>(face)->getTopoShapePtr()->getShape()
     );
-    getShapeFix_FixSmallFacePtr()->ReplaceVerticesInCaseOfSpot(shape, 0.0);
+    getShapeFix_FixSmallFacePtr()->ReplaceVerticesInCaseOfSpot(shape, tolerance);
     return TopoShape(shape).getPyObject();
 }
 
