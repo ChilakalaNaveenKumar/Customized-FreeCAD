@@ -24,6 +24,7 @@ import uuid
 import json
 from typing import Mapping, List, Optional, Type
 import FreeCAD
+import Path.Log
 from ...assets import Asset, AssetUri, AssetSerializer
 from ...toolbit import ToolBit
 from ...toolbit.mixins import RotaryToolBitMixin
@@ -97,7 +98,10 @@ class CamoticsLibrarySerializer(AssetSerializer):
 
         toollist = {}
         for tool_no, tool in asset._bit_nos.items():
-            assert isinstance(tool, RotaryToolBitMixin)
+            if not isinstance(tool, RotaryToolBitMixin):
+                # CAMotics models rotating tools only (a probe has no diameter)
+                Path.Log.warning(f"CAMotics export skips tool {tool_no} '{tool.label}'")
+                continue
             toolitem = tooltemplate.copy()
 
             diameter_value = tool.get_diameter()
