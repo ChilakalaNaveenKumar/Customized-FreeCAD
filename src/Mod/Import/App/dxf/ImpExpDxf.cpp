@@ -1316,6 +1316,16 @@ void ImpExpDxfRead::OnReadText(
             }
             if (builtText != nullptr) {
                 auto* result = dynamic_cast<App::FeaturePython*>(builtText->getDocumentObjectPtr());
+                // The DXF gives the text its height, so Draft's scale multiplier must not apply
+                if (PyObject* view = PyObject_GetAttrString((PyObject*)builtText, "ViewObject")) {
+                    if (view != Py_None && PyObject_HasAttrString(view, "ScaleMultiplier")) {
+                        PyObject* one = PyFloat_FromDouble(1.0);
+                        PyObject_SetAttrString(view, "ScaleMultiplier", one);
+                        Py_DECREF(one);
+                    }
+                    Py_DECREF(view);
+                }
+                PyErr_Clear();
                 Py_DECREF(builtText);
                 return result;
             }
