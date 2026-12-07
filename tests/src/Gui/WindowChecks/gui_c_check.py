@@ -108,15 +108,22 @@ def t_25608():
     def drive():
         dlg = QtWidgets.QApplication.activeModalWidget()
         if dlg is None:
+            state["tries"] = state.get("tries", 0) + 1
+            if state["tries"] < 10:
+                QtCore.QTimer.singleShot(300, drive)
             return
         dlg._expected = True
         state["dlg"] = dlg
-        spin = dlg.findChild(QtWidgets.QAbstractSpinBox, "labelEdit")
-        label = [c for c in spin.findChildren(QtWidgets.QLabel)][0]
-        from PySide import QtTest
+        try:
+            from PySide import QtTest
 
-        QtTest.QTest.mouseClick(label, QtCore.Qt.LeftButton)
-        QtCore.QTimer.singleShot(600, reset_formula)
+            spin = dlg.findChild(QtWidgets.QAbstractSpinBox, "labelEdit")
+            label = spin.findChildren(QtWidgets.QLabel)[0]
+            QtTest.QTest.mouseClick(label, QtCore.Qt.LeftButton)
+            QtCore.QTimer.singleShot(600, reset_formula)
+        except Exception as e:
+            state["error"] = repr(e)
+            dlg.reject()
 
     QtCore.QTimer.singleShot(600, drive)
     lists[0].itemActivated.emit(lists[0].item(0))
@@ -130,6 +137,7 @@ def t_25608():
         state.get("after_reset"),
         "after Cancel:",
         left,
+        {k: v for k, v in state.items() if k != "dlg"},
         "PASS" if ok else "FAIL",
     )
     App.closeDocument(doc.Name)
@@ -159,6 +167,76 @@ def t_24131():
     state = bad.State
     ok = before > 0 and after == before and "Invalid" in state
     log("GH-24131 frozen:", state, "scroll before/after:", before, after, "PASS" if ok else "FAIL")
+    App.closeDocument(doc.Name)
+
+
+def t_22170():
+    # mirrored links nested in containers or other links are lit like a plain link (GH-22170)
+    doc = App.newDocument("gh22170")
+    box = doc.addObject("Part::Box", "Box")
+
+    def mk(name, target, **kw):
+        link = doc.addObject("App::Link", name)
+        link.LinkedObject = target
+        for k, v in kw.items():
+            setattr(link, k, v)
+        return link
+
+    plain = mk("Plain", box)
+    part = doc.addObject("App::Part", "Part")
+    part.addObject(mk("InPart", box, Scale=-1))
+    mirror = mk("Mirror", box, Scale=-1)
+    cases = [
+        plain,
+        mirror,
+        mk("MirrorVec", box, ScaleVector=App.Vector(-1, 1, 1)),
+        part,
+        mk("ToPart", part),
+        mk("MirrorOfPart", part, Scale=-1),
+        mk("MirrorOfLink", plain, Scale=-1),
+        mk("LinkOfMirror", mirror),
+        mk("MirrorOfMirror", mirror, Scale=-1),
+    ]
+    doc.recompute()
+    Gui.getMainWindow().showNormal()
+    pump(500)
+    grp = App.ParamGet("User parameter:BaseApp/Preferences/View")
+    cube = grp.GetBool("ShowNaviCube", True)
+    grp.SetBool("ShowNaviCube", False)
+    view = Gui.ActiveDocument.ActiveView
+    view.setCornerCrossVisible(False)
+    view.viewIsometric()
+    f = os.path.join(tempfile.gettempdir(), "gui_c_22170.png")
+    keep = os.environ.get("KEEP_IMAGES")
+    lum = {}
+    for case in cases:
+        for o in doc.RootObjects:
+            o.ViewObject.Visibility = o is case
+        view.fitAll()
+        pump(200)
+        view.saveImage(f, 160, 160, "White")
+        img = QtGui.QImage(f)
+        if keep:
+            img.save(os.path.join(keep, case.Name + ".png"))
+        vals = []
+        for x in range(0, 160, 2):
+            for y in range(0, 160, 2):
+                c = QtGui.QColor(img.pixel(x, y))
+                if c.lightness() < 250:
+                    vals.append(c.lightness())
+        # the median ignores the black edge lines
+        lum[case.Name] = sorted(vals)[len(vals) // 2] if vals else 0
+    grp.SetBool("ShowNaviCube", cube)
+    Gui.getMainWindow().showMinimized()
+    ref = lum["Plain"]
+    bad = [n for n, v in lum.items() if abs(v - ref) > 0.15 * ref]
+    log(
+        "GH-22170 median lightness:",
+        lum,
+        "differs:",
+        bad,
+        "PASS" if ref > 0 and not bad else "FAIL",
+    )
     App.closeDocument(doc.Name)
 
 

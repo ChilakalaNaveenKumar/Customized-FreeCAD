@@ -35,9 +35,15 @@
 #include <string>
 #include <boost/algorithm/string/predicate.hpp>
 #include <Inventor/SoPickedPoint.h>
+#include <Inventor/actions/SoCallbackAction.h>
+#include <Inventor/actions/SoGLRenderAction.h>
 #include <Inventor/actions/SoGetBoundingBoxAction.h>
+#include <Inventor/actions/SoPickAction.h>
 #include <Inventor/details/SoDetail.h>
 #include <Inventor/draggers/SoCenterballDragger.h>
+#include <Inventor/elements/SoOverrideElement.h>
+#include <Inventor/elements/SoShapeHintsElement.h>
+#include <Inventor/fields/SoSFBool.h>
 #include <Inventor/misc/SoChildList.h>
 #include <Inventor/nodes/SoAnnotation.h>
 #include <Inventor/nodes/SoCube.h>
@@ -89,6 +95,59 @@ FC_LOG_LEVEL_INIT("App::Link", true, true)
 using namespace Gui;
 using namespace Base;
 
+// Shape hints of a link. A mirroring link inside an already overriding link flips
+// that winding order, so nested mirrors (link to a container of links) add up.
+class SoFCLinkShapeHints: public SoShapeHints
+{
+    using inherited = SoShapeHints;
+    SO_NODE_HEADER(SoFCLinkShapeHints);
+
+public:
+    SoSFBool mirrored;
+
+    static void initClass()
+    {
+        SO_NODE_INIT_CLASS(SoFCLinkShapeHints, SoShapeHints, "ShapeHints");
+    }
+    SoFCLinkShapeHints()
+    {
+        SO_NODE_CONSTRUCTOR(SoFCLinkShapeHints);
+        SO_NODE_ADD_FIELD(mirrored, (FALSE));
+    }
+    void doAction(SoAction* action) override
+    {
+        SoState* state = action->getState();
+        if (mirrored.getValue() && SoOverrideElement::getShapeHintsOverride(state)) {
+            SoShapeHintsElement::VertexOrdering order;
+            SoShapeHintsElement::ShapeType shape;
+            SoShapeHintsElement::FaceType face;
+            SoShapeHintsElement::get(state, order, shape, face);
+            order = order == SoShapeHintsElement::CLOCKWISE ? SoShapeHintsElement::COUNTERCLOCKWISE
+                                                            : SoShapeHintsElement::CLOCKWISE;
+            SoShapeHintsElement::set(state, this, order, shape, face);
+            return;
+        }
+        inherited::doAction(action);
+    }
+    void GLRender(SoGLRenderAction* action) override
+    {
+        doAction(action);
+    }
+    void callback(SoCallbackAction* action) override
+    {
+        doAction(action);
+    }
+    void getBoundingBox(SoGetBoundingBoxAction* action) override
+    {
+        doAction(action);
+    }
+    void pick(SoPickAction* action) override
+    {
+        doAction(action);
+    }
+};
+SO_NODE_SOURCE(SoFCLinkShapeHints)
+
 namespace
 {
 bool isSuppressedLinkElement(const App::DocumentObject* obj)
@@ -102,9 +161,8 @@ bool isSuppressedLinkElement(const App::DocumentObject* obj)
 
 void updateWindingOrder(Gui::LinkView* linkView, App::LinkBaseExtension* ext)
 {
-    Base::Matrix4D mat = ext->getTransform(false);
-    ext->getTrueLinkedObject(true, &mat, 0, false);
-    linkView->renderDoubleSide(mat.determinant3() < 0.0);
+    // only this link's own transform: linked links and links inside containers carry their own
+    linkView->renderDoubleSide(ext->getTransform(false).determinant3() < 0.0);
 }
 }  // namespace
 
@@ -1161,7 +1219,10 @@ void LinkView::setDrawStyle(int style, double lineWidth, double pointSize)
 void LinkView::renderDoubleSide(bool enable)
 {
     if (!pcShapeHints) {
-        pcShapeHints = new SoShapeHints;
+        if (SoFCLinkShapeHints::getClassTypeId() == SoType::badType()) {
+            SoFCLinkShapeHints::initClass();
+        }
+        pcShapeHints = new SoFCLinkShapeHints;
 
         // Explicitly ignore fields we don't want to override.
         pcShapeHints->shapeType.setIgnored(true);
@@ -1170,6 +1231,8 @@ void LinkView::renderDoubleSide(bool enable)
 
         pcLinkRoot->insertChild(pcShapeHints, 0);
     }
+
+    static_cast<SoFCLinkShapeHints*>(static_cast<SoShapeHints*>(pcShapeHints))->mirrored = enable;
 
     // Set the proper winding order based on the transform determinant
     if (enable) {
