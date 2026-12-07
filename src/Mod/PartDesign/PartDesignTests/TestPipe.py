@@ -21,6 +21,7 @@
 # *                                                                         *
 # ***************************************************************************
 
+import math
 import unittest
 
 import FreeCAD
@@ -143,6 +144,28 @@ class TestPipe(unittest.TestCase):
         self.Doc.recompute()
         self.assertTrue(self.AdditivePipe.isValid())
         self.assertAlmostEqual(self.AdditivePipe.Shape.Volume, 4.0 / 3.0)
+
+    def testRightCornerPipeWithInvalidShapeIsAnError(self):
+        """A right corner sweep along a line and a non tangent arc is not accepted as valid (GH-21119)."""
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        spine = body.newObject("Sketcher::SketchObject", "Spine")
+        spine.AttachmentSupport = (self.Doc.XY_Plane, [""])
+        spine.MapMode = "FlatFace"
+        spine.addGeometry(Part.LineSegment(App.Vector(0, 0, 0), App.Vector(30, 0, 0)))
+        circle = Part.Circle(App.Vector(20, 10, 0), App.Vector(0, 0, 1), 10 * 2**0.5)
+        spine.addGeometry(Part.ArcOfCircle(circle, -0.25 * math.pi, 0.25 * math.pi))
+        profile = body.newObject("Sketcher::SketchObject", "Profile")
+        profile.AttachmentSupport = (self.Doc.YZ_Plane, [""])
+        profile.MapMode = "FlatFace"
+        profile.addGeometry(Part.Circle(App.Vector(0, 0, 0), App.Vector(0, 0, 1), 3))
+        self.Doc.recompute()
+        pipe = body.newObject("PartDesign::AdditivePipe", "Pipe")
+        pipe.Profile = profile
+        pipe.Spine = (spine, ["Edge1", "Edge2"])
+        pipe.Transition = "Right corner"
+        self.Doc.recompute()
+        self.assertTrue(pipe.Shape.isNull() or pipe.Shape.isValid())
+        self.assertIn("Invalid", pipe.State)
 
     def tearDown(self):
         # closing doc

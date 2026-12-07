@@ -519,6 +519,12 @@ App::DocumentObjectExecReturn* Pipe::execute()
             result = shapes.front();
         }
 
+        if (!result.isValid()) {
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Pipe: the sweep produced an invalid shape")
+            );
+        }
+
         if (base.isNull()) {
             if (getAddSubType() == FeatureAddSub::Type::Subtractive) {
                 return new App::DocumentObjectExecReturn(
