@@ -336,6 +336,62 @@ class TestCore(AssemblyTestBase):
         self.assertAlmostEqual(abs(found.Rotation.multVec(App.Vector(0, 0, 1)).dot(axis)), 1, 5)
         self.assertTrue(found.Base.isEqual(wanted.Base, 1e-4))
 
+    def test_joint_in_doubly_nested_flexible_link_is_solved(self):  # GH-32171
+        folder = tempfile.mkdtemp()
+
+        def fresh(name):
+            doc = App.newDocument(name)
+            doc.saveAs(os.path.join(folder, name + ".FCStd"))
+            asm = doc.addObject("Assembly::AssemblyObject", "Assembly")
+            return doc, asm, asm.newObject("Assembly::JointGroup", "Joints")
+
+        def ground(group, target):
+            joint = group.newObject("App::FeaturePython", "Ground")
+            JointObject.GroundedJoint(joint, target)
+
+        def flexible_link(asm, linked):
+            link = asm.newObject("Assembly::AssemblyLink", "Link")
+            link.LinkedObject = linked
+            link.Rigid = False
+            return link
+
+        sub, sub_asm, sub_joints = fresh("NestSub")
+        box_a = sub_asm.newObject("Part::Box", "BoxA")
+        box_b = sub_asm.newObject("Part::Box", "BoxB")
+        sub.recompute()
+        slider = sub_joints.newObject("App::FeaturePython", "Slider")
+        JointObject.Joint(slider, JointObject.JointTypes.index("Slider"))
+        slider.Proxy.setJointConnectors(
+            slider, [[box_a, ["Edge2", "Vertex1"]], [box_b, ["Edge2", "Vertex1"]]]
+        )
+        sub_asm.solve()
+        sub.save()
+
+        top, top_asm, _ = fresh("NestTop")
+        top_link = flexible_link(top_asm, sub_asm)
+        top.save()
+
+        grand, grand_asm, grand_joints = fresh("NestGrand")
+        grand_link = flexible_link(grand_asm, top_asm)
+        grand.recompute()
+        elements = {}
+
+        def collect(group):
+            for child in group.Group:
+                elements[child.Name] = child
+                collect(child) if hasattr(child, "Group") else None
+
+        collect(grand_link)
+        ground(grand_joints, elements["BoxA"])
+        grand.recompute()
+        elements["BoxB"].Placement = App.Placement(App.Vector(20, 7, 3), App.Rotation())
+        grand.recompute()
+        grand_asm.solve()
+        self.assertAlmostEqual(elements["BoxB"].Placement.Base.x, 0, places=4)
+        self.assertAlmostEqual(elements["BoxB"].Placement.Base.z, 0, places=4)
+        for name in ("NestGrand", "NestTop", "NestSub"):
+            App.closeDocument(name)
+
     def test_joint_gate_accepts_datum_from_another_document(self):
         with tempfile.TemporaryDirectory() as tmp:
             parts = App.newDocument("GatePartsDoc")

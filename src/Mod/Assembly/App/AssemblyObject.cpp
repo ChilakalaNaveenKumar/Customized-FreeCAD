@@ -1351,11 +1351,20 @@ std::vector<App::DocumentObject*> AssemblyObject::getJoints(bool delBadJoints, b
         }
     }
 
-    // add sub assemblies joints.
+    // add sub assemblies joints, also those of the flexible links nested in them.
     if (subJoints) {
-        for (auto& assembly : getSubAssemblies()) {
+        std::vector<AssemblyLink*> pending = getSubAssemblies();
+        while (!pending.empty()) {
+            AssemblyLink* assembly = pending.back();
+            pending.pop_back();
             auto subJoints = assembly->getJoints();
             joints.insert(joints.end(), subJoints.begin(), subJoints.end());
+            for (auto* obj : assembly->Group.getValues()) {
+                auto* nested = freecad_cast<AssemblyLink*>(obj);
+                if (nested && !nested->isRigid() && !assembly->isRigid()) {
+                    pending.push_back(nested);
+                }
+            }
         }
     }
 
