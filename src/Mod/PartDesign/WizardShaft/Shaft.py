@@ -618,12 +618,15 @@ class Shaft:
                     solution[0] = coefficientsF[ax][0] / coefficientsF[ax][1]
                 if coefficientsM[ax][1] != 0.0 and coefficientsM[ax][0] != 0.0:
                     solution[1] = coefficientsM[ax][0] / coefficientsM[ax][1]
-                    if solution[0] is not None and abs(solution[0] - solution[1]) < 1e9:
+                    s0, s1 = solution
+                    if s0 is not None and abs(s0 - s1) > 1e-9 * max(1, abs(s0), abs(s1)):
                         FreeCAD.Console.PrintMessage(
-                            "System is statically undetermined. No solution possible.\n"
+                            "Force and moment equilibrium are inconsistent. No solution possible.\n"
                         )
                         self.parent.updateButtons(ax, False)
                         continue
+                    # with a single unknown both equations give the same reaction
+                    solution = [s0 if s0 is not None else s1, None]
             else:
                 # Build matrix and vector for linear algebra solving algorithm
                 # TODO: This could easily be done manually... there are only 2 variables and 6 coefficients
