@@ -440,6 +440,34 @@ class RegressionTests(unittest.TestCase):
                 arcs = Part.Compound([face]).makeOffset2D(1, join=0).ElementReverseMap
                 self.assertEqual(arcs["Face1"], names["Face1"])
 
+    def test_attachment_to_plane_of_coordinate_system_inside_a_container(self):
+        """GH-31341: FlatFace on a plane of an LCS addressed through its container ignored the LCS"""
+        doc = self.Doc
+        part = doc.addObject("App::Part", "Part")
+        lcs = doc.addObject("App::LocalCoordinateSystem", "LCS")
+        part.addObject(lcs)
+        lcs.Placement = FreeCAD.Placement(Vector(10, 20, 30), FreeCAD.Rotation(Vector(1, 1, 0), 40))
+        doc.recompute()
+        for role, axis in (
+            ("XY_Plane", Vector(0, 0, 1)),
+            ("XZ_Plane", Vector(0, 1, 0)),
+            ("YZ_Plane", Vector(1, 0, 0)),
+        ):
+            plane = [o for o in lcs.OriginFeatures if o.Role == role][0]
+            for mode in ("FlatFace", "ObjectXY"):
+                attached = doc.addObject("Part::Plane", "Attached")
+                attached.addExtension("Part::AttachExtensionPython")
+                attached.AttachmentSupport = [(part, "%s.%s." % (lcs.Name, plane.Name))]
+                attached.MapMode = mode
+                doc.recompute()
+                label = "%s %s" % (role, mode)
+                self.assertTrue(attached.isValid(), label)
+                base = attached.Placement.Base
+                self.assertLess(base.distanceToPoint(Vector(10, 20, 30)), 1e-6, label)
+                normal = attached.Placement.Rotation.multVec(Vector(0, 0, 1))
+                expected = lcs.Placement.Rotation.multVec(axis)
+                self.assertAlmostEqual(abs(normal.dot(expected)), 1.0, places=9, msg=label)
+
     def test_sub_element_lookup_of_a_large_compound_is_fast(self):
         """GH-32969: each lookup resized a never-filled cache as large as the shape"""
         import time

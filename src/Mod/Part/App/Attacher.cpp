@@ -1147,6 +1147,16 @@ TopoShape AttachEngine::extractSubShape(App::DocumentObject* obj, const std::str
             subname.c_str()
         );
 
+        // A coordinate system inside a container does not pass its placement on to its datums
+        // in the sub-object path: place the datum by its global placement.
+        if (!shape.isNull() && !subname.empty() && Data::findElementName(subname.c_str())[0] == '\0') {
+            auto datum = dynamic_cast<App::DatumElement*>(obj->getSubObject(subname.c_str()));
+            auto lcs = datum ? datum->getLCS() : nullptr;
+            if (lcs && lcs != obj && !lcs->isOrigin()) {
+                shape.setPlacement(App::GeoFeature::getGlobalPlacement(datum, obj, subname));
+            }
+        }
+
         for (;;) {
             if (shape.isNull()) {
                 // Shape is null. Let's see if this is an acceptable null.
