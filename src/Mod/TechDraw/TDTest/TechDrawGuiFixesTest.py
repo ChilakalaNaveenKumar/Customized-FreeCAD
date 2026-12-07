@@ -329,6 +329,33 @@ class TechDrawGuiFixesTest(unittest.TestCase):
         self.assertGreater(float(box.currentText() or 0), 0.0, box.currentText())
         FreeCADGui.Control.closeDialog()
 
+    def testRichTextEraseKeepsTypeface(self):
+        """GH-28127: erasing all text in the rich text editor keeps the typeface"""
+        from PySide6.QtTest import QTest
+
+        anno = self.doc.addObject("TechDraw::DrawRichAnno", "RichAnno")
+        anno.AnnoText = ""
+        self.page.addView(anno)
+        self.doc.recompute()
+        wait(300)
+        FreeCADGui.getDocument(self.doc).setEdit(anno.Name)
+        wait(300)
+        edits = FreeCADGui.getMainWindow().findChildren(QtWidgets.QTextEdit, "f_textedit")
+        self.assertTrue(edits)
+        edit = edits[-1]
+        edit.setFocus()
+        QTest.keyClicks(edit, "abc")
+        typed = edit.currentFont().family()
+        for _ in range(4):
+            QTest.keyClick(edit, QtCore.Qt.Key_Backspace)
+        QTest.keyClicks(edit, "d")
+        after = edit.currentFont().family()
+        import sys
+
+        sys.stderr.write("GH-28127 families %r %r\n" % (typed, after))
+        self.assertEqual(after, typed)
+        FreeCADGui.Control.closeDialog()
+
 
 if __name__ == "__main__":
     unittest.main()
