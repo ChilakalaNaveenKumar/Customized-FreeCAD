@@ -39,14 +39,14 @@ class Epitrochoid:
         dang = math.radians(360 / steps)
         r2 = fp.Radius2
         r1 = fp.Radius1
+        if r2 == 0:
+            raise ValueError("Exterior radius must not be zero")
+
         f1 = r1 + r2
         f2 = f1 / r2
         d = fp.Distance
         ang = 0
         z = 0
-
-        if r2 == 0:
-            raise ValueError("Exterior radius must not be zero")
 
         for i in range(steps):
             if i == 0:

@@ -8,19 +8,20 @@ An example for a high-level custom feature object to make a so called "radial co
 
 __author__ = "Werner Mayer <wmayer@users.sourceforge.net>"
 
-import FreeCAD, FreeCADGui, Part, math
-from PySide import QtGui
+import FreeCAD, Part, math
 from FreeCAD import Base
 
 
 def makeCopy(shape, radius, angle):
+    if angle <= 0:
+        raise ValueError("Angle must be greater than zero")
     mat = Base.Matrix()
     mat.rotateZ(math.radians(angle))
     step = int(360.0 / angle)
     shape = shape.copy()
     shape.translate((radius, 0, 0))
     comp = shape.copy()
-    for i in range(step):
+    for i in range(step - 1):
         shape.transformShape(mat)
         comp = comp.fuse(shape)
     return comp
@@ -29,7 +30,7 @@ def makeCopy(shape, radius, angle):
 class RadialCopy:
     def __init__(self, obj):
         obj.addProperty("App::PropertyLength", "Radius", "", "Radius", locked=True).Radius = 10.0
-        obj.addProperty("App::PropertyLength", "Angle", "", "Angle", locked=True).Angle = 20.0
+        obj.addProperty("App::PropertyAngle", "Angle", "", "Angle", locked=True).Angle = 20.0
         obj.addProperty("App::PropertyLink", "Source", "", "Source shape", locked=True).Source = (
             None
         )
@@ -40,6 +41,8 @@ class RadialCopy:
     #           self.execute(fp)
 
     def execute(self, fp):
+        if fp.Source is None:
+            return
         shape = fp.Source.Shape
         radius = fp.Radius
         angle = fp.Angle
@@ -47,6 +50,9 @@ class RadialCopy:
 
 
 def makeRadialCopy():
+    import FreeCADGui
+    from PySide import QtGui
+
     sel = FreeCADGui.Selection.getSelection()
     try:
         sel = sel[0]

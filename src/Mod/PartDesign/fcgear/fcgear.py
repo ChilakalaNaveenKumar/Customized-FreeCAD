@@ -48,7 +48,7 @@ class FCWireBuilder(object):
 
     def move(self, p):
         """set current position"""
-        self.pos = Base.Vector(*p)
+        self.pos = Base.Vector(*rotate(p, self.theta))
 
     def line(self, p):
         """Add a segment between self.pos and p"""
@@ -93,6 +93,8 @@ def midpoints(p1, p2, r):
     b = (vx**2 + vy**2) ** 0.5
     v = (vx / b, vy / b)
     cosA = b**2 / (2 * b * r)
+    if abs(cosA) > 1:
+        raise ValueError("The arc radius is smaller than half of the chord")
     A = acos(cosA)
 
     vx, vy = rotate(v, A)

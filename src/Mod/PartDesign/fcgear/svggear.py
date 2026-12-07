@@ -18,7 +18,11 @@
 #   Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307
 
 import itertools
-from involute import CreateExternalGear, CreateInternalGear, rotate
+
+try:
+    from .involute import CreateExternalGear, CreateInternalGear, rotate
+except ImportError:  # run as a script from within this folder
+    from involute import CreateExternalGear, CreateInternalGear, rotate
 
 
 class SVGWireBuilder(object):
@@ -108,30 +112,30 @@ if __name__ == "__main__":
         "--addendum",
         help=(
             "The tooth height above the pitch line, normalized by the MODULE. "
-            "[default: %default]"
+            "[default: 1 (external), 0.6 (internal)]"
         ),
         metavar="ADDENDUM_COEFFICIENT",
         type="float",
-        default=1,
+        default=None,
     )
     p.add_option(
         "-d",
         "--dedendum",
         help=(
             "The tooth height from the root to the pitch line, normalized by the MODULE. "
-            "[default: %default]"
+            "[default: 1.25]"
         ),
         metavar="DEDENDUM_COEFFICIENT",
         type="float",
-        default=1.25,
+        default=None,
     )
     p.add_option(
         "-f",
         "--fillet-radius",
-        help=("The radius of the root fillet, normalized by the MODULE. " "[default: %default]"),
+        help=("The radius of the root fillet, normalized by the MODULE. [default: 0.375]"),
         metavar="FILLET_RADIUS_COEFFICIENT",
         type="float",
-        default=0.38,
+        default=None,
     )
 
     opts, args = p.parse_args()
@@ -151,15 +155,14 @@ if __name__ == "__main__":
 
     w = SVGWireBuilder()
     generator_func = CreateInternalGear if opts.internal else CreateExternalGear
-    generator_func(
-        w,
-        opts.module,
-        opts.numer_of_teeth,
-        opts.pressure_angle,
-        addCoeff=opts.addendum,
-        dedCoeff=opts.dedendum,
-        filletCoeff=opts.fillet_radius,
-    )
+    # Only forward what the user gave, so the generators keep their own defaults
+    coefficients = {
+        "addCoeff": opts.addendum,
+        "dedCoeff": opts.dedendum,
+        "filletCoeff": opts.fillet_radius,
+    }
+    coefficients = {k: v for k, v in coefficients.items() if v is not None}
+    generator_func(w, opts.module, opts.numer_of_teeth, opts.pressure_angle, **coefficients)
 
     for l in w.svg:
         print(l)

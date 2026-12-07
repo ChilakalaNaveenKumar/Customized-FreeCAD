@@ -36,13 +36,13 @@ class Parallelepiped:
 
         m = Base.Matrix()
         m.A11 = a.x
-        m.A12 = a.y
-        m.A13 = a.z
-        m.A21 = b.x
+        m.A21 = a.y
+        m.A31 = a.z
+        m.A12 = b.x
         m.A22 = b.y
-        m.A23 = b.z
-        m.A31 = c.x
-        m.A32 = c.y
+        m.A32 = b.z
+        m.A13 = c.x
+        m.A23 = c.y
         m.A33 = c.z
         box = Part.makeBox(1, 1, 1)
         fp.Shape = box.transformGeometry(m)

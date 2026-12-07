@@ -31,6 +31,12 @@ def CreateSprocket(w, P, N, Dr):
 
     Remaining variables can be found in Standard Handbook of Chains
     """
+    if int(N) != N or N < 3:
+        raise ValueError("The number of teeth must be an integer of at least 3")
+    if P <= 0 or Dr <= 0:
+        raise ValueError("The pitch and the roller diameter must be positive")
+    N = int(N)
+
     Ds = 1.005 * Dr + (0.003 * 25.4)
     R = Ds / 2
     M = 0.8 * Dr * cos(radians(35) + radians(60 / N))
@@ -117,8 +123,8 @@ def CreateSprocket(w, P, N, Dr):
 
         # rising gullet slope
         w.arc(rotate(p5, alpha * n), R, 1)
-        w.line(rotate(p6, alpha * n))
-        w.arc(rotate(p7, alpha * n), E, 0)
+        w.arc(rotate(p6, alpha * n), E, 1)
+        w.line(rotate(p7, alpha * n))
         w.arc(rotate(p8, alpha * n), F, 0)
 
     w.close()

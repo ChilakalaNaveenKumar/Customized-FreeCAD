@@ -49,7 +49,8 @@ class DistanceBolt:
 
         # create polygon
         polygon = []
-        v = Base.Vector(length, 0, 0)
+        # Length is the edge length, the corners lie on the circumcircle
+        v = Base.Vector(length / (2 * math.sin(math.pi / edges)), 0, 0)
         for i in range(edges):
             polygon.append(v)
             v = m.multiply(v)
@@ -60,7 +61,7 @@ class DistanceBolt:
         circ = Part.makeCircle(radius)
 
         # Create the face with the polygon as outline and the circle as hole
-        face = Part.Face([wire, Part.Wire(circ)])
+        face = Part.makeFace([wire, Part.Wire(circ)], "Part::FaceMakerBullseye")
 
         # Extrude in z to create the final solid
         extrude = face.extrude(Base.Vector(0, 0, height))

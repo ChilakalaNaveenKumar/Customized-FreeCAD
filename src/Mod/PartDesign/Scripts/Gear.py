@@ -21,7 +21,8 @@ Gui = FreeCADGui
 def proceed():
     try:
         compute()
-    except Exception:
+    except Exception as e:
+        FreeCAD.Console.PrintError(f"Gear generation failed: {e}\n")
         hide()
         QtGui.QApplication.restoreOverrideCursor()
 
@@ -47,6 +48,8 @@ def compute():
         width = float(l7.text())  # gear width
     except ValueError:
         FreeCAD.Console.PrintError("Wrong input! Only numbers allowed.\n")
+        QtGui.QApplication.restoreOverrideCursor()
+        return
 
     # tooth height
     h = 2 * y * m + c

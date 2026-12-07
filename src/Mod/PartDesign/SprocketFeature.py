@@ -129,14 +129,17 @@ class Sprocket:
         self.Type = "Sprocket"
         self.indx = 0
         self.sprockRef = []
-        # As the UI file combobox has been translated the reference field needs populating here
-        tempForm = FreeCADGui.PySideUic.loadUi(
-            FreeCAD.getHomePath() + "Mod/PartDesign/SprocketFeature.ui"
-        )
-        for sKey in self.SprocketReferenceRollerTable:
-            tempForm.comboBox_SprocketReference.setCurrentIndex(self.indx)
-            self.sprockRef.append(tempForm.comboBox_SprocketReference.currentText())
-            self.indx += 1
+        if FreeCAD.GuiUp:
+            # The UI file combobox is translated, so the reference field is populated from it
+            tempForm = FreeCADGui.PySideUic.loadUi(
+                FreeCAD.getHomePath() + "Mod/PartDesign/SprocketFeature.ui"
+            )
+            for sKey in self.SprocketReferenceRollerTable:
+                tempForm.comboBox_SprocketReference.setCurrentIndex(self.indx)
+                self.sprockRef.append(tempForm.comboBox_SprocketReference.currentText())
+                self.indx += 1
+        else:
+            self.sprockRef = [row[3] for row in self.SprocketReferenceRollerTable.values()]
         self._ensure_properties(obj, is_restore=False)
         obj.addProperty(
             "App::PropertyEnumeration",
@@ -155,7 +158,7 @@ class Sprocket:
     def _ensure_properties(self, obj, is_restore):
         def ensure_property(type_, name, doc, default):
             if not hasattr(obj, name):
-                obj.addProperty(type_, name, "Sprocket", locked=True)
+                obj.addProperty(type_, name, "Sprocket", doc, locked=True)
                 if callable(default):
                     setattr(obj, name, default())
                 else:
@@ -221,6 +224,7 @@ class SprocketTaskPanel:
 
     def __init__(self, obj, mode):
         self.obj = obj
+        self.mode = mode
 
         self.form = FreeCADGui.PySideUic.loadUi(
             FreeCAD.getHomePath() + "Mod/PartDesign/SprocketFeature.ui"
@@ -327,7 +331,8 @@ class SprocketTaskPanel:
         FreeCADGui.ActiveDocument.resetEdit()
 
     def reject(self):
-        FreeCAD.ActiveDocument.removeObject(self.obj.Name)
+        if self.mode == 0:  # only a freshly created sprocket is discarded
+            FreeCAD.ActiveDocument.removeObject(self.obj.Name)
         FreeCAD.ActiveDocument.recompute()
         FreeCADGui.ActiveDocument.resetEdit()
         FreeCAD.ActiveDocument.abortTransaction()
