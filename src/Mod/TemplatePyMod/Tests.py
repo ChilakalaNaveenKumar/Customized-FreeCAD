@@ -114,3 +114,25 @@ class ParameterTestCase(unittest.TestCase):
 
         
 
+
+class MengerSpongeTestCase(unittest.TestCase):
+    def setUp(self):
+        try:
+            import FreeCADGui
+        except ImportError:
+            self.skipTest("the sample shows its result, it needs the GUI")
+        if FreeCADGui.getMainWindow() is None:
+            self.skipTest("the sample shows its result, it needs the GUI")
+        self.doc = FreeCAD.newDocument("Menger")
+
+    def tearDown(self):
+        FreeCAD.closeDocument(self.doc.Name)
+
+    def testThreadedSpongeSplitsTheJobsWithIntegers(self):
+        # PIT-P1393: the job count was a float, which cannot be used as a slice index
+        import MengerSponge
+
+        MengerSponge.makeMengerSponge_mt(1)
+        meshes = [o for o in self.doc.Objects if o.isDerivedFrom("Mesh::Feature")]
+        self.assertEqual(len(meshes), 1)
+        self.assertGreater(meshes[0].Mesh.CountFacets, 0)
