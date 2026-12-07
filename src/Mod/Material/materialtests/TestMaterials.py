@@ -247,6 +247,13 @@ class MaterialTestCases(unittest.TestCase):
         self.assertEqual(steel.getPhysicalValue("ThermalConductivity").Format["NumberFormat"], "g")
         self.assertEqual(steel.getPhysicalValue("ThermalExpansionCoefficient").Format["NumberFormat"], "g")
 
+    def testLibraryAttributesWithoutLibrary(self):
+        """A material created outside any library has empty library attributes"""
+        material = Materials.Material()
+        self.assertEqual(material.LibraryName, "")
+        self.assertEqual(material.LibraryRoot, "")
+        self.assertEqual(material.LibraryIcon, b"")
+
     def testMaterialsWithModel(self):
         """
         Test functions that return a list of models supporting specific material models
