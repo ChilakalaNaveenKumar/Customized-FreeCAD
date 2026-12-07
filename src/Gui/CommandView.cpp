@@ -21,6 +21,7 @@
  ***************************************************************************/
 
 #include <cstddef>
+#include <map>
 #include <sstream>
 #include <string>
 #include <unordered_set>
@@ -93,6 +94,7 @@
 #include "View3DInventor.h"
 #include "View3DInventorViewer.h"
 #include "ViewParams.h"
+#include "ViewProviderDocumentObject.h"
 #include "ViewProviderGeometryObject.h"
 #include "WaitCursor.h"
 
@@ -1089,11 +1091,34 @@ void StdCmdToggleTransparency::activated(int iMsg)
 
     int transparency = oneTransparent ? 0 : userTransparency;
 
+    // Per-face appearance overwritten by switching on, kept for this session only
+    static std::map<std::string, std::vector<App::Material>> savedAppearance;
     for (auto* view : viewsToToggle) {
         App::Property* prop = view->getPropertyByName("Transparency");
         if (prop && prop->isDerivedFrom<App::PropertyInteger>()) {
+            auto vpd = dynamic_cast<ViewProviderDocumentObject*>(view);
+            auto appearance = dynamic_cast<App::PropertyMaterialList*>(
+                view->getPropertyByName("ShapeAppearance")
+            );
+            std::string key;
+            if (vpd && vpd->getObject() && vpd->getObject()->isAttachedToDocument()) {
+                key = std::string(vpd->getObject()->getDocument()->getName()) + "#"
+                    + vpd->getObject()->getNameInDocument();
+            }
+            if (appearance && !key.empty() && transparency != 0) {
+                savedAppearance[key] = appearance->getValues();
+            }
+
             auto* transparencyProp = dynamic_cast<App::PropertyInteger*>(prop);
             transparencyProp->setValue(transparency);
+
+            auto saved = savedAppearance.find(key);
+            if (transparency == 0 && appearance && saved != savedAppearance.end()) {
+                if (saved->second.size() == static_cast<std::size_t>(appearance->getSize())) {
+                    appearance->setValues(saved->second);
+                }
+                savedAppearance.erase(saved);
+            }
         }
     }
 
