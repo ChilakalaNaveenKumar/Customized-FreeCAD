@@ -1374,6 +1374,70 @@ def t_16861():
     log("GH-16861 result lines:", texts, "PASS" if ok else "FAIL")
 
 
+def t_26352():
+    # ticking a folded Origin in the object selection dialog ticks its datum rows (GH-26352)
+    Gui.activateWorkbench("PartDesignWorkbench")
+    doc = App.newDocument("T26352")
+    body = doc.addObject("PartDesign::Body", "Body")
+    box = doc.addObject("PartDesign::AdditiveBox", "Box")
+    body.addObject(box)
+    doc.recompute()
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc.Name, "Body")
+    res = {}
+
+    def step():
+        dlg = QtWidgets.QApplication.activeModalWidget()
+        if dlg is None or dlg.windowTitle() != "Object Selection":
+            QtCore.QTimer.singleShot(300, step)
+            return
+        dlg._expected = True
+        try:
+            tree = dlg.findChild(QtWidgets.QTreeWidget, "treeWidget")
+            dlg.findChild(QtWidgets.QCheckBox, "checkBoxAutoDeps").setChecked(False)
+            pump(200)
+            tree.collapseAll()
+            it = QtWidgets.QTreeWidgetItemIterator(tree)
+            items = []
+            while it.value():
+                items.append(it.value())
+                it += 1
+            for i in items:
+                i.setCheckState(0, QtCore.Qt.Unchecked)
+            pump(200)
+            origin = next(i for i in items if i.text(0) == "Origin")
+
+            def rows():
+                tree.expandAll()
+                pump(300)
+                it = QtWidgets.QTreeWidgetItemIterator(tree)
+                out = []
+                while it.value():
+                    out.append(it.value())
+                    it += 1
+                return [i for i in out if i.parent() is origin]
+
+            origin.setCheckState(0, QtCore.Qt.Checked)
+            pump(300)
+            kids = rows()
+            res["children"] = sorted(i.text(0) for i in kids)
+            res["ticked"] = sorted(i.text(0) for i in kids if i.checkState(0) == QtCore.Qt.Checked)
+            origin.setCheckState(0, QtCore.Qt.Unchecked)
+            pump(300)
+            res["after untick"] = sorted(
+                i.text(0) for i in rows() if i.checkState(0) == QtCore.Qt.Checked
+            )
+        finally:
+            dlg.reject()
+
+    QtCore.QTimer.singleShot(500, step)
+    Gui.runCommand("Std_DuplicateSelection")
+    pump(500)
+    App.closeDocument(doc.Name)
+    ok = res.get("children") and res["ticked"] == res["children"] and res["after untick"] == []
+    log("GH-26352 origin rows ticked / all rows / after untick:", res, "PASS" if ok else "FAIL")
+
+
 # the property view detaches from the selection while the window is minimised (macOS cannot
 # restore it from a script), so these run first with the window shown
 NEEDS_WINDOW = {
