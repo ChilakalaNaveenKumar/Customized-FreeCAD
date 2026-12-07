@@ -50,3 +50,5 @@ class SurfaceWorkbench(Gui.Workbench):
 
 
 Gui.addWorkbench(SurfaceWorkbench())
+
+App.__unit_test__ += ["TestSurfaceGui"]
