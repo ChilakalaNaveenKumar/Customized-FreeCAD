@@ -92,6 +92,16 @@ export XKB_CONFIG_EXTRA_PATH="${XKB_CONFIG_EXTRA_PATH:-${PREFIX}/share/xkeyboard
 # included. Those obviously lead to nowhere on any user system, and causes fallbacks to antiquated X11 cursors.
 export XCURSOR_PATH="${XCURSOR_PATH:-~/.local/share/icons:~/.icons:/usr/share/icons:/usr/share/pixmaps:${PREFIX}/share/icons:${PREFIX}/share/pixmaps}"
 
+# Point libxkbcommon and libX11 at the Compose (dead key) tables: the Conda libraries otherwise look
+# in their build-time prefix, so dead keys such as ^ ` ~ type nothing (issue 17738).
+if [ -z "${XLOCALEDIR:-}" ]; then
+    if [ -d "${PREFIX}/share/X11/locale" ]; then
+        export XLOCALEDIR="${PREFIX}/share/X11/locale"
+    elif [ -d /usr/share/X11/locale ]; then
+        export XLOCALEDIR=/usr/share/X11/locale
+    fi
+fi
+
 # Show packages info if DEBUG env variable is set
 if [ "${DEBUG:-}" = 1 ]; then
     cat "${HERE}/packages.txt"
