@@ -60,6 +60,13 @@ find "${copy_dir}" -name \*.lib -delete
 find "${copy_dir}" -name \*.exp -delete
 rm -rf "${copy_dir}/include"
 
+# Toolchain and Qt development tools that come with the LibPack do not belong in a runtime bundle.
+for pattern in 'lld*.exe' 'ld.lld.exe' 'ld64.lld.exe' 'wasm-ld.exe' 'lldb*.exe' 'llc.exe' 'lli.exe' \
+               'llvm-*.exe' 'clang*.exe' 'linguist.exe' 'lrelease*.exe' 'lupdate*.exe' 'lconvert.exe' \
+               'ltext2id.exe' 'qmake*.exe' 'windeployqt*.exe'; do
+    find "${copy_dir}/bin" -maxdepth 1 -type f -iname "${pattern}" -delete
+done
+
 # Qt needs to find its plugins relative to the executable directory.
 if [ ! -f "${copy_dir}/bin/qt.conf" ]; then
     printf '[Paths]\nPrefix = ..\n' > "${copy_dir}/bin/qt.conf"
