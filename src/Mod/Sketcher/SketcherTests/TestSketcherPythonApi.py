@@ -116,3 +116,17 @@ class TestSketcherPythonApi(unittest.TestCase):
         self.assertAlmostEqual(
             (projected.EndPoint - projected.StartPoint).Length, bounds.ZMax - bounds.ZMin, places=4
         )
+
+    def testTrimDoesNotAddConstraintsImpliedBySymmetry(self):
+        sketch = self.doc.addObject("Sketcher::SketchObject", "Sketch")
+        circle = sketch.addGeometry(Part.Circle(App.Vector(), App.Vector(0, 0, 1), 10))
+        lineA = sketch.addGeometry(Part.LineSegment(App.Vector(), App.Vector(6, 8, 0)))
+        lineB = sketch.addGeometry(Part.LineSegment(App.Vector(), App.Vector(-6, 8, 0)))
+        sketch.addConstraint(Sketcher.Constraint("Coincident", circle, 3, -1, 1))
+        sketch.addConstraint(Sketcher.Constraint("Coincident", lineA, 1, circle, 3))
+        sketch.addConstraint(Sketcher.Constraint("Coincident", lineB, 1, circle, 3))
+        sketch.addConstraint(Sketcher.Constraint("Symmetric", lineA, 2, lineB, 2, -2))
+        self.assertEqual(sketch.solve(), 0)
+        sketch.trim(circle, App.Vector(0, -10, 0))
+        self.assertEqual(sketch.solve(), 0)
+        self.assertEqual(sketch.RedundantConstraints, [])

@@ -1117,7 +1117,21 @@ SketchSolveStatus SketchObject::trim(int GeoId, const Base::Vector3d& point, boo
         }
     }
 
-    if (noRecomputes) {
+    // a new constraint can be implied by the existing ones (e.g. both ends symmetric about an axis)
+    if (!newConstraints.empty()) {
+        const int firstNewIndex = lastAddedIndex - static_cast<int>(newConstraints.size()) + 1;
+        solve();
+        std::vector<int> implied;
+        for (int redundant : lastRedundant) {  // 1-based
+            if (redundant - 1 >= firstNewIndex && redundant - 1 <= lastAddedIndex) {
+                implied.push_back(redundant - 1);
+            }
+        }
+        if (!implied.empty()) {
+            delConstraints(std::move(implied));
+        }
+    }
+    else if (noRecomputes) {
         solve();
     }
 
