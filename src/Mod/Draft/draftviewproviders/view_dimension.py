@@ -703,19 +703,13 @@ class ViewProviderLinearDimension(ViewProviderDimensionBase):
         self.marks.addChild(self.linecolor)
 
         s1 = coin.SoSeparator()
-        if symbol_sta == "Circle":
-            s1.addChild(self.coord1)
-        else:
-            s1.addChild(self.trans1)
+        s1.addChild(self.trans1)
 
         s1.addChild(gui_utils.dim_symbol(symbol_sta, invert=False))
         self.marks.addChild(s1)
 
         s2 = coin.SoSeparator()
-        if symbol_end == "Circle":
-            s2.addChild(self.coord2)
-        else:
-            s2.addChild(self.trans2)
+        s2.addChild(self.trans2)
 
         s2.addChild(gui_utils.dim_symbol(symbol_end, invert=True))
         self.marks.addChild(s2)
@@ -1273,18 +1267,12 @@ class ViewProviderAngularDimension(ViewProviderDimensionBase):
         self.marks.addChild(self.linecolor)
 
         s1 = coin.SoSeparator()
-        if symbol_sta == "Circle":
-            s1.addChild(self.coord1)
-        else:
-            s1.addChild(self.trans1)
+        s1.addChild(self.trans1)
         s1.addChild(gui_utils.dim_symbol(symbol_sta, invert=False))
         self.marks.addChild(s1)
 
         s2 = coin.SoSeparator()
-        if symbol_end == "Circle":
-            s2.addChild(self.coord2)
-        else:
-            s2.addChild(self.trans2)
+        s2.addChild(self.trans2)
         s2.addChild(gui_utils.dim_symbol(symbol_end, invert=True))
         self.marks.addChild(s2)
 
