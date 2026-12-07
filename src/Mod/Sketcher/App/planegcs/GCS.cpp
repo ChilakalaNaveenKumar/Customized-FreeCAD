@@ -4676,12 +4676,19 @@ SolveStatus System::solve(SubSystem* subsysA, SubSystem* subsysB, bool isRedunda
         y = grad - JA.transpose() * lambda - y;  // Eq. 18.13
 
         if (iter > 1) {
+            Bh = B * h;
+            double hBh = h.dot(Bh);
             double yTh = y.dot(h);
-            if (yTh != 0) {
-                Bh = B * h;
+            // damped BFGS (Nocedal Eq. 18.14) keeps B positive definite
+            if (yTh < 0.2 * hBh) {
+                double theta = 0.8 * hBh / (hBh - yTh);
+                y = theta * y + (1. - theta) * Bh;
+                yTh = y.dot(h);
+            }
+            if (yTh != 0 && hBh != 0) {
                 // Now calculate the BFGS update on B
                 B += 1. / yTh * y * y.transpose();
-                B -= 1. / h.dot(Bh) * (Bh * Bh.transpose());
+                B -= 1. / hBh * (Bh * Bh.transpose());
             }
         }
 

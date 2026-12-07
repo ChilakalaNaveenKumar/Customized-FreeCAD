@@ -3,6 +3,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cmath>
 
 #include <FCConfig.h>
 
@@ -219,4 +220,52 @@ TEST_F(SketchObjectTest, testAddCopyCopiesThreeElementConstraints)
     getObject()->addCopy({axis, line1, line2}, Base::Vector3d(20, 0, 0), false, false, 2, 1, false, 1.0);
 
     EXPECT_EQ(countConstraintsOfType(getObject(), Symmetric), 2);
+}
+
+TEST_F(SketchObjectTest, testDraggedPointOnCircleFollowsTheCursorWithoutJumping)
+{
+    auto* obj = getObject();
+    Part::GeomCircle circle;
+    circle.setCenter(Base::Vector3d(0, 0, 0));
+    circle.setRadius(10.0);
+    int circleId = obj->addGeometry(&circle);
+    Part::GeomPoint point(Base::Vector3d(10, 0, 0));
+    int pointId = obj->addGeometry(&point);
+    auto addConstraint =
+        [&](ConstraintType type, int first, PointPos firstPos, int second, PointPos secondPos) {
+            auto* c = new Constraint();
+            c->Type = type;
+            c->First = first;
+            c->FirstPos = firstPos;
+            c->Second = second;
+            c->SecondPos = secondPos;
+            obj->addConstraint(c);
+            delete c;
+        };
+    addConstraint(Coincident, circleId, PointPos::mid, GeoEnum::RtPnt, PointPos::start);
+    addConstraint(PointOnObject, pointId, PointPos::start, circleId, PointPos::none);
+    auto* radius = new Constraint();
+    radius->Type = Radius;
+    radius->First = circleId;
+    radius->setValue(10.0);
+    obj->addConstraint(radius);
+    delete radius;
+    obj->solve();
+
+    ASSERT_EQ(obj->initTemporaryMove(pointId, PointPos::start), 0);
+    double previous = 0.0;
+    double worstStep = 0.0;
+    for (int degrees = 0; degrees <= 360; degrees += 3) {
+        double a = (degrees + 1.0) * M_PI / 180.0;
+        obj->moveGeometryTemporary(pointId, PointPos::start, Base::Vector3d(14 * cos(a), 14 * sin(a), 0));
+        Base::Vector3d p = obj->getSolvedSketch().getPoint(pointId, PointPos::start);
+        double now = atan2(p.y, p.x);
+        if (degrees > 0) {
+            double d = std::fabs(std::remainder(now - previous, 2 * M_PI));
+            worstStep = std::max(worstStep, d);
+        }
+        previous = now;
+    }
+    // 3 degree cursor steps (GH-25031): the point must not flip to the far side of the circle
+    EXPECT_LT(worstStep, 20.0 * M_PI / 180.0);
 }
