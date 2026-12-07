@@ -64,9 +64,9 @@ ResolveResult::ResolveResult(
     , m_targetParent(App::DocumentObjectT(targetParent))
 {}
 
-App::DocumentObject& ResolveResult::getTarget() const
+App::DocumentObject* ResolveResult::getTarget() const
 {
-    return *(m_target.getObject());
+    return m_target.getObject();
 }
 
 std::string ResolveResult::getShortSub() const
@@ -74,9 +74,9 @@ std::string ResolveResult::getShortSub() const
     return m_target.getSubName();
 }
 
-App::DocumentObject& ResolveResult::getTargetParent() const
+App::DocumentObject* ResolveResult::getTargetParent() const
 {
-    return *(m_targetParent.getObject());
+    return m_targetParent.getObject();
 }
 
 
@@ -115,7 +115,7 @@ TopoDS_Shape ShapeFinder::getLocatedShape(const App::DocumentObject& rootObject,
     }
 
     ResolveResult resolved = resolveSelection(rootObject, leafSub);
-    App::DocumentObject* target = &resolved.getTarget();
+    App::DocumentObject* target = resolved.getTarget();
     std::string shortSub = resolved.getShortSub();
     if (!target) {
         return {};
@@ -167,7 +167,7 @@ void ShapeFinder::crawlPlacementChain(
     std::string previousSub {};
     while (!currentSub.empty() && currentSub != previousSub) {
         auto resolved = resolveSelection(rootObject, currentSub);
-        auto target = &resolved.getTarget();
+        auto target = resolved.getTarget();
         if (!target) {
             return;
         }

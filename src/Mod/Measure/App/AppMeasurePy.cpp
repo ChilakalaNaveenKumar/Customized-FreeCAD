@@ -90,7 +90,7 @@ public:
             "the net placement of DocumentObject and returns the object's shape/subshape with the "
             "net placement applied.  Link scaling operations along the path are also applied."
         );
-        initialize("This is a module for measuring");  // register with Python
+        initialize("This module is the Measure module.");  // register with Python
     }
     ~Module() override
     {}
@@ -162,5 +162,10 @@ private:
         return Py::asObject(topoShapePy);
     }
 };
+
+PyObject* initModule()
+{
+    return Base::Interpreter().addModule(new Module);
+}
 
 }  // namespace Measure

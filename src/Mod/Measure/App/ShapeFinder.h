@@ -45,16 +45,15 @@ namespace Measure
 class MeasureExport ResolveResult
 {
 public:
-    ResolveResult();
     ResolveResult(
         const App::DocumentObject* realTarget,
         const std::string& shortSubName,
         const App::DocumentObject* targetParent
     );
 
-    App::DocumentObject& getTarget() const;
+    App::DocumentObject* getTarget() const;
     std::string getShortSub() const;
-    App::DocumentObject& getTargetParent() const;
+    App::DocumentObject* getTargetParent() const;
 
 private:
     App::SubObjectT m_target;
@@ -116,29 +115,6 @@ public:
         const std::vector<Base::Matrix4D>& scaleStack
     );
     static App::DocumentObject* getLinkAttachParent(const App::DocumentObject* attachedObject);
-    static Base::Placement getAttachedPlacement(const App::DocumentObject* cursorObject);
-
-    static std::string getFullPath(const App::DocumentObject* object);
-    static std::vector<App::DocumentObject*> getGeometryRootObjects(const App::Document* doc);
-    static std::vector<std::list<App::DocumentObject*>> getGeometryPathsFromOutList(
-        const App::DocumentObject* object
-    );
-
-
-private:
-    static bool ignoreModule(const std::string& moduleName);
-    static bool ignoreObject(const App::DocumentObject* object);
-    static bool ignoreLinkAttachedObject(
-        const App::DocumentObject* object,
-        const App::DocumentObject* inlistObject
-    );
-    static std::vector<App::DocumentObject*> tidyInList(
-        const std::vector<App::DocumentObject*>& inlist
-    );
-    static std::vector<App::DocumentObject*> tidyInListAttachment(
-        const App::DocumentObject* owner,
-        const std::vector<App::DocumentObject*>& inlist
-    );
 };
 
 }  // namespace Measure
