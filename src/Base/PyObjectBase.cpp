@@ -558,6 +558,7 @@ void PyObjectBase::trackAttribute(const char* attr, PyObject* obj)
     PyObject* obj_ref = createWeakRef(static_cast<PyObjectBase*>(obj));
     if (obj_ref) {
         PyDict_SetItemString(attrDict, attr, obj_ref);
+        Py_DECREF(obj_ref);  // the dict holds its own reference
     }
 }
 
