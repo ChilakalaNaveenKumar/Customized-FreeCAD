@@ -248,7 +248,7 @@ class VtkTableView(QtGui.QWidget):
 
             previous = current
 
-        copy_table += str(self.model.data(selection[-1], QtCore.Qt.DisplayRole))
+        copy_table += str(self.model.data(previous, QtCore.Qt.DisplayRole))
         copy_table += "\n"
 
         clipboard = QtGui.QApplication.instance().clipboard()

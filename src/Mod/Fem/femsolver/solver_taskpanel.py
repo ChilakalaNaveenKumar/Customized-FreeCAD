@@ -166,7 +166,7 @@ class ControlTaskPanel(QtCore.QObject):
     def _disconnectMachine(self):
         if self.machine is not None:
             self.machine.signalStatus.remove(self._statusProxy)
-            self.machine.signalStatusCleared.add(self._statusClearedProxy)
+            self.machine.signalStatusCleared.remove(self._statusClearedProxy)
             self.machine.signalStarted.remove(self._startedProxy)
             self.machine.signalStopped.remove(self._stoppedProxy)
             self.machine.signalState.remove(self._stateProxy)
@@ -265,7 +265,7 @@ class ControlWidget(QtGui.QWidget):
         self._statusEdt.moveCursor(QtGui.QTextCursor.End)
 
     def status(self):
-        return self._statusEdt.plainText()
+        return self._statusEdt.toPlainText()
 
     @QtCore.Slot(str)
     def appendStatus(self, line):

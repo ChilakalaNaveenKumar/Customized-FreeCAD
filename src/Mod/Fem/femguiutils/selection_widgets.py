@@ -312,7 +312,7 @@ class GeometryElementsSelection(QtGui.QWidget):
         # radiobutton down the list
         self.lb_selmod = QtGui.QLabel()
         self.lb_selmod.setText(self.tr("Selection mode"))
-        self.rb_standard = QtGui.QRadioButton(self.tr(self.sel_elem_text.lstrip("Solid, ")))
+        self.rb_standard = QtGui.QRadioButton(self.tr(self.sel_elem_text.removeprefix("Solid, ")))
         self.rb_solid = QtGui.QRadioButton(self.tr("Solid"))
         # radio button layout
         rbtnLayout = QtGui.QHBoxLayout()
