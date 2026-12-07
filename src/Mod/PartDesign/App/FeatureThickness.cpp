@@ -22,20 +22,27 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <algorithm>
 #include <cmath>
 #include <map>
 #include <string>
 #include <vector>
 
+#include <BRepAdaptor_Surface.hxx>
+#include <BRepAlgoAPI_Defeaturing.hxx>
 #include <BRepGProp.hxx>
 #include <BRepOffset_Mode.hxx>
 #include <GProp_GProps.hxx>
+#include <gp_Cylinder.hxx>
+#include <Standard_Failure.hxx>
 #include <Precision.hxx>
 #include <ShapeUpgrade_RemoveLocations.hxx>
+#include <TopExp_Explorer.hxx>
 #include <TopoDS.hxx>
 
 
 #include <Base/Exception.h>
+#include <Mod/Part/App/TopoShapeOpCode.h>
 #include "FeatureThickness.h"
 
 FC_LOG_LEVEL_INIT("PartDesign", true, true)
@@ -122,6 +129,104 @@ bool isUnhollowed(const Part::TopoShape& solid, const Part::TopoShape& result)
     BRepGProp::VolumeProperties(result.getShape(), after);
     const double volume = std::abs(before.Mass());
     return std::abs(std::abs(after.Mass()) - volume) <= 1e-9 * volume;
+}
+
+// True for a cylindrical round (material on the axis side) no larger than the wall
+bool isSmallRound(const TopoDS_Face& face, double wall)
+{
+    BRepAdaptor_Surface surface(face);
+    if (surface.GetType() != GeomAbs_Cylinder || surface.Cylinder().Radius() > wall) {
+        return false;
+    }
+    gp_Pnt point;
+    gp_Vec du;
+    gp_Vec dv;
+    surface.D1(
+        (surface.FirstUParameter() + surface.LastUParameter()) / 2,
+        (surface.FirstVParameter() + surface.LastVParameter()) / 2,
+        point,
+        du,
+        dv
+    );
+    gp_Vec outward = du.Crossed(dv);
+    if (face.Orientation() == TopAbs_REVERSED) {
+        outward.Reverse();
+    }
+    const gp_Ax1 axis = surface.Cylinder().Axis();
+    gp_Vec radial(axis.Location(), point);
+    radial -= radial.Dot(gp_Vec(axis.Direction())) * gp_Vec(axis.Direction());
+    return outward.Dot(radial) > 0.0;
+}
+
+// OCC cannot offset a round inwards by more than its radius. Inside, such a corner is sharp,
+// so the hollow is taken from the solid without these rounds. Null if that does not work.
+Part::TopoShape inwardWallWithoutSmallRounds(
+    const Part::TopoShape& solid,
+    const std::vector<Part::TopoShape>& openings,
+    double distance,
+    double tolerance,
+    bool intersection,
+    Part::JoinType join
+)
+{
+    try {
+        BRepAlgoAPI_Defeaturing defeature;
+        defeature.SetShape(solid.getShape());
+        bool found = false;
+        for (TopExp_Explorer xp(solid.getShape(), TopAbs_FACE); xp.More(); xp.Next()) {
+            const bool isOpening = std::ranges::any_of(openings, [&xp](const auto& opening) {
+                return opening.getShape().IsSame(xp.Current());
+            });
+            if (!isOpening
+                && isSmallRound(TopoDS::Face(xp.Current()), std::abs(distance) + tolerance)) {
+                defeature.AddFaceToRemove(xp.Current());
+                found = true;
+            }
+        }
+        if (!found) {
+            return {};
+        }
+        defeature.Build();
+        if (!defeature.IsDone() || defeature.HasErrors()) {
+            return {};
+        }
+        Part::TopoShape plain(0, solid.Hasher);
+        plain.makeElementShape(defeature, solid, Part::OpCodes::Defeaturing);
+        std::vector<Part::TopoShape> plainOpenings;
+        for (const auto& opening : openings) {
+            const TopTools_ListOfShape& modified = defeature.Modified(opening.getShape());
+            if (modified.IsEmpty()) {
+                plainOpenings.push_back(opening);
+            }
+            for (const auto& face : modified) {
+                plainOpenings.emplace_back(face);
+            }
+        }
+        constexpr auto skinMode = static_cast<short>(BRepOffset_Skin);
+        const Part::TopoShape wall = plain.makeElementThickSolid(
+            plainOpenings,
+            distance,
+            tolerance,
+            intersection,
+            false,
+            skinMode,
+            join
+        );
+        if (wall.isNull() || !wall.isValid() || isUnhollowed(plain, wall)) {
+            return {};
+        }
+        Part::TopoShape result = solid.makeElementCut(plain.makeElementCut(wall));
+        if (result.isNull() || !result.isValid() || result.countSubShapes(TopAbs_SOLID) != 1) {
+            return {};
+        }
+        return result;
+    }
+    catch (const Standard_Failure&) {
+        return {};
+    }
+    catch (const Base::Exception&) {
+        return {};
+    }
 }
 }  // namespace
 
@@ -260,15 +365,41 @@ App::DocumentObjectExecReturn* Thickness::execute()
                     );
                 }
                 else {
-                    res = solid.makeElementThickSolid(
-                        *faces,
-                        thickness,
-                        tol,
-                        intersection,
-                        false,
-                        mode,
-                        joinType
-                    );
+                    std::string failure;
+                    try {
+                        res = solid.makeElementThickSolid(
+                            *faces,
+                            thickness,
+                            tol,
+                            intersection,
+                            false,
+                            mode,
+                            joinType
+                        );
+                    }
+                    catch (const Standard_Failure& e) {
+                        failure = e.GetMessageString();
+                        res = TopoShape(0);
+                    }
+                    const bool failed = res.isNull() || !res.isValid()
+                        || (!faces->empty() && isUnhollowed(solid, res));
+                    if (failed && mode == BRepOffset_Skin && thickness < 0) {
+                        const TopoShape retry = inwardWallWithoutSmallRounds(
+                            solid,
+                            *faces,
+                            thickness,
+                            tol,
+                            intersection,
+                            joinType
+                        );
+                        if (!retry.isNull()) {
+                            res = retry;
+                            failure.clear();
+                        }
+                    }
+                    if (!failure.empty()) {
+                        throw Standard_Failure(failure.c_str());
+                    }
                     // OCC can hand back the untouched solid instead of a wall (GH-33974)
                     if (mode == BRepOffset_Skin && !faces->empty() && isUnhollowed(solid, res)) {
                         return new App::DocumentObjectExecReturn(

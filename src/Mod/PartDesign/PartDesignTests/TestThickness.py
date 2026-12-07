@@ -413,6 +413,60 @@ class TestThickness(unittest.TestCase):
                 if join == "Intersection":
                     self.assertTrue(thickness.isValid(), thickness.getStatusString())
 
+    def testInwardThicknessOverARoundSmallerThanTheWall(self):
+        """GH-22031: a fillet smaller than the wall cannot be offset inwards by OCC; the inside
+        of such a corner is sharp, so the wall is built from the solid without those rounds"""
+        for radius in (0.1, 0.5, 1.0):
+            for join in ("Arc", "Intersection"):
+                with self.subTest(radius=radius, join=join):
+                    body = self.Doc.addObject("PartDesign::Body", "Body")
+                    prism = body.newObject("PartDesign::AdditivePrism", "Prism")
+                    prism.Polygon = 3
+                    prism.Circumradius = 10
+                    prism.Height = 10
+                    self.Doc.recompute()
+                    uprights = [
+                        (edge.Vertexes[0].X + edge.Vertexes[0].Y, index)
+                        for index, edge in enumerate(prism.Shape.Edges, 1)
+                        if abs(edge.Vertexes[0].Z - edge.Vertexes[1].Z) > 5
+                    ]
+                    corner = prism.Shape.Edges[min(uprights)[1] - 1]
+
+                    def opposite(shape):
+                        sides = [
+                            (face.distToShape(corner)[0], index)
+                            for index, face in enumerate(shape.Faces, 1)
+                            if face.Surface.TypeId == "Part::GeomPlane"
+                            and abs(face.normalAt(0, 0).z) < 1e-6
+                        ]
+                        return "Face%d" % max(sides)[1]
+
+                    sharp = body.newObject("PartDesign::Thickness", "Sharp")
+                    sharp.Base = (prism, [opposite(prism.Shape)])
+                    sharp.Value = 1
+                    sharp.Join = join
+                    sharp.Reversed = True
+                    self.Doc.recompute()
+                    self.assertTrue(sharp.isValid(), sharp.getStatusString())
+                    wall = sharp.Shape.Volume
+                    body.removeObject(sharp)
+                    self.Doc.removeObject(sharp.Name)
+                    fillet = body.newObject("PartDesign::Fillet", "Fillet")
+                    fillet.Base = (prism, ["Edge%d" % min(uprights)[1]])
+                    fillet.Radius = radius
+                    self.Doc.recompute()
+                    rounded = prism.Shape.Volume - fillet.Shape.Volume
+                    thickness = body.newObject("PartDesign::Thickness", "Thickness")
+                    thickness.Base = (fillet, [opposite(fillet.Shape)])
+                    thickness.Value = 1
+                    thickness.Join = join
+                    thickness.Reversed = True
+                    self.Doc.recompute()
+                    self.assertTrue(thickness.isValid(), thickness.getStatusString())
+                    self.assertTrue(thickness.Shape.isValid())
+                    self.assertEqual(len(thickness.Shape.Solids), 1)
+                    self.assertAlmostEqual(thickness.Shape.Volume, wall - rounded, 4)
+
     def tearDown(self):
         FreeCAD.closeDocument("PartDesignTestThickness")
 
