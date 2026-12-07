@@ -892,7 +892,6 @@ void PythonWrapper::createChildrenNameAttributes(PyObject* root, QObject* object
                 }
 #endif
             }
-            createChildrenNameAttributes(root, child);
         }
         createChildrenNameAttributes(root, child);
     }

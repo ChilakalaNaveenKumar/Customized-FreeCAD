@@ -244,7 +244,10 @@ void SceneModel::setNode(QModelIndex index, SoNode* node)
     );
 
     auto view = qobject_cast<View3DInventor*>(getMainWindow()->activeWindow());
-    auto vp = view->getViewer()->getSoRenderManager()->getViewportRegion();
+    SbViewportRegion vp;
+    if (view) {
+        vp = view->getViewer()->getSoRenderManager()->getViewportRegion();
+    }
 
     QString data;
     QTextStream stream(&data);

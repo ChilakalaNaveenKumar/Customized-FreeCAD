@@ -505,7 +505,7 @@ void ShortcutManager::onTimer()
         for (int s : symbols) {
             QKeySequence k(shortcut + QLatin1Char(s));
             auto it = index.lower_bound(ActionKey(k));
-            if (it->key.shortcut != k) {
+            if (it == index.end() || it->key.shortcut != k) {
                 QKeyEvent* kev = new QKeyEvent(QEvent::KeyPress, s, Qt::ControlModifier, 0, 0, 0);
                 QApplication::postEvent(lastFocus, kev);
                 kev = new QKeyEvent(QEvent::KeyRelease, s, Qt::ControlModifier, 0, 0, 0);
