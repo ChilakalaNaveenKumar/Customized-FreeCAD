@@ -181,3 +181,16 @@ class TestPathFixRegression(PathTestUtils.PathTestBase):
             elif c.Name in ("G2", "G3"):
                 planes.append(plane)
         self.assertEqual(planes, ["G18", "G17", "G18"])
+
+    def test_cleared_area_keeps_a_pass_just_outside_the_box(self):  # PIT-P0877
+        path = Path.Path(
+            [
+                Path.Command("G0", {"X": 12, "Y": 0, "Z": 5}),
+                Path.Command("G1", {"Z": 0}),
+                Path.Command("G1", {"Y": 10}),
+            ]
+        )
+        # the 6 mm tool 2 mm outside the box still clears its edge: the box is enlarged by the radius
+        cleared = path.getClearedArea(6, 1, FreeCAD.BoundBox(0, 0, -1, 10, 10, 1)).getShape()
+        self.assertFalse(cleared.isNull())
+        self.assertLess(cleared.BoundBox.XMin, 10)
