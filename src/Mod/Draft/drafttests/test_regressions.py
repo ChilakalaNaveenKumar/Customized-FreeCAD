@@ -279,6 +279,13 @@ class DraftFunctionRegressions(test_base.DraftTestCaseDoc):
         placements = circ_placements(App.Placement(), 10, 0, Vector(0, 0, 1), Vector(), 3, 1)
         self.assertEqual(len(placements), 1)
 
+    def test_hatch_reports_missing_faces(self):
+        """The warning for a hatch without valid faces can be printed."""
+        import types
+        from draftobjects.hatch import Hatch
+
+        Hatch._report_face_error(None, types.SimpleNamespace(Label="Hatch"))
+
     def test_hatch_pat_copies_do_not_collide(self):
         """Normalised copies of PAT files with the same name stay apart."""
         from draftobjects.hatch import Hatch

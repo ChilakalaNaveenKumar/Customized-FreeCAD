@@ -136,10 +136,10 @@ def find_inters(edge1, edge2, infinite1=True, infinite2=True):
                 vec1.scale(k, k, k)
                 intp = pt1.add(vec1)
 
-                if infinite1 is False and not isPtOnEdge(intp, edge1):
+                if infinite1 is False and not DraftGeomUtils.isPtOnEdge(intp, edge1):
                     return []
 
-                if infinite2 is False and not isPtOnEdge(intp, edge2):
+                if infinite2 is False and not DraftGeomUtils.isPtOnEdge(intp, edge2):
                     return []
 
                 return [intp]

@@ -472,7 +472,7 @@ class Nester:
                         # remove internal edges (discard edges shared by 2 faces)
 
                         lut = {}
-                        for f in fitpol.Faces:
+                        for f in nofitpol.Faces:
                             for e in f.Edges:
                                 h = e.hashCode()
                                 if h in lut:

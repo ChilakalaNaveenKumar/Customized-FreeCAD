@@ -526,3 +526,29 @@ class TestArchRegressions(TestArchBase.TestArchBase):
         fence = Arch.makeFence(None, None, None)
         self.document.recompute()
         self.assertTrue(fence.isValid())
+
+    def test_roof_find_inters_finite_edges(self):
+        """Finite intersection tests of two edges work (isPtOnEdge was undefined)."""
+        import Part
+        import ArchRoof
+
+        edge1 = Part.makeLine(App.Vector(0, 0, 0), App.Vector(10, 0, 0))
+        edge2 = Part.makeLine(App.Vector(5, -5, 0), App.Vector(5, 5, 0))
+        edge3 = Part.makeLine(App.Vector(20, -5, 0), App.Vector(20, 5, 0))
+        found = ArchRoof.find_inters(edge1, edge2, infinite1=False, infinite2=False)
+        self.assertEqual(len(found), 1)
+        self.assertAlmostEqual(found[0].x, 5)
+        self.assertEqual(ArchRoof.find_inters(edge1, edge3, infinite1=False, infinite2=False), [])
+
+    def test_fence_path_from_loose_edges(self):
+        """A path made of loose edges is turned into a wire."""
+        import types
+        import Part
+        import ArchFence
+
+        path = self.document.addObject("Part::Feature", "Path")
+        path.Shape = Part.makeCompound([Part.makeLine(App.Vector(0, 0, 0), App.Vector(1000, 0, 0))])
+        self.assertFalse(path.Shape.Wires)
+        fence = types.SimpleNamespace(Path=path)
+        wire = ArchFence._Fence.calculatePathWire(None, fence)
+        self.assertEqual(wire.ShapeType, "Wire")
