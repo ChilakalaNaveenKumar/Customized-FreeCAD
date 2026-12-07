@@ -54,6 +54,23 @@ class TechDrawFixesTest(unittest.TestCase):
         self.assertIsNone(orphan.findParentPage())
         self.assertEqual(self.view.findParentPage().Name, self.page.Name)
 
+    def testClipRefusesProjectionGroupItem(self):
+        """GH-22161: a projection group item is not clipped on its own; the whole group can be"""
+        group = self.doc.addObject("TechDraw::DrawProjGroup", "ProjGroup")
+        self.page.addView(group)
+        group.Source = [self.doc.Box]
+        group.addProjection("Front")
+        group.addProjection("Top")
+        top = [v for v in group.Views if v.Type == "Top"][0]
+        clip = self.doc.addObject("TechDraw::DrawViewClip", "Clip")
+        self.page.addView(clip)
+        self.doc.recompute()
+        clip.addView(top)
+        self.assertEqual(clip.Views, [])
+        self.assertIn(top.Name, [v.Name for v in group.Views])
+        clip.addView(group)
+        self.assertEqual([v.Name for v in clip.Views], [group.Name])
+
     def testExtentDimUsesViewDocument(self):
         """PIT-P0705: helpers create objects in the view's document, not the active one"""
         FreeCAD.newDocument("TDOther")

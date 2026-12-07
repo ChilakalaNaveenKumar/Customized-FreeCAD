@@ -31,6 +31,7 @@
 #include <App/FeaturePythonPyImp.h>
 #include "DrawViewClip.h"
 #include "DrawPage.h"
+#include "DrawProjGroupItem.h"
 #include <Mod/TechDraw/App/DrawViewClipPy.h>  // generated from DrawViewClipPy.xml
 
 
@@ -82,6 +83,13 @@ void DrawViewClip::addView(App::DocumentObject* docObj)
         return;
     }
     auto* view = static_cast<DrawView*>(docObj);
+
+    auto* item = freecad_cast<DrawProjGroupItem*>(docObj);
+    if (item && item->getPGroup()) {
+        Base::Console().warning("projection group items cannot be clipped on their own; clip the "
+                                "whole projection group\n");
+        return;
+    }
 
     std::vector<App::DocumentObject*> newViews(Views.getValues());
     if (std::ranges::find(newViews, docObj) != newViews.end()) {
