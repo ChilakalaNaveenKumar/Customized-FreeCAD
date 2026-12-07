@@ -918,7 +918,13 @@ PyObject* SketchObjectPy::setDatum(PyObject* args)
         std::stringstream str;
         switch (status) {
             case SketchSolveStatus::SolverError:
-                str << "Invalid constraint index: " << Index;
+                if (Index < 0 || Index >= this->getSketchObjectPtr()->Constraints.getSize()) {
+                    str << "Invalid constraint index: " << Index;
+                }
+                else {
+                    str << "The solver failed with the datum " << Quantity.getUserString()
+                        << " for the constraint with index " << Index;
+                }
                 break;
             case SketchSolveStatus::ConflictingConstraints:
                 str << "Cannot set the datum because the sketch contains conflicting constraints";

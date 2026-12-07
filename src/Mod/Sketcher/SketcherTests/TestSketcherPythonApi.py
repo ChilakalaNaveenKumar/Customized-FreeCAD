@@ -184,3 +184,23 @@ class TestSketcherPythonApi(unittest.TestCase):
             del junk
         self.assertEqual(sketch.solve(), 0)
         self.assertAlmostEqual(sketch.Geometries[0].EndPoint.x, 5.0)
+
+    def testSetDatumReportsSolverFailureNotAnInvalidIndex(self):
+        # GH-16012: a valid index whose new value cannot be solved was reported as an invalid index
+        V = App.Vector
+        sketch = self.doc.addObject("Sketcher::SketchObject", "Sketch")
+        sketch.addGeometry(Part.LineSegment(V(0, 0, 0), V(3, 0, 0)), False)
+        sketch.addGeometry(Part.LineSegment(V(3, 0, 0), V(3, 4, 0)), False)
+        sketch.addGeometry(Part.LineSegment(V(3, 4, 0), V(0, 0, 0)), False)
+        for i in range(3):
+            sketch.addConstraint(Sketcher.Constraint("Coincident", i, 2, (i + 1) % 3, 1))
+        lengths = [
+            sketch.addConstraint(Sketcher.Constraint("Distance", i, v))
+            for i, v in enumerate((3, 4, 5))
+        ]
+        with self.assertRaises(ValueError) as failed:
+            sketch.setDatum(lengths[2], App.Units.Quantity("100 mm"))
+        self.assertNotIn("Invalid constraint index", str(failed.exception))
+        with self.assertRaises(ValueError) as invalid:
+            sketch.setDatum(99, App.Units.Quantity("1 mm"))
+        self.assertIn("Invalid constraint index", str(invalid.exception))
