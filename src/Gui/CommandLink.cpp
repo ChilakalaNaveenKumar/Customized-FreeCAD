@@ -437,8 +437,6 @@ void StdCmdLinkMakeRelative::activated(int)
 struct Info
 {
     bool inited = false;
-    App::DocumentObjectT topParent;
-    std::string subname;
     App::DocumentObjectT parent;
     App::DocumentObjectT obj;
 };
@@ -474,7 +472,6 @@ static void linkConvert(bool unlink)
                 continue;
             }
         }
-        info.topParent = sel.topParent;
         info.parent = parentObj;
         info.obj = obj;
     }
@@ -534,23 +531,6 @@ static void linkConvert(bool unlink)
                     link->LinkTransform.setValue(true);
                 }
                 replaceObj = link;
-            }
-
-            // adjust subname for the new object
-            auto pos = info.subname.rfind('.');
-            if (pos == std::string::npos && pos) {
-                info.subname.clear();
-            }
-            else {
-                pos = info.subname.rfind('.', pos - 1);
-                if (pos == std::string::npos) {
-                    info.subname.clear();
-                }
-                else {
-                    info.subname.resize(pos + 1);
-                    info.subname += replaceObj->getNameInDocument();
-                    info.subname += ".";
-                }
             }
 
             // do the replacement operation
