@@ -75,6 +75,7 @@
 #include "FeatureSketchBased.h"
 #include "DatumLine.h"
 #include "DatumPlane.h"
+#include "ShapeBinder.h"
 #include "Mod/Part/App/Geometry.h"
 
 
@@ -1629,10 +1630,33 @@ Base::Vector3d ProfileBased::getProfileNormal() const
         return SketchVector;
     }
 
+    // a binder of one whole sketch keeps that sketch's normal (a plane alone has no side)
+    std::optional<Base::Vector3d> binderSketchNormal;
+    if (auto binder = freecad_cast<PartDesign::SubShapeBinder*>(obj)) {
+        const auto links = binder->Support.getValues();
+        if (links.size() == 1) {
+            if (auto sketch = freecad_cast<Part::Part2DObject*>(links.front())) {
+                Base::Vector3d normal(0, 0, 1);
+                App::GeoFeature::getGlobalPlacement(sketch).getRotation().multVec(normal, normal);
+                const Base::Placement parentGlobal = App::GeoFeature::getGlobalPlacement(binder)
+                    * binder->Placement.getValue().inverse();
+                parentGlobal.getRotation().inverse().multVec(normal, normal);
+                binderSketchNormal = normal;
+            }
+        }
+    }
+
     gp_Pln pln;
     if (shape.findPlane(pln)) {
         gp_Dir dir = pln.Axis().Direction();
-        return Base::Vector3d(dir.X(), dir.Y(), dir.Z());
+        Base::Vector3d normal(dir.X(), dir.Y(), dir.Z());
+        if (binderSketchNormal && normal * *binderSketchNormal < 0) {
+            normal = -normal;
+        }
+        return normal;
+    }
+    if (binderSketchNormal) {
+        return *binderSketchNormal;
     }
 
     if (shape.hasSubShape(TopAbs_EDGE)) {

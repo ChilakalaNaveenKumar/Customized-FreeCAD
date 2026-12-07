@@ -179,6 +179,31 @@ class TestSubShapeBinder(unittest.TestCase):
         self.Doc.removeObject(binder.Name)
         self.assertNotIn("_tmp_binder", FreeCAD.listDocuments())
 
+    def testPadOfBinderOfFlippedSketchFollowsTheSketchNormal(self):
+        # GH-29458: a binder of a flipped sketch padded along +Z instead of the sketch normal
+        group = self.Doc.addObject("App::DocumentObjectGroup", "Group")
+        sketch = self.Doc.addObject("Sketcher::SketchObject", "Sketch")
+        group.addObject(sketch)
+        sketch.Placement = FreeCAD.Placement(
+            FreeCAD.Vector(0, 0, 10), FreeCAD.Rotation(FreeCAD.Vector(0, 1, 0), 180)
+        )
+        p = [(0, 0), (4, 0), (4, 4), (0, 4)]
+        for i in range(4):
+            sketch.addGeometry(
+                Part.LineSegment(FreeCAD.Vector(*p[i], 0), FreeCAD.Vector(*p[(i + 1) % 4], 0))
+            )
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        binder = body.newObject("PartDesign::SubShapeBinder", "Binder")
+        binder.Support = [(sketch, "")]
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = binder
+        pad.Length = 5
+        self.Doc.recompute()
+        self.assertTrue(pad.isValid())
+        # the sketch normal points to -Z, as a pad of the sketch itself would go
+        self.assertAlmostEqual(pad.Shape.BoundBox.ZMin, 5)
+        self.assertAlmostEqual(pad.Shape.BoundBox.ZMax, 10)
+
     def tearDown(self):
         FreeCAD.closeDocument("PartDesignTestSubShapeBinder")
 
