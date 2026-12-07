@@ -29,6 +29,7 @@ SET(Test_SRCS
     testmakeWireString.py
     TestCrashReporter.py
     TestPythonSyntax.py
+    TestStartMigrator.py
     TestPerf.py
     TestTreeSelection.py
     TestGraphicsViewWrapping.py
