@@ -69,6 +69,13 @@ public:
     Base::Vector3d computeCenterOfMass() const;
     void setCenterOfMass(const Base::Vector3d& pnt);
     Base::Vector3d getCenterOfMass() const;
+    /// Centre for Placement(pos, rot, centre) at \a point (in \a frame's parent coordinates) and
+    /// the position that keeps \a keep unchanged: {centre, position}
+    static std::pair<Base::Vector3d, Base::Vector3d> localCenter(
+        const Base::Placement& frame,
+        const Base::Placement& keep,
+        const Base::Vector3d& point
+    );
     std::tuple<Base::Vector3d, std::vector<Base::Vector3d>> getSelectedPoints() const;
 
 private:

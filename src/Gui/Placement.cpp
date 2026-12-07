@@ -115,6 +115,48 @@ public:
 }  // namespace Dialog
 }  // namespace Gui
 
+namespace
+{
+Base::Vector3d centerFields(const Ui_Placement* ui)
+{
+    return Base::Vector3d(
+        ui->xCnt->value().getValue(),
+        ui->yCnt->value().getValue(),
+        ui->zCnt->value().getValue()
+    );
+}
+
+// stored placement of the edited object, the frame of its shape's centre of mass
+Base::Placement storedPlacement(const PlacementHandler& handler)
+{
+    const App::DocumentObject* obj = handler.getFirstOfSelection();
+    if (!obj) {
+        auto sel = Gui::Selection().getObjectsOfType(App::GeoFeature::getClassTypeId());
+        obj = sel.empty() ? nullptr : sel.front();
+    }
+    auto prop = obj ? find_placement::getProperty(obj, handler.getPropertyName()) : nullptr;
+    return prop ? prop->getValue() : Base::Placement();
+}
+
+// absolute mode: centre fields are in the object's frame (GH-6172); moves the position fields
+// so that the placement stays \a keep and returns the centre to show
+Base::Vector3d setLocalCenter(
+    Ui_Placement* ui,
+    QSignalMapper* mapper,
+    const Base::Placement& frame,
+    const Base::Placement& keep,
+    const Base::Vector3d& point
+)
+{
+    auto [center, pos] = PlacementHandler::localCenter(frame, keep, point);
+    QSignalBlocker block(mapper);
+    ui->xPos->setValue(Base::Quantity(pos.x, Base::Unit::Length));
+    ui->yPos->setValue(Base::Quantity(pos.y, Base::Unit::Length));
+    ui->zPos->setValue(Base::Quantity(pos.z, Base::Unit::Length));
+    return center;
+}
+}  // namespace
+
 PlacementHandler::PlacementHandler()
     : propertyName {"Placement"}
     , changeProperty {false}
@@ -416,6 +458,19 @@ Base::Vector3d PlacementHandler::getCenterOfMass() const
     return cntOfMass;
 }
 
+std::pair<Base::Vector3d, Base::Vector3d> PlacementHandler::localCenter(
+    const Base::Placement& frame,
+    const Base::Placement& keep,
+    const Base::Vector3d& point
+)
+{
+    Base::Vector3d center;
+    frame.inverse().multVec(point, center);
+    Base::Vector3d moved;
+    keep.multVec(center, moved);
+    return {center, moved - center};
+}
+
 std::tuple<Base::Vector3d, std::vector<Base::Vector3d>> PlacementHandler::getSelectedPoints() const
 {
     std::vector<Gui::SelectionObject> selection = Gui::Selection().getSelectionEx();
@@ -629,6 +684,10 @@ void Placement::onCenterOfMassToggled(bool on)
 
     if (on) {
         Base::Vector3d pnt = handler.computeCenterOfMass();
+        if (!ui->applyIncrementalPlacement->isChecked()) {
+            Base::Placement keep(getPositionData(), getRotationData(), centerFields(ui));
+            pnt = setLocalCenter(ui, signalMapper, storedPlacement(handler), keep, pnt);
+        }
         handler.setCenterOfMass(pnt);
         ui->xCnt->setValue(pnt.x);
         ui->yCnt->setValue(pnt.y);
@@ -644,6 +703,9 @@ void Placement::onSelectedVertexClicked()
     bool success = false;
     auto [firstSelected, picked] = handler.getSelectedPoints();
     handler.reselectObjects();
+    // the points were picked on the object as shown, and it should stay there
+    const Base::Placement shown = getPlacementData();
+    Base::Placement keep = shown;
 
     if (picked.size() == 1) {
         center = picked[0];
@@ -682,7 +744,8 @@ void Placement::onSelectedVertexClicked()
         axis.Normalize();
         rot.setValue(axis, angle);
         plm.setRotation(rot);
-        setPlacementData(plm);                  // creates custom axis, if needed
+        setPlacementData(plm);  // creates custom axis, if needed
+        keep = plm;
         ui->rotationInput->setCurrentIndex(0);  // use rotation with axis instead of euler
         ui->stackedWidget->setCurrentIndex(0);
         success = true;
@@ -744,12 +807,16 @@ void Placement::onSelectedVertexClicked()
         }
         rot.setValue(norm, angle);
         plm.setRotation(rot);
-        setPlacementData(plm);                  // creates custom axis, if needed
+        setPlacementData(plm);  // creates custom axis, if needed
+        keep = plm;
         ui->rotationInput->setCurrentIndex(0);  // use rotation with axis instead of euler
         ui->stackedWidget->setCurrentIndex(0);
         success = true;
     }
 
+    if (success && !ui->applyIncrementalPlacement->isChecked()) {
+        center = setLocalCenter(ui, signalMapper, shown, keep, center);
+    }
     handler.setCenterOfMass(center);
     ui->xCnt->setValue(center.x);
     ui->yCnt->setValue(center.y);
@@ -809,11 +876,23 @@ void Placement::onApplyIncrementalPlacementToggled(bool on)
     if (on) {
         handler.setRefPlacement(getPlacementData());
         onResetButtonClicked();
+        if (ui->centerOfMass->isChecked()) {
+            onCenterOfMassToggled(true);  // incremental mode uses the global centre
+        }
     }
     else {
         Base::Placement p = getPlacementData();
         p = p * handler.getRefPlacement();
         setPlacementData(p);
+        if (ui->centerOfMass->isChecked()) {
+            // p already holds the centre; express it again in the object's frame
+            QSignalBlocker block(signalMapper);
+            ui->xCnt->setValue(0);
+            ui->yCnt->setValue(0);
+            ui->zCnt->setValue(0);
+            block.unblock();
+            onCenterOfMassToggled(true);
+        }
         onPlacementChanged(0);
     }
 }
