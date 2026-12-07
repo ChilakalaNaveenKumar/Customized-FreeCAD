@@ -1977,6 +1977,42 @@ def t_15399():
     log("GH-15399", res, "PASS" if ok else "FAIL")
 
 
+def t_16276():
+    # panels stacked as tabs are stacked again after overlay mode is switched off (GH-16276)
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    pump(500)
+    rv = mw.findChild(QtWidgets.QDockWidget, "Report view")
+    pc = mw.findChild(QtWidgets.QDockWidget, "Python console")
+
+    def overlay_of(w):
+        while w is not None and not w.inherits("Gui::OverlayTabWidget"):
+            w = w.parentWidget()
+        return w
+
+    tws = [w for w in mw.findChildren(QtWidgets.QTabWidget) if w.inherits("Gui::OverlayTabWidget")]
+    if any(t.count() for t in tws):  # profile starts with overlays: switch them off first
+        Gui.runCommand("Std_DockOverlayAll", 0)
+        pump(800)
+    for d in (rv, pc):
+        d.setFloating(False)
+        d.show()
+        mw.addDockWidget(QtCore.Qt.BottomDockWidgetArea, d)
+    mw.tabifyDockWidget(rv, pc)
+    pump(500)
+    res = {"stacked before": pc in mw.tabifiedDockWidgets(rv)}
+    Gui.runCommand("Std_DockOverlayAll", 0)
+    pump(1000)
+    res["overlaid"] = overlay_of(rv) is not None and overlay_of(pc) is not None
+    Gui.runCommand("Std_DockOverlayAll", 0)
+    pump(1000)
+    res["stacked after"] = pc in mw.tabifiedDockWidgets(rv)
+    res["not overlaid"] = overlay_of(rv) is None and overlay_of(pc) is None
+    pc.hide()
+    mw.showMinimized()
+    log("GH-16276", res, "PASS" if all(res.values()) else "FAIL")
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 for t in [

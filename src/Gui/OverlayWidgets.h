@@ -444,6 +444,8 @@ private:
     State _state = State::Normal;
 
     std::map<QDockWidget*, int> _sizemap;
+    // docks each panel was tabbed with before it went into the overlay (GH-16276)
+    std::map<QString, QStringList> _tabbedWith;
     bool _saving = false;
 
     // NOLINTBEGIN

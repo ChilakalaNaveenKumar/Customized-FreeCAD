@@ -1821,6 +1821,10 @@ void OverlayTabWidget::addWidget(QDockWidget* dock, const QString& title)
     OverlayManager::instance()->registerDockWidget(dock->objectName(), this);
 
     OverlayManager::setFocusView();
+    for (auto other : getMainWindow()->tabifiedDockWidgets(dock)) {
+        _tabbedWith[dock->objectName()].append(other->objectName());
+        _tabbedWith[other->objectName()].append(dock->objectName());
+    }
     getMainWindow()->removeDockWidget(dock);
 
     auto titleWidget = dock->titleBarWidget();
@@ -1882,6 +1886,21 @@ void OverlayTabWidget::removeWidget(QDockWidget* dock, QDockWidget* lastDock)
 
     OverlayManager::setFocusView();
     dock->show();
+    if (!lastDock) {
+        // stack it again with a panel it was tabbed with before the overlay (GH-16276)
+        auto it = _tabbedWith.find(dock->objectName());
+        if (it != _tabbedWith.end()) {
+            for (const auto& name : it->second) {
+                auto other = getMainWindow()->findChild<QDockWidget*>(name);
+                if (other && other != dock && !other->isFloating() && dockWidgetIndex(other) < 0
+                    && getMainWindow()->dockWidgetArea(other) == dockArea) {
+                    lastDock = other;
+                    break;
+                }
+            }
+            _tabbedWith.erase(it);
+        }
+    }
     if (lastDock) {
         getMainWindow()->tabifyDockWidget(lastDock, dock);
     }
