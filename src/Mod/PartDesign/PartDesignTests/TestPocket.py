@@ -338,6 +338,41 @@ class TestPocket(unittest.TestCase):
             self.assertTrue(pocket.Shape.isNull(), mode)
             self.assertAlmostEqual(other.Shape.Volume, 40 * 30 * 10, 6)
 
+    def testBodyFollowsItsTipWhenAnUnusedSketchFails(self):
+        """A failing sketch nothing is built on does not freeze the Body shape (GH-25567)"""
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
+        box.Length, box.Width, box.Height = 40, 30, 10
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.Placement.Base = FreeCAD.Vector(0, 0, 10)
+        TestSketcherApp.CreateRectangleSketch(sketch, (5, 5), (10, 10))
+        pocket = body.newObject("PartDesign::Pocket", "Pocket")
+        pocket.Profile = sketch
+        pocket.Length = 3
+        self.Doc.recompute()
+        floor = [
+            "Face%d" % (i + 1)
+            for i, face in enumerate(pocket.Shape.Faces)
+            if abs(face.CenterOfMass.z - 7) < 1e-6
+        ]
+        unused = body.newObject("Sketcher::SketchObject", "Unused")
+        unused.AttachmentSupport = (pocket, floor)
+        unused.MapMode = "FlatFace"
+        self.Doc.recompute()
+        self.assertAlmostEqual(body.Shape.Volume, 40 * 30 * 10 - 10 * 10 * 3, 6)
+        # the pocket floor the unused sketch sits on disappears
+        pocket.Type = "ThroughAll"
+        self.Doc.recompute()
+        self.assertFalse(unused.isValid())
+        self.assertTrue(pocket.isValid())
+        self.assertAlmostEqual(pocket.Shape.Volume, 40 * 30 * 10 - 10 * 10 * 10, 6)
+        self.assertAlmostEqual(body.Shape.Volume, pocket.Shape.Volume, 6)
+        # a failing Tip still leaves the last good body shape
+        sketch.delGeometries(list(range(sketch.GeometryCount)))
+        self.Doc.recompute()
+        self.assertFalse(pocket.isValid())
+        self.assertAlmostEqual(body.Shape.Volume, 40 * 30 * 10 - 10 * 10 * 10, 6)
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestPocket")

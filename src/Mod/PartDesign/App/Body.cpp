@@ -473,6 +473,18 @@ void Body::onSettingDocument()
     }
 
     Part::BodyBase::onSettingDocument();
+
+    // a failed member the Tip does not use (a stray sketch) keeps the Body out of the recompute
+    if (auto document = getDocument()) {
+        connection = document->signalRecomputed.connect(
+            [this](const App::Document&, const std::vector<App::DocumentObject*>&) {
+                auto tip = Tip.getValue();
+                if (isTouched() && tip && tip->isValid() && !tip->isTouched()) {
+                    delete execute();
+                }
+            }
+        );
+    }
 }
 
 void Body::onChanged(const App::Property* prop)
