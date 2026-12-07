@@ -6,6 +6,7 @@
 #include <App/Document.h>
 #include <Mod/Spreadsheet/App/Cell.h>
 #include <Mod/Spreadsheet/App/Sheet.h>
+#include <Mod/Spreadsheet/App/Utils.h>
 
 #include "src/App/InitApplication.h"
 
@@ -39,4 +40,10 @@ TEST_F(SheetCellTest, formattedQuantityOfCellWithoutProperty)  // NOLINT
     auto* cell = sheet->getCell(App::CellAddress("A1"));
     ASSERT_NE(cell, nullptr);
     EXPECT_EQ(cell->getFormattedQuantity(), "");
+}
+
+TEST(SpreadsheetUtils, quoteRoundTripKeepsGreaterThan)  // NOLINT
+{
+    const std::string text = "a>b \"c\" \\ d>";
+    EXPECT_EQ(Spreadsheet::unquote(Spreadsheet::quote(text)), text);
 }

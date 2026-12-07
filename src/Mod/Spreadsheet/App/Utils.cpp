@@ -92,7 +92,7 @@ void Spreadsheet::createRectangles(
         }
 
         // Expand left
-        while (cells.find(std::make_pair(row, col + cols)) != cells.end()) {
+        while (cells.find(std::make_pair(row, col - 1)) != cells.end()) {
             col--;
             ++cols;
         }
@@ -221,6 +221,9 @@ std::string Spreadsheet::unquote(const std::string& input)
                     break;
                 case '"':
                     output += '"';
+                    break;
+                case '>':
+                    output += '>';
                     break;
             }
             escaped = false;
