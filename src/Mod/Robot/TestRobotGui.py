@@ -21,6 +21,11 @@ class TestRobotGui(unittest.TestCase):
         self.trajectory = self.doc.addObject("Robot::TrajectoryObject", "Trajectory")
         self.doc.recompute()
         FreeCADGui.Selection.clearSelection()
+        # a native file dialog cannot be driven from the test
+        dialogs = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Dialog")
+        previous = dialogs.GetBool("DontUseNativeDialog", False)
+        self.addCleanup(dialogs.SetBool, "DontUseNativeDialog", previous)
+        dialogs.SetBool("DontUseNativeDialog", True)
 
     def tearDown(self):
         FreeCADGui.Selection.clearSelection()
@@ -108,3 +113,31 @@ class TestRobotGui(unittest.TestCase):
         self.assertEqual(self.doc.UndoCount, 1)
         self.doc.undo()
         self.assertEqual(len(self.doc.Objects), count)
+
+    def runWithModalRejected(self, command):
+        """Run a command; every modal dialog it opens is cancelled. Returns the dialogs seen."""
+        seen = []
+
+        def reject_dialog():
+            dialog = QtWidgets.QApplication.activeModalWidget()
+            if dialog is not None:
+                seen.append(dialog.metaObject().className())
+                dialog.reject()
+
+        timer = QtCore.QTimer()
+        timer.setInterval(30)
+        timer.timeout.connect(reject_dialog)
+        timer.start()
+        QtCore.QTimer.singleShot(8000, reject_dialog)
+        try:
+            FreeCADGui.runCommand(command)
+        finally:
+            timer.stop()
+        return seen
+
+    def testKukaExportFindsRobotAndTrajectoryBehindOtherObjects(self):
+        # PIT-P1385: the export reads the robot and trajectory from anywhere in the selection
+        self.select(self.box, self.robot, self.trajectory)
+        self.pump()
+        seen = self.runWithModalRejected("Robot_ExportKukaFull")
+        self.assertTrue(seen, "no file dialog was opened")
