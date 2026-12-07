@@ -364,3 +364,15 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
             holes = [f for f in shape.Faces if isinstance(f.Surface, Part.Cylinder)]
             self.assertEqual(len(holes), 1)
             self.assertEqual(checkForBlindHole(shape, holes[0]) is not None, expected_blind)
+
+    def test112_svg_post_only_closes_closed_wires(self):
+        import importlib
+
+        svg_post = importlib.import_module("Path.Post.scripts.svg_post")
+        v = FreeCAD.Vector
+        open_wire = Part.Wire(
+            [Part.makeLine(v(0, 0, 0), v(10, 0, 0)), Part.makeLine(v(10, 0, 0), v(10, 5, 0))]
+        )
+        closed_wire = Part.makePolygon([v(0, 0, 0), v(10, 0, 0), v(10, 5, 0), v(0, 0, 0)])
+        self.assertFalse(svg_post.Svg.wire_to_svg_path(None, open_wire, 5, 10, 0, 0).endswith("Z"))
+        self.assertTrue(svg_post.Svg.wire_to_svg_path(None, closed_wire, 5, 10, 0, 0).endswith("Z"))

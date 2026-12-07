@@ -206,8 +206,9 @@ class Svg(PostProcessor):
                     )
                 Path.Log.debug(f"Discretized edge with {len(vertices)} points")
 
-        path_data += "Z "  # Close the path for filled edges
-        vertices_info.append("Z")
+        if wire.isClosed():
+            path_data += "Z "  # Close the path for filled edges
+            vertices_info.append("Z")
         Path.Log.debug(f"SVG Path: {path_data.strip()}")
         Path.Log.debug(f"Vertices Info: {vertices_info}")
         return path_data.strip()
