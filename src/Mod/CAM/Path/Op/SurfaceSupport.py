@@ -2681,7 +2681,7 @@ class OCL_Tool:
                 "v_bit": "ConeCutter",
                 "v-bit": "ConeCutter",
                 "vbit": "ConeCutter",
-                "chamfer": "None",
+                "chamfer": "ConeCutter",
             }
         self.toolMethod = "None"
         if self.toolType in toolMap:

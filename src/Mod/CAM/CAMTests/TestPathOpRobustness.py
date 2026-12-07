@@ -424,3 +424,23 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
                     result = AssetOpenDialog.deserialize_file(fake, path, quiet=True)
                 self.assertIsNone(result, suffix)
                 box.assert_not_called()
+
+    def test118_chamfer_bit_maps_to_an_ocl_cone_cutter(self):
+        from Path.Op.SurfaceSupport import OCL_Tool
+        from Path.Tool.toolbit import ToolBit
+
+        calls = []
+
+        class FakeOcl:
+            @staticmethod
+            def ConeCutter(diameter, half_angle, length):
+                calls.append((diameter, half_angle, length))
+                return "cone"
+
+        op = PathCustom.Create("Op", parentJob=self.job)
+        toolbit = ToolBit.from_shape_id("chamfer.fcstd")
+        op.ToolController.Tool = toolbit.attach_to_doc(doc=self.doc)
+        self.assertEqual(op.ToolController.Tool.ShapeType.lower(), "chamfer")
+
+        self.assertEqual(OCL_Tool(FakeOcl, op).getOclTool(), "cone")
+        self.assertEqual(len(calls), 1)
