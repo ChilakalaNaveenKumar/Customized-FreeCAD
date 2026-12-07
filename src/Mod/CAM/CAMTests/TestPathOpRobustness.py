@@ -406,3 +406,21 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
             )
         data = sanity._runData()
         self.assertEqual([o["opName"] for o in data["operations"]], ["Op"])
+
+    def test115_quiet_import_shows_no_message_box(self):
+        import pathlib
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from Path.Tool.assets.ui.filedialog import AssetOpenDialog
+        from Path.Tool.library import Library
+        from Path.Tool.library.serializers import all_serializers
+
+        fake = SimpleNamespace(serializers=all_serializers, asset_class=Library)
+        for suffix in (".fctl", ".json"):
+            with tempfile.TemporaryDirectory() as tmp:
+                path = pathlib.Path(tmp) / ("broken" + suffix)
+                path.write_bytes(b"this is not a library")
+                with patch("Path.Tool.assets.ui.filedialog.QMessageBox.critical") as box:
+                    result = AssetOpenDialog.deserialize_file(fake, path, quiet=True)
+                self.assertIsNone(result, suffix)
+                box.assert_not_called()

@@ -147,7 +147,11 @@ class AssetOpenDialog(QFileDialog):
                 # No external toolbits found, use regular deserialization
                 pass
         except Exception as e:
-            QMessageBox.critical(self, "Error", f"{file_path}: Failed to check dependencies: {e}")
+            message = f"{file_path}: Failed to check dependencies: {e}"
+            if quiet:
+                Path.Log.error(message)
+            else:
+                QMessageBox.critical(self, "Error", message)
             return None
 
         # Load and return the asset.
@@ -164,7 +168,11 @@ class AssetOpenDialog(QFileDialog):
                 raise TypeError(f"Deserialized asset is not of type {self.asset_class.__name__}")
             return asset
         except Exception as e:
-            QMessageBox.critical(self, "Error", f"Failed to import asset: {e}")
+            message = f"Failed to import asset: {e}"
+            if quiet:
+                Path.Log.error(message)
+            else:
+                QMessageBox.critical(self, "Error", message)
             return None
 
     def exec_(self) -> Optional[Tuple[pathlib.Path, Asset]]:
