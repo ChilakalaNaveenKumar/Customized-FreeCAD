@@ -71,7 +71,8 @@ PyObject* PropertyContainerPy::getPropertyByName(PyObject* args)
         return prop->getPyObject();
     }
 
-    Py::TupleN res(Py::asObject(prop->getContainer()->getPyObject()), Py::asObject(prop->getPyObject()));
+    Py::TupleN res(Py::asObject(prop->getContainer()->getPyObject()),
+                   Py::asObject(prop->getPyObject()));
 
     return Py::new_reference_to(res);
 }
@@ -208,7 +209,8 @@ PyObject* PropertyContainerPy::setEditorMode(PyObject* args)
         }
     }
 
-    PyErr_SetString(PyExc_TypeError, "First argument must be str, second can be int, list or tuple");
+    PyErr_SetString(PyExc_TypeError,
+                    "First argument must be str, second can be int, list or tuple");
     return nullptr;
 }
 
@@ -414,7 +416,9 @@ PyObject* PropertyContainerPy::setGroupOfProperty(PyObject* args)
     {
         Property* prop = getPropertyContainerPtr()->getDynamicPropertyByName(pstr);
         if (!prop) {
-            PyErr_Format(PyExc_AttributeError, "Property container has no dynamic property '%s'", pstr);
+            PyErr_Format(PyExc_AttributeError,
+                         "Property container has no dynamic property '%s'",
+                         pstr);
             return nullptr;
         }
         prop->getContainer()->changeDynamicProperty(prop, group, nullptr);
@@ -453,7 +457,9 @@ PyObject* PropertyContainerPy::setDocumentationOfProperty(PyObject* args)
     {
         Property* prop = getPropertyContainerPtr()->getDynamicPropertyByName(pstr);
         if (!prop) {
-            PyErr_Format(PyExc_AttributeError, "Property container has no dynamic property '%s'", pstr);
+            PyErr_Format(PyExc_AttributeError,
+                         "Property container has no dynamic property '%s'",
+                         pstr);
             return nullptr;
         }
         prop->getContainer()->changeDynamicProperty(prop, nullptr, doc);
@@ -509,7 +515,12 @@ PyObject* PropertyContainerPy::dumpPropertyContent(PyObject* args, PyObject* kwd
     const char* property {};
     static const std::array<const char*, 3> kwds_def {"Property", "Compression", nullptr};
     PyErr_Clear();
-    if (!Base::Wrapped_ParseTupleAndKeywords(args, kwds, "s|i", kwds_def, &property, &compression)) {
+    if (!Base::Wrapped_ParseTupleAndKeywords(args,
+                                             kwds,
+                                             "s|i",
+                                             kwds_def,
+                                             &property,
+                                             &compression)) {
         return nullptr;
     }
 
@@ -520,9 +531,8 @@ PyObject* PropertyContainerPy::dumpPropertyContent(PyObject* args, PyObject* kwd
     }
 
     // setup the stream. the in flag is needed to make "read" work
-    std::stringstream stream(
-        std::stringstream::out | std::stringstream::in | std::stringstream::binary
-    );
+    std::stringstream stream(std::stringstream::out | std::stringstream::in
+                             | std::stringstream::binary);
     try {
         prop->dumpToStream(stream, compression);
     }
@@ -685,3 +695,4 @@ PyObject* PropertyContainerPy::renameProperty(PyObject* args) const
     }
     PY_CATCH
 }
+

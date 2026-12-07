@@ -23,6 +23,7 @@
  ***************************************************************************/
 
 
+
 #include <algorithm>
 #include <iostream>
 #include <string>
@@ -40,8 +41,7 @@
 
 using namespace App;
 
-namespace
-{
+namespace {
 
 /**
  * @brief Check whether a path starts with a given directory prefix.
@@ -142,9 +142,7 @@ bool isAllowedModule(const std::string& moduleName)
     // user addons, and any additional configured module paths.
     Py::Module freecad(PyImport_ImportModule("FreeCAD"), true);
     if (!freecad.hasAttr("__ModDirs__") or !freecad.hasAttr("__MacroDirs__")) {
-        throw Py::RuntimeError(
-            "FreeCAD.__ModDirs__ or FreeCAD.__MacroDirs__ not set -- FreeCADInit.py has not run yet"
-        );
+        throw Py::RuntimeError("FreeCAD.__ModDirs__ or FreeCAD.__MacroDirs__ not set -- FreeCADInit.py has not run yet");
     }
     Py::List allowedDirs(freecad.getAttr("__ModDirs__"));
     allowedDirs.extend(freecad.getAttr("__MacroDirs__"));
@@ -248,11 +246,8 @@ PropertyPythonObject::~PropertyPythonObject()
     Base::PyGILStateLocker lock;
     try {
         this->object = Py::Object();
-    }
-    catch (Py::TypeError&) {
-        Base::Console().warning(
-            "Py::TypeError Exception caught while destroying PropertyPythonObject\n"
-        );
+    } catch (Py::TypeError &) {
+        Base::Console().warning("Py::TypeError Exception caught while destroying PropertyPythonObject\n");
     }
 }
 
@@ -299,10 +294,9 @@ std::string PropertyPythonObject::toString() const
             dump = state.apply(args);
         }
         // support add-ons that use the old method names
-        else if (
-            this->object.hasAttr("__getstate__")
+        else if (this->object.hasAttr("__getstate__")
 #if PY_VERSION_HEX >= 0x030b0000
-            && this->object.getAttr("__getstate__").hasAttr("__func__")
+                 && this->object.getAttr("__getstate__").hasAttr("__func__")
 #endif
         ) {
             Py::Tuple args;
@@ -324,7 +318,8 @@ std::string PropertyPythonObject::toString() const
     }
     catch (Py::Exception&) {
         Py::String typestr(this->object.type().str());
-        Base::Console().error("PropertyPythonObject::toString(): failed for {}\n", typestr.as_string());
+        Base::Console().error("PropertyPythonObject::toString(): failed for {}\n",
+                              typestr.as_string());
         Base::PyException e;  // extract the Python error text
         e.reportException();
     }
@@ -355,10 +350,9 @@ void PropertyPythonObject::fromString(const std::string& repr)
             state.apply(args);
         }
         // support add-ons that use the old method names
-        else if (
-            this->object.hasAttr("__setstate__")
+        else if (this->object.hasAttr("__setstate__")
 #if PY_VERSION_HEX >= 0x030b0000
-            && this->object.getAttr("__setstate__").hasAttr("__func__")
+                 && this->object.getAttr("__setstate__").hasAttr("__func__")
 #endif
         ) {
             Py::Tuple args(1);
@@ -519,8 +513,7 @@ void PropertyPythonObject::Restore(Base::XMLReader& reader)
         bool load_json = false;
         bool load_failed = false;
         std::string buffer = reader.getAttribute<const char*>("value");
-        if (reader.hasAttribute("encoded")
-            && strcmp(reader.getAttribute<const char*>("encoded"), "yes") == 0) {
+        if (reader.hasAttribute("encoded") && strcmp(reader.getAttribute<const char*>("encoded"), "yes") == 0) {
             buffer = Base::base64_decode(buffer);
         }
         else {
@@ -536,8 +529,7 @@ void PropertyPythonObject::Restore(Base::XMLReader& reader)
                         "PropertyPythonObject::Restore: blocked import of module '{}' during"
                         " document restore. Only modules from FreeCAD or installed addons"
                         " are permitted.\n",
-                        moduleName
-                    );
+                        moduleName);
                     throw Py::ImportError("module not permitted: " + moduleName);
                 }
                 Py::Module mod(PyImport_ImportModule(moduleName.c_str()), true);
@@ -577,8 +569,7 @@ void PropertyPythonObject::Restore(Base::XMLReader& reader)
         else if (!load_failed) {
             Base::Console().warning(
                 "PropertyPythonObject::Restore: unsupported serialisation: {}\n",
-                buffer
-            );
+                buffer);
         }
         restoreObject(reader);
         hasSetValue();

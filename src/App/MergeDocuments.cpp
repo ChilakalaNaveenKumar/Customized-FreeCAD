@@ -44,7 +44,9 @@ namespace App
 class XMLMergeReader: public Base::XMLReader
 {
 public:
-    XMLMergeReader(std::map<std::string, std::string>& name, const char* FileName, std::istream& str)
+    XMLMergeReader(std::map<std::string, std::string>& name,
+                   const char* FileName,
+                   std::istream& str)
         : Base::XMLReader(FileName, str)
         , nameMap(name)
     {}
@@ -76,11 +78,9 @@ MergeDocuments::MergeDocuments(App::Document* doc)
 {
     // NOLINTBEGIN
     connectExport = doc->signalExportObjects.connect(
-        std::bind(&MergeDocuments::exportObject, this, sp::_1, sp::_2)
-    );
+        std::bind(&MergeDocuments::exportObject, this, sp::_1, sp::_2));
     connectImport = doc->signalImportObjects.connect(
-        std::bind(&MergeDocuments::importObject, this, sp::_1, sp::_2)
-    );
+        std::bind(&MergeDocuments::importObject, this, sp::_1, sp::_2));
     // NOLINTEND
 
     QCoreApplication* app = QCoreApplication::instance();
