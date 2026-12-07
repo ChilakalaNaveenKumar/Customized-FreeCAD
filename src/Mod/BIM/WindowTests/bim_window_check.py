@@ -180,6 +180,106 @@ def test_diff_reports_a_shape_that_only_changed_in_z():  # PIT-P0336
     App.closeDocument(other.Name)
 
 
+def test_ifc_colour_dict_transparency_is_a_percentage():  # PIT-P0325
+    from importers import importIFCHelper
+
+    doc = App.newDocument("IfcColours")
+    box = doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    importIFCHelper.applyColorDict(doc, {"Box": (1.0, 0.0, 0.0, 40.0)})
+    check(
+        box.ViewObject.Transparency == 40,
+        "an IFC transparency of 40 %% stays 40 (%r)" % box.ViewObject.Transparency,
+    )
+    App.closeDocument(doc.Name)
+
+
+def test_multi_material_wall_alpha_uses_the_percentage():  # PIT-P0371
+    import Arch
+    import Draft
+
+    doc = App.newDocument("WallAlpha")
+    mats = []
+    for name in ("Glass", "Gel"):
+        m = Arch.makeMaterial(name)
+        m.Transparency = 50
+        mats.append(m)
+    multi = Arch.makeMultiMaterial()
+    multi.Materials = mats
+    multi.Names = ["a", "b"]
+    multi.Thicknesses = [100, 100]
+    line = Draft.makeLine(App.Vector(0, 0, 0), App.Vector(2000, 0, 0))
+    wall = Arch.makeWall(line, width=200, height=1000)
+    wall.Material = multi
+    doc.recompute()
+    alphas = sorted({round(c[3], 3) for c in wall.ViewObject.DiffuseColor})
+    check(
+        len(wall.Shape.Solids) == 2 and alphas == [0.5],
+        "a 50 %% transparent layer gives alpha 0.5 (%r, %d solids)"
+        % (alphas, len(wall.Shape.Solids)),
+    )
+    App.closeDocument(doc.Name)
+
+
+def _write_styled_ifc(path, transparency):
+    """A site holding one 2 x 0.2 x 1 m proxy with a coloured, partly transparent surface style."""
+    import ifcopenshell
+    import ifcopenshell.api
+
+    run = ifcopenshell.api.run
+    f = ifcopenshell.file(schema="IFC4")
+    project = run("root.create_entity", f, ifc_class="IfcProject", name="P")
+    run("unit.assign_unit", f)
+    model = run("context.add_context", f, context_type="Model")
+    body = run(
+        "context.add_context",
+        f,
+        context_type="Model",
+        context_identifier="Body",
+        target_view="MODEL_VIEW",
+        parent=model,
+    )
+    site = run("root.create_entity", f, ifc_class="IfcSite", name="S")
+    run("aggregate.assign_object", f, relating_object=project, products=[site])
+    proxy = run("root.create_entity", f, ifc_class="IfcBuildingElementProxy", name="Glassy")
+    run("spatial.assign_container", f, relating_structure=site, products=[proxy])
+    rep = run(
+        "geometry.add_wall_representation", f, context=body, length=2, height=1, thickness=0.2
+    )
+    run("geometry.assign_representation", f, product=proxy, representation=rep)
+    style = run("style.add_style", f, name="glass")
+    colour = {"Name": None, "Red": 0.2, "Green": 0.4, "Blue": 0.8}
+    run(
+        "style.add_surface_style",
+        f,
+        style=style,
+        ifc_class="IfcSurfaceStyleShading",
+        attributes={"SurfaceColour": colour, "Transparency": transparency},
+    )
+    run("style.assign_representation_styles", f, shape_representation=rep, styles=[style])
+    f.write(path)
+
+
+def test_ifc_import_transparency_is_a_percentage():  # PIT-P0325
+    from importers import importIFC
+    from importers import importIFCHelper
+
+    path = os.path.join(tempfile.mkdtemp(), "glassy.ifc")
+    _write_styled_ifc(path, 0.4)
+    doc = App.newDocument("IfcGlassy")
+    prefs = importIFCHelper.getPreferences()
+    prefs["MULTICORE"] = 0  # the single-core importer is the one that applies transparency
+    importIFC.insert(path, doc.Name, preferences=prefs)
+    doc.recompute()
+    found = [
+        (o.Label, o.ViewObject.Transparency)
+        for o in doc.Objects
+        if o.Label == "Glassy" and hasattr(o.ViewObject, "Transparency")
+    ]
+    check(found and found[0][1] == 40, "an imported 0.4 surface transparency gives 40 (%r)" % found)
+    App.closeDocument(doc.Name)
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
