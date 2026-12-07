@@ -358,7 +358,11 @@ void Tessellation::process(int method, App::Document* doc, const std::list<App::
 
             Gui::Command::runCommand(Gui::Command::Doc, cmd.toUtf8());
 
-            setFaceColors(method, doc, sobj);
+            // the mesh that was just added is the last one in the document
+            auto meshes = doc->getObjectsOfType(Mesh::Feature::getClassTypeId());
+            if (!meshes.empty()) {
+                setFaceColors(method, doc, sobj, meshes.back());
+            }
         }
         doc->commitTransaction();
     }
@@ -383,14 +387,18 @@ void Tessellation::saveParameters(int method)
     }
 }
 
-void Tessellation::setFaceColors(int method, App::Document* doc, App::DocumentObject* obj)
+void Tessellation::setFaceColors(
+    int method,
+    App::Document* doc,
+    App::DocumentObject* obj,
+    App::DocumentObject* meshObj
+)
 {
+    Q_UNUSED(doc)
     // if Standard mesher is used and face colors should be applied
     if (method == Standard) {
         if (ui->meshShapeColors->isChecked()) {
-            Gui::ViewProvider* vpm = Gui::Application::Instance->getViewProvider(
-                doc->getActiveObject()
-            );
+            Gui::ViewProvider* vpm = Gui::Application::Instance->getViewProvider(meshObj);
             auto vpmesh = dynamic_cast<MeshGui::ViewProviderMesh*>(vpm);
 
             auto svp = freecad_cast<PartGui::ViewProviderPartExt*>(
@@ -694,6 +702,7 @@ bool Mesh2ShapeGmsh::loadOutput()
     fea->Mesh.setValue(kernel.getKernel());
     stl.deleteFile();
     geo.deleteFile();
+    Base::FileInfo(d->cadFile).deleteFile();
 
     // process next object
     accept();

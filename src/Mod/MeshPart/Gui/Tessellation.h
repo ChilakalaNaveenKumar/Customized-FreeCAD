@@ -97,7 +97,12 @@ protected:
     void changeEvent(QEvent* e) override;
     void process(int method, App::Document* doc, const std::list<App::SubObjectT>&);
     void saveParameters(int method);
-    void setFaceColors(int method, App::Document* doc, App::DocumentObject* obj);
+    void setFaceColors(
+        int method,
+        App::Document* doc,
+        App::DocumentObject* obj,
+        App::DocumentObject* meshObj
+    );
     void addFaceColors(Mesh::Feature* mesh, const std::vector<Base::Color>& colorPerSegm);
     QString getMeshingParameters(int method, App::DocumentObject* obj) const;
     QString getStandardParameters(App::DocumentObject* obj) const;
