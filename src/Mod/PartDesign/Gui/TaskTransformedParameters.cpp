@@ -227,8 +227,14 @@ void TaskTransformedParameters::addObject(App::DocumentObject* obj)
 
 void TaskTransformedParameters::removeObject(App::DocumentObject* obj)
 {
-    QString label = QString::fromUtf8(obj->Label.getValue());
-    removeItemFromListWidget(ui->listWidgetFeatures, label);
+    // Match on the internal name, labels may be shared by several objects
+    const QString objectName = QString::fromUtf8(obj->getNameInDocument());
+    auto* list = ui->listWidgetFeatures;
+    for (int row = list->count() - 1; row >= 0; --row) {
+        if (list->item(row)->data(Qt::UserRole).toString() == objectName) {
+            delete list->takeItem(row);
+        }
+    }
 }
 
 bool TaskTransformedParameters::originalSelected(const Gui::SelectionChanges& msg)
@@ -390,7 +396,11 @@ void TaskTransformedParameters::onFeatureDeleted()
         Base::Console().error("PartDesign Pattern: No feature selected for removing.\n");
         return;  // no current row selected
     }
-    originals.erase(originals.begin() + currentRow);
+    // List rows skip missing originals, so look the entry up by its internal name
+    const QString objectName = ui->listWidgetFeatures->item(currentRow)->data(Qt::UserRole).toString();
+    std::erase_if(originals, [&objectName](App::DocumentObject* obj) {
+        return obj && QString::fromUtf8(obj->getNameInDocument()) == objectName;
+    });
     setupTransaction();
     pcTransformed->Originals.setValues(originals);
     ui->listWidgetFeatures->model()->removeRow(currentRow);
