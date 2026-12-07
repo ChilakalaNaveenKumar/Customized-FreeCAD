@@ -213,7 +213,13 @@ void CmdRobotConstraintAxle::activated([[maybe_unused]] int msg)
 {
     const std::string FeatName = getUniqueObjectName("Robot");
     const std::string WrlPath = getWrl(QString());
+    if (WrlPath.empty()) {
+        return;
+    }
     const std::string KinematicPath = getCsv(WrlPath);
+    if (KinematicPath.empty()) {
+        return;
+    }
 
     openCommand("Place robot");
     doCommand(Doc, "App.activeDocument().addObject(\"Robot::RobotObject\",\"%s\")", FeatName.c_str());

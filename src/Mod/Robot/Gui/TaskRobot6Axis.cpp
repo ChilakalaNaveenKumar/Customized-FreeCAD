@@ -74,14 +74,16 @@ TaskRobot6Axis::TaskRobot6Axis(Robot::RobotObject* pcRobotObject, QWidget* paren
 
 TaskRobot6Axis::~TaskRobot6Axis()
 {
+    delete Rob;
     delete ui;
 }
 
 void TaskRobot6Axis::setRobot(Robot::RobotObject* pcRobotObject)
 {
     pcRobot = pcRobotObject;
+    delete Rob;
+    Rob = nullptr;
     if (!pcRobotObject) {
-        delete Rob;
         return;
     }
 

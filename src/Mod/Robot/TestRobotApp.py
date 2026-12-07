@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+import os
+import re
+import shutil
+import tempfile
+import unittest
+import zipfile
+
+import FreeCAD
+import Robot
+from FreeCAD import Placement, Rotation, Vector
+
+
+def make_trajectory(count):
+    trajectory = Robot.Trajectory()
+    for i in range(count):
+        waypoint = Robot.Waypoint(
+            Placement(Vector(i * 100, 0, 0), Rotation()),
+            name=f"P{i}",
+            type="LIN",
+            vel=100.0,
+            cont=False,
+            tool=0,
+            base=0,
+        )
+        trajectory.insertWaypoints(waypoint)
+    return trajectory
+
+
+class TestRobotTrajectory(unittest.TestCase):
+    def test_delete_last_removes_n_waypoints(self):
+        trajectory = make_trajectory(5)
+        self.assertAlmostEqual(trajectory.Length, 400.0)
+        trajectory.deleteLast(1)
+        self.assertEqual(len(trajectory.Waypoints), 4)
+        # The path is regenerated for the remaining waypoints
+        self.assertAlmostEqual(trajectory.Length, 300.0)
+
+    def test_delete_last_more_than_available(self):
+        trajectory = make_trajectory(2)
+        trajectory.deleteLast(5)
+        self.assertEqual(len(trajectory.Waypoints), 0)
+
+
+class TestRobotSaveRestore(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def tcp_after_reload(self, rot_dir):
+        doc = FreeCAD.newDocument("RobotRestore")
+        # Move once so the stored Tcp property matches the pose
+        doc.addObject("Robot::RobotObject", "Robot").Axis2 = 10
+        doc.recompute()
+        path = os.path.join(self.tmp, f"robot{rot_dir}.FCStd")
+        doc.saveAs(path)
+        FreeCAD.closeDocument(doc.Name)
+
+        # Change the stored rotation direction of the first axis
+        edited = os.path.join(self.tmp, f"edited{rot_dir}.FCStd")
+        with zipfile.ZipFile(path) as src, zipfile.ZipFile(edited, "w") as dst:
+            for item in src.namelist():
+                data = src.read(item)
+                if item == "Document.xml":
+                    xml = data.decode()
+                    xml = re.sub(r'rotDir="-?1\.0+"', f'rotDir="{rot_dir}.0"', xml, count=1)
+                    data = xml.encode()
+                dst.writestr(item, data)
+
+        doc = FreeCAD.openDocument(edited)
+        robot = doc.getObject("Robot")
+        robot.Axis1 = 30
+        doc.recompute()
+        tcp = robot.Tcp.Base
+        FreeCAD.closeDocument(doc.Name)
+        return tcp
+
+    def test_rot_dir_is_restored(self):
+        default_tcp = self.tcp_after_reload(-1)
+        flipped_tcp = self.tcp_after_reload(1)
+        self.assertGreater((default_tcp - flipped_tcp).Length, 1.0)

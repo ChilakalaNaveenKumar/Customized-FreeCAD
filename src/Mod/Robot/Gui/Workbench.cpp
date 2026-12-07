@@ -75,7 +75,7 @@ void Workbench::activated()
     std::vector<Gui::TaskView::TaskWatcher*> Watcher;
 
     Watcher.push_back(new Gui::TaskView::TaskWatcherCommands(
-        "SELECT Robot::TrajectoryObject COUNT 1"
+        "SELECT Robot::TrajectoryObject COUNT 1\n"
         "SELECT Robot::RobotObject COUNT 1",
         RobotAndTrac,
         "Trajectory Tools",

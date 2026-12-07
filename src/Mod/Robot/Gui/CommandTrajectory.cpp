@@ -116,20 +116,18 @@ void CmdRobotInsertWaypoint::activated(int)
     std::vector<Gui::SelectionSingleton::SelObj> Sel = getSelection().getSelection();
 
     Robot::RobotObject* pcRobotObject = nullptr;
-    if (Sel[0].pObject->is<Robot::RobotObject>()) {
-        pcRobotObject = static_cast<Robot::RobotObject*>(Sel[0].pObject);
-    }
-    else if (Sel[1].pObject->is<Robot::RobotObject>()) {
-        pcRobotObject = static_cast<Robot::RobotObject*>(Sel[1].pObject);
+    for (const auto& sel : Sel) {
+        if (!pcRobotObject && sel.pObject->is<Robot::RobotObject>()) {
+            pcRobotObject = static_cast<Robot::RobotObject*>(sel.pObject);
+        }
     }
     std::string RoboName = pcRobotObject->getNameInDocument();
 
     Robot::TrajectoryObject* pcTrajectoryObject = nullptr;
-    if (Sel[0].pObject->is<Robot::TrajectoryObject>()) {
-        pcTrajectoryObject = static_cast<Robot::TrajectoryObject*>(Sel[0].pObject);
-    }
-    else if (Sel[1].pObject->is<Robot::TrajectoryObject>()) {
-        pcTrajectoryObject = static_cast<Robot::TrajectoryObject*>(Sel[1].pObject);
+    for (const auto& sel : Sel) {
+        if (!pcTrajectoryObject && sel.pObject->is<Robot::TrajectoryObject>()) {
+            pcTrajectoryObject = static_cast<Robot::TrajectoryObject*>(sel.pObject);
+        }
     }
     std::string TrakName = pcTrajectoryObject->getNameInDocument();
 
