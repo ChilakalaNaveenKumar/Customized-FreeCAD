@@ -129,7 +129,9 @@ void AssemblyLink::onChanged(const App::Property* prop)
 
         // A flexible sub-assembly cannot be grounded.
         // If a rigid sub-assembly has an object that is grounded, we also remove it.
-        auto groundedJoints = getParentAssembly()->getGroundedJoints();
+        auto* parentAssembly = getParentAssembly();
+        auto groundedJoints = parentAssembly ? parentAssembly->getGroundedJoints()
+                                             : std::vector<App::DocumentObject*>();
         for (auto* joint : groundedJoints) {
             auto* propObj = dynamic_cast<App::PropertyLink*>(
                 joint->getPropertyByName("ObjectToGround")
@@ -849,7 +851,11 @@ bool AssemblyLink::allowDuplicateLabel() const
 
 int AssemblyLink::numberOfComponents() const
 {
-    return isRigid() ? 1 : getLinkedAssembly()->numberOfComponents();
+    if (isRigid()) {
+        return 1;
+    }
+    auto* linked = getLinkedAssembly();
+    return linked ? linked->numberOfComponents() : 0;
 }
 
 bool AssemblyLink::isEmpty() const
