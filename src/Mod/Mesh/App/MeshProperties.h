@@ -323,6 +323,15 @@ public:
 
 private:
     Base::Reference<MeshObject> _meshObject;
+    // segments read from the XML, added once the kernel file has been read
+    struct SavedSegment
+    {
+        std::string name;
+        std::string color;
+        bool saved {false};
+        std::vector<FacetIndex> facets;
+    };
+    std::vector<SavedSegment> _restoredSegments;
     MeshPy* meshPyObject {nullptr};
 };
 

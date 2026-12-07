@@ -23,6 +23,8 @@
  ***************************************************************************/
 
 
+#include <sstream>
+
 #include <Base/Converter.h>
 #include <Base/Exception.h>
 #include <Base/Reader.h>
@@ -888,8 +890,31 @@ void PropertyMeshKernel::Save(Base::Writer& writer) const
         saver.SaveXML(writer);
     }
     else {
+        const unsigned long count = _meshObject->countSegments();
         writer.Stream() << writer.ind() << "<Mesh file=\"" << writer.addFile("MeshKernel.bms", this)
-                        << "\"/>" << std::endl;
+                        << "\"";
+        if (count == 0) {
+            writer.Stream() << "/>" << std::endl;
+            return;
+        }
+        // the kernel file has no segments, so keep them (e.g. OBJ groups) in the XML
+        writer.Stream() << " segments=\"" << count << "\">" << std::endl;
+        writer.incInd();
+        for (unsigned long i = 0; i < count; i++) {
+            const Segment& segment = _meshObject->getSegment(i);
+            writer.Stream() << writer.ind() << "<Segment name=\""
+                            << encodeAttribute(segment.getName()) << "\" color=\""
+                            << encodeAttribute(segment.getColor()) << "\" saved=\""
+                            << (segment.isSaved() ? 1 : 0) << "\" facets=\"";
+            const char* separator = "";
+            for (FacetIndex index : segment.getIndices()) {
+                writer.Stream() << separator << index;
+                separator = " ";
+            }
+            writer.Stream() << "\"/>" << std::endl;
+        }
+        writer.decInd();
+        writer.Stream() << writer.ind() << "</Mesh>" << std::endl;
     }
 }
 
@@ -916,6 +941,24 @@ void PropertyMeshKernel::Restore(Base::XMLReader& reader)
     else {
         // initiate a file read
         reader.addFile(file.c_str(), this);
+        _restoredSegments.clear();
+        if (reader.hasAttribute("segments")) {
+            const auto count = reader.getAttribute<unsigned long>("segments");
+            for (unsigned long i = 0; i < count; i++) {
+                reader.readElement("Segment");
+                SavedSegment segment;
+                segment.name = reader.getAttribute<const char*>("name", "");
+                segment.color = reader.getAttribute<const char*>("color", "");
+                segment.saved = reader.getAttribute<bool>("saved", false);
+                std::istringstream facets(reader.getAttribute<const char*>("facets", ""));
+                FacetIndex index {};
+                while (facets >> index) {
+                    segment.facets.push_back(index);
+                }
+                _restoredSegments.push_back(std::move(segment));
+            }
+            reader.readEndElement("Mesh");
+        }
     }
 }
 
@@ -928,6 +971,17 @@ void PropertyMeshKernel::RestoreDocFile(Base::Reader& reader)
 {
     aboutToSetValue();
     _meshObject->load(reader);
+    const auto countFacets = _meshObject->countFacets();
+    for (auto& saved : _restoredSegments) {
+        // drop indices a damaged file may hold beyond the kernel
+        std::erase_if(saved.facets, [countFacets](FacetIndex index) { return index >= countFacets; });
+        Segment segment(_meshObject, saved.facets, false);
+        segment.setName(saved.name);
+        segment.setColor(saved.color);
+        segment.save(saved.saved);
+        _meshObject->addSegment(segment);
+    }
+    _restoredSegments.clear();
     hasSetValue();
 }
 

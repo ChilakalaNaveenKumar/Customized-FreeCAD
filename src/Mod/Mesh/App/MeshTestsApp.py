@@ -945,6 +945,28 @@ class MeshRobustnessCases(unittest.TestCase):
         self.assertEqual(mesh.CountFacets, 3)
         self.assertAlmostEqual(mesh.Area, 5.0, 5)
 
+    def testSegmentsSurviveSavingTheDocument(self):
+        # PIT-P1307: only the kernel was written to the FCStd, segments (e.g. OBJ groups) were lost
+        doc = FreeCAD.newDocument("MeshSegments")
+        path = join(self.tmp, "segments.FCStd")
+        try:
+            mesh = Mesh.createBox(1, 1, 1)
+            mesh.addSegment([0, 1, 2])
+            mesh.addSegment([5, 7])
+            doc.addObject("Mesh::Feature", "Box").Mesh = mesh
+            doc.saveAs(path)
+        finally:
+            FreeCAD.closeDocument(doc.Name)
+        doc = FreeCAD.openDocument(path)
+        try:
+            restored = doc.getObject("Box").Mesh
+            self.assertEqual(restored.CountFacets, 12)
+            self.assertEqual(restored.countSegments(), 2)
+            self.assertEqual(sorted(restored.getSegment(0)), [0, 1, 2])
+            self.assertEqual(sorted(restored.getSegment(1)), [5, 7])
+        finally:
+            FreeCAD.closeDocument(doc.Name)
+
     def testThreeMfKeepsCoordinatePrecision(self):
         mesh = Mesh.Mesh([(0.0, 0.0, 0.0), (12345.678, 0.0, 0.0), (0.0, 54321.123, 0.0)])
         path = join(self.tmp, "precision.3mf")
