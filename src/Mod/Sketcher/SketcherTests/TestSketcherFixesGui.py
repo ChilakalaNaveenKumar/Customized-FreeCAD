@@ -1728,3 +1728,51 @@ class TestSketcherFixesGui(SketcherGuiTestCase):
         ]
         self.assertIn({(0, 1), (1, 1)}, coincident, "the start point lost its constraint")
         self.assertEqual(self.sketch.solve(), 0)
+
+    def offset_rectangle_with_constraint(self, mode):
+        V = FreeCAD.Vector
+        corners = [V(0, 0, 0), V(20, 0, 0), V(20, 10, 0), V(0, 10, 0)]
+        for i in range(4):
+            self.sketch.addGeometry(Part.LineSegment(corners[i], corners[(i + 1) % 4]), False)
+        for i in range(4):
+            self.sketch.addConstraint(Sketcher.Constraint("Coincident", i, 2, (i + 1) % 4, 1))
+        for i in (0, 2):
+            self.sketch.addConstraint(Sketcher.Constraint("Horizontal", i))
+            self.sketch.addConstraint(Sketcher.Constraint("Vertical", i + 1))
+        self.sketch.addConstraint(Sketcher.Constraint("Coincident", 0, 1, -1, 1))
+        width = self.sketch.addConstraint(Sketcher.Constraint("DistanceX", 0, 1, 0, 2, 20))
+        self.sketch.addConstraint(Sketcher.Constraint("DistanceY", 1, 1, 1, 2, 10))
+        self.edit_in_top_view()
+        for geo in range(4):
+            FreeCADGui.Selection.addSelection(self.doc.Name, self.sketch.Name, "Edge%d" % (geo + 1))
+        FreeCADGui.runCommand("Sketcher_Offset")
+        self.flush_gui(150)
+        main = FreeCADGui.getMainWindow()
+        main.findChild(QtGui.QComboBox, "comboBox1").setCurrentIndex(mode)
+        # "Add offset constraint": the offset follows the rectangle
+        main.findChild(QtGui.QCheckBox, "checkBoxTS2").setChecked(True)
+        self.click_world(V(10, -2, 0))
+        self.flush_gui(150)
+        self.key_click(self.viewport, QtCore.Qt.Key_Escape)
+        self.key_click(self.viewport, QtCore.Qt.Key_Escape)
+        self.flush_gui(150)
+        self.assertGreater(self.sketch.GeometryCount, 4, "no offset geometry was created")
+        self.assertIn("Distance", [c.Type for c in self.sketch.Constraints[12:]])
+        for value in (60, 5, 200, 20):
+            self.sketch.setDatum(width, FreeCAD.Units.Quantity(f"{value} mm"))
+            self.assertEqual(self.sketch.solve(), 0, value)
+            for geo in range(4, self.sketch.GeometryCount):
+                if self.sketch.getConstruction(geo):
+                    continue
+                for pos in (1, 2):
+                    p = self.sketch.getPoint(geo, pos)
+                    inside = -1e-6 < p.x < value + 1e-6 and -1e-6 < p.y < 10 + 1e-6
+                    self.assertFalse(inside, f"offset point {p} inside the {value} mm rectangle")
+
+    # GH-29909
+    def test_offset_rectangle_with_arcs_stays_outside_when_the_width_changes_a_lot(self):
+        self.offset_rectangle_with_constraint(0)
+
+    # GH-29909
+    def test_offset_rectangle_with_corners_stays_outside_when_the_width_changes_a_lot(self):
+        self.offset_rectangle_with_constraint(1)
