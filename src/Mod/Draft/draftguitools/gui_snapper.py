@@ -129,6 +129,7 @@ class Snapper:
         self.selectMode = False
         self.holdTracker = None
         self.holdPoints = []
+        self.holdSnap = None  # the hold point snap found for the current cursor position
         self.running = False
         self.callbackClick = None
         self.callbackMove = None
@@ -235,6 +236,9 @@ class Snapper:
     def cstr(self, lastpoint, constrain, point):
         """Return constraints if needed."""
         if constrain or self.mask:
+            if lastpoint is None and self.holdSnap and self.basepoint is None:
+                # without a last point the lock starts from the hold point being tracked
+                lastpoint = self.holdSnap[0]
             fpt = self.constrain(point, lastpoint)
         else:
             self.unconstrain()
@@ -323,9 +327,12 @@ class Snapper:
         # Check if parallel to one of the edges of the last objects
         # or to a polar direction
         eline = None
+        self.holdSnap = None
         if active:
             point, eline = self.snapToPolar(point, lastpoint)
             point, eline = self.snapToExtensions(point, lastpoint, constrain, eline)
+        # the middle or the crossing of hold points wins over the object under the cursor
+        holdWins = bool(self.holdSnap) and self.holdSnap[1] in ("midpoint", "ortho")
 
         # Check if we have an object under the cursor and try to
         # snap to it
@@ -336,7 +343,7 @@ class Snapper:
                 self.snapObjectIndex = 0
             self.snapInfo = objectsUnderCursor[self.snapObjectIndex]
 
-        if self.snapInfo and "Component" in self.snapInfo:
+        if self.snapInfo and "Component" in self.snapInfo and not holdWins:
             osnap = self.snapToObject(lastpoint, active, constrain, eline, point)
             if osnap:
                 osnap = self._apply_point_constraint(osnap, lastpoint, noTracker)
@@ -345,7 +352,7 @@ class Snapper:
 
         # Nothing has been snapped.
         # Check for grid snap and ext crossings
-        if active:
+        if active and not holdWins:
             epoint = self.snapToCrossExtensions(point)
             if epoint:
                 point = epoint
@@ -584,7 +591,7 @@ class Snapper:
 
         The parallel line of the last object, if any.
         """
-        tsnap = self.snapToHold(point)
+        tsnap = self.holdSnap = self.snapToHold(point)
         if tsnap:
             if self.tracker and not self.selectMode:
                 self.tracker.setCoords(tsnap[2])

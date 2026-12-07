@@ -484,6 +484,90 @@ def test_extrude_face_sets_direction_and_distance():  # GH-33414
     App.closeDocument(doc.Name)
 
 
+def _snap_at(view, x, y, **kwargs):
+    pixel = view.getPointOnScreen(App.Vector(x, y, 0))
+    point = Gui.Snapper.snap(pixel, active=True, **kwargs)
+    return (round(point.x, 3), round(point.y, 3)), bool(view.getObjectsInfo(pixel))
+
+
+def test_hold_point_snaps_win_over_the_edge_under_the_cursor():  # GH-18227, GH-18228
+    import Draft
+    import DraftTools  # creates Gui.Snapper
+
+    doc = App.newDocument("HoldSnap")
+    Draft.make_line(App.Vector(30, 50, 0), App.Vector(150, 50, 0))
+    Draft.make_line(App.Vector(50, -30, 0), App.Vector(50, 100, 0))
+    doc.recompute()
+    view = Gui.ActiveDocument.ActiveView
+    view.viewTop()
+    view.fitAll()
+    QtGui.QApplication.processEvents()
+    snapper = Gui.Snapper
+    snapper.setTrackers()
+    saved = list(snapper.active_snaps)
+    snapper.active_snaps = ["Lock", "Endpoint", "Midpoint", "Intersection", "Extension"]
+    try:
+        snapper.holdPoints = [App.Vector(0, 50, 0), App.Vector(70, 0, 0)]
+        point, hovering = _snap_at(view, 70.3, 50.2)
+        check(hovering, "the cursor is over the first line")
+        check(
+            point == (70.0, 50.0),
+            "crossing of two hold points on an edge wins over the edge midpoint (%r)" % (point,),
+        )
+        snapper.holdPoints = [App.Vector(0, 0, 0), App.Vector(100, 40, 0)]
+        point, hovering = _snap_at(view, 50.2, 20.3)
+        check(hovering, "the cursor is over the second line")
+        check(
+            point == (50.0, 20.0),
+            "middle of two hold points on an edge wins over the edge midpoint (%r)" % (point,),
+        )
+        snapper.holdPoints = []
+        point, hovering = _snap_at(view, 50.2, 20.3)
+        check(
+            point == (50.0, 35.0), "without hold points the edge midpoint is used (%r)" % (point,)
+        )
+    finally:
+        snapper.holdPoints = []
+        snapper.active_snaps = saved
+        App.closeDocument(doc.Name)
+
+
+def test_axis_lock_from_a_hold_point_follows_the_cursor_direction():  # GH-25958
+    import DraftTools  # creates Gui.Snapper
+
+    doc = App.newDocument("HoldLock")
+    view = Gui.ActiveDocument.ActiveView
+    view.viewTop()
+    view.setCameraType("Orthographic")
+    view.fitAll()
+    QtGui.QApplication.processEvents()
+    snapper = Gui.Snapper
+    snapper.setTrackers()
+    try:
+        _snap_at(view, 0, 0)
+        hold = App.Vector(snapper.radius * 10, snapper.radius * 10, 0)
+        step = snapper.radius * 30
+        near = snapper.radius * 0.2
+        snapper.holdPoints = [hold]
+        snapper.unconstrain()
+        _snap_at(view, hold.x - step, hold.y + near, constrain=True)
+        check(
+            snapper.affinity == "x", "left of the hold point Shift locks X (%r)" % snapper.affinity
+        )
+        _snap_at(view, hold.x - step, hold.y + step)  # Shift released
+        _snap_at(view, hold.x + near, hold.y + step, constrain=True)
+        check(snapper.affinity == "y", "above the hold point Shift locks Y (%r)" % snapper.affinity)
+        point, _hovering = _snap_at(view, hold.x + near, hold.y + 2 * step, constrain=True)
+        check(
+            abs(point[0] - hold.x) < 1e-3 and abs(point[1] - hold.y - 2 * step) < step / 10,
+            "the locked point moves along Y from the hold point (%r)" % (point,),
+        )
+    finally:
+        snapper.holdPoints = []
+        snapper.unconstrain()
+        App.closeDocument(doc.Name)
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
