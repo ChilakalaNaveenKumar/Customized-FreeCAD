@@ -107,6 +107,7 @@ OfflineRenderingUtils.save(doc,filename=baseFileName+"_exported.FCStd",colors=co
 import binascii
 import inspect
 import os
+import struct
 import sys
 import tempfile
 import xml.sax
@@ -254,11 +255,7 @@ def saveDiffuseColor(colorlist):
     def tochr(i):
         return bytes((i,))
 
-    # if too many colors, bail out and use only the first one for now...
-    if len(colorlist) > 254:
-        colorlist = colorlist[:1]
-        print("debug: too many colors, reducing")
-    output = tochr(len(colorlist)) + 3 * tochr(0)
+    output = struct.pack("<I", len(colorlist))
     allfloats = True
     for color in colorlist:
         for d in color:
@@ -654,6 +651,7 @@ def buildGuiDocumentFromColors(document, colors, camera=None):
     guidoc += '    <ViewProviderData Count="' + str(len(vps)) + '">\n'
     for vp in vps:
         guidoc += '        <ViewProvider name="' + vp.Name + '" expanded="0">\n'
+        propstart = len(guidoc)
         guidoc += '            <Properties Count="2">\n'
         vpcol = colors[vp.Name]
         if isinstance(vpcol[0], tuple):
@@ -688,6 +686,10 @@ def buildGuiDocumentFromColors(document, colors, camera=None):
                     + '"/>\n'
                 )
                 guidoc += "                </Property>\n"
+        nprops = guidoc[propstart:].count("<Property ")
+        guidoc = guidoc[:propstart] + guidoc[propstart:].replace(
+            'Properties Count="2"', 'Properties Count="' + str(nprops) + '"', 1
+        )
         guidoc += "            </Properties>\n"
         guidoc += "        </ViewProvider>\n"
 
@@ -702,7 +704,7 @@ def buildGuiDocumentFromColors(document, colors, camera=None):
     # print(guidoc)
 
     tempxml = tempfile.mkstemp(suffix=".xml")[-1]
-    f = open(tempxml, "w")
+    f = open(tempxml, "w", encoding="utf-8")
     f.write(guidoc)
     f.close()
 
@@ -866,7 +868,7 @@ def buildGuiDocumentFromGuiData(document, guidata):
     # print(guidoc)
 
     tempxml = tempfile.mkstemp(suffix=".xml")[-1]
-    f = open(tempxml, "w")
+    f = open(tempxml, "w", encoding="utf-8")
     f.write(guidoc)
     f.close()
     files.insert(0, (tempxml, "GuiDocument.xml"))

@@ -464,3 +464,31 @@ class TestArchRegressions(TestArchBase.TestArchBase):
         self.assertEqual(sheet.get("B2"), "Reference")
         self.assertEqual(sheet.get("A2"), "Pset_WallCommon")
         self.assertEqual(sheet.get("D2"), "W1")
+
+    def test_offline_rendering_utils_color_file_and_property_count(self):
+        """Colour files hold any number of colours and the property count is right."""
+        import struct
+        import OfflineRenderingUtils
+
+        colors = [(0.1, 0.2, 0.3)] * 300
+        path = OfflineRenderingUtils.saveDiffuseColor(colors)
+        try:
+            with open(path, "rb") as f:
+                data = f.read()
+        finally:
+            os.remove(path)
+        self.assertEqual(struct.unpack("<I", data[:4])[0], 300)
+        self.assertEqual(len(data), 4 + 300 * 4)
+
+        box = self.document.addObject("Part::Box", "Box")
+        guifiles = OfflineRenderingUtils.buildGuiDocumentFromColors(
+            self.document, {box.Name: (1.0, 0.0, 0.0)}
+        )
+        try:
+            with open(guifiles[0], encoding="utf-8") as f:
+                text = f.read()
+        finally:
+            for guifile in guifiles:
+                os.remove(guifile)
+        self.assertEqual(text.count("<Property "), 2)
+        self.assertIn('Properties Count="2"', text)
