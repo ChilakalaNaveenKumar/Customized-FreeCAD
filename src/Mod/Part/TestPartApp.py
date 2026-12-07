@@ -34,6 +34,7 @@ App = FreeCAD
 from parttests.BindingFixTests import (
     PartBindingFixTests,
     PartPythonFixTests,
+    PartBindingFixTests2,
     PartSewShapeToleranceTests,
 )
 from parttests.BRep_tests import BRepTests

@@ -162,3 +162,32 @@ class PartSewShapeToleranceTests(unittest.TestCase):
         loose = shell.copy()
         loose.sewShape(0.1)
         self.assertGreater(len(tight.Edges), len(loose.Edges))
+
+
+class PartBindingFixTests2(unittest.TestCase):
+    def test_edge_split_keeps_location(self):
+        edge = Part.makeCircle(1)
+        edge.Placement = Base.Placement(Base.Vector(5, 0, 0), Base.Rotation())
+        wire = edge.split(1.0)
+        self.assertAlmostEqual(wire.BoundBox.Center.x, 5, delta=1.0)
+        self.assertAlmostEqual(wire.BoundBox.XMin, 4, delta=0.01)
+
+    def test_hlr_set_projector_rejects_partial_arguments(self):
+        from Part import HLRBRep
+
+        algo = HLRBRep.Algo()
+        with self.assertRaises(ValueError):
+            algo.setProjector(Origin=Base.Vector(0, 0, 0))
+        algo.setProjector(Origin=Base.Vector(0, 0, 0), ZDir=Base.Vector(0, 0, 1))
+
+    def test_geom2d_constructor_and_basis_validation(self):
+        with self.assertRaises(TypeError):
+            Part.Geom2d.BezierCurve2d(1)
+        circle = Part.Geom2d.Circle2d()
+        offset = Part.Geom2d.OffsetCurve2d(circle, 1.0)
+        with self.assertRaises(TypeError):
+            offset.BasisCurve = 5
+
+    def test_ellipse_hyperbola_center_form(self):
+        hyper = Part.Geom2d.Hyperbola2d(Base.Vector2d(0, 0), 3, 1)
+        self.assertAlmostEqual(hyper.Focus1.y, 0, places=6)

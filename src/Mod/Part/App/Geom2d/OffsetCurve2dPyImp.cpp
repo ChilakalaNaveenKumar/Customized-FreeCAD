@@ -119,11 +119,14 @@ void OffsetCurve2dPy::setBasisCurve(Py::Object arg)
         }
 
         try {
-            curve2->SetBasisCurve(curve);
+            curve2->SetBasisCurve(Handle(Geom2d_Curve)::DownCast(curve->Copy()));
         }
         catch (Standard_Failure& e) {
             throw Py::RuntimeError(e.GetMessageString());
         }
+    }
+    else {
+        throw Py::TypeError("BasisCurve must be a curve");
     }
 }
 

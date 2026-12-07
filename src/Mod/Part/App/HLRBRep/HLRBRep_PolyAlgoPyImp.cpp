@@ -117,6 +117,10 @@ PyObject* HLRBRep_PolyAlgoPy::setProjector(PyObject* args, PyObject* kwds)
             ax2.SetLocation(Base::convertTo<gp_Pnt>(p));
             ax2.SetDirection(Base::convertTo<gp_Dir>(z));
         }
+        else if (ps || zd || xd) {
+            PyErr_SetString(PyExc_ValueError, "Expected Origin and ZDir, optionally with XDir");
+            return nullptr;
+        }
 
         if (boost::math::isnan(focus)) {
             getHLRBRep_PolyAlgoPtr()->Projector(HLRAlgo_Projector(ax2));

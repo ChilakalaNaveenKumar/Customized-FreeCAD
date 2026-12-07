@@ -803,6 +803,7 @@ PyObject* TopoShapeEdgePy::split(PyObject* args) const
             e = mke.Edge();
             builder.Transfert(edge, e);
             builder.Range(e, it[0], it[1], false);
+            e.Move(TopLoc_Location(adapt.Trsf()));
             mkWire.Add(e);
         }
 
