@@ -9,6 +9,7 @@ class _TEMPLATE_Workbench(Workbench):
 
     MenuText = "_TEMPLATE_"
     ToolTip = "_TEMPLATE_ workbench"
+    Icon = ":/icons/_TEMPLATE_Workbench.svg"
 
     def Initialize(self):
         # load the module

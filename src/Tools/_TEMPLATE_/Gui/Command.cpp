@@ -45,7 +45,6 @@ Cmd_TEMPLATE_Test::Cmd_TEMPLATE_Test()
     sWhatsThis = "_TEMPLATE__Test";
     sStatusTip = QT_TR_NOOP("_TEMPLATE_ Test function");
     sPixmap = "_TEMPLATE_Workbench";
-    sAccel = "CTRL+H";
 }
 
 void Cmd_TEMPLATE_Test::activated(int)
