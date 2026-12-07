@@ -412,7 +412,8 @@ public:  // enums
     static const char* eRefTypeStrings[];
 
 
-public:  // members
+public:                     // members
+    std::string ownerName;  // the attached object, for messages
     std::string docName;
     std::vector<std::string> objNames;
     std::vector<std::string> subnames;

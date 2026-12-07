@@ -1870,7 +1870,8 @@ Base::Placement AttachEngine3D::_calculateAttachedPlacement(
                     dd = gp_Vec(0., 0., 0.);
                     Base::Console().warning(
                         "AttachEngine3D::calculateAttachedPlacement: can't "
-                        "calculate second derivative of curve. OCC error: {}\n",
+                        "calculate second derivative of curve ({}). OCC error: {}\n",
+                        ownerName,
                         e.GetMessageString()
                     );
                 }
@@ -1886,7 +1887,8 @@ Base::Placement AttachEngine3D::_calculateAttachedPlacement(
                 else {
                     Base::Console().warning(
                         "AttachEngine3D::calculateAttachedPlacement: path curve second derivative "
-                        "is below 1e-14, cannot align X-axis.\n"
+                        "is below 1e-14, cannot align X-axis ({}).\n",
+                        ownerName
                     );
                     N = gp_Vec(0., 0., 0.);
                     B = gp_Vec(0., 0., 0.);  // redundant, just for consistency

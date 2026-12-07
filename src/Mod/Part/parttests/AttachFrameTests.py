@@ -79,3 +79,37 @@ class PartAttachContainerFrameTests(unittest.TestCase):
             if ref is self.loose:
                 expected = V(9, 0, 10)
             self.assertTrue(plane.getGlobalPlacement().Base.isEqual(expected, 1e-9))
+
+
+class PartAttachWarningNameTests(unittest.TestCase):
+    # GH-25551
+    def test_frenet_warning_on_a_straight_path_names_the_object(self):
+        import ctypes
+        import os
+        import tempfile
+
+        doc = FreeCAD.newDocument("AttachWarningName")
+        self.addCleanup(FreeCAD.closeDocument, doc.Name)
+        line = doc.addObject("Part::Line", "Path")
+        line.Z2 = 10
+        plane = doc.addObject("Part::Plane", "Marker")
+        plane.AttachmentSupport = [(line, "Edge1")]
+        plane.MapMode = "FrenetNB"
+        libc = ctypes.CDLL(None)
+        libc.fflush(None)
+        saved = [os.dup(1), os.dup(2)]
+        with tempfile.TemporaryFile() as out:
+            os.dup2(out.fileno(), 1)
+            os.dup2(out.fileno(), 2)
+            try:
+                doc.recompute()
+                libc.fflush(None)
+            finally:
+                os.dup2(saved[0], 1)
+                os.dup2(saved[1], 2)
+                os.close(saved[0])
+                os.close(saved[1])
+            out.seek(0)
+            printed = out.read().decode(errors="replace")
+        self.assertIn("second derivative", printed)
+        self.assertIn("Marker", printed)
