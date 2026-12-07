@@ -301,6 +301,9 @@ TopoShape ProfileBased::getTopoShapeVerifiedFace(
                     shape = shape.makeElementWires();
                 }
                 if (shape.hasSubShape(TopAbs_WIRE)) {
+                    // the feature adds pcurves to the face edges: work on a copy so the
+                    // profile's own shape does not grow on every recompute (GH-33926)
+                    shape = shape.makeElementCopy();
                     shape.Hasher = getDocument()->getStringHasher();
                     if (allowOpen) {
                         std::vector<TopoShape> openwires;
