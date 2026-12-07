@@ -77,6 +77,9 @@ EditTextDialog::EditTextDialog(ViewProviderSketch* viewProvider, int constraintI
             );
         }
     }
+
+    ui->lineEdit_text->setFocus();
+    ui->lineEdit_text->selectAll();
 }
 
 EditTextDialog::~EditTextDialog()
