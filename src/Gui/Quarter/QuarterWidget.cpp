@@ -910,6 +910,17 @@ void QuarterWidget::paintEvent(QPaintEvent* event)
         else {
             functions->glDisable(GL_MULTISAMPLE);
         }
+        // Blended lines leave alpha < 1, which Wayland compositors show as holes to the
+        // desktop (GH-6177): the 3D view is always opaque.
+        if (w->format().alphaBufferSize() > 0) {
+            GLfloat clear[4];
+            functions->glGetFloatv(GL_COLOR_CLEAR_VALUE, clear);
+            functions->glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_TRUE);
+            functions->glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
+            functions->glClear(GL_COLOR_BUFFER_BIT);
+            functions->glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+            functions->glClearColor(clear[0], clear[1], clear[2], clear[3]);
+        }
     }
 
     // Causes an OpenGL error on resize
