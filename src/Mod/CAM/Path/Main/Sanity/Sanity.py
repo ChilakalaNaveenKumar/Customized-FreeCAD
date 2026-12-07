@@ -95,7 +95,9 @@ class CAMSanity:
 
         return data
 
-    def squawk(self, operator, note, date=datetime.now(), squawkType="NOTE"):
+    def squawk(self, operator, note, date=None, squawkType="NOTE"):
+        if date is None:
+            date = datetime.now()
         squawkType = squawkType if squawkType in ("NOTE", "WARNING", "CAUTION", "TIP") else "NOTE"
 
         if squawkType == "TIP":
@@ -410,15 +412,15 @@ class CAMSanity:
             if obj.Stock.ShapeMaterial is not None:
                 data["material"] = obj.Stock.ShapeMaterial.Name
 
-            props = obj.Stock.ShapeMaterial.PhysicalProperties
-            if "SurfaceSpeedCarbide" in props:
-                data["surfaceSpeedCarbide"] = FreeCAD.Units.Quantity(
-                    props["SurfaceSpeedCarbide"]
-                ).UserString
-            if "SurfaceSpeedHSS" in props:
-                data["surfaceSpeedHSS"] = FreeCAD.Units.Quantity(
-                    props["SurfaceSpeedHSS"]
-                ).UserString
+                props = obj.Stock.ShapeMaterial.PhysicalProperties
+                if "SurfaceSpeedCarbide" in props:
+                    data["surfaceSpeedCarbide"] = FreeCAD.Units.Quantity(
+                        props["SurfaceSpeedCarbide"]
+                    ).UserString
+                if "SurfaceSpeedHSS" in props:
+                    data["surfaceSpeedHSS"] = FreeCAD.Units.Quantity(
+                        props["SurfaceSpeedHSS"]
+                    ).UserString
 
         if data["material"] in ["Default", "Not Specified"]:
             data["squawkData"].append(
@@ -446,16 +448,14 @@ class CAMSanity:
         for TC in obj.Tools.Group:
             if not hasattr(TC.Tool, "BitBody"):
                 data["squawkData"].append(
-                    data["squawkData"].append(
-                        self.squawk(
-                            "CAMSanity",
-                            translate(
-                                "CAM_Sanity",
-                                "Tool number {} is a legacy tool. Legacy tools not \
+                    self.squawk(
+                        "CAMSanity",
+                        translate(
+                            "CAM_Sanity",
+                            "Tool number {} is a legacy tool. Legacy tools not \
                     supported by Path-Sanity",
-                            ).format(TC.ToolNumber),
-                            squawkType="WARNING",
-                        )
+                        ).format(TC.ToolNumber),
+                        squawkType="WARNING",
                     )
                 )
                 continue  # skip old-style tools

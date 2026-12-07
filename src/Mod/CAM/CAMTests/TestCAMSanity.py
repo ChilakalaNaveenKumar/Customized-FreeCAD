@@ -70,6 +70,21 @@ class TestCAMSanity(PathTestBase):
             self.assertTrue(os.path.isdir(S.filelocation))
             self.assertEqual(self.temp_file.name, S.output_file)
 
+    def test015_squawk_date_is_taken_when_called(self):
+        """A squawk made without a date carries the time of the call, not of the import."""
+        with patch(
+            "Path.Main.Sanity.ImageBuilder.ImageBuilderFactory.get_image_builder"
+        ) as mock_factory:
+            mock_factory.return_value = DummyImageBuilder(self.temp_file.name)
+            S = Sanity.CAMSanity(self.job, output_file=self.temp_file.name)
+        from datetime import datetime
+
+        with patch("Path.Main.Sanity.Sanity.datetime") as mock_datetime:
+            fixed = datetime(2031, 5, 17, 8, 30)
+            mock_datetime.now.return_value = fixed
+            squawk = S.squawk("CAMSanity", "note")
+        self.assertEqual(squawk["Date"], fixed.strftime("%c"))
+
     def test020(self):
         """Test erroneous output location"""
         filename = "/tmpXXXX/THIS_DOESN'T_EXIST"
