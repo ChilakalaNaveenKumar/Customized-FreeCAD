@@ -191,6 +191,20 @@ private Q_SLOTS:
         QCOMPARE(spinBox.valueFromText(QStringLiteral("5,5 mm")), Base::Quantity(5.5, "mm"));
     }
 
+    // GH-14471/GH-15968: the text shown for a derived unit must parse back to the same value
+    void test_DerivedUnitTextRoundTrips()  // NOLINT
+    {
+        tests::ScopedLocaleEnvironment localeState;
+
+        Base::UnitsApi::setSchema("Internal");
+        QuantitySpinBoxWithLineEdit spinBox;
+        spinBox.setUnit(Base::Unit::ElectricPotential);
+        const Base::Quantity quantity(2.0, "V");
+        spinBox.setValue(quantity);
+
+        QCOMPARE(spinBox.valueFromText(spinBox.text()), quantity);
+    }
+
     void test_UnitInNumerator()  // NOLINT
     {
         auto result = qsb->valueFromText("1mm/10");
