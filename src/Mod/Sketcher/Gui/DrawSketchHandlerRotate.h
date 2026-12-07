@@ -462,8 +462,10 @@ private:
                         && firstIndex >= 0
                     ) {
                         if (!deleteOriginal && cloneConstraints
-                            && (cstr->First == cstr->Second || secondIndex < 0)) {  // only line
-                                                                                    // distances
+                            && (cstr->First == cstr->Second
+                                || (cstr->Second == GeoEnum::GeoUndef
+                                    && cstr->FirstPos == PointPos::none))) {  // only line
+                                                                              // distances
                             if (indexOfGeoId(geoIdsWhoAlreadyHasEqual, firstIndexi) != -1) {
                                 continue;
                             }
