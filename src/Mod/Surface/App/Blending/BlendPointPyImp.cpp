@@ -44,7 +44,7 @@ std::string BlendPointPy::representation() const
     std::stringstream str;
     str << "G" << getBlendPointPtr()->getContinuity() << " BlendPoint";
 
-    if (getBlendPointPtr()->vectors.empty()) {
+    if (!getBlendPointPtr()->vectors.empty()) {
         Base::Vector3d bp = getBlendPointPtr()->vectors[0];
         str << " at (" << bp.x << ", " << bp.y << ", " << bp.z << "), ";
     }

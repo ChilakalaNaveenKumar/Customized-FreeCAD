@@ -75,3 +75,15 @@ class TestBlendCurve(unittest.TestCase):
         self.assertAlmostCoincide(d1[0], d2[0])
         self.assertAlmostCoincide(d1[1], d2[1])
         self.assertAlmostCoincide(d1[2], d2[2])
+
+    def test_blend_point_repr_shows_position(self):
+        b = Surface.BlendPoint([vec(10, 3, 6), vec(2, 5, 6)])
+        self.assertIn("(10, 3, 6)", repr(b))
+
+    def test_set_size_relative_is_optional(self):
+        bc = Surface.BlendCurve(
+            Surface.BlendPoint(), Surface.BlendPoint([vec(10, 3, 6), vec(2, 5, 6)])
+        )
+        bc.setSize(0, 2.0)
+        bc.setSize(1, 2.0, False)
+        self.assertIsNotNone(bc.compute())

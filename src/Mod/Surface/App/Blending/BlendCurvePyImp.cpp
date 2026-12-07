@@ -85,7 +85,7 @@ PyObject* BlendCurvePy::setSize(PyObject* args)
     int i;
     double size;
     PyObject* relative = Py_True;
-    if (!PyArg_ParseTuple(args, "idO!", &i, &size, &PyBool_Type, &relative)) {
+    if (!PyArg_ParseTuple(args, "id|O!", &i, &size, &PyBool_Type, &relative)) {
         return nullptr;
     }
     try {

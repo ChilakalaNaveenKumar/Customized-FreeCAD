@@ -34,6 +34,7 @@
 
 #include "Blending/BlendCurve.h"
 #include "Blending/BlendCurvePy.h"
+#include <Base/Exception.h>
 #include <Base/Vector3D.h>
 #include <Mod/Part/App/Geometry.h>
 
@@ -133,9 +134,8 @@ Handle(Geom_BezierCurve) BlendCurve::compute()
         return bezier;
     }
     catch (Standard_Failure&) {
-        PyErr_SetString(Base::PyExc_FC_CADKernelError, "Failed to compute bezier curve");
+        throw Base::CADKernelError("Failed to compute bezier curve");
     }
-    return nullptr;
 }
 
 void BlendCurve::setSize(int i, double f, bool relative)
