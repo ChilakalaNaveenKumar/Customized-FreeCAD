@@ -183,6 +183,8 @@ void ModelLoader::dereference(std::shared_ptr<ModelEntry> model,
     if (model->getDereferenced()) {
         return;
     }
+    // Mark first so an inheritance cycle cannot recurse forever
+    model->markDereferenced();
 
     auto yamlModel = model->getModel();
     auto base = model->getBase().toStdString();
@@ -192,18 +194,18 @@ void ModelLoader::dereference(std::shared_ptr<ModelEntry> model,
             QString nodeName = QString::fromStdString((*it)["UUID"].as<std::string>());
 
             // This requires that all models have already been loaded undereferenced
-            try {
-                std::shared_ptr<ModelEntry> child = (*_modelEntryMap)[nodeName];
-                dereference(model->getUUID(), model, child, inheritances);
+            auto found = _modelEntryMap->find(nodeName);
+            if (found != _modelEntryMap->end() && found->second) {
+                // Resolve the parent first so inheritance works for more than one level
+                dereference(found->second, inheritances);
+                dereference(model->getUUID(), model, found->second, inheritances);
             }
-            catch (const std::out_of_range&) {
+            else {
                 Base::Console().log("Unable to find '{}' in model map\n",
                                     nodeName.toStdString());
             }
         }
     }
-
-    model->markDereferenced();
 }
 
 QString ModelLoader::yamlValue(const YAML::Node& node,
