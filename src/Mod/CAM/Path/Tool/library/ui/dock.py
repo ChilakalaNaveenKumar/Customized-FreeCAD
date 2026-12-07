@@ -211,6 +211,10 @@ class ToolBitLibraryDock(object):
 
         tc = PathToolControllerGui.Create(f"TC: {toolbit.label}", toolbit.obj, toolNr)
         job.Proxy.addToolController(tc)
+        # an open Job task panel lists its tool controllers once; refresh it (GH-33773)
+        panel = getattr(getattr(job.ViewObject, "Proxy", None), "taskPanel", None)
+        if panel is not None and getattr(panel, "form", None) is not None:
+            panel.updateToolController()
 
     def _add_tool_controller_to_doc(self):
         """
