@@ -2066,8 +2066,8 @@ void CDxfRead::ResolveEntityAttributes()
     // means the X and Y components of EntityNormalVector are less than 1/64, a value chosen because
     // it is exactly representable in all binary floating-point systems.
     Base::Vector3d xDirection;
-    if (EntityNormalVector.x < ArbitraryAxisAlgorithmThreshold
-        && EntityNormalVector.y < ArbitraryAxisAlgorithmThreshold) {
+    if (std::fabs(EntityNormalVector.x) < ArbitraryAxisAlgorithmThreshold
+        && std::fabs(EntityNormalVector.y) < ArbitraryAxisAlgorithmThreshold) {
         // The Z axis is close to the UCS Z axis, the X direction is UCSY × OCSZ
         static const Base::Vector3d UCSYAxis(0, 1, 0);
         xDirection = UCSYAxis % EntityNormalVector;
@@ -2077,6 +2077,7 @@ void CDxfRead::ResolveEntityAttributes()
         static const Base::Vector3d UCSZAxis(0, 0, 1);
         xDirection = UCSZAxis % EntityNormalVector;
     }
+    xDirection.Normalize();
     OCSOrientationTransform.setCol(0, xDirection);
     // In all cases the Y direction is the Zdirection × XDirection which gives a right-hand
     // orthonormal coordinate system
@@ -2116,13 +2117,12 @@ bool CDxfRead::ReadArc()
     double end_angle_degrees = 0;
     double radius = 0;
     Base::Vector3d centre;
-    Base::Vector3d extrusionDirection(0, 0, 1);
 
     Setup3DVectorAttribute(ePrimaryPoint, centre);
     SetupScaledDoubleAttribute(eFloat1, radius);
     SetupValueAttribute(eAngleDegrees1, start_angle_degrees);
     SetupValueAttribute(eAngleDegrees2, end_angle_degrees);
-    Setup3DVectorAttribute(eExtrusionDirection, extrusionDirection);
+    // the extrusion direction (210) is already registered for every entity in ReadEntity
     ProcessAllEntityAttributes();
 
     OnReadArc(
@@ -2130,7 +2130,7 @@ bool CDxfRead::ReadArc()
         end_angle_degrees,
         radius,
         centre,
-        extrusionDirection.z,
+        EntityNormalVector.z,
         LineTypeIsHidden()
     );
     return true;
@@ -2574,14 +2574,13 @@ void CDxfRead::OnReadArc(
         // This is a dumbed-down handling of general OCS. This only works
         // for arcs drawn exactly upside down (i.e. with the extrusion vector
         // being (0, 0, <0).
-        // We treat this as 180-degree mirroring through the YZ plane
-        // TODO: I don't even think this is correct, but it is functionally what the
-        // code did before.
+        // We treat this as mirroring through the YZ plane. The arc still runs counter-clockwise
+        // in the OCS, which is clockwise after the mirroring.
         temp.x = -temp.x;
         start.x = -start.x;
         end.x = -end.x;
     }
-    OnReadArc(start, end, temp, true, hidden);
+    OnReadArc(start, end, temp, z_extrusion_dir >= 0, hidden);
 }
 
 void CDxfRead::OnReadCircle(const Base::Vector3d& center, double radius, bool hidden)

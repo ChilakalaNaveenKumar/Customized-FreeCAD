@@ -20,6 +20,7 @@
 #                                                                         *
 # **************************************************************************
 
+import math
 import os
 import re
 import shutil
@@ -118,3 +119,57 @@ class LegacyImportTest(unittest.TestCase):
         obj = self.doc.addObject("App::FeaturePython", "NoShape")
         with self.assertRaises(TypeError):
             Import.writeDXFObject(obj, os.path.join(self.tmp, "x.dxf"))
+
+
+class DxfArcTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+
+    def tearDown(self):
+        for name in list(App.listDocuments()):
+            App.closeDocument(name)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _read(self, entities):
+        path = os.path.join(self.tmp, "arc.dxf")
+        lines = ["0", "SECTION", "2", "ENTITIES"] + entities + ["0", "ENDSEC", "0", "EOF"]
+        with open(path, "w") as f:
+            f.write("\n".join(lines) + "\n")
+        doc = App.newDocument("DxfArc")
+        Import.readDXF(path, doc.Name)
+        return [o for o in doc.Objects if hasattr(o, "Shape") and not o.Shape.isNull()]
+
+    def _arc(self, normal_z):
+        return [
+            "0", "ARC", "8", "0",
+            "10", "10.0", "20", "0.0", "30", "0.0",
+            "40", "5.0", "50", "0.0", "51", "90.0",
+            "210", "0.0", "220", "0.0", "230", str(normal_z),
+        ]  # fmt: skip
+
+    def testArcWithReversedExtrusionKeepsItsSweep(self):
+        arc = self._read(self._arc(-1.0))
+        self.assertEqual(len(arc), 1)
+        shape = arc[0].Shape
+        self.assertAlmostEqual(shape.Length, 5.0 * math.pi / 2.0, 3)
+        self.assertAlmostEqual(shape.BoundBox.XMax, -10.0, 3)
+        self.assertAlmostEqual(shape.BoundBox.XMin, -15.0, 3)
+
+    def testArcWithDefaultExtrusion(self):
+        arc = self._read(self._arc(1.0))
+        shape = arc[0].Shape
+        self.assertAlmostEqual(shape.Length, 5.0 * math.pi / 2.0, 3)
+        self.assertAlmostEqual(shape.BoundBox.XMin, 10.0, 3)
+
+    def testPolylineWithReversedExtrusionIsMirrored(self):
+        polyline = [
+            "0", "LWPOLYLINE", "8", "0", "90", "3", "70", "0",
+            "10", "1.0", "20", "0.0", "10", "3.0", "20", "0.0", "10", "3.0", "20", "2.0",
+            "210", "0.0", "220", "0.0", "230", "-1.0",
+        ]  # fmt: skip
+        shapes = self._read(polyline)
+        self.assertEqual(len(shapes), 1)
+        box = shapes[0].Shape.BoundBox
+        self.assertAlmostEqual(box.XMin, -3.0, 3)
+        self.assertAlmostEqual(box.XMax, -1.0, 3)
+        self.assertAlmostEqual(box.YMax, 2.0, 3)

@@ -1453,7 +1453,21 @@ void ImpExpDxfRead::OnReadPolyline(std::list<VertexInfo>& vertices, int flags)
         return;  // Not enough vertices for an open polyline
     }
 
-    TopoDS_Wire wire = BuildWireFromPolyline(vertices, flags);
+    // A 2D polyline extruded along -Z lies in a mirrored coordinate system (OCS): mirror it
+    // through the YZ plane, which also reverses the direction of its bulges.
+    std::list<VertexInfo> mirrored;
+    const bool is2D = (flags & (8 | 16 | 64)) == 0;
+    // the third column of the OCS transform is the extrusion direction
+    const bool reversed = is2D && OCSOrientationTransform[2][2] < 0;
+    if (reversed) {
+        mirrored = vertices;
+        for (auto& vertex : mirrored) {
+            vertex.location.x = -vertex.location.x;
+            vertex.bulge = -vertex.bulge;
+        }
+    }
+
+    TopoDS_Wire wire = BuildWireFromPolyline(reversed ? mirrored : vertices, flags);
     if (wire.IsNull()) {
         return;
     }
