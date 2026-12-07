@@ -24,9 +24,11 @@
 #include <boost/graph/topological_sort.hpp>
 #include <boost_graph_reverse_graph.hpp>
 #include <memory>
+#include <set>
 #include <QBrush>
 #include <QColor>
 #include <QGraphicsPixmapItem>
+#include <QGraphicsSimpleTextItem>
 #include <QGraphicsProxyWidget>
 #include <QGraphicsSceneContextMenuEvent>
 #include <QGraphicsSceneMouseEvent>
@@ -468,6 +470,36 @@ void Model::awake()
     updateStates();
 }
 
+namespace
+{
+QStringList cycleObjectLabels(Graph& graph, const GraphLinkContainer& graphLink)
+{
+    // an object is on a cycle when it can reach itself through the out lists
+    QStringList labels;
+    BGL_FORALL_VERTICES(currentVertex, graph, Graph)
+    {
+        const App::DocumentObject* start = findRecord(currentVertex, graphLink).DObject;
+        std::vector<const App::DocumentObject*> stack(1, start);
+        std::set<const App::DocumentObject*> seen;
+        while (!stack.empty()) {
+            auto current = stack.back();
+            stack.pop_back();
+            for (auto next : current->getOutList()) {
+                if (next == start) {
+                    labels << QString::fromUtf8(start->Label.getValue());
+                    stack.clear();
+                    break;
+                }
+                if (hasRecord(next, graphLink) && seen.insert(next).second) {
+                    stack.push_back(next);
+                }
+            }
+        }
+    }
+    return labels;
+}
+}  // namespace
+
 void Model::updateSlot()
 {
     // empty outList means it is a root.
@@ -516,12 +548,26 @@ void Model::updateSlot()
     }
 
     indexVerticesEdges();
+    for (auto item : items()) {
+        if (item->data(0).toString() == QLatin1String("CycleMessage")) {
+            removeItem(item);
+            delete item;
+        }
+    }
     Path sorted;
     try {
         boost::topological_sort(*theGraph, std::back_inserter(sorted));
     }
     catch (const boost::not_a_dag&) {
         Base::Console().error("not a dag exception in DAGView::Model::updateSlot()\n");
+        // a stale layout would look valid: show the cycle instead
+        removeAllItems();
+        auto message = new QGraphicsSimpleTextItem(
+            tr("The document has a dependency cycle:") + QLatin1String("\n")
+            + cycleObjectLabels(*theGraph, *graphLink).join(QLatin1String(", "))
+        );
+        message->setData(0, QLatin1String("CycleMessage"));
+        addItem(message);
         // do not continuously report an error for cyclic graphs
         graphDirty = false;
         return;
