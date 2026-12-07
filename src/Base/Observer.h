@@ -184,11 +184,14 @@ public:
      */
     void Notify(MsgType rcReason)
     {
-        for (typename std::set<Observer<MsgType>*>::iterator Iter = _ObserverSet.begin();
-             Iter != _ObserverSet.end();
-             ++Iter) {
+        // iterate a copy: an observer may detach itself or others from OnChange
+        const std::set<Observer<MsgType>*> observers = _ObserverSet;
+        for (Observer<MsgType>* observer : observers) {
+            if (_ObserverSet.find(observer) == _ObserverSet.end()) {
+                continue;
+            }
             try {
-                (*Iter)->OnChange(*this, rcReason);  // send OnChange-signal
+                observer->OnChange(*this, rcReason);  // send OnChange-signal
             }
             catch (Base::Exception& e) {
                 Base::Console().error(

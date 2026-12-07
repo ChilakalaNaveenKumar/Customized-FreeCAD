@@ -24,6 +24,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cctype>
 #include <cstdint>
 #include <string_view>
 #include <FCGlobal.h>
@@ -77,8 +78,11 @@ inline Version getVersion(std::string_view str)
         {.name="26.3", .version=Version::v26_3},
     };
     // clang-format on
+    // "1.1" must not match "1.10": the version number has to end where the name ends
     auto it = std::ranges::find_if(items, [str](const auto& item) {
-        return str.compare(0, item.name.size(), item.name) == 0;
+        return str.compare(0, item.name.size(), item.name) == 0
+            && (str.size() == item.name.size()
+                || std::isdigit(static_cast<unsigned char>(str[item.name.size()])) == 0);
     });
     if (it != items.end()) {
         return it->version;

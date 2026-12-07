@@ -1,6 +1,10 @@
 #include <gtest/gtest.h>
 #include <boost/core/ignore_unused.hpp>
+#include <Base/Observer.h>
 #include <Base/ParameterObserver.h>
+#include <Base/ProgramVersion.h>
+
+#include <vector>
 
 class ParamObserver: public Base::ParameterObserver
 {
@@ -229,3 +233,44 @@ TEST_F(ParameterObserverTest, TestWrongType)
 }
 
 // NOLINTEND(cppcoreguidelines-*,readability-*)
+
+namespace
+{
+class DetachingObserver: public Base::Observer<const char*>
+{
+public:
+    std::vector<DetachingObserver*> detachOnChange;
+    int calls {0};
+    void OnChange(Base::Subject<const char*>& rCaller, const char* /*reason*/) override
+    {
+        ++calls;
+        for (auto* observer : detachOnChange) {
+            rCaller.Detach(observer);
+        }
+    }
+};
+}  // namespace
+
+// PIT-P0184: an observer that detaches observers while being notified must not break Notify
+TEST(ObserverSubject, DetachDuringNotify)  // NOLINT
+{
+    Base::Subject<const char*> subject;
+    DetachingObserver first;
+    DetachingObserver second;
+    first.detachOnChange = {&first, &second};
+    second.detachOnChange = {&first, &second};
+    subject.Attach(&first);
+    subject.Attach(&second);
+    subject.Notify("change");
+    EXPECT_EQ(first.calls + second.calls, 1);
+}
+
+// PIT-P0190: the version name has to end where the number ends
+TEST(ProgramVersion, NoPrefixMatchOnLongerNumber)  // NOLINT
+{
+    EXPECT_EQ(Base::getVersion("1.1R12345 (Git)"), Base::Version::v1_1);
+    EXPECT_EQ(Base::getVersion("1.1"), Base::Version::v1_1);
+    EXPECT_EQ(Base::getVersion("26.3.0"), Base::Version::v26_3);
+    EXPECT_EQ(Base::getVersion("1.10R1"), Base::Version::v1_x);
+    EXPECT_EQ(Base::getVersion("0.140"), Base::Version::v0_1x);
+}
