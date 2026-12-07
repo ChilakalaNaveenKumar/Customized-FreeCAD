@@ -66,7 +66,6 @@ def check_for_an_adaptive_op(
     if values["OUTPUT_ADAPTIVE"] and adaptiveOp and command in values["RAPID_MOVES"]:
         if opHorizRapid and opVertRapid:
             return "G1"
-        command_line.append("(Tool Controller Rapid Values are unset)")
     return ""
 
 
@@ -830,3 +829,6 @@ def set_adaptive_op_speed(
         else:
             param_num = format_for_feed(values, opVertRapid)
         command_line.append(f"F{param_num}")
+    elif values["OUTPUT_ADAPTIVE"] and adaptiveOp and command in values["RAPID_MOVES"]:
+        # after the command and its words, so it never becomes the command word
+        command_line.append(create_comment(values, "Tool Controller Rapid Values are unset"))

@@ -56,6 +56,13 @@ class StepExportColorTest(unittest.TestCase):
             self.assertGreaterEqual(value, 0.0)
             self.assertLessEqual(value, 1.0)
 
+    def testExportWithNothingToWriteRaises(self):
+        """GH-20641: a STEP export that transfers no shape is an error, not a missing file"""
+        empty = self.doc.addObject("Part::Feature", "Empty")
+        with self.assertRaises(Exception):
+            Import.export([empty], self.fileName)
+        self.assertFalse(os.path.exists(self.fileName))
+
 
 class StepNestedAssemblyBudgetTest(unittest.TestCase):
     """GH-31724: a few kilobytes of nested assemblies must not expand without bound."""
@@ -794,3 +801,41 @@ class DxfArcTest(unittest.TestCase):
         self.assertAlmostEqual(box.XMin, -3.0, 3)
         self.assertAlmostEqual(box.XMax, -1.0, 3)
         self.assertAlmostEqual(box.YMax, 2.0, 3)
+
+
+class LegacyStepExportRevolvedFaceTest(unittest.TestCase):
+    """GH-26161: the legacy exporter must also keep revolved faces that reach their axis."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+
+    def tearDown(self):
+        for name in list(App.listDocuments()):
+            App.closeDocument(name)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def testRoundCornerPipeSurvivesLegacyExport(self):
+        import Part
+
+        v = App.Vector
+        spine = Part.Wire(Part.makePolygon([v(-20, 0, 15), v(0, 0, 15), v(0, 0, 35)]))
+        profile = Part.Wire(Part.makeCircle(4, v(-20, 0, 15), v(1, 0, 0)))
+        pipe = Part.BRepOffsetAPI.MakePipeShell(spine)
+        pipe.setTransitionMode(2)
+        pipe.add(profile)
+        pipe.build()
+        pipe.makeSolid()
+        shape = pipe.shape()
+        doc = App.newDocument("LegacyPipe")
+        obj = doc.addObject("Part::Feature", "Pipe")
+        obj.Shape = shape
+        doc.recompute()
+
+        path = os.path.join(self.tmp, "pipe.step")
+        Import.export([obj], path, legacy=True)
+        back = Part.read(path)
+        self.assertAlmostEqual(back.Volume, shape.Volume, delta=shape.Volume * 1e-3)
+        self.assertEqual(
+            sorted(round(f.Area, 1) for f in back.Faces),
+            sorted(round(f.Area, 1) for f in shape.Faces),
+        )

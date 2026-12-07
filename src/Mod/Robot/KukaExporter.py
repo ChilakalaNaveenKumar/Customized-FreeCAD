@@ -4,6 +4,8 @@
 
 import time
 
+import FreeCAD
+
 TeachPointFold = """
 ;FOLD LIN P4  Vel= 0.2 m/s CPDAT1 Tool[1] Base[0];%{PE}%R 5.4.27,%MKUKATPBASIS,%CMOVE,%VLIN,%P 1:LIN, 2:P4, 3:, 5:0.2, 7:CPDAT1
 $BWDSTART = FALSE
@@ -71,4 +73,8 @@ def ExportCompactSub(Rob, Trak, FileName):
 
 
 def ExportFullSub(Rob, Trak, FileName):
-    print(Trak, FileName)
+    # the full KRL layout (.src + .dat) is not written yet; say so instead of a silent no-op
+    FreeCAD.Console.PrintError(
+        "Export full is not implemented yet, use Export compact. No file written.\n"
+    )
+    return False

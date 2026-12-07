@@ -1416,6 +1416,7 @@ void TaskAttacher::visibilityAutomation(bool opening_not_closing)
                       "tvObj = %1\n"
                       "dep_features = _tv_%4.get_all_dependent(%2, '%3')\n"
                       "dep_features = [o for o in dep_features if not isAContainer(o)]\n"
+                      "dep_features = [o for o in dep_features if o.getLinkedObject(True) == o]\n"
                       "if tvObj.isDerivedFrom('PartDesign::CoordinateSystem'):\n"
                       "\tvisible_features = [feat for feat in tvObj.InList if "
                       "feat.isDerivedFrom('PartDesign::FeaturePrimitive')]\n"

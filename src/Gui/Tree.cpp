@@ -28,9 +28,11 @@
 #include <QApplication>
 #include <QContextMenuEvent>
 #include <QCursor>
+#include <QElapsedTimer>
 #include <QDir>
 #include <QFileInfo>
 #include <QHeaderView>
+#include <QItemSelection>
 #include <QMenu>
 #include <QMessageBox>
 #include <QMimeData>
@@ -3707,6 +3709,8 @@ void TreeWidget::onUpdateStatus()
     }
 
     FC_LOG("begin update status");
+    QElapsedTimer timing;  // PIT-P0149: cost per batch, shown at the Tree log level
+    timing.start();
 
     UpdateDisabler disabler(*this, updateBlocked);
 
@@ -3785,9 +3789,11 @@ void TreeWidget::onUpdateStatus()
     }
 
     FC_LOG("update item status");
+    const qint64 statusStart = timing.nsecsElapsed();
     for (auto pos = DocumentMap.begin(); pos != DocumentMap.end(); ++pos) {
         pos->second->testStatus();
     }
+    const qint64 statusTime = timing.nsecsElapsed() - statusStart;
 
     // Checking for just restored documents
     for (auto& v : DocumentMap) {
@@ -3889,7 +3895,10 @@ void TreeWidget::onUpdateStatus()
     updateGeometries();
     statusTimer->stop();
 
-    FC_LOG("done update status");
+    FC_LOG(
+        "done update status in " << timing.nsecsElapsed() / 1000 << " us, item status "
+                                 << statusTime / 1000 << " us"
+    );
 }
 
 void TreeWidget::onItemEntered(QTreeWidgetItem* item)
@@ -6150,6 +6159,51 @@ DocumentObjectItem* DocumentItem::findItem(
     return res;
 }
 
+namespace
+{
+QModelIndex treeItemIndex(QTreeWidget* tree, QTreeWidgetItem* item)
+{
+    QTreeWidgetItem* parent = item->parent();
+    if (!parent) {
+        return tree->model()->index(tree->indexOfTopLevelItem(item), 0);
+    }
+    return tree->model()->index(parent->indexOfChild(item), 0, treeItemIndex(tree, parent));
+}
+
+// select or deselect items in one selection model call, contiguous siblings as one range
+void setItemsSelected(QTreeWidget* tree, const std::vector<QTreeWidgetItem*>& items, bool select)
+{
+    if (items.empty()) {
+        return;
+    }
+    std::map<QTreeWidgetItem*, std::vector<int>> rowsByParent;
+    for (auto item : items) {
+        QTreeWidgetItem* parent = item->parent() ? item->parent() : tree->invisibleRootItem();
+        rowsByParent[parent].push_back(parent->indexOfChild(item));
+    }
+    QItemSelection selection;
+    auto model = tree->model();
+    for (auto& [parent, rows] : rowsByParent) {
+        std::sort(rows.begin(), rows.end());
+        QModelIndex parentIndex = parent == tree->invisibleRootItem() ? QModelIndex()
+                                                                      : treeItemIndex(tree, parent);
+        size_t first = 0;
+        for (size_t i = 1; i <= rows.size(); ++i) {
+            if (i == rows.size() || rows[i] != rows[i - 1] + 1) {
+                selection.select(
+                    model->index(rows[first], 0, parentIndex),
+                    model->index(rows[i - 1], 0, parentIndex)
+                );
+                first = i;
+            }
+        }
+    }
+    auto flags = (select ? QItemSelectionModel::Select : QItemSelectionModel::Deselect)
+        | QItemSelectionModel::Rows;
+    tree->selectionModel()->select(selection, flags);
+}
+}  // namespace
+
 void DocumentItem::selectItems(SelectionReason reason)
 {
     const auto& sels
@@ -6163,6 +6217,10 @@ void DocumentItem::selectItems(SelectionReason reason)
 
     DocumentObjectItem* newSelect = nullptr;
     DocumentObjectItem* oldSelect = nullptr;
+    // one setSelected per item makes Qt merge into an ever growing selection
+    // (quadratic, minutes for a few thousand objects), so apply it at once (GH-32124)
+    std::vector<QTreeWidgetItem*> toSelect;
+    std::vector<QTreeWidgetItem*> toDeselect;
 
     FOREACH_ITEM_ALL(item)
     if (item->selected == 1) {
@@ -6170,7 +6228,9 @@ void DocumentItem::selectItems(SelectionReason reason)
         // selection
         item->selected = 0;
         item->mySubs.clear();
-        item->setSelected(false);
+        if (item->isSelected()) {
+            toDeselect.push_back(item);
+        }
         item->setCheckState(false);
     }
     else if (item->selected) {
@@ -6196,10 +6256,15 @@ void DocumentItem::selectItems(SelectionReason reason)
             }
         }
         item->selected = 1;
-        item->setSelected(true);
+        if (!item->isSelected()) {
+            toSelect.push_back(item);
+        }
         item->setCheckState(true);
     }
     END_FOREACH_ITEM;
+
+    setItemsSelected(getTree(), toDeselect, false);
+    setItemsSelected(getTree(), toSelect, true);
 
     if (sync) {
         if (!newSelect) {

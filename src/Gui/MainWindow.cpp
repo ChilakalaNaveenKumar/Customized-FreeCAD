@@ -615,9 +615,10 @@ MainWindow::MainWindow(QWidget* parent, Qt::WindowFlags f)
     d->activityTimer->setSingleShot(false);
     d->activityTimer->start(150);
 
-    // update view-sensitive commands when clipboard has changed
+    // update view-sensitive commands when clipboard has changed; queued, because reading the
+    // clipboard while its owner (e.g. a native colour dialog) is still copying blocks on X11
     QClipboard* clipbd = QApplication::clipboard();
-    connect(clipbd, &QClipboard::dataChanged, this, &MainWindow::updateEditorActions);
+    connect(clipbd, &QClipboard::dataChanged, this, &MainWindow::updateEditorActions, Qt::QueuedConnection);
 
     d->windowMapper = new QSignalMapper(this);
 

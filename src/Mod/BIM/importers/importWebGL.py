@@ -280,21 +280,24 @@ def export(
                 # Map each Facet created by tessellate() to a Face so that it can be colored correctly using faceColors
                 # This is done by matching the results of a tessellate() on EACH FACE to the overall tessellate stored in shapeData
                 # if there is any error in matching these two then we display the whole object as one face and forgo the face colors
+                # dict lookups: nested scans of all shape verts/facets hung on large shapes (GH-29450)
+                vertIndex = {}
+                for sv, v in enumerate(shapeData[0]):
+                    vertIndex.setdefault((v.x, v.y, v.z), sv)
+                facetIndex = {}
+                for sf, facet in enumerate(shapeData[1]):
+                    facetIndex.setdefault(frozenset(facet), sf)
                 for f in objShape.Faces:
                     faceData = f.tessellate(deviation)
                     found = True
-                    # face verts. List of type Vector()
+                    # face verts. List of type Vector(), replaced with the index of shapeData[0]
                     for fv in range(len(faceData[0])):
-                        found = False
-                        for sv in range(len(shapeData[0])):  # shape verts
-                            # do not use isEqual() here
-                            if faceData[0][fv] == shapeData[0][sv]:
-                                # replace with the index of shapeData[0]
-                                faceData[0][fv] = sv
-                                found = True
-                                break
+                        v = faceData[0][fv]
+                        sv = vertIndex.get((v.x, v.y, v.z))
+                        found = sv is not None
                         if not found:
                             break
+                        faceData[0][fv] = sv
                     if not found:
                         FreeCAD.Console.PrintMessage("Facet to Face Mismatch.\n")
                         objdata["facesToFacets"] = []
@@ -303,18 +306,11 @@ def export(
                     # map each of the face facets to the shape facets and make a list of shape facet indices that belong to this face
                     facetList = []
                     for ff in faceData[1]:  # face facets
-                        found = False
-                        for sf in range(len(shapeData[1])):  # shape facets
-                            if (
-                                faceData[0][ff[0]] in shapeData[1][sf]
-                                and faceData[0][ff[1]] in shapeData[1][sf]
-                                and faceData[0][ff[2]] in shapeData[1][sf]
-                            ):
-                                facetList.append(sf)
-                                found = True
-                                break
+                        sf = facetIndex.get(frozenset(faceData[0][i] for i in ff))
+                        found = sf is not None
                         if not found:
                             break
+                        facetList.append(sf)
                     if not found:
                         FreeCAD.Console.PrintMessage("Facet List Mismatch.\n")
                         objdata["facesToFacets"] = []

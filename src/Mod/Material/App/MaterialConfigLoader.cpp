@@ -1051,10 +1051,13 @@ MaterialConfigLoader::getMaterialFromPath(const std::shared_ptr<MaterialLibraryL
     QFileInfo filepath(path);
     QString name =
         filepath.fileName().remove(QStringLiteral(".FCMat"), Qt::CaseInsensitive);
-    // a stable UUID, so documents can find the card again in a later session
-    QString relative = QDir(library->getDirectoryPath()).relativeFilePath(path);
+    // a stable UUID, so documents can find the card again in a later session;
+    // a card outside every library (no library) is keyed by its absolute path
+    QString key = library ? library->getName() + QStringLiteral("/")
+            + QDir(library->getDirectoryPath()).relativeFilePath(path)
+                          : filepath.absoluteFilePath();
     QString uuid = QUuid::createUuidV5(QUuid(QStringLiteral("5b3a2e7c-9d4f-4c2b-8f1e-6a7d0c9b4e21")),
-                                       library->getName() + QStringLiteral("/") + relative)
+                                       key)
                        .toString(QUuid::WithoutBraces);
 
     // readFile keys every entry by its section, as in "General/Description"

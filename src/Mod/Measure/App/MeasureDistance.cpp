@@ -22,6 +22,8 @@
  **************************************************************************/
 
 
+#include <algorithm>
+
 #include <App/PropertyContainer.h>
 #include <App/Application.h>
 #include <App/Document.h>
@@ -520,7 +522,14 @@ Handle(Geom_Line) MeasureDistance::asDatumLine(const TopoDS_Shape& shape) const
 //! used by the viewprovider in determining visibility
 std::vector<App::DocumentObject*> MeasureDistance::getSubject() const
 {
-    return {Element1.getValue()};
+    // both measured objects, so the measurement follows the visibility of either
+    std::vector<App::DocumentObject*> subject;
+    for (auto* obj : {Element1.getValue(), Element2.getValue()}) {
+        if (obj && std::ranges::find(subject, obj) == subject.end()) {
+            subject.push_back(obj);
+        }
+    }
+    return subject;
 }
 
 

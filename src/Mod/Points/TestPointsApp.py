@@ -148,3 +148,15 @@ class PointsExportOfSeveralClouds(unittest.TestCase):
                     pass  # a header line
         self.assertEqual(len([r for r in rows if len(r) == 3]), 3)
         self.assertTrue(all(r[0] < 5 for r in rows if len(r) == 3))
+
+    def testAsciiWritersKeepTheStoredFloatValues(self):
+        # PIT-P1358: 7 printed digits lost part of a float32 far from the origin
+        pts = [(4512345.5, 5412345.25, 123.456789), (0.123456789, 1.0e-7, -98765.4321)]
+        cloud = self.doc.addObject("Points::Feature", "Cloud")
+        cloud.Points = Points.Points(pts)
+        stored = [(v.x, v.y, v.z) for v in cloud.Points.Points]
+        for ext in ("asc", "ply", "pcd"):
+            path = os.path.join(self.tmp, "geo." + ext)
+            Points.export([cloud], path)
+            back = [(v.x, v.y, v.z) for v in Points.Points(path).Points]
+            self.assertEqual(back, stored, ext)

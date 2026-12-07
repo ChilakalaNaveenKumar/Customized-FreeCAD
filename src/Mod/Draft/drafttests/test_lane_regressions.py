@@ -71,3 +71,19 @@ class DraftOcaRegressions(test_base.DraftTestCaseNoDoc):  # PIT-P0349
                 if formatted:
                     found.append("%s:%d" % (os.path.relpath(path, folder), node.lineno))
         self.assertEqual(found, [])
+
+
+class DraftPointFrames(test_base.DraftTestCaseDoc):  # PIT-P0403
+    """make_wire takes global points, make_bspline/make_bez_curve take local ones."""
+
+    def test_point_frames_with_a_placement(self):
+        import Draft
+
+        pl = App.Placement(Vector(10, 0, 0), App.Rotation())
+        pts = [Vector(10, 0, 0), Vector(20, 5, 0), Vector(30, 0, 0)]
+        wire = Draft.make_wire(pts, placement=pl)
+        self.assertAlmostEqual((wire.Points[0] - Vector(0, 0, 0)).Length, 0, places=6)
+        for obj in (Draft.make_bspline(pts, placement=pl), Draft.make_bez_curve(pts, placement=pl)):
+            self.assertAlmostEqual((obj.Points[0] - pts[0]).Length, 0, places=6)
+        for f in (Draft.make_wire, Draft.make_bspline, Draft.make_bez_curve):
+            self.assertIn("coordinates", f.__doc__)

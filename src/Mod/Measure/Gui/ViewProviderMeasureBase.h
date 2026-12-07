@@ -187,6 +187,7 @@ protected:
 
 private:
     fastsignals::connection _mVisibilityChangedConnection;
+    bool _hiddenBySubject {false};
 };
 
 

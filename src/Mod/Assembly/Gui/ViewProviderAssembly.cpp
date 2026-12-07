@@ -23,8 +23,11 @@
 
 
 #include <boost/core/ignore_unused.hpp>
+#include <QApplication>
 #include <QMessageBox>
 #include <QTimer>
+#include <functional>
+#include <memory>
 #include <QMenu>
 #include <QString>
 #include <vector>
@@ -56,6 +59,7 @@
 #include <Gui/ActionFunction.h>
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
+#include <App/DocumentObserver.h>
 #include <Gui/CommandT.h>
 #include <Gui/Control.h>
 #include <Gui/Inventor/Draggers/SoTransformDragger.h>
@@ -1422,17 +1426,35 @@ bool ViewProviderAssembly::canDelete(App::DocumentObject* objBeingDeleted) const
             }
         }
 
-        // Deletes them.
-        for (auto* joint : objToDel) {
-            if (joint && joint->getNameInDocument() != nullptr) {
-                Gui::Command::doCommand(
-                    Gui::Command::Doc,
-                    "App.getDocument(\"%s\").removeObject(\"%s\")",
-                    joint->getDocument()->getName(),
-                    joint->getNameInDocument()
-                );
+        // Std_Delete asks this before the user confirms: remove the joints only once the
+        // component is really gone, never while the caller still uses the in-list (GH-30601)
+        std::vector<App::DocumentObjectT> joints(objToDel.begin(), objToDel.end());
+        auto removeJoints = std::make_shared<std::function<void()>>();
+        std::weak_ptr<std::function<void()>> weak = removeJoints;
+        *removeJoints = [deleted = App::DocumentObjectT(objBeingDeleted), joints, weak]() {
+            if (QApplication::activeModalWidget()) {  // the confirmation is still open
+                if (auto self = weak.lock()) {
+                    QTimer::singleShot(100, [self]() { (*self)(); });
+                }
+                return;
             }
-        }
+            if (deleted.getObject() || !deleted.getDocument()) {
+                return;
+            }
+            App::GetApplication().setActiveTransaction({"Delete joints"});
+            for (const auto& jointT : joints) {
+                if (jointT.getObject()) {
+                    Gui::Command::doCommand(
+                        Gui::Command::Doc,
+                        "App.getDocument(\"%s\").removeObject(\"%s\")",
+                        jointT.getDocumentName().c_str(),
+                        jointT.getObjectName().c_str()
+                    );
+                }
+            }
+            App::GetApplication().closeActiveTransaction();
+        };
+        QTimer::singleShot(0, [removeJoints]() { (*removeJoints)(); });
     }
     return res;
 }

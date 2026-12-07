@@ -37,6 +37,7 @@
 
 #include <App/Document.h>
 #include <App/DocumentObject.h>
+#include <App/DocumentObserver.h>
 #include <Base/Console.h>
 #include <Base/Tools.h>
 #include <Gui/Action.h>
@@ -263,6 +264,10 @@ public:
 
     void keyPressEvent(QKeyEvent* event) override
     {
+        if (viewWasDeleted()) {
+            clearAndRestartCommand();
+            return;
+        }
         if (event->key() == Qt::Key_M && !selectionEmpty()) {
             if (availableDimension == AvailableDimension::FIRST) {
                 availableDimension = AvailableDimension::SECOND;
@@ -303,6 +308,11 @@ public:
     void mouseMoveEvent(QMouseEvent* event) override
     {
         mousePos = event->pos();
+
+        if (viewWasDeleted()) {
+            clearAndRestartCommand();
+            return;
+        }
 
         if (dims.empty()){
             return;
@@ -366,7 +376,7 @@ public:
     QPointF getDimPositionToBe(QPoint pos, QPointF curPos = QPointF(), bool textToMiddle = false, Base::Vector3d dir = Base::Vector3d(),
         Base::Vector3d delta = Base::Vector3d(), DimensionType type = DimensionType::Distance, int i = 0)
     {
-        auto* vpp = freecad_cast<ViewProviderDrawingView*>(Gui::Application::Instance->getViewProvider(partFeat));
+        auto* vpp = freecad_cast<ViewProviderDrawingView*>(Gui::Application::Instance->getViewProvider(partFeat.get()));
         if (!vpp) { return QPointF(); }
 
 
@@ -432,6 +442,10 @@ public:
 
     void mouseReleaseEvent(QMouseEvent* event) override
     {
+        if (viewWasDeleted()) {
+            clearAndRestartCommand();
+            return;
+        }
         if (event->button() == Qt::RightButton) {
             if (!dims.empty()) {
                 Gui::Selection().clearSelection();
@@ -552,7 +566,7 @@ public:
             return;
         }
 
-        if (partFeat && partFeat != dvp) {
+        if (partFeat.get() && partFeat.get() != dvp) {
             // Dimensions can only be within one view.
 
             if (msg.Type == Gui::SelectionChanges::AddSelection) {
@@ -599,7 +613,8 @@ protected:
 
     ReferenceVector initialSelection;
 
-    TechDraw::DrawViewPart* partFeat;
+    // cleared when the view is deleted while the tool runs (GH-30006)
+    App::WeakPtrT<TechDraw::DrawViewPart> partFeat;
 
     std::vector<DrawViewDimension*> dims;
 
@@ -618,7 +633,7 @@ protected:
         availableDimension = AvailableDimension::FIRST;
 
         partFeat = dynamic_cast<TechDraw::DrawViewPart*>(initialSelection[0].getObject());
-        if (!partFeat) { return; }
+        if (!partFeat.get()) { return; }
 
         // Add the selected elements to their corresponding selection vectors
         for (auto& ref : initialSelection) {
@@ -644,7 +659,9 @@ protected:
         Gui::Command::commitCommand(tid);
 
         // Touch the parent feature so the dimension in tree view appears as a child
-        partFeat->touch(true);
+        if (partFeat.get()) {
+            partFeat->touch(true);
+        }
 
         // This code enables the continuous creation mode.
         bool continuousMode = hGrp->GetBool("ContinuousCreationMode", true);
@@ -726,6 +743,10 @@ protected:
 
     bool makeAppropriateDimension() {
         bool selAllowed = false;
+        if (!partFeat.get()) {
+            clearRefVectors();
+            return selAllowed;
+        }
 
         GeomSelectionSizes selection(selPoints.size(), selLine.size(), selCircleArc.size(), selEllipseArc.size(), selSplineAndCo.size(), selFaces.size());
 
@@ -1049,7 +1070,7 @@ protected:
 
     void createAreaDimension(ReferenceEntry ref)
     {
-        DrawViewDimension* dim = dimMaker(partFeat, "Area", { ref }, {});
+        DrawViewDimension* dim = dimMaker(partFeat.get(), "Area", { ref }, {});
 
         dims.push_back(dim);
 
@@ -1079,11 +1100,11 @@ protected:
             (firstCstr && dimensioningRadius && dimensioningDiameter && !isCircleGeom) ||
             (!firstCstr && dimensioningRadius && dimensioningDiameter && isCircleGeom)) {
             restartCommand(QT_TRANSLATE_NOOP("Command", "Add radius dimension"));
-            dim = dimMaker(partFeat, "Radius", { ref }, {});
+            dim = dimMaker(partFeat.get(), "Radius", { ref }, {});
         }
         else {
             restartCommand(QT_TRANSLATE_NOOP("Command", "Add diameter dimension"));
-            dim = dimMaker(partFeat, "Diameter", { ref }, {});
+            dim = dimMaker(partFeat.get(), "Diameter", { ref }, {});
         }
 
         dims.push_back(dim);
@@ -1098,7 +1119,7 @@ protected:
             return;
         }
 
-        DrawViewDimension* dim = dimMaker(partFeat, "Angle", {ref1, ref2}, {});
+        DrawViewDimension* dim = dimMaker(partFeat.get(), "Angle", {ref1, ref2}, {});
 
         dims.push_back(dim);
         moveDimension(mousePos, dim);
@@ -1106,7 +1127,7 @@ protected:
 
     void create3pAngleDimension(ReferenceVector refs)
     {
-        DrawViewDimension* dim = dimMaker(partFeat, "Angle3Pt", refs, {});
+        DrawViewDimension* dim = dimMaker(partFeat.get(), "Angle3Pt", refs, {});
 
         dims.push_back(dim);
         moveDimension(mousePos, dim);
@@ -1122,7 +1143,7 @@ protected:
 
     void createDistanceDimension(std::string type, ReferenceVector refs, bool chamfer = false)
     {
-        DrawViewDimension* dim = dimMaker(partFeat, type, refs, {});
+        DrawViewDimension* dim = dimMaker(partFeat.get(), type, refs, {});
 
         if (chamfer) {
             // Add the angle to the label
@@ -1143,7 +1164,7 @@ protected:
     void createExtentDistanceDimension(std::string type) {
         specialDimension = SpecialDimension::ExtendDistance;
 
-        DrawViewDimension* dim = DrawDimHelper::makeExtentDim(partFeat, type, allRefs());
+        DrawViewDimension* dim = DrawDimHelper::makeExtentDim(partFeat.get(), type, allRefs());
 
         dims.push_back(dim);
         moveDimension(mousePos, dim);
@@ -1319,7 +1340,7 @@ protected:
         }
         else {
             for (size_t i = 0; i < selPoints.size() - 1; ++i) {
-                DrawViewDimension* dim = dimMaker(partFeat, type, { selPoints[i], selPoints[i + 1] }, {});
+                DrawViewDimension* dim = dimMaker(partFeat.get(), type, { selPoints[i], selPoints[i + 1] }, {});
 
                 dims.push_back(dim);
                 positionDimText(dim);
@@ -1335,7 +1356,7 @@ protected:
         }
         else {
             for (size_t i = 0; i < selPoints.size() - 1; ++i) {
-                DrawViewDimension* dim = dimMaker(partFeat, type, { selPoints[0], selPoints[i + 1] }, {});
+                DrawViewDimension* dim = dimMaker(partFeat.get(), type, { selPoints[0], selPoints[i + 1] }, {});
 
                 dims.push_back(dim);
                 positionDimText(dim, i);
@@ -1363,6 +1384,12 @@ protected:
         tid  = Gui::Command::openActiveDocumentCommand(cstrName);
 
         dims.clear();
+    }
+
+    // the dimensions made so far went with the view
+    bool viewWasDeleted() const
+    {
+        return !dims.empty() && !partFeat.get();
     }
 
     void clearAndRestartCommand() {

@@ -251,6 +251,7 @@ int ExportOCAF::saveShape(
     else {
         baseShape = shape;
     }
+    baseShape = Part::Interface::prepareForStepWrite(baseShape);
 
     // Add shape and name
     TDF_Label shapeLabel = aShapeTool->NewShape();
@@ -365,11 +366,11 @@ void ExportOCAF::reallocateFreeShape(
         // hierarchical part does contain only part currently and not node I should add node
         if (hierarchical_part.at(part_id.at(i))->isDerivedFrom<Part::Feature>()) {
             Part::Feature* part = static_cast<Part::Feature*>(hierarchical_part.at(part_id.at(i)));
-            aShapeTool->SetShape(label, part->Shape.getValue());
+            TopoDS_Shape baseShape = Part::Interface::prepareForStepWrite(part->Shape.getValue());
+            aShapeTool->SetShape(label, baseShape);
             // Add color information
             std::vector<Base::Color> colors;
             colors = Colors.at(i);
-            TopoDS_Shape baseShape = part->Shape.getValue();
 
             // Add color information
             Quantity_ColorRGBA col;

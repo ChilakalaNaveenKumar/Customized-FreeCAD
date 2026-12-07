@@ -23,6 +23,7 @@
  ***************************************************************************/
 
 #include <algorithm>
+#include <cstring>
 #include <set>
 
 #include <QDir>
@@ -529,6 +530,25 @@ static bool isModifiedElement(const std::string& longer, const std::string& shor
         && tail.find(Data::POSTFIX_LOWER) == std::string::npos;
 }
 
+// The tag of the first ';:H<tag>' right after 'base' in 'name' (the source of the element), or ""
+static std::string_view firstSourceTag(std::string_view name, std::size_t base)
+{
+    std::string_view tail = name.substr(std::min(base, name.size()));
+    if (!tail.starts_with(Data::POSTFIX_TAG)) {
+        return {};
+    }
+    tail.remove_prefix(std::strlen(Data::POSTFIX_TAG));
+    return tail.substr(0, tail.find_first_of(",:;"));
+}
+
+// Both names name the same source, or one of them does not say (OUR-LINK-REBIND-01)
+static bool isSameSource(const std::string& a, const std::string& b, std::size_t base)
+{
+    auto tagA = firstSourceTag(a, base);
+    auto tagB = firstSourceTag(b, base);
+    return tagA.empty() || tagB.empty() || tagA == tagB;
+}
+
 // A referenced name that only gained or lost a postfix (e.g. ';:G;OFF;...' when a binder's
 // offset turns on or off) still identifies the element if exactly one name matches (GH-23339)
 static std::vector<std::string> rescueRenamedElement(const GeoFeature& geo, const char* element)
@@ -553,8 +573,10 @@ static std::vector<std::string> rescueRenamedElement(const GeoFeature& geo, cons
         // also without the tags: a shape passed on unchanged is only re-tagged (GH-27709)
         bool renamed = isSameElementWithPostfix(mapped, current, false)
             || isSameElementWithPostfix(untagged, withoutTagPostfix(current), true)
-            || isModifiedElement(mapped, withoutTagPostfix(current))
-            || isModifiedElement(current, untagged);
+            || (isModifiedElement(mapped, withoutTagPostfix(current))
+                && isSameSource(mapped, current, withoutTagPostfix(current).size()))
+            || (isModifiedElement(current, untagged)
+                && isSameSource(mapped, current, untagged.size()));
         if (renamed && (type.empty() || type == item.index.getType())) {
             names.push_back(item.index.toString());
         }

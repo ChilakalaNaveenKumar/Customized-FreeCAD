@@ -30,8 +30,7 @@ import FreeCADGui as Gui
 class ClipPlane(SceneDetail):
     """ClipPlane(document, enable = None, placement = None, offset = 0.0):
     TempoVis plugin for applying clipping plane to whole project except edit root.
-    enable can be 0 for disable, 1 for enable, and -1 for toggle
-    (FIXME: toggle value support is a hack for while we can't read out the current state)."""
+    enable can be 0 for disable, 1 for enable, and -1 for toggle."""
 
     class_id = "SDClipPlane"
     key = ""
@@ -46,17 +45,22 @@ class ClipPlane(SceneDetail):
             self.data = (enable, placement)
 
     def scene_value(self):
-        return (
-            0,
-            None,
-        )  # hack. For until there is a way to easily query the plane, this should be good enough.
+        viewer = self._viewer()
+        if not viewer.hasClippingPlane():
+            return (0, None)
+        return (1, viewer.getClippingPlane())
 
     def apply_data(self, val):
         enable, pla = val
-        if enable != 0:
-            self._viewer().toggleClippingPlane(enable, pla=pla)
+        viewer = self._viewer()
+        if enable == 1 and pla is not None:
+            # an existing plane ignores an enable, so replace it to restore the exact plane
+            viewer.toggleClippingPlane(0)
+            viewer.toggleClippingPlane(1, pla=pla)
+        elif enable != 0 and pla is not None:
+            viewer.toggleClippingPlane(enable, pla=pla)
         else:
-            self._viewer().toggleClippingPlane(enable)
+            viewer.toggleClippingPlane(enable)
 
     def _viewer(self):
         if self.doc is None:

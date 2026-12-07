@@ -57,7 +57,9 @@ void WriterStep::write(Handle(TDocStd_Document) hDoc) const  // NOLINT
 #endif
     Part::Interface::writeStepAssembly(Part::Interface::Assembly::On);
     Tools::addMissingEdgeCurves(hDoc);
-    writer.Transfer(hDoc, STEPControl_AsIs);
+    if (!writer.Transfer(hDoc, STEPControl_AsIs)) {
+        throw Base::FileException("No shape could be transferred to STEP, nothing written: ", file);
+    }
 
     APIHeaderSection_MakeHeader makeHeader(writer.ChangeWriter().Model());
     Base::Reference<ParameterGrp> hGrp = App::GetApplication()
@@ -79,7 +81,7 @@ void WriterStep::write(Handle(TDocStd_Document) hDoc) const  // NOLINT
     );
     makeHeader.SetDescriptionValue(1, new TCollection_HAsciiString("FreeCAD Model"));
     IFSelect_ReturnStatus ret = writer.Write(name8bit.c_str());
-    if (ret == IFSelect_RetError || ret == IFSelect_RetFail || ret == IFSelect_RetStop) {
+    if (ret != IFSelect_RetDone) {
         throw Base::FileException("Cannot open file: ", file);
     }
 }

@@ -1426,6 +1426,8 @@ PyObject* SketchObjectPy::moveGeometries(PyObject* args)
         return nullptr;
     }
 
+    this->getSketchObjectPtr()->signalSolverUpdate();
+
     Py_RETURN_NONE;
 }
 
@@ -1451,6 +1453,9 @@ PyObject* SketchObjectPy::moveGeometry(PyObject* args)
         PyErr_SetString(PyExc_ValueError, str.str().c_str());
         return nullptr;
     }
+
+    // a sketch open in the editor is redrawn at the new position (GH-18703)
+    this->getSketchObjectPtr()->signalSolverUpdate();
 
     Py_Return;
 }

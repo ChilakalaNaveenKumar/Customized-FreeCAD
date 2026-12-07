@@ -23,8 +23,11 @@
 
 #include "PreviewUpdateScheduler.h"
 
+#include <QTimer>
+
 #include <Base/Console.h>
 #include <Base/Exception.h>
+#include <Base/Sequencer.h>
 
 #include <Standard_Failure.hxx>
 
@@ -56,6 +59,12 @@ void QtPreviewUpdateScheduler::schedulePreviewRecompute(App::DocumentObject* obj
 
 void QtPreviewUpdateScheduler::flush()
 {
+    // A running recompute pumps events; a preview recompute inside it re-enters OCCT (GH-31457)
+    if (Base::Sequencer().isRunning()) {
+        QTimer::singleShot(50, this, &QtPreviewUpdateScheduler::flush);
+        return;
+    }
+
     scheduled = false;
 
     // use std::exchange to prevent race conditions on updates that could occur during a flush

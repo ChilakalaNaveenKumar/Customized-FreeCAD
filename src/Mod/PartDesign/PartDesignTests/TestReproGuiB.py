@@ -48,6 +48,59 @@ class TestPartDesignReproGuiB(unittest.TestCase):
             QtCore.QTimer.singleShot(ms, loop.quit)
             loop.exec()
 
+    # GH-31587, GH-29052
+    def test_new_sketch_on_a_face_picked_through_a_link_from_another_file(self):
+        """The sketch attaches to the body's own face and opens for editing"""
+        import tempfile
+
+        folder = tempfile.mkdtemp()
+        part = FreeCAD.newDocument("PartB")
+        body = part.addObject("PartDesign::Body", "Body")
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.AttachmentSupport = [(part.getObject("XY_Plane"), "")]
+        sketch.MapMode = "FlatFace"
+        pts = [FreeCAD.Vector(x, y, 0) for x, y in ((0, 0), (40, 0), (40, 30), (0, 30))]
+        for i in range(4):
+            sketch.addGeometry(Part.LineSegment(pts[i], pts[(i + 1) % 4]))
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = sketch
+        pad.Length = 10
+        part.recompute()
+        part.saveAs(os.path.join(folder, "PartB.FCStd"))
+        self.doc.saveAs(os.path.join(folder, "Asm.FCStd"))
+        link = self.doc.addObject("App::Link", "Link")
+        link.LinkedObject = body
+        self.doc.recompute()
+        try:
+            FreeCADGui.setActiveDocument(self.doc.Name)
+            view = FreeCADGui.ActiveDocument.ActiveView
+            view.setActiveObject("pdbody", link, "")
+            self.flush(50)
+            top = max(range(len(pad.Shape.Faces)), key=lambda i: pad.Shape.Faces[i].CenterOfMass.z)
+            FreeCADGui.Selection.clearSelection()
+            FreeCADGui.Selection.addSelection(self.doc.Name, "Link", "Face%d" % (top + 1))
+            before = [o.Name for o in part.Objects]
+            FreeCADGui.runCommand("PartDesign_NewSketch", 0)
+            self.flush(300)
+            new = [o for o in part.Objects if o.Name not in before]
+            self.assertEqual(len(new), 1)
+            self.assertEqual(new[0].AttachmentSupport, [(pad, ("Face%d" % (top + 1),))])
+            self.assertEqual(sketch.AttachmentSupport[0][0].Name, "XY_Plane")
+            self.assertEqual(new[0].MapMode, "FlatFace")
+            self.assertAlmostEqual(new[0].Placement.Base.z, 10, 6)
+            edited = FreeCADGui.ActiveDocument.getInEdit()
+            self.assertIsNotNone(edited)
+            self.assertEqual(edited.Object, new[0])
+        finally:
+            gui_doc = FreeCADGui.getDocument(self.doc.Name)
+            if gui_doc.getInEdit():
+                gui_doc.resetEdit()
+            if FreeCADGui.Control.activeDialog():
+                FreeCADGui.Control.closeDialog()
+            self.flush(100)
+            self.doc.removeObject("Link")
+            FreeCAD.closeDocument(part.Name)
+
     # GH-34593
     def test_ok_during_a_recompute_keeps_the_dialog(self):
         """OK pressed while the document recomputes does not close the dialog under it"""
@@ -177,6 +230,36 @@ class TestPartDesignReproGuiB(unittest.TestCase):
         self.assertTrue(pocket.isValid(), pocket.getStatusString())
         self.assertAlmostEqual(pocket.Shape.Volume, 8000 - 12 * 12 * 5, 6)
         self.assertNotIn("crosses itself", report.toPlainText()[before:])
+
+    # GH-26179
+    def test_new_sketch_through_a_link_keeps_the_body_placement(self):
+        """A new sketch made while the body is active through a link does not move the body"""
+        body = self.doc.addObject("PartDesign::Body", "target")
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
+        box.Length, box.Width, box.Height = 10, 10, 10
+        body.Placement.Base = FreeCAD.Vector(0, 0, 20)
+        link = self.doc.addObject("App::Link", "target001")
+        link.LinkedObject = body
+        link.Placement.Base = FreeCAD.Vector(50, 30, 0)
+        self.doc.recompute()
+        self.flush(50)
+        view = FreeCADGui.ActiveDocument.ActiveView
+        for activate in (False, True):
+            with self.subTest(activate=activate):
+                # with one body and no active body the command activates it through its link
+                view.setActiveObject("pdbody", link if activate else None)
+                FreeCADGui.Selection.clearSelection()
+                FreeCADGui.Selection.addSelection(link)
+                FreeCADGui.runCommand("PartDesign_NewSketch", 0)
+                self.flush(200)
+                self.assertEqual(body.Placement.Base, FreeCAD.Vector(0, 0, 20))
+                self.assertEqual(link.Placement.Base, FreeCAD.Vector(50, 30, 0))
+                gui_doc = FreeCADGui.getDocument(self.doc.Name)
+                if gui_doc.getInEdit():
+                    gui_doc.resetEdit()
+                if FreeCADGui.Control.activeDialog():
+                    FreeCADGui.Control.closeDialog()
+                self.flush(50)
 
     # GH-23505
     def test_new_pad_is_never_shown_finished_before_its_preview(self):

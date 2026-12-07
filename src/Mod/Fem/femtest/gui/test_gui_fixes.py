@@ -845,3 +845,80 @@ class TestFemGuiFixes(unittest.TestCase):
         finally:
             elmertools.writer.Writer = old_writer
             elmertools.settings.get_binary = old_binary
+
+    def test_color_bar_keeps_its_decimals_when_the_field_changes(self):
+        """GH-6950: a new result range kept resetting the color bar to 3 decimals"""
+        from PySide import QtGui
+
+        _, pipeline = self.make_result_pipeline()
+        for obj in self.doc.Objects:
+            if obj is not pipeline and obj.ViewObject:
+                obj.ViewObject.Visibility = False
+        pipeline.ViewObject.DisplayMode = "Surface"
+        pipeline.ViewObject.Field = "Displacement"
+        FreeCADGui.SendMsgToActiveView("ViewFit")
+        wait(300)
+        mdi = FreeCADGui.getMainWindow().findChild(QtWidgets.QMdiArea)
+        view = max(
+            (
+                w
+                for w in mdi.activeSubWindow().widget().findChildren(QtWidgets.QWidget)
+                if w.metaObject().className() == "QOpenGLWidget"
+            ),
+            key=lambda w: w.width() * w.height(),
+        )
+        seen = {}
+
+        def answer_dialog():
+            # the color bar options dialog: read the decimals, maybe set them, accept
+            dialog = QtWidgets.QApplication.activeModalWidget()
+            spin = dialog.findChild(QtWidgets.QSpinBox, "spinBoxDecimals") if dialog else None
+            if not spin:
+                return
+            seen["decimals"] = spin.value()
+            if "set" in seen:
+                spin.setValue(seen.pop("set"))
+            dialog.findChild(QtWidgets.QDialogButtonBox).button(
+                QtWidgets.QDialogButtonBox.Ok
+            ).click()
+
+        timer = QtCore.QTimer()
+        timer.timeout.connect(answer_dialog)
+        timer.start(100)
+
+        def open_options():
+            # double-click along the right edge until the color bar answers
+            seen.pop("decimals", None)
+            spots = [(dx, fy) for fy in (0.5, 0.35, 0.65) for dx in range(4, 300, 6)]
+            for dx, fy in spots:
+                pos = QtCore.QPoint(view.width() - dx, int(view.height() * fy))
+                for _ in range(2):
+                    for kind, buttons in (
+                        (QtCore.QEvent.MouseButtonPress, QtCore.Qt.LeftButton),
+                        (QtCore.QEvent.MouseButtonRelease, QtCore.Qt.NoButton),
+                    ):
+                        event = QtGui.QMouseEvent(
+                            kind,
+                            QtCore.QPointF(pos),
+                            QtCore.QPointF(view.mapToGlobal(pos)),
+                            QtCore.Qt.LeftButton,
+                            buttons,
+                            QtCore.Qt.NoModifier,
+                        )
+                        QtWidgets.QApplication.sendEvent(view, event)
+                    wait(30)
+                wait(250)
+                if "decimals" in seen:
+                    return True
+            return False
+
+        try:
+            seen["set"] = 5
+            self.assertTrue(open_options())
+            pipeline.ViewObject.Field = "von Mises Stress"
+            self.doc.recompute()
+            wait(200)
+            self.assertTrue(open_options())
+        finally:
+            timer.stop()
+        self.assertEqual(seen["decimals"], 5)

@@ -65,7 +65,7 @@ MillPathSegment::MillPathSegment(const EndMill& _endmill, const MillMotion& from
     MotionPosToVec(mDiff, to);
     vec3_sub(mDiff, mDiff, mStartPos);
     mXYDistance = sqrtf(mDiff[PX] * mDiff[PX] + mDiff[PY] * mDiff[PY]);
-    mZDistance = fabsf(mDiff[PY]);
+    mZDistance = fabsf(mDiff[PZ]);
     mXYZDistance = sqrtf(mXYDistance * mXYDistance + mDiff[PZ] * mDiff[PZ]);
     mXYAngle = atan2f(mDiff[PY], mDiff[PX]);
     endmill = &_endmill;

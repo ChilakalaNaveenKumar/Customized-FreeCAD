@@ -298,6 +298,57 @@ def t_32259():
     App.closeDocument(doc.Name)
 
 
+def t_32124():
+    # selecting thousands of objects marks the tree items in one go, not one by one (GH-32124)
+    import math, time, Part
+
+    n = 3000
+    doc = App.newDocument("gh32124")
+    for i in range(n):
+        pts = [App.Vector(i * 0.5 + 0.1 * k, math.sin(k + i) * 5, 0) for k in range(20)]
+        doc.addObject("Part::Feature", "L%d" % i).Shape = Part.makePolygon(pts)
+    doc.recompute()
+    pump(500)
+    tree = [t for t in Gui.getMainWindow().findChildren(QtWidgets.QTreeWidget) if t.isVisible()]
+    tree = tree[0] if tree else Gui.getMainWindow().findChildren(QtWidgets.QTreeWidget)[0]
+    times = []
+    for _ in range(2):
+        t0 = time.time()
+        Gui.runCommand("Std_SelectAll")
+        QtWidgets.QApplication.processEvents()
+        pump(100)
+        times.append(round(time.time() - t0, 2))
+        all_marked = len(tree.selectedItems())
+        ranges = len(tree.selectionModel().selection())
+        Gui.Selection.clearSelection()
+        pump(100)
+    cleared = len(tree.selectedItems())
+    some = [doc.getObject("L%d" % i) for i in (3, 4, 5, 900, 2999)]
+    for o in some:
+        Gui.Selection.addSelection(o)
+    pump(300)
+    marked = sorted(it.text(0) for it in tree.selectedItems())
+    ok = (
+        all_marked == n and cleared == 0 and marked == sorted(o.Label for o in some) and ranges == 1
+    )
+    # one range for the 3000 rows; per item selection left 3000 ranges that Qt rescans per item
+    log(
+        "GH-32124 select all s:",
+        times,
+        "marked:",
+        all_marked,
+        "ranges:",
+        ranges,
+        "after clear:",
+        cleared,
+        "subset:",
+        marked,
+        "PASS" if ok else "FAIL",
+    )
+    Gui.Selection.clearSelection()
+    App.closeDocument(doc.Name)
+
+
 NEEDS_WINDOW = set()
 names = os.environ.get("TESTS", "").split()
 tests = [n for n in sorted(globals()) if n.startswith("t_") and (not names or n in names)]

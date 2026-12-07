@@ -42,6 +42,14 @@ if FreeCAD.GuiUp:
 
 
 
+def _warn_not_document_content(filename):
+    FreeCAD.Console.PrintWarning(
+        "Material cards are not document content; use the Material editor to view or edit "
+        + filename
+        + "\n"
+    )
+
+
 def open(filename):
     "called when freecad wants to open a file"
     docname = os.path.splitext(os.path.basename(filename))[0]
@@ -49,6 +57,7 @@ def open(filename):
     doc.Label = docname
     FreeCAD.ActiveDocument = doc
     read(filename)
+    _warn_not_document_content(filename)
     return doc
 
 
@@ -60,6 +69,7 @@ def insert(filename, docname):
         doc = FreeCAD.newDocument(docname)
     FreeCAD.ActiveDocument = doc
     read(filename)
+    _warn_not_document_content(filename)
     return doc
 
 

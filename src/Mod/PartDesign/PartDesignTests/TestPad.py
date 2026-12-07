@@ -684,6 +684,41 @@ class TestPad(unittest.TestCase):
                 pad.Shape.Volume - fillet.Shape.Volume, blend * (length - 20) / 40, 6
             )
 
+    def testRecomputeDoesNotGrowTheProfileShape(self):
+        """GH-33926: changing the length must not add geometry to the sketch or the pad"""
+        import re
+
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        pts = [(0, 0), (20, 0), (20, 10), (0, 10)]
+        for i in range(4):
+            sketch.addGeometry(
+                Part.LineSegment(FreeCAD.Vector(*pts[i], 0), FreeCAD.Vector(*pts[(i + 1) % 4], 0))
+            )
+        sketch.addGeometry(Part.Circle(FreeCAD.Vector(10, 5, 0), FreeCAD.Vector(0, 0, 1), 2))
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = sketch
+        pad.Length = 5
+        self.Doc.recompute()
+
+        def counts(shape):
+            brep = shape.exportBrepToString()
+            return [
+                int(re.search(r"^%s (\d+)" % key, brep, re.M).group(1))
+                for key in ("Surfaces", "Curve2ds", "Locations")
+            ]
+
+        before = (counts(sketch.Shape), counts(pad.Shape))
+        names = sorted(pad.Shape.ElementReverseMap.keys())
+        for i in range(1, 11):
+            pad.Length = 5 + i * 0.5
+            self.Doc.recompute()
+        pad.Length = 5
+        self.Doc.recompute()
+        self.assertEqual((counts(sketch.Shape), counts(pad.Shape)), before)
+        self.assertEqual(sorted(pad.Shape.ElementReverseMap.keys()), names)
+        self.assertAlmostEqual(pad.Shape.Volume, 20 * 10 * 5 - 3.141592653589793 * 4 * 5, 6)
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestPad")

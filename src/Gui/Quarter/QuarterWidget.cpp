@@ -691,7 +691,19 @@ QuarterWidget::setSoRenderManager(SoRenderManager * manager)
     delete PRIVATE(this)->sorendermanager;
     PRIVATE(this)->initialsorendermanager = false;
   }
+  else if (PRIVATE(this)->sorendermanager && PRIVATE(this)->sorendermanager != manager) {
+    // a manager we do not own keeps living: it must not call back into this widget
+    PRIVATE(this)->sorendermanager->setRenderCallback(nullptr, nullptr);
+    PRIVATE(this)->sorendermanager->removePreRenderCallback(QuarterWidgetP::prerendercb, PRIVATE(this));
+    PRIVATE(this)->sorendermanager->removePostRenderCallback(QuarterWidgetP::postrendercb, PRIVATE(this));
+  }
+  const bool attach = manager && manager != PRIVATE(this)->sorendermanager;
   PRIVATE(this)->sorendermanager = manager;
+  if (attach) {
+    manager->setRenderCallback(QuarterWidgetP::rendercb, this);
+    manager->addPreRenderCallback(QuarterWidgetP::prerendercb, PRIVATE(this));
+    manager->addPostRenderCallback(QuarterWidgetP::postrendercb, PRIVATE(this));
+  }
   if (carrydata) {
     PRIVATE(this)->sorendermanager->setSceneGraph(scene);
     PRIVATE(this)->sorendermanager->setCamera(camera);

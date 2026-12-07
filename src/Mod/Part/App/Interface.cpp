@@ -22,7 +22,17 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <algorithm>
+
 #include <BRepAdaptor_Surface.hxx>
+#include <BRepBuilderAPI_Copy.hxx>
+#include <BRep_Builder.hxx>
+#include <GeomConvert_ApproxCurve.hxx>
+#include <Geom_BSplineCurve.hxx>
+#include <Geom_OffsetCurve.hxx>
+#include <Geom_TrimmedCurve.hxx>
+#include <TopTools_IndexedMapOfShape.hxx>
+#include <TopoDS_Edge.hxx>
 #include <BRepTools_Modifier.hxx>
 #include <GeomAbs_SurfaceType.hxx>
 #include <Interface_Static.hxx>
@@ -42,11 +52,54 @@
 
 using namespace Part;
 
-TopoDS_Shape Interface::prepareForStepWrite(const TopoDS_Shape& shape)
+namespace
 {
-    if (shape.IsNull()) {
+// Edges on 3D offset curves (tapered extrusion) are lost by OCCT's STEP writer (GH-30860)
+TopoDS_Shape approximateOffsetEdges(const TopoDS_Shape& shape)
+{
+    TopTools_IndexedMapOfShape edges;
+    TopExp::MapShapes(shape, TopAbs_EDGE, edges);
+    bool found = false;
+    for (int i = 1; i <= edges.Extent() && !found; ++i) {
+        TopLoc_Location loc;
+        double first {}, last {};
+        Handle(Geom_Curve) curve = BRep_Tool::Curve(TopoDS::Edge(edges(i)), loc, first, last);
+        found = !curve.IsNull() && curve->IsKind(STANDARD_TYPE(Geom_OffsetCurve));
+    }
+    if (!found) {
         return shape;
     }
+    TopoDS_Shape copy = BRepBuilderAPI_Copy(shape, true, false).Shape();
+    edges.Clear();
+    TopExp::MapShapes(copy, TopAbs_EDGE, edges);
+    BRep_Builder builder;
+    for (int i = 1; i <= edges.Extent(); ++i) {
+        const TopoDS_Edge& edge = TopoDS::Edge(edges(i));
+        TopLoc_Location loc;
+        double first {}, last {};
+        Handle(Geom_Curve) curve = BRep_Tool::Curve(edge, loc, first, last);
+        if (curve.IsNull() || !curve->IsKind(STANDARD_TYPE(Geom_OffsetCurve))) {
+            continue;
+        }
+        double tol = BRep_Tool::Tolerance(edge);
+        Handle(Geom_TrimmedCurve) trimmed = new Geom_TrimmedCurve(curve, first, last);
+        GeomConvert_ApproxCurve approx(trimmed, Precision::Confusion(), GeomAbs_C2, 100, 9);
+        if (!approx.HasResult() || approx.MaxError() > std::max(tol, 10 * Precision::Confusion())) {
+            return shape;
+        }
+        builder.UpdateEdge(edge, approx.Curve(), loc, std::max(tol, approx.MaxError()));
+        builder.Range(edge, first, last, true);
+    }
+    return copy;
+}
+}  // namespace
+
+TopoDS_Shape Interface::prepareForStepWrite(const TopoDS_Shape& input)
+{
+    if (input.IsNull()) {
+        return input;
+    }
+    TopoDS_Shape shape = approximateOffsetEdges(input);
     // A revolved face with a vertex on its axis (a sphere-like patch) reads back as its
     // complement from STEP; revolution faces written as B-spline surfaces read back right.
     bool needed = false;

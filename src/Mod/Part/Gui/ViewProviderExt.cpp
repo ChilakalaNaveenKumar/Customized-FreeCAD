@@ -1127,7 +1127,11 @@ void ViewProviderPartExt::setupCoinGeometry(
         Handle(Poly_Triangulation) mesh = BRep_Tool::Triangulation(TopoDS::Face(faceMap(i)), aLoc);
 
         if (mesh.IsNull()) {
-            mesh = Part::Tools::triangulationOfFace(TopoDS::Face(faceMap(i)));
+            mesh = Part::Tools::triangulationOfFace(
+                TopoDS::Face(faceMap(i)),
+                deflection,
+                AngDeflectionRads
+            );
         }
 
         // Note: we must also count empty faces
@@ -1209,7 +1213,7 @@ void ViewProviderPartExt::setupCoinGeometry(
         // get the mesh of the shape
         Handle(Poly_Triangulation) mesh = BRep_Tool::Triangulation(actFace, aLoc);
         if (mesh.IsNull()) {
-            mesh = Part::Tools::triangulationOfFace(actFace);
+            mesh = Part::Tools::triangulationOfFace(actFace, deflection, AngDeflectionRads);
         }
         if (mesh.IsNull()) {
             parts[ii] = 0;

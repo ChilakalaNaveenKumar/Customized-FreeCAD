@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
 add_executable(Start_tests_run
+        FcstdInfoSource.cpp
         FileUtilities.cpp
         ThumbnailSource.cpp
 )

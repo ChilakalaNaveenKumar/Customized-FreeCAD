@@ -127,3 +127,25 @@ class TestRobotUnreachableTcp(unittest.TestCase):
         far = Placement(Vector(1e5, 0, 0), Rotation()).toMatrix()
         with self.assertRaises(RuntimeError):
             arm.Tcp = far
+
+
+class TestRobotUnimplementedExports(unittest.TestCase):
+    # calls that would write a file but are not implemented must not succeed silently (PIT-P1371, PIT-P1367)
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_simulate_to_file_raises(self):
+        path = os.path.join(self.tmp, "sim.txt")
+        with self.assertRaises(NotImplementedError):
+            Robot.simulateToFile(Robot.Robot6Axis(), make_trajectory(3), 0.1, path)
+        self.assertFalse(os.path.exists(path))
+
+    def test_kuka_export_full_reports_failure(self):
+        import KukaExporter
+
+        path = os.path.join(self.tmp, "full.src")
+        self.assertIs(KukaExporter.ExportFullSub(None, make_trajectory(3), path), False)
+        self.assertFalse(os.path.exists(path))

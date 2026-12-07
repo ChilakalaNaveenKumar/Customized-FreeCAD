@@ -154,3 +154,19 @@ class TestArchSiteGui(TestArchBaseGui.TestArchBaseGui):
             self.assertAlmostEqual(getattr(vobj, "SolarDiagramScale", 1.0), 20000.0)
         finally:
             FreeCAD.closeDocument(d.Name)
+
+
+class TestArchSpaceSvgGui(TestArchBaseGui.TestArchBaseGui):  # PIT-P0360
+
+    def test_space_svg_without_a_direction(self):
+        import FreeCADGui
+        import Arch
+        import Draft
+        from draftfunctions import svg
+
+        rect = Draft.make_rectangle(4000, 3000)
+        space = Arch.makeSpace(rect)
+        self.document.recompute()
+        FreeCADGui.updateGui()
+        out = svg.get_svg(space)  # no direction: plane is None, treated as the XY view
+        self.assertIn("<text", out)

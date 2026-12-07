@@ -247,6 +247,30 @@ def test_delta_label_background_uses_blue():  # PIT-P1276
     App.closeDocument(doc.Name)
 
 
+def test_measurement_hides_with_either_measured_object():  # PIT-P1272
+    doc = App.newDocument("MeasTwoSubjects")
+    first = doc.addObject("Part::Box", "First")
+    second = doc.addObject("Part::Box", "Second")
+    second.Placement.Base = App.Vector(40, 0, 0)
+    doc.recompute()
+    for kind, sub in (("Measure::MeasureDistance", "Face2"), ("Measure::MeasureAngle", "Edge1")):
+        measure = doc.addObject(kind, "M")
+        measure.Element1 = (first, [sub])
+        measure.Element2 = (second, ["Face1" if sub == "Face2" else "Edge2"])
+        doc.recompute()
+        pump()
+        check(measure.ViewObject.isVisible(), kind + " is shown while both objects are shown")
+        for obj in (second, first):
+            obj.ViewObject.Visibility = False
+            pump()
+            hidden = not measure.ViewObject.isVisible()
+            obj.ViewObject.Visibility = True
+            pump()
+            check(hidden, "%s hides with %s" % (kind, obj.Name))
+            check(measure.ViewObject.isVisible(), "%s comes back with %s" % (kind, obj.Name))
+    App.closeDocument(doc.Name)
+
+
 def test_return_escape_forwarded_to_foreign_editor():  # GH-16482
     doc, box = new_box_doc("MKeys")
     Gui.Selection.clearSelection()

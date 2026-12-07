@@ -26,6 +26,7 @@
 #include <boost/math/special_functions/fpclassify.hpp>
 #include <cmath>
 #include <iostream>
+#include <limits>
 
 
 #include <Base/Matrix.h>
@@ -253,6 +254,7 @@ void PointKernel::load(const char* file)
 void PointKernel::save(std::ostream& out) const
 {
     out << "# ASCII" << std::endl;
+    out.precision(std::numeric_limits<float_type>::max_digits10);
     for (const auto& pnt : _Points) {
         out << pnt.x << " " << pnt.y << " " << pnt.z << std::endl;
     }

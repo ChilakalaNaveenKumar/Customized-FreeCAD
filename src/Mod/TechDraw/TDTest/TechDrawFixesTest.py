@@ -98,6 +98,52 @@ class TechDrawFixesTest(unittest.TestCase):
         self.assertIsNone(orphan.findParentPage())
         self.assertEqual(self.view.findParentPage().Name, self.page.Name)
 
+    def testPageViewsKeepTheirOwnWrappers(self):
+        """PIT-P0706: getViews/getAllViews return the views themselves, not base-type wrappers"""
+        for views in (self.page.getViews(), self.page.getAllViews()):
+            self.assertIn(self.view.Name, [v.Name for v in views])
+            found = [v for v in views if v.Name == self.view.Name][0]
+            self.assertIs(found, self.view)
+            self.assertTrue(hasattr(found, "getVisibleEdges"))
+
+    def _arcLengths(self):
+        lengths = []
+        index = 0
+        while True:
+            try:
+                edge = self.view.getEdgeByIndex(index)
+            except Exception:
+                break
+            if edge is None:
+                break
+            if hasattr(edge.Curve, "Radius"):
+                lengths.append(edge.Length)
+            index += 1
+        return lengths
+
+    def testCosmeticArcSettersKeepTheArc(self):
+        """PIT-P0698: setting Radius or Center of a cosmetic arc keeps it an arc with its tag"""
+        tag = self.view.makeCosmeticCircleArc(FreeCAD.Vector(0, 0, 0), 10, 0, 90)
+        self.doc.recompute()
+        edge = self.view.getCosmeticEdge(tag)
+        edge.Radius = 20
+        self.view.touch()
+        self.doc.recompute()
+        self.assertEqual(len(self._arcLengths()), 1)
+        self.assertAlmostEqual(self._arcLengths()[0], math.pi * 10, 2)
+        edge = self.view.getCosmeticEdge(tag)
+        edge.Center = FreeCAD.Vector(5, 5, 0)
+        self.view.touch()
+        self.doc.recompute()
+        self.assertAlmostEqual(self._arcLengths()[0], math.pi * 10, 2)
+        edge = self.view.getCosmeticEdge(tag)
+        self.assertEqual(edge.Tag, tag)
+        self.assertAlmostEqual(edge.Radius, 20)
+        self.assertAlmostEqual(edge.Center.x, 5)
+        self.assertAlmostEqual(edge.Center.y, 5)
+        with self.assertRaises(ValueError):
+            edge.Radius = 0
+
     def testClipRefusesProjectionGroupItem(self):
         """GH-22161: a projection group item is not clipped on its own; the whole group can be"""
         group = self.doc.addObject("TechDraw::DrawProjGroup", "ProjGroup")

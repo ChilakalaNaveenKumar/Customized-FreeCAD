@@ -26,6 +26,10 @@
 #include <BRep_Tool.hxx>
 #include <BRepAdaptor_Curve.hxx>
 #include <BRepAdaptor_Surface.hxx>
+#include <algorithm>
+#include <cmath>
+
+#include <Bnd_Box.hxx>
 #include <BRepBndLib.hxx>
 #include <BRepBuilderAPI_MakeEdge.hxx>
 #include <BRepBuilderAPI_MakeFace.hxx>
@@ -648,7 +652,9 @@ void Part::Tools::applyTransformationOnNormals(const TopLoc_Location& loc, std::
     }
 }
 
-Handle(Poly_Triangulation) Part::Tools::triangulationOfFace(const TopoDS_Face& face)
+Handle(
+    Poly_Triangulation
+) Part::Tools::triangulationOfFace(const TopoDS_Face& face, double deflection, double angularDeflection)
 {
     TopLoc_Location loc;
     Handle(Poly_Triangulation) mesh = BRep_Tool::Triangulation(face, loc);
@@ -690,12 +696,28 @@ Handle(Poly_Triangulation) Part::Tools::triangulationOfFace(const TopoDS_Face& f
     if (surface.IsNull()) {
         FC_THROWM(Base::CADKernelError, "Cannot create surface from face");
     }
-    BRepBuilderAPI_MakeFace mkBuilder(surface, u1, u2, v1, v2, Precision::Confusion());
-    TopoDS_Shape shape = mkBuilder.Shape();
-    shape.Location(loc);
+    // The fallback runs when the view's mesher gave up: use the view's deflection, or one
+    // relative to the face size, never a fixed tiny one (GH-12522, GH-25134)
+    try {
+        BRepBuilderAPI_MakeFace mkBuilder(surface, u1, u2, v1, v2, Precision::Confusion());
+        if (!mkBuilder.IsDone()) {
+            return nullptr;
+        }
+        TopoDS_Shape shape = mkBuilder.Shape();
+        shape.Location(loc);
 
-    BRepMesh_IncrementalMesh(shape, 0.005, false, 0.1, true);
-    return BRep_Tool::Triangulation(TopoDS::Face(shape), loc);
+        if (deflection <= 0.0) {
+            Bnd_Box bounds;
+            BRepBndLib::Add(shape, bounds);
+            double diagonal = bounds.IsVoid() ? 0.0 : std::sqrt(bounds.SquareExtent());
+            deflection = std::max(diagonal * 0.001, Precision::Confusion());
+        }
+        BRepMesh_IncrementalMesh(shape, deflection, false, angularDeflection, true);
+        return BRep_Tool::Triangulation(TopoDS::Face(shape), loc);
+    }
+    catch (const Standard_Failure&) {
+        return nullptr;
+    }
 }
 
 Handle(Poly_Polygon3D) Part::Tools::polygonOfEdge(const TopoDS_Edge& edge, TopLoc_Location& loc)

@@ -459,6 +459,28 @@ class TechDrawGuiFixesTest(unittest.TestCase):
         self.assertEqual(self.clickTemplateField(fields[0], QtCore.Qt.MiddleButton), [])
         self.assertTrue(self.clickTemplateField(fields[0], QtCore.Qt.LeftButton))
 
+    def testTemplateWithoutFileYetIsQuiet(self):
+        """OUR-LOG-09: a page shown before its template has a file reports no 'xml loading error'; fields come later"""
+        import TechDrawGui
+
+        report = FreeCADGui.getMainWindow().findChild(QtWidgets.QTextEdit, "Report view")
+        before = report.toPlainText().count("xml loading error") if report else 0
+        page = self.doc.addObject("TechDraw::DrawPage", "Bare")
+        tpl = self.doc.addObject("TechDraw::DrawSVGTemplate", "BareTemplate")
+        page.Template = tpl
+        self.doc.recompute()
+        page.ViewObject.show()
+        wait(500)
+        self.assertIsNotNone(report)
+        self.assertEqual(report.toPlainText().count("xml loading error"), before)
+        tpl.Template = self.page.Template.Template
+        self.doc.recompute()
+        wait(500)
+        scene = TechDrawGui.getSceneForPage(page)
+        self.assertTrue([i for i in scene.items() if i.toolTip() == "Updates the text"])
+        self.doc.removeObject(page.Name)
+        wait(300)
+
     def testDroppedImageIsWellFormedDataUri(self):
         """PIT-P0762: an image dropped into the rich text editor is stored as a PNG data URI"""
         anno = self.doc.addObject("TechDraw::DrawRichAnno", "RichAnno")
@@ -1167,6 +1189,74 @@ class TechDrawGuiFixesTest(unittest.TestCase):
         self.assertIsNone(self.doc.getObject("ViewHatch"))
         self.assertIsNone(self.doc.getObject("ViewDim"))
 
+
+    def testDeletePageWhileViewsCompute(self):
+        """GH-33900: removing a page right after opening, while its views still compute, does not abort"""
+        import os
+        import tempfile
+
+        import Part
+
+        plate = Part.makeBox(80, 60, 8)
+        for x, y in ((15, 15), (65, 15), (15, 45), (65, 45), (40, 30)):
+            plate = plate.cut(Part.makeCylinder(5, 8, FreeCAD.Vector(x, y, 0)))
+        part = self.doc.addObject("Part::Feature", "Plate")
+        part.Shape = plate
+        for i, direction in enumerate(((0, 0, 1), (0, -1, 0), (0, 1, 0), (0, 0, -1), (1, 1, 1), (-1, -1, 1))):
+            view = self.doc.addObject("TechDraw::DrawViewPart", f"Plate{i}")
+            self.page.addView(view)
+            view.Source = [part]
+            view.Direction = FreeCAD.Vector(*direction)
+        self.doc.recompute()
+        self.waitForViews()
+        path = os.path.join(tempfile.mkdtemp(), "gh33900.FCStd")
+        self.doc.saveAs(path)
+        pageName = self.page.Name
+        FreeCAD.closeDocument(self.doc.Name)
+        self.doc = FreeCAD.newDocument("TDGuiFixes")
+        try:
+            for delay in (0, 20, 50, 100, 200, 400):
+                doc = FreeCAD.openDocument(path)
+                doc.getObject(pageName).ViewObject.show()
+                wait(delay)
+                doc.removeObject(pageName)
+                wait(50)
+                self.assertIsNone(doc.getObject(pageName))
+                FreeCAD.closeDocument(doc.Name)
+                wait(50)
+        finally:
+            os.remove(path)
+            os.rmdir(os.path.dirname(path))
+
+
+    def testDimensionToolSurvivesDeletedView(self):
+        """GH-30006: the dimension tool drops its dimension when its view is deleted while it runs"""
+        import TechDrawGui
+
+        verts = self.view.getVisibleVertexes()
+        left = min(range(len(verts)), key=lambda i: (verts[i].x, verts[i].y))
+        right = max(range(len(verts)), key=lambda i: (verts[i].x, verts[i].y))
+        FreeCADGui.Selection.addSelection(self.view, [f"Vertex{left}", f"Vertex{right}"])
+        scene = TechDrawGui.getSceneForPage(self.page)
+        page = [v for v in FreeCADGui.getMainWindow().findChildren(QtWidgets.QGraphicsView) if v.scene() == scene][0]
+        FreeCADGui.runCommand("TechDraw_Dimension")
+        wait(300)
+        self.assertTrue(self.doc.findObjects("TechDraw::DrawViewDimension"))
+        self.doc.removeObject(self.view.Name)
+        wait(100)
+        for x in (50, 80, 120):
+            pos = QtCore.QPointF(x, x)
+            move = QtGui.QMouseEvent(
+                QtCore.QEvent.MouseMove, pos, page.viewport().mapToGlobal(pos.toPoint()),
+                QtCore.Qt.NoButton, QtCore.Qt.NoButton, QtCore.Qt.NoModifier,
+            )
+            QtWidgets.QApplication.sendEvent(page.viewport(), move)
+            wait(50)
+        key = QtGui.QKeyEvent(QtCore.QEvent.KeyPress, QtCore.Qt.Key_Escape, QtCore.Qt.NoModifier)
+        QtWidgets.QApplication.sendEvent(page, key)
+        wait(200)
+        for dim in self.doc.findObjects("TechDraw::DrawViewDimension"):
+            self.assertTrue(dim.isValid())
 
 if __name__ == "__main__":
     unittest.main()

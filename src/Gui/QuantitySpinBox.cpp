@@ -109,6 +109,7 @@ public:
     bool validInput;
     bool pendingEmit;
     bool updatingText;
+    bool stepping = false;
     bool normalize;
     bool checkRangeInExpression;
     bool adjustableWidth;
@@ -896,6 +897,12 @@ QAbstractSpinBox::StepEnabled QuantitySpinBox::stepEnabled() const
 void QuantitySpinBox::stepBy(int steps)
 {
     Q_D(QuantitySpinBox);
+    // a recompute started by valueChanged may process events and let the auto-repeat
+    // timer step again inside this step (GH-32407)
+    if (d->stepping) {
+        return;
+    }
+    QScopedValueRollback<bool> guard(d->stepping, true);
 
     // A valid pending edit is the user's intended current value. Invalid and incomplete edits do
     // not set pendingEmit, so they naturally fall back to the last committed quantity.

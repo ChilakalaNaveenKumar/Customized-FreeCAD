@@ -135,6 +135,15 @@ class HLRBRep_PolyAlgo(PyObjectBase):
         nextHide()
         """
 
+    def hide(self) -> tuple:
+        """
+        hide() -> (Shape, Vector, Vector, list, bool, bool, bool, bool)
+
+        Current edge of the hidden-line iteration: the model edge it comes from, the
+        projected start and end points, the visible (start, end) parameter ranges,
+        and the flags reg1, regn, outl, intl.
+        """
+
     def initShow(self) -> None:
         """
         initShow()
@@ -148,6 +157,14 @@ class HLRBRep_PolyAlgo(PyObjectBase):
     def nextShow(self) -> None:
         """
         nextShow()
+        """
+
+    def show(self) -> tuple:
+        """
+        show() -> (Shape, Vector, Vector, bool, bool, bool, bool)
+
+        Current edge of the shown-line iteration: the model edge it comes from, the
+        projected start and end points, and the flags reg1, regn, outl, intl.
         """
 
     def outLinedShape(self, S: TopoShape, /) -> TopoShape:

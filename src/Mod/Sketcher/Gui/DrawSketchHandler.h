@@ -189,6 +189,11 @@ public:
     /// Cancels the current tool action. Used by Esc, right click, and OVP cancel.
     virtual void cancelCurrentAction();
     virtual void registerPressedKey(bool pressed, int key);
+    /// Undo (Ctrl+Z) while the tool runs: true if the tool took back a step of its own
+    virtual bool undoLastStep()
+    {
+        return false;
+    }
     virtual void pressRightButton(Base::Vector2d pos);
 
     virtual bool onSelectionChanged(const Gui::SelectionChanges&)

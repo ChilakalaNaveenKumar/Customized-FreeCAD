@@ -167,6 +167,38 @@ class TestImportCSG(unittest.TestCase):
         self.assertGreater(obj.Shape.Volume, 0)
         FreeCAD.closeDocument(doc.Name)
 
+    def test_import_pulley_keeps_all_teeth(self):
+        # Issue #20211 - a pulley (cylinder minus scaled, rotated tooth extrusions) must lose no tooth
+        import Part
+
+        pts = [(0.75, -0.5), (0.75, 0), (0.6, 0.13), (0.5, 0.44), (0.25, 0.71), (0, 0.76)]
+        pts += [(-x, y) for x, y in reversed(pts)]
+        teeth, r, sx, sy = 20, 6.11, 1.0684, 1.1916
+        poly = ", ".join(f"[{x}, {y}]" for x, y in pts)
+        csg = f"difference() {{ cylinder($fn = 80, h = 8, r1 = {r}, r2 = {r}, center = false); group() {{ "
+        tools = []
+        prism = Part.Face(Part.makePolygon([FreeCAD.Vector(x, y, 0) for x, y in pts + pts[:1]]))
+        prism = prism.extrude(FreeCAD.Vector(0, 0, 10))
+        for i in range(1, teeth + 1):
+            a = math.radians(i * 360 / teeth)
+            c, s = math.cos(a), math.sin(a)
+            m = f"[[{c*sx}, {-s*sy}, 0, {-s*-r}], [{s*sx}, {c*sy}, 0, {c*-r}], [0, 0, 1, -1], [0, 0, 0, 1]]"
+            csg += (
+                f"multmatrix({m}) {{ linear_extrude(height = 10, center = false, convexity = 10) "
+                f"{{ polygon(points = [{poly}], paths = undef, convexity = 1); }} }} "
+            )
+            tool = prism.transformGeometry(FreeCAD.Matrix(sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, 1, 0))
+            tool.translate(FreeCAD.Vector(0, -r, -1))
+            tool.rotate(FreeCAD.Vector(), FreeCAD.Vector(0, 0, 1), i * 360 / teeth)
+            tools.append(tool)
+        doc = self.utility_create_csg(csg + "} }", "pulley")
+        shape = doc.getObject("difference").Shape
+        expected = Part.makeCylinder(r, 8).cut(tools)
+        self.assertTrue(shape.isValid())
+        self.assertAlmostEqual(shape.Volume, expected.Volume, 2)
+        self.assertEqual([t for t in tools if t.common(shape).Volume > 1e-6], [])
+        FreeCAD.closeDocument(doc.Name)
+
     def test_import_intersection_three_children(self):
         # Issue #29309 - a 3-child intersection creates a MultiCommon without Base/Tool
         csg = (

@@ -13,4 +13,4 @@ def simulateToFile(
     file_name: str,
     /,
 ) -> float:
-    """Run one robot simulation, write its result to one file, and return the numeric status."""
+    """Not implemented: raises NotImplementedError and writes no file."""

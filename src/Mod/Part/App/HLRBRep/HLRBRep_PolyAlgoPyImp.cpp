@@ -28,6 +28,7 @@
 
 #include <gp_Ax2.hxx>
 #include <gp_Pnt.hxx>
+#include <HLRAlgo_EdgeStatus.hxx>
 #include <HLRAlgo_Projector.hxx>
 #include <Standard_Version.hxx>
 
@@ -39,6 +40,7 @@
 
 #include "HLRBRep/HLRBRep_PolyAlgoPy.h"
 #include "HLRBRep/HLRBRep_PolyAlgoPy.cpp"
+#include "OCCError.h"
 #include "TopoShapePy.h"
 #include "Tools.h"
 
@@ -228,6 +230,84 @@ PyObject* HLRBRep_PolyAlgoPy::nextHide(PyObject* args)
 
     getHLRBRep_PolyAlgoPtr()->NextHide();
     Py_Return;
+}
+
+namespace
+{
+Py::Object projectedPoint(const gp_XYZ& pnt)
+{
+    return Py::Vector(Base::Vector3d(pnt.X(), pnt.Y(), pnt.Z()));
+}
+}  // namespace
+
+PyObject* HLRBRep_PolyAlgoPy::hide(PyObject* args)
+{
+    if (!PyArg_ParseTuple(args, "")) {
+        return nullptr;
+    }
+
+    PY_TRY
+    {
+        if (!getHLRBRep_PolyAlgoPtr()->MoreHide()) {
+            PyErr_SetString(PyExc_StopIteration, "No more hidden edges");
+            return nullptr;
+        }
+        HLRAlgo_EdgeStatus status;
+        TopoDS_Shape shape;
+        bool reg1 {}, regn {}, outl {}, intl {};
+        const HLRAlgo_BiPoint::PointsT& points
+            = getHLRBRep_PolyAlgoPtr()->Hide(status, shape, reg1, regn, outl, intl);
+
+        Py::List visible;
+        for (int i = 1; i <= status.NbVisiblePart(); ++i) {
+            double start {}, end {};
+            float tolStart {}, tolEnd {};
+            status.VisiblePart(i, start, tolStart, end, tolEnd);
+            visible.append(Py::TupleN(Py::Float(start), Py::Float(end)));
+        }
+        Py::TupleN result(
+            Py::asObject(new TopoShapePy(new TopoShape(shape))),
+            projectedPoint(points.PntP1),
+            projectedPoint(points.PntP2),
+            visible,
+            Py::Boolean(reg1),
+            Py::Boolean(regn),
+            Py::Boolean(outl),
+            Py::Boolean(intl)
+        );
+        return Py::new_reference_to(result);
+    }
+    PY_CATCH_OCC
+}
+
+PyObject* HLRBRep_PolyAlgoPy::show(PyObject* args)
+{
+    if (!PyArg_ParseTuple(args, "")) {
+        return nullptr;
+    }
+
+    PY_TRY
+    {
+        if (!getHLRBRep_PolyAlgoPtr()->MoreShow()) {
+            PyErr_SetString(PyExc_StopIteration, "No more shown edges");
+            return nullptr;
+        }
+        TopoDS_Shape shape;
+        bool reg1 {}, regn {}, outl {}, intl {};
+        const HLRAlgo_BiPoint::PointsT& points
+            = getHLRBRep_PolyAlgoPtr()->Show(shape, reg1, regn, outl, intl);
+        Py::TupleN result(
+            Py::asObject(new TopoShapePy(new TopoShape(shape))),
+            projectedPoint(points.PntP1),
+            projectedPoint(points.PntP2),
+            Py::Boolean(reg1),
+            Py::Boolean(regn),
+            Py::Boolean(outl),
+            Py::Boolean(intl)
+        );
+        return Py::new_reference_to(result);
+    }
+    PY_CATCH_OCC
 }
 
 PyObject* HLRBRep_PolyAlgoPy::initShow(PyObject* args)

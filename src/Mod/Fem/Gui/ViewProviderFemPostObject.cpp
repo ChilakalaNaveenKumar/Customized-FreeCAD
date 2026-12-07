@@ -57,6 +57,7 @@
 #include <Gui/MainWindow.h>
 #include <Gui/Selection/Selection.h>
 #include <Gui/Selection/SelectionObject.h>
+#include <Gui/ColorScaleOverlay.h>
 #include <Gui/SoFCColorBar.h>
 #include <Gui/SoFCColorBarNotifier.h>
 #include <Gui/TaskView/TaskDialog.h>
@@ -677,7 +678,8 @@ void ViewProviderFemPostObject::setRangeOfColorBar(float min, float max)
                 max = minF;
             }
         }
-        m_colorBar->setRange(min, max);
+        // keep the decimals the user chose in the color bar dialog
+        m_colorBar->setRange(min, max, m_colorBar->getColorScale().precision());
     }
     catch (const Base::ValueError& e) {
         e.reportException();

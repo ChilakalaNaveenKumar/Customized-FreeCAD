@@ -52,8 +52,8 @@ public:
         add_varargs_method(
             "simulateToFile",
             &Module::simulateToFile,
-            "simulateToFile(Robot,Trajectory,TickSize,FileName) - runs the "
-            "simulation and write the result to a file."
+            "simulateToFile(Robot,Trajectory,TickSize,FileName) - not implemented: "
+            "raises NotImplementedError and writes no file."
         );
         initialize("This module is the Robot module.");  // register with Python
     }
@@ -88,7 +88,8 @@ private:
             throw Py::RuntimeError(e.what());
         }
 
-        return Py::Float(0.0);
+        // no output format is defined yet: fail instead of pretending a file was written
+        throw Py::NotImplementedError("simulateToFile is not implemented; it writes no file");
     }
 };
 

@@ -600,6 +600,28 @@ def test_solver_message_links_do_not_change_the_joint_dialog_selection():  # GH-
     App.closeDocument(doc.Name)
 
 
+def test_declined_delete_keeps_the_joints():  # GH-30601
+    doc, asm, (b1, b2, b3), (j2, j3) = make_two_slider_assembly("ADeleteNo")
+    joints = ("Ground", j2.Name, j3.Name)
+    for answer in ("No", "Yes"):
+        Gui.Selection.clearSelection()
+        Gui.Selection.addSelection(doc.Name, "Assembly", "Box1.Face1")
+        expected_dialog[:] = [answer]
+        Gui.runCommand("Std_Delete")
+        settle(500)
+        asked = len(expected_dialog) > 1
+        expected_dialog[:] = []
+        check(asked, "deleting the grounded part asks about its joints (%s)" % answer)
+        kept = [n for n in joints if doc.getObject(n)]
+        if answer == "No":
+            check(doc.getObject("Box1") is not None, "answering No keeps the part")
+            check(len(kept) == 3, "answering No keeps the part's joints (kept %s)" % kept)
+        else:
+            check(doc.getObject("Box1") is None, "answering Yes deletes the part")
+            check(not kept, "answering Yes deletes the part's joints (kept %s)" % kept)
+    App.closeDocument(doc.Name)
+
+
 _modal_timer.start(200)
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:

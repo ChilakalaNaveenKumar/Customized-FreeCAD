@@ -37,34 +37,6 @@ else:
     pass
 
 
-# macOS Finder "Open With" / double-click: Core only opens .FCStd from a QFileOpenEvent (#34675)
-def _install_file_open_handler():
-    import sys
-
-    if sys.platform != "darwin":
-        return
-    from PySide import QtCore, QtWidgets
-
-    class FileOpenFilter(QtCore.QObject):
-        def eventFilter(self, obj, event):
-            if event.type() != QtCore.QEvent.FileOpen:
-                return False
-            path = event.file()
-            if not path or path.lower().endswith(".fcstd"):
-                return False
-            if not FreeCADGui.getMainWindow().property("eventLoop"):
-                return False  # Core posts the event again once the main window is ready
-            QtCore.QTimer.singleShot(0, lambda: FreeCADGui.open(path))
-            return True
-
-    app = QtWidgets.QApplication.instance()
-    if app is not None:
-        FreeCADGui._fileOpenFilter = FileOpenFilter(app)
-        app.installEventFilter(FreeCADGui._fileOpenFilter)
-
-
-_install_file_open_handler()
-
 # Temporary - for FreeCAD v1.0
 # Detect a possible clash between the built-in BIM WB in v1.0
 # and the BIM addon. Resolve this by renaming the BIM add-on path
