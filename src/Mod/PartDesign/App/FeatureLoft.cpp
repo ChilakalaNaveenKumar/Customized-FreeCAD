@@ -261,6 +261,26 @@ App::DocumentObjectExecReturn* Loft::execute()
             }
         }
 
+        // name the coincident sketches instead of the kernel's generic separation message
+        std::vector<std::string> labels {Profile.getValue()->Label.getValue()};
+        for (const auto& subSet : multisections) {
+            labels.emplace_back(subSet.first->Label.getValue());
+        }
+        for (const auto& sectionWires : wiresections) {
+            for (size_t i = 1; i < sectionWires.size() && i < labels.size(); ++i) {
+                Base::Vector3d previous;
+                Base::Vector3d current;
+                if (sectionWires[i - 1].getCenterOfGravity(previous)
+                    && sectionWires[i].getCenterOfGravity(current)
+                    && previous.IsEqual(current, Precision::Confusion())) {
+                    return new App::DocumentObjectExecReturn(
+                        "Loft: sections '" + labels[i - 1] + "' and '" + labels[i]
+                        + "' do not have sufficient separation"
+                    );
+                }
+            }
+        }
+
         bool closed = Closed.getValue();
         // invalid for less then 3 sections
         if (multisections.size() < 2) {

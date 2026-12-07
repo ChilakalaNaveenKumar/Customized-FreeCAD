@@ -697,6 +697,26 @@ class TestLoft(unittest.TestCase):
         self.assertGreater(body.Shape.Volume, 9220.0)  # 9221.776241582389 post-Loft
         self.Doc.recompute()
 
+    def testCoincidentSectionsAreNamed(self):
+        """GH-32162: the separation error names the coincident sketches"""
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        sketches = []
+        for label, z in (("SketchA", 0), ("SketchB", 10)):
+            sketch = body.newObject("Sketcher::SketchObject", label)
+            sketch.Label = label
+            sketch.AttachmentSupport = (self.Doc.getObject("XY_Plane"), [""])
+            sketch.MapMode = "FlatFace"
+            sketch.AttachmentOffset.Base.z = z
+            sketch.addGeometry(Part.Circle(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(0, 0, 1), 5))
+            sketches.append(sketch)
+        self.Doc.recompute()
+        loft = body.newObject("PartDesign::AdditiveLoft", "Loft")
+        loft.Profile = sketches[0]
+        loft.Sections = [sketches[0], sketches[1]]
+        self.Doc.recompute()
+        self.assertFalse(loft.isValid())
+        self.assertIn("'SketchA' and 'SketchA'", loft.getStatusString())
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestLoft")
