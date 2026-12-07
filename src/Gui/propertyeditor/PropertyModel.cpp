@@ -520,11 +520,15 @@ void PropertyModel::appendProperty(const App::Property& _prop)
         return;
     }
     auto it = itemMap.find(prop);
-    if (it == itemMap.end() || !it->second) {
-        return;
+    if (it != itemMap.end() && it->second) {
+        return;  // already shown
     }
 
     PropertyItem* item = createPropertyItem(prop);
+    if (!item) {
+        return;
+    }
+    itemMap[prop] = item;
     GroupInfo& groupInfo = getGroupInfo(prop);
 
     int row = 0;
