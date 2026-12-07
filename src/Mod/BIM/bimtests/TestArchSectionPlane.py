@@ -154,7 +154,8 @@ class TestArchSectionPlane(TestArchBase.TestArchBase):
         view.X = "20cm"
         view.Y = "15cm"
         App.ActiveDocument.recompute()
-        assert True
+        self.assertTrue(view.isValid())
+        self.assertIn(view, page.OutList)
 
     def testShape2DViewGeneration(self):
         """Tests Draft_Shape2DView face with hole creation"""

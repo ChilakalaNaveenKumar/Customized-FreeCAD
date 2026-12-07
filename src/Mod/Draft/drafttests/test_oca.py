@@ -52,7 +52,7 @@ class DraftOCA(test_base.DraftTestCaseDoc):
         _msg("  Test '{}'".format(operation))
         _msg("  This test requires an OCA file to read.")
 
-        file = "Mod/Draft/drafttest/test.oca"
+        file = "Mod/Draft/drafttests/test.oca"
         in_file = os.path.join(App.getResourceDir(), file)
         _msg("  file={}".format(in_file))
         _msg("  exists={}".format(os.path.exists(in_file)))
@@ -65,7 +65,7 @@ class DraftOCA(test_base.DraftTestCaseDoc):
         operation = "importOCA.export"
         _msg("  Test '{}'".format(operation))
 
-        file = "Mod/Draft/drafttest/out_test.oca"
+        file = "Mod/Draft/drafttests/out_test.oca"
         out_file = os.path.join(App.getResourceDir(), file)
         _msg("  file={}".format(out_file))
         _msg("  exists={}".format(os.path.exists(out_file)))

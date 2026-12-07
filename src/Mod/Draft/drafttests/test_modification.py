@@ -194,7 +194,9 @@ class DraftModification(test_base.DraftTestCaseDoc):
         obj = Draft.offset(rect, offset, copy=True)
         self.doc.recompute()
         obj_is_ok = (
-            obj.Shape.CenterOfGravity == Vector(5, 2, 0) and obj.Length == 12 and obj.Height == 6
+            obj.Shape.CenterOfGravity.isEqual(Vector(5, 2, 0), 1e-6)
+            and abs(obj.Length.Value - 12) < 1e-6
+            and abs(obj.Height.Value - 6) < 1e-6
         )
         self.assertTrue(obj_is_ok, "'{}' failed".format(operation))
 
@@ -792,7 +794,7 @@ class DraftModification(test_base.DraftTestCaseDoc):
         ]
         for i in range(4):
             edge = obj.Shape.Edges[i]
-            par = (edge.LastParameter - edge.FirstParameter) / 2.0
+            par = (edge.FirstParameter + edge.LastParameter) / 2.0
             self.assertTrue(
                 edge.valueAt(par).isEqual(newMids[i], 1e-6), "'{}' failed".format(operation)
             )

@@ -64,26 +64,35 @@ class DraftSVG(test_base.DraftTestCaseDoc):
         _msg("  Test '{}'".format(operation))
         _msg("  This test requires an SVG file to read.")
 
-        file = "Mod/Draft/drafttest/test.svg"
-        in_file = os.path.join(App.getResourceDir(), file)
-        _msg("  file={}".format(in_file))
-        _msg("  exists={}".format(os.path.exists(in_file)))
-
-        obj = aux.fake_function(in_file)
-        self.assertTrue(obj, "'{}' failed".format(operation))
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm" '
+            'viewBox="0 0 100 100"><path d="M 0 0 L 10 0 L 10 10 Z"/></svg>'
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            in_file = os.path.join(folder, "test.svg")
+            with open(in_file, "w", encoding="utf-8") as f:
+                f.write(svg)
+            _msg("  file={}".format(in_file))
+            importSVG.insert(in_file, self.doc.Name)
+        shapes = [o for o in self.doc.Objects if hasattr(o, "Shape") and not o.Shape.isNull()]
+        self.assertTrue(shapes, "'{}' failed".format(operation))
+        self.assertAlmostEqual(shapes[0].Shape.BoundBox.XLength, 10, 4)
 
     def test_export_svg(self):
         """Create some figures and export them to an SVG file."""
         operation = "importSVG.export"
         _msg("  Test '{}'".format(operation))
 
-        file = "Mod/Draft/drafttest/out_test.svg"
-        out_file = os.path.join(App.getResourceDir(), file)
-        _msg("  file={}".format(out_file))
-        _msg("  exists={}".format(os.path.exists(out_file)))
-
-        obj = aux.fake_function(out_file)
-        self.assertTrue(obj, "'{}' failed".format(operation))
+        line = Draft.make_line(App.Vector(0, 0, 0), App.Vector(10, 5, 0))
+        self.doc.recompute()
+        with tempfile.TemporaryDirectory() as folder:
+            out_file = os.path.join(folder, "out_test.svg")
+            importSVG.export([line], out_file)
+            _msg("  file={}".format(out_file))
+            self.assertTrue(os.path.isfile(out_file), "'{}' failed".format(operation))
+            with open(out_file, encoding="utf-8") as f:
+                content = f.read()
+        self.assertIn("<path", content)
 
     @unittest.skipIf(not have_arch, "BIM module is not installed")
     def test_get_svg_from_arch_space_with_zero_vector(self):

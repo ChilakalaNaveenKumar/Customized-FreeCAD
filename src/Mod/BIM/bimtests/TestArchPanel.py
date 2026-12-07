@@ -34,8 +34,7 @@ class TestArchPanel(TestArchBase.TestArchBase):
         self.assertIsNotNone(panel, "makePanel failed to create a panel object.")
         self.assertEqual(panel.Label, "TestPanel", "Panel label is incorrect.")
 
-    # TODO: remove NOT_ prefix once it is understood why Arch.makePanelCut fails
-    def NOT_test_makePanelCut(self):
+    def test_makePanelCut(self):
         """Test the makePanelCut function."""
         operation = "Testing makePanelCut function"
         self.printTestMessage(operation)
@@ -45,8 +44,7 @@ class TestArchPanel(TestArchBase.TestArchBase):
         self.assertIsNotNone(panel_cut, "makePanelCut failed to create a panel cut object.")
         self.assertEqual(panel_cut.Label, "TestPanelCut", "Panel cut label is incorrect.")
 
-    # TODO: remove NOT_ prefix once it is understood why Arch.makePanelSheet fails
-    def NOT_test_makePanelSheet(self):
+    def test_makePanelSheet(self):
         """Test the makePanelSheet function."""
         operation = "Testing makePanelSheet function"
         self.printTestMessage(operation)

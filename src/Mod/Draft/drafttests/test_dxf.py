@@ -35,6 +35,7 @@
 # @{
 
 import os
+import tempfile
 
 import FreeCAD as App
 import Draft
@@ -98,13 +99,16 @@ class DraftDXF(test_base.DraftTestCaseDoc):
         operation = "importDXF.export"
         _msg("  Test '{}'".format(operation))
 
-        file = "Mod/Draft/drafttest/out_test.dxf"
-        out_file = os.path.join(App.getResourceDir(), file)
-        _msg("  file={}".format(out_file))
-        _msg("  exists={}".format(os.path.exists(out_file)))
-
-        obj = aux.fake_function(out_file)
-        self.assertTrue(obj, "'{}' failed".format(operation))
+        line = Draft.make_line(App.Vector(0, 0, 0), App.Vector(10, 5, 0))
+        self.doc.recompute()
+        with tempfile.TemporaryDirectory() as folder:
+            out_file = os.path.join(folder, "out_test.dxf")
+            importDXF.export([line], out_file)
+            _msg("  file={}".format(out_file))
+            self.assertTrue(os.path.isfile(out_file), "'{}' failed".format(operation))
+            with open(out_file, encoding="utf-8", errors="replace") as f:
+                content = f.read()
+        self.assertIn("LINE", content)
 
 
 ## @}
