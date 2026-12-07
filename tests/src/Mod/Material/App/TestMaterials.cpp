@@ -407,3 +407,13 @@ TEST_F(TestMaterial, TestColumns)
 }
 
 // clang-format on
+
+TEST_F(TestMaterial, TestTexturePathOnly)
+{
+    Materials::Material material;
+    material.addAppearance(Materials::ModelUUIDs::ModelUUID_Rendering_Texture);
+    material.setAppearanceValue(QStringLiteral("TexturePath"), QStringLiteral("texture.png"));
+
+    auto appearance = material.getMaterialAppearance();
+    EXPECT_EQ(appearance.imagePath, "texture.png");
+}

@@ -1782,7 +1782,7 @@ App::Material Material::getMaterialAppearance() const
 
         custom = true;
     }
-    else if (hasAppearanceProperty(QStringLiteral("TexturePath"))) {
+    if (hasAppearanceProperty(QStringLiteral("TexturePath"))) {
         auto property = getAppearanceProperty(QStringLiteral("TexturePath"));
         if (!property->isNull()) {
             Base::Console().log("Has 'TexturePath'\n");
