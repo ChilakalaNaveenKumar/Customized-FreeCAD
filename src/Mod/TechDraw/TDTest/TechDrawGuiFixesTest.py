@@ -987,5 +987,18 @@ class TechDrawGuiFixesTest(unittest.TestCase):
         self.assertGreater(biggest, 20.0)
 
 
+    def testLockUnlockToggleWorksOnAnySortOfView(self):
+        """GH-25133: Lock/Unlock View toggles LockPosition of views that are not part views"""
+        symbol = self.doc.addObject("TechDraw::DrawViewSymbol", "SymbolView")
+        self.page.addView(symbol)
+        self.doc.recompute()
+        for view in (symbol, self.view):
+            FreeCADGui.Selection.clearSelection()
+            FreeCADGui.Selection.addSelection(view)
+            before = view.LockPosition
+            self.runCommand("TechDraw_ExtensionLockUnlockView")
+            self.assertEqual(view.LockPosition, not before, view.Name)
+
+
 if __name__ == "__main__":
     unittest.main()
