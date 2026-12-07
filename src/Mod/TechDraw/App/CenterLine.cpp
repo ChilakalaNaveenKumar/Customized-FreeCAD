@@ -74,6 +74,7 @@ CenterLine::CenterLine(const TechDraw::CenterLine* cl)
     m_extendBy = cl->m_extendBy;
     m_type = cl->m_type;
     m_flip2Line = cl->m_flip2Line;
+    m_orientToMode = cl->m_orientToMode;
 
     m_geometry = cl->m_geometry;    //new BaseGeom(cl->m_geometry);??
 
@@ -191,7 +192,7 @@ CenterLine* CenterLine::CenterLineBuilder(const DrawViewPart* partFeat,
                          subNames,
                          mode,
                          0.0,
-                         0.0, 0.0, 0.0, flip);
+                         0.0, 0.0, 0.0, flip, true);
         verts = subNames;
     }
     if ((ends.first).IsEqual(ends.second, Precision::Confusion())) {
@@ -241,7 +242,8 @@ TechDraw::BaseGeomPtr CenterLine::scaledGeometry(const TechDraw::DrawViewPart* p
                                         m_verts,
                                         m_mode,
                                         m_extendBy,
-                                        m_hShift, m_vShift, m_rotate, m_flip2Line);
+                                        m_hShift, m_vShift, m_rotate, m_flip2Line,
+                                        m_orientToMode);
         }
     }
 
@@ -303,7 +305,8 @@ TechDraw::BaseGeomPtr CenterLine::scaledAndRotatedGeometry(TechDraw::DrawViewPar
                                         m_verts,
                                         m_mode,
                                         m_extendBy,
-                                        m_hShift, m_vShift, m_rotate, m_flip2Line);
+                                        m_hShift, m_vShift, m_rotate, m_flip2Line,
+                                        m_orientToMode);
         }
     }
 
@@ -707,7 +710,8 @@ std::pair<Base::Vector3d, Base::Vector3d> CenterLine::calcEndPoints2Points(const
                                                       const double hShift,
                                                       const double vShift,
                                                       const double rotate,
-                                                      const bool flip)
+                                                      const bool flip,
+                                                      const bool orientToMode)
 
 {
 //    Base::Console().message("CL::calc2Points() - mode: {}\n", mode);
@@ -772,6 +776,15 @@ std::pair<Base::Vector3d, Base::Vector3d> CenterLine::calcEndPoints2Points(const
     double length = dir.Length();
     dir.Normalize();
     Base::Vector3d clDir(dir.y, -dir.x, dir.z);
+    if (orientToMode && partFeat->Rotation.getValue() == 0.0) {
+        // V and H name the direction of the centre line itself
+        if (mode == Mode::VERTICAL) {
+            clDir = Base::Vector3d(0.0, -1.0, 0.0);
+        }
+        else if (mode == Mode::HORIZONTAL) {
+            clDir = Base::Vector3d(1.0, 0.0, 0.0);
+        }
+    }
 
     Base::Vector3d p1 = mid + clDir * (length / 2.0);
     Base::Vector3d p2 = mid - clDir * (length / 2.0);
@@ -829,7 +842,8 @@ void CenterLine::Save(Base::Writer &writer) const
                 "\" Y=\"" <<  m_end.y <<
                 "\" Z=\"" <<  m_end.z <<
                  "\"/>" << std::endl;
-    writer.Stream() << writer.ind() << "<Mode value=\"" << m_mode <<"\"/>" << std::endl;
+    writer.Stream() << writer.ind() << "<Mode value=\"" << m_mode << "\""
+                    << (m_orientToMode ? " Version=\"2\"" : "") << "/>" << std::endl;
     writer.Stream() << writer.ind() << "<HShift value=\"" << m_hShift <<"\"/>" << std::endl;
     writer.Stream() << writer.ind() << "<VShift value=\"" << m_vShift <<"\"/>" << std::endl;
     writer.Stream() << writer.ind() << "<Rotate value=\"" << m_rotate <<"\"/>" << std::endl;
@@ -933,6 +947,7 @@ void CenterLine::Restore(Base::XMLReader &reader)
 
     reader.readElement("Mode");
     m_mode = reader.getAttribute<Mode>("value");
+    m_orientToMode = reader.hasAttribute("Version");
 
     reader.readElement("HShift");
     m_hShift = reader.getAttribute<double>("value");
@@ -1045,6 +1060,7 @@ CenterLine* CenterLine::copy() const
     newCL->m_extendBy = m_extendBy;
     newCL->m_type = m_type;
     newCL->m_flip2Line = m_flip2Line;
+    newCL->m_orientToMode = m_orientToMode;
 
     newCL->m_faces = m_faces;
     newCL->m_edges = m_edges;

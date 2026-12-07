@@ -7,6 +7,7 @@ import os
 import runpy
 import sys
 import tempfile
+import zipfile
 from xml.etree import ElementTree
 
 import re
@@ -332,6 +333,57 @@ class TechDrawFixesTest(unittest.TestCase):
         self.doc.commitTransaction()
         self.doc.undo()
         self.assertAlmostEqual(self.view.CosmeticEdges[0].Format["weight"], weight)
+
+    def _lastEdgeEnds(self):
+        edges = self.view.getVisibleEdges()
+        self.assertEqual(len(edges), 5)
+        return sorted(
+            (round(p.x, 3), round(p.y, 3))
+            for p in (edges[-1].Vertexes[0].Point, edges[-1].Vertexes[-1].Point)
+        )
+
+    def testTwoPointCenterLineFollowsMode(self):
+        """PIT-P0691: a vertical or horizontal two point centre line is drawn vertical or horizontal"""
+        # Vertex0 and Vertex3 are opposite corners of the box view
+        tag = self.view.makeCenterLine(["Vertex0", "Vertex3"], 0)
+        self.doc.recompute()
+        (x1, y1), (x2, y2) = self._lastEdgeEnds()
+        self.assertEqual(x1, x2)
+        self.assertNotEqual(y1, y2)
+        self.view.removeCenterLine(tag)
+        self.view.makeCenterLine(["Vertex0", "Vertex3"], 1)
+        self.doc.recompute()
+        (x1, y1), (x2, y2) = self._lastEdgeEnds()
+        self.assertEqual(y1, y2)
+        self.assertNotEqual(x1, x2)
+
+    def testOldTwoPointCenterLineKeepsGeometry(self):
+        """PIT-P0691: a centre line saved without the format version keeps its old geometry"""
+        self.view.makeCenterLine(["Vertex0", "Vertex3"], 0)
+        self.doc.recompute()
+        folder = tempfile.mkdtemp()
+        path = os.path.join(folder, "cl.FCStd")
+        self.doc.saveAs(path)
+        with zipfile.ZipFile(path) as zin:
+            self.assertIn(b'Version="2"', zin.read("Document.xml"))
+        old = os.path.join(folder, "old.FCStd")
+        with zipfile.ZipFile(path) as zin, zipfile.ZipFile(old, "w") as zout:
+            for item in zin.infolist():
+                data = zin.read(item.filename)
+                if item.filename == "Document.xml":
+                    data = data.replace(b' Version="2"', b"")
+                zout.writestr(item, data)
+        FreeCAD.closeDocument(self.doc.Name)
+        self.doc = FreeCAD.openDocument(old)
+        self.view = self.doc.View
+        self.doc.recompute()
+        _wait()
+        # the old calculation draws the line perpendicular to the two points
+        self.assertEqual(self._lastEdgeEnds(), [(-5.0, -5.0), (5.0, 5.0)])
+        resaved = os.path.join(folder, "resaved.FCStd")
+        self.doc.saveAs(resaved)
+        with zipfile.ZipFile(resaved) as zin:
+            self.assertNotIn(b'Version="2"', zin.read("Document.xml"))
 
 
 def _loadTools():

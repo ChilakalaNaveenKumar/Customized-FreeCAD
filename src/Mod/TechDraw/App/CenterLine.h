@@ -145,7 +145,8 @@ public:
                                           const double m_hShift,
                                           const double m_vShift,
                                           const double rotate,
-                                          const bool flip);
+                                          const bool flip,
+                                          const bool orientToMode = false);
     void dump(const char* title);
     void setShifts(const double h, const double v);
     double getHShift() const;
@@ -174,6 +175,8 @@ public:
     double m_extendBy;
     LineFormat m_format;
     bool m_flip2Line;
+    // false for files written before V/H orientation was applied to 2 point centre lines
+    bool m_orientToMode{true};
 
     TechDraw::BaseGeomPtr m_geometry;
 
