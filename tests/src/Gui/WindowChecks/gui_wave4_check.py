@@ -1344,6 +1344,7 @@ def t_20865():
 
 def t_23666():
     # Leaving a style sheet resets the property view colours it set (GH-23666)
+    grp = App.ParamGet("User parameter:BaseApp/Preferences/MainWindow")
     old = grp.GetString("StyleSheet")
     editor = next(
         w
