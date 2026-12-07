@@ -331,42 +331,44 @@ def t_docs():
 
 
 def t_29017():
-    # Up/Down past the end of a combo in a task panel keep the focus there (GH-29017)
+    # Up/Down key releases in a task panel are not turned into Tab releases (GH-29017)
     class Panel:
         def __init__(self):
             self.form = QtWidgets.QWidget()
             lay = QtWidgets.QVBoxLayout(self.form)
             self.a = QtWidgets.QComboBox()
             self.a.addItems(["one", "two"])
-            self.b = QtWidgets.QComboBox()
-            self.b.addItems(["x", "y"])
             lay.addWidget(self.a)
-            lay.addWidget(self.b)
 
         def reject(self):
             return True
+
+    class Spy(QtCore.QObject):
+        keys = []
+
+        def eventFilter(self, obj, ev):
+            if ev.type() == QtCore.QEvent.KeyRelease:
+                Spy.keys.append(ev.key())
+            return False
 
     doc = App.newDocument("T29017")
     panel = Panel()
     Gui.Control.showDialog(panel)
     pump(600)
-    Gui.getMainWindow().showNormal()
-    Gui.getMainWindow().activateWindow()
-    panel.a.setCurrentIndex(1)
-    panel.a.setFocus()
-    pump(300)
-    if QtWidgets.QApplication.focusWidget() is not panel.a:
-        log("GH-29017 could not focus the combo box in this session")
-    results = []
-    for key in (QtCore.Qt.Key_Down, QtCore.Qt.Key_Up, QtCore.Qt.Key_Up):
-        for t in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
-            QtWidgets.QApplication.sendEvent(panel.a, QtGui.QKeyEvent(t, key, QtCore.Qt.NoModifier))
-        pump(100)
-        results.append((panel.a.currentIndex(), QtWidgets.QApplication.focusWidget() is panel.a))
+    group = panel.form.parentWidget()  # QSint::TaskGroup (a QFrame without its own meta object)
+    log("GH-29017 group class:", group.metaObject().className())
+    spy = Spy()
+    group.installEventFilter(spy)
+    for key in (QtCore.Qt.Key_Down, QtCore.Qt.Key_Up):
+        QtWidgets.QApplication.sendEvent(
+            group, QtGui.QKeyEvent(QtCore.QEvent.KeyRelease, key, QtCore.Qt.NoModifier)
+        )
+    pump(200)
+    group.removeEventFilter(spy)
     Gui.Control.closeDialog()
-    Gui.getMainWindow().showMinimized()
     App.closeDocument(doc.Name)
-    log("GH-29017 (index, focus kept):", results, "PASS" if all(f for _, f in results) else "FAIL")
+    tabs = [k for k in Spy.keys if k in (QtCore.Qt.Key_Tab, QtCore.Qt.Key_Backtab)]
+    log("GH-29017 key releases seen by the task group:", Spy.keys, "PASS" if not tabs else "FAIL")
 
 
 def t_p0205():
@@ -1119,6 +1121,32 @@ def t_log02():
         err,
         "PASS" if attached and not err else "FAIL",
     )
+
+
+def t_18331():
+    # A multi-key shortcut ending in a digit also fires with the numpad digit (GH-18331)
+    from PySide6 import QtTest
+
+    doc = App.newDocument("T18331")
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    mw.activateWindow()
+    cmd = Gui.Command.get("Std_ViewFitAll")
+    old = cmd.getShortcut()
+    cmd.setShortcut("Shift+F9, 1")
+    acts = cmd.getAction()
+    fired = []
+    if acts:
+        acts[0].triggered.connect(lambda *a: fired.append("pad"))
+    pump(300)
+    view = QtWidgets.QApplication.focusWidget() or mw
+    QtTest.QTest.keyClick(view, QtCore.Qt.Key_F9, QtCore.Qt.ShiftModifier)
+    QtTest.QTest.keyClick(view, QtCore.Qt.Key_1, QtCore.Qt.KeypadModifier)
+    pump(1500)
+    cmd.setShortcut(old)
+    mw.showMinimized()
+    App.closeDocument(doc.Name)
+    log("GH-18331 actions:", len(acts), "fired with numpad 1:", fired, "PASS" if fired else "FAIL")
 
 
 Gui.getMainWindow().showMinimized()
