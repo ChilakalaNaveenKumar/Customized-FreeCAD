@@ -57,3 +57,11 @@ class TestMeasurement(unittest.TestCase):
         shape = Measure.getLocatedTopoShape(box, "Vertex1")
         self.assertTrue(shape.isValid())
         self.assertEqual(shape.ShapeType, "Vertex")
+
+    def test_located_topo_shape_of_unresolvable_subname_does_not_crash(self):
+        box = self.doc.addObject("Part::Box", "Box")
+        self.doc.recompute()
+        for sub in ("Missing.Vertex1", "Missing.", ""):
+            Measure.getLocatedTopoShape(box, sub)
+        with self.assertRaises(RuntimeError):
+            Measure.getLocatedTopoShape(box, "NoSuchElement")

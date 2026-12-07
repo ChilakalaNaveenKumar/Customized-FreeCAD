@@ -4,6 +4,8 @@
 import os
 import sys
 import tempfile
+import threading
+import time
 import traceback
 
 import FreeCAD as App
@@ -21,6 +23,15 @@ def check(cond, msg):
     out.write(("ok   " if cond else "FAIL ") + msg + "\n")
     if not cond:
         bad.append(msg)
+
+
+def _watchdog():
+    # a stuck modal dialog must never keep the owner's screen: end the run
+    time.sleep(120)
+    os._exit(1)
+
+
+threading.Thread(target=_watchdog, daemon=True).start()
 
 
 def pump(n=3):
@@ -128,6 +139,70 @@ def test_object_removed_behind_task():  # GH-33759
     Gui.Control.closeDialog()
     pump()
     check(True, "removing the measurement behind the task and selecting again does not crash")
+    App.closeDocument(doc.Name)
+
+
+def test_unresolvable_selection_while_task_open():  # PIT-P1274
+    doc, box = new_box_doc("MBadSel")
+    m = start_measure(doc)
+    Gui.Selection.addSelection(doc.Name, "Box", "Missing.Vertex1", 0, 0, 0)
+    pump(5)
+    check(
+        bool(Gui.Control.activeDialog()), "a selection that does not resolve leaves the task open"
+    )
+    Gui.Control.closeDialog()
+    App.closeDocument(doc.Name)
+
+
+def test_label_shrinks_with_a_shorter_multi_line_value():  # PIT-P1277
+    from pivy import coin  # noqa: F401
+
+    doc, box = new_box_doc("MShrink")
+    m = doc.addObject("Measure::MeasurePython", "Multi")
+
+    class Proxy:
+        lines = 3
+
+        def __init__(self, obj):
+            obj.Proxy = self
+
+        def execute(self, obj):
+            pass
+
+        def getResultString(self, obj):
+            return "\n".join("line%d" % i for i in range(Proxy.lines))
+
+        def getSubject(self, obj=None):
+            return [box]
+
+        def getInputProps(self, obj=None):
+            return ()
+
+        def getResultProp(self, obj=None):
+            return None
+
+    Proxy(m)
+    pump(10)
+
+    def labels(node, found):
+        if node.getTypeId().getName().getString().endswith("FrameLabel"):
+            found.append(node)
+        for i in range(node.getNumChildren() if hasattr(node, "getNumChildren") else 0):
+            labels(node.getChild(i), found)
+        return found
+
+    found = labels(m.ViewObject.RootNode, [])
+    check(len(found) == 1, "the measurement has one text label (got %d)" % len(found))
+    m.Label = "first"
+    pump(10)
+    check(found[0].string.getNum() == 3, "a three-line result gives three label lines")
+    Proxy.lines = 1
+    m.Label = "second"
+    pump(10)
+    check(
+        found[0].string.getNum() == 1,
+        "a one-line result leaves one label line (got %d)" % found[0].string.getNum(),
+    )
     App.closeDocument(doc.Name)
 
 
