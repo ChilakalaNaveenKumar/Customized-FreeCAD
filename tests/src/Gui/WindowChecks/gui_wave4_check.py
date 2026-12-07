@@ -1714,6 +1714,60 @@ def t_14139():
     log("GH-14139", res, "PASS" if ok else "FAIL")
 
 
+def t_16503():
+    # hiding or showing a linked object does not make its Link look hidden for a moment (GH-16503)
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    doc = App.newDocument("T16503")
+    box = doc.addObject("Part::Box", "Box")
+    link = doc.addObject("App::Link", "Link")
+    link.LinkedObject = box
+    link.Placement.Base = App.Vector(20, 0, 0)
+    doc.recompute()
+    pump(1000)
+
+    def find(item, text):
+        if item.text(0) == text:
+            return item
+        for i in range(item.childCount()):
+            hit = find(item.child(i), text)
+            if hit:
+                return hit
+
+    trees = [t for t in mw.findChildren(QtWidgets.QTreeWidget) if t.isVisible()]
+    roots = [t.invisibleRootItem() for t in trees]  # kept: the items live as long as these
+    items = [find(r, "Link") for r in roots]
+    item = next((i for i in items if i is not None), None)
+    res = {"item": item is not None}
+    if item is not None:
+        base = item.icon(0).cacheKey()
+        samples = []
+
+        class Watch:
+            def slotChangedObject(self, vp, prop):
+                if prop == "Visibility":
+                    samples.append((link.ViewObject.isVisible(), item.icon(0).cacheKey() == base))
+
+        watch = Watch()
+        Gui.addDocumentObserver(watch)
+        timer = QtCore.QTimer()
+        timer.timeout.connect(
+            lambda: samples.append((link.ViewObject.isVisible(), item.icon(0).cacheKey() == base))
+        )
+        timer.start(0)
+        for visible in (False, True):
+            box.ViewObject.Visibility = visible
+            pump(300)
+        timer.stop()
+        Gui.removeDocumentObserver(watch)
+        res["samples"] = len(samples)
+        res["states seen (link shown, icon unchanged)"] = sorted(set(samples))
+    mw.showMinimized()
+    App.closeDocument(doc.Name)
+    ok = res.get("states seen (link shown, icon unchanged)") == [(True, True)]
+    log("GH-16503", res, "PASS" if ok else "FAIL")
+
+
 def t_15824():
     # A 3D pick inside Part > Group > Box gives the same path as the tree (GH-15824)
     doc = App.newDocument("T15824")
