@@ -325,6 +325,9 @@ void TaskProjGroup::turnViewToProjGroup()
 void TaskProjGroup::turnProjGroupToView()
 {
     TechDraw::DrawViewPart* viewPart = multiView->getAnchor();
+    if (!viewPart) {
+        return;
+    }
     viewPart->Scale.setValue(multiView->Scale.getValue());
     viewPart->ScaleType.setValue(multiView->ScaleType.getValue());
     viewPart->Scale.setStatus(App::Property::Hidden, false);
@@ -357,6 +360,9 @@ void TaskProjGroup::turnProjGroupToView()
 
 void TaskProjGroup::customDirectionClicked()
 {
+    if (multiView && !multiView->getAnchor()) {
+        return;
+    }
     auto* dirEditDlg = new DirectionEditDialog();
 
     if (multiView) {
@@ -416,6 +422,10 @@ void TaskProjGroup::rotateButtonClicked()
         };
 
         if (multiView) {
+            if (!multiView->getAnchor()) {
+                // the group's Anchor is not one of its items
+                return;
+            }
             //change Front View Dir by 90
             if (clicked == ui->butTopRotate) multiView->rotate(RotationMotion::Up);
             else if (clicked == ui->butDownRotate) multiView->rotate(RotationMotion::Down);

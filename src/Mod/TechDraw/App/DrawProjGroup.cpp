@@ -1090,6 +1090,10 @@ Base::Vector3d DrawProjGroup::getAnchorDirection()
 void DrawProjGroup::updateSecondaryDirs()
 {
     DrawProjGroupItem* anchor = getAnchor();
+    if (!anchor) {
+        // the Anchor property can be set to any object, see hasAnchor()
+        return;
+    }
     Base::Vector3d anchDir = anchor->Direction.getValue();
     Base::Vector3d anchRot = anchor->getXDirection();
 
@@ -1122,8 +1126,10 @@ void DrawProjGroup::updateSecondaryDirs()
 
 void DrawProjGroup::rotate(const RotationMotion& motion)
 {
-    getAnchor()->rotate(motion);
-    updateSecondaryDirs();
+    if (auto* anchor = getAnchor()) {
+        anchor->rotate(motion);
+        updateSecondaryDirs();
+    }
 }
 
 // TODO: should these functions identical to those
@@ -1143,6 +1149,9 @@ void DrawProjGroup::spin(const SpinDirection& spindirection)
 void DrawProjGroup::spin(double angle)
 {
     DrawProjGroupItem* anchor = getAnchor();
+    if (!anchor) {
+        return;
+    }
     Base::Vector3d org(0.0, 0.0, 0.0);
     Base::Vector3d curRot = anchor->getXDirection();
     Base::Vector3d curDir = anchor->Direction.getValue();
