@@ -27,7 +27,10 @@
 #include <memory>
 
 #include <QComboBox>
+#include <QDialogButtonBox>
+#include <QLabel>
 #include <QLineEdit>
+#include <QPushButton>
 #include <QTest>
 
 #include <App/Application.h>
@@ -115,6 +118,37 @@ private Q_SLOTS:
         auto* prop = dynamic_cast<App::PropertyString*>(varSet->getPropertyByName("Foo"));
         QVERIFY2(prop, "property Foo was not created on the VarSet");
         QCOMPARE(QString::fromUtf8(prop->getValue()), QStringLiteral("baz"));
+    }
+
+    // A group with a space is accepted, as it is by obj.addProperty() in Python.
+    // see: https://github.com/FreeCAD/FreeCAD/issues/31004
+    void test_GroupWithSpaceIsAccepted()  // NOLINT
+    {
+        Gui::Dialog::DlgAddProperty dlg(nullptr, varSet);
+        dlg.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&dlg));
+
+        auto* comboGroup = dlg.findChild<QComboBox*>("comboBoxGroup");
+        auto* lineEditName = dlg.findChild<QLineEdit*>("lineEditName");
+        auto* buttonBox = dlg.findChild<QDialogButtonBox*>("buttonBox");
+        QVERIFY(comboGroup && lineEditName && buttonBox);
+
+        auto* comboType = dlg.findChild<QComboBox*>("comboBoxType");
+        comboType->setCurrentIndex(comboType->findText(QStringLiteral("App::PropertyString")));
+        comboGroup->setEditText(QStringLiteral("My Group"));
+        QTest::keyClicks(lineEditName, QStringLiteral("Foo"));
+        auto* labelError = dlg.findChild<QLabel*>("labelError");
+        QVERIFY2(
+            buttonBox->button(QDialogButtonBox::Ok)->isEnabled(),
+            qPrintable(QStringLiteral("Add is disabled for 'My Group': ") + labelError->text())
+        );
+        auto* prop = varSet->getPropertyByName("Foo");
+        QVERIFY2(prop, "property Foo was not created on the VarSet");
+        QCOMPARE(QString::fromUtf8(prop->getGroup()), QStringLiteral("My Group"));
+
+        comboGroup->setEditText(QStringLiteral(" My Group"));
+        QTest::keyClicks(lineEditName, QStringLiteral("2"));
+        QVERIFY(!buttonBox->button(QDialogButtonBox::Ok)->isEnabled());
     }
 
 private:

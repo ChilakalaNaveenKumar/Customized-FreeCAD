@@ -630,8 +630,9 @@ bool DlgAddProperty::isNameValid()
 
 bool DlgAddProperty::isGroupValid()
 {
-    std::string group = comboBoxGroup.currentText().toStdString();
-    return !group.empty() && group == Base::Tools::getIdentifier(group);
+    // any display text is a valid group, as for addProperty() in Python (GH-31004)
+    QString group = comboBoxGroup.currentText();
+    return !group.isEmpty() && group == group.trimmed();
 }
 
 bool DlgAddProperty::isTypeValid()
