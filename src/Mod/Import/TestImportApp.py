@@ -225,6 +225,46 @@ class DxfExportDraftContentTest(unittest.TestCase):
         self.assertNotIn(line.Name, layers)
 
 
+class StepWithoutProductTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.docs = []
+
+    def tearDown(self):
+        for doc in self.docs:
+            App.closeDocument(doc.Name)
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def testShapeWithoutProductIsImported(self):
+        """A STEP file whose shape has no PRODUCT imported as nothing, silently (#15685)"""
+        doc = App.newDocument()
+        self.docs.append(doc)
+        box = doc.addObject("Part::Box", "Box")
+        doc.recompute()
+        source = os.path.join(self.dir, "source.step")
+        Import.export([box], source)
+        with open(source) as f:
+            head, rest = f.read().split("DATA;", 1)
+        data, tail = rest.split("ENDSEC;", 1)
+        dropped = ("PRODUCT", "SHAPE_DEFINITION_REPRESENTATION", "APPLICATION_")
+        entities = re.findall(r"(#\d+\s*=\s*([A-Z_]*).*?;)\s*\n", data, re.S)
+        kept = [e for e, kind in entities if not kind.startswith(dropped)]
+        self.assertLess(len(kept), len(entities))
+        path = os.path.join(self.dir, "noproduct.step")
+        with open(path, "w") as f:
+            f.write(head + "DATA;\n" + "\n".join(kept) + "\nENDSEC;" + tail)
+        target = App.newDocument()
+        self.docs.append(target)
+        Import.insert(path, target.Name)
+        volumes = [
+            o.Shape.Volume
+            for o in target.Objects
+            if o.isDerivedFrom("Part::Feature") and not o.Shape.isNull()
+        ]
+        self.assertEqual(len(volumes), 1)
+        self.assertAlmostEqual(volumes[0], 1000.0, 3)
+
+
 class StepZTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()

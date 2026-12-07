@@ -48,6 +48,11 @@ public:
     );
 
 private:
+    void readFile(
+        Handle(TDocStd_Document) hDoc,
+        const Message_ProgressRange& theProgress,
+        bool productMode
+    );
     Base::FileInfo file;
     Resource_FormatType codePage {};
 };

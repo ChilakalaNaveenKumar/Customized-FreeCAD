@@ -27,6 +27,10 @@
 #include <Transfer_TransientProcess.hxx>
 #include <XSControl_TransferReader.hxx>
 #include <XSControl_WorkSession.hxx>
+#include <Interface_Static.hxx>
+#include <TDF_LabelSequence.hxx>
+#include <XCAFDoc_DocumentTool.hxx>
+#include <XCAFDoc_ShapeTool.hxx>
 
 
 #include "ReaderStep.h"
@@ -45,6 +49,23 @@ ReaderStep::ReaderStep(const Base::FileInfo& file)  // NOLINT
 
 void ReaderStep::read(Handle(TDocStd_Document) hDoc, const Message_ProgressRange& theProgress)
 {
+    readFile(hDoc, theProgress, true);
+
+    // Files whose shapes are not attached to a PRODUCT (some CONFIG_CONTROL_DESIGN writers)
+    // give nothing in product mode; read their shape representations directly instead.
+    TDF_LabelSequence shapes;
+    XCAFDoc_DocumentTool::ShapeTool(hDoc->Main())->GetFreeShapes(shapes);
+    if (shapes.IsEmpty()) {
+        readFile(hDoc, theProgress, false);
+    }
+}
+
+void ReaderStep::readFile(
+    Handle(TDocStd_Document) hDoc,
+    const Message_ProgressRange& theProgress,
+    bool productMode
+)
+{
     std::string utf8Name = file.filePath();
     std::string name8bit = Part::encodeFilename(utf8Name);
     STEPCAFControl_Reader aReader;
@@ -53,10 +74,15 @@ void ReaderStep::read(Handle(TDocStd_Document) hDoc, const Message_ProgressRange
     aReader.SetLayerMode(true);
     aReader.SetSHUOMode(true);
 #if OCC_VERSION_HEX < 0x070800
-    if (aReader.ReadFile(name8bit.c_str()) != IFSelect_RetDone) {
+    const int oldMode = Interface_Static::IVal("read.step.product.mode");
+    Interface_Static::SetIVal("read.step.product.mode", productMode ? 1 : 0);
+    const IFSelect_ReturnStatus status = aReader.ReadFile(name8bit.c_str());
+    Interface_Static::SetIVal("read.step.product.mode", oldMode);
+    if (status != IFSelect_RetDone) {
 #else
     Handle(StepData_StepModel) aStepModel = new StepData_StepModel;
     aStepModel->InternalParameters.InitFromStatic();
+    aStepModel->InternalParameters.ReadProductMode = productMode;
     aStepModel->SetSourceCodePage(codePage);
     if (aReader.ReadFile(name8bit.c_str(), aStepModel->InternalParameters) != IFSelect_RetDone) {
 #endif
