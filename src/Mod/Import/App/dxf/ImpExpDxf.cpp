@@ -604,6 +604,8 @@ void ImpExpDxfRead::ComposeFlattenedBlock(const std::string& blockName, std::set
         return;
     }
     const Block& blockData = it->second;
+    // Mark it now so a block that inserts itself, directly or not, does not recurse forever.
+    composed.insert(blockName);
 
     // 3. Collect all geometry shapes for this block.
     std::list<TopoDS_Shape> shapeCollection;
@@ -634,8 +636,10 @@ void ImpExpDxfRead::ComposeFlattenedBlock(const std::string& blockName, std::set
                         nestedInsert.Point,
                         Base::Rotation(Base::Vector3d(0, 0, 1), nestedInsert.Rotation)
                     );
-                    Base::Matrix4D transform = pl.toMatrix();
-                    transform.scale(nestedInsert.Scale);
+                    // scale first, then rotate and move
+                    Base::Matrix4D scaling;
+                    scaling.scale(nestedInsert.Scale);
+                    Base::Matrix4D transform = pl.toMatrix() * scaling;
                     nestedShape.transformShape(transform, true, true);  // Use copy=true
                     shapeCollection.push_back(nestedShape.getShape());
                 }
@@ -658,9 +662,6 @@ void ImpExpDxfRead::ComposeFlattenedBlock(const std::string& blockName, std::set
         m_blockDefinitionGroup->addObject(blockFeature);
         this->m_blockDefinitions[blockName] = blockFeature;
     }
-
-    // 8. Mark this block as composed.
-    composed.insert(blockName);
 }
 
 void ImpExpDxfRead::ComposeParametricBlock(const std::string& blockName, std::set<std::string>& composed)
@@ -677,6 +678,8 @@ void ImpExpDxfRead::ComposeParametricBlock(const std::string& blockName, std::se
         return;
     }
     const Block& blockData = it->second;
+    // Mark it now so a block that inserts itself, directly or not, does not recurse forever.
+    composed.insert(blockName);
 
     // 3. Create the master Part::Compound for this block definition.
     std::string compName = "BLOCK_" + blockName;
@@ -804,9 +807,6 @@ void ImpExpDxfRead::ComposeParametricBlock(const std::string& blockName, std::se
     if (!childObjects.empty()) {
         blockCompound->Links.setValues(childObjects);
     }
-
-    // 7. Mark this block as composed.
-    composed.insert(blockName);
 }
 
 void ImpExpDxfRead::ComposeBlocks()

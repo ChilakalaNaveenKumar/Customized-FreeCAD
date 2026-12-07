@@ -207,6 +207,63 @@ class DxfArcTest(unittest.TestCase):
         shapes = [o for o in doc.Objects if hasattr(o, "Shape") and not o.Shape.isNull()]
         self.assertEqual(len(shapes), 1)
 
+    def testNestedInsertScalesBeforeItIsMoved(self):
+        blocks = [
+            "0", "SECTION", "2", "BLOCKS",
+            "0", "BLOCK", "8", "0", "2", "B", "70", "0", "10", "0", "20", "0", "30", "0",
+            "0", "LINE", "8", "0", "10", "1", "20", "0", "30", "0", "11", "2", "21", "0", "31", "0",
+            "0", "ENDBLK", "8", "0",
+            "0", "BLOCK", "8", "0", "2", "A", "70", "0", "10", "0", "20", "0", "30", "0",
+            "0", "INSERT", "8", "0", "2", "B", "10", "10", "20", "0", "30", "0",
+            "41", "2", "42", "2", "43", "2",
+            "0", "ENDBLK", "8", "0",
+            "0", "ENDSEC",
+        ]  # fmt: skip
+        insert = ["0", "INSERT", "8", "0", "2", "A", "10", "0", "20", "0", "30", "0"]
+        path = os.path.join(self.tmp, "nested.dxf")
+        lines = blocks + ["0", "SECTION", "2", "ENTITIES"] + insert + ["0", "ENDSEC", "0", "EOF"]
+        with open(path, "w") as f:
+            f.write("\n".join(lines) + "\n")
+        param = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Draft")
+        old = param.GetInt("DxfImportMode", 0)
+        try:
+            for mode in (2, 3):
+                param.SetInt("DxfImportMode", mode)
+                doc = App.newDocument("DxfNested")
+                Import.readDXF(path, doc.Name)
+                block = doc.getObject("BLOCK_A")
+                self.assertAlmostEqual(block.Shape.BoundBox.XMin, 12.0, 3)
+                self.assertAlmostEqual(block.Shape.BoundBox.XMax, 14.0, 3)
+                App.closeDocument("DxfNested")
+        finally:
+            param.SetInt("DxfImportMode", old)
+
+    def testSelfReferencingBlockDoesNotRecurseForever(self):
+        block = [
+            "0", "SECTION", "2", "BLOCKS",
+            "0", "BLOCK", "8", "0", "2", "LOOP", "70", "0", "10", "0", "20", "0", "30", "0",
+            "0", "LINE", "8", "0", "10", "0", "20", "0", "30", "0", "11", "1", "21", "0", "31", "0",
+            "0", "INSERT", "8", "0", "2", "LOOP", "10", "2", "20", "0", "30", "0",
+            "0", "ENDBLK", "8", "0",
+            "0", "ENDSEC",
+        ]  # fmt: skip
+        insert = ["0", "INSERT", "8", "0", "2", "LOOP", "10", "0", "20", "0", "30", "0"]
+        path = os.path.join(self.tmp, "loop.dxf")
+        lines = block + ["0", "SECTION", "2", "ENTITIES"] + insert + ["0", "ENDSEC", "0", "EOF"]
+        with open(path, "w") as f:
+            f.write("\n".join(lines) + "\n")
+        for mode in (0, 1, 2, 3):
+            param = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Draft")
+            old = param.GetInt("DxfImportMode", 0)
+            param.SetInt("DxfImportMode", mode)
+            try:
+                doc = App.newDocument("DxfLoop")
+                Import.readDXF(path, doc.Name)
+                self.assertTrue(len(doc.Objects) > 0)
+            finally:
+                param.SetInt("DxfImportMode", old)
+                App.closeDocument("DxfLoop")
+
     def testPolylineWithReversedExtrusionIsMirrored(self):
         polyline = [
             "0", "LWPOLYLINE", "8", "0", "90", "3", "70", "0",
