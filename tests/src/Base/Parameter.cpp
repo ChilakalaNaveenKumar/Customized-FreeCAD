@@ -5,6 +5,7 @@
 #include <Base/Parameter.h>
 
 #include <chrono>
+#include <cstdio>
 #include <filesystem>
 
 #if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
@@ -687,6 +688,46 @@ TEST_F(ParameterTest, TestLockFile)
     // Best-effort cleanup to avoid leaving lock files behind.
     std::error_code ec;
     (void)std::filesystem::remove(std::filesystem::path(fn), ec);
+}
+
+// PIT-P0178: a file locked by another process is still read (read-only), not replaced by an
+// empty configuration
+TEST_F(ParameterTest, TestLoadWhileLockedByOtherProcess)  // NOLINT
+{
+#if defined(_WIN32) || defined(__EMSCRIPTEN__)
+    GTEST_SKIP() << "uses a POSIX helper process to hold the lock";
+#else
+    auto cfg = getCreateConfig();
+    cfg->GetGroup("Kept")->SetInt("Value", 42);
+    std::string fn = getFileName();
+    cfg->SaveDocument(fn.c_str());
+
+    std::string stop = fn + ".stop";
+    std::string cmd
+        = "python3 -c \"import fcntl, os, sys, time; f = open(sys.argv[1], 'a'); "
+          "fcntl.lockf(f, fcntl.LOCK_EX); print('locked', flush=True); t = time.time()\n"
+          "while not os.path.exists(sys.argv[2]) and time.time() - t < 30: "
+          "time.sleep(0.05)\" '"
+        + fn + ".lock' '" + stop + "'";
+    FILE* helper = popen(cmd.c_str(), "r");
+    ASSERT_NE(helper, nullptr);
+    char line[16] {};
+    if (!fgets(line, sizeof(line), helper)) {
+        pclose(helper);
+        GTEST_SKIP() << "python3 helper not available";
+    }
+
+    auto other = ParameterManager::Create();
+    other->LoadDocument(fn.c_str());
+    EXPECT_EQ(other->GetGroup("Kept")->GetInt("Value"), 42);
+    EXPECT_TRUE(other->IgnoreSave());
+
+    std::FILE* flag = std::fopen(stop.c_str(), "w");
+    std::fclose(flag);
+    pclose(helper);
+    std::remove(stop.c_str());
+    std::remove((fn + ".lock").c_str());
+#endif
 }
 
 TEST_F(ParameterTest, TestNoLockFileLeftBehind)  // NOLINT

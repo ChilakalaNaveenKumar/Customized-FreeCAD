@@ -1840,14 +1840,6 @@ int ParameterManager::LoadDocument(const char* sFileName)
 {
     try {
         Base::FileInfo file(sFileName);
-        Base::FileLock lock(getLockFile(file));
-        if (!lockOrProceedUnlocked(lock)) {
-            // Continue with empty config
-            CreateDocument();
-            SetIgnoreSave(true);
-            std::cerr << "File is locked for reading: " << sFileName << "\n";
-            return 1;
-        }
 #if defined(FC_OS_WIN32)
         std::wstring name = file.toStdWString();
         // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
@@ -1855,6 +1847,22 @@ int ParameterManager::LoadDocument(const char* sFileName)
 #else
         LocalFileInputSource inputSource(XStr(file.filePath().c_str()).unicodeForm());
 #endif
+        Base::FileLock lock(getLockFile(file));
+        if (!lockOrProceedUnlocked(lock)) {
+            // Another process holds the lock: keep the user's settings for this session but
+            // never write them back; fall back to an empty config only if the file is unreadable
+            SetIgnoreSave(true);
+            std::cerr << "File is locked, loading it read-only: " << sFileName << "\n";
+            try {
+                if (LoadDocument(inputSource) == 1) {
+                    return 1;
+                }
+            }
+            catch (...) {
+            }
+            CreateDocument();
+            return 1;
+        }
         return LoadDocument(inputSource);
     }
     catch (const Base::Exception& e) {
