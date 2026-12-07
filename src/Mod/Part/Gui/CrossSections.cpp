@@ -310,10 +310,10 @@ bool CrossSections::apply()
                         "for i in shape.slice(Base.Vector(%1,%2,%3),%4):\n"
                         "    wires.append(i)\n"
                     )
-                        .arg(a)
-                        .arg(b)
-                        .arg(c)
-                        .arg(jt)
+                        .arg(a, 0, 'g', 15)
+                        .arg(b, 0, 'g', 15)
+                        .arg(c, 0, 'g', 15)
+                        .arg(jt, 0, 'g', 15)
                         .toUtf8()
                 );
                 seq.next();

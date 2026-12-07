@@ -162,13 +162,13 @@ QString Picker::toPlacement(const gp_Ax2& axis) const
     gp_Pnt loc = axis.Location();
 
     return QStringLiteral("Base.Placement(Base.Vector(%1,%2,%3),Base.Rotation(%4,%5,%6,%7))")
-        .arg(loc.X(), 0, 'g', Base::UnitsApi::getDecimals())
-        .arg(loc.Y(), 0, 'g', Base::UnitsApi::getDecimals())
-        .arg(loc.Z(), 0, 'g', Base::UnitsApi::getDecimals())
-        .arg(rot[0], 0, 'g', Base::UnitsApi::getDecimals())
-        .arg(rot[1], 0, 'g', Base::UnitsApi::getDecimals())
-        .arg(rot[2], 0, 'g', Base::UnitsApi::getDecimals())
-        .arg(rot[3], 0, 'g', Base::UnitsApi::getDecimals());
+        .arg(loc.X(), 0, 'g', 15)
+        .arg(loc.Y(), 0, 'g', 15)
+        .arg(loc.Z(), 0, 'g', 15)
+        .arg(rot[0], 0, 'g', 15)
+        .arg(rot[1], 0, 'g', 15)
+        .arg(rot[2], 0, 'g', 15)
+        .arg(rot[3], 0, 'g', 15);
 }
 
 class CircleFromThreePoints: public Picker
@@ -201,9 +201,9 @@ public:
                    "App.ActiveDocument.%1.Placement=%5\n"
         )
             .arg(name)
-            .arg(circle->Radius(), 0, 'g', Base::UnitsApi::getDecimals())
-            .arg(Base::toDegrees(trim->FirstParameter()), 0, 'g', Base::UnitsApi::getDecimals())
-            .arg(Base::toDegrees(trim->LastParameter()), 0, 'g', Base::UnitsApi::getDecimals())
+            .arg(circle->Radius(), 0, 'g', 15)
+            .arg(Base::toDegrees(trim->FirstParameter()), 0, 'g', 15)
+            .arg(Base::toDegrees(trim->LastParameter()), 0, 'g', 15)
             .arg(toPlacement(circle->Position()));
     }
 
@@ -2621,13 +2621,13 @@ QString Location::toPlacement() const
     loc.z = ui->ZPositionQSB->rawValue();
 
     return QStringLiteral("App.Placement(App.Vector(%1,%2,%3),App.Rotation(App.Vector(%4,%5,%6),%7))")
-        .arg(loc.x, 0, 'f', Base::UnitsApi::getDecimals())
-        .arg(loc.y, 0, 'f', Base::UnitsApi::getDecimals())
-        .arg(loc.z, 0, 'f', Base::UnitsApi::getDecimals())
-        .arg(rot.x, 0, 'f', Base::UnitsApi::getDecimals())
-        .arg(rot.y, 0, 'f', Base::UnitsApi::getDecimals())
-        .arg(rot.z, 0, 'f', Base::UnitsApi::getDecimals())
-        .arg(angle, 0, 'f', Base::UnitsApi::getDecimals());
+        .arg(loc.x, 0, 'g', 15)
+        .arg(loc.y, 0, 'g', 15)
+        .arg(loc.z, 0, 'g', 15)
+        .arg(rot.x, 0, 'g', 15)
+        .arg(rot.y, 0, 'g', 15)
+        .arg(rot.z, 0, 'g', 15)
+        .arg(angle, 0, 'g', 15);
 }
 
 // ----------------------------------------------
