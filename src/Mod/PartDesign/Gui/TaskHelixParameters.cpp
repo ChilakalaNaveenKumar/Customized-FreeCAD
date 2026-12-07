@@ -491,13 +491,6 @@ void TaskHelixParameters::onAxisChanged(int num)
         return;
     }
 
-    App::DocumentObject* oldRefAxis = propReferenceAxis->getValue();
-    std::vector<std::string> oldSubRefAxis = propReferenceAxis->getSubValues();
-    std::string oldRefName;
-    if (!oldSubRefAxis.empty()) {
-        oldRefName = oldSubRefAxis.front();
-    }
-
     App::PropertyLinkSub& lnk = *(axesInList[num]);
     if (!lnk.getValue()) {
         // enter reference selection mode
@@ -522,24 +515,6 @@ void TaskHelixParameters::onAxisChanged(int num)
     }
 
     try {
-        App::DocumentObject* newRefAxis = propReferenceAxis->getValue();
-        const std::vector<std::string>& newSubRefAxis = propReferenceAxis->getSubValues();
-        std::string newRefName;
-        if (!newSubRefAxis.empty()) {
-            newRefName = newSubRefAxis.front();
-        }
-
-        if (oldRefAxis != newRefAxis || oldSubRefAxis.size() != newSubRefAxis.size()
-            || oldRefName != newRefName) {
-            bool reversed = propReversed->getValue();
-            if (reversed != propReversed->getValue()) {
-                propReversed->setValue(reversed);
-                ui->checkBoxReversed->blockSignals(true);
-                ui->checkBoxReversed->setChecked(reversed);
-                ui->checkBoxReversed->blockSignals(false);
-            }
-        }
-
         recomputeFeature();
         updateStatus();
 
@@ -649,17 +624,8 @@ void TaskHelixParameters::getReferenceAxis(App::DocumentObject*& obj, std::vecto
 
 bool TaskHelixParameters::showPreview(PartDesign::Helix* helix)
 {
-    ParameterGrp::handle hGrp = App::GetApplication().GetParameterGroupByPath(
-        "User parameter:BaseApp/Preferences/Mod/PartDesign"
-    );
-    if ((hGrp->GetBool("SubractiveHelixPreview", true)
-         && helix->getAddSubType() == PartDesign::FeatureAddSub::Type::Subtractive)
-        || (hGrp->GetBool("AdditiveHelixPreview", false)
-            && helix->getAddSubType() == PartDesign::FeatureAddSub::Type::Additive)) {
-        return true;
-    }
-
-    return false;
+    // only the subtractive helix shows a preview of the removed material
+    return helix->getAddSubType() == PartDesign::FeatureAddSub::Type::Subtractive;
 }
 
 void TaskHelixParameters::startReferenceSelection(App::DocumentObject* profile, App::DocumentObject* base)
