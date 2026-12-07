@@ -336,6 +336,9 @@ void Model::slotChangeObject(const ViewProviderDocumentObject& VPDObjectIn, cons
 
 void Model::slotInEdit(const ViewProviderDocumentObject& VPDObjectIn)
 {
+    if (!hasRecord(&VPDObjectIn, *graphLink)) {
+        return;
+    }
     RectItem* rect = (*theGraph)[findRecord(&VPDObjectIn, *graphLink).vertex].rectangle.get();
     rect->editingStart();
     this->invalidate();
@@ -343,6 +346,9 @@ void Model::slotInEdit(const ViewProviderDocumentObject& VPDObjectIn)
 
 void Model::slotResetEdit(const ViewProviderDocumentObject& VPDObjectIn)
 {
+    if (!hasRecord(&VPDObjectIn, *graphLink)) {
+        return;
+    }
     RectItem* rect = (*theGraph)[findRecord(&VPDObjectIn, *graphLink).vertex].rectangle.get();
     rect->editingFinished();
     this->invalidate();
@@ -403,6 +409,12 @@ void Model::selectionChanged(const SelectionChanges& msg)
     };
 
     // lambda for getting rectangle.
+    // objects of other documents (or not yet in the graph) have no record here
+    auto hasName = [this](const char* in) {
+        const auto& list = graphLink->get<GraphLinkRecord::ByUniqueName>();
+        return in && list.find(std::string(in)) != list.end();
+    };
+
     auto getRectangle = [this](const char* in) {
         assert(in);
         std::string name(in);
@@ -414,14 +426,14 @@ void Model::selectionChanged(const SelectionChanges& msg)
     };
 
     if (msg.Type == SelectionChanges::AddSelection) {
-        if (msg.pObjectName) {
+        if (hasName(msg.pObjectName)) {
             RectItem* rect = getRectangle(msg.pObjectName);
             rect->selectionOn();
             highlightConnectorOn(findRecord(std::string(msg.pObjectName), *graphLink).vertex);
         }
     }
     else if (msg.Type == SelectionChanges::RmvSelection) {
-        if (msg.pObjectName) {
+        if (hasName(msg.pObjectName)) {
             RectItem* rect = getRectangle(msg.pObjectName);
             rect->selectionOff();
             highlightConnectorOff(findRecord(std::string(msg.pObjectName), *graphLink).vertex);
@@ -432,7 +444,9 @@ void Model::selectionChanged(const SelectionChanges& msg)
 
         auto selections = Gui::Selection().getSelection(msg.pDocName);
         for (const auto& selection : selections) {
-            assert(selection.FeatName);
+            if (!hasName(selection.FeatName)) {
+                continue;
+            }
             RectItem* rect = getRectangle(selection.FeatName);
             rect->selectionOn();
             highlightConnectorOn(findRecord(selection.FeatName, *graphLink).vertex);
