@@ -63,6 +63,21 @@ using Base::Sequencer;
 using namespace Gui;
 namespace sp = std::placeholders;
 
+namespace
+{
+// URLs stored by old versions may point to freecadweb.org, a domain FreeCAD no longer
+// owns (GH-34728): those fall back to the current default.
+std::string getWebsiteUrl(ParameterGrp::handle hURLGrp, const char* key, const std::string& defaultUrl)
+{
+    std::string url = hURLGrp->GetASCII(key, defaultUrl.c_str());
+    if (url.find("freecadweb.org") != std::string::npos) {
+        url = defaultUrl;
+    }
+    hURLGrp->SetASCII(key, url.c_str());
+    return url;
+}
+}  // namespace
+
 
 //===========================================================================
 // Std_Workbench
@@ -613,8 +628,7 @@ void StdCmdOnlineHelpWebsite::activated(int iMsg)
     ParameterGrp::handle hURLGrp = App::GetApplication().GetParameterGroupByPath(
         "User parameter:BaseApp/Preferences/Websites"
     );
-    std::string url = hURLGrp->GetASCII("OnlineHelp", defaulturl.c_str());
-    hURLGrp->SetASCII("OnlineHelp", url.c_str());
+    std::string url = getWebsiteUrl(hURLGrp, "OnlineHelp", defaulturl);
     OpenURLInBrowser(url.c_str());
 }
 
@@ -642,8 +656,7 @@ void StdCmdFreeCADDonation::activated(int iMsg)
     ParameterGrp::handle hURLGrp = App::GetApplication().GetParameterGroupByPath(
         "User parameter:BaseApp/Preferences/Websites"
     );
-    std::string url = hURLGrp->GetASCII("DonatePage", "https://www.freecad.org/donate");
-    hURLGrp->SetASCII("DonatePage", url.c_str());
+    std::string url = getWebsiteUrl(hURLGrp, "DonatePage", "https://www.freecad.org/donate");
     OpenURLInBrowser(url.c_str());
 }
 
@@ -676,9 +689,7 @@ void StdCmdDevHandbook::activated(int iMsg)
     ParameterGrp::handle hURLGrp = App::GetApplication().GetParameterGroupByPath(
         "User parameter:BaseApp/Preferences/Websites"
     );
-    std::string url = hURLGrp->GetASCII("DevHandbook", "https://www.freecad.org/dev");
-
-    hURLGrp->SetASCII("DevHandbook", url.c_str());
+    std::string url = getWebsiteUrl(hURLGrp, "DevHandbook", "https://www.freecad.org/dev");
     OpenURLInBrowser(url.c_str());
 }
 
@@ -708,8 +719,7 @@ void StdCmdFreeCADWebsite::activated(int iMsg)
     ParameterGrp::handle hURLGrp = App::GetApplication().GetParameterGroupByPath(
         "User parameter:BaseApp/Preferences/Websites"
     );
-    std::string url = hURLGrp->GetASCII("WebPage", defaulturl.c_str());
-    hURLGrp->SetASCII("WebPage", url.c_str());
+    std::string url = getWebsiteUrl(hURLGrp, "WebPage", defaulturl);
     OpenURLInBrowser(url.c_str());
 }
 
@@ -739,8 +749,7 @@ void StdCmdFreeCADUserHub::activated(int iMsg)
     ParameterGrp::handle hURLGrp = App::GetApplication().GetParameterGroupByPath(
         "User parameter:BaseApp/Preferences/Websites"
     );
-    std::string url = hURLGrp->GetASCII("Documentation", defaulturl.c_str());
-    hURLGrp->SetASCII("Documentation", url.c_str());
+    std::string url = getWebsiteUrl(hURLGrp, "Documentation", defaulturl);
     OpenURLInBrowser(url.c_str());
 }
 
@@ -770,8 +779,7 @@ void StdCmdFreeCADForum::activated(int iMsg)
     ParameterGrp::handle hURLGrp = App::GetApplication().GetParameterGroupByPath(
         "User parameter:BaseApp/Preferences/Websites"
     );
-    std::string url = hURLGrp->GetASCII("UserForum", defaulturl.c_str());
-    hURLGrp->SetASCII("UserForum", url.c_str());
+    std::string url = getWebsiteUrl(hURLGrp, "UserForum", defaulturl);
     OpenURLInBrowser(url.c_str());
 }
 
@@ -799,8 +807,7 @@ void StdCmdReportBug::activated(int iMsg)
     ParameterGrp::handle hURLGrp = App::GetApplication().GetParameterGroupByPath(
         "User parameter:BaseApp/Preferences/Websites"
     );
-    std::string url = hURLGrp->GetASCII("IssuesPage", "https://github.com/FreeCAD/FreeCAD/issues");
-    hURLGrp->SetASCII("IssuesPage", url.c_str());
+    std::string url = getWebsiteUrl(hURLGrp, "IssuesPage", "https://github.com/FreeCAD/FreeCAD/issues");
     OpenURLInBrowser(url.c_str());
 }
 
