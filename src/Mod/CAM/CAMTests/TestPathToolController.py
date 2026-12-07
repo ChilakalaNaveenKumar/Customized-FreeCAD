@@ -106,3 +106,15 @@ class TestPathToolController(PathTestBase):
         # self.assertEqual(tc0.Tool.Name, tc1.Tool.Name)
         # self.assertEqual(tc0.Tool.Label, tc1.Tool.Label)
         self.assertRoughly(tc0.Tool.Diameter, tc1.Tool.Diameter)
+
+    def test_execute_spindle_command_follows_spindle_dir(self):
+        """The M3/M4 of the controller's own path comes from SpindleDir, as its panel edits it."""
+        tc = PathToolController.Create("TC0", self.createTool("T1"))
+        tc.SpindleSpeed = 10000
+        for direction, code in (("Forward", "M3"), ("Reverse", "M4")):
+            tc.SpindleDir = direction
+            self.doc.recompute()
+            self.assertEqual(tc.Path.Commands[-1].Name, code, direction)
+        tc.SpindleDir = "None"
+        self.doc.recompute()
+        self.assertEqual([c.Name for c in tc.Path.Commands], ["(TC0)", "M6"])

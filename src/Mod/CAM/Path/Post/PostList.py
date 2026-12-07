@@ -163,11 +163,7 @@ def _wrap_tc(tc: Any) -> Postable:
         path = Path.Path(tc.Path.Commands)
     else:
         try:
-            spindle_dir = (
-                tc.Tool.Proxy.get_spindle_direction()
-                if tc.Tool
-                else toolchange.SpindleDirection.OFF
-            )
+            spindle_dir = toolchange.spindleDirectionFromName(tc.SpindleDir)
             commands = toolchange.generate(
                 toolnumber=tc.ToolNumber,
                 toollabel=tc.Label,

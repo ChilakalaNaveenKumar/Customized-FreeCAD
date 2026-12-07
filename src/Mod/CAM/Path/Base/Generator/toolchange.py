@@ -43,6 +43,15 @@ class SpindleDirection(Enum):
     CCW = "M4"
 
 
+def spindleDirectionFromName(name):
+    """Maps a ToolController SpindleDir value to a SpindleDirection."""
+    if name == "Forward":
+        return SpindleDirection.CW
+    if name == "Reverse":
+        return SpindleDirection.CCW
+    return SpindleDirection.OFF
+
+
 def generate(toolnumber, toollabel, spindlespeed=0, spindledirection=SpindleDirection.OFF):
     """
     Generates Gcode for a simple toolchange.
@@ -92,12 +101,7 @@ def generateSubstitute(newTC, oldTC=None):
         return newTC.Path.Commands
 
     if (newTC.SpindleSpeed != oldTC.SpindleSpeed) or (newTC.SpindleDir != oldTC.SpindleDir):
-        if newTC.SpindleDir == "Forward":
-            sd = SpindleDirection.CW
-        elif newTC.SpindleDir == "Reverse":
-            sd = SpindleDirection.CCW
-        else:
-            sd = SpindleDirection.OFF
+        sd = spindleDirectionFromName(newTC.SpindleDir)
 
         return [Path.Command(sd.value, {"S": newTC.SpindleSpeed})]
 

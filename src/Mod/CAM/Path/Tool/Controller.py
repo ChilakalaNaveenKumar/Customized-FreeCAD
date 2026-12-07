@@ -440,7 +440,7 @@ class ToolController:
             "toolnumber": obj.ToolNumber,
             "toollabel": obj.Label,
             "spindlespeed": obj.SpindleSpeed,
-            "spindledirection": obj.Tool.Proxy.get_spindle_direction(),
+            "spindledirection": toolchange.spindleDirectionFromName(obj.SpindleDir),
         }
 
         commands = toolchange.generate(**args)
