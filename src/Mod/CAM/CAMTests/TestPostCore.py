@@ -1695,3 +1695,22 @@ class TestToolChangeFormatOutput(unittest.TestCase):
         found = notes(self._machine(Constants.ToolChangeFormat.M6_ONLY, assert_prep=True))
         self.assertEqual(1, len(found), found)
         self.assertIn("Assert Tool Prep", found[0])
+
+
+class TestPostProcessorErrors(unittest.TestCase):
+    def test_cam_error_message_names_its_postable(self):
+        from types import SimpleNamespace
+        from Path.Post.CAMErrors import CAMError
+
+        item = SimpleNamespace(item_type="operation", label="Pocket")
+        message = str(CAMError("boom", item=item, line=7))
+        self.assertIn("boom", message)
+        self.assertIn("Postable operation:Pocket", message)
+        self.assertIn("line 7", message)
+
+    def test_unknown_post_processor_gives_a_readable_error(self):
+        from Path.Post.CAMErrors import CAMError
+
+        post = PathPost.PostProcessorFactory.get_post_processor(None, "no_such_post_processor_xyz")
+        self.assertIsInstance(post, CAMError)
+        self.assertIn("no_such_post_processor_xyz", str(post))

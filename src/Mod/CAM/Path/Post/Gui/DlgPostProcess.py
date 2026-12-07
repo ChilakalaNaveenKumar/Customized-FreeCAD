@@ -32,6 +32,7 @@ import FreeCAD
 import FreeCADGui
 import Path
 import Path.Preferences as PathPref
+from Path.Post.CAMErrors import CAMError
 from Path.Main.Gui.Editor import CodeEditor
 from PySide import QtCore, QtGui
 import os
@@ -1107,14 +1108,14 @@ class PostProcessDialog:
 
             postprocessor = PostProcessorFactory.get_post_processor(job_arg, postprocessor_name)
 
-            if postprocessor is None:
+            if postprocessor is None or isinstance(postprocessor, CAMError):
                 QtGui.QMessageBox.warning(
                     self.dialog,
                     translate("CAM_Post", "Generate Output"),
-                    translate(
-                        "CAM_Post",
-                        "Could not load post-processor '{}'.".format(postprocessor_name),
-                    ),
+                    translate("CAM_Post", "Could not load post-processor '{}'.").format(
+                        postprocessor_name
+                    )
+                    + (f"\n{postprocessor}" if postprocessor else ""),
                 )
                 return
 
