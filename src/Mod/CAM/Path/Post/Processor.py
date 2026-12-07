@@ -495,9 +495,9 @@ class PostProcessor:
                 "help": translate(
                     "CAM",
                     "List of drill cycle commands to translate to G0/G1 moves (one per line). "
-                    f"Standard drill cycles: {', '.join(Constants.EXPANDABLE_DRILL_CYCLES)}. "
+                    "Standard drill cycles: {}. "
                     "Leave empty if postprocessor supports drill cycles natively.",
-                ),
+                ).format(", ".join(Constants.EXPANDABLE_DRILL_CYCLES)),
             },
             {
                 "name": "preamble",

@@ -45,5 +45,5 @@ class ToolBitSlittingSaw(ToolBit, CuttingToolMixin, RotaryToolBitMixin):
         flutes = self.get_property("Flutes")
 
         return FreeCAD.Qt.translate(
-            "CAM", f"{diameter} slitting saw, {blade_thickness} blade, {flutes}-flute"
-        )
+            "CAM", "{diameter} slitting saw, {blade_thickness} blade, {flutes}-flute"
+        ).format(diameter=diameter, blade_thickness=blade_thickness, flutes=flutes)

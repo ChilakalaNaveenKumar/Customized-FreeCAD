@@ -45,5 +45,5 @@ class ToolBitDovetail(ToolBit, CuttingToolMixin, RotaryToolBitMixin):
         flutes = self.get_property("Flutes")
 
         return FreeCAD.Qt.translate(
-            "CAM", f"{diameter} {cutting_edge_angle} dovetail bit, {flutes}-flute"
-        )
+            "CAM", "{diameter} {cutting_edge_angle} dovetail bit, {flutes}-flute"
+        ).format(diameter=diameter, cutting_edge_angle=cutting_edge_angle, flutes=flutes)

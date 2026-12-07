@@ -44,4 +44,6 @@ class ToolBitDrill(ToolBit, CuttingToolMixin, RotaryToolBitMixin):
         tip_angle = self.get_property_str("TipAngle", "?", precision=3)
         flutes = self.get_property("Flutes")
 
-        return FreeCAD.Qt.translate("CAM", f"{diameter} drill, {tip_angle} tip, {flutes}-flute")
+        return FreeCAD.Qt.translate(
+            "CAM", "{diameter} drill, {tip_angle} tip, {flutes}-flute"
+        ).format(diameter=diameter, tip_angle=tip_angle, flutes=flutes)

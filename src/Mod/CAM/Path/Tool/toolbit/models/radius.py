@@ -45,5 +45,5 @@ class ToolBitRadius(ToolBit, CuttingToolMixin, RotaryToolBitMixin):
         diameter = self.get_property_str("ShankDiameter", "?", precision=3)
 
         return FreeCAD.Qt.translate(
-            "CAM", f"R{radius} radius mill, {diameter} shank, {flutes}-flute"
-        )
+            "CAM", "R{radius} radius mill, {diameter} shank, {flutes}-flute"
+        ).format(radius=radius, diameter=diameter, flutes=flutes)

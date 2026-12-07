@@ -390,3 +390,33 @@ class TestPathFixRegression(PathTestUtils.PathTestBase):
         self.assertTrue(has_face)
         self.assertFalse(has_void)
         self.assertEqual([idx for _, idx in faces[0]], [5])
+
+    def test_text_is_translated_before_it_is_formatted(self):  # GH-33385
+        """translate() must get the literal text: formatted text is never found in a catalogue"""
+        import ast
+        import glob
+        import os
+
+        def literal(node):
+            if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+                return literal(node.left) and literal(node.right)
+            return isinstance(node, ast.Constant)
+
+        found = []
+        folder = os.path.dirname(os.path.abspath(os.path.dirname(__file__)))
+        for path in glob.glob(os.path.join(folder, "**", "*.py"), recursive=True):
+            with open(path, encoding="utf8") as source:
+                tree = ast.parse(source.read())
+            for node in ast.walk(tree):
+                name = getattr(getattr(node, "func", None), "id", None) or getattr(
+                    getattr(node, "func", None), "attr", None
+                )
+                if name not in ("translate", "QT_TRANSLATE_NOOP") or len(node.args) < 2:
+                    continue
+                text = node.args[1]
+                formatted = isinstance(text, (ast.JoinedStr, ast.BinOp)) and not literal(text)
+                if isinstance(text, ast.Call) and getattr(text.func, "attr", "") == "format":
+                    formatted = True
+                if formatted:
+                    found.append("%s:%d" % (os.path.relpath(path, folder), node.lineno))
+        self.assertEqual(found, [])

@@ -72,5 +72,11 @@ class ToolBitTap(ToolBit, CuttingToolMixin, RotaryToolBitMixin):
 
         return FreeCAD.Qt.translate(
             "CAM",
-            f"{diameter} {pitch} {rotation} tap, {flutes}-flute, {cutting_edge_length} cutting edge",
+            "{diameter} {pitch} {rotation} tap, {flutes}-flute, {cutting_edge_length} cutting edge",
+        ).format(
+            diameter=diameter,
+            pitch=pitch,
+            rotation=rotation,
+            flutes=flutes,
+            cutting_edge_length=cutting_edge_length,
         )

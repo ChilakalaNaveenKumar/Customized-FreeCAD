@@ -165,8 +165,8 @@ class CommandCAMQuickValidate:
         FreeCAD.Console.PrintMessage(
             translate(
                 "CAM_Sanity",
-                f"=== {len(all_squawks)} issue(s) found, {len(critical_squawks)} critical ===\n",
-            )
+                "=== {} issue(s) found, {} critical ===\n",
+            ).format(len(all_squawks), len(critical_squawks))
         )
 
 

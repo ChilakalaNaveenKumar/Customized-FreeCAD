@@ -45,5 +45,5 @@ class ToolBitBallend(ToolBit, CuttingToolMixin, RotaryToolBitMixin):
         cutting_edge_height = self.get_property_str("CuttingEdgeHeight", "?", precision=3)
 
         return FreeCAD.Qt.translate(
-            "CAM", f"{diameter} {flutes}-flute ballend, {cutting_edge_height} cutting edge"
-        )
+            "CAM", "{diameter} {flutes}-flute ballend, {cutting_edge_height} cutting edge"
+        ).format(diameter=diameter, flutes=flutes, cutting_edge_height=cutting_edge_height)
