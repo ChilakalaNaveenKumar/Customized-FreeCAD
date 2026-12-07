@@ -36,6 +36,7 @@
 
 #include <App/DocumentObjectGroup.h>
 #include <App/Datums.h>
+#include <App/ElementNamingUtils.h>
 #include <Gui/Action.h>
 #include <Gui/Application.h>
 #include <Gui/BitmapFactory.h>
@@ -70,6 +71,48 @@ using namespace SketcherGui;
 using namespace Part;
 using namespace Attacher;
 
+
+namespace
+{
+// A face picked through an App::Link is attached to the link, not to the linked original
+void retargetSupportToSelectedLinks(App::PropertyLinkSubList& support)
+{
+    std::vector<App::DocumentObject*> objs;
+    std::vector<std::string> subs;
+    bool anyLink = false;
+    const auto selection = Gui::Selection().getSelectionEx(
+        nullptr, App::DocumentObject::getClassTypeId(), Gui::ResolveMode::NoResolve);
+    for (const auto& sel : selection) {
+        auto top = const_cast<App::DocumentObject*>(sel.getObject());
+        if (!top || sel.getSubNames().empty()) {
+            return;
+        }
+        for (const auto& sub : sel.getSubNames()) {
+            std::vector<int> offsets;
+            auto path = top->getSubObjectList(sub.c_str(), &offsets);
+            const char* element = Data::findElementName(sub.c_str());
+            std::string container(sub.c_str(), element - sub.c_str());
+            std::string oldElement = Data::oldElementName(element);
+            size_t index = 0;
+            while (index < path.size() && !path[index]->isLink()) {
+                ++index;
+            }
+            if (index < path.size()) {
+                anyLink = true;
+                objs.push_back(path[index]);
+                subs.push_back(container.substr(offsets[index]) + oldElement);
+            }
+            else {
+                objs.push_back(path.back());
+                subs.push_back(oldElement);
+            }
+        }
+    }
+    if (anyLink) {
+        support.setValues(objs, subs);
+    }
+}
+}  // namespace
 
 namespace SketcherGui
 {
@@ -240,6 +283,7 @@ void CmdSketcherNewSketch::activated(int iMsg)
         std::vector<Gui::SelectionObject> objects = Gui::Selection().getSelectionEx();
         App::PropertyLinkSubList support;
         Gui::Selection().getAsPropertyLinkSubList(support);
+        retargetSupportToSelectedLinks(support);
         std::string supportString = support.getPyReprString();
 
         // create Sketch on Face

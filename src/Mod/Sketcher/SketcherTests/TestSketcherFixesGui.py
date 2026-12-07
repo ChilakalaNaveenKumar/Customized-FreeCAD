@@ -1069,3 +1069,49 @@ class TestSketcherFixesGui(SketcherGuiTestCase):
         )
         self.flush_gui(100)
         self.assertEqual(FreeCADGui.Selection.getSelectionEx(), [], "the drag selected the line")
+
+    def accept_modals_during(self, trigger):
+        timer = QtCore.QTimer()
+        timer.setInterval(20)
+
+        def poll():
+            dialog = QtGui.QApplication.activeModalWidget()
+            if dialog is not None:
+                dialog.accept()
+
+        timer.timeout.connect(poll)
+        timer.start()
+        try:
+            trigger()
+        finally:
+            timer.stop()
+        self.flush_gui(50)
+
+    # GH-22341
+    def test_new_sketch_on_a_face_of_a_linked_part_attaches_to_the_link(self):
+        part = self.doc.addObject("App::Part", "Part")
+        box = part.newObject("Part::Box", "Box")
+        link = self.doc.addObject("App::Link", "Link")
+        link.LinkedObject = part
+        link.Placement.Base = FreeCAD.Vector(100, 0, 0)
+        self.doc.recompute()
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(self.doc.Name, link.Name, box.Name + ".Face6")
+        before = set(o.Name for o in self.doc.Objects)
+        self.accept_modals_during(lambda: FreeCADGui.runCommand("Sketcher_NewSketch"))
+        FreeCADGui.getDocument(self.doc.Name).resetEdit()
+        self.flush_gui(50)
+        created = [o for o in self.doc.Objects if o.Name not in before]
+        self.assertEqual(len(created), 1)
+        self.assertEqual(created[0].AttachmentSupport, [(link, (box.Name + ".Face6",))])
+        self.assertAlmostEqual(created[0].Placement.Base.x, 100.0, places=6)
+
+        # the same face picked on the original keeps the plain support
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(self.doc.Name, part.Name, box.Name + ".Face6")
+        before = set(o.Name for o in self.doc.Objects)
+        self.accept_modals_during(lambda: FreeCADGui.runCommand("Sketcher_NewSketch"))
+        FreeCADGui.getDocument(self.doc.Name).resetEdit()
+        self.flush_gui(50)
+        created = [o for o in self.doc.Objects if o.Name not in before]
+        self.assertEqual(created[0].AttachmentSupport, [(box, ("Face6",))])
