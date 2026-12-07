@@ -29,6 +29,7 @@
 # *   Werner Mayer 2003                                                     *
 # ***************************************************************************
 
+import keyword
 import os, sys
 import MakeAppTools
 import re
@@ -124,10 +125,7 @@ def validateApp(AppName):
         sys.stdout.write("Too short name: '" + AppName + "'\n")
         sys.exit()
     # name is long enough
-    clName = "class " + AppName + ": self=0"
-    try:
-        exec(clName)
-    except Exception:
+    if not AppName.isidentifier() or keyword.iskeyword(AppName):
         # Invalid class name
         sys.stdout.write("Invalid name: '" + AppName + "'\n")
         sys.exit()
@@ -135,6 +133,6 @@ def validateApp(AppName):
 
 sys.stdout.write("Please enter a name for your application:")
 sys.stdout.flush()
-AppName = sys.stdin.readline()[:-1]
+AppName = sys.stdin.readline().strip()
 validateApp(AppName)
 createApp(AppName)
