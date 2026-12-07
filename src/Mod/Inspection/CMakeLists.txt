@@ -10,7 +10,7 @@ set(Inspection_Scripts
 )
 
 if(BUILD_GUI)
-    list (APPEND Inspection_Scripts InitGui.py)
+    list (APPEND Inspection_Scripts InitGui.py TestInspectionGui.py)
 endif(BUILD_GUI)
 
 INSTALL(

@@ -463,7 +463,17 @@ float InspectNominalPoints::getDistance(const Base::Vector3f& point) const
     _pGrid->Position(pointd, x, y, z);
     _pGrid->GetCtGrids(countX, countY, countZ);
     _pGrid->GetGridLengths(lenX, lenY, lenZ);
-    const double cellSize = std::min({lenX, lenY, lenZ});
+    // Only axes with more than one cell can put a neighbour ring farther away
+    double cellSize = std::numeric_limits<double>::max();
+    if (countX > 1) {
+        cellSize = std::min(cellSize, lenX);
+    }
+    if (countY > 1) {
+        cellSize = std::min(cellSize, lenY);
+    }
+    if (countZ > 1) {
+        cellSize = std::min(cellSize, lenZ);
+    }
     const long maxRing = static_cast<long>(std::max({countX, countY, countZ}));
 
     // Search the cell of the point first, then ring after ring of neighbour cells. A cell in ring
@@ -479,17 +489,20 @@ float InspectNominalPoints::getDistance(const Base::Vector3f& point) const
             && static_cast<double>(ring - 1) * cellSize > static_cast<double>(_radius)) {
             break;
         }
-        for (long dx = -ring; dx <= ring; dx++) {
-            for (long dy = -ring; dy <= ring; dy++) {
-                for (long dz = -ring; dz <= ring; dz++) {
-                    if (std::max({std::labs(dx), std::labs(dy), std::labs(dz)}) != ring) {
-                        continue;
-                    }
-                    const long cx = static_cast<long>(x) + dx;
-                    const long cy = static_cast<long>(y) + dy;
-                    const long cz = static_cast<long>(z) + dz;
-                    if (cx < 0 || cy < 0 || cz < 0 || cx >= static_cast<long>(countX)
-                        || cy >= static_cast<long>(countY) || cz >= static_cast<long>(countZ)) {
+        const long px = static_cast<long>(x);
+        const long py = static_cast<long>(y);
+        const long pz = static_cast<long>(z);
+        const long x0 = std::max(px - ring, 0L);
+        const long x1 = std::min(px + ring, static_cast<long>(countX) - 1);
+        const long y0 = std::max(py - ring, 0L);
+        const long y1 = std::min(py + ring, static_cast<long>(countY) - 1);
+        const long z0 = std::max(pz - ring, 0L);
+        const long z1 = std::min(pz + ring, static_cast<long>(countZ) - 1);
+        for (long cx = x0; cx <= x1; cx++) {
+            for (long cy = y0; cy <= y1; cy++) {
+                for (long cz = z0; cz <= z1; cz++) {
+                    if (std::max({std::labs(cx - px), std::labs(cy - py), std::labs(cz - pz)})
+                        != ring) {
                         continue;
                     }
                     std::set<unsigned long> indices;
