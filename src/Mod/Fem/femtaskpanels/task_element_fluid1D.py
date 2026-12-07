@@ -478,11 +478,14 @@ class _TaskPanel(base_femtaskpanel._BaseTaskPanel):
         self.ColebrookeFormFactor = base_quantity_value
 
     def pump_characteristics_changed(self, row, column):
-        if column == 0:
-            self.PumpFlowRate[row] = float(
-                self.parameterWidget.tw_pump_characteristics.item(row, column).text()
-            )
-        else:
-            self.PumpHeadLoss[row] = float(
-                self.parameterWidget.tw_pump_characteristics.item(row, column).text()
-            )
+        table = self.parameterWidget.tw_pump_characteristics
+        values = self.PumpFlowRate if column == 0 else self.PumpHeadLoss
+        try:
+            value = float(table.item(row, column).text())
+        except ValueError:
+            # not a number, show the stored value again
+            if row < len(values):
+                table.item(row, column).setText(str(values[row]))
+            return
+        if row < len(values):
+            values[row] = value
