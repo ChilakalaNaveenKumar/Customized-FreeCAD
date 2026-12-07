@@ -22,11 +22,14 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <algorithm>
 #include <cstring>
 #include <limits>
+#include <unordered_map>
 
 #include <BRepAlgo.hxx>
 #include <BRepFilletAPI_MakeChamfer.hxx>
+#include <TopExp_Explorer.hxx>
 #include <TopExp.hxx>
 #include <TopoDS.hxx>
 #include <TopoDS_Edge.hxx>
@@ -43,6 +46,8 @@
 #include <Base/Tools.h>
 #include <Mod/Part/App/SignalException.h>
 #include <Mod/Part/App/TopoShape.h>
+#include <Mod/Part/App/TopoShapeMapper.h>
+#include <Mod/Part/App/TopoShapeOpCode.h>
 
 #include "FeatureChamfer.h"
 
@@ -161,21 +166,68 @@ App::DocumentObjectExecReturn* Chamfer::execute()
     if (static_cast<Part::ChamferType>(chamferType) == Part::ChamferType::distanceAngle) {
         size2 = angle;
     }
+    // An asymmetric chamfer of a selected face takes its size on the faces around that face
+    // (on the face itself when flipped) for every edge, not on whichever face comes first.
+    std::unordered_map<TopoDS_Shape, TopoDS_Shape, Part::ShapeHasher, Part::ShapeHasher> selectedFaces;
+    if (static_cast<Part::ChamferType>(chamferType) != Part::ChamferType::equalDistance
+        && !UseAllEdges.getValue()) {
+        for (const auto& face : getFaces(TopShape)) {
+            for (TopExp_Explorer exp(face.getShape(), TopAbs_EDGE); exp.More(); exp.Next()) {
+                selectedFaces.emplace(exp.Current(), face.getShape());
+            }
+        }
+    }
     try {
         TopoShape shape(0, getDocument()->getStringHasher());
         Part::SignalException sig;
-        const auto chamfer =
-            [&](TopoShape& result, const TopoShape& solid, const std::vector<TopoShape>& solidEdges) {
-                result.makeElementChamfer(
-                    solid,
-                    solidEdges,
-                    static_cast<Part::ChamferType>(chamferType),
-                    size,
-                    size2,
-                    nullptr,
-                    flipDirection ? Part::Flip::flip : Part::Flip::none
-                );
-            };
+        const auto chamfer = [&](TopoShape& result,
+                                 const TopoShape& solid,
+                                 const std::vector<TopoShape>& solidEdges) {
+            const bool known = !selectedFaces.empty()
+                && std::ranges::all_of(solidEdges, [&](const TopoShape& edge) {
+                       return !selectedFaces.contains(edge.getShape())
+                           || solid.findShape(selectedFaces.at(edge.getShape()));
+                   });
+            if (known) {
+                BRepFilletAPI_MakeChamfer mkChamfer(solid.getShape());
+                for (const auto& edge : solidEdges) {
+                    const auto faces = solid.findAncestorsShapes(edge.getShape(), TopAbs_FACE);
+                    if (faces.empty()) {
+                        FC_THROWM(Base::CADKernelError, "chamfer edge has no adjacent face");
+                    }
+                    // as without a selected face: the first face, the last one when flipped
+                    TopoDS_Shape face = flipDirection ? faces.back() : faces.front();
+                    const auto selected = selectedFaces.find(edge.getShape());
+                    if (selected != selectedFaces.end()) {
+                        const bool first = faces.front().IsSame(selected->second);
+                        face = (first == flipDirection) ? faces.front() : faces.back();
+                    }
+                    if (static_cast<Part::ChamferType>(chamferType)
+                        == Part::ChamferType::twoDistances) {
+                        mkChamfer.Add(size, size2, TopoDS::Edge(edge.getShape()), TopoDS::Face(face));
+                    }
+                    else {
+                        mkChamfer.AddDA(
+                            size,
+                            Base::toRadians(size2),
+                            TopoDS::Edge(edge.getShape()),
+                            TopoDS::Face(face)
+                        );
+                    }
+                }
+                result.makeElementShape(mkChamfer, solid, Part::OpCodes::Chamfer);
+                return;
+            }
+            result.makeElementChamfer(
+                solid,
+                solidEdges,
+                static_cast<Part::ChamferType>(chamferType),
+                size,
+                size2,
+                nullptr,
+                flipDirection ? Part::Flip::flip : Part::Flip::none
+            );
+        };
         try {
             chamfer(shape, TopShape, edges);
         }

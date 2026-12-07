@@ -241,3 +241,68 @@ class TestChamfer(unittest.TestCase):
             body.removeObject(dressUp)
             self.Doc.removeObject(dressUp.Name)
         self.assertAlmostEqual(removed, 29.391, 2)
+
+    def testAsymmetricChamferOfAFaceIsMeasuredFromThatFace(self):
+        """GH-29926: 'Distance and Angle' (and 'Two distances') on a selected face took the
+        size on the face for some edges and on the neighbouring wall for the others"""
+        import Part
+        from math import tan, radians
+
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.AttachmentSupport = (self.Doc.getObject("XY_Plane"), [""])
+        sketch.MapMode = "FlatFace"
+        corners = [(0, 0), (100, 0), (100, 100), (0, 100)]
+        for index, (x, y) in enumerate(corners):
+            nx, ny = corners[(index + 1) % 4]
+            sketch.addGeometry(Part.LineSegment(FreeCAD.Vector(x, y, 0), FreeCAD.Vector(nx, ny, 0)))
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = sketch
+        pad.Length = 100
+        self.Doc.recompute()
+
+        def faceAt(feature, z):
+            found = [
+                (index, face)
+                for index, face in enumerate(feature.Shape.Faces, 1)
+                if abs(face.BoundBox.ZMin - z) < 1e-6 and abs(face.BoundBox.ZMax - z) < 1e-6
+            ]
+            self.assertEqual(len(found), 1)
+            return found[0]
+
+        cases = (
+            ("Distance and Angle", {"Size": 10, "Angle": 60}, 10 * tan(radians(60)), 10),
+            ("Two distances", {"Size": 10, "Size2": 5}, 5, 10),
+        )
+        for kind, values, onFace, onWall in cases:
+            for flip in (False, True):
+                with self.subTest(kind=kind, flip=flip):
+                    # as for a first chamfer on a pad so far: the size is taken on the walls
+                    # around the selected face, and on the face itself when flipped
+                    inset = onWall if flip else onFace
+                    drop = onFace if flip else onWall
+                    base = pad
+                    # the report: the first face is fine, the opposite one done next is not
+                    for z, other in ((100, 100 - drop), (0, 100 - 2 * drop)):
+                        index, _ = faceAt(base, z)
+                        chamfer = body.newObject("PartDesign::Chamfer", "Chamfer")
+                        chamfer.Base = (base, ["Face%d" % index])
+                        chamfer.ChamferType = kind
+                        for name, value in values.items():
+                            setattr(chamfer, name, value)
+                        chamfer.FlipDirection = flip
+                        self.Doc.recompute()
+                        self.assertTrue(chamfer.isValid(), chamfer.getStatusString())
+                        _, face = faceAt(chamfer, z)
+                        self.assertAlmostEqual(face.Area, (100 - 2 * inset) ** 2, 4)
+                        walls = [f for f in chamfer.Shape.Faces if abs(f.normalAt(0, 0).z) < 1e-9]
+                        self.assertEqual(len(walls), 4)
+                        for wall in walls:
+                            self.assertAlmostEqual(wall.BoundBox.ZLength, other, 6)
+                        base = chamfer
+                    for obj in [o for o in body.Group if o.isDerivedFrom("PartDesign::Chamfer")][
+                        ::-1
+                    ]:
+                        body.removeObject(obj)
+                        self.Doc.removeObject(obj.Name)
+                    self.Doc.recompute()
