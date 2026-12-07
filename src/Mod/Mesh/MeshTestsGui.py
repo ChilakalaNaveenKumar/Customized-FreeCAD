@@ -104,6 +104,27 @@ def _press_task_button(role):
     return False
 
 
+def _drag_freehand(fractions):
+    """Drag a closed freehand polygon (fractions of the view size) over the active 3D view."""
+    from PySide6 import QtTest
+
+    viewer = [
+        w
+        for w in QtWidgets.QApplication.allWidgets()
+        if w.metaObject().className() == "Gui::View3DInventorViewer" and w.isVisible()
+    ][0]
+    view = viewer.viewport()
+    points = [(int(x * view.width()), int(y * view.height())) for x, y in fractions]
+    left, none = QtCore.Qt.LeftButton, QtCore.Qt.NoModifier
+    QtTest.QTest.mousePress(view, left, none, QtCore.QPoint(*points[0]))
+    for point in points[1:] + points[:1]:
+        _pump(50)
+        QtTest.QTest.mouseMove(view, QtCore.QPoint(*point))
+    QtTest.QTest.mouseRelease(view, left, none, QtCore.QPoint(*points[0]))
+    _pump(300)
+    return view
+
+
 class MeshFixesGuiTests(unittest.TestCase):
     def setUp(self):
         FreeCADGui.activateWorkbench("MeshWorkbench")
@@ -261,3 +282,28 @@ class MeshFixesGuiTests(unittest.TestCase):
         face_colors = meshes[0].FaceColors
         self.assertEqual(len(face_colors), meshes[0].Mesh.CountFacets)
         self.assertEqual(len({tuple(c)[:3] for c in face_colors}), 6)
+
+    def testVisibleOnlyRegionSelectionIncludesFacetZero(self):
+        # PIT-P1347: facet 0 was drawn in the background colour by the visibility pass
+        doc = self.newDoc("MeshVisible")
+        mesh = doc.addObject("Mesh::Feature", "Mesh")
+        mesh.Mesh = Mesh.Mesh(
+            [[(0, 0, 0), (10, 0, 0), (0, 10, 0)], [(10, 0, 0), (10, 10, 0), (0, 10, 0)]]
+        )
+        doc.recompute()
+        view = FreeCADGui.ActiveDocument.ActiveView
+        view.viewTop()
+        view.fitAll()
+        _pump(300)
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(mesh)
+        FreeCADGui.runCommand("Mesh_RemoveComponents")
+        _pump(300)
+        panel = FreeCADGui.getMainWindow()
+        panel.findChild(QtWidgets.QCheckBox, "visibleTriangles").setChecked(True)
+        panel.findChild(QtWidgets.QPushButton, "selectRegion").click()
+        _pump()
+        _drag_freehand([(0.01, 0.01), (0.99, 0.01), (0.99, 0.99), (0.01, 0.99)])
+        self.assertTrue(_press_task_button(QtWidgets.QDialogButtonBox.Ok))
+        self.assertEqual(mesh.Mesh.CountFacets, 0)
+        _press_task_button(QtWidgets.QDialogButtonBox.Close)
