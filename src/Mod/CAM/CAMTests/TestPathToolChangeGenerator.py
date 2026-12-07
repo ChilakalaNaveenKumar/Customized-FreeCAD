@@ -69,3 +69,8 @@ class TestPathToolChangeGenerator(PathTestUtils.PathTestBase):
         # negative spindlespeed
         args["spindlespeed"] = -10
         self.assertRaises(ValueError, generator.generate, **args)
+
+    def test60(self):
+        """A label with parentheses stays one comment."""
+        results = generator.generate(toolnumber=1, toollabel="Mill (6mm) fine")
+        self.assertEqual(results[0].Name, "(Mill [6mm] fine)")

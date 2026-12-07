@@ -62,7 +62,9 @@ def generate(toolnumber, toollabel, spindlespeed=0, spindledirection=SpindleDire
 
     commands = []
 
-    commands.append(Path.Command(f"({toollabel})"))
+    # a ')' inside the label would end the comment early
+    label = str(toollabel).replace("(", "[").replace(")", "]")
+    commands.append(Path.Command(f"({label})"))
     commands.append(Path.Command("M6", {"T": int(toolnumber)}))
 
     if spindledirection is SpindleDirection.OFF:
