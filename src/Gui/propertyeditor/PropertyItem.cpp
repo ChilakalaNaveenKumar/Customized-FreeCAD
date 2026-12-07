@@ -3126,7 +3126,7 @@ std::shared_ptr<EnumItems> getEnumItems(const QStringList& commonModes)  // NOLI
         if (!enumItems) {
             enumItems = std::make_shared<EnumItems>();
             for (int i = 0; i < index; ++i) {
-                enumItems->emplace_back(commonModes[i], mode);
+                enumItems->emplace_back(commonModes[i], commonModes[i]);
             }
         }
         auto children = enumItems;
