@@ -2,6 +2,7 @@
 
 SET(PlotMain_SRCS
     Plot.py
+    TestPlotGui.py
 )
 SOURCE_GROUP("" FILES ${PlotMain_SRCS})
 
