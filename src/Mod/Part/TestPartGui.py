@@ -30,7 +30,7 @@ import FreeCADGui
 import Part
 import PartGui
 import Sketcher
-from PySide import QtWidgets
+from PySide import QtCore, QtWidgets
 
 
 def findDockWidget(name):
@@ -189,12 +189,52 @@ class SectionCutTestCases(unittest.TestCase):
         grp.addObject(comp)
         self.Doc.recompute()
 
+        self.closePanel(self.openPanel())
+
+    def openPanel(self):
         FreeCADGui.runCommand("Part_SectionCut")
-        dw = findDockWidget("Section Cutting")
+        QtWidgets.QApplication.processEvents()
+        dw = findDockWidget("Section cutting")
         self.assertIsNotNone(dw, "No section cutting panel found")
+        return dw
+
+    def closePanel(self, dw):
         box = dw.findChild(QtWidgets.QDialogButtonBox)
-        button = box.button(QtWidgets.QDialogButtonBox.Close)
-        button.click()
+        box.button(QtWidgets.QDialogButtonBox.Close).click()
+        QtWidgets.QApplication.processEvents()
+        QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+        self.assertIsNone(findDockWidget("Section cutting"))
+
+    def testOpenDialogForBoxAndReopenWithCut(self):
+        self.Doc.addObject("Part::Box", "Box")
+        self.Doc.recompute()
+        dw = self.openPanel()
+        dw.findChild(QtWidgets.QGroupBox, "groupBoxX").setChecked(True)
+        QtWidgets.QApplication.processEvents()
+        self.assertIsNotNone(self.Doc.getObject("SectionCutX"))
+        self.closePanel(dw)
+        self.closePanel(self.openPanel())
+
+    # PIT-P0545
+    def testCutLinkGetsNestedContainerPlacements(self):
+        outer = self.Doc.addObject("App::Part", "Outer")
+        inner = self.Doc.addObject("App::Part", "Inner")
+        outer.addObject(inner)
+        box = self.Doc.addObject("Part::Box", "Box")
+        inner.addObject(box)
+        outer.Placement = FreeCAD.Placement(FreeCAD.Vector(10, 0, 0), FreeCAD.Rotation())
+        inner.Placement = FreeCAD.Placement(FreeCAD.Vector(0, 5, 0), FreeCAD.Rotation(0, 0, 90))
+        self.Doc.recompute()
+        dw = self.openPanel()
+        dw.findChild(QtWidgets.QGroupBox, "groupBoxX").setChecked(True)
+        QtWidgets.QApplication.processEvents()
+        links = [
+            o for o in self.Doc.Objects if o.isDerivedFrom("App::Link") and o.LinkedObject == box
+        ]
+        self.assertEqual(len(links), 1)
+        expected = outer.Placement.multiply(inner.Placement)
+        self.assertTrue(links[0].Placement.isSame(expected, 1e-9), links[0].Placement)
+        self.closePanel(dw)
 
     def tearDown(self):
         FreeCAD.closeDocument("SectionCut")

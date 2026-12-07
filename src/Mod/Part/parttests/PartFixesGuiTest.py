@@ -450,3 +450,151 @@ class PartFixesGuiTest(unittest.TestCase):
         self.assertEqual(len(tubes), 1)
         self.assertNotIn("Touched", tubes[0].State, "the command stopped before its recompute")
         self.assertTrue(tubes[0].Shape.isValid())
+
+    # PIT-P0525
+    def test_offset_and_thickness_delete_with_a_source_without_view_provider(self):
+        for type_id, prop in (("Part::Offset", "Source"), ("Part::Thickness", "Faces")):
+            with self.subTest(type_id=type_id):
+                source = self.doc.addObject("App::DocumentObject", "NoView")
+                self.assertIsNone(FreeCADGui.ActiveDocument.getObject(source.Name))
+                feature = self.doc.addObject(type_id, type_id.split(":")[-1])
+                setattr(feature, prop, (source, ["Face1"]) if prop == "Faces" else source)
+                FreeCADGui.Selection.clearSelection()
+                FreeCADGui.Selection.addSelection(feature)
+                name = feature.Name
+                FreeCADGui.runCommand("Std_Delete")
+                self.flush(50)
+                self.assertIsNone(self.doc.getObject(name))
+
+    # PIT-P0547
+    def test_attacher_resets_every_plane_after_one_was_deleted(self):
+        from pivy import coin
+
+        lone = self.doc.addObject("App::Plane", "Lone")
+        body = self.doc.addObject("PartDesign::Body", "Body")
+        datum = body.newObject("PartDesign::Plane", "DatumPlane")
+        self.doc.recompute()
+        planes = [o for o in body.Origin.OriginFeatures if o.isDerivedFrom("App::Plane")]
+
+        def scale(obj):
+            search = coin.SoSearchAction()
+            search.setType(coin.SoType.fromName("SoShapeScale"))
+            search.setSearchingAll(True)
+            search.apply(obj.ViewObject.RootNode)
+            return float(search.getPath().getTail().getField("scaleFactor").get().getString())
+
+        before = [scale(p) for p in planes]
+        FreeCADGui.ActiveDocument.setEdit(datum.Name)
+        self.flush(100)
+        self.assertNotEqual([scale(p) for p in planes], before, "attacher did not enlarge planes")
+        self.doc.UndoMode = 0  # nothing keeps the deleted plane's view provider alive
+        self.doc.removeObject(lone.Name)
+        self.flush(50)
+        QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+        FreeCADGui.Control.closeDialog()
+        FreeCADGui.ActiveDocument.resetEdit()
+        self.flush(100)
+        self.assertEqual([scale(p) for p in planes], before)
+
+    # PIT-P0527
+    def test_curve_net_shows_a_shape_with_a_degenerated_edge(self):
+        import os
+        import tempfile
+
+        import Part
+
+        path = os.path.join(tempfile.mkdtemp(), "sphere.brep")
+        Part.makeSphere(5).exportBrep(path)
+        net = self.doc.addObject("Part::CurveNet", "CurveNet")
+        self.assertEqual(net.ViewObject.TypeId, "PartGui::ViewProviderCurveNet")
+        net.FileName = path
+        self.doc.recompute()
+        self.flush(50)
+        self.assertTrue(any(e.Degenerated for e in net.Shape.Edges))
+        self.assertTrue(net.ViewObject.Visibility)
+
+    # PIT-P0530
+    def test_custom_feature_view_shows_its_own_shape(self):
+        from pivy import coin
+
+        import Part
+
+        custom = self.doc.addObject("Part::CustomFeature", "Custom")
+        custom.Shape = Part.makeBox(1, 1, 1)
+        self.doc.recompute()
+        FreeCADGui.ActiveDocument.ActiveView.fitAll()
+        self.flush(50)
+        search = coin.SoSearchAction()
+        search.setType(coin.SoType.fromName("SoBrepFaceSet"))
+        search.setInterest(coin.SoSearchAction.ALL)
+        search.setSearchingAll(True)
+        search.apply(custom.ViewObject.RootNode)
+        paths = search.getPaths()
+        root = custom.ViewObject.RootNode
+        child = root.getChild(root.getNumChildren() - 1)  # provider made for the Shape property
+        own = [
+            paths[i].getTail()
+            for i in range(paths.getLength())
+            if paths[i].getTail().getField("coordIndex").getNum() > 0
+            and paths[i].getNode(1) != child
+        ]
+        self.assertTrue(own, "the custom view provider did not build its own faces")
+
+    # PIT-P0550
+    def test_check_geometry_result_selects_object_with_dotted_label(self):
+        import Part
+
+        bowtie = Part.makePolygon(
+            [
+                FreeCAD.Vector(*p)
+                for p in ((0, 0, 0), (10, 10, 0), (10, 0, 0), (0, 10, 0), (0, 0, 0))
+            ]
+        )
+        feature = self.doc.addObject("Part::Feature", "Bowtie")
+        feature.Label = "v1.2.bowtie"
+        feature.Shape = Part.Face(Part.Plane(), bowtie)
+        self.doc.recompute()
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(feature)
+        params = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Part/CheckGeometry")
+        self.addCleanup(params.SetBool, "AutoRun", params.GetBool("AutoRun", False))
+        params.SetBool("AutoRun", True)
+        FreeCADGui.runCommand("Part_CheckGeometry")
+        self.flush(100)
+
+        def in_results(widget):
+            while widget is not None:
+                if widget.metaObject().className() == "PartGui::TaskCheckGeometryResults":
+                    return True
+                widget = widget.parent()
+            return False
+
+        views = [
+            v
+            for v in FreeCADGui.getMainWindow().findChildren(QtGui.QTreeView)
+            if in_results(v) and v.model() is not None and v.model().rowCount() > 0
+        ]
+        self.assertTrue(views, "no check geometry results")
+        view = views[-1]
+        model = view.model()
+        indexes = []
+
+        def collect(parent):
+            for row in range(model.rowCount(parent)):
+                index = model.index(row, 0, parent)
+                indexes.append(index)
+                collect(index)
+
+        collect(QtCore.QModelIndex())
+        selected = False
+        for index in indexes:
+            FreeCADGui.Selection.clearSelection()
+            view.setCurrentIndex(index)
+            self.flush()
+            if any(
+                s.Object == feature and s.SubElementNames
+                for s in FreeCADGui.Selection.getSelectionEx()
+            ):
+                selected = True
+                break
+        self.assertTrue(selected, "no result row selected a sub-element of the object")
