@@ -97,7 +97,7 @@ def matchToolController(op, toolnumber):
     for tc in toolcontrollers:
         if tc.ToolNumber == toolnumber:
             return tc
-    return toolcontrollers[0]
+    return toolcontrollers[0] if toolcontrollers else None
 
 
 def _isImportEnvironmentReady():
@@ -156,7 +156,7 @@ def parse(inputstring):
         # remove line numbers
         if lin[0].upper() in ["N"]:
             lin = lin.split(" ", 1)
-            if len(lin) >= 1:
+            if len(lin) > 1:
                 lin = lin[1].strip()
             else:
                 continue
@@ -234,7 +234,9 @@ def insert(filename, docname=None):
 
         # Set the gcode and try to match a tool controller
         obj.Gcode = gcode
-        obj.ToolController = matchToolController(obj, toolNumber)
+        toolController = matchToolController(obj, toolNumber)
+        if toolController:
+            obj.ToolController = toolController
         if docname:
             obj.Label = obj.Label + "_" + docname
 

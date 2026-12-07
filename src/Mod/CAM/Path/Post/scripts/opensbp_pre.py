@@ -182,10 +182,13 @@ def parse(inputstring):
                     speed = lastfeedspeed[words[0][1]]
 
             last[words[0][1]] = words[1]
-            output += s
-            for key, val in last.items():
-                if val is not None:
-                    output += key + str(val) + " F" + speed + "\n"
+            output += (
+                s
+                + " ".join(key + str(val) for key, val in last.items() if val is not None)
+                + " F"
+                + speed
+                + "\n"
+            )
 
         if words[0] in ["JS"]:  # set jog speed
             for i in range(1, len(words)):

@@ -534,3 +534,16 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
                 feeds[(round(p["X"]), round(p["Y"]))] = p["F"]
         self.assertEqual(feeds[(100, 0)], 1400)
         self.assertEqual(feeds[(0, 300)], 2900)
+
+    def test125_gcode_importer_survives_a_line_with_only_a_line_number(self):
+        module = importlib.import_module("Path.Post.scripts.gcode_pre")
+        self.assertEqual(module.parse("N10\nG1 X1 Y2\nN20 G1 X3\n"), ["G1 X1 Y2", "G1 X3"])
+        from unittest.mock import patch
+
+        with patch.object(module.PathUtils, "getToolControllers", return_value=[]):
+            self.assertIsNone(module.matchToolController(None, 3))
+
+    def test126_opensbp_importer_writes_one_complete_line_per_axis_move(self):
+        module = importlib.import_module("Path.Post.scripts.opensbp_pre")
+        lines = module.parse("MX,5\nMY,7\nMZ,-1\n")[0].splitlines()
+        self.assertEqual(lines, ["G1 X5 F50", "G1 X5 Y7 F50", "G1 X5 Y7 Z-1 F50"])
