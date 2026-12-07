@@ -120,6 +120,14 @@ void PropertyQuantity::setPyObject(PyObject* value)
 void PropertyQuantity::setPathValue(const ObjectIdentifier& /*path*/, const boost::any& value)
 {
     auto q = App::anyToQuantity(value);
+    if (!q.isDimensionless()) {
+        // only the generic quantity types take the result's unit: a Length must stay a Length
+        const bool generic = getTypeId() == PropertyQuantity::getClassTypeId()
+            || getTypeId() == PropertyQuantityConstraint::getClassTypeId();
+        if (!generic && _Unit != q.getUnit()) {
+            throw Base::UnitsMismatchError("Expression result unit does not match the property");
+        }
+    }
     aboutToSetValue();
     if (!q.isDimensionless()) {
         _Unit = q.getUnit();

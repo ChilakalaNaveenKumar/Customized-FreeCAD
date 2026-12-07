@@ -964,3 +964,28 @@ TEST(PropertyPythonObjectRestore, doesNotImportUnknownParentPackage)
     Base::PyGILStateLocker lock;
     EXPECT_FALSE(imported.isTrue());
 }
+
+// PIT-P0106: an expression cannot turn a Length into a time; a generic Quantity takes its unit
+TEST(PropertyQuantityExpression, typedPropertyKeepsItsUnit)
+{
+    tests::initApplication();
+    Base::Interpreter().runString(
+        "import FreeCAD\n"
+        "_ud = FreeCAD.newDocument('UnitExpr')\n"
+        "_uo = _ud.addObject('App::FeaturePython', 'F')\n"
+        "_uo.addProperty('App::PropertyLength', 'L')\n"
+        "_uo.setExpression('L', '5 s')\n"
+        "_ug = _ud.addObject('App::FeaturePython', 'G')\n"
+        "_ug.addProperty('App::PropertyQuantity', 'Q')\n"
+        "_ug.setExpression('Q', '5 s')\n"
+        "_ud.recompute()\n"
+        "_uresult = (_uo.L.Unit == FreeCAD.Units.Unit('mm'), _ug.Q.Unit == "
+        "FreeCAD.Units.Unit('s'))\n"
+        "FreeCAD.closeDocument(_ud.Name)\n"
+    );
+    Base::PyGILStateLocker lock;
+    Py::Object result = Base::Interpreter().runStringObject("_uresult");
+    Py::Tuple flags(result);
+    EXPECT_TRUE(flags[0].isTrue());
+    EXPECT_TRUE(flags[1].isTrue());
+}
