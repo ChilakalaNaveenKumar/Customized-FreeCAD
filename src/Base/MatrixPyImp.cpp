@@ -22,6 +22,7 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <cmath>
 #include <limits>
 
 #include "GeometryPyCXX.h"
@@ -37,6 +38,25 @@
 using namespace Base;
 
 // returns a string which represents the object e.g. when printed in python
+namespace
+{
+// Singularity relative to the row sizes (Hadamard bound), so a uniformly small but
+// regular matrix (e.g. scale 1e-6) is not refused like an absolute determinant test does
+bool isInvertible(const Base::Matrix4D& mat)
+{
+    double bound = 1.0;
+    for (int i = 0; i < 4; ++i) {
+        double row = 0.0;
+        for (int j = 0; j < 4; ++j) {
+            row += mat[i][j] * mat[i][j];
+        }
+        bound *= std::sqrt(row);
+    }
+    return bound > 0.0
+        && std::fabs(mat.determinant()) > std::numeric_limits<double>::epsilon() * bound;
+}
+}  // namespace
+
 std::string MatrixPy::representation() const
 {
     const Matrix4D& m = *(this->getMatrixPtr());
@@ -220,7 +240,7 @@ PyObject* MatrixPy::number_power_handler(PyObject* self, PyObject* other, PyObje
     }
 
     if (b < 0) {
-        if (fabs(a.determinant()) > std::numeric_limits<double>::epsilon()) {
+        if (isInvertible(a)) {
             a.inverseGauss();
         }
         else {
@@ -675,7 +695,7 @@ PyObject* MatrixPy::invert()
 {
     PY_TRY
     {
-        if (fabs(getMatrixPtr()->determinant()) > std::numeric_limits<double>::epsilon()) {
+        if (isInvertible(*getMatrixPtr())) {
             getMatrixPtr()->inverseGauss();
             Py_Return;
         }
@@ -690,7 +710,7 @@ PyObject* MatrixPy::inverse() const
 {
     PY_TRY
     {
-        if (fabs(getMatrixPtr()->determinant()) > std::numeric_limits<double>::epsilon()) {
+        if (isInvertible(*getMatrixPtr())) {
             Matrix4D m = *getMatrixPtr();
             m.inverseGauss();
             return new MatrixPy(m);
