@@ -117,6 +117,7 @@ SbBool OpenSCADNavigationStyle::processSoEvent(const SoEvent* const ev)
             case SoMouseButtonEvent::BUTTON1:
                 this->lockrecenter = true;
                 this->button1down = press;
+                updateSelectionStartPosition(press, pos);
                 if (press && (curmode == NavigationStyle::SEEK_WAIT_MODE)) {
                     newmode = NavigationStyle::SEEK_MODE;
                     this->seekToPoint(pos);  // implicitly calls interactiveCountInc()
@@ -193,7 +194,11 @@ SbBool OpenSCADNavigationStyle::processSoEvent(const SoEvent* const ev)
             if (button1down && isDraggerUnderCursor(ev->getPosition())) {
                 newmode = NavigationStyle::INTERACT;
             }
-            else {
+            // a shaky click must still select: orbit only past the drag distance (PIT-P0311)
+            else if (
+                !selectionStartPosition
+                || SbVec2f(pos - *selectionStartPosition).length() > selectionMoveThreshold()
+            ) {
                 newmode = NavigationStyle::DRAGGING;
                 saveCursorPosition(ev);
                 this->centerTime = ev->getTime();
