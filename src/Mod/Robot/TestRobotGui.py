@@ -38,6 +38,20 @@ class TestRobotGui(unittest.TestCase):
         QtCore.QTimer.singleShot(100, loop.quit)
         loop.exec_()
 
+    def watcherSlider(self, enabled=True):
+        # the task view updates its watchers a little later than the selection
+        for _ in range(30):
+            slider = [
+                w
+                for w in QtWidgets.QApplication.allWidgets()
+                if isinstance(w, QtWidgets.QSlider)
+                if w.objectName() == "horizontalSlider_Axis1"
+            ][0]
+            if enabled is None or slider.isEnabled() == enabled:
+                return slider
+            self.pump()
+        return slider
+
     def select(self, *objs):
         for obj in objs:
             FreeCADGui.Selection.addSelection(obj)
@@ -55,16 +69,9 @@ class TestRobotGui(unittest.TestCase):
 
     def testSliderDragIsOneUndoStep(self):
         # PIT-P1387: one drag of an axis slider in the task panel is one undo step
+        # the axis panel shown by the selection watcher (an edit dialog would hide it)
         self.select(self.robot)
-        self.pump()
-        FreeCADGui.ActiveDocument.setEdit(self.robot.Name)
-        self.pump()
-        slider = [
-            w
-            for w in QtWidgets.QApplication.allWidgets()
-            if isinstance(w, QtWidgets.QSlider)
-            if w.objectName() == "horizontalSlider_Axis1"
-        ][0]
+        slider = self.watcherSlider()
         before = self.robot.Axis1
         self.doc.clearUndos()
         for position in (slider.minimum(), slider.maximum()):
@@ -82,12 +89,7 @@ class TestRobotGui(unittest.TestCase):
     def testAxisSliderWithoutRobotIsInert(self):
         # OUR-MSO-03: the selection watcher's panel kept the robot after deselection; its slider crashed
         def slider():
-            return [
-                w
-                for w in QtWidgets.QApplication.allWidgets()
-                if isinstance(w, QtWidgets.QSlider)
-                if w.objectName() == "horizontalSlider_Axis1"
-            ][0]
+            return self.watcherSlider(enabled=None)
 
         def drag(position):
             s = slider()
@@ -96,18 +98,50 @@ class TestRobotGui(unittest.TestCase):
             s.setSliderDown(False)
 
         self.select(self.robot)
-        self.pump()
-        self.assertTrue(slider().isEnabled())
+        self.assertTrue(self.watcherSlider().isEnabled())
         FreeCADGui.Selection.clearSelection()
-        self.pump()
-        self.assertFalse(slider().isEnabled())
+        self.assertFalse(self.watcherSlider(enabled=False).isEnabled())
         before = self.robot.Axis1
         drag(slider().minimum() + 10)
         self.assertEqual(self.robot.Axis1, before)
         self.select(self.robot)
-        self.pump()
+        self.watcherSlider()
         drag(slider().minimum() + 10)
         self.assertNotEqual(self.robot.Axis1, before)
+
+    def testCreateRobotUsesFreeCADFileDialogs(self):
+        # PIT-P1386: Robot_Create's file dialogs follow the FreeCAD dialog preference
+        import os
+        import tempfile
+
+        folder = tempfile.mkdtemp()
+        paths = [os.path.join(folder, "r.wrl"), os.path.join(folder, "r.csv")]
+        for path in paths:
+            open(path, "w").close()
+        pending = list(paths)
+        finished = []
+
+        def answer():
+            dialog = QtWidgets.QApplication.activeModalWidget()
+            if isinstance(dialog, QtWidgets.QFileDialog) and dialog.isVisible() and pending:
+                # the non-native dialog lists the folder asynchronously: accept once it holds the file
+                dialog.selectFile(pending[0])
+                if dialog.selectedFiles() == pending[:1]:
+                    pending.pop(0)
+                    dialog.accept()
+            if pending and not finished:
+                QtCore.QTimer.singleShot(100, answer)
+
+        count = len(self.doc.Objects)
+        QtCore.QTimer.singleShot(100, answer)
+        FreeCADGui.runCommand("Robot_Create")
+        finished.append(True)
+        self.pump()
+        self.assertEqual(pending, [])
+        robots = self.doc.Objects[count:]
+        self.assertEqual(len(robots), 1)
+        self.assertEqual(os.path.basename(robots[0].RobotVrmlFile), "r.wrl")
+        self.assertEqual(os.path.basename(robots[0].RobotKinematicFile), "r.csv")
 
     def pressTaskButton(self, role):
         for box in FreeCADGui.getMainWindow().findChildren(QtWidgets.QDialogButtonBox):

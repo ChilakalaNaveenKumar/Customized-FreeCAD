@@ -43,18 +43,19 @@
 using namespace std;
 using namespace RobotGui;
 
-#include <QFileDialog>
+#include <QFileInfo>
+#include <Gui/FileDialog.h>
 
 namespace
 {
 
 std::string getWrl(const QString& hint_directory)
 {
-    QString fileName = QFileDialog::getOpenFileName(
+    QString fileName = Gui::FileDialog::getOpenFileName(
         Gui::getMainWindow(),
         QObject::tr("Select VRML file for Robot"),
         hint_directory,
-        QObject::tr("VRML Files (*.wrl *.vrml)")
+        {{QObject::tr("VRML Files"), {"*.wrl", "*.vrml"}}}
     );
 
     return fileName.toStdString();
@@ -64,11 +65,11 @@ std::string getCsv(const std::string& wrl_path)
 {
     QFileInfo wrlInfo(QString::fromStdString(wrl_path));
     QString hintDir = wrlInfo.absolutePath();
-    QString fileName = QFileDialog::getOpenFileName(
+    QString fileName = Gui::FileDialog::getOpenFileName(
         Gui::getMainWindow(),
         QObject::tr("Select Kinematic CSV file for Robot"),
         hintDir,
-        QObject::tr("CSV Files (*.csv)")
+        {{QObject::tr("CSV Files"), {"*.csv"}}}
     );
     return fileName.toStdString();
 }
