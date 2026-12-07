@@ -1058,6 +1058,15 @@ def get_architectural_contents(
                     if is_confirmed_hosted:
                         children_to_add_to_queue_next.append(element_to_check)
                         processed_or_queued_names.add(element_to_check.Name)  # Mark as queued
+                        # Links of a hosted element are hosted too (GH-32883)
+                        for link in element_to_check.InList:
+                            if (
+                                link.isDerivedFrom("App::Link")
+                                and link.getLinkedObject() == element_to_check
+                                and link.Name not in processed_or_queued_names
+                            ):
+                                children_to_add_to_queue_next.append(link)
+                                processed_or_queued_names.add(link.Name)
 
         # 3. Components from .Additions list (e.g., walls added to a main wall)
         if include_components_from_additions and hasattr(obj, "Additions") and obj.Additions:

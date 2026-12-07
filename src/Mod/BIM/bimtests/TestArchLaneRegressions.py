@@ -563,3 +563,25 @@ class TestArchLaneRegressions(TestArchBase.TestArchBase):
         kinds = [r.RepresentationType for r in openings[0].Representation.Representations]
         self.assertIn("Brep", kinds)
         self.assertNotIn("SweptSolid", kinds)
+
+    def test_contents_of_a_wall_include_links_of_its_windows(self):  # OUR-BIM-07 GH-32883
+        line = Draft.make_line(App.Vector(0, 0, 0), App.Vector(4000, 0, 0))
+        wall = Arch.makeWall(line, width=200, height=3000)
+        window = self._window()
+        window.Hosts = [wall]
+        link = self.document.addObject("App::Link", "WindowLink")
+        link.LinkedObject = window
+        link.Placement.Base = App.Vector(2000, 0, 0)
+        self.document.recompute()
+        contents = Arch.get_architectural_contents([wall])
+        self.assertIn(window, contents)
+        self.assertIn(link, contents)
+        import os
+        import tempfile
+        import ifcopenshell
+        from importers import exportIFC
+
+        path = os.path.join(tempfile.mkdtemp(), "links.ifc")
+        exportIFC.export([wall], path)
+        names = sorted(w.Name for w in ifcopenshell.open(path).by_type("IfcWindow"))
+        self.assertEqual(names, sorted([window.Label, link.Label]))
