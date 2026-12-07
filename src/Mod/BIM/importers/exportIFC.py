@@ -2607,31 +2607,43 @@ def getRepresentation(
         shapecolor = None
         diffusecolor = None
         transparency = 0.0
+        # a link without a color of its own takes the one of its linked object
+        source = obj
+        if obj.isDerivedFrom("App::Link"):
+            linked = obj.getLinkedObject(True)
+            if linked and linked != obj:
+                source = linked
         if colors:
             # color dict is given
-            if obj.Name in colors:
-                color = colors[obj.Name]
+            name = obj.Name if obj.Name in colors else source.Name
+            if name in colors:
+                color = colors[name]
                 shapecolor = color
                 if isinstance(color[0], tuple):
                     # this is a diffusecolor. For now, use the first color - #TODO: Support per-face colors
-                    diffusecolor = color
+                    if source is obj:
+                        diffusecolor = color
                     shapecolor = color[0]
         elif (not subtraction) and obj.isDerivedFrom("App::Link") and getLinkColor(obj):
             # the color set on the link itself, not the one of its linked object
             shapecolor = getLinkColor(obj)[:3]
             transparency = getLinkColor(obj)[3]
-        elif FreeCAD.GuiUp and (not subtraction) and hasattr(obj.ViewObject, "ShapeColor"):
+        elif (
+            FreeCAD.GuiUp
+            and (not subtraction)
+            and hasattr(getattr(source, "ViewObject", None), "ShapeColor")
+        ):
             # every object gets a surface style. If the obj has a material, the surfstyle
             # is named after it. Revit will treat surfacestyles as materials (and discard
             # actual ifcmaterial)
-            shapecolor = obj.ViewObject.ShapeColor[:3]
-            transparency = obj.ViewObject.Transparency / 100.0
+            shapecolor = source.ViewObject.ShapeColor[:3]
+            transparency = source.ViewObject.Transparency / 100.0
             if transparency == 1:
                 # fix buggy fully transparent materials
                 # TODO there is some problem somewhere in ShapeAppearance that needs solving.
                 transparency = 0.0
-            if hasattr(obj.ViewObject, "DiffuseColor"):
-                diffusecolor = obj.ViewObject.DiffuseColor
+            if source is obj and hasattr(source.ViewObject, "DiffuseColor"):
+                diffusecolor = source.ViewObject.DiffuseColor
         if shapecolor and (shapetype != "clone"):  # cloned objects are already colored
             key = None
             rgbt = [shapecolor + (transparency,)] * len(shapes)

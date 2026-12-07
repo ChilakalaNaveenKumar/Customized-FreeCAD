@@ -695,3 +695,35 @@ class TestArchRegressions(TestArchBase.TestArchBase):
         door.OperationType = "SLIDING_TO_LEFT"
         provider.invertOpening()
         self.assertEqual(door.OperationType, "SLIDING_TO_LEFT")
+
+    def test_ifc_export_of_a_scaled_link_keeps_the_color_of_its_linked_object(self):
+        """A link that takes the Brep route and has no color of its own is styled like its object."""
+        import ifcopenshell
+        from importers import exportIFC
+
+        box = self.document.addObject("Part::Box", "Src")
+        link = self.document.addObject("App::Link", "ScaledLink")
+        link.LinkedObject = box
+        link.ScaleVector = App.Vector(2, 1, 1)
+        link.Label = "ScaledLink"
+        self.document.recompute()
+        prefs = exportIFC.getPreferences()
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "link.ifc")
+            exportIFC.export([box, link], path, colors={"Src": (1.0, 0.0, 0.0)}, preferences=prefs)
+            ifcfile = ifcopenshell.open(path)
+        colors = set()
+        for product in ifcfile.by_type("IfcProduct"):
+            if product.Name == "ScaledLink":
+                for item in product.Representation.Representations[0].Items:
+                    for styled in item.StyledByItem:
+                        for entity in ifcfile.traverse(styled):
+                            if entity.is_a("IfcColourRgb"):
+                                colors.add(
+                                    (
+                                        round(entity.Red, 3),
+                                        round(entity.Green, 3),
+                                        round(entity.Blue, 3),
+                                    )
+                                )
+        self.assertEqual(colors, {(1.0, 0.0, 0.0)})
