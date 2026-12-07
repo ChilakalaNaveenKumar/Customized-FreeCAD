@@ -1168,5 +1168,44 @@ class TechDrawGuiFixesTest(unittest.TestCase):
         self.assertIsNone(self.doc.getObject("ViewDim"))
 
 
+    def testDeletePageWhileViewsCompute(self):
+        """GH-33900: removing a page right after opening, while its views still compute, does not abort"""
+        import os
+        import tempfile
+
+        import Part
+
+        plate = Part.makeBox(80, 60, 8)
+        for x, y in ((15, 15), (65, 15), (15, 45), (65, 45), (40, 30)):
+            plate = plate.cut(Part.makeCylinder(5, 8, FreeCAD.Vector(x, y, 0)))
+        part = self.doc.addObject("Part::Feature", "Plate")
+        part.Shape = plate
+        for i, direction in enumerate(((0, 0, 1), (0, -1, 0), (0, 1, 0), (0, 0, -1), (1, 1, 1), (-1, -1, 1))):
+            view = self.doc.addObject("TechDraw::DrawViewPart", f"Plate{i}")
+            self.page.addView(view)
+            view.Source = [part]
+            view.Direction = FreeCAD.Vector(*direction)
+        self.doc.recompute()
+        self.waitForViews()
+        path = os.path.join(tempfile.mkdtemp(), "gh33900.FCStd")
+        self.doc.saveAs(path)
+        pageName = self.page.Name
+        FreeCAD.closeDocument(self.doc.Name)
+        self.doc = FreeCAD.newDocument("TDGuiFixes")
+        try:
+            for delay in (0, 20, 50, 100, 200, 400):
+                doc = FreeCAD.openDocument(path)
+                doc.getObject(pageName).ViewObject.show()
+                wait(delay)
+                doc.removeObject(pageName)
+                wait(50)
+                self.assertIsNone(doc.getObject(pageName))
+                FreeCAD.closeDocument(doc.Name)
+                wait(50)
+        finally:
+            os.remove(path)
+            os.rmdir(os.path.dirname(path))
+
+
 if __name__ == "__main__":
     unittest.main()

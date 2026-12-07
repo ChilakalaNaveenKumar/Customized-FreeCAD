@@ -269,7 +269,13 @@ DrawViewSection::~DrawViewSection()
 {
     // don't destroy this object while it has dependent threads running
     if (m_cutFuture.isRunning()) {
-        m_cutFuture.waitForFinished();
+        try {
+            m_cutFuture.waitForFinished();
+        }
+        catch (...) {
+            Base::Console().warning("{} - a background task failed while the view was deleted\n",
+                                    Label.getValue());
+        }
     }
 }
 
