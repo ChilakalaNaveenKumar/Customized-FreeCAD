@@ -1,0 +1,192 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Window checks for the Measure task panel and view provider. Run: FCGUI_PLATFORM=offscreen fcgui.sh measure_window_check.py (offscreen gives the keyboard focus the key test needs)"""
+
+import os
+import sys
+import tempfile
+import traceback
+
+import FreeCAD as App
+import FreeCADGui as Gui
+from PySide import QtCore, QtGui
+
+LOG = os.environ.get(
+    "MEASURE_WINDOW_LOG", os.path.join(tempfile.gettempdir(), "measure_window_check.log")
+)
+out = open(LOG, "w", buffering=1)
+bad = []
+
+
+def check(cond, msg):
+    out.write(("ok   " if cond else "FAIL ") + msg + "\n")
+    if not cond:
+        bad.append(msg)
+
+
+def pump(n=3):
+    for _ in range(n):
+        QtGui.QApplication.processEvents()
+
+
+def new_box_doc(name):
+    doc = App.newDocument(name)
+    box = doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    App.setActiveDocument(doc.Name)
+    return doc, box
+
+
+def start_measure(doc):
+    Gui.Selection.clearSelection()
+    Gui.runCommand("Std_Measure")
+    Gui.Selection.addSelection(doc.Name, "Box", "Vertex1", 0, 0, 0)
+    Gui.Selection.addSelection(doc.Name, "Box", "Vertex2", 0, 0, 0)
+    pump()
+    found = [o for o in doc.Objects if o.TypeId == "Measure::MeasureDistance"]
+    return found[0] if found else None
+
+
+def test_unit_dropdown_default():  # GH-30513
+    doc, box = new_box_doc("MUnit")
+    param = App.ParamGet("User parameter:BaseApp/Preferences/Units")
+    old = param.GetInt("UserSchema", 0)
+    try:
+        param.SetInt("UserSchema", 5)  # Building US
+        m = start_measure(doc)
+        check(m is not None, "a distance measurement is created from two vertices")
+        combos = [
+            c
+            for c in Gui.getMainWindow().findChildren(QtGui.QComboBox)
+            if c.count() and c.itemText(0) == "Default"
+        ]
+        check(
+            bool(combos) and combos[0].currentIndex() == 0,
+            "the unit dropdown starts on the schema default entry",
+        )
+        check(
+            m is not None and m.DisplayUnit == "",
+            "DisplayUnit stays empty so the active schema formats the result",
+        )
+    finally:
+        param.SetInt("UserSchema", old)
+        Gui.Control.closeDialog()
+        App.closeDocument(doc.Name)
+
+
+def test_typed_label_kept():  # GH-14119
+    doc, box = new_box_doc("MLabel")
+    m = start_measure(doc)
+    m.Label = "MyGap"
+    box.Placement = App.Placement(App.Vector(5, 0, 0), App.Rotation())
+    doc.recompute()
+    pump()
+    check(
+        m.Label.startswith("MyGap:"),
+        "label keeps the typed name before the result (got %r)" % m.Label,
+    )
+    Gui.Control.closeDialog()
+    App.closeDocument(doc.Name)
+
+
+def test_runaway_label_position_repaired():  # GH-34614
+    doc, box = new_box_doc("MLabelPos")
+    m = start_measure(doc)
+    m.ViewObject.LabelPosition = App.Vector(1e30, 2e30, 0)
+    path = os.path.join(tempfile.mkdtemp(), "labelpos.FCStd")
+    doc.saveAs(path)
+    Gui.Control.closeDialog()
+    App.closeDocument(doc.Name)
+    doc2 = App.openDocument(path)
+    m2 = [o for o in doc2.Objects if o.TypeId == "Measure::MeasureDistance"][0]
+    p = m2.ViewObject.LabelPosition
+    check(
+        abs(p.x) <= 1e9 and abs(p.y) <= 1e9 and abs(p.z) <= 1e9,
+        "a runaway label position is reset on load (got %s)" % (p,),
+    )
+    App.closeDocument(doc2.Name)
+
+
+def test_close_document_with_task_open():  # GH-30932, PIT-P1274
+    doc, box = new_box_doc("MClose")
+    m = start_measure(doc)
+    App.closeDocument(doc.Name)
+    pump(5)
+    check(
+        not Gui.Control.activeDialog(), "closing the document ends the measure task without a crash"
+    )
+
+
+def test_object_removed_behind_task():  # GH-33759
+    doc, box = new_box_doc("MRemoved")
+    m = start_measure(doc)
+    doc.removeObject(m.Name)
+    pump()
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc.Name, "Box", "Vertex3", 0, 0, 0)
+    Gui.Selection.addSelection(doc.Name, "Box", "Vertex4", 0, 0, 0)
+    pump(5)
+    Gui.Control.closeDialog()
+    pump()
+    check(True, "removing the measurement behind the task and selecting again does not crash")
+    App.closeDocument(doc.Name)
+
+
+def test_unsupported_selection_cleared_deferred():  # GH-19709
+    doc, box = new_box_doc("MUnsupported")
+    Gui.Selection.clearSelection()
+    Gui.runCommand("Std_Measure")
+    plane = doc.addObject("App::Plane", "Plane")
+    Gui.Selection.addSelection(doc.Name, plane.Name, "")
+    pump(5)
+    check(True, "selecting an object without a measure handler does not crash")
+    Gui.Control.closeDialog()
+    App.closeDocument(doc.Name)
+
+
+def test_return_escape_forwarded_to_foreign_editor():  # GH-16482
+    doc, box = new_box_doc("MKeys")
+    Gui.Selection.clearSelection()
+    Gui.runCommand("Std_Measure")
+    pump()
+    got = []
+
+    class Edit(QtGui.QLineEdit):
+        def keyPressEvent(self, e):
+            got.append(e.key())
+
+    mw = Gui.getMainWindow()
+    mw.show()
+    edit = Edit(mw)
+    edit.show()
+    edit.setFocus()
+    mw.activateWindow()
+    pump()
+    shortcuts = mw.findChildren(QtGui.QShortcut)
+    if QtGui.QApplication.focusWidget() is not edit:
+        out.write("SKIP no keyboard focus in this session\n")
+    else:
+        for sc in shortcuts:
+            if sc.key().toString() in ("Return", "Esc", "Escape", "Enter"):
+                sc.activated.emit()
+        pump()
+        check(
+            bool(got), "Return/Escape shortcuts reach a text editor outside the task (got %r)" % got
+        )
+        check(
+            bool(Gui.Control.activeDialog()),
+            "the measure task stays open while a foreign editor has the focus",
+        )
+    edit.deleteLater()
+    Gui.Control.closeDialog()
+    App.closeDocument(doc.Name)
+
+
+Gui.getMainWindow().showMinimized()
+for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
+    try:
+        t()
+    except Exception:
+        check(False, t.__name__ + " raised " + traceback.format_exc())
+out.write("FAILED %d\n" % len(bad) if bad else "ALL OK\n")
+out.close()
+os._exit(1 if bad else 0)
