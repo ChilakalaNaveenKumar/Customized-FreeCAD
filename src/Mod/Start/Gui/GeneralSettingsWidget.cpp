@@ -54,7 +54,6 @@ GeneralSettingsWidget::GeneralSettingsWidget(QWidget* parent)
 {
     setObjectName(QLatin1String("GeneralSettingsWidget"));
     setupUi();
-    qApp->installEventFilter(this);
 }
 
 void GeneralSettingsWidget::setupUi()
@@ -210,12 +209,13 @@ void GeneralSettingsWidget::onNavigationStyleChanged(int index)
     hGrp->SetASCII("NavigationStyle", navStyleName.constData());
 }
 
-bool GeneralSettingsWidget::eventFilter(QObject* object, QEvent* event)
+void GeneralSettingsWidget::changeEvent(QEvent* event)
 {
-    if (object == this && event->type() == QEvent::LanguageChange) {
-        this->retranslateUi();
+    // only this widget's own language change, no application-wide event filter needed
+    if (event->type() == QEvent::LanguageChange) {
+        retranslateUi();
     }
-    return QWidget::eventFilter(object, event);
+    QWidget::changeEvent(event);
 }
 
 void GeneralSettingsWidget::retranslateUi()

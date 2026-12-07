@@ -102,7 +102,6 @@ ThemeSelectorWidget::ThemeSelectorWidget(QWidget* parent)
         preselectThemeFromSystemSettings();
     }
     setupUi();
-    qApp->installEventFilter(this);
 }
 
 
@@ -238,12 +237,13 @@ void ThemeSelectorWidget::themeChanged(Theme newTheme)
     }
 }
 
-bool ThemeSelectorWidget::eventFilter(QObject* object, QEvent* event)
+void ThemeSelectorWidget::changeEvent(QEvent* event)
 {
-    if (object == this && event->type() == QEvent::LanguageChange) {
-        this->retranslateUi();
+    // only this widget's own language change, no application-wide event filter needed
+    if (event->type() == QEvent::LanguageChange) {
+        retranslateUi();
     }
-    return QWidget::eventFilter(object, event);
+    QWidget::changeEvent(event);
 }
 
 void ThemeSelectorWidget::retranslateUi()

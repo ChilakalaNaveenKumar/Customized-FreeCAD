@@ -50,7 +50,6 @@ FirstStartWidget::FirstStartWidget(QWidget* parent)
 {
     setObjectName(QLatin1String("FirstStartWidget"));
     setupUi();
-    qApp->installEventFilter(this);
 }
 
 void FirstStartWidget::setupUi()
@@ -78,12 +77,13 @@ void FirstStartWidget::setupUi()
     retranslateUi();
 }
 
-bool FirstStartWidget::eventFilter(QObject* object, QEvent* event)
+void FirstStartWidget::changeEvent(QEvent* event)
 {
-    if (object == this && event->type() == QEvent::LanguageChange) {
-        this->retranslateUi();
+    // only this widget's own language change, no application-wide event filter needed
+    if (event->type() == QEvent::LanguageChange) {
+        retranslateUi();
     }
-    return QWidget::eventFilter(object, event);
+    QWidget::changeEvent(event);
 }
 
 void FirstStartWidget::retranslateUi()

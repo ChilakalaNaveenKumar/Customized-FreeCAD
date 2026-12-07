@@ -38,7 +38,7 @@ class GeneralSettingsWidget: public QWidget
 public:
     explicit GeneralSettingsWidget(QWidget* parent = nullptr);
 
-    bool eventFilter(QObject* object, QEvent* event) override;
+    void changeEvent(QEvent* event) override;
 
 private:
     void retranslateUi();

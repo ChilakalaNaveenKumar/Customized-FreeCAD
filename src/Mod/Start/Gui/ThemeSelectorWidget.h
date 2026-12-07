@@ -46,7 +46,7 @@ class ThemeSelectorWidget: public QWidget
     Q_OBJECT
 public:
     explicit ThemeSelectorWidget(QWidget* parent = nullptr);
-    bool eventFilter(QObject* object, QEvent* event) override;
+    void changeEvent(QEvent* event) override;
 
 protected:
     void themeChanged(Theme newTheme);

@@ -40,7 +40,7 @@ class FirstStartWidget: public QGroupBox
     Q_OBJECT
 public:
     explicit FirstStartWidget(QWidget* parent = nullptr);
-    bool eventFilter(QObject* object, QEvent* event) override;
+    void changeEvent(QEvent* event) override;
     Q_SIGNAL void dismissed();
 
 private:
