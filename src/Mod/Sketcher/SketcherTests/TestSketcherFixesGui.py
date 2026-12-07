@@ -419,3 +419,55 @@ class TestSketcherFixesGui(SketcherGuiTestCase):
         bars = [tb for tb in mw.findChildren(QtGui.QToolBar) if tb.objectName() == "Structure"]
         self.assertTrue(bars, "No Structure toolbar")
         self.assertFalse(bars[0].isHidden(), "Structure toolbar hidden while editing")
+
+    # PIT-P0662
+    def test_zero_snap_angle_draws_a_finite_line(self):
+        import math
+
+        try:
+            from PySide6 import QtTest
+        except ImportError:
+            self.skipTest("QtTest is needed to hold Ctrl")
+        params = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Sketcher/Snap")
+        old = params.GetFloat("SnapAngle", 5.0)
+        self.addCleanup(params.SetFloat, "SnapAngle", old)
+        self.doc.recompute()
+        FreeCADGui.ActiveDocument.setEdit(self.sketch.Name)
+        self.flush_gui(150)
+        view = FreeCADGui.ActiveDocument.ActiveView
+        view.viewTop()
+        view.setCameraType("Orthographic")
+        self.flush_gui(100)
+        viewport = view.graphicsView().viewport()
+        ctrl = QtCore.Qt.ControlModifier
+
+        def draw_with_ctrl(row):
+            FreeCADGui.runCommand("Sketcher_CreateLine")
+            self.flush_gui(150)
+            y = viewport.height() * row // 4
+            start = QtCore.QPoint(viewport.width() // 3, y)
+            end = QtCore.QPoint(viewport.width() // 3 + 100, y - 30)
+            self.move(viewport, start)
+            self.click(viewport, start)
+            QtTest.QTest.keyPress(viewport, QtCore.Qt.Key_Control, ctrl)
+            QtTest.QTest.mouseMove(viewport, end)
+            self.flush_gui(100)
+            QtTest.QTest.mouseClick(viewport, QtCore.Qt.LeftButton, ctrl, end)
+            QtTest.QTest.keyRelease(viewport, QtCore.Qt.Key_Control)
+            self.flush_gui(150)
+            self.key_click(viewport, QtCore.Qt.Key_Escape)
+            line = self.sketch.Geometry[-1]
+            return line, math.degrees(
+                math.atan2(*reversed(tuple(line.EndPoint - line.StartPoint)[:2]))
+            )
+
+        # Ctrl snaps to the angle step: 45 degrees turns a ~17 degree line horizontal
+        params.SetFloat("SnapAngle", 45.0)
+        _, snapped = draw_with_ctrl(1)
+        self.assertAlmostEqual(snapped % 45.0, 0.0, places=6)
+        # a step of 0 means no snapping, not a division by zero
+        params.SetFloat("SnapAngle", 0.0)
+        line, free = draw_with_ctrl(3)
+        for value in (line.StartPoint.x, line.StartPoint.y, line.EndPoint.x, line.EndPoint.y):
+            self.assertTrue(math.isfinite(value), line)
+        self.assertGreater(abs(free % 45.0), 1.0)
