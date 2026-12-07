@@ -57,6 +57,7 @@
 #include "MainWindow.h"
 #include "MDIView.h"
 #include "NaviCube.h"
+#include "View3DInventor.h"
 #include "OverlayParams.h"
 #include "OverlayWidgets.h"
 #include "TaskView/TaskView.h"
@@ -725,7 +726,9 @@ public:
         }
 
         int naviCubeSize = NaviCube::getNaviCubeSize();
-        int naviCorner = OverlayParams::getDockOverlayCheckNaviCube()
+        // only 3D views show a navigation cube (GH-31777)
+        const bool hasNaviCube = qobject_cast<View3DInventor*>(getMainWindow()->activeWindow());
+        int naviCorner = OverlayParams::getDockOverlayCheckNaviCube() && hasNaviCube
             ? App::GetApplication()
                   .GetParameterGroupByPath("User parameter:BaseApp/Preferences/NaviCube")
                   ->GetInt("CornerNaviCube", 1)
