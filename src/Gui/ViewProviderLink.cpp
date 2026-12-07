@@ -2946,7 +2946,8 @@ bool ViewProviderLink::onDelete(const std::vector<std::string>&)
     }
 
     auto ext = getLinkExtension();
-    if (ext->isLinkMutated()) {
+    // a damaged object (e.g. a Python link restored without its proxy) has no link extension
+    if (ext && ext->isLinkMutated()) {
         auto linked = ext->getLinkedObjectValue();
         auto doc = ext->getContainer()->getDocument();
         if (linked->getDocument() == doc) {
