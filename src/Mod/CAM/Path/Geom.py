@@ -926,6 +926,7 @@ def combineHorizontalFaces(faces, keepOrder=False, z=0, tol=0.01):
     horizontal = []
     offset = 10.0
 
+    faces = [f.copy() for f in faces]  # the caller's faces stay where they are
     for f in faces:  # translate all faces to z
         f.translate(FreeCAD.Vector(0, 0, z - f.BoundBox.ZMin))
 

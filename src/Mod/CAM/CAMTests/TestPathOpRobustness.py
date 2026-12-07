@@ -296,3 +296,10 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
         )
         abbreviations = ToolBitShapeSvgIcon.get_abbreviations_from_svg(svg)
         self.assertEqual(abbreviations, {"CuttingEdgeLength": "C", "ShankDiameter": "S"})
+
+    def test105_combine_horizontal_faces_leaves_caller_faces(self):
+        face = Part.makePlane(10, 10, FreeCAD.Vector(0, 0, 5))
+        result = Path.Geom.combineHorizontalFaces([face], z=0)
+        self.assertEqual(len(result), 1)
+        self.assertAlmostEqual(face.BoundBox.ZMin, 5.0)
+        self.assertAlmostEqual(result[0].BoundBox.ZMin, 0.0)
