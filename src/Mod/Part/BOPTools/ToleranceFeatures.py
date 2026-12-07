@@ -63,8 +63,8 @@ def cmdCreateToleranceSetFeature(name, minTolerance=1e-7, maxTolerance=0):
     FreeCADGui.doCommand(
         "j = BOPTools.ToleranceFeatures.makeToleranceSet(name='{name}')".format(name=name)
     )
-    FreeCADGui.doCommand("j.minTolerance = {minTolerance}".format(minTolerance=minTolerance))
-    FreeCADGui.doCommand("j.maxTolerance = {maxTolerance}".format(maxTolerance=maxTolerance))
+    FreeCADGui.doCommand("j.MinTolerance = {minTolerance}".format(minTolerance=minTolerance))
+    FreeCADGui.doCommand("j.MaxTolerance = {maxTolerance}".format(maxTolerance=maxTolerance))
     FreeCADGui.doCommand(
         "j.Objects = {sel}".format(
             sel="[" + ", ".join(["App.ActiveDocument." + so.Object.Name for so in sel]) + "]"
@@ -142,27 +142,40 @@ class FeatureToleranceSet:
             locked=True,
         )
         obj.addProperty(
-            "App::PropertyLength", "minTolerance", "ToleranceSet", "0.1 nm", locked=True
+            "App::PropertyLength", "MinTolerance", "ToleranceSet", "0.1 nm", locked=True
         )
-        obj.addProperty("App::PropertyLength", "maxTolerance", "ToleranceSet", "0", locked=True)
+        obj.addProperty("App::PropertyLength", "MaxTolerance", "ToleranceSet", "0", locked=True)
         obj.Refine = getParamRefine()
 
         obj.Proxy = self
         self.Type = "FeatureToleranceSet"
 
     def onDocumentRestored(self, obj):
-        if not hasattr(obj, "maxTolerance"):
-            obj.addProperty("App::PropertyLength", "maxTolerance", "ToleranceSet", "0", locked=True)
+        # the tolerance properties were named in lower camel case before
+        for old_name, new_name, doc in (
+            ("minTolerance", "MinTolerance", "0.1 nm"),
+            ("maxTolerance", "MaxTolerance", "0"),
+        ):
+            if hasattr(obj, new_name):
+                continue
+            obj.addProperty("App::PropertyLength", new_name, "ToleranceSet", doc, locked=True)
+            if hasattr(obj, old_name):
+                setattr(obj, new_name, getattr(obj, old_name))
+                expression = dict(obj.ExpressionEngine).get(old_name)
+                obj.setPropertyStatus(old_name, "-LockDynamic")
+                obj.removeProperty(old_name)
+                if expression:
+                    obj.setExpression(new_name, expression)
 
     def execute(self, selfobj):
         shapes = []
         for obj in selfobj.Objects:
             sh = obj.Shape.copy(True, False)
-            sh.limitTolerance(selfobj.minTolerance, selfobj.maxTolerance)
+            sh.limitTolerance(selfobj.MinTolerance, selfobj.MaxTolerance)
             if selfobj.Refine:
-                sh.fix(selfobj.minTolerance, selfobj.minTolerance, selfobj.maxTolerance)
+                sh.fix(selfobj.MinTolerance, selfobj.MinTolerance, selfobj.MaxTolerance)
                 sh = sh.removeSplitter()
-                sh.fix(selfobj.minTolerance, selfobj.minTolerance, selfobj.maxTolerance)
+                sh.fix(selfobj.MinTolerance, selfobj.MinTolerance, selfobj.MaxTolerance)
             shapes.append(sh)
 
         if not shapes:

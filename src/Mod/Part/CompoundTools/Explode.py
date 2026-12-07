@@ -18,7 +18,20 @@ def explodeCompound(compound_obj, b_group=None):
     else:
         raise TypeError("Object must be App.GeoFeature with Part.Shape property")
 
-    n = len(sh.childShapes(False, False))
+    children = sh.childShapes(False, False)
+    n = len(children)
+    if n == 1 and children[0].ShapeType == "Compound":
+        # a compound wrapped in a compound: explode the wrapped one, or all pieces stay in one object
+        inner = makeCompoundFilter("{obj.Name}_inner".format(obj=compound_obj))
+        inner.Label = "{obj.Label}.0".format(obj=compound_obj)
+        inner.Base = compound_obj
+        inner.FilterType = "specific items"
+        inner.items = "0"
+        if inner.ViewObject is not None:
+            inner.ViewObject.DontUnhideOnDelete = True
+            inner.ViewObject.hide()
+        compound_obj.Document.recompute()
+        return explodeCompound(inner, b_group)
     if b_group is None:
         b_group = n > 1
     if b_group:

@@ -1514,6 +1514,41 @@ class PartDecisionTests(unittest.TestCase):
                 )
             self.assertEqual(filt.Shape.Solids[0].Faces[0].Surface.TypeId, "Part::GeomPlane")
 
+    def testToleranceSetPropertiesAreCapitalised(self):
+        # GH-24362: the old lower camel case names migrate on restore
+        import BOPTools.ToleranceFeatures as TF
+
+        obj = TF.makeToleranceSet("Tol")
+        self.assertTrue(hasattr(obj, "MinTolerance") and hasattr(obj, "MaxTolerance"))
+        self.assertFalse(hasattr(obj, "minTolerance"))
+        for name in ("MinTolerance", "MaxTolerance"):
+            obj.setPropertyStatus(name, "-LockDynamic")
+            obj.removeProperty(name)
+        obj.addProperty("App::PropertyLength", "minTolerance", "ToleranceSet", locked=True)
+        obj.addProperty("App::PropertyLength", "maxTolerance", "ToleranceSet", locked=True)
+        obj.minTolerance = 0.25
+        obj.maxTolerance = 0.5
+        obj.Proxy.onDocumentRestored(obj)
+        self.assertFalse(hasattr(obj, "minTolerance") or hasattr(obj, "maxTolerance"))
+        self.assertAlmostEqual(obj.MinTolerance.Value, 0.25)
+        self.assertAlmostEqual(obj.MaxTolerance.Value, 0.5)
+
+    def testExplodeCompoundOfNestedCompoundGivesOneObjectPerPiece(self):
+        # GH-30143: a compound wrapped in a compound stayed one object
+        from CompoundTools import Explode
+
+        V = FreeCAD.Vector
+        nested = Part.Compound(
+            [Part.Compound([Part.makeBox(1, 1, 1), Part.makeBox(1, 1, 1, V(5, 0, 0))])]
+        )
+        obj = self.doc.addObject("Part::Feature", "Nested")
+        obj.Shape = nested
+        group, pieces = Explode.explodeCompound(obj)
+        self.doc.recompute()
+        self.assertEqual(len(pieces), 2)
+        for piece in pieces:
+            self.assertEqual(len(piece.Shape.Solids), 1)
+
     def testShapeFixModesAcceptTriStateInts(self):
         # PIT-P0465: the OCCT default -1 can be set again from Python
         box = Part.makeBox(1, 1, 1)
