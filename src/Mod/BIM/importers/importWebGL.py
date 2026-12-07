@@ -225,9 +225,10 @@ def export(
             linkPlacement = obj.LinkPlacement
             while True:  # drill down to get to the actual obj
                 if obj.isDerivedFrom("App::Link"):
-                    if obj.ViewObject.OverrideMaterial:
+                    link_view = getattr(obj, "ViewObject", None)
+                    if link_view is not None and link_view.OverrideMaterial:
                         color = Draft.getrgb(
-                            obj.ViewObject.ShapeAppearance[0].DiffuseColor, testbw=False
+                            link_view.ShapeAppearance[0].DiffuseColor, testbw=False
                         )
                     obj = obj.LinkedObject
                     if hasattr(obj, "__len__"):
@@ -245,7 +246,9 @@ def export(
                     if hasattr(obj, "Shape") and not obj.Shape.isNull():
                         objShape = obj.Shape.copy(False)
                         objShape.Placement = linkPlacement
-                        break
+                    break
+                else:
+                    break
 
         objdata = {
             "name": label,

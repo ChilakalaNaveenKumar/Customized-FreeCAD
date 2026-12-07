@@ -348,10 +348,10 @@ class _ViewProviderBuilding(ArchFloor._ViewProviderFloor):
 
     def convertToBuildingPart(self):
         if hasattr(self, "Object"):
-            import ArchBuildingPart
+            import Arch
             from draftutils import todo
 
-            todo.ToDo.delay(ArchBuildingPart.convertFloors, self.Object)
+            todo.ToDo.delay(Arch.convertFloors, self.Object)
 
 
 if FreeCAD.GuiUp:

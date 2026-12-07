@@ -1499,7 +1499,7 @@ def create_relationship(old_obj, obj, parent, element, ifcfile, mode=None):
         for assignment in getattr(element, "HasAssignments", []):
             if assignment.is_a("IfcRelAssignsToGroup"):
                 if element in assignment.RelatedObjects:
-                    oldgroup = assignment.RelatingGr
+                    oldgroup = assignment.RelatingGroup
                     try:
                         api_run("group.unassign_group", ifcfile, products=[element], group=oldgroup)
                     except:

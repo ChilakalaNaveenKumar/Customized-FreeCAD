@@ -405,7 +405,7 @@ class recycler:
             return self.propertysinglevalues[key]
         else:
             if (
-                isinstance(pvalue, float) and pvalue < 0.000000001
+                isinstance(pvalue, float) and abs(pvalue) < 0.000000001
             ):  # remove the exp notation that some bim apps hate
                 pvalue = 0
             c = self.ifcfile.createIfcPropertySingleValue(
@@ -513,9 +513,9 @@ class recycler:
 
     def createIfcSurfaceStyle(self, name, r, g, b, a=1):
         if name:
-            key = name + str((r, g, b))
+            key = name + str((r, g, b, a))
         else:
-            key = str((r, g, b))
+            key = str((r, g, b, a))
         if self.compress and key in self.sstyles:
             self.spared += 1
             return self.sstyles[key]

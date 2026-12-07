@@ -424,7 +424,7 @@ class _Wall(ArchComponent.Component):
             return
         elif state[0] == "W":  # state[1] == 'a', behaviour before 2024.11.28
             return
-        elif state[0] == "Wall":
+        elif len(state) > 2 and state[0] in (None, "Wall"):
             self.ArchSkPropSetPickedUuid = state[1]
             self.ArchSkPropSetListPrev = state[2]
         elif state[0] != "Wall":  # model before merging super.dumps/loads()
@@ -1999,7 +1999,7 @@ class _ViewProviderWall(ArchComponent.ViewProviderComponent):
                                         c[0],
                                         c[1],
                                         c[2],
-                                        1.0 - float(mat.Material["Transparency"]),
+                                        1.0 - float(mat.Material["Transparency"]) / 100.0,
                                     )
                                 cols.extend([c for j in range(len(obj.Shape.Solids[i].Faces))])
                             obj.ViewObject.DiffuseColor = cols

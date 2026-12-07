@@ -935,7 +935,7 @@ class _Structure(ArchComponent.Component):
             return
         elif state[0] == "S":  # state[1] == 't', behaviour before 2024.11.28
             return
-        elif state[0] == "Structure":
+        elif len(state) > 2 and state[0] in (None, "Structure"):
             self.ArchSkPropSetPickedUuid = state[1]
             self.ArchSkPropSetListPrev = state[2]
         elif state[0] != "Structure":  # model before merging super.dumps/loads()

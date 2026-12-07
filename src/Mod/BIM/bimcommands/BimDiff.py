@@ -135,7 +135,7 @@ class BIM_Diff:
                                         )
                                         < MOVE_TOLERANCE
                                         and abs(
-                                            obj.Shape.BoundBox.YMin - mainobj.Shape.BoundBox.YMin
+                                            obj.Shape.BoundBox.ZMin - mainobj.Shape.BoundBox.ZMin
                                         )
                                         < MOVE_TOLERANCE
                                     ):
@@ -222,7 +222,7 @@ class BIM_Diff:
                                         )
                                         < MOVE_TOLERANCE
                                         and abs(
-                                            obj.Shape.BoundBox.YMin - otherobj.Shape.BoundBox.YMin
+                                            obj.Shape.BoundBox.ZMin - otherobj.Shape.BoundBox.ZMin
                                         )
                                         < MOVE_TOLERANCE
                                     ):
