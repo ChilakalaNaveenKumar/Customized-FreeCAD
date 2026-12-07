@@ -196,7 +196,9 @@ class SketchObject(Part2DObject):
             Args:
                 geoId: The zero-based index of the geometry to configure.
                 state: `True` configures the geometry to "construction geometry",
-                    `False` configures it to regular geometry.
+                    `False` configures it to regular geometry. For external geometry
+                    (negative geoId) the state is stored inverted: `True` clears its
+                    "Defining" flag (reference only), `False` makes it defining.
         """
 
     def getConstruction(self, geo_id: int, /) -> bool:
@@ -210,7 +212,8 @@ class SketchObject(Part2DObject):
 
             Returns:
                 `True` if the geometry is "construction geometry" and
-                `False` if it s a regular geometry.
+                `False` if it s a regular geometry. For external geometry (negative
+                geoId), `True` means it is not "Defining".
         """
 
     @overload

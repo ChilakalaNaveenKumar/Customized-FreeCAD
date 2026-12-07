@@ -52,9 +52,6 @@ public:
     //     return "SketcherGui::ViewProviderSketchSF";
     // }
     //@}
-
-    bool save(const char* FileName);
-    bool load(const char* FileName);
 };
 
 }  // namespace Sketcher
