@@ -41,6 +41,7 @@ from FreeCAD import Units
 from drafttaskpanels import task_selectplane
 from draftutils import gui_utils
 from draftutils import params
+from draftutils.units import safe_quantity
 from draftutils import utils
 from draftutils.messages import _toolmsg
 from draftutils.todo import todo
@@ -260,7 +261,7 @@ class Draft_SelectPlane:
 
     def on_set_offset(self, text):
         try:
-            q = Units.Quantity(text)
+            q = safe_quantity(text)
         except Exception:
             pass
         else:
@@ -278,7 +279,7 @@ class Draft_SelectPlane:
 
     def on_set_grid_size(self, text):
         try:
-            q = Units.Quantity(text)
+            q = safe_quantity(text)
         except (TypeError, ValueError):
             pass
         else:

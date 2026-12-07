@@ -169,6 +169,11 @@ class ToDo:
                         func()
                     App.activeDocument().commitTransaction()
                 except Exception:
+                    # close the transaction so it cannot swallow later commands
+                    try:
+                        App.activeDocument().commitTransaction()
+                    except Exception:
+                        pass
                     _log(traceback.format_exc())
                     _err(traceback.format_exc())
                     wrn = (
@@ -259,7 +264,8 @@ class ToDo:
         if _DEBUG:
             _msg("Debug: delaying commit.\n" "commitlist: {}\n".format(cl))
         QtCore.QTimer.singleShot(0, ToDo.doTasks)
-        ToDo.commitlist = cl
+        # keep commits that are still waiting for doTasks
+        ToDo.commitlist = ToDo.commitlist + list(cl)
 
     @staticmethod
     def delayAfter(f, arg):

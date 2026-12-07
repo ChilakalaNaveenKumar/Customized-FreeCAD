@@ -43,13 +43,14 @@ from draftguitools.gui_field_locks import InputFieldLockGroup
 from draftutils import params
 from draftutils.messages import _err, _log, _msg, _wrn
 from draftutils.translate import translate
+from draftutils.units import safe_quantity
 
 # The module is used to prevent complaints from code checkers (flake8)
 bool(Draft_rc.__name__)
 
 
 def _quantity(st):
-    return U.Quantity(st).Value
+    return safe_quantity(st).Value
 
 
 class TaskPanelPolarArray:
@@ -150,10 +151,14 @@ class TaskPanelPolarArray:
         """Execute when clicking the OK button or Enter key."""
         self.selection = Gui.Selection.getSelection()
 
-        self.number, self.angle = self.get_number_angle()
+        try:
+            self.number, self.angle = self.get_number_angle()
+            self.center = self.get_center()
+        except ValueError as exc:
+            _err(str(exc))
+            return
 
         self.axis = self.get_axis()
-        self.center = self.get_center()
 
         self.valid_input = self.validate_input(
             self.selection, self.number, self.angle, self.axis, self.center

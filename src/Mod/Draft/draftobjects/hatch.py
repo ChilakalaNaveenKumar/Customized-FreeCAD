@@ -154,6 +154,7 @@ class Hatch(DraftObject):
         if os.path.splitext(pat_file)[1].lower() != ".pat":
             _err(obj.Label + ": " + translate("draft", "Specified file type is not supported"))
             return
+        pat_file = self.normalized_pat_file(pat_file)
         if not obj.Pattern in self.getPatterns(pat_file):
             _err(obj.Label + ": " + translate("draft", "Pattern not found in PAT file"))
             return
@@ -223,7 +224,10 @@ class Hatch(DraftObject):
                 if obj.Rotation.Value:
                     face.rotate(App.Vector(), App.Vector(0, 0, 1), -obj.Rotation)
 
-                shape = TechDraw.makeGeomHatch(face, obj.Scale, obj.Pattern, pat_file)
+                shape = TechDraw.makeGeomHatch(face, obj.Scale, obj.Pattern.strip(), pat_file)
+                if shape is None:
+                    _err(obj.Label + ": " + translate("draft", "Pattern not found in PAT file"))
+                    continue
 
                 if obj.Rotation.Value:
                     shape.rotate(App.Vector(), App.Vector(0, 0, 1), obj.Rotation)
@@ -246,6 +250,22 @@ class Hatch(DraftObject):
 
         self.props_changed_store(prop)
 
+    def normalized_pat_file(self, pat_file):
+        """Return a PAT file the TechDraw reader accepts: headers without a description
+        ("*name", from pattycake.io and others) or CRLF endings break it (#34731)."""
+        import tempfile
+
+        with open(pat_file, newline="") as f:
+            text = f.read()
+        lines = text.splitlines()
+        fixed = [l + ", " + l[1:].strip() if l.startswith("*") and "," not in l else l for l in lines]
+        if fixed == lines and "\r" not in text:
+            return pat_file
+        tmp = os.path.join(tempfile.gettempdir(), "draft_hatch_" + os.path.basename(pat_file))
+        with open(tmp, "w", newline="\n") as f:
+            f.write("\n".join(fixed) + "\n")
+        return tmp
+
     def getPatterns(self, filename):
         """returns a list of pattern names found in a PAT file"""
         patterns = []
@@ -253,7 +273,7 @@ class Hatch(DraftObject):
             with open(filename) as patfile:
                 for line in patfile:
                     if line.startswith("*"):
-                        patterns.append(line.split(",")[0][1:])
+                        patterns.append(line.split(",")[0][1:].strip())
         return patterns
 
     def add_faces(self, obj, face_links):

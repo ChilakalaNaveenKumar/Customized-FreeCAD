@@ -1681,10 +1681,11 @@ class archDimTracker(Tracker):
     def setColor(self, color=None):
         """Set the color."""
         if color is None:
-            self.color = utils.get_rgba_tuple(params.get_param("snapcolor"))[:3]
-        else:
+            color = utils.get_rgba_tuple(params.get_param("snapcolor"))[:3]
+        # self.color (SoBaseColor) only exists after Tracker.__init__
+        if hasattr(self, "color"):
             self.color.rgb = color
-        self.dimnode.textColor.setValue(coin.SbVec3f(self.color))
+        self.dimnode.textColor.setValue(coin.SbVec3f(color))
 
     def setSize(self):
         """Set the text size."""

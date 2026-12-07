@@ -94,6 +94,7 @@ class Snapper:
     """
 
     def __init__(self):
+        self._restore_long_press()
         self.activeview = None
         self.toolbar = None
         self.lastObj = []
@@ -1494,6 +1495,7 @@ class Snapper:
             pass
         self.callbackClick = None
         self.callbackMove = None
+        self._restore_long_press()
         self.view = gui_utils.get_3d_view()
 
         def move(event_cb):
@@ -1553,6 +1555,7 @@ class Snapper:
                 pass
             self.callbackClick = None
             self.callbackMove = None
+            self._restore_long_press()
             Gui.Snapper.off()
             self.ui.offUi()
             if hints:
@@ -1585,6 +1588,7 @@ class Snapper:
                 pass
             self.callbackClick = None
             self.callbackMove = None
+            self._restore_long_press()
             Gui.Snapper.off()
             self.ui.offUi()
             if hints:
@@ -1609,6 +1613,7 @@ class Snapper:
                 )
             else:
                 interface(cancel=cancel, getcoords=getcoords, extra=extradlg, rel=bool(last))
+            self._suspend_long_press()
             self.callbackClick = self.view.addEventCallbackPivy(
                 coin.SoMouseButtonEvent.getClassTypeId(), click
             )
@@ -1626,6 +1631,25 @@ class Snapper:
             Gui.HintManager.show(*hints)
 
         QtCore.QTimer.singleShot(0, _show)
+
+    def _suspend_long_press(self):
+        """Turn off long-press Clarify Selection while picking a point (#27982: it froze FreeCAD).
+        The user value is kept in the Draft parameters so a crash cannot leave it off."""
+        view = App.ParamGet("User parameter:BaseApp/Preferences/View")
+        draft = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Draft")
+        if draft.GetInt("SuspendedLongPressClarify", -1) == -1:
+            enabled = view.GetBool("EnableLongPressClarifySelection", True)
+            draft.SetInt("SuspendedLongPressClarify", int(enabled))
+        view.SetBool("EnableLongPressClarifySelection", False)
+
+    def _restore_long_press(self):
+        """Give back the long-press Clarify Selection setting, see _suspend_long_press."""
+        draft = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Draft")
+        saved = draft.GetInt("SuspendedLongPressClarify", -1)
+        if saved != -1:
+            view = App.ParamGet("User parameter:BaseApp/Preferences/View")
+            view.SetBool("EnableLongPressClarifySelection", bool(saved))
+            draft.RemInt("SuspendedLongPressClarify")
 
     def get_snap_toolbar(self):
         """Get the snap toolbar."""

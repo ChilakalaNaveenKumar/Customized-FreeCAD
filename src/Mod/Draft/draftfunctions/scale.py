@@ -170,7 +170,7 @@ def scale(selection, scale, center=App.Vector(0, 0, 0), copy=False, clone=False,
             else:
                 pla = parent_place * obj.Placement
             pla = App.Placement(_get_scaled_matrix(pla, scale, center))
-            scale = pla.Rotation.inverted().multVec(scale)
+            img_scale = pla.Rotation.inverted().multVec(scale)
             if copy:
                 newobj = make_copy.make_copy(obj)
                 newobj.Placement = pla
@@ -180,8 +180,8 @@ def scale(selection, scale, center=App.Vector(0, 0, 0), copy=False, clone=False,
                     newobj.Placement = pla
                 else:
                     newobj.Placement = parent_place.inverse() * pla
-            newobj.XSize = newobj.XSize * abs(scale.x)
-            newobj.YSize = newobj.YSize * abs(scale.y)
+            newobj.XSize = newobj.XSize * abs(img_scale.x)
+            newobj.YSize = newobj.YSize * abs(img_scale.y)
 
         elif clone:
             if not hasattr(obj, "Placement"):

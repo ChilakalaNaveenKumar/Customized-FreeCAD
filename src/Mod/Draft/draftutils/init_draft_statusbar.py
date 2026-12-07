@@ -43,6 +43,7 @@ import FreeCADGui as Gui
 from draftutils import params
 from draftutils.init_tools import get_draft_snap_commands
 from draftutils.translate import translate
+from draftutils.units import safe_quantity
 
 # Order keys within MainWindow's status-bar registry (Right slot). Workbench
 # widgets use the 550-699 band so they sit just left of the Bottom Panel Toggle.
@@ -175,8 +176,8 @@ def label_to_scale(label):
             return None
         if len(f) == 2:
             try:
-                num = App.Units.Quantity(f[0]).Value
-                den = App.Units.Quantity(f[1]).Value
+                num = safe_quantity(f[0]).Value
+                den = safe_quantity(f[1]).Value
                 scale = num / den
                 return scale
             except Exception:
@@ -199,7 +200,6 @@ def _set_scale(action):
         dialog_text = translate("draft", "Set custom annotation scale in format x:x, x=x")
         custom_scale = QtWidgets.QInputDialog.getText(None, title_text, dialog_text)
         if custom_scale[1]:
-            print(custom_scale[0])
             scale = label_to_scale(custom_scale[0])
             if scale is None:
                 return
@@ -212,6 +212,8 @@ def _set_scale(action):
         text_scale = action.text()
         scale_widget.scaleLabel.setText(text_scale)
         scale = label_to_scale(text_scale)
+        if not scale or scale <= 0:
+            return
         params.set_param("DefaultAnnoScaleMultiplier", 1 / scale)
 
 

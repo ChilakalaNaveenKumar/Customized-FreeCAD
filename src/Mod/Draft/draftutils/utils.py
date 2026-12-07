@@ -752,7 +752,7 @@ def load_svg_patterns():
                 else:
                     # some TD pattern files have no <pattern> definition but can still be used by Draft
                     p = {f[:-4]: ["<pattern></pattern>", file]}
-                    App.svgpatterns.update(p)
+                App.svgpatterns.update(p)
 
 
 loadSvgPatterns = load_svg_patterns

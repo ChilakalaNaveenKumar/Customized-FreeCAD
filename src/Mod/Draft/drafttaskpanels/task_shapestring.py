@@ -41,6 +41,7 @@ import Draft_rc
 import WorkingPlane
 from draftguitools import gui_tool_utils
 from draftutils import params
+from draftutils.units import safe_quantity
 from draftutils.translate import translate
 from DraftVecUtils import toString
 
@@ -81,8 +82,6 @@ class ShapeStringTaskPanel:
 
         # Prevent cyclic processing of point values:
         self.display_point_active = False
-        # Default for the "DontUseNativeFontDialog" preference:
-        self.font_dialog_pref = False
         # Dummy attribute used by gui_tool_utils.getPoint in action method
         self.node = None
 
@@ -146,10 +145,16 @@ class ShapeStringTaskPanel:
                 # initialize nonexisting one
                 ParamGroup.SetBool("DontUseNativeFontDialog", True)
             param = ParamGroup.GetBool("DontUseNativeFontDialog")
-            self.font_dialog_pref = ParamGroup.GetBool("DontUseNativeDialog")
+            # None = the user never set this preference
+            self.font_dialog_pref = None
+            if "DontUseNativeDialog" in ParamGroup.GetBools():
+                self.font_dialog_pref = ParamGroup.GetBool("DontUseNativeDialog")
             ParamGroup.SetBool("DontUseNativeDialog", param)
         elif flag == "Restore":
-            ParamGroup.SetBool("DontUseNativeDialog", self.font_dialog_pref)
+            if getattr(self, "font_dialog_pref", None) is None:
+                ParamGroup.RemBool("DontUseNativeDialog")
+            else:
+                ParamGroup.SetBool("DontUseNativeDialog", self.font_dialog_pref)
 
     def reset_point(self):
         """Reset the selected point and display new point in the task panel."""
@@ -173,7 +178,7 @@ class ShapeStringTaskPanel:
         self.display_point(self.point)
 
     def set_height(self, val):
-        self.height = App.Units.Quantity(val).Value
+        self.height = safe_quantity(val).Value
         params.set_param("ShapeStringHeight", self.height)
 
     def set_point_coord(self, coord, val):
@@ -187,7 +192,7 @@ class ShapeStringTaskPanel:
             point = self.point
         else:
             point = self.wp.get_local_coords(self.point)
-        setattr(point, coord, App.Units.Quantity(val).Value)
+        setattr(point, coord, safe_quantity(val).Value)
         if self.global_mode:
             self.point = point
         else:

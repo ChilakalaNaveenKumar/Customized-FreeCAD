@@ -40,6 +40,7 @@ import FreeCADGui as Gui
 import Draft_rc
 from FreeCAD import Units as U
 from draftutils import params
+from draftutils.units import safe_quantity
 from draftutils import utils
 
 
@@ -196,21 +197,21 @@ class Draft_SetStyle_TaskPanel:
             "DisplayMode": self.form.DisplayMode.currentIndex(),
             "TextColor": utils.argb_to_rgba(self.form.TextColor.property("color").rgba()),
             "TextFont": self.form.TextFont.currentFont().family(),
-            "TextSize": U.Quantity(self.form.TextSize.text()).Value,
+            "TextSize": safe_quantity(self.form.TextSize.text()).Value,
             "LineSpacing": self.form.LineSpacing.value(),
             "ScaleMultiplier": self.form.ScaleMultiplier.value(),
             "AnnoLineColor": utils.argb_to_rgba(self.form.AnnoLineColor.property("color").rgba()),
             "AnnoLineWidth": self.form.AnnoLineWidth.value(),
             "ArrowStyleStart": self.form.ArrowStyleStart.currentIndex(),
-            "ArrowSizeStart": U.Quantity(self.form.ArrowSizeStart.text()).Value,
+            "ArrowSizeStart": safe_quantity(self.form.ArrowSizeStart.text()).Value,
             "ArrowStyleEnd": self.form.ArrowStyleEnd.currentIndex(),
-            "ArrowSizeEnd": U.Quantity(self.form.ArrowSizeEnd.text()).Value,
+            "ArrowSizeEnd": safe_quantity(self.form.ArrowSizeEnd.text()).Value,
             "ShowUnit": self.form.ShowUnit.isChecked(),
             "UnitOverride": self.form.UnitOverride.text(),
-            "DimOvershoot": U.Quantity(self.form.DimOvershoot.text()).Value,
-            "ExtLines": U.Quantity(self.form.ExtLines.text()).Value,
-            "ExtOvershoot": U.Quantity(self.form.ExtOvershoot.text()).Value,
-            "TextSpacing": U.Quantity(self.form.TextSpacing.text()).Value,
+            "DimOvershoot": safe_quantity(self.form.DimOvershoot.text()).Value,
+            "ExtLines": safe_quantity(self.form.ExtLines.text()).Value,
+            "ExtOvershoot": safe_quantity(self.form.ExtOvershoot.text()).Value,
+            "TextSpacing": safe_quantity(self.form.TextSpacing.text()).Value,
         }
 
     def setValues(self, preset):
@@ -373,7 +374,7 @@ class Draft_SetStyle_TaskPanel:
             "DefaultTextColor", utils.argb_to_rgba(self.form.TextColor.property("color").rgba())
         )
         params.set_param("textfont", self.form.TextFont.currentFont().family())
-        params.set_param("textheight", U.Quantity(self.form.TextSize.text()).Value)
+        params.set_param("textheight", safe_quantity(self.form.TextSize.text()).Value)
         params.set_param("LineSpacing", self.form.LineSpacing.value())
         params.set_param("DefaultAnnoScaleMultiplier", self.form.ScaleMultiplier.value())
 
@@ -383,15 +384,15 @@ class Draft_SetStyle_TaskPanel:
         )
         params.set_param("DefaultAnnoLineWidth", self.form.AnnoLineWidth.value())
         params.set_param("dimsymbolstart", self.form.ArrowStyleStart.currentIndex())
-        params.set_param("arrowsizestart", U.Quantity(self.form.ArrowSizeStart.text()).Value)
+        params.set_param("arrowsizestart", safe_quantity(self.form.ArrowSizeStart.text()).Value)
         params.set_param("dimsymbolend", self.form.ArrowStyleEnd.currentIndex())
-        params.set_param("arrowsizeend", U.Quantity(self.form.ArrowSizeEnd.text()).Value)
+        params.set_param("arrowsizeend", safe_quantity(self.form.ArrowSizeEnd.text()).Value)
         params.set_param("showUnit", self.form.ShowUnit.isChecked())
         params.set_param("overrideUnit", self.form.UnitOverride.text())
-        params.set_param("dimovershoot", U.Quantity(self.form.DimOvershoot.text()).Value)
-        params.set_param("extlines", U.Quantity(self.form.ExtLines.text()).Value)
-        params.set_param("extovershoot", U.Quantity(self.form.ExtOvershoot.text()).Value)
-        params.set_param("dimspacing", U.Quantity(self.form.TextSpacing.text()).Value)
+        params.set_param("dimovershoot", safe_quantity(self.form.DimOvershoot.text()).Value)
+        params.set_param("extlines", safe_quantity(self.form.ExtLines.text()).Value)
+        params.set_param("extovershoot", safe_quantity(self.form.ExtOvershoot.text()).Value)
+        params.set_param("dimspacing", safe_quantity(self.form.TextSpacing.text()).Value)
 
         self.reject()
 
@@ -458,7 +459,7 @@ class Draft_SetStyle_TaskPanel:
             if "FontName" in properties:
                 vobj.FontName = self.form.TextFont.currentFont().family()
             if "FontSize" in properties:
-                vobj.FontSize = U.Quantity(self.form.TextSize.text()).Value
+                vobj.FontSize = safe_quantity(self.form.TextSize.text()).Value
             if "LineSpacing" in properties:
                 vobj.LineSpacing = self.form.LineSpacing.value()
             if "ScaleMultiplier" in properties:
@@ -470,23 +471,23 @@ class Draft_SetStyle_TaskPanel:
             if "ArrowTypeStart" in properties:
                 vobj.ArrowTypeStart = utils.ARROW_TYPES[self.form.ArrowStyleStart.currentIndex()]
             if "ArrowSizeStart" in properties:
-                vobj.ArrowSizeStart = U.Quantity(self.form.ArrowSizeStart.text()).Value
+                vobj.ArrowSizeStart = safe_quantity(self.form.ArrowSizeStart.text()).Value
             if "ArrowTypeEnd" in properties:
                 vobj.ArrowTypeEnd = utils.ARROW_TYPES[self.form.ArrowStyleEnd.currentIndex()]
             if "ArrowSizeEnd" in properties:
-                vobj.ArrowSizeEnd = U.Quantity(self.form.ArrowSizeEnd.text()).Value
+                vobj.ArrowSizeEnd = safe_quantity(self.form.ArrowSizeEnd.text()).Value
             if "ShowUnit" in properties:
                 vobj.ShowUnit = self.form.ShowUnit.isChecked()
             if "UnitOverride" in properties:
                 vobj.UnitOverride = self.form.UnitOverride.text()
             if "DimOvershoot" in properties:
-                vobj.DimOvershoot = U.Quantity(self.form.DimOvershoot.text()).Value
+                vobj.DimOvershoot = safe_quantity(self.form.DimOvershoot.text()).Value
             if "ExtLines" in properties:
-                vobj.ExtLines = U.Quantity(self.form.ExtLines.text()).Value
+                vobj.ExtLines = safe_quantity(self.form.ExtLines.text()).Value
             if "ExtOvershoot" in properties:
-                vobj.ExtOvershoot = U.Quantity(self.form.ExtOvershoot.text()).Value
+                vobj.ExtOvershoot = safe_quantity(self.form.ExtOvershoot.text()).Value
             if "TextSpacing" in properties:
-                vobj.TextSpacing = U.Quantity(self.form.TextSpacing.text()).Value
+                vobj.TextSpacing = safe_quantity(self.form.TextSpacing.text()).Value
 
     def onLoadStyle(self, index):
 

@@ -2834,6 +2834,13 @@ def warn(dxfobject, num=None):
     badobjects.append(dxfobject)
 
 
+def _wait_cursor_active():
+    from PySide import QtCore, QtWidgets
+
+    cursor = QtWidgets.QApplication.overrideCursor()
+    return cursor is not None and cursor.shape() == QtCore.Qt.WaitCursor
+
+
 def _import_dxf_file(filename, doc_name=None):
     """
     Internal helper to handle the core logic for both open and insert.
@@ -2843,8 +2850,10 @@ def _import_dxf_file(filename, doc_name=None):
     readPreferences()
 
     # --- Dialog Workflow ---
+    # From a macro no wait cursor runs, and resuming one would never end (#31637)
+    busy = gui and _wait_cursor_active()
     try:
-        if gui:
+        if busy:
             FreeCADGui.suspendWaitCursor()
 
         if gui and not use_legacy and hGrp.GetBool("dxfShowDialog", True):
@@ -2862,6 +2871,7 @@ def _import_dxf_file(filename, doc_name=None):
             if dlg.exec_():
                 # Save the integer mode from the pop-up dialog.
                 hGrp.SetInt("DxfImportMode", dlg.get_selected_mode())
+                hGrp.SetInt("DxfImportModeSynced", dlg.get_selected_mode())
 
                 # Keep the main preferences booleans
                 # in sync with the choice just made in the pop-up dialog.
@@ -2874,7 +2884,7 @@ def _import_dxf_file(filename, doc_name=None):
             else:
                 return None, None, None, None  # Return None to indicate cancellation
     finally:
-        if gui:
+        if busy:
             FreeCADGui.resumeWaitCursor()
 
     import_mode = hGrp.GetInt("DxfImportMode", 2)
@@ -2905,7 +2915,7 @@ def _import_dxf_file(filename, doc_name=None):
             processdxf(doc, filename)
         else:
             errorDXFLib(gui)
-            return None, None
+            return None, None, None, None
     else:  # Modern C++ Importer
         if gui:
             import ImportGui
@@ -4367,7 +4377,20 @@ def readPreferences():
         import_mode = 3
     else:  # Default to "Individual part shapes"
         import_mode = 2
+    # A DxfImportMode set directly (scripts) since our last sync wins over the booleans
+    ints, stored = hGrp.GetInts(), hGrp.GetInt("DxfImportMode", 2)
+    if "DxfImportModeSynced" in ints:
+        direct = stored != hGrp.GetInt("DxfImportModeSynced", 2)
+    else:
+        direct = not [b for b in hGrp.GetBools() if b.startswith("dxfImportAs")]
+    if direct and "DxfImportMode" in ints and stored in (0, 1, 2, 3) and stored != import_mode:
+        import_mode = stored
+        hGrp.SetBool("dxfImportAsDraft", import_mode == 0)
+        hGrp.SetBool("dxfImportAsPrimitives", import_mode == 1)
+        hGrp.SetBool("dxfImportAsShapes", import_mode == 2)
+        hGrp.SetBool("dxfImportAsFused", import_mode == 3)
     hGrp.SetInt("DxfImportMode", import_mode)
+    hGrp.SetInt("DxfImportModeSynced", import_mode)
 
     # The legacy importer logic now reads the unified import_mode integer.
     # The modern importer reads its settings directly in C++.
@@ -4946,7 +4969,10 @@ class DxfDraftPostProcessor:
                             dim.Direction = direction_vector
 
                 elif placeholder.DxfEntityType == "TEXT":
-                    text_obj = make_text.make_text(placeholder.Text)
+                    text = placeholder.Text
+                    text = [text] if isinstance(text, str) else text
+                    # MTEXT paragraph breaks (\\P) become separate lines
+                    text_obj = make_text.make_text([s for line in text for s in line.split("\\P")])
                     text_obj.Placement = placeholder.Placement
                     if FreeCAD.GuiUp:
                         text_obj.addProperty("App::PropertyFloat", "DxfTextHeight", "Internal")

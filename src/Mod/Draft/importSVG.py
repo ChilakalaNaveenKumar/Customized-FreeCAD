@@ -67,7 +67,7 @@ from draftutils import params
 from draftutils import utils
 from draftutils.utils import svg_precision
 from draftutils.translate import translate
-from draftutils.messages import _err, _msg, _wrn
+from draftutils.messages import _err, _log, _msg, _wrn
 from draftutils.utils import pyopen
 from SVGPath import SvgPathParser
 import xml.etree.ElementTree as ET
@@ -594,9 +594,9 @@ class svgHandler(xml.sax.ContentHandler):
         self.count += 1
         precision = svg_precision()
 
-        _msg("processing element {0}: {1}".format(self.count, name))
-        _msg("existing group transform: {}".format(self.grouptransform))
-        _msg("existing group style: {}".format(self.groupstyles))
+        _log("processing element {0}: {1}".format(self.count, name))
+        _log("existing group transform: {}".format(self.grouptransform))
+        _log("existing group style: {}".format(self.groupstyles))
 
         data = {}
         for keyword, content in list(attrs.items()):
@@ -800,13 +800,13 @@ class svgHandler(xml.sax.ContentHandler):
         pathname = None
         if "id" in data:
             pathname = data["id"][0]
-            _msg("name: {}".format(pathname))
+            _log("name: {}".format(pathname))
 
         # Process paths
         if name == "path":
             if not pathname:
                 pathname = "Path"
-            _msg("data: {}".format(data))
+            _log("data: {}".format(data))
 
             if "freecad:basepoint1" in data:
                 p1 = data["freecad:basepoint1"]
@@ -1004,7 +1004,7 @@ class svgHandler(xml.sax.ContentHandler):
         # Process texts
         if name in ["text", "tspan"]:
             if "freecad:skip" not in data:
-                _msg("processing a text")
+                _log("processing a text")
                 if "x" in data:
                     self.x = data["x"]
                 else:
@@ -1023,14 +1023,14 @@ class svgHandler(xml.sax.ContentHandler):
                     _font_size = int(getsize(data["font-size"]))
                     self.lastdim.ViewObject.FontSize = _font_size
 
-        _msg("done processing element {}".format(self.count))
+        _log("done processing element {}".format(self.count))
 
     # startElement()
 
     def characters(self, content):
         """Read characters from the given string."""
         if self.text:
-            _msg("reading characters {}".format(content))
+            _log("reading characters {}".format(content))
             obj = self.doc.addObject("App::Annotation", "Text")
             # use ignore to not break import if char is not found in latin1
             obj.LabelText = content.encode("latin1", "ignore")
@@ -1062,7 +1062,7 @@ class svgHandler(xml.sax.ContentHandler):
             self.transform = None
             self.text = None
         if name == "g" or name == "a" or name == "svg" or name == "freecad:used":
-            _msg("closing group")
+            _log("closing group")
             self.grouptransform.pop()
             if self.groupstyles:
                 self.groupstyles.pop()
@@ -1362,7 +1362,11 @@ def export(exportList, filename):
         else:
             # if utils.get_type(obj) in ("Text", "LinearDimension", ...)
             _wrn("'{}': no Shape, " "calculate manual bounding box".format(obj.Label))
-            bb.add(gui_utils.get_bbox(obj))
+            obj_bb = gui_utils.get_bbox(obj)
+            if obj_bb:
+                bb.add(obj_bb)
+            elif hasattr(obj, "Placement"):
+                bb.add(obj.Placement.Base)  # no GUI: use the anchor point
 
     if not bb.isValid():
         _err(
@@ -1431,8 +1435,8 @@ def export(exportList, filename):
             svg.write('<g id="%s" transform="scale(1,-1)">\n' % ob.Name)
 
         svg.write(get_svg(ob, override=False))
-        _label_enc = str(ob.Label.encode("utf8"))
-        _label = _label_enc.replace("<", "&lt;").replace(">", "&gt;")
+        _label_enc = ob.Label
+        _label = _label_enc.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         # replace('"', "&quot;")
         svg.write("<title>%s</title>\n" % _label)
         svg.write("</g>\n")

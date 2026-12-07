@@ -43,13 +43,14 @@ from draftguitools.gui_field_locks import InputFieldLockGroup
 from draftutils import params
 from draftutils.messages import _err, _log, _msg, _wrn
 from draftutils.translate import translate
+from draftutils.units import safe_quantity
 
 # The module is used to prevent complaints from code checkers (flake8)
 bool(Draft_rc.__name__)
 
 
 def _quantity(st):
-    return U.Quantity(st).Value
+    return safe_quantity(st).Value
 
 
 class TaskPanelCircularArray:
@@ -154,12 +155,16 @@ class TaskPanelCircularArray:
         """Execute when clicking the OK button or Enter key."""
         self.selection = Gui.Selection.getSelection()
 
-        self.r_distance, self.tan_distance = self.get_distances()
+        try:
+            self.r_distance, self.tan_distance = self.get_distances()
+            self.center = self.get_center()
+        except ValueError as exc:
+            _err(str(exc))
+            return
 
         self.number, self.symmetry = self.get_number_symmetry()
 
         self.axis = self.get_axis()
-        self.center = self.get_center()
 
         self.valid_input = self.validate_input(
             self.selection,

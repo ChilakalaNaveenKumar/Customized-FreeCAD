@@ -191,7 +191,7 @@ def autogroup(obj):
             # do not autogroup if obj points to active_part to prevent cyclic references
             return
         matrix = parent.getSubObject(sub, retType=4)
-        if matrix.hasScale() == App.ScaleType.Uniform:
+        if matrix.hasScale() != App.ScaleType.NoScaling:
             err = translate("draft", "Unable to insert new object into " "a scaled part")
             App.Console.PrintMessage(err)
             return
@@ -958,6 +958,7 @@ def get_bbox(obj, debug=False):
         or not hasattr(obj.ViewObject, "RootNode")
     ):
         _err(translate("draft", "Does not have 'ViewObject.RootNode'."))
+        return None
 
     # For Draft Dimensions
     # node = obj.ViewObject.Proxy.node

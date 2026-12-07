@@ -149,8 +149,19 @@ def offset(obj, delta, copy=False, bind=False, sym=False, occ=False):
                 else:
                     p = geo_general.getVerts(newwire)
     if occ:
+        # offsetWire expects a vector whose length is the offset distance
+        if utils.get_type(obj) == "Circle":
+            dist = abs(delta - obj.Radius.Value)
+        elif isinstance(delta, (list, tuple)):
+            dist = App.Vector(delta[0]).sub(obj.Points[0]).Length
+        else:
+            dist = App.Vector(delta).Length
+        offset_shape = geo_offsets.offsetWire(obj.Shape, App.Vector(dist, 0, 0), occ=True)
+        if offset_shape is None:
+            App.Console.PrintError("Draft.offset: Unable to create an OCC offset of this object\n")
+            return None
         newobj = App.ActiveDocument.addObject("Part::Feature", "Offset")
-        newobj.Shape = geo_offsets.offsetWire(obj.Shape, delta, occ=True)
+        newobj.Shape = offset_shape
         gui_utils.formatObject(newobj, obj)
         if not copy:
             delete = obj.Name

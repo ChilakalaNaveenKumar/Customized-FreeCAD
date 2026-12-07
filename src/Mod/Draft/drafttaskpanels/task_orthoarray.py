@@ -41,13 +41,14 @@ from FreeCAD import Units as U
 from draftutils import params
 from draftutils.messages import _err, _log, _msg
 from draftutils.translate import translate
+from draftutils.units import safe_quantity
 
 # The module is used to prevent complaints from code checkers (flake8)
 bool(Draft_rc.__name__)
 
 
 def _quantity(st):
-    return U.Quantity(st).Value
+    return safe_quantity(st).Value
 
 
 class TaskPanelOrthoArray:
@@ -178,7 +179,11 @@ class TaskPanelOrthoArray:
         """Execute when clicking the OK button or Enter key."""
         self.selection = Gui.Selection.getSelection()
 
-        self.v_x, self.v_y, self.v_z = self.get_intervals()
+        try:
+            self.v_x, self.v_y, self.v_z = self.get_intervals()
+        except ValueError as exc:
+            _err(str(exc))
+            return
 
         self.n_x, self.n_y, self.n_z = self.get_numbers()
 

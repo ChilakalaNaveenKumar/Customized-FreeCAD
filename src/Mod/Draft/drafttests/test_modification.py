@@ -198,6 +198,30 @@ class DraftModification(test_base.DraftTestCaseDoc):
         )
         self.assertTrue(obj_is_ok, "'{}' failed".format(operation))
 
+    def test_offset_occ_arc(self):
+        """Offset an arc with the OCC mode, the delta is the new radius."""
+        arc = Draft.make_circle(10, startangle=0, endangle=90)
+        self.doc.recompute()
+        obj = Draft.offset(arc, 12.0, copy=True, occ=True)
+        self.doc.recompute()
+        self.assertTrue(obj.Shape.isValid())
+        self.assertAlmostEqual(obj.Shape.BoundBox.XMax, 12, places=4)
+
+    def test_offset_occ_bspline(self):
+        """Offset a B-spline with the OCC mode, the delta is a list of vectors."""
+        bs = Draft.make_bspline([Vector(0, 0, 0), Vector(10, 5, 0), Vector(20, 0, 0)])
+        self.doc.recompute()
+        delta = [Vector(0, 2, 0), Vector(10, 7, 0), Vector(20, 2, 0)]
+        obj = Draft.offset(bs, delta, copy=True, occ=True)
+        self.doc.recompute()
+        self.assertTrue(obj.Shape.isValid())
+
+    def test_offset_occ_single_line(self):
+        """A lone straight line has no plane, the OCC offset returns None."""
+        line = Draft.make_line(Vector(0, 0, 0), Vector(10, 0, 0))
+        self.doc.recompute()
+        self.assertIsNone(Draft.offset(line, Vector(0, 2, 0), copy=True, occ=True))
+
     def test_trim(self):
         """Trim a line. NOT IMPLEMENTED."""
         operation = "Draft Trimex trim"

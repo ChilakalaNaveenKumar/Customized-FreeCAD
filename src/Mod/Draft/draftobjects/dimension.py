@@ -619,6 +619,11 @@ class AngularDimension(DimensionBase):
         # The viewprovider should modify visual properties only, not real
         # properties. It can react to real properties by using the 'updateData'
         # method.
+        # Angle is a real value: set it here too so it is right without the GUI
+        first, last = obj.FirstAngle.Value, obj.LastAngle.Value
+        angle = last - first if last > first else (360 - first) + last
+        if abs(obj.Angle.Value - angle) > 1e-9:
+            obj.Angle = angle
         if App.GuiUp and obj.ViewObject:
             obj.ViewObject.update()
 
