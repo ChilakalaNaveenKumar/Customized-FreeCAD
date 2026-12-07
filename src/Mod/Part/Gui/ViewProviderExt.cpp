@@ -748,7 +748,8 @@ void ViewProviderPartExt::setHighlightedFaces(const std::vector<App::Material>& 
         pcShapeMaterial->shininess.finishEditing();
         pcShapeMaterial->transparency.finishEditing();
     }
-    else if (size == 1) {
+    else if (size >= 1) {
+        // also when the face count changed: the same data must look the same after a reload
         pcFaceBind->value = SoMaterialBinding::OVERALL;
         setCoinAppearance(materials[0]);
     }

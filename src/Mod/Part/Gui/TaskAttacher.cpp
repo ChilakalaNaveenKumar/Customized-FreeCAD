@@ -183,6 +183,12 @@ TaskAttacher::TaskAttacher(
     connect(ui->listOfModes, &QListWidget::itemSelectionChanged,
         this, &TaskAttacher::onModeSelect);
     // clang-format on
+    // double-click or Enter on a usable mode confirms it, like the OK button (GH-34793)
+    connect(ui->listOfModes, &QListWidget::itemActivated, this, [](QListWidgetItem* item) {
+        if (item && (item->flags() & Qt::ItemIsEnabled)) {
+            QTimer::singleShot(0, [] { Gui::Control().accept(); });
+        }
+    });
 
     this->groupLayout()->addWidget(proxy);
 

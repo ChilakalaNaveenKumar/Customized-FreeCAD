@@ -40,6 +40,15 @@ Compound::Compound()
 {
     ADD_PROPERTY(Links, (nullptr));
     Links.setSize(0);
+    // transient: only the view provider reads it to carry face colours over
+    ADD_PROPERTY_TYPE(
+        History,
+        (ShapeHistory()),
+        "Compound",
+        (App::PropertyType)(App::Prop_Output | App::Prop_Transient | App::Prop_Hidden),
+        "Shape history"
+    );
+    History.setSize(0);
 }
 
 Compound::~Compound() = default;
@@ -60,6 +69,8 @@ App::DocumentObjectExecReturn* Compound::execute()
         std::set<DocumentObject*> tempLinks;
 
         std::vector<TopoShape> shapes;
+        std::vector<ShapeHistory> history;
+        int countFaces = 0;
         for (auto obj : Links.getValues()) {
             if (!tempLinks.insert(obj).second) {
                 continue;
@@ -67,9 +78,19 @@ App::DocumentObjectExecReturn* Compound::execute()
             auto sh = Feature::getTopoShape(obj, ShapeOption::ResolveLink | ShapeOption::Transform);
             if (!sh.isNull()) {
                 shapes.push_back(sh);
+                // child i's faces follow the faces of the children before it
+                ShapeHistory hist;
+                hist.type = TopAbs_FACE;
+                const int faces = sh.countSubShapes(TopAbs_FACE);
+                for (int i = 0; i < faces; ++i) {
+                    hist.shapeMap[i].push_back(countFaces++);
+                }
+                history.push_back(hist);
             }
         }
         this->Shape.setValue(TopoShape().makeElementCompound(shapes));
+
+        History.setValues(history);
         if (Links.getSize() > 0) {
             App::DocumentObject* link = Links.getValues()[0];
             copyMaterial(link);

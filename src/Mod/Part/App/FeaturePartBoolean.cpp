@@ -168,10 +168,36 @@ App::DocumentObjectExecReturn* Boolean::execute()
 
         TopoShape res(0);
         res.makeElementShape(*mkBool, shapes, opCode());
+
+        // face history of base and tool, used by the view provider to carry face colours over
+        std::vector<ShapeHistory> history;
+        history.push_back(buildHistory(*mkBool, TopAbs_FACE, resShape, BaseShape));
+        history.push_back(buildHistory(*mkBool, TopAbs_FACE, resShape, ToolShape));
+
         if (this->Refine.getValue()) {
+            TopoShape unrefined = res;
             res = res.makeElementRefine();
+            try {
+                BRepBuilderAPI_RefineModel mkRefine(unrefined.getShape());
+                if (mkRefine.IsDone()
+                    && res.countSubShapes(TopAbs_FACE)
+                        == TopoShape(mkRefine.Shape()).countSubShapes(TopAbs_FACE)) {
+                    ShapeHistory hist
+                        = buildHistory(mkRefine, TopAbs_FACE, mkRefine.Shape(), unrefined.getShape());
+                    for (auto& entry : history) {
+                        entry = joinHistory(entry, hist);
+                    }
+                }
+                else {
+                    history.clear();
+                }
+            }
+            catch (Standard_Failure&) {
+                history.clear();
+            }
         }
         this->Shape.setValue(res);
+        this->History.setValues(history);
         copyMaterial(base);
         return Part::Feature::execute();
     }

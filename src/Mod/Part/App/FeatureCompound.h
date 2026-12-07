@@ -43,6 +43,7 @@ public:
     ~Compound() override;
 
     App::PropertyLinkList Links;
+    PropertyShapeHistory History;
 
     /** @name methods override feature */
     //@{
