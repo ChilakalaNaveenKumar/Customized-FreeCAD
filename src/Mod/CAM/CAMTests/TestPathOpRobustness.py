@@ -5,6 +5,7 @@
 import FreeCAD
 
 import importlib
+import math
 import os
 import tempfile
 import Part
@@ -444,3 +445,22 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
 
         self.assertEqual(OCL_Tool(FakeOcl, op).getOclTool(), "cone")
         self.assertEqual(len(calls), 1)
+
+    def test119_full_circle_arc_with_coinciding_end_points(self):
+        """A G2/G3 whose end is its start is a full circle, also for odd centre offsets."""
+        for name in ("G2", "G3"):
+            for i, j in (
+                (-3.690986636971033, 1.3e-6),
+                (-3.690986636971033, -1.3e-6),
+                (-10.16, -0.3),
+            ):
+                path = Path.Path(
+                    [
+                        Path.Command("G0", {"X": 0, "Y": 0, "Z": 0}),
+                        Path.Command(name, {"I": i, "J": j, "K": 0, "X": 0, "Y": 0, "Z": 0}),
+                    ]
+                )
+                radius = math.hypot(i, j)
+                box = path.BoundBox
+                self.assertAlmostEqual(box.XLength, 2 * radius, delta=0.01, msg=f"{name} {i} {j}")
+                self.assertAlmostEqual(box.YLength, 2 * radius, delta=0.01, msg=f"{name} {i} {j}")

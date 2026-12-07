@@ -21,10 +21,12 @@
  ***************************************************************************/
 
 
+#include <numbers>
 #include <vector>
 
 #include <App/Application.h>
 #include <Base/Parameter.h>
+#include <Base/Precision.h>
 #include <Base/Tools.h>
 
 #include "PathSegmentWalker.h"
@@ -263,7 +265,12 @@ void PathSegmentWalker::walk(PathSegmentVisitor& cb, const Base::Vector3d& start
             double angle = (next0 - center0).GetAngle(last0 - center0);
             // GetAngle will always return the minor angle. Switch if needed
             Base::Vector3d anorm = (last0 - center0) % (next0 - center0);
-            if (anorm.*pz < 0) {
+            if ((next0 - last0).Length() < Base::Precision::Confusion()) {
+                // coinciding end points are a full circle, whatever rounding
+                // does to the cross product of two equal vectors
+                angle = std::numbers::pi * 2;
+            }
+            else if (anorm.*pz < 0) {
                 if (name == "G3" || name == "G03") {
                     angle = std::numbers::pi * 2 - angle;
                 }
@@ -272,9 +279,6 @@ void PathSegmentWalker::walk(PathSegmentVisitor& cb, const Base::Vector3d& start
                 if (name == "G2" || name == "G02") {
                     angle = std::numbers::pi * 2 - angle;
                 }
-            }
-            else if (angle == 0) {
-                angle = std::numbers::pi * 2;
             }
 
             double amax = std::max(fabs(a - A), std::max(fabs(b - B), fabs(c - C)));
