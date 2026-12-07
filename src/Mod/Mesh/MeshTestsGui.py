@@ -187,3 +187,77 @@ class MeshFixesGuiTests(unittest.TestCase):
         doc.undo()
         meshes = [o for o in doc.Objects if o.isDerivedFrom("Mesh::Feature")]
         self.assertEqual(len(meshes), 0)
+
+    def testUnwrapCommandsAreInactiveWithoutSuitableSelection(self):
+        # PIT-P1341: IsActive answers False instead of asserting
+        doc = self.newDoc("Unwrap")
+        box = self.addBox(doc)
+        mesh_command = FreeCADGui.Command.get("MeshPart_CreateFlatMesh")
+        face_command = FreeCADGui.Command.get("MeshPart_CreateFlatFace")
+        if mesh_command is None or face_command is None:
+            self.skipTest("the unwrap commands need the flatmesh module")
+        FreeCADGui.Selection.clearSelection()
+        _pump()
+        self.assertFalse(mesh_command.isActive())
+        self.assertFalse(face_command.isActive())
+        FreeCADGui.Selection.addSelection(box)
+        _pump()
+        self.assertTrue(mesh_command.isActive())
+        self.assertFalse(face_command.isActive())
+
+    def testCrossSectionsAreOneUndoStep(self):
+        # PIT-P1339
+        doc = self.newDoc("Sections")
+        box = self.addBox(doc)
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(box)
+        _pump()
+        FreeCADGui.runCommand("MeshPart_CrossSections")
+        _pump()
+        count = len(doc.Objects)
+        doc.clearUndos()
+        self.assertTrue(_press_task_button(QtWidgets.QDialogButtonBox.Apply))
+        _pump()
+        self.assertGreater(len(doc.Objects), count)
+        self.assertEqual(doc.UndoCount, 1)
+        doc.undo()
+        self.assertEqual(len(doc.Objects), count)
+        FreeCADGui.Control.closeDialog()
+
+    def testTessellationAppliesShapeColoursToTheNewMesh(self):
+        # PIT-P1340: the colours go to the mesh that was just created
+        doc = self.newDoc("Tessellation")
+        box = doc.addObject("Part::Box", "Box")
+        doc.addObject("Part::Sphere", "Sphere")
+        doc.recompute()
+        materials = []
+        for color in [
+            (1, 0, 0, 1),
+            (0, 1, 0, 1),
+            (0, 0, 1, 1),
+            (1, 1, 0, 1),
+            (1, 0, 1, 1),
+            (0, 1, 1, 1),
+        ]:
+            material = FreeCAD.Material()
+            material.DiffuseColor = color
+            materials.append(material)
+        box.ViewObject.ShapeAppearance = tuple(materials)
+        FreeCADGui.Selection.clearSelection()
+        FreeCADGui.Selection.addSelection(box)
+        _pump()
+        FreeCADGui.runCommand("MeshPart_Mesher")
+        _pump()
+        checkbox = [
+            w
+            for w in QtWidgets.QApplication.allWidgets()
+            if w.objectName() == "meshShapeColors" and w.isEnabled()
+        ][0]
+        checkbox.setChecked(True)
+        self.assertTrue(_press_task_button(QtWidgets.QDialogButtonBox.Ok))
+        _pump()
+        meshes = [o for o in doc.Objects if o.isDerivedFrom("Mesh::Feature")]
+        self.assertEqual(len(meshes), 1)
+        face_colors = meshes[0].FaceColors
+        self.assertEqual(len(face_colors), meshes[0].Mesh.CountFacets)
+        self.assertEqual(len({tuple(c)[:3] for c in face_colors}), 6)
