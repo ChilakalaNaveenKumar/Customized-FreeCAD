@@ -24,6 +24,7 @@
 
 #include <sstream>
 #include <QDir>
+#include <QFileInfo>
 #include <QMessageBox>
 
 #include <App/Document.h>
@@ -85,10 +86,20 @@ void DlgProjectUtility::createButton()
         return;
     }
 
-    dest = QDir(dest).absoluteFilePath(QStringLiteral("project.fcstd"));
+    dest = archivePath(source, dest);
 
     bool openFile = ui->checkLoadProject->isChecked();
     tryCreateArchive(source, dest, openFile);
+}
+
+QString DlgProjectUtility::archivePath(const QString& documentXml, const QString& destDir)
+{
+    // an extracted project keeps its name in its folder (GH-9714)
+    QString name = QFileInfo(documentXml).absoluteDir().dirName();
+    if (name.isEmpty() || name == QLatin1String(".")) {
+        name = QStringLiteral("project");
+    }
+    return QDir(destDir).absoluteFilePath(name + QStringLiteral(".FCStd"));
 }
 
 void DlgProjectUtility::tryExtractArchive(const QString& source, const QString& target)

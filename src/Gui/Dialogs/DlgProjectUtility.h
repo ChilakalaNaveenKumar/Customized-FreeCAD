@@ -28,6 +28,7 @@
 #include <QDialog>
 #include <memory>
 #include <string>
+#include <FCGlobal.h>
 
 namespace Gui
 {
@@ -42,6 +43,9 @@ class DlgProjectUtility: public QDialog
 public:
     DlgProjectUtility(QWidget* parent = nullptr, Qt::WindowFlags fl = Qt::WindowFlags());
     ~DlgProjectUtility() override;
+
+    /// The archive Create writes into \a destDir, named after the folder of \a documentXml
+    GuiExport static QString archivePath(const QString& documentXml, const QString& destDir);
 
 private:
     void extractButton();
