@@ -402,3 +402,63 @@ class TestPartDesignReproGui(unittest.TestCase):
         self.flush(200)
         self.assertEqual(pattern.Occurrences, 4)
         self.assertAlmostEqual(two_holes - pattern.Shape.Volume, 2 * 5 * 3.14159265 * 4, delta=0.01)
+
+    def hole_thread_clipper(self, body):
+        from pivy import coin
+
+        search = coin.SoSearchAction()
+        search.setType(coin.SoClipPlane.getClassTypeId())
+        search.setInterest(coin.SoSearchAction.ALL)
+        search.apply(body.ViewObject.RootNode)
+        self.assertEqual(search.getPaths().getLength(), 1)
+        path = search.getPaths().get(0)
+        separator = path.getNodeFromTail(1)
+        points = []
+        for i in range(separator.getNumChildren()):
+            child = separator.getChild(i)
+            if child.isOfType(coin.SoCoordinate3.getClassTypeId()):
+                points = [child.point[k].getValue() for k in range(child.point.getNum())]
+        return path.getTail(), points
+
+    # GH-33321
+    def test_reversed_hole_cosmetic_thread_is_clipped_at_its_end(self):
+        body = self.doc.addObject("PartDesign::Body", "Body")
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
+        box.Length = box.Width = box.Height = 20
+        sketch = body.newObject("Sketcher::SketchObject", "SketchHole")
+        sketch.AttachmentSupport = [(body.Origin.OriginFeatures[3], "")]
+        sketch.MapMode = "FlatFace"
+        sketch.addGeometry(Part.Circle(FreeCAD.Vector(10, 10, 0), FreeCAD.Vector(0, 0, 1), 1))
+        self.doc.recompute()
+        # the sketch normal points out of the box: only the reversed hole goes into it
+        hole = body.newObject("PartDesign::Hole", "Hole")
+        hole.Profile = sketch
+        hole.ThreadType = "ISOMetricProfile"
+        hole.ThreadSize = "M6x1.0"
+        hole.Threaded = True
+        hole.CosmeticThread = True
+        hole.Depth = 10
+        hole.Reversed = True
+        self.doc.recompute()
+        self.flush(100)
+        clipper, _ = self.hole_thread_clipper(body)
+        self.assertFalse(clipper.on.getValue(), "Hole Depth threads are not clipped")
+
+        hole.ThreadDepthType = "Dimension"
+        hole.ThreadDepth = 4
+        self.doc.recompute()
+        self.flush(100)
+        clipper, points = self.hole_thread_clipper(body)
+        self.assertTrue(clipper.on.getValue())
+        plane = clipper.plane.getValue()
+        normal = plane.getNormal()
+        distance = plane.getDistanceFromOrigin()
+
+        def visible(p):
+            return sum(n * c for n, c in zip(normal, p)) - distance >= -1e-6
+
+        inside = [p for p in points if p[2] < 4 - 1e-3]
+        beyond = [p for p in points if p[2] > 4 + 1e-3]
+        self.assertTrue(inside and beyond)
+        self.assertTrue(all(visible(p) for p in inside))
+        self.assertFalse(any(visible(p) for p in beyond))
