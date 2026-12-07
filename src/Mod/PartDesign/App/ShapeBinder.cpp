@@ -755,7 +755,8 @@ static std::vector<std::string> subNamesInCopy(
 
 void SubShapeBinder::update(SubShapeBinder::UpdateOption options)
 {
-    Part::TopoShape result;
+    // with the document hasher the offset, wire and face steps keep the source element names
+    Part::TopoShape result(0, getDocument() ? getDocument()->getStringHasher() : nullptr);
     std::vector<Part::TopoShape> shapes;
     std::vector<std::pair<int, int>> shapeOwners;
     std::vector<const Base::Matrix4D*> shapeMats;

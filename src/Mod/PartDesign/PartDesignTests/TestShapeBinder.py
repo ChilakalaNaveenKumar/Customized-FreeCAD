@@ -273,6 +273,43 @@ class TestSubShapeBinder(unittest.TestCase):
         self.assertTrue(binder.isValid(), binder.getStatusString())
         self.assertAlmostEqual(binder.Shape.Area, 800, 6)
 
+    def testExternalEdgeAndVertexFollowTheOffset(self):
+        """Sketch references to a binder survive Offset 0 <-> non-zero (GH-27709)"""
+        body = self.Doc.addObject("PartDesign::Body", "Source")
+        source = body.newObject("Sketcher::SketchObject", "Outline")
+        points = [(0, 0), (20, 0), (20, 10), (0, 10)]
+        for i in range(4):
+            a, b = points[i], points[(i + 1) % 4]
+            source.addGeometry(Part.LineSegment(Base.Vector(*a, 0), Base.Vector(*b, 0)))
+        for i in range(4):
+            source.addConstraint(Sketcher.Constraint("Coincident", i, 2, (i + 1) % 4, 1))
+        self.Doc.recompute()
+        for start in (0.0, 1.0):
+            with self.subTest(start=start):
+                other = self.Doc.addObject("PartDesign::Body", "Other")
+                binder = other.newObject("PartDesign::SubShapeBinder", "Binder")
+                binder.Support = [(source, "")]
+                binder.Offset = start
+                binder.OffsetJoinType = "Intersection"
+                self.Doc.recompute()
+                self.assertIsNotNone(binder.Shape.Hasher)
+                sketch = other.newObject("Sketcher::SketchObject", "Sketch")
+                self.Doc.recompute()
+                vertexes, edges = binder.Shape.Vertexes, binder.Shape.Edges
+                corner = min(range(len(vertexes)), key=lambda k: (vertexes[k].Y, vertexes[k].X))
+                bottom = min(range(len(edges)), key=lambda k: edges[k].BoundBox.YMax)
+                sketch.addExternal(binder.Name, "Vertex%d" % (corner + 1))
+                sketch.addExternal(binder.Name, "Edge%d" % (bottom + 1))
+                for offset in (1.0, 0.0, 2.0, 0.0, start):
+                    binder.Offset = offset
+                    self.Doc.recompute()
+                    self.assertTrue(sketch.isValid(), sketch.getStatusString())
+                    point, line = sketch.ExternalGeo[2:4]
+                    self.assertAlmostEqual(point.X, -offset, 6)
+                    self.assertAlmostEqual(point.Y, -offset, 6)
+                    self.assertAlmostEqual(line.StartPoint.y, -offset, 6)
+                    self.assertAlmostEqual(line.EndPoint.y, -offset, 6)
+
     def tearDown(self):
         FreeCAD.closeDocument("PartDesignTestSubShapeBinder")
 
