@@ -1782,10 +1782,13 @@ class PostProcessor:
                 if item.path:
                     new_commands = []
                     first_move_processed = False
+                    held_z_moves = []  # Z-only moves waiting for the first XY move
 
                     for cmd in item.path.Commands:
                         # Check if this is a tool change command (M6)
                         if cmd.Name in Constants.MCODE_TOOL_CHANGE:
+                            new_commands.extend(held_z_moves)
+                            held_z_moves = []
                             new_commands.append(cmd)
                             tool_change_seen = True
                             first_move_processed = False
@@ -1817,6 +1820,8 @@ class PostProcessor:
                                     xy_cmd = Path.Command(cmd.Name, xy_params)
                                     new_commands.append(xy_cmd)
                                     Path.Log.debug(f"  XY move: {cmd.Name} {xy_params}")
+                                new_commands.extend(held_z_moves)
+                                held_z_moves = []
 
                                 # Create Z-only move (second)
                                 z_params = {"Z": cmd.Parameters["Z"]}
@@ -1831,17 +1836,25 @@ class PostProcessor:
 
                                 first_move_processed = True
                                 tool_change_seen = False  # Reset after decomposing the move
+                            elif has_z and not has_xy:
+                                # Operations start with a Z-only move; wait for the XY move
+                                held_z_moves.append(cmd)
                             else:
                                 # Move doesn't have both XY and Z, just add it as-is
                                 new_commands.append(cmd)
-                                if has_xy or has_z:
+                                new_commands.extend(held_z_moves)
+                                held_z_moves = []
+                                if has_xy:
                                     first_move_processed = True
                                     tool_change_seen = False  # Reset after processing any move
                         else:
                             # Not the first move or not a move command
                             new_commands.append(cmd)
 
-                    if len(new_commands) != len(item.path.Commands):
+                    new_commands.extend(held_z_moves)
+                    if [c.toGCode() for c in new_commands] != [
+                        c.toGCode() for c in item.path.Commands
+                    ]:
                         item.path = Path.Path(new_commands)
                         Path.Log.debug(f"Updated path for {item.label}")
 

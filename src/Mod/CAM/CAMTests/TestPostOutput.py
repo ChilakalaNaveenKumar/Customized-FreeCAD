@@ -1338,6 +1338,33 @@ G1 X20.000 Y10.000 F6000.000
             self.assertGreater(len(xy_only), 0, "Should have an XY-only G0 move")
             self.assertGreater(len(z_only), 0, "Should have a Z-only G0 move")
 
+    def test091_xy_before_z_with_leading_z_move(self):
+        """A Z-only rapid at the start of an operation waits for the first XY move."""
+        config = self._get_full_machine_config()
+        config["processing"]["xy_before_z_after_tool_change"] = True
+        machine = Machine.from_dict(config)
+
+        with self._modify_operation_path(
+            [
+                Path.Command("M6", {"T": 1}),
+                Path.Command("G0", {"Z": 3.0}),
+                Path.Command("G0", {"X": 10.0, "Y": 20.0}),
+                Path.Command("G0", {"Z": 1.0}),
+            ]
+        ):
+            results = self._run_export2(machine)
+            gcode = self._get_all_gcode(results)
+            moves = [
+                line.strip()
+                for line in gcode.split("\n")
+                if line.strip().startswith("G0") and ("X" in line or "Z" in line)
+            ]
+            first_xy = next(i for i, l in enumerate(moves) if "X" in l)
+            first_z = next(i for i, l in enumerate(moves) if "Z3" in l)
+            self.assertLess(first_xy, first_z)
+            self.assertEqual(sum("Z3" in l for l in moves), 1)
+            self.assertEqual(sum("Z1" in l for l in moves), 1)
+
     # ===== 100-109: _expand_bcnc_commands tests =====
 
     def test100_bcnc_comments_enabled(self):
