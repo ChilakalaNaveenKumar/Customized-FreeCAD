@@ -2370,7 +2370,11 @@ bool EditModeConstraintCoinManager::resolveIconScreenGeometry(
     iconScreenCenter = ViewProviderSketchCoinAttorney::getScreenCoordinates(viewProvider, iconWorldPos);
 
     if (pickedPoint) {
-        *pickedPoint = Base::convertTo<Base::Vector3d>(iconWorldPos);
+        // iconWorldPos is in sketch plane coordinates, the picked point must be global
+        const Base::Placement sketchPlacement = ViewProviderSketchCoinAttorney::getEditingPlacement(
+            viewProvider
+        );
+        sketchPlacement.multVec(Base::convertTo<Base::Vector3d>(iconWorldPos), *pickedPoint);
     }
 
     return true;
