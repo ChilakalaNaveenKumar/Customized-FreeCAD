@@ -269,3 +269,89 @@ TEST_F(SketchObjectTest, testDraggedPointOnCircleFollowsTheCursorWithoutJumping)
     // 3 degree cursor steps (GH-25031): the point must not flip to the far side of the circle
     EXPECT_LT(worstStep, 20.0 * M_PI / 180.0);
 }
+
+TEST_F(SketchObjectTest, testTangencyBetweenTheEndsOfOneBSplineMakesTheEndTangentsParallel)
+{
+    // GH-12653: both ends of the same B-spline share one point, so the end must be told from the start
+    auto* obj = getObject();
+    std::vector<Base::Vector3d> poles {
+        Base::Vector3d(0, 0, 0),
+        Base::Vector3d(10, 2, 0),
+        Base::Vector3d(20, 10, 0),
+        Base::Vector3d(5, 12, 0),
+        Base::Vector3d(-5, 6, 0),
+        Base::Vector3d(0, 0, 0)
+    };
+    Part::GeomBSplineCurve spline(poles, {1, 1, 1, 1, 1, 1}, {0, 1, 2, 3}, {4, 1, 1, 4}, 3);
+    int id = obj->addGeometry(&spline);
+    auto* tangent = new Constraint();
+    tangent->Type = Tangent;
+    tangent->First = id;
+    tangent->FirstPos = PointPos::start;
+    tangent->Second = id;
+    tangent->SecondPos = PointPos::end;
+    obj->addConstraint(tangent);
+    delete tangent;
+
+    obj->solve();
+
+    auto* solved = static_cast<const Part::GeomBSplineCurve*>(obj->getGeometry(id));
+    auto p = solved->getPoles();
+    Base::Vector3d startTangent = p[1] - p[0];
+    Base::Vector3d endTangent = p[p.size() - 1] - p[p.size() - 2];
+    double cross = startTangent.x * endTangent.y - startTangent.y * endTangent.x;
+    EXPECT_NEAR(cross / (startTangent.Length() * endTangent.Length()), 0.0, 1e-6);
+}
+
+TEST_F(SketchObjectTest, testTangencyAtAnInteriorPointOfABSplineSolvesWithoutNaN)
+{
+    // PIT-P0677: the normal of a B-spline is not known at an interior point
+    auto* obj = getObject();
+    std::vector<Base::Vector3d> poles {
+        Base::Vector3d(0, 0, 0),
+        Base::Vector3d(10, 8, 0),
+        Base::Vector3d(20, 8, 0),
+        Base::Vector3d(30, 0, 0)
+    };
+    Part::GeomBSplineCurve spline(poles, {1, 1, 1, 1}, {0, 1}, {4, 4}, 3);
+    int splineId = obj->addGeometry(&spline);
+    int lineId = addLine(obj, 5, 7, 25, 7);
+    Part::GeomPoint point(Base::Vector3d(15, 6, 0));
+    int pointId = obj->addGeometry(&point);
+    auto add = [&](ConstraintType type,
+                   int first,
+                   PointPos firstPos,
+                   int second,
+                   PointPos secondPos,
+                   int third = -2000,
+                   PointPos thirdPos = PointPos::none) {
+        auto* c = new Constraint();
+        c->Type = type;
+        c->First = first;
+        c->FirstPos = firstPos;
+        c->Second = second;
+        c->SecondPos = secondPos;
+        c->Third = third;
+        c->ThirdPos = thirdPos;
+        obj->addConstraint(c);
+        delete c;
+    };
+    add(PointOnObject, pointId, PointPos::start, splineId, PointPos::none);
+    add(PointOnObject, pointId, PointPos::start, lineId, PointPos::none);
+    add(Tangent, lineId, PointPos::none, splineId, PointPos::none, pointId, PointPos::start);
+
+    obj->solve();
+
+    for (int id : {splineId, lineId}) {
+        auto* geo = obj->getGeometry(id);
+        if (auto* l = dynamic_cast<const Part::GeomLineSegment*>(geo)) {
+            EXPECT_FALSE(std::isnan(l->getStartPoint().x));
+            EXPECT_FALSE(std::isnan(l->getEndPoint().y));
+        }
+        else {
+            for (auto& p : static_cast<const Part::GeomBSplineCurve*>(geo)->getPoles()) {
+                EXPECT_FALSE(std::isnan(p.x) || std::isnan(p.y));
+            }
+        }
+    }
+}

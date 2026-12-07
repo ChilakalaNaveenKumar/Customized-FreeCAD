@@ -3529,7 +3529,37 @@ int Sketch::addAngleAtPointConstraint(
         tag = ++ConstraintsCounter;
         GCSsys.addConstraintP2PCoincident(p, *p2, tag, driving);
         if (Geoms[geoId1].type == BSpline && Geoms[geoId2].type == BSpline) {
-            GCSsys.addConstraintAngleViaTwoPoints(*crv1, *crv2, p, *p2, angle, tag, driving);
+            if (geoId1 == geoId2) {
+                // the ends of one spline can coincide: the end knots tell start from end
+                auto* partBsp = static_cast<GeomBSplineCurve*>(Geoms[geoId1].geo);
+                double* knot1 = new double(
+                    pos1 == PointPos::start ? partBsp->getFirstParameter()
+                                            : partBsp->getLastParameter()
+                );
+                double* knot2 = new double(
+                    pos2 == PointPos::start ? partBsp->getFirstParameter()
+                                            : partBsp->getLastParameter()
+                );
+                FixParameters.push_back(knot1);
+                FixParameters.push_back(knot2);
+                auto* gcsBsp = static_cast<GCS::BSpline*>(crv1);
+                if (gcsBsp->flattenedknots.empty()) {
+                    gcsBsp->setupFlattenedKnots();
+                }
+                GCSsys.addConstraintAngleViaPointAndTwoParams(
+                    *crv1,
+                    *crv2,
+                    p,
+                    knot1,
+                    knot2,
+                    angle,
+                    tag,
+                    driving
+                );
+            }
+            else {
+                GCSsys.addConstraintAngleViaTwoPoints(*crv1, *crv2, p, *p2, angle, tag, driving);
+            }
         }
         else {
             GCSsys.addConstraintAngleViaPoint(*crv1, *crv2, p, angle, tag, driving);

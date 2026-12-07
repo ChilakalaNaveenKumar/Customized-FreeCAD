@@ -2418,8 +2418,13 @@ double ConstraintAngleViaPoint::grad(double* param)
     }
     DeriVector2 n1 = crv1->CalculateNormal(poa, param);
     DeriVector2 n2 = crv2->CalculateNormal(poa, param);
-    deriv -= ((-n1.dx) * n1.y / pow(n1.length(), 2) + n1.dy * n1.x / pow(n1.length(), 2));
-    deriv += ((-n2.dx) * n2.y / pow(n2.length(), 2) + n2.dy * n2.x / pow(n2.length(), 2));
+    // a zero normal (e.g. no normal known at this point) has no direction: no contribution
+    if (n1.length() > 0.0) {
+        deriv -= ((-n1.dx) * n1.y / pow(n1.length(), 2) + n1.dy * n1.x / pow(n1.length(), 2));
+    }
+    if (n2.length() > 0.0) {
+        deriv += ((-n2.dx) * n2.y / pow(n2.length(), 2) + n2.dy * n2.x / pow(n2.length(), 2));
+    }
 
     return scale * deriv;
 }
