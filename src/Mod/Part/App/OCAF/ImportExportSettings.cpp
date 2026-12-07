@@ -72,7 +72,8 @@ void ImportExportSettings::initGeneral(Base::Reference<ParameterGrp> hGrp)
     // This parameter indicates whether parametric curves (curves in parametric space of surface)
     // should be written into the STEP file. This parameter can be set to Off in order to minimize
     // the size of the resulting STEP file. Off (0) : writes STEP files without pcurves. This mode
-    // decreases the size of the resulting file. On (1) : (default) writes pcurves to STEP file
+    // decreases the size of the resulting file. On (1) : writes pcurves to STEP file (OCCT's
+    // default, FreeCAD's is 0)
     int writesurfacecurve = hGenGrp->GetInt("WriteSurfaceCurveMode", 0);
     Interface_Static::SetIVal("write.surfacecurve.mode", writesurfacecurve);
 }
