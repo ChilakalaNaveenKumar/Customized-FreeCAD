@@ -489,17 +489,15 @@ class FemToolsCcx(QtCore.QRunnable, QtCore.QObject):
 
         self.ccx_stdout = ""
         self.ccx_stderr = ""
-        ont_backup = os.environ.get("OMP_NUM_THREADS")
         self.ccx_prefs = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Fem/Ccx")
         # If number of CPU's specified
         num_cpu_pref = self.ccx_prefs.GetInt("AnalysisNumCPUs", 1)
-        if not ont_backup:
-            ont_backup = str(num_cpu_pref)
+        env = os.environ.copy()
         if num_cpu_pref > 1:
             # If user picked a number use that instead
-            _env = os.putenv("OMP_NUM_THREADS", str(num_cpu_pref))
+            env["OMP_NUM_THREADS"] = str(num_cpu_pref)
         else:
-            _env = os.putenv("OMP_NUM_THREADS", str(multiprocessing.cpu_count()))
+            env["OMP_NUM_THREADS"] = str(multiprocessing.cpu_count())
         # change cwd because ccx may crash if directory has no write permission
         # there is also a limit of the length of file names so jump to the document directory
         cwd = QtCore.QDir.currentPath()
@@ -510,12 +508,11 @@ class FemToolsCcx(QtCore.QRunnable, QtCore.QObject):
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             shell=False,
-            env=_env,
+            env=env,
         )
         self.ccx_stdout, self.ccx_stderr = p.communicate()
         self.ccx_stdout = self.ccx_stdout.decode()
         self.ccx_stderr = self.ccx_stderr.decode()
-        os.putenv("OMP_NUM_THREADS", ont_backup)
         QtCore.QDir.setCurrent(cwd)
         return p.returncode
 
