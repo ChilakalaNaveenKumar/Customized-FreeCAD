@@ -457,8 +457,38 @@ def test_ifc_expand_with_a_selection_leaves_the_document_alone():  # PIT-P0120
     App.closeDocument(doc.Name)
 
 
+def test_bim_command_accelerators_and_empty_trash_guard():  # PIT-P0341 PIT-P0337
+    import sys
+    import bimcommands  # imports every command module
+    from bimcommands import BimEmptyTrash
+
+    accels = {}
+    for modname, mod in list(sys.modules.items()):
+        if not modname.startswith("bimcommands.") or mod is None:
+            continue
+        for cls in vars(mod).values():
+            if isinstance(cls, type) and cls.__module__ == modname and hasattr(cls, "GetResources"):
+                try:
+                    key = cls().GetResources().get("Accel")
+                except Exception:
+                    continue
+                if key:
+                    accels.setdefault(key, []).append(cls.__name__)
+    clashes = {k: v for k, v in accels.items() if len(v) > 1}
+    check(not clashes, "no two BIM commands share an accelerator (%r)" % clashes)
+    for name in list(App.listDocuments()):
+        App.closeDocument(name)
+    active = BimEmptyTrash.BIM_EmptyTrash().IsActive()
+    check(active is False, "Empty Trash is inactive without a document (%r)" % active)
+
+
 Gui.getMainWindow().showMinimized()
-for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
+# activating the BIM workbench must come last: a later IFC import stalls the event loop
+_BIM_LAST = ("test_floor_context_menu", "test_wall_context_menu")
+for t in sorted(
+    [v for k, v in globals().items() if k.startswith("test_")],
+    key=lambda t: (t.__name__.startswith(_BIM_LAST), t.__name__),
+):
     try:
         t()
     except Exception:
