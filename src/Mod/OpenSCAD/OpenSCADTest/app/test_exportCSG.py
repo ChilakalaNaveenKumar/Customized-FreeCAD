@@ -24,3 +24,18 @@ class TestExportCSG(unittest.TestCase):
         text = self._export(sphere)
         self.assertEqual(text.count("{"), text.count("}"))
         FreeCAD.closeDocument(doc.Name)
+
+    def test_rotated_boolean_keeps_its_placement(self):
+        # Issue #33826 - a fusion of rotated cuts lost the rotation of the cuts
+        doc = FreeCAD.newDocument("ExportCSGBoolean")
+        box = doc.addObject("Part::Box", "Box")
+        sphere = doc.addObject("Part::Sphere", "Sphere")
+        cut = doc.addObject("Part::Cut", "Cut")
+        cut.Base = box
+        cut.Tool = sphere
+        cut.Placement = FreeCAD.Placement(FreeCAD.Vector(0, 0, 0), FreeCAD.Rotation(0, 0, 45))
+        doc.recompute()
+        text = self._export(cut)
+        self.assertIn("multmatrix", text)
+        self.assertEqual(text.count("{"), text.count("}"))
+        FreeCAD.closeDocument(doc.Name)
