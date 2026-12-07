@@ -360,6 +360,40 @@ def test_trimex_redraw_resets_an_arc_after_a_line():  # PIT-P0396
         check(False, "redraw raised %r" % (e,))
 
 
+def test_trim_two_wires_and_wire_to_bspline_are_undoable():  # PIT-P0397
+    import Draft
+    from draftguitools import gui_trimex
+    from draftguitools import gui_wire2spline
+
+    Gui.activateWorkbench("DraftWorkbench")
+    doc = App.newDocument("TrimUndo")
+    doc.UndoMode = 1
+    V = App.Vector
+    w1 = Draft.make_wire([V(0, 0, 0), V(10, 0, 0)])
+    w2 = Draft.make_wire([V(8, -5, 0), V(8, 5, 0)])
+    doc.recompute()
+    doc.commitTransaction()
+    before = doc.UndoCount
+    trim = gui_trimex.Trimex.__new__(gui_trimex.Trimex)
+    trim.doc = doc
+    trim.trimObjects([w1, w2])
+    check(
+        doc.UndoCount == before + 1 and doc.UndoNames[0] == "Trim",
+        "trimming two wires is one undo step (%r)" % (doc.UndoNames[:2],),
+    )
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(w1)
+    before = doc.UndoCount
+    gui_wire2spline.WireToBSpline().Activated()
+    check(
+        doc.UndoCount == before + 1 and getattr(App, "activeDraftCommand", None) is None,
+        "wire to B-spline is one undo step and finishes (%r, %r)"
+        % (doc.UndoNames[:2], getattr(App, "activeDraftCommand", None)),
+    )
+    Gui.Selection.clearSelection()
+    App.closeDocument(doc.Name)
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
