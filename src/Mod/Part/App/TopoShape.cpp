@@ -185,6 +185,7 @@
 #include "PartPyCXX.h"
 #include "ProgressIndicator.h"
 #include "Tools.h"
+#include "AnalyticGTransform.h"
 #include "TopoShape.h"
 #include "TopoShapeCompoundPy.h"
 #include "TopoShapeCompSolidPy.h"
@@ -3357,6 +3358,10 @@ TopoDS_Shape TopoShape::transformGShape(const Base::Matrix4D& rclTrf, bool copy)
     mat.SetValue(1, 4, rclTrf[0][3]);
     mat.SetValue(2, 4, rclTrf[1][3]);
     mat.SetValue(3, 4, rclTrf[2][3]);
+    TopoDS_Shape analytic = makeAnalyticGTransform(this->_Shape, mat);
+    if (!analytic.IsNull()) {
+        return analytic;
+    }
     // this copy step seems to eliminate Part.OCCError: gp_GTrsf::Trsf() - non-orthogonal GTrsf
     BRepBuilderAPI_Copy copier(this->_Shape);
     // geometric transformation

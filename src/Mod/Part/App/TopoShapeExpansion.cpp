@@ -94,6 +94,7 @@
 
 #include "modelRefine.h"
 #include "CrossSection.h"
+#include "AnalyticGTransform.h"
 #include "TopoShape.h"
 #include "TopoShapeOpCode.h"
 #include "TopoShapeCache.h"
@@ -154,12 +155,7 @@ void TopoShape::initCache(int reset) const
 
 Data::ElementMapPtr TopoShape::resetElementMap(Data::ElementMapPtr elementMap)
 {
-    if (_cache && elementMap != this->elementMap(false)) {
-        for (auto& info : _cache->shapeAncestryCache) {
-            info.clear();
-        }
-    }
-    else {
+    if (!_cache || elementMap == this->elementMap(false)) {
         initCache();
     }
     if (elementMap) {
@@ -3674,8 +3670,12 @@ TopoShape& TopoShape::makeElementGTransform(
 
     // geometric transformation
     TopoShape tmp(shape);
-    BRepBuilderAPI_GTransform mkTrf(shape.getShape(), matrix, copy == CopyType::copy);
-    tmp.setShape(mkTrf.Shape(), false);
+    TopoDS_Shape transformed = makeAnalyticGTransform(shape.getShape(), matrix);
+    if (transformed.IsNull()) {
+        BRepBuilderAPI_GTransform mkTrf(shape.getShape(), matrix, copy == CopyType::copy);
+        transformed = mkTrf.Shape();
+    }
+    tmp.setShape(transformed, false);
     if (op || (shape.Tag && shape.Tag != Tag)) {
         setShape(tmp._Shape);
         initCache();

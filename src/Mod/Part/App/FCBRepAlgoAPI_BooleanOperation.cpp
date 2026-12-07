@@ -26,6 +26,8 @@
  * FCBRepAlgoAPI provides a wrapper for various OCCT functions.
  */
 
+#include <algorithm>
+
 #include <FCBRepAlgoAPI_BooleanOperation.h>
 #include <BRepBndLib.hxx>
 #include <Bnd_Box.hxx>
@@ -96,6 +98,38 @@ void FCBRepAlgoAPIHelper::setAutoFuzzy(BRepAlgoAPI_BuilderAlgo* op)
     );
 }
 
+namespace
+{
+bool hasCompound(const TopTools_ListOfShape& arguments, const TopTools_ListOfShape& tools)
+{
+    auto isCompound = [](const TopoDS_Shape& shape) {
+        return shape.ShapeType() == TopAbs_COMPOUND;
+    };
+    return std::any_of(arguments.begin(), arguments.end(), isCompound)
+        || std::any_of(tools.begin(), tools.end(), isCompound);
+}
+
+void addExpanded(const TopoDS_Shape& shape, TopTools_ListOfShape& expanded)
+{
+    if (shape.ShapeType() != TopAbs_COMPOUND) {
+        expanded.Append(shape);
+        return;
+    }
+    for (TopoDS_Iterator it(shape); it.More(); it.Next()) {
+        addExpanded(it.Value(), expanded);
+    }
+}
+
+TopTools_ListOfShape expandCompounds(const TopTools_ListOfShape& shapes)
+{
+    TopTools_ListOfShape expanded;
+    for (const TopoDS_Shape& shape : shapes) {
+        addExpanded(shape, expanded);
+    }
+    return expanded;
+}
+}  // namespace
+
 void FCBRepAlgoAPI_BooleanOperation::Build()
 {
     Message_ProgressRange progressRange;
@@ -125,6 +159,27 @@ void FCBRepAlgoAPI_BooleanOperation::Build(const Message_ProgressRange& progress
         TopTools_ListOfShape myOriginalArguments = myArguments;
         RecursiveCutCompound(myOriginalArguments.First());
         myArguments = myOriginalArguments;
+    }
+    else if (
+        (myOperation == BOPAlgo_FUSE || myOperation == BOPAlgo_COMMON)
+        && hasCompound(myArguments, myTools)
+    ) {
+        // children of a compound may overlap each other: pass them as separate operands
+        const TopTools_ListOfShape myOriginalArguments = myArguments;
+        const TopTools_ListOfShape myOriginalTools = myTools;
+        const TopTools_ListOfShape expandedArguments = expandCompounds(myOriginalArguments);
+        const TopTools_ListOfShape expandedTools = expandCompounds(myOriginalTools);
+        if (!expandedArguments.IsEmpty() && !expandedTools.IsEmpty()) {
+            myArguments = expandedArguments;
+            myTools = expandedTools;
+        }
+#if OCC_VERSION_HEX >= 0x070600
+        BRepAlgoAPI_BooleanOperation::Build(progressRange);
+#else
+        BRepAlgoAPI_BooleanOperation::Build();
+#endif
+        myArguments = myOriginalArguments;
+        myTools = myOriginalTools;
     }
     else {
 #if OCC_VERSION_HEX >= 0x070600

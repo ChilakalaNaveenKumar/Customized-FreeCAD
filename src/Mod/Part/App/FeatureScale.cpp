@@ -33,6 +33,7 @@
 
 #include <Base/Exception.h>
 
+#include "AnalyticGTransform.h"
 #include "FeatureScale.h"
 
 using namespace Part;
@@ -152,6 +153,11 @@ TopoShape Scale::nonuniformScale(const TopoShape& source, const Scale::ScalePara
     BRepBuilderAPI_Copy copier(source.getShape());
     TopoShape transTopo;
     try {
+        TopoDS_Shape analytic = makeAnalyticGTransform(source.getShape(), mat);
+        if (!analytic.IsNull()) {
+            transTopo.setShape(analytic);
+            return transTopo;
+        }
         BRepBuilderAPI_GTransform mkTrf(copier.Shape(), mat, true);
         transTopo.setShape(mkTrf.Shape());
     }

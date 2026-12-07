@@ -201,6 +201,8 @@ SET(Features_SRCS
     FeatureCompound.h
     FeatureExtrusion.cpp
     FeatureExtrusion.h
+    AnalyticGTransform.cpp
+    AnalyticGTransform.h
     FeatureScale.cpp
     FeatureScale.h
     FeatureFace.cpp

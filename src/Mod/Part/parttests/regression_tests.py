@@ -499,6 +499,118 @@ class RegressionTests(unittest.TestCase):
         self.assertEqual(types.count("Part::GeomCylinder"), 1)
         self.assertEqual(len(refined.Faces), 8)
 
+    def test_closest_parameter_of_a_point_on_the_axis_of_a_circle(self):
+        """GH-18723: the closest parameter of a circle for its own centre raised an OCC error"""
+        circle = Part.Circle(Vector(1, 2, 0), Vector(0, 0, 1), 5)
+        for point in (Vector(1, 2, 0), Vector(1, 2, 7), Vector(1 + 1e-9, 2, 0)):
+            self.assertEqual(circle.parameter(point), 0.0)
+        self.assertAlmostEqual(circle.parameter(Vector(1, 9, 0)), math.pi / 2)
+
+    def test_non_uniform_scale_keeps_analytic_geometry(self):
+        """GH-33061: a non-uniformly scaled box or cylinder keeps planes, lines and ellipses"""
+        box = Part.makeBox(10, 20, 30)
+        scaled = box.transformGeometry(
+            FreeCAD.Matrix(2, 0, 0, 1, 0, 3, 0, 2, 0, 0, 0.5, 3, 0, 0, 0, 1)
+        )
+        self.assertTrue(scaled.isValid())
+        self.assertEqual({f.Surface.TypeId for f in scaled.Faces}, {"Part::GeomPlane"})
+        self.assertEqual({e.Curve.TypeId for e in scaled.Edges}, {"Part::GeomLine"})
+        self.assertAlmostEqual(scaled.Volume, 6000 * 3, places=6)
+        self.assertAlmostEqual(scaled.BoundBox.XMax, 21, places=9)
+        self.assertAlmostEqual(scaled.BoundBox.ZMin, 3, places=9)
+
+        cylinder = Part.makeCylinder(700, 200)
+        wider = cylinder.transformGeometry(FreeCAD.Matrix(1, 0, 0, 0, 0, 8 / 7, 0, 0, 0, 0, 1, 0))
+        self.assertTrue(wider.isValid())
+        self.assertEqual(
+            sorted(f.Surface.TypeId for f in wider.Faces),
+            ["Part::GeomPlane", "Part::GeomPlane", "Part::GeomSurfaceOfExtrusion"],
+        )
+        self.assertEqual(
+            sorted(e.Curve.TypeId for e in wider.Edges),
+            ["Part::GeomEllipse", "Part::GeomEllipse", "Part::GeomLine"],
+        )
+        self.assertAlmostEqual(wider.Volume, math.pi * 700 * 800 * 200, delta=1e-3)
+
+        taller = cylinder.transformGeometry(FreeCAD.Matrix(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2.5, 0))
+        self.assertTrue(taller.isValid())
+        self.assertIn("Part::GeomCylinder", [f.Surface.TypeId for f in taller.Faces])
+        self.assertAlmostEqual(taller.Volume, math.pi * 700 * 700 * 500, delta=1e-3)
+
+        # shear and mirror: still valid, same volume factor (the determinant)
+        sheared = cylinder.transformGeometry(
+            FreeCAD.Matrix(1, 0.3, 0.2, 0, 0, -1.5, 0.1, 0, 0, 0, 2, 0)
+        )
+        self.assertTrue(sheared.isValid())
+        self.assertAlmostEqual(abs(sheared.Volume), math.pi * 700 * 700 * 200 * 3, delta=1e-2)
+        self.assertEqual(
+            sheared.Volume < 0,
+            cylinder.transformGeometry(FreeCAD.Matrix(1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0)).Volume
+            < 0,
+        )
+
+        # a sphere has no analytic image: the whole shape is still converted to B-splines
+        ball = Part.makeSphere(5).transformGeometry(
+            FreeCAD.Matrix(1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1, 0)
+        )
+        self.assertTrue(ball.isValid())
+        self.assertEqual({f.Surface.TypeId for f in ball.Faces}, {"Part::GeomBSplineSurface"})
+
+    def test_booleans_with_non_uniformly_scaled_cylinders(self):
+        """GH-33061: fusing a cube with an array of a scaled cylinder lost the cube or a cylinder"""
+        doc = self.Doc
+        cylinder = doc.addObject("Part::Cylinder", "Cylinder")
+        cylinder.Radius = 700
+        cylinder.Height = 200
+        scale = doc.addObject("Part::Scale", "Scale")
+        scale.Base = cylinder
+        scale.Uniform = False
+        scale.XScale = 1
+        scale.YScale = 8 / 7
+        scale.ZScale = 1
+        doc.recompute()
+        self.assertTrue(scale.isValid(), scale.getStatusString())
+
+        ellipse = Part.Face(Part.Wire([Part.Ellipse(Vector(0, 0, 0), 800, 700).toShape()]))
+        ellipse.rotate(Vector(0, 0, 0), Vector(0, 0, 1), 90)
+        exact = ellipse.extrude(Vector(0, 0, 200))
+
+        def array_of(shape):
+            second = shape.copy()
+            second.translate(Vector(0, 1234, 0))
+            return Part.makeCompound([shape.copy(), second])
+
+        array = doc.addObject("Part::Feature", "Array")
+        array.Shape = array_of(scale.Shape)
+        array.Placement = FreeCAD.Placement(Vector(0, -617, -100), FreeCAD.Rotation())
+        reference = array_of(exact)
+        reference.translate(Vector(0, -617, -100))
+        cube = doc.addObject("Part::Box", "Cube")
+        cube.Length = 1400
+        cube.Width = 1234
+        fuse = doc.addObject("Part::MultiFuse", "Fusion")
+        fuse.Shapes = [cube, array]
+        common = doc.addObject("Part::MultiCommon", "Common")
+        common.Shapes = [cube, array]
+        cut = doc.addObject("Part::Cut", "Cut")
+        cut.Base = cube
+        cut.Tool = array
+        for z, height in ((-100, 200), (-100, 199), (-101, 200), (-101, 202)):
+            cube.Height = height
+            cube.Placement = FreeCAD.Placement(Vector(-700, -617, z), FreeCAD.Rotation())
+            doc.recompute()
+            box = Part.makeBox(1400, 1234, height, Vector(-700, -617, z))
+            for feature, expected in (
+                (fuse, box.fuse(reference)),
+                (common, box.common(reference)),
+                (cut, box.cut(reference)),
+            ):
+                label = "%s z=%s height=%s" % (feature.Name, z, height)
+                self.assertTrue(feature.isValid(), label)
+                self.assertTrue(feature.Shape.isValid(), label)
+                self.assertAlmostEqual(feature.Shape.Volume, expected.Volume, delta=1.0, msg=label)
+            self.assertEqual(len(fuse.Shape.Solids), 1)
+
     def tearDown(self):
         """Clean up our test, optionally preserving the test document"""
         # This flag allows doing something like this:

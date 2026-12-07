@@ -1082,6 +1082,10 @@ bool GeomCurve::closestParameter(const Base::Vector3d& point, double& u) const
                 u = curve->LastParameter();
             }
         }
+        else if (curve->IsKind(STANDARD_TYPE(Geom_Circle))) {
+            // the point is on the axis of the circle: every parameter is equally close
+            u = curve->FirstParameter();
+        }
         else {
             THROWM(Base::CADKernelError, exc.GetMessageString())
         }
