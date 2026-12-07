@@ -110,20 +110,20 @@ class CommandPathCopy:
         consolecode = """
 import Path
 import Path.Op.Gui.Copy
+translate = FreeCAD.Qt.translate
 selGood = True
 # check that the selection contains exactly what we want
 selection = FreeCADGui.Selection.getSelection()
-proj = selection[0].InList[0] #get the group that the selectied object is inside
 
 if len(selection) != 1:
     FreeCAD.Console.PrintError(translate("CAM_Copy", "Select one toolpath object")+"\n")
     selGood = False
-
-if not selection[0].isDerivedFrom("Path::Feature"):
+elif not selection[0].isDerivedFrom("Path::Feature"):
     FreeCAD.Console.PrintError(translate("CAM_Copy", "The selected object is not a toolpath")+"\n")
     selGood = False
 
 if selGood:
+    proj = selection[0].InList[0] #get the group that the selectied object is inside
     obj = FreeCAD.ActiveDocument.addObject("Path::FeaturePython", str(selection[0].Name)+'_Copy')
     Path.Op.Gui.Copy.ObjectPathCopy(obj)
     Path.Op.Gui.Copy.ViewProviderPathCopy(obj.ViewObject)
@@ -131,9 +131,9 @@ if selGood:
     if hasattr(obj.Base, 'ToolController'):
         obj.ToolController = obj.Base.ToolController
 
-g = proj.Group
-g.append(obj)
-proj.Group = g
+    g = proj.Group
+    g.append(obj)
+    proj.Group = g
 
 FreeCAD.ActiveDocument.recompute()
 
