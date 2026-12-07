@@ -120,3 +120,31 @@ class PointsIO(unittest.TestCase):
         obj.addProperty("Points::PropertyGreyValueList", "Intensity")
         obj.Intensity = [1, 2.5, 3]
         self.assertEqual(list(obj.Intensity), [1.0, 2.5, 3.0])
+
+
+class PointsExportOfSeveralClouds(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.doc = App.newDocument("PointsExport")
+
+    def tearDown(self):
+        App.closeDocument(self.doc.Name)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def testOnlyTheFirstCloudIsWritten(self):
+        # PIT-P1354: further clouds are reported and not written, the first one is exported
+        first = self.doc.addObject("Points::Feature", "First")
+        first.Points = Points.Points([(0, 0, 0), (1, 0, 0), (0, 1, 0)])
+        second = self.doc.addObject("Points::Feature", "Second")
+        second.Points = Points.Points([(5, 5, 5), (6, 5, 5)])
+        path = os.path.join(self.tmp, "out.asc")
+        Points.export([first, second], path)
+        with open(path) as f:
+            rows = []
+            for line in f.read().splitlines():
+                try:
+                    rows.append([float(v) for v in line.split()[:3]])
+                except ValueError:
+                    pass  # a header line
+        self.assertEqual(len([r for r in rows if len(r) == 3]), 3)
+        self.assertTrue(all(r[0] < 5 for r in rows if len(r) == 3))
