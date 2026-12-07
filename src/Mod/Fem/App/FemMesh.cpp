@@ -32,6 +32,7 @@
 #include <BRep_Tool.hxx>
 #include <Bnd_Box.hxx>
 #include <SMDS_MeshGroup.hxx>
+#include <SMDS_VolumeTool.hxx>
 #include <SMESHDS_Group.hxx>
 #include <SMESHDS_GroupBase.hxx>
 #include <SMESHDS_Mesh.hxx>
@@ -581,6 +582,56 @@ std::map<int, int> FemMesh::getccxVolumesByFace(const TopoDS_Face& face) const
     return result;
 }
 
+namespace
+{
+// Mid nodes of quadratic elements can lie off a curved shape (Second Order Linear), so the
+// geometric search misses them. Add them when all corner nodes of their element side are found.
+template<typename ElementIterator>
+void addMidNodesOfElements(ElementIterator iter, std::set<int>& nodes)
+{
+    while (iter->more()) {
+        const SMDS_MeshElement* elem = iter->next();
+        if (!elem->IsQuadratic()) {
+            continue;
+        }
+        int corners = elem->NbCornerNodes();
+        bool allOn = true;
+        for (int i = 0; i < corners && allOn; i++) {
+            allOn = nodes.count(elem->GetNode(i)->GetID()) > 0;
+        }
+        if (allOn) {
+            for (int i = corners; i < elem->NbNodes(); i++) {
+                nodes.insert(elem->GetNode(i)->GetID());
+            }
+        }
+    }
+}
+
+void addMidNodesOfVolumeFaces(const SMESHDS_Mesh* meshDS, std::set<int>& nodes)
+{
+    SMDS_VolumeTool tool;
+    SMDS_VolumeIteratorPtr iter = meshDS->volumesIterator();
+    while (iter->more()) {
+        const SMDS_MeshVolume* vol = iter->next();
+        if (!vol->IsQuadratic() || !tool.Set(vol)) {
+            continue;
+        }
+        for (int f = 0; f < tool.NbFaces(); f++) {
+            // corner and mid nodes of a quadratic face alternate, corners first
+            const SMDS_MeshNode** faceNodes = tool.GetFaceNodes(f);
+            int count = tool.NbFaceNodes(f);
+            bool allOn = true;
+            for (int i = 0; i < count && allOn; i += 2) {
+                allOn = nodes.count(faceNodes[i]->GetID()) > 0;
+            }
+            for (int i = 1; i < count && allOn; i += 2) {
+                nodes.insert(faceNodes[i]->GetID());
+            }
+        }
+    }
+}
+}  // namespace
+
 std::set<int> FemMesh::getNodesBySolid(const TopoDS_Solid& solid) const
 {
     std::set<int> result;
@@ -687,6 +738,10 @@ std::set<int> FemMesh::getNodesByFace(const TopoDS_Face& face) const
         }
     }
 
+    SMESHDS_Mesh* meshDS = myMesh->GetMeshDS();
+    addMidNodesOfElements(meshDS->facesIterator(), result);
+    addMidNodesOfVolumeFaces(meshDS, result);
+
     return result;
 }
 
@@ -737,6 +792,8 @@ std::set<int> FemMesh::getNodesByEdge(const TopoDS_Edge& edge) const
             }
         }
     }
+
+    addMidNodesOfElements(myMesh->GetMeshDS()->edgesIterator(), result);
 
     return result;
 }

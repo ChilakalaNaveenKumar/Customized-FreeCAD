@@ -438,6 +438,36 @@ class TestFemAppObjects(unittest.TestCase):
         ]
         self.assertEqual(sorted(mesh.getNodesByEdge(edge[0])), [1])
 
+    def test_second_order_mid_nodes_off_a_curved_face_belong_to_it(self):
+        import Fem
+        import Part
+
+        # linear mid nodes (Second Order Linear) lie inside the sphere
+        face = Part.makeSphere(1.0).Faces[0]
+        corners = [(1, 0, 0), (0, 1, 0), (0, 0, 1), (0, 0, 0)]
+        mesh = Fem.FemMesh()
+        for i, p in enumerate(corners):
+            mesh.addNode(*p, i + 1)
+        pairs = [(1, 2), (2, 3), (3, 1), (1, 4), (2, 4), (3, 4)]
+        for i, (a, b) in enumerate(pairs):
+            mid = [(x + y) / 2 for x, y in zip(corners[a - 1], corners[b - 1])]
+            mesh.addNode(*mid, 5 + i)
+        mesh.addVolume([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+        self.assertEqual(sorted(mesh.getNodesByFace(face)), [1, 2, 3, 5, 6, 7])
+        self.assertEqual(mesh.getccxVolumesByFace(face), [(1, 1)])
+
+    def test_second_order_mid_node_off_a_curved_edge_belongs_to_it(self):
+        import Fem
+        import Part
+
+        edge = Part.makeCircle(1.0)
+        mesh = Fem.FemMesh()
+        mesh.addNode(1, 0, 0, 1)
+        mesh.addNode(0, 1, 0, 2)
+        mesh.addNode(0.5, 0.5, 0, 3)
+        mesh.addEdge([1, 2, 3])
+        self.assertEqual(sorted(mesh.getNodesByEdge(edge)), [1, 2, 3])
+
     def test_pulley_belt_angle_out_of_range(self):
         doc = FreeCAD.newDocument("PulleyBelt")
         pulley = doc.addObject("Fem::ConstraintPulley", "Pulley")
