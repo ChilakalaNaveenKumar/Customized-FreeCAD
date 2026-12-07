@@ -125,6 +125,68 @@ def _drag_freehand(fractions):
     return view
 
 
+def _view_widget():
+    viewer = [
+        w
+        for w in QtWidgets.QApplication.allWidgets()
+        if w.metaObject().className() == "Gui::View3DInventorViewer" and w.isVisible()
+    ][0]
+    return viewer, viewer.viewport()
+
+
+def _choose_popup_entry(text):
+    """Pick an entry of the next popup menu with the keyboard, so its exec() returns it."""
+    from PySide6 import QtTest
+
+    def choose():
+        menu = QtWidgets.QApplication.activePopupWidget()
+        if menu is None:
+            QtCore.QTimer.singleShot(30, choose)
+            return
+        for action in menu.actions():
+            if action.text() == text:
+                menu.setActiveAction(action)
+                QtTest.QTest.keyClick(menu, QtCore.Qt.Key_Return)
+                return
+        menu.close()
+
+    QtCore.QTimer.singleShot(30, choose)
+
+
+def _tree_menu_entries(obj):
+    """Texts of the tree view's context menu for obj."""
+    from PySide import QtGui
+
+    tree = [
+        w
+        for w in QtWidgets.QApplication.allWidgets()
+        if w.metaObject().className() == "Gui::TreeWidget" and w.isVisible()
+    ][0]
+    item = tree.findItems(obj.Label, QtCore.Qt.MatchRecursive | QtCore.Qt.MatchExactly)[0]
+    tree.setCurrentItem(item)
+    FreeCADGui.Selection.clearSelection()
+    FreeCADGui.Selection.addSelection(obj)
+    _pump(100)
+    entries = []
+
+    def grab():
+        menu = QtWidgets.QApplication.activePopupWidget()
+        if menu is None:
+            QtCore.QTimer.singleShot(30, grab)
+            return
+        entries.extend(a.text() for a in menu.actions())
+        menu.close()
+
+    QtCore.QTimer.singleShot(30, grab)
+    center = tree.visualItemRect(item).center()
+    event = QtGui.QContextMenuEvent(
+        QtGui.QContextMenuEvent.Mouse, center, tree.viewport().mapToGlobal(center)
+    )
+    QtWidgets.QApplication.sendEvent(tree.viewport(), event)
+    _pump(200)
+    return entries
+
+
 class MeshFixesGuiTests(unittest.TestCase):
     def setUp(self):
         FreeCADGui.activateWorkbench("MeshWorkbench")
@@ -307,3 +369,26 @@ class MeshFixesGuiTests(unittest.TestCase):
         self.assertTrue(_press_task_button(QtWidgets.QDialogButtonBox.Ok))
         self.assertEqual(mesh.Mesh.CountFacets, 0)
         _press_task_button(QtWidgets.QDialogButtonBox.Close)
+
+    def testCancelledPolygonLeavesTheMeshEditMode(self):
+        # PIT-P1350: a polygon cut or trim cancelled before three points kept the mesh in edit mode
+        from PySide6 import QtTest
+
+        doc = self.newDoc("MeshPolyCancel")
+        mesh = self.addBox(doc, "Mesh")
+        FreeCADGui.ActiveDocument.ActiveView.fitAll()
+        for command in ("Mesh_PolyCut", "Mesh_PolyTrim"):
+            FreeCADGui.Selection.clearSelection()
+            FreeCADGui.Selection.addSelection(mesh)
+            FreeCADGui.runCommand(command)
+            _pump(100)
+            self.assertFalse(FreeCADGui.Command.get(command).isActive())
+            viewer, view = _view_widget()
+            center = QtCore.QPoint(view.width() // 2, view.height() // 2)
+            _choose_popup_entry("Cancel")
+            QtTest.QTest.mousePress(view, QtCore.Qt.RightButton, QtCore.Qt.NoModifier, center)
+            _pump(50)
+            QtTest.QTest.mouseRelease(view, QtCore.Qt.RightButton, QtCore.Qt.NoModifier, center)
+            _pump(200)
+            self.assertNotIn("Finish Editing", _tree_menu_entries(mesh), command)
+            self.assertTrue(FreeCADGui.Command.get(command).isActive(), command)
