@@ -569,6 +569,17 @@ namespace QuantityParser
 #define yylex QuantityLexer
 int QuantityLexer();
 
+// Side-by-side parts like 10' 6" add up; a leading negative part makes the whole value
+// negative, as the feet-inch output writes it: -10' 6" - 3/8" (OUR-BIM-03)
+Quantity sumParts(const Quantity& first, std::initializer_list<Quantity> rest)
+{
+    Quantity sum = first;
+    for (const auto& part : rest) {
+        sum = first.getValue() < 0 && part.getValue() > 0 ? sum - part : sum + part;
+    }
+    return sum;
+}
+
 // Parser, defined in Quantity.y
 // NOLINTNEXTLINE
 #include "Quantity.tab.c"
@@ -658,6 +669,53 @@ bool startsNumericToken(
     return false;
 }
 
+// m² -> m^2, m⁻¹ -> m^-1: the superscripts the unit output uses (OUR-BIM-03)
+std::string fromUnicodeSuperscript(std::string_view input)
+{
+    static constexpr std::array<std::string_view, 10> digits {
+        "\xe2\x81\xb0",
+        "\xc2\xb9",
+        "\xc2\xb2",
+        "\xc2\xb3",
+        "\xe2\x81\xb4",
+        "\xe2\x81\xb5",
+        "\xe2\x81\xb6",
+        "\xe2\x81\xb7",
+        "\xe2\x81\xb8",
+        "\xe2\x81\xb9"
+    };
+    constexpr std::string_view minus {"\xe2\x81\xbb"};
+    std::string result;
+    bool inExponent = false;
+    for (std::size_t pos = 0; pos < input.size();) {
+        auto rest = input.substr(pos);
+        if (rest.starts_with(minus)) {
+            result += inExponent ? "-" : "^-";
+            inExponent = true;
+            pos += minus.size();
+            continue;
+        }
+        bool matched = false;
+        for (std::size_t d = 0; d < digits.size(); ++d) {
+            if (rest.starts_with(digits[d])) {
+                if (!inExponent) {
+                    result += '^';
+                }
+                result += static_cast<char>('0' + d);
+                inExponent = true;
+                pos += digits[d].size();
+                matched = true;
+                break;
+            }
+        }
+        if (!matched) {
+            result += input[pos++];
+            inExponent = false;
+        }
+    }
+    return result;
+}
+
 std::string normalizeQuantityInput(std::string_view input, const Base::NumericLocaleContext& locale)
 {
     std::string normalized;
@@ -715,7 +773,8 @@ Quantity Quantity::parseUserInput(const std::string& string, const NumericLocale
 Quantity Quantity::parse(const std::string& string)
 {
     // parse from buffer
-    QuantityParser::YY_BUFFER_STATE my_string_buffer = QuantityParser::yy_scan_string(string.c_str());
+    const std::string text = fromUnicodeSuperscript(string);
+    QuantityParser::YY_BUFFER_STATE my_string_buffer = QuantityParser::yy_scan_string(text.c_str());
     QuantityParser::StringBufferCleaner cleaner(my_string_buffer);
     // set the global return variables
     QuantResult = Quantity(std::numeric_limits<double>::min());

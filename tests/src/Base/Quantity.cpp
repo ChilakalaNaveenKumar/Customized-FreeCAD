@@ -318,3 +318,20 @@ TEST_F(BaseQuantityLoc, voltage_val_smaller)
 
     EXPECT_EQ(qq.getValue(), 1e+9);
 }
+
+// OUR-BIM-03: the parser reads back what the unit output writes
+TEST(BaseQuantity, ParsesSuperscriptExponentsAndNegativeFeetInches)
+{
+    EXPECT_EQ(Base::Quantity::parse("2 m\xc2\xb2").getUnit(), Base::Unit::Area);
+    EXPECT_DOUBLE_EQ(Base::Quantity::parse("2 m\xc2\xb2").getValue(), 2e6);
+    EXPECT_DOUBLE_EQ(Base::Quantity::parse("3 m\xc2\xb3").getValue(), 3e9);
+    EXPECT_EQ(
+        Base::Quantity::parse("4 m\xe2\x81\xbb\xc2\xb9").getUnit(),
+        Base::Quantity::parse("4 m^-1").getUnit()
+    );
+    EXPECT_NEAR(Base::Quantity::parse("10' 6\"").getValue(), 3200.4, 1e-9);
+    EXPECT_NEAR(Base::Quantity::parse("-10' 6\"").getValue(), -3200.4, 1e-9);
+    EXPECT_NEAR(Base::Quantity::parse("-10' 6\" - 3/8\"").getValue(), -3209.925, 1e-9);
+    EXPECT_NEAR(Base::Quantity::parse("10' 6\" + 3/8\"").getValue(), 3209.925, 1e-9);
+    EXPECT_NEAR(Base::Quantity::parse("-1 m 20 cm").getValue(), -1200.0, 1e-9);
+}
