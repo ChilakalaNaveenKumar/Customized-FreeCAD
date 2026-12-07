@@ -327,3 +327,15 @@ G0 Z0.500000
         self.assertAlmostEqual(arc.Parameters["I"], 12.7)
         self.assertAlmostEqual(arc.Parameters["J"], 6.35)
         self.assertAlmostEqual(arc.Parameters["K"], 2.54)
+
+    def test_threading_moves_are_part_of_length_and_bounding_box(self):
+        for name, params in (("G33", {"X": 10, "Z": -20, "K": 1.5}), ("G76", {"X": 10, "Z": -20})):
+            path = Path.Path(
+                [
+                    Path.Command("G0", {"X": 0, "Y": 0, "Z": 0}),
+                    Path.Command(name, params),
+                ]
+            )
+            self.assertAlmostEqual(path.Length, math.hypot(10, 20), delta=1e-6, msg=name)
+            self.assertAlmostEqual(path.BoundBox.ZMin, -20, delta=1e-6, msg=name)
+            self.assertAlmostEqual(path.BoundBox.XMax, 10, delta=1e-6, msg=name)

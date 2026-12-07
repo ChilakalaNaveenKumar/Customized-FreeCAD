@@ -467,6 +467,7 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
                 box = path.BoundBox
                 self.assertAlmostEqual(box.XLength, 2 * radius, delta=0.01, msg=f"{name} {i} {j}")
                 self.assertAlmostEqual(box.YLength, 2 * radius, delta=0.01, msg=f"{name} {i} {j}")
+                self.assertAlmostEqual(path.Length, 2 * math.pi * radius, delta=0.01)
 
     def test120_deburr_follows_a_spline_edge_whose_offset_arcs_do_not_quite_meet(self):
         import Path.Op.Deburr as PathDeburr

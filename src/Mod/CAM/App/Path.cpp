@@ -25,6 +25,7 @@
 #include <App/Application.h>
 #include <Base/Console.h>
 #include <Base/Exception.h>
+#include <Base/Precision.h>
 #include <Base/Reader.h>
 #include <Base/Stream.h>
 #include <Base/Writer.h>
@@ -49,7 +50,8 @@ bool isRapidCommand(const std::string& name)
 
 bool isLinearCommand(const std::string& name)
 {
-    return isRapidCommand(name) || name == "G1" || name == "G01";
+    // G33 and G76 are threading moves that travel to X/Z like a feed move
+    return isRapidCommand(name) || name == "G1" || name == "G01" || name == "G33" || name == "G76";
 }
 
 bool isArcCommand(const std::string& name)
@@ -83,7 +85,11 @@ double getArcLength(
     double radius = (last0 - center0).Length();
     double angle = (next0 - center0).GetAngle(last0 - center0);
     Vector3d normal = (last0 - center0) % (next0 - center0);
-    if (normal.z < 0.0) {
+    if ((next0 - last0).Length() < Base::Precision::Confusion()) {
+        // coinciding end points are a full circle
+        angle = std::numbers::pi * 2;
+    }
+    else if (normal.z < 0.0) {
         if (command.Name == "G3" || command.Name == "G03") {
             angle = std::numbers::pi * 2 - angle;
         }
@@ -92,9 +98,6 @@ double getArcLength(
         if (command.Name == "G2" || command.Name == "G02") {
             angle = std::numbers::pi * 2 - angle;
         }
-    }
-    else if (angle == 0.0) {
-        angle = std::numbers::pi * 2;
     }
 
     return angle * radius;
