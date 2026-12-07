@@ -4,6 +4,7 @@
 #include <gmock/gmock.h>
 
 #include <cmath>
+#include <numbers>
 
 #include "Base/Quantity.h"
 #include "Base/NumericFormatting.h"
@@ -457,6 +458,13 @@ TEST_F(ExpressionParserTest, namesAfterDotSpellingUnitsAreIdentifiers)
     }
     EXPECT_THAT(parseExpr("2 m"), IsQuantity(mm(2000))) << "units still parse as units";
     EXPECT_THAT(parseExpr("Sketch.m * 1 mm + 1 m"), IsQuantity(mm(1000)));
+}
+
+// GH-15302: the math module constants pi and e are reachable through _math
+TEST_F(ExpressionParserTest, mathModuleConstantsPiAndE)
+{
+    EXPECT_THAT(parseExpr("_math.pi"), IsDouble(DoubleNear(std::numbers::pi, 1e-12)));
+    EXPECT_THAT(parseExpr("_math.e"), IsDouble(DoubleNear(std::numbers::e, 1e-12)));
 }
 
 }  // namespace App::ExpressionParser::Test
