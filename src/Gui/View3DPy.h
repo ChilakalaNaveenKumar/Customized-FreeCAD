@@ -118,6 +118,7 @@ public:
     Py::Object setName(const Py::Tuple&);
     Py::Object toggleClippingPlane(const Py::Tuple& args, const Py::Dict&);
     Py::Object hasClippingPlane();
+    Py::Object getClippingPlane();
     Py::Object graphicsView();
     Py::Object setCornerCrossVisible(const Py::Tuple& args);
     Py::Object isCornerCrossVisible();

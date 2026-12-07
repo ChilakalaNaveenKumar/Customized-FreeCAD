@@ -4161,6 +4161,21 @@ void View3DInventorViewer::toggleClippingPlane(
     }
 }
 
+bool View3DInventorViewer::getClippingPlane(Base::Placement& pla) const
+{
+    if (!pcClipPlane) {
+        return false;
+    }
+    // inverse of toggleClippingPlane(): the placement's -Z axis is the plane normal
+    const SbPlane plane = pcClipPlane->plane.getValue();
+    const auto normal = Base::convertTo<Base::Vector3d>(plane.getNormal());
+    pla = Base::Placement(
+        normal * plane.getDistanceFromOrigin(),
+        Base::Rotation(Base::Vector3d(0, 0, -1), normal)
+    );
+    return true;
+}
+
 bool View3DInventorViewer::hasClippingPlane() const
 {
     return pcClipPlane != nullptr;

@@ -467,6 +467,8 @@ public:
 
     /** Checks whether a clipping plane is set or not. */
     bool hasClippingPlane() const;
+    /** The current clipping plane as the placement toggleClippingPlane() takes; false if none. */
+    bool getClippingPlane(Base::Placement& pla) const;
 
     /** Project the given normalized 2d point onto the near plane */
     SbVec3f projectOnNearPlane(const SbVec2f&) const;

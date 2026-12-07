@@ -329,6 +329,12 @@ void View3DInventorPy::init_type()
         "hasClippingPlane(): check whether this clipping plane is active"
     );
     add_noargs_method(
+        "getClippingPlane",
+        &View3DInventorPy::getClippingPlane,
+        "getClippingPlane() -> App.Placement or None\n"
+        "The clipping plane as the placement toggleClippingPlane() takes, or None if there is none"
+    );
+    add_noargs_method(
         "graphicsView",
         &View3DInventorPy::graphicsView,
         "graphicsView(): Access this view as QGraphicsView"
@@ -2653,6 +2659,15 @@ Py::Object View3DInventorPy::toggleClippingPlane(const Py::Tuple& args, const Py
 Py::Object View3DInventorPy::hasClippingPlane()
 {
     return Py::Boolean(getView3DInventorPtr()->getViewer()->hasClippingPlane());
+}
+
+Py::Object View3DInventorPy::getClippingPlane()
+{
+    Base::Placement pla;
+    if (!getView3DInventorPtr()->getViewer()->getClippingPlane(pla)) {
+        return Py::None();
+    }
+    return Py::asObject(new Base::PlacementPy(new Base::Placement(pla)));
 }
 
 Py::Object View3DInventorPy::graphicsView()

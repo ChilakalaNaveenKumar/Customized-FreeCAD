@@ -2564,6 +2564,34 @@ def t_30415():
     log("GH-30415", res, "PASS" if all(res.values()) else "FAIL")
 
 
+def t_p1405():
+    # View3DInventor.getClippingPlane() returns the plane toggleClippingPlane() set (PIT-P1405)
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    doc = App.newDocument("TP1405")
+    pump(500)
+    view = Gui.getDocument(doc.Name).activeView()
+    res = {"none before": view.getClippingPlane() is None}
+    pla = App.Placement(App.Vector(1, 2, 3), App.Rotation(App.Vector(1, 1, 0), 30))
+    view.toggleClippingPlane(1, pla=pla)
+    got = view.getClippingPlane()
+    normal = pla.Rotation.multVec(App.Vector(0, 0, -1))
+    if got is not None:
+        gn = got.Rotation.multVec(App.Vector(0, 0, -1))
+        res["same normal"] = (gn - normal).Length < 1e-6
+        res["same offset"] = abs(got.Base.dot(normal) - pla.Base.dot(normal)) < 1e-4
+        view.toggleClippingPlane(0)
+        view.toggleClippingPlane(1, pla=got)  # restoring from the getter gives the same plane
+        again = view.getClippingPlane()
+        res["round trip"] = (again.Base - got.Base).Length < 1e-4
+    view.toggleClippingPlane(0)
+    res["none after"] = view.getClippingPlane() is None
+    mw.showMinimized()
+    App.closeDocument(doc.Name)
+    ok = len(res) == 5 and all(res.values())
+    log("PIT-P1405", res, "PASS" if ok else "FAIL")
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 for t in [
