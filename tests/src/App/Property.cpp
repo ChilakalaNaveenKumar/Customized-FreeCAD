@@ -989,3 +989,23 @@ TEST(PropertyQuantityExpression, typedPropertyKeepsItsUnit)
     EXPECT_TRUE(flags[0].isTrue());
     EXPECT_TRUE(flags[1].isTrue());
 }
+
+// PIT-P0104: the placement of an App::Origin cannot be changed from Python
+TEST(OriginPlacement, cannotBeSetFromPython)
+{
+    tests::initApplication();
+    Base::Interpreter().runString(
+        "import FreeCAD\n"
+        "_od = FreeCAD.newDocument('OriginLock')\n"
+        "_op = _od.addObject('App::Part', 'Part')\n"
+        "try:\n"
+        "    _op.Origin.Placement = FreeCAD.Placement(FreeCAD.Vector(5, 0, 0), "
+        "FreeCAD.Rotation())\n"
+        "except AttributeError:\n"
+        "    pass\n"
+        "_oresult = _op.Origin.Placement.isIdentity()\n"
+        "FreeCAD.closeDocument(_od.Name)\n"
+    );
+    Base::PyGILStateLocker lock;
+    EXPECT_TRUE(Base::Interpreter().runStringObject("_oresult").isTrue());
+}

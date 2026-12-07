@@ -38,6 +38,7 @@ Origin::Origin()
     // App::Origin is a LCS for which placement is fixed to identity.
     Placement.setStatus(Property::Hidden, true);
     Placement.setStatus(Property::ReadOnly, true);
+    Placement.setStatus(Property::Immutable, true);  // ReadOnly alone still allows Python writes
 }
 
 Origin::~Origin() = default;
@@ -48,4 +49,5 @@ void Origin::onDocumentRestored()
 
     // Make existing origin placements read only.
     Placement.setStatus(Property::ReadOnly, true);
+    Placement.setStatus(Property::Immutable, true);
 }
