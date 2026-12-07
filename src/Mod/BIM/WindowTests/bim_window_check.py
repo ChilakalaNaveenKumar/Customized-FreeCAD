@@ -139,6 +139,47 @@ def test_library_download_failure_is_reported_and_restores_the_cursor():  # GH-3
         QtGui.QApplication.restoreOverrideCursor()
 
 
+def _structure(doc, shape):
+    import Arch
+    import Part
+
+    base = doc.addObject("Part::Feature", "Base")
+    base.Shape = shape
+    obj = Arch.makeStructure(base)
+    obj.GlobalId = "0Lane0Diff0Z0000000001"
+    obj.Material = Arch.makeMaterial("Concrete")
+    doc.recompute()
+    return obj
+
+
+def test_diff_reports_a_shape_that_only_changed_in_z():  # PIT-P0336
+    import Part
+    from bimcommands import BimDiff
+
+    for name in list(App.listDocuments()):
+        App.closeDocument(name)
+    other = App.newDocument("DiffNew")
+    # same volume, centre, XMin and YMin as the main box; only ZMin differs (-5 vs 0)
+    body = Part.makeBox(10, 10, 9.8, App.Vector(0, 0, 0.1))
+    rod = Part.makeBox(1, 1, 20, App.Vector(0, 0, -5))
+    _structure(other, Part.makeCompound([body, rod]))
+    main = App.newDocument("DiffMain")
+    _structure(main, Part.makeBox(10, 10, 10))
+    App.setActiveDocument(main.Name)
+    real = QtGui.QMessageBox.question
+    QtGui.QMessageBox.question = staticmethod(lambda *a, **k: QtGui.QMessageBox.Yes)
+    try:
+        BimDiff.BIM_Diff().Activated()
+    finally:
+        QtGui.QMessageBox.question = real
+    check(
+        main.getObject("Modified") is not None,
+        "Diff marks an object whose ZMin moved as modified (%r)" % [o.Name for o in main.Objects],
+    )
+    App.closeDocument(main.Name)
+    App.closeDocument(other.Name)
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
