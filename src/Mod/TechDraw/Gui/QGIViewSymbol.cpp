@@ -23,13 +23,13 @@
  *                                                                         *
  ***************************************************************************/
 
-# include <cmath>
+#include <cmath>
 
-# include <QGraphicsColorizeEffect>
-# include <QGraphicsItem>
-# include <QRectF>
-# include <QRegularExpression>
-# include <QRegularExpressionMatch>
+#include <QGraphicsColorizeEffect>
+#include <QGraphicsItem>
+#include <QRectF>
+#include <QRegularExpression>
+#include <QRegularExpressionMatch>
 
 #include <Base/Console.h>
 #include <Mod/TechDraw/App/DrawViewArch.h>
@@ -79,8 +79,9 @@ void QGIViewSymbol::setViewSymbolFeature(TechDraw::DrawViewSymbol* obj)
 void QGIViewSymbol::updateView(bool update)
 {
     auto viewSymbol(dynamic_cast<TechDraw::DrawViewSymbol*>(getViewObject()));
-    if (!viewSymbol)
+    if (!viewSymbol) {
         return;
+    }
 
     if (update || viewSymbol->isTouched() || viewSymbol->Symbol.isTouched()) {
         draw();
@@ -116,17 +117,20 @@ void QGIViewSymbol::drawSvg()
         return;
     }
 
-    double scaling{1};
+    // load the new svg first, the scaler reads sizes from its renderer
+    QByteArray qba(viewSymbol->Symbol.getValue(), strlen(viewSymbol->Symbol.getValue()));
+    symbolToSvg(qba);
+
+    double scaling {1};
     if (vps->LegacyScaling.getValue()) {
         scaling = legacyScaler(viewSymbol);
-    } else {
+    }
+    else {
         scaling = symbolScaler(viewSymbol);
     }
 
     m_svgItem->setScale(scaling);
-
-    QByteArray qba(viewSymbol->Symbol.getValue(), strlen(viewSymbol->Symbol.getValue()));
-    symbolToSvg(qba);
+    m_svgItem->centerAt(0., 0.);  // centring depends on the scale
     rotateView();
 }
 
@@ -138,8 +142,7 @@ void QGIViewSymbol::symbolToSvg(QByteArray qba)
 
     prepareGeometryChange();
     if (!m_svgItem->load(&qba)) {
-        Base::Console().error("Error - Could not load Symbol into SVG renderer for {}\n",
-                              getViewName());
+        Base::Console().error("Error - Could not load Symbol into SVG renderer for {}\n", getViewName());
     }
     m_svgItem->centerAt(0., 0.);
 
@@ -150,7 +153,7 @@ void QGIViewSymbol::symbolToSvg(QByteArray qba)
         m_svgItem->setGraphicsEffect(colorizeEffect);
     }
     else {
-        //remove and delete any existing graphics effect
+        // remove and delete any existing graphics effect
         if (m_svgItem->graphicsEffect()) {
             m_svgItem->setGraphicsEffect(nullptr);
         }
@@ -172,10 +175,10 @@ double QGIViewSymbol::legacyScaler(TechDraw::DrawViewSymbol* feature) const
 {
     double rezfactor = Rez::getRezFactor();
     double scaling = feature->getScale();
-    double pxMm = 3.78;//96px/25.4mm ( CSS/SVG defined value of 96 pixels per inch)
+    double pxMm = 3.78;  // 96px/25.4mm ( CSS/SVG defined value of 96 pixels per inch)
     //    double pxMm = 3.54;                 //90px/25.4mm ( inkscape value version <= 0.91)
-    //some software uses different px/in, so symbol will need Scale adjusted.
-    //Arch/Draft views are in px and need to be scaled @ rezfactor px/mm to ensure proper representation
+    // some software uses different px/in, so symbol will need Scale adjusted.
+    // Arch/Draft views are in px and need to be scaled @ rezfactor px/mm to ensure proper representation
     if (feature->isDerivedFrom<TechDraw::DrawViewArch>()
         || feature->isDerivedFrom<TechDraw::DrawViewDraft>()) {
         scaling = scaling * rezfactor;
@@ -198,8 +201,8 @@ double QGIViewSymbol::symbolScaler(TechDraw::DrawViewSymbol* feature) const
     QByteArray qba(feature->Symbol.getValue(), strlen(feature->Symbol.getValue()));
     QString qSymbolString = QString::fromUtf8(qba);
 
-    const QString pxToken{QStringLiteral("px")};
-    const QString mmToken{QStringLiteral("mm")};
+    const QString pxToken {QStringLiteral("px")};
+    const QString mmToken {QStringLiteral("mm")};
 
     // heightRegex finds (height="51.8309mm") in the svg text and returns the mm if present
     QString heightRegex = QStringLiteral(R"(height=\"\d*\.?\d+([a-zA-Z]+)\")");
@@ -219,11 +222,10 @@ double QGIViewSymbol::symbolScaler(TechDraw::DrawViewSymbol* feature) const
         auto vportSize = m_svgItem->renderer()->viewBox();
         // wf: this calculation works, but I don't know why. :(
         // hints here: https://stackoverflow.com/questions/49866474/get-svg-size-from-qsvgrenderer
-        // and here: https://stackoverflow.com/questions/7544921/qt-qgraphicssvgitem-renders-too-big-0-5-unit-on-each-side
+        // and here:
+        // https://stackoverflow.com/questions/7544921/qt-qgraphicssvgitem-renders-too-big-0-5-unit-on-each-side
         scaling *= rezfactor * vportSize.width() / svgSize.width();
     }
 
     return scaling;
 }
-
-
