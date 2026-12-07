@@ -1441,7 +1441,7 @@ static bool linkPathValueEnabled()
     static ParameterGrp::handle hGrp = GetApplication().GetParameterGroupByPath(
         "User parameter:BaseApp/Preferences/Expression"
     );
-    return hGrp->GetBool("LinkPathValue", false);
+    return hGrp->GetBool("LinkPathValue", true);
 }
 
 Py::Object

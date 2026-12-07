@@ -119,8 +119,8 @@ TEST_F(VarSet, propertyUsesIncludeOwnExpressions)
     EXPECT_EQ(uses.begin()->getPropertyName(), "var2");
 }
 
-// GH-14993 (measured): a path through a link gives the same value as the direct path only
-// with Preferences/Expression/LinkPathValue on; off (default) keeps the old Python value
+// GH-14993: a path through a link gives the same value as the direct path by default;
+// Preferences/Expression/LinkPathValue off restores the old Python value
 TEST_F(VarSet, linkPathValueParameter)
 {
     auto* vars = doc()->addObject("App::VarSet", "Vars");
@@ -139,9 +139,9 @@ TEST_F(VarSet, linkPathValueParameter)
         std::unique_ptr<App::Expression> value(expr->eval());
         return value->toString();
     };
+    param->RemoveBool("LinkPathValue");
+    EXPECT_EQ(eval("str(Other.L.E)"), eval("str(Vars.E)"));
     param->SetBool("LinkPathValue", false);
     EXPECT_EQ(eval("str(Other.L.E)"), "<<b>>");
-    param->SetBool("LinkPathValue", true);
-    EXPECT_EQ(eval("str(Other.L.E)"), eval("str(Vars.E)"));
     param->RemoveBool("LinkPathValue");
 }
