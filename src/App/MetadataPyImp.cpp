@@ -70,11 +70,11 @@ int MetadataPy::PyInit(PyObject* args, PyObject* /*kwd*/)
     PyErr_Clear();
     Py_buffer dataBuffer;
     if (PyArg_ParseTuple(args, "y*", &dataBuffer)) {
+        // the copy below is all we need: release the buffer so the caller's object is not pinned
+        std::string data(static_cast<const char*>(dataBuffer.buf), dataBuffer.len);
+        PyBuffer_Release(&dataBuffer);
         try {
-            // NB: This is making a copy of the buffer for simplicity, but that shouldn't be
-            // necessary. Use either a string_view or a span to avoid the copy in the future.
-            auto md =
-                new Metadata(std::string(static_cast<const char*>(dataBuffer.buf), dataBuffer.len));
+            auto md = new Metadata(data);
             setTwinPointer(md);
             return 0;
         }
