@@ -1261,7 +1261,8 @@ class DirMod(Mod):
         try:
             source = init_py.read_text(encoding="utf-8")
             code = compile(source, init_py, 'exec')
-            exec(code)
+            # own namespace: Init.py functions must see its top-level names (locals would hide them)
+            exec(code, dict(globals()))
         except Exception as ex:
             Log(f"Init:      Initializing {self.path!s}... failed")
             Log(utils.HLine)
