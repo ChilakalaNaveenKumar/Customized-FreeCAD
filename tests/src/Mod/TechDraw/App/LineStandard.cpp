@@ -6,6 +6,7 @@
 #include <Base/Parameter.h>
 
 #include "Mod/TechDraw/App/LineGenerator.h"
+#include "Mod/TechDraw/App/LineNameEnum.h"
 #include "src/App/InitApplication.h"
 
 class TestLineStandard: public ::testing::Test
@@ -37,4 +38,12 @@ TEST_F(TestLineStandard, qtDotLineFollowsStandardFileOrder)
 
     useStandard(0);  // ANSI
     EXPECT_EQ(TechDraw::LineGenerator::fromQtStyle(Qt::DotLine), 2);
+}
+
+// index 0 is the first standard (ANSI) and has a context too
+TEST_F(TestLineStandard, translationContextIncludesFirstStandard)
+{
+    EXPECT_EQ(TechDraw::LineName::translationContext(0), "ANSILineTypeEnum");
+    EXPECT_EQ(TechDraw::LineName::translationContext(2), "ISOLineTypeEnum");
+    EXPECT_TRUE(TechDraw::LineName::translationContext(3).empty());
 }

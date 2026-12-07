@@ -2,8 +2,12 @@
 
 # regression tests for TechDraw bug fixes that need no Gui
 
+import math
 import os
+import runpy
+import sys
 import tempfile
+from xml.etree import ElementTree
 
 import FreeCAD
 import TechDraw
@@ -128,6 +132,132 @@ class TechDrawFixesTest(unittest.TestCase):
         group.Anchor = self.page
         self.doc.recompute()
         self.assertEqual(group.Anchor.Name, self.page.Name)
+
+    def testBalloonOriginLockFollowsLock(self):
+        """PIT-P0709: the balloon origin is read-only only while the view is locked"""
+        balloon = self.doc.addObject("TechDraw::DrawViewBalloon", "Balloon")
+        self.page.addView(balloon)
+        balloon.LockPosition = True
+        self.assertIn("ReadOnly", balloon.getPropertyStatus("OriginX"))
+        balloon.LockPosition = False
+        self.assertNotIn("ReadOnly", balloon.getPropertyStatus("OriginX"))
+        self.assertNotIn("ReadOnly", balloon.getPropertyStatus("OriginY"))
+
+    def testClipAddViewWithoutPage(self):
+        """PIT-P0710: adding a view to a clip that is not on a page does not crash"""
+        clip = self.doc.addObject("TechDraw::DrawViewClip", "Clip")
+        clip.addView(self.view)
+        self.assertEqual(len(clip.Views), 1)
+
+    def testIsoCountPreferenceIsInteger(self):
+        """PIT-P0717: the IsoCount default comes from an integer preference"""
+        group = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/HLR")
+        old = group.GetInt("IsoCount", 0)
+        group.SetInt("IsoCount", 5)
+        try:
+            view = self.doc.addObject("TechDraw::DrawViewPart", "IsoView")
+            self.assertEqual(view.IsoCount, 5)
+        finally:
+            group.SetInt("IsoCount", old)
+
+    def testLandmarkDimensionWithoutView(self):
+        """PIT-P0729: removing a landmark dimension that has no view does not crash"""
+        dim = self.doc.addObject("TechDraw::LandmarkDimension", "Landmark")
+        self.doc.removeObject(dim.Name)
+        self.assertIsNone(self.doc.getObject("Landmark"))
+
+    def testArchViewUsesItsOwnDocument(self):
+        """PIT-P0711: an Arch view recomputes into its own document, not the active one"""
+        import Arch
+
+        plane = Arch.makeSectionPlane([self.doc.Box])
+        self.doc.recompute()
+        view = self.doc.addObject("TechDraw::DrawViewArch", "ArchView")
+        self.page.addView(view)
+        view.Source = plane
+        FreeCAD.newDocument("TDOther")
+        FreeCAD.setActiveDocument("TDOther")
+        view.touch()
+        self.doc.recompute()
+        self.assertIn("<svg", view.Symbol)
+
+    def testSpreadsheetViewEscapesText(self):
+        """PIT-P0720: markup characters in the label and cells are escaped in the SVG"""
+        sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")
+        sheet.set("A1", '\'a<b & "c"')
+        self.doc.recompute()
+        view = self.doc.addObject("TechDraw::DrawViewSpreadsheet", "SheetView")
+        self.page.addView(view)
+        view.Source = sheet
+        view.CellStart = "A1"
+        view.CellEnd = "A1"
+        view.Label = 'x<y & "z"'
+        self.doc.recompute()
+        ElementTree.fromstring(view.Symbol)  # raises if the markup is broken
+        self.assertIn("a&lt;b &amp;", view.Symbol)
+
+
+def _loadTools():
+    """Import the TechDrawTools modules; Gui.addCommand does not exist without a window"""
+    import FreeCADGui
+
+    if not hasattr(FreeCADGui, "addCommand"):
+        FreeCADGui.addCommand = lambda *args, **kwargs: None
+    import importlib
+
+    # the package re-exports classes under the module names, so go through sys.modules
+    importlib.import_module("TechDrawTools.CommandAxoLengthDimension")
+    importlib.import_module("TechDrawTools.TaskHoleShaftFit")
+    return (
+        sys.modules["TechDrawTools.CommandAxoLengthDimension"],
+        sys.modules["TechDrawTools.TaskHoleShaftFit"],
+    )
+
+
+class TechDrawToolsTest(unittest.TestCase):
+    def setUp(self):
+        self.axo, self.fit = _loadTools()
+
+    def testIso286NFieldCoversAllRanges(self):
+        """PIT-P0787: n6 values cover the whole 0-500 mm range"""
+        iso = self.fit.ISO286()
+        expected = {2: 0.010, 170: 0.052, 190: 0.060, 420: 0.080}
+        for size, upper in expected.items():
+            iso.calculate(size, "n", 6)
+            self.assertAlmostEqual(iso.getValues()[0], upper, places=6, msg=str(size))
+        with self.assertRaises(ValueError):
+            iso.calculate(600, "n", 6)
+
+    def testMakePlumbNegativeQuarterTurn(self):
+        """PIT-P0784: a -90 degree dimension line is returned as exactly -pi/2"""
+        self.assertEqual(self.axo.makePlumb(-math.pi / 2 + 0.001), -math.pi / 2)
+
+    def testFormatValueToSpecWithoutPrecision(self):
+        """PIT-P0785: a 'w' format spec without a precision still gives a string"""
+        cmd = self.axo.CommandAxoLengthDimension()
+        self.assertEqual(cmd._formatValueToSpec(1.5, "%w"), "1.500000")
+        self.assertEqual(cmd._formatValueToSpec(1.5, "%.3w"), "1.5")
+
+    def testUpdateLeaderLinesRunsOnce(self):
+        """PIT-P0689: running the leader conversion twice only converts once"""
+        script = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "ConversionUtilities",
+            "updateLeaderLines.py",
+        )
+        if not os.path.exists(script):
+            self.skipTest("conversion script is not in the build tree")
+        doc = FreeCAD.newDocument("TDLeaders")
+        FreeCAD.setActiveDocument(doc.Name)
+        try:
+            leader = doc.addObject("TechDraw::DrawLeaderLine", "Leader")
+            leader.WayPoints = [FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(100, 50, 0)]
+            for _ in range(2):
+                runpy.run_path(script, init_globals={"FreeCAD": FreeCAD})
+            self.assertAlmostEqual(leader.WayPoints[1].x, 10.0)
+            self.assertAlmostEqual(leader.WayPoints[1].y, 5.0)
+        finally:
+            FreeCAD.closeDocument(doc.Name)
 
 
 if __name__ == "__main__":
