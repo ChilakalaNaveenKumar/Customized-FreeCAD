@@ -335,6 +335,7 @@ void ViewProviderFemPostObject::attach(App::DocumentObject* pcObj)
     m_separator->addChild(m_sepMarkerLine);
     m_separator->addChild(offset);
     m_separator->addChild(m_faces);
+    m_separator->addChild(m_triangleStrips);
 
     // Check for an already existing color bar
     Gui::SoFCColorBar* pcBar = static_cast<Gui::SoFCColorBar*>(
