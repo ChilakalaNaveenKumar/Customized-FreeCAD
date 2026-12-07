@@ -1431,6 +1431,102 @@ def t_22494():
     )
 
 
+def t_24921():
+    # Reset Page on a colour page restores the active theme's colours, not the built-in ones (GH-24921)
+    import re
+
+    main = App.ParamGet("User parameter:BaseApp/Preferences/MainWindow")
+    view = App.ParamGet("User parameter:BaseApp/Preferences/View")
+    old_theme = main.GetString("Theme")
+    main.SetString("Theme", "FreeCAD Dark")
+    pack = os.path.join(
+        App.getResourceDir(), "Gui", "PreferencePacks", "FreeCAD Dark", "FreeCAD Dark.cfg"
+    )
+    text = open(pack, encoding="utf-8").read()
+    m = re.search(r'Name="AxisLetterColor" Value="(\d+)"', text)
+    expected = int(m.group(1)) if m else None
+    view.SetUnsigned("AxisLetterColor", 0x12345678)
+    res = {}
+
+    def drive():
+        w = QtWidgets.QApplication.activeModalWidget()
+        if w is None:
+            QtCore.QTimer.singleShot(300, guarded(drive))
+            return
+
+        def pick():
+            menu = QtWidgets.QApplication.activePopupWidget()
+            if menu is None:
+                QtCore.QTimer.singleShot(200, guarded(pick))
+                return
+            res["menu"] = [a.text() for a in menu.actions()]
+            res["page"] = (
+                w.findChild(QtWidgets.QStackedWidget).currentWidget().metaObject().className()
+                if w.findChild(QtWidgets.QStackedWidget)
+                else None
+            )
+            menu.actions()[0].trigger()
+            menu.close()
+
+        QtCore.QTimer.singleShot(300, guarded(pick))
+        w.findChild(QtWidgets.QPushButton, "buttonReset").click()
+        pump(800)
+        res["after"] = view.GetUnsigned("AxisLetterColor", 0)
+        w.reject()
+
+    QtCore.QTimer.singleShot(800, guarded(drive))
+    Gui.showPreferences("Display", 0)
+    main.SetString("Theme", old_theme)
+    log(
+        "GH-24921",
+        res,
+        "AxisLetterColor after reset:",
+        res.get("after"),
+        "theme value:",
+        expected,
+        "PASS" if expected is not None and res.get("after") == expected else "FAIL",
+    )
+
+
+def t_15824():
+    # A 3D pick inside Part > Group > Box gives the same path as the tree (GH-15824)
+    doc = App.newDocument("T15824")
+    part = doc.addObject("App::Part", "Part")
+    grp = doc.addObject("App::DocumentObjectGroup", "Group")
+    part.addObject(grp)
+    box = doc.addObject("Part::Box", "Box")
+    grp.addObject(box)
+    doc.recompute()
+    Gui.getMainWindow().showNormal()
+    view = Gui.getDocument(doc.Name).activeView()
+    view.viewIsometric()
+    view.fitAll()
+    pump(800)
+    x, y = view.getPointOnViewport(App.Vector(5, 5, 10))
+    info = view.getObjectInfo((int(x), int(y)))
+    Gui.Selection.clearSelection()
+    if info:
+        Gui.Selection.addSelection(
+            doc.Name,
+            info["ParentObject"].Name if "ParentObject" in info else info["Object"],
+            info.get("SubName", info.get("Component", "")),
+        )
+    pump(300)
+    sel = Gui.Selection.getSelectionEx("", 0)
+    picked = [(s.Object.Name, s.SubElementNames) for s in sel]
+    shown = {k: (v.Name if hasattr(v, "Name") else v) for k, v in (info or {}).items()}
+    Gui.Selection.clearSelection()
+    Gui.getMainWindow().showMinimized()
+    App.closeDocument(doc.Name)
+    log(
+        "GH-15824 pick info:",
+        shown,
+        "selection:",
+        picked,
+        "PASS" if info and "Group.Box." in info.get("SubName", "") else "FAIL",
+    )
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 for t in [
