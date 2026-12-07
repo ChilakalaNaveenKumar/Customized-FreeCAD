@@ -427,22 +427,24 @@ void SheetView::confirmAliasChanged(const QString& text)
     }
 
     QModelIndex i = ui->cells->currentIndex();
-    if (const auto* cell = sheet->getNewCell(CellAddress(i.row(), i.column()))) {
-        if (!aliasOkay) {
-            // do not show error message if failure to set new alias is because it is already the
-            // same string
-            std::string current_alias;
+    // Reading must not create the cell: that would happen outside any transaction
+    const auto* cell = sheet->getCell(CellAddress(i.row(), i.column()));
+    if (!aliasOkay) {
+        // do not show error message if failure to set new alias is because it is already the
+        // same string
+        std::string current_alias;
+        if (cell) {
             (void)cell->getAlias(current_alias);
-            if (text != QString::fromUtf8(current_alias.c_str())) {
-                Base::Console().error("Unable to set alias: {}\n", text.toStdString());
-            }
         }
-        else {
-            std::string address = CellAddress(i.row(), i.column()).toString();
-            Gui::cmdAppObjectArgs(sheet, "setAlias('%s', '%s')", address, text.toStdString());
-            Gui::cmdAppDocument(sheet->getDocument(), "recompute()");
-            ui->cells->setFocus();
+        if (text != QString::fromUtf8(current_alias.c_str())) {
+            Base::Console().error("Unable to set alias: {}\n", text.toStdString());
         }
+    }
+    else {
+        std::string address = CellAddress(i.row(), i.column()).toString();
+        Gui::cmdAppObjectArgs(sheet, "setAlias('%s', '%s')", address, text.toStdString());
+        Gui::cmdAppDocument(sheet->getDocument(), "recompute()");
+        ui->cells->setFocus();
     }
 }
 

@@ -661,6 +661,13 @@ void SheetTableView::pasteClipboard()
             ranges = sheet->getCopyOrCutRange(copy);
         }
 
+        // The remembered range only applies while the clipboard still holds our own copy; newer
+        // text from elsewhere must be neither overwritten nor paired with a pending cut.
+        const QMimeData* current = QApplication::clipboard()->mimeData();
+        if (!current || !current->hasFormat(_SheetMime)) {
+            ranges.clear();
+        }
+
         if (!ranges.empty()) {
             _copySelection(ranges, copy);
         }
@@ -687,6 +694,11 @@ void SheetTableView::pasteClipboard()
         if (!mimeData->hasFormat(_SheetMime)) {
             CellAddress current = range.from();
             QString text = mimeData->text();
+            // a trailing line break ends the last row, it does not start another one
+            text.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
+            if (text.endsWith(QLatin1Char('\n'))) {
+                text.chop(1);
+            }
             QStringList cells = text.split(QLatin1Char('\n'));
             int i = 0;
             for (const auto& it : cells) {

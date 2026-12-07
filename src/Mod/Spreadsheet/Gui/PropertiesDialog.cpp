@@ -83,16 +83,17 @@ PropertiesDialog::PropertiesDialog(Sheet* _sheet, const std::vector<Range>& _ran
     assert(ranges.size() > 0);
     Range range = ranges[0];
 
-    Cell* cell = sheet->getNewCell(*range);
+    // Reading must not create the cell: that would happen outside any transaction
+    const Cell* cell = sheet->getCell(*range);
 
-    assert(cell);
-
-    foregroundColorSet = cell->getForeground(foregroundColor);
-    backgroundColorSet = cell->getBackground(backgroundColor);
-    (void)cell->getAlignment(alignment);
-    (void)cell->getStyle(style);
-    (void)cell->getDisplayUnit(displayUnit);
-    (void)cell->getAlias(alias);
+    foregroundColorSet = cell && cell->getForeground(foregroundColor);
+    backgroundColorSet = cell && cell->getBackground(backgroundColor);
+    if (cell) {
+        (void)cell->getAlignment(alignment);
+        (void)cell->getStyle(style);
+        (void)cell->getDisplayUnit(displayUnit);
+        (void)cell->getAlias(alias);
+    }
 
     orgForegroundColor = foregroundColor;
     orgForegroundColorSet = foregroundColorSet;
