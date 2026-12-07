@@ -801,6 +801,13 @@ App::DocumentObjectExecReturn* FeatureExtrude::buildExtrusion(ExtrudeOptions opt
         // set the additive shape property for later usage in e.g. pattern
         this->AddSubShape.setValue(prism);
 
+        if (getAddSubType() == FeatureAddSub::Type::Subtractive && base.isNull()) {
+            // the AddSubShape stays available for previews, but nothing can be subtracted from
+            return new App::DocumentObjectExecReturn(
+                QT_TRANSLATE_NOOP("Exception", "Cannot subtract the extrusion without a base feature")
+            );
+        }
+
         if (base.shapeType(true) <= TopAbs_SOLID && fuse) {
             prism.Tag = -this->getID();
 
