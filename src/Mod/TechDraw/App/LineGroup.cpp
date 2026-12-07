@@ -25,6 +25,7 @@
 
 # include <fstream>
 # include <iomanip>
+# include <mutex>
 # include <sstream>
 # include <stdexcept>
 
@@ -32,6 +33,7 @@
 #include <Base/Console.h>
 #include <Base/FileInfo.h>
 #include <Base/Stream.h>
+#include <Base/TimeInfo.h>
 
 #include "LineGroup.h"
 #include "Preferences.h"
@@ -127,33 +129,49 @@ std::vector<double> LineGroup::split(std::string line)
     return result;
 }
 
+namespace
+{
+// the definition lines of the last file read, valid while its size and time stamp stay the same
+std::mutex recordCacheMutex;
+std::string cachedFile;
+unsigned int cachedSize{0};
+long long cachedStamp{0};
+std::vector<std::string> cachedRecords;
+bool recordCacheValid{false};
+}  // namespace
+
 //static support function: find group definition in file
 std::string LineGroup::getRecordFromFile(std::string parmFile, int groupNumber)
 {
-    std::string record;
     Base::FileInfo fi(parmFile);
-    Base::ifstream inFile(fi, std::ifstream::in);
-    if(!inFile.is_open()) {
-        Base::Console().message( "Cannot open LineGroup file: {}\n", parmFile);
-        return record;
-    }
-    // parse file to get the groupNumber'th line
-    int counter = 0; // the combobox enums begin with 0
-    while ( inFile.good() ){
-         std::string line;
-         std::getline(inFile, line);
-         std::string nameTag = line.substr(0, 1);
-         if (nameTag == "*") { // we found a definition line
-             if (counter == groupNumber) {
-                 record = line;
-                 return record;
-             }
-             ++counter;
+    std::lock_guard<std::mutex> lock(recordCacheMutex);
+    if (!recordCacheValid || cachedFile != parmFile || cachedSize != fi.size()
+        || cachedStamp != fi.lastModified().time_since_epoch().count()) {
+        Base::ifstream inFile(fi, std::ifstream::in);
+        if (!inFile.is_open()) {
+            recordCacheValid = false;
+            Base::Console().message("Cannot open LineGroup file: {}\n", parmFile);
+            return std::string();
         }
-    }  //endwhile
-    // nothing was found
+        cachedRecords.clear();
+        while (inFile.good()) {
+            std::string line;
+            std::getline(inFile, line);
+            if (line.substr(0, 1) == "*") {  // a definition line
+                cachedRecords.push_back(line);
+            }
+        }
+        cachedFile = parmFile;
+        cachedSize = fi.size();
+        cachedStamp = fi.lastModified().time_since_epoch().count();
+        recordCacheValid = true;
+    }
+    // the combobox enums begin with 0
+    if (groupNumber >= 0 && groupNumber < static_cast<int>(cachedRecords.size())) {
+        return cachedRecords[groupNumber];
+    }
     Base::Console().error("LineGroup: the LineGroup file has only {} entries but entry number {} is set\n"
-        , std::to_string(counter)
+        , std::to_string(cachedRecords.size())
         , std::to_string(groupNumber));
     return std::string(); // return an empty string
 }
