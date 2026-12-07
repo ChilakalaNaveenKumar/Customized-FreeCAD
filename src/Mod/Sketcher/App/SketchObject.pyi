@@ -708,10 +708,16 @@ class SketchObject(Part2DObject):
         """
 
     def addSymmetric(
-        self, geo_ids: List[int], ref_geo_id: int, ref_pos_id: int = ..., /
+        self,
+        geo_ids: List[int],
+        ref_geo_id: int,
+        ref_pos_id: int = ...,
+        add_symmetry_constraints: bool = ...,
+        /,
     ) -> Tuple[int, ...]:
         """
-        Add symmetric geometric objects to the sketch with respect to a reference point or line
+        Add symmetric geometric objects to the sketch with respect to a reference point or line.
+        If add_symmetry_constraints is True, Symmetric constraints link the copies to the originals.
         """
 
     def addCopy(self, geo_ids: List[int], vector: Vector, clone: bool = ..., /) -> Tuple[int, ...]:

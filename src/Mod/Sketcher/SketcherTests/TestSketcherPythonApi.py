@@ -67,3 +67,17 @@ class TestSketcherPythonApi(unittest.TestCase):
         for i in range(1, 4):
             facade.Geometry = Part.Circle(App.Vector(i, 0, 0), App.Vector(0, 0, 1), i)
         self.assertAlmostEqual(facade.Geometry.Radius, 3)
+
+    def testAddSymmetricCanAddSymmetryConstraints(self):
+        sketch = self.doc.addObject("Sketcher::SketchObject", "Sketch")
+        axis = sketch.addGeometry(Part.LineSegment(App.Vector(0, -5, 0), App.Vector(0, 5, 0)), True)
+        line = sketch.addGeometry(Part.LineSegment(App.Vector(2, 0, 0), App.Vector(3, 1, 0)), False)
+        sketch.addSymmetric([line], axis, 1, True)
+        self.assertTrue(any(c.Type == "Symmetric" for c in sketch.Constraints))
+
+    def testAddSymmetricDefaultAddsNoSymmetryConstraints(self):
+        sketch = self.doc.addObject("Sketcher::SketchObject", "Sketch")
+        axis = sketch.addGeometry(Part.LineSegment(App.Vector(0, -5, 0), App.Vector(0, 5, 0)), True)
+        line = sketch.addGeometry(Part.LineSegment(App.Vector(2, 0, 0), App.Vector(3, 1, 0)), False)
+        sketch.addSymmetric([line], axis, 1)
+        self.assertFalse(any(c.Type == "Symmetric" for c in sketch.Constraints))
