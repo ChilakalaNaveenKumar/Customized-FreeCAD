@@ -459,6 +459,38 @@ class TechDrawGuiFixesTest(unittest.TestCase):
         self.assertEqual(self.clickTemplateField(fields[0], QtCore.Qt.MiddleButton), [])
         self.assertTrue(self.clickTemplateField(fields[0], QtCore.Qt.LeftButton))
 
+    def testDroppedImageIsWellFormedDataUri(self):
+        """PIT-P0762: an image dropped into the rich text editor is stored as a PNG data URI"""
+        anno = self.doc.addObject("TechDraw::DrawRichAnno", "RichAnno")
+        anno.AnnoText = ""
+        self.page.addView(anno)
+        self.doc.recompute()
+        wait(300)
+        FreeCADGui.getDocument(self.doc).setEdit(anno.Name)
+        wait(300)
+        edit = FreeCADGui.getMainWindow().findChildren(QtWidgets.QTextEdit, "f_textedit")[-1]
+        image = QtGui.QImage(4, 3, QtGui.QImage.Format_ARGB32)
+        image.fill(QtGui.QColor(255, 0, 0, 128))
+        data = QtCore.QByteArray()
+        buf = QtCore.QBuffer(data)
+        buf.open(QtCore.QIODevice.WriteOnly)
+        image.save(buf, "JPG")
+        buf.close()
+        mime = QtCore.QMimeData()
+        mime.setImageData(image)
+        mime.setData("image/jpeg", data)
+        pos = QtCore.QPointF(5, 5)
+        for kind in (QtCore.QEvent.DragEnter, QtCore.QEvent.DragMove):
+            cls = QtGui.QDragEnterEvent if kind == QtCore.QEvent.DragEnter else QtGui.QDragMoveEvent
+            ev = cls(pos.toPoint(), QtCore.Qt.CopyAction, mime, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier)
+            QtWidgets.QApplication.sendEvent(edit.viewport(), ev)
+        drop = QtGui.QDropEvent(pos, QtCore.Qt.CopyAction, mime, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier)
+        QtWidgets.QApplication.sendEvent(edit.viewport(), drop)
+        wait(200)
+        html = edit.toHtml()
+        self.assertIn("data:image/png;base64,", html)
+        FreeCADGui.Control.closeDialog()
+
 
 if __name__ == "__main__":
     unittest.main()
