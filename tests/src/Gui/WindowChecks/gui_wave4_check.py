@@ -1707,6 +1707,25 @@ def t_31215():
     )
 
 
+def t_32085():
+    # Open and close the Preferences dialog repeatedly (heap corruption report on macOS, GH-32085)
+    count = [0]
+
+    def close():
+        w = QtWidgets.QApplication.activeModalWidget()
+        if w is None:
+            QtCore.QTimer.singleShot(100, guarded(close))
+            return
+        count[0] += 1
+        w.reject()
+
+    for i in range(15):
+        QtCore.QTimer.singleShot(300, guarded(close))
+        Gui.showPreferences("General" if i % 2 else "Display", i % 3)
+        pump(100)
+    log("GH-32085 preferences opened/closed:", count[0], "PASS" if count[0] == 15 else "FAIL")
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 for t in [
