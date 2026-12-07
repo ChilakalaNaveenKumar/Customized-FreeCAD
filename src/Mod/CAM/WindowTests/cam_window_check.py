@@ -452,6 +452,33 @@ def test_path_compound_dialog_skips_a_deleted_path_and_is_undoable():  # PIT-P08
     App.closeDocument(doc.Name)
 
 
+def test_toolbit_browser_error_is_translated_from_a_fixed_string():  # PIT-P0940
+    from unittest import mock
+    from Path.Tool.toolbit.ui import browser
+
+    def fail(uri):
+        raise RuntimeError("disk on fire")
+
+    keys = []
+    real = App.Qt.translate
+
+    def translate(context, text, *args):
+        keys.append(text)
+        return real(context, text, *args)
+
+    item = mock.MagicMock()
+    item.data.return_value = "toolbitasset://5mm_Endmill"
+    widget = SimpleNamespace(_asset_manager=SimpleNamespace(get=fail))
+    with mock.patch.object(browser.QMessageBox, "critical") as critical:
+        with mock.patch.object(App.Qt, "translate", side_effect=translate):
+            browser.ToolBitBrowserWidget._on_item_double_clicked(widget, item)
+    shown = critical.call_args[0][2] if critical.call_args else None
+    check(
+        "Failed to load toolbit: {0}" in keys and shown == "Failed to load toolbit: disk on fire",
+        "the error text is looked up by a fixed key and formatted after (%r, %r)" % (keys, shown),
+    )
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
