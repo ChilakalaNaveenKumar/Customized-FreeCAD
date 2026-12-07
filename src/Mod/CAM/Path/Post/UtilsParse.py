@@ -131,6 +131,8 @@ def check_for_spindle_wait(
         gcode.append(f"{linenumber(values)}{format_command_line(values, command_line)}")
         cmd = format_command_line(values, ["G4", f'P{values["SPINDLE_WAIT"]}'])
         gcode.append(f"{linenumber(values)}{cmd}")
+        # the spindle line is already written; the caller must not output it again
+        command_line.clear()
 
 
 def check_for_suppressed_commands(

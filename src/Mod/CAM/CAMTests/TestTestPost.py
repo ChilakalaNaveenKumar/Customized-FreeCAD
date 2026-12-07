@@ -1650,6 +1650,7 @@ G40 G49
         # print(f"--------{nl}{gcode}--------{nl}")
         self.assertEqual(split_gcode[3], "M3 S3000")
         self.assertEqual(split_gcode[4], "G4 P1.23456")
+        self.assertEqual(gcode.count("M3 S3000"), 1)
 
         c = Path.Command("M4 S3000")
         self.profile_op.Path = Path.Path([c])
