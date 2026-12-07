@@ -153,11 +153,16 @@ GeoFeatureGroupExtension::addObjects(std::vector<App::DocumentObject*> objects)
     std::vector<DocumentObject*> grp = Group.getValues();
     std::vector<DocumentObject*> ret;
 
+    // a link that goes through this group or its parents would become a loop (GH-31091)
+    auto inList = getExtendedObject()->getInListEx(true);
+    inList.insert(getExtendedObject());
+
     for (auto object : objects) {
 
         if (!allowObject(object)) {
             continue;
         }
+        object->adjustRelativeLinks(inList);
 
         std::vector<App::DocumentObject*> links;
         std::vector<App::DocumentObject*> needed;

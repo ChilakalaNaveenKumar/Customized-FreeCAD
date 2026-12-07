@@ -280,6 +280,29 @@ TEST_F(DocumentObjectTest, addingToPartKeepsLinkedObjectsInTheirGroups)
     );
 }
 
+// GH-31091: an object that refers to something inside a part through the part itself can be added
+// to that part: the reference is shortened instead of leaving a dependency loop
+TEST_F(DocumentObjectTest, addingToPartShortensLinksThroughThePart)
+{
+    auto outer = _doc->addObject("App::Part", "Outer");
+    auto inner = _doc->addObject("App::Part", "Inner");
+    auto target = _doc->addObject("App::FeaturePython", "Target");
+    outer->getExtensionByType<GroupExtension>()->addObject(inner);
+    inner->getExtensionByType<GroupExtension>()->addObject(target);
+    auto obj = _doc->addObject("App::FeaturePython", "Obj");
+    auto prop = static_cast<App::PropertyLinkSub*>(
+        obj->addDynamicProperty("App::PropertyLinkSub", "Support")
+    );
+    prop->setValue(outer, {"Inner.Target."});
+
+    outer->getExtensionByType<GroupExtension>()->addObject(obj);
+
+    EXPECT_EQ(prop->getValue(), inner);
+    EXPECT_EQ(prop->getSubValues(), std::vector<std::string> {"Target."});
+    EXPECT_FALSE(outer->getInListEx(true).contains(obj));
+    EXPECT_TRUE(outer->getExtensionByType<GroupExtension>()->hasObject(obj));
+}
+
 // GH-30941: the Label tooltips do not show the string encoding
 TEST_F(DocumentObjectTest, labelDocumentationHasNoEncoding)
 {
