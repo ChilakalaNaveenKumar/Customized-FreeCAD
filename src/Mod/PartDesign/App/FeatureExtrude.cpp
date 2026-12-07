@@ -976,6 +976,14 @@ TopoShape FeatureExtrude::generateSingleExtrusionSide(
             }
             throw;  // report the real reason instead of a null result
         }
+        catch (Standard_Failure&) {
+            if (method == "UpToShape" && faceCount > 1) {
+                throw Base::RuntimeError(
+                    "Extrude: Unable to reach the selected shape, please select faces"
+                );
+            }
+            throw;
+        }
     }
     else if (method == "Length" || method == "ThroughAll") {
         using std::numbers::pi;

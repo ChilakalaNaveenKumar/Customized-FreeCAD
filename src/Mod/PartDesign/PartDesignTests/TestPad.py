@@ -357,6 +357,30 @@ class TestPad(unittest.TestCase):
         self.Doc.recompute()
         self.assertAlmostEqual(self.Pad.Shape.Volume, 1.5)
 
+    def testPadUpToUnreachableShapeSaysToSelectFaces(self):
+        """Up to Shape on a multi-face shape the profile cannot reach explains what to do (GH-23154)."""
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        body.AllowCompound = True
+        for i, x in enumerate((-27, 13)):
+            box = body.newObject("PartDesign::AdditiveBox", "Box%d" % i)
+            box.Length = box.Width = 14
+            box.Height = 5
+            box.Placement.Base = Base.Vector(x, -7, 20)
+            self.Doc.recompute()
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.AttachmentSupport = (self.Doc.XY_Plane, [""])
+        sketch.MapMode = "FlatFace"
+        sketch.addGeometry(Part.Circle(Base.Vector(-20, 0, 0), Base.Vector(0, 0, 1), 5))
+        sketch.addGeometry(Part.Circle(Base.Vector(20, 0, 0), Base.Vector(0, 0, 1), 5))
+        self.Doc.recompute()
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = sketch
+        pad.Type = "UpToShape"
+        pad.UpToShape = [(box, "")]
+        self.Doc.recompute()
+        self.assertIn("Invalid", pad.State)
+        self.assertIn("please select faces", pad.getStatusString())
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestPad")
