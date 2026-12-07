@@ -234,6 +234,9 @@ class _TaskPanel:
         # print("calculixStarted()")
         FreeCAD.Console.PrintLog(f"calculix state: {self.Calculix.state()}\n")
         self.form.pb_run_ccx.setText("Stop CalculiX")
+        # the timer is stopped when a run finishes, restart it for re-runs
+        if not self.Timer.isActive():
+            self.Timer.start(300)
 
     def calculixStateChanged(self, newState):
         if newState == QtCore.QProcess.ProcessState.Starting:
