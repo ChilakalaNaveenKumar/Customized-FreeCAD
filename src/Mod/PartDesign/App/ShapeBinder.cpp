@@ -26,6 +26,7 @@
 #include <gp_Lin.hxx>
 #include <gp_Pln.hxx>
 #include <BRep_Builder.hxx>
+#include <Precision.hxx>
 #include <BRepBuilderAPI_MakeEdge.hxx>
 #include <BRepBuilderAPI_MakeFace.hxx>
 #include <BRepBuilderAPI_MakeVertex.hxx>
@@ -128,7 +129,8 @@ bool ShapeBinder::hasPlacementChanged() const
 {
     Part::TopoShape shape(updatedShape());
     Base::Placement placement(shape.getTransform());
-    return this->Placement.getValue() != placement;
+    // round-off of expression driven placements is not a move
+    return !this->Placement.getValue().isSame(placement, Precision::Confusion());
 }
 
 App::DocumentObjectExecReturn* ShapeBinder::execute()

@@ -50,6 +50,26 @@ class TestShapeBinder(unittest.TestCase):
         self.assertIn("Box", self.ShapeBinder.OutList[0].Label)
         self.assertIn("Body001", self.ShapeBinder.InList[0].Label)
 
+    def testTraceSupportIgnoresRoundOffInPlacement(self):
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        box = self.Doc.addObject("PartDesign::AdditiveBox", "Box")
+        body.addObject(box)
+        self.Doc.recompute()
+        body001 = self.Doc.addObject("PartDesign::Body", "Body001")
+        binder = self.Doc.addObject("PartDesign::ShapeBinder", "ShapeBinder")
+        binder.Support = [(box, "Face1")]
+        binder.TraceSupport = True
+        body001.addObject(binder)
+        self.Doc.recompute()
+        self.assertNotIn("Touched", binder.State)
+
+        # a change far below any modelling tolerance is not a move
+        body.Placement = FreeCAD.Placement(FreeCAD.Vector(1e-14, 0, 0), FreeCAD.Rotation())
+        self.assertNotIn("Touched", binder.State)
+
+        body.Placement = FreeCAD.Placement(FreeCAD.Vector(5, 0, 0), FreeCAD.Rotation())
+        self.assertIn("Touched", binder.State)
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestShapeBinder")
