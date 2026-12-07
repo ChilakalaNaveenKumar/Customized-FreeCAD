@@ -36,6 +36,7 @@
 #include <Standard_Version.hxx>
 
 
+#include <App/Document.h>
 #include <Base/Exception.h>
 #include <Base/Reader.h>
 #include <Base/Tools.h>
@@ -160,7 +161,7 @@ App::DocumentObjectExecReturn* Chamfer::execute()
         size2 = angle;
     }
     try {
-        TopoShape shape(0);
+        TopoShape shape(0, getDocument()->getStringHasher());
         Part::SignalException sig;
         const auto chamfer =
             [&](TopoShape& result, const TopoShape& solid, const std::vector<TopoShape>& solidEdges) {
@@ -182,7 +183,7 @@ App::DocumentObjectExecReturn* Chamfer::execute()
             if (TopShape.countSubShapes(TopAbs_SOLID) < 2) {
                 throw;
             }
-            shape = TopoShape(0);
+            shape = TopoShape(0, getDocument()->getStringHasher());
             dressSolidsSeparately(shape, TopShape, edges, chamfer);
         }
         if (shape.isNull()) {

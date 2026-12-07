@@ -35,6 +35,7 @@
 #include <ShapeFix_Shape.hxx>
 #include <ShapeFix_ShapeTolerance.hxx>
 
+#include <App/Document.h>
 #include <Base/Exception.h>
 #include <Base/Reader.h>
 #include <Mod/Part/App/TopoShape.h>
@@ -109,7 +110,7 @@ App::DocumentObjectExecReturn* Fillet::execute()
     this->positionByBaseFeature();
 
     try {
-        TopoShape shape(0);  //,getDocument()->getStringHasher());
+        TopoShape shape(0, getDocument()->getStringHasher());
 
         // Add signal handler for segfault protection
 #if defined(__GNUC__) && defined(FC_OS_LINUX)
@@ -128,7 +129,7 @@ App::DocumentObjectExecReturn* Fillet::execute()
             if (baseShape.countSubShapes(TopAbs_SOLID) < 2) {
                 throw;
             }
-            shape = TopoShape(0);
+            shape = TopoShape(0, getDocument()->getStringHasher());
             dressSolidsSeparately(shape, baseShape, edges, fillet);
         }
         if (shape.isNull()) {

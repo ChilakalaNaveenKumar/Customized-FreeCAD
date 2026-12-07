@@ -176,3 +176,20 @@ class TestPrimitive(unittest.TestCase):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestPrimitive")
         # print ("omit closing document for debugging")
+
+    def testRefinedBoxesKeepElementNamesBounded(self):
+        # GH-34538: names of refined features must not double with every feature
+        doc = FreeCAD.newDocument("PartDesignRefinedNames")
+        try:
+            body = doc.addObject("PartDesign::Body", "Body")
+            sizes = []
+            for i in range(12):
+                box = body.newObject("PartDesign::AdditiveBox", "Box")
+                box.Length = box.Width = box.Height = 10
+                box.Placement.Base = FreeCAD.Vector(5 * i, 0, 0)
+                box.Refine = True
+                doc.recompute()
+                sizes.append(sum(len(k) + len(v) for k, v in box.Shape.ElementReverseMap.items()))
+            self.assertLess(max(sizes), 5000, sizes)
+        finally:
+            FreeCAD.closeDocument(doc.Name)

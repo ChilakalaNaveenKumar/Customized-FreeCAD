@@ -25,6 +25,7 @@
 #include <Standard_Failure.hxx>
 #include <TopTools_ListOfShape.hxx>
 
+#include <App/Document.h>
 #include <Base/Exception.h>
 #include <Mod/Part/App/TopoShape.h>
 
@@ -68,7 +69,7 @@ App::DocumentObjectExecReturn* Defeaturing::execute()
     this->positionByBaseFeature();
 
     try {
-        Part::TopoShape res(0);
+        Part::TopoShape res(0, getDocument()->getStringHasher());
         res.makeElementDefeaturing(baseShape, faces);
         if (res.isNull()) {
             return new App::DocumentObjectExecReturn(
