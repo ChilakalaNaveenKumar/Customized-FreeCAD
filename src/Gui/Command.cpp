@@ -1933,17 +1933,15 @@ void PythonGroupCommand::languageChange()
             defaultAction->property("CommandName").toByteArray()
         );
         if (cmd) {
-            const char* context = cmd->getName();
-            QString tip = QApplication::translate(context, cmd->getToolTipText());
+            // as GroupCommand::setup: Action::setToolTip builds the rich tooltip itself, so
+            // pass plain help text and title (a prebuilt one was wrapped twice, GH-24639)
+            const char* context = dynamic_cast<PythonCommand*>(cmd) ? cmd->getName()
+                                                                    : cmd->className();
             _pcAction->setShortcut(cmd->getShortcut());
-            QString newTip = Gui::Action::createToolTip(
-                tip,
-                _pcAction->text(),
-                _pcAction->action()->font(),
-                _pcAction->shortcut().toString(),
-                cmd
+            _pcAction->setToolTip(
+                QApplication::translate(context, cmd->getToolTipText()),
+                QApplication::translate(context, cmd->getMenuText())
             );
-            _pcAction->setToolTip(newTip);
         }
     }
     auto* pcAction = qobject_cast<Gui::ActionGroup*>(_pcAction);
