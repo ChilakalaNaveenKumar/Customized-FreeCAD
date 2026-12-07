@@ -224,6 +224,23 @@ class TechDrawFixesTest(unittest.TestCase):
             for dup in (original.clone(), original.copy()):
                 self.assertIsInstance(dup, type(original))
 
+    def testTemplateWithUnreadableSize(self):
+        """a template whose size can not be parsed neither throws nor blocks loading"""
+        folder = tempfile.mkdtemp()
+        svg = os.path.join(folder, "bad.svg")
+        with open(svg, "w") as f:
+            f.write('<svg xmlns="http://www.w3.org/2000/svg" width="10foo" height="10bar"></svg>')
+        page = self.doc.addObject("TechDraw::DrawPage", "BadPage")
+        template = self.doc.addObject("TechDraw::DrawSVGTemplate", "BadTemplate")
+        template.Template = svg
+        page.Template = template
+        self.doc.recompute()
+        path = os.path.join(folder, "bad.FCStd")
+        self.doc.saveAs(path)
+        FreeCAD.closeDocument(self.doc.Name)
+        self.doc = FreeCAD.openDocument(path)
+        self.assertIsNotNone(self.doc.getObject("BadTemplate"))
+
     def testSpreadsheetViewEscapesText(self):
         """PIT-P0720: markup characters in the label and cells are escaped in the SVG"""
         sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")

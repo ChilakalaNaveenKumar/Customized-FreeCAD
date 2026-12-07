@@ -24,14 +24,15 @@
  ***************************************************************************/
 
 
-# include <sstream>
-# include <QFile>
+#include <sstream>
+#include <QFile>
 
 
 #include <App/Application.h>
 #include <App/Document.h>
-#include <App/DocumentObject.h>     //TODO: should be in DrawTemplate.h??
+#include <App/DocumentObject.h>  //TODO: should be in DrawTemplate.h??
 #include <Base/Console.h>
+#include <Base/Exception.h>
 #include <Base/FileInfo.h>
 #include <Base/Quantity.h>
 
@@ -48,10 +49,16 @@ PROPERTY_SOURCE(TechDraw::DrawSVGTemplate, TechDraw::DrawTemplate)
 
 DrawSVGTemplate::DrawSVGTemplate()
 {
-    static const char *group = "Template";
+    static const char* group = "Template";
 
-    ADD_PROPERTY_TYPE(PageResult, (nullptr),  group, App::Prop_Output,    "Embedded SVG code for template. For system use.");   //n/a for users
-    ADD_PROPERTY_TYPE(Template,   (""), group, App::Prop_None, "Template file name.");
+    ADD_PROPERTY_TYPE(
+        PageResult,
+        (nullptr),
+        group,
+        App::Prop_Output,
+        "Embedded SVG code for template. For system use."
+    );  // n/a for users
+    ADD_PROPERTY_TYPE(Template, (""), group, App::Prop_None, "Template file name.");
 
     // Width and Height properties shouldn't be set by the user
     Height.setStatus(App::Property::ReadOnly, true);
@@ -63,10 +70,9 @@ DrawSVGTemplate::DrawSVGTemplate()
 }
 
 DrawSVGTemplate::~DrawSVGTemplate()
-{
-}
+{}
 
-PyObject *DrawSVGTemplate::getPyObject()
+PyObject* DrawSVGTemplate::getPyObject()
 {
     if (PythonObject.is(Py::_None())) {
         // ref counter is set to 1
@@ -78,11 +84,11 @@ PyObject *DrawSVGTemplate::getPyObject()
 void DrawSVGTemplate::onChanged(const App::Property* prop)
 {
     if (prop == &Template && !isRestoring()) {
-        //if we are restoring an existing file we just want the properties set as they were saved,
-        //but if we are not restoring, we need to replace the embedded file and extract the new
-        //EditableTexts.
-        //We could try to find matching field names are preserve the values from
-        //the old template, but there is no guarantee that the same fields will be present.
+        // if we are restoring an existing file we just want the properties set as they were saved,
+        // but if we are not restoring, we need to replace the embedded file and extract the new
+        // EditableTexts.
+        // We could try to find matching field names are preserve the values from
+        // the old template, but there is no guarantee that the same fields will be present.
         replaceFileIncluded(Template.getValue());
         EditableTexts.setValues(getEditableTextsFromTemplate());
         QDomDocument templateDocument;
@@ -121,13 +127,13 @@ void DrawSVGTemplate::slotDeletedObject(const App::DocumentObject& obj)
     EditableTexts.touch();
 }
 
-//parse the Svg code, inserting current EditableTexts values, and return the result as a QString.
-//While parsing, note the Orientation, Width and Height values in the Svg code.
+// parse the Svg code, inserting current EditableTexts values, and return the result as a QString.
+// While parsing, note the Orientation, Width and Height values in the Svg code.
 QString DrawSVGTemplate::processTemplate()
 {
     if (isRestoring()) {
-        //until everything is fully restored, the embedded file is not available, so we
-        //can't do anything
+        // until everything is fully restored, the embedded file is not available, so we
+        // can't do anything
         return QString();
     }
 
@@ -142,36 +148,43 @@ QString DrawSVGTemplate::processTemplate()
 
     // XPath query to select all <tspan> nodes whose <text> parent
     // has "freecad:editable" attribute
-    query.processItems(QStringLiteral(
-        "declare default element namespace \"" SVG_NS_URI "\"; "
-        "declare namespace freecad=\"" FREECAD_SVG_NS_URI "\"; "
-        "//text[@" FREECAD_ATTR_EDITABLE "]/tspan"),
+    query.processItems(
+        QStringLiteral(
+            "declare default element namespace \"" SVG_NS_URI "\"; "
+            "declare namespace freecad=\"" FREECAD_SVG_NS_URI "\"; "
+            "//text[@" FREECAD_ATTR_EDITABLE "]/tspan"
+        ),
         // [this, &substitutions, &templateDocument, &captureTextValues](QDomElement& tspan) -> bool {
         [&substitutions, &templateDocument](QDomElement& tspan) -> bool {
-        // Replace the editable text spans with new nodes holding actual values
+            // Replace the editable text spans with new nodes holding actual values
 
-        QString editableName = tspan.parentNode().toElement().attribute(QString::fromUtf8(FREECAD_ATTR_EDITABLE));
-        std::map<std::string, std::string>::iterator item =
-            substitutions.find(editableName.toStdString());
-        if (item != substitutions.end()) {
-            // we have an editable text
-            QDomElement parent = tspan.parentNode().toElement();
-            QString editableValue = QString::fromUtf8(item->second.c_str());
+            QString editableName = tspan.parentNode().toElement().attribute(
+                QString::fromUtf8(FREECAD_ATTR_EDITABLE)
+            );
+            std::map<std::string, std::string>::iterator item = substitutions.find(
+                editableName.toStdString()
+            );
+            if (item != substitutions.end()) {
+                // we have an editable text
+                QDomElement parent = tspan.parentNode().toElement();
+                QString editableValue = QString::fromUtf8(item->second.c_str());
 
-            // Keep all spaces in the text node
-            tspan.setAttribute(QStringLiteral("xml:space"), QStringLiteral("preserve"));
+                // Keep all spaces in the text node
+                tspan.setAttribute(QStringLiteral("xml:space"), QStringLiteral("preserve"));
 
-            // Remove all child nodes and append text node with editable replacement as the only descendant
-            while (!tspan.lastChild().isNull()) {
-                tspan.removeChild(tspan.lastChild());
+                // Remove all child nodes and append text node with editable replacement as the only
+                // descendant
+                while (!tspan.lastChild().isNull()) {
+                    tspan.removeChild(tspan.lastChild());
+                }
+                tspan.appendChild(templateDocument.createTextNode(editableValue));
             }
-            tspan.appendChild(templateDocument.createTextNode(editableValue));
+            return true;
         }
-        return true;
-    });
+    );
 
     extractTemplateAttributes(templateDocument);
-    //all Qt holds on files should be released on exit #4085
+    // all Qt holds on files should be released on exit #4085
     return templateDocument.toString();
 }
 
@@ -179,22 +192,29 @@ QString DrawSVGTemplate::processTemplate()
 void DrawSVGTemplate::extractTemplateAttributes(QDomDocument& templateDocument)
 {
     QDomElement docElement = templateDocument.documentElement();
-    Base::Quantity quantity;
 
-    // Obtain the width
-    QString str = docElement.attribute(QStringLiteral("width"));
-    quantity = Base::Quantity::parse(str.toStdString());
-    quantity.setUnit(Base::Unit::Length);
+    // a template with a size we can not read must not stop the document from loading
+    auto readLength = [&docElement](const char* attributeName) {
+        QString str = docElement.attribute(QString::fromLatin1(attributeName));
+        try {
+            Base::Quantity quantity = Base::Quantity::parse(str.toStdString());
+            quantity.setUnit(Base::Unit::Length);
+            return quantity.getValue();
+        }
+        catch (const Base::Exception&) {
+            Base::Console().warning(
+                "DrawSVGTemplate - can not read the template {} '{}'\n",
+                attributeName,
+                str.toStdString()
+            );
+            return 0.0;
+        }
+    };
 
-    Width.setValue(quantity.getValue());
+    Width.setValue(readLength("width"));
+    Height.setValue(readLength("height"));
 
-    str = docElement.attribute(QStringLiteral("height"));
-    quantity = Base::Quantity::parse(str.toStdString());
-    quantity.setUnit(Base::Unit::Length);
-
-    Height.setValue(quantity.getValue());
-
-    bool isLandscape = getWidth() / getHeight() >= 1.;
+    bool isLandscape = getHeight() == 0.0 || getWidth() / getHeight() >= 1.;
 
     Orientation.setValue(isLandscape ? 1 : 0);
 }
@@ -207,13 +227,18 @@ bool DrawSVGTemplate::getTemplateDocument(std::string sourceFile, QDomDocument& 
     }
     QFile templateFile(QString::fromStdString(sourceFile));
     if (!templateFile.open(QIODevice::ReadOnly)) {
-        Base::Console().error("DrawSVGTemplate::processTemplate cannot read embedded template {}!\n", PageResult.getValue());
+        Base::Console().error(
+            "DrawSVGTemplate::processTemplate cannot read embedded template {}!\n",
+            PageResult.getValue()
+        );
         return false;
     }
 
     if (!templateDocument.setContent(&templateFile)) {
-        Base::Console().error("DrawSVGTemplate::processTemplate - failed to parse file: {}\n",
-            PageResult.getValue());
+        Base::Console().error(
+            "DrawSVGTemplate::processTemplate - failed to parse file: {}\n",
+            PageResult.getValue()
+        );
         return false;
     }
     // no errors templateDocument is loaded
@@ -239,7 +264,8 @@ void DrawSVGTemplate::replaceFileIncluded(std::string newTemplateFileName)
     Base::FileInfo tfi(newTemplateFileName);
     if (tfi.isReadable()) {
         PageResult.setValue(newTemplateFileName.c_str());
-    } else {
+    }
+    else {
         throw Base::RuntimeError("Could not read the new template file");
     }
 }
@@ -259,19 +285,23 @@ std::map<std::string, std::string> DrawSVGTemplate::getEditableTextsFromTemplate
 
     // XPath query to select all <tspan> nodes whose <text> parent
     // has "freecad:editable" attribute
-    query.processItems(QStringLiteral(
-        "declare default element namespace \"" SVG_NS_URI "\"; "
-        "declare namespace freecad=\"" FREECAD_SVG_NS_URI "\"; "
-        "//text[@" FREECAD_ATTR_EDITABLE "]/tspan"),
+    query.processItems(
+        QStringLiteral(
+            "declare default element namespace \"" SVG_NS_URI "\"; "
+            "declare namespace freecad=\"" FREECAD_SVG_NS_URI "\"; "
+            "//text[@" FREECAD_ATTR_EDITABLE "]/tspan"
+        ),
         [this, &editables](QDomElement& tspan) -> bool {
             QDomElement parent = tspan.parentNode().toElement();
 
-            std::string editableName = parent.attribute(QStringLiteral(FREECAD_ATTR_EDITABLE)).toStdString();
+            std::string editableName
+                = parent.attribute(QStringLiteral(FREECAD_ATTR_EDITABLE)).toStdString();
             if (!editableName.empty()) {
                 std::string editableValue;
 
                 if (parent.hasAttribute(QStringLiteral(FREECAD_ATTR_AUTOFILL))) {
-                    std::string autofillId = parent.attribute(QStringLiteral(FREECAD_ATTR_AUTOFILL)).toStdString();
+                    std::string autofillId
+                        = parent.attribute(QStringLiteral(FREECAD_ATTR_AUTOFILL)).toStdString();
                     editableValue = getAutofillValue(autofillId);
                 }
 
@@ -284,23 +314,28 @@ std::map<std::string, std::string> DrawSVGTemplate::getEditableTextsFromTemplate
             }
 
             return true;
-        });
+        }
+    );
 
     return editables;
 }
 
-//! get a translated label string from the context (ex TaskActiveView), the base name (ex ActiveView) and
-//! the unique name within the document (ex ActiveView001), and use it to update the Label property.
+//! get a translated label string from the context (ex TaskActiveView), the base name (ex
+//! ActiveView) and the unique name within the document (ex ActiveView001), and use it to update the
+//! Label property.
 void DrawSVGTemplate::translateLabel(std::string context, std::string baseName, std::string uniqueName)
 {
     Label.setValue(DrawUtil::translateArbitrary(context, baseName, uniqueName));
 }
 
 // Python Template feature ---------------------------------------------------------
-namespace App {
+namespace App
+{
 /// @cond DOXERR
 PROPERTY_SOURCE_TEMPLATE(TechDraw::DrawSVGTemplatePython, TechDraw::DrawSVGTemplate)
-template<> const char* TechDraw::DrawSVGTemplatePython::getViewProviderName() const {
+template<>
+const char* TechDraw::DrawSVGTemplatePython::getViewProviderName() const
+{
     return "TechDrawGui::ViewProviderTemplate";
 }
 template<>
@@ -316,4 +351,4 @@ PyObject* TechDraw::DrawSVGTemplatePython::getPyObject()
 
 // explicit template instantiation
 template class TechDrawExport FeaturePythonT<TechDraw::DrawSVGTemplate>;
-}
+}  // namespace App
