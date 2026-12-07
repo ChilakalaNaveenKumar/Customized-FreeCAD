@@ -67,6 +67,25 @@ class TestLinearPattern(unittest.TestCase):
         self.Doc.recompute()
         return pattern, multi, body
 
+    def testPatternOfACommonFeatureIsAnError(self):
+        """Repeating a Common (intersect) feature is refused instead of cutting (GH-33983)."""
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
+        box.Length = box.Width = box.Height = 10
+        self.Doc.recompute()
+        common = body.newObject("PartDesign::SubtractiveBox", "Common")
+        common.Length = common.Width = common.Height = 6
+        common.Operation = "Common"
+        self.Doc.recompute()
+        pattern = body.newObject("PartDesign::LinearPattern", "LinearPattern")
+        pattern.Originals = [common]
+        pattern.Direction = (self.Doc.X_Axis, [""])
+        pattern.Length = 5
+        pattern.Occurrences = 2
+        self.Doc.recompute()
+        self.assertIn("Invalid", pattern.State)
+        self.assertIn("Common", pattern.getStatusString())
+
     def testSuppressionKeepsGridPosition(self):
         pattern = self.makeSuppressionPattern()
         pattern.SuppressedIndices = [5]  # (1, 2)

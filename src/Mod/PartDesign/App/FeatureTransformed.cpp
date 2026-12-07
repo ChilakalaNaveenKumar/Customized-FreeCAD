@@ -545,6 +545,12 @@ App::DocumentObjectExecReturn* Transformed::execute()
                     ));
                 }
 
+                if (feature->getBooleanOperation() == FeatureAddSub::BooleanOperation::Common) {
+                    return new App::DocumentObjectExecReturn(
+                        QT_TRANSLATE_NOOP("Exception", "Patterning a Common feature is not supported")
+                    );
+                }
+
                 feature->getAddSubShape(fuseShape, cutShape);
                 if (fuseShape.isNull() && cutShape.isNull()) {
                     return new App::DocumentObjectExecReturn(
