@@ -160,15 +160,12 @@ def migrate_parameters(accessor: ParameterAccessor) -> bool:
                 corner_radius = (float(diameter) / 2.0) - float(flat_radius)
 
                 # Convert to correct unit
-                if isinstance(diam_raw, str) and diam_raw.strip().endswith("in"):
+                # float(Quantity) is already in mm, only inch inputs are converted back.
+                if isinstance(diam_raw, str) and diam_raw.strip().endswith(("in", "inch")):
                     cr_in = FreeCAD.Units.Quantity(f"{corner_radius} mm").getValueAs("in")
                     value = f"{float(cr_in):.4f} in"
                 else:
-                    if isinstance(diam_raw, str) and not diam_raw.strip().endswith("mm"):
-                        cr_mm = FreeCAD.Units.Quantity(f"{corner_radius} in").getValueAs("mm")
-                        value = f"{float(cr_mm):.4f} mm"
-                    else:
-                        value = f"{float(corner_radius):.4f} mm"
+                    value = f"{float(corner_radius):.4f} mm"
 
                 accessor.add_property(
                     "App::PropertyLength",

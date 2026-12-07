@@ -10,6 +10,7 @@ import Path.Main.Job as PathJob
 import PathScripts.PathUtils as PathUtils
 import Path.Op.Custom as PathCustom
 import Path.Op.Probe as PathProbe
+from Path.Tool.toolbit.migration import ParameterAccessor, migrate_parameters
 from Path.Tool.toolbit.ui.util import natural_sort_key
 import CAMTests.PathTestUtils as PathTestUtils
 
@@ -96,3 +97,19 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
         names = ["inf drill", "nan", "5 mm endmill", "10 mm endmill"]
         ordered = sorted(names, key=natural_sort_key)
         self.assertEqual(ordered.index("5 mm endmill") < ordered.index("10 mm endmill"), True)
+
+    def test50_flat_radius_migration_units(self):
+        """CornerRadius from FlatRadius/Diameter keeps its unit and value."""
+        for diameter, expected in (
+            ("6 mm", "2.0000 mm"),
+            ("6", "2.0000 mm"),
+            ("6.000 mm", "2.0000 mm"),
+            ("0.25 in", "0.0856 in"),
+        ):
+            with self.subTest(diameter=diameter):
+                attrs = {
+                    "shape-type": "Bullnose",
+                    "parameter": {"Diameter": diameter, "FlatRadius": "1 mm"},
+                }
+                self.assertTrue(migrate_parameters(ParameterAccessor(attrs)))
+                self.assertEqual(attrs["parameter"]["CornerRadius"], expected)
