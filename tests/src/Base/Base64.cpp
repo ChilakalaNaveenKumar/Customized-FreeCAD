@@ -92,3 +92,9 @@ TEST(Base64, oneEqualsSignPadding)
 }
 
 // NOLINTEND(cppcoreguidelines-pro-type-reinterpret-cast)
+
+// PIT-P0175: wrapped base64 (line breaks, spaces) decodes completely
+TEST(Base64, decodeSkipsWhitespace)
+{
+    EXPECT_EQ(base64_decode(std::string("SGVs\nbG8g\r\nV29y bGQ=")), "Hello World");
+}

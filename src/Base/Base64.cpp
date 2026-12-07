@@ -127,6 +127,9 @@ std::pair<std::size_t, std::size_t> Base::base64_decode(void* _out, char const* 
 
     while (((in_len--) != 0U) && *in != '=') {
         const signed char lookup = table[static_cast<unsigned char>(*in++)];
+        if (lookup == -2) {
+            continue;  // whitespace, e.g. line breaks of wrapped base64
+        }
         if (lookup < 0) {
             break;
         }
