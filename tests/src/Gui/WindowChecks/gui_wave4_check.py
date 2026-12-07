@@ -2788,11 +2788,79 @@ def t_30294():
     log("GH-30294 missing font families asked for:", seen, "PASS" if not seen else "FAIL")
 
 
+def t_33083():
+    # applying a theme pack keeps panels hidden in this session hidden (GH-33083)
+    mw = Gui.getMainWindow()
+    mw.showNormal()
+    pump(500)
+    # panels shown by default, hidden by the user in this session
+    docks = [mw.findChild(QtWidgets.QDockWidget, n) for n in ("Model", "Report view")]
+    for d in docks:
+        if not d.toggleViewAction().isChecked():
+            d.toggleViewAction().trigger()
+    pump(300)
+    grp = App.ParamGet("User parameter:BaseApp/MainWindow/DockWindows")
+    for d in docks:  # the state saved by the previous session: shown
+        grp.SetBool(str(d.toggleViewAction().data()), True)
+    for d in docks:  # hidden by the user in this session
+        if d.toggleViewAction().isChecked():
+            d.toggleViewAction().trigger()
+    pump(300)
+    res = {"hidden before": [d.isHidden() for d in docks]}
+
+    def drive():
+        w = QtWidgets.QApplication.activeModalWidget()
+        if w is None:
+            QtCore.QTimer.singleShot(300, guarded(drive))
+            return
+        combo = w.findChild(QtWidgets.QComboBox, "themesCombobox")
+        bb = w.findChild(QtWidgets.QDialogButtonBox, "buttonBox")
+        names = [combo.itemText(i) for i in range(combo.count())]
+        for name in ("FreeCAD Dark", "FreeCAD Light"):
+            if name in names:
+                combo.setCurrentIndex(names.index(name))
+                bb.button(QtWidgets.QDialogButtonBox.Apply).click()
+                pump(1200)
+        res["themes"] = names[:4]
+        w.reject()
+
+    QtCore.QTimer.singleShot(800, guarded(drive))
+    Gui.showPreferences("General", 0)
+    pump(500)
+    res["hidden after"] = [d.isHidden() for d in docks]
+    res["params"] = [
+        (str(d.toggleViewAction().data()), grp.GetBool(str(d.toggleViewAction().data()), True))
+        for d in docks
+    ]
+    for d in docks:
+        if not d.toggleViewAction().isChecked():
+            d.toggleViewAction().trigger()
+    mw.showMinimized()
+    ok = all(res["hidden before"]) and all(res["hidden after"])
+    log("GH-33083", res, "PASS" if ok else "FAIL")
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
+
+
+def _watchdog_fire():
+    # never leave the owner's screen trapped: close any modal and quit after 120 s per test
+    w = QtWidgets.QApplication.activeModalWidget()
+    if w is not None:
+        w.close()
+    log("WATCHDOG: a test ran longer than 120 s, quitting")
+    out.close()
+    os._exit(1)
+
+
+_watchdog = QtCore.QTimer()
+_watchdog.setSingleShot(True)
+_watchdog.timeout.connect(_watchdog_fire)
 for t in [
     f for n, f in sorted(globals().items()) if n.startswith("t_") and (not names or n in names)
 ]:
+    _watchdog.start(120000)
     try:
         t()
     except Exception:

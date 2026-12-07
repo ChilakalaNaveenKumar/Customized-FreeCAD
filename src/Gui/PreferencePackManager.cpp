@@ -377,6 +377,10 @@ bool PreferencePackManager::apply(const std::string& preferencePackName) const
     std::lock_guard<std::mutex> lock(_mutex);
     if (auto preferencePack = _preferencePacks.find(preferencePackName);
         preferencePack != _preferencePacks.end()) {
+        // the reload below reads the saved panel/toolbar state: save this session's first,
+        // so a pack that does not set it keeps hidden panels hidden (GH-33083)
+        Gui::DockWindowManager::instance()->saveState();
+        Gui::ToolBarManager::getInstance()->saveState();
         BackupCurrentConfig();
         bool wasApplied = preferencePack->second.apply();
         if (wasApplied) {
