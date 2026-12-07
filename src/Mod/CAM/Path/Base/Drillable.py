@@ -31,7 +31,7 @@ def checkForBlindHole(baseshape, selectedFace):
             for i in commonedges:
                 if e.isSame(i):
                     bottomface = f
-                break
+                    break
 
     return bottomface
 

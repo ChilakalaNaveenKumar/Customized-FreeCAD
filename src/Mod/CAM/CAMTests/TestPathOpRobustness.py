@@ -352,3 +352,15 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
         with self.assertRaises(Exception):
             holder.__enter__()
         self.assertFalse(os.path.exists(holder._temp_file))
+
+    def test111_blind_hole_detection(self):
+        from Path.Base.Drillable import checkForBlindHole
+
+        block = Part.makeBox(20, 20, 10)
+        blind = Part.makeCylinder(3, 6, FreeCAD.Vector(10, 10, 4))
+        through = Part.makeCylinder(2, 12, FreeCAD.Vector(4, 4, -1))
+        for tool, expected_blind in ((blind, True), (through, False)):
+            shape = block.cut(tool)
+            holes = [f for f in shape.Faces if isinstance(f.Surface, Part.Cylinder)]
+            self.assertEqual(len(holes), 1)
+            self.assertEqual(checkForBlindHole(shape, holes[0]) is not None, expected_blind)
