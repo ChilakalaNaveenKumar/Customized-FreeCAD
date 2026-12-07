@@ -416,6 +416,42 @@ def test_area_and_shape_commands_do_nothing_without_usable_input():  # PIT-P0892
     App.closeDocument(doc.Name)
 
 
+def test_path_compound_dialog_skips_a_deleted_path_and_is_undoable():  # PIT-P0891
+    import Path
+    import PathGui  # noqa: F401  (view provider of Path::FeatureCompound)
+
+    doc = App.newDocument("CCompound")
+    doc.UndoMode = 1
+    paths = []
+    for name in ("P1", "P2"):
+        p = doc.addObject("Path::Feature", name)
+        p.Path = Path.Path([Path.Command("G1", {"X": 1})])
+        paths.append(p)
+    comp = doc.addObject("Path::FeatureCompound", "Compound")
+    comp.Group = paths
+    doc.recompute()
+    doc.commitTransaction()
+    Gui.getDocument(doc.Name).setEdit(comp.Name)
+    pump()
+    doc.removeObject("P2")  # the dialog still lists it
+    doc.commitTransaction()
+    before = doc.UndoCount
+    dialog = Gui.Control.activeTaskDialog()
+    try:
+        dialog.accept()
+        pump()
+        names = [o.Name for o in comp.Group]
+        check(
+            names == ["P1"] and doc.UndoCount == before + 1,
+            "accept keeps the paths that exist in one undo step (%r, %r)"
+            % (names, doc.UndoNames[:1]),
+        )
+    except Exception as e:
+        check(False, "accept raised %r" % (e,))
+    Gui.Control.closeDialog()
+    App.closeDocument(doc.Name)
+
+
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
     try:
