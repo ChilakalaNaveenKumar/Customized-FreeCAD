@@ -1768,7 +1768,8 @@ class TaskPanel:
             val = FreeCAD.Units.Quantity(evalExpr)
             value = val.Value if hasattr(val, "Value") else val
             prop = getattr(self.obj, prp)
-            if hasattr(prop, "Value"):
+            # writing an unchanged value still touches the op, so Cancel would recompute it
+            if hasattr(prop, "Value") and prop.Value != value:
                 prop.Value = value
             else:
                 prop = value
