@@ -22,6 +22,8 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <limits>
 
@@ -43,6 +45,7 @@ Vector3<float_type>::Vector3(float_type fx, float_type fy, float_type fz)
 template<class float_type>
 float_type& Vector3<float_type>::operator[](unsigned short usIndex)
 {
+    assert(usIndex <= 2);
     switch (usIndex) {
         case 0:
             return x;
@@ -57,6 +60,7 @@ float_type& Vector3<float_type>::operator[](unsigned short usIndex)
 template<class float_type>
 const float_type& Vector3<float_type>::operator[](unsigned short usIndex) const
 {
+    assert(usIndex <= 2);
     switch (usIndex) {
         case 0:
             return x;
@@ -195,7 +199,9 @@ bool Vector3<float_type>::IsOnLineSegment(
     Vector3<float_type> crossproduct = vectorAB.Cross(vectorAC);
     float_type dotproduct = vectorAB.Dot(vectorAC);
 
-    if (crossproduct.Length() > traits_type::epsilon()) {
+    // the cross product grows with both lengths, so compare it relative to them
+    if (crossproduct.Length()
+        > traits_type::epsilon() * std::max<float_type>(1, vectorAB.Length() * vectorAC.Length())) {
         return false;
     }
 
@@ -309,7 +315,8 @@ Vector3<float_type> Vector3<float_type>::DistanceToLineSegment(
 {
     float_type len2 = Base::DistanceP2(rclP1, rclP2);
     if (len2 == 0) {
-        return rclP1;
+        // like the general case: the vector from this point to the (single) closest point
+        return rclP1 - *this;
     }
 
     Vector3<float_type> p2p1 = rclP2 - rclP1;

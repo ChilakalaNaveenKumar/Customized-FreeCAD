@@ -330,3 +330,26 @@ TEST(Vector, TestAngleOriented)
 }
 
 // NOLINTEND
+
+// PIT-P0140: a degenerate segment gives the vector to its point, like any other segment
+TEST(Vector, distanceToDegenerateLineSegment)
+{
+    Base::Vector3d vec(1, 2, 3);
+    Base::Vector3d p(4, 6, 3);
+    Base::Vector3d dist = vec.DistanceToLineSegment(p, p);
+    EXPECT_TRUE(dist.IsEqual(p - vec, 1e-12));
+    EXPECT_DOUBLE_EQ(dist.Length(), 5.0);
+}
+
+// PIT-P0140: collinearity is judged relative to the segment size
+TEST(Vector, isOnLongLineSegmentFarFromOrigin)
+{
+    Base::Vector3d start(1000.1, 2000.2, 0);
+    Base::Vector3d end(1000.7, 2001.4, 0);
+    Base::Vector3d mid(1000.4, 2000.8, 0);
+    EXPECT_TRUE(mid.IsOnLineSegment(start, end));
+    EXPECT_FALSE(Base::Vector3d(1000.4, 2000.81, 0).IsOnLineSegment(start, end));
+    Base::Vector3d a(0, 0, 0);
+    Base::Vector3d b(3000.3, 3000.3, 3000.3);
+    EXPECT_TRUE(Base::Vector3d(1000.1, 1000.1, 1000.1).IsOnLineSegment(a, b));
+}
