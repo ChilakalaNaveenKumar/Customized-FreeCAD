@@ -27,7 +27,10 @@
 
 #include <FCConfig.h>
 
+#include <algorithm>
+#include <array>
 #include <limits>
+#include <numeric>
 
 #include <QApplication>
 
@@ -392,6 +395,93 @@ private:
             }
             // TODO Bspline support
         }
+        mergeSplitEdges(geometriesToAdd);
+        listOfOffsetGeoIds.resize(geometriesToAdd.size());
+        std::iota(listOfOffsetGeoIds.begin(), listOfOffsetGeoIds.end(), firstCurveCreated);
+    }
+
+    // OCC cuts the offset of an edge in pieces: join lines and arcs that continue each other
+    // where the source has no vertex
+    void mergeSplitEdges(std::vector<Part::Geometry*>& geometries)
+    {
+        std::vector<Base::Vector3d> sourceVertices;
+        for (const TopoDS_Wire& wire : sourceWires) {
+            for (TopExp_Explorer expl(wire, TopAbs_VERTEX); expl.More(); expl.Next()) {
+                gp_Pnt p = BRep_Tool::Pnt(TopoDS::Vertex(expl.Current()));
+                sourceVertices.emplace_back(p.X(), p.Y(), p.Z());
+            }
+        }
+        auto isImageOfSourceVertex = [&](const Base::Vector3d& point) {
+            return std::ranges::any_of(sourceVertices, [&](const Base::Vector3d& vertex) {
+                return fabs((vertex - point).Length() - fabs(offsetLength)) < 1e-6;
+            });
+        };
+
+        for (size_t i = 0; i < geometries.size(); ++i) {
+            for (size_t j = i + 1; j < geometries.size();) {
+                auto* first = dynamic_cast<Part::GeomLineSegment*>(geometries[i]);
+                auto* second = dynamic_cast<Part::GeomLineSegment*>(geometries[j]);
+                bool merged = false;
+                if (first && second) {
+                    std::array<Base::Vector3d, 2> a {first->getStartPoint(), first->getEndPoint()};
+                    std::array<Base::Vector3d, 2> b {second->getStartPoint(), second->getEndPoint()};
+                    for (int k = 0; k < 4 && !merged; ++k) {
+                        const Base::Vector3d& shared = a[k / 2];
+                        const Base::Vector3d& farA = a[1 - k / 2];
+                        const Base::Vector3d& farB = b[1 - k % 2];
+                        Base::Vector3d dirA = shared - farA;
+                        Base::Vector3d dirB = farB - shared;
+                        if ((shared - b[k % 2]).Length() < Precision::Confusion()
+                            && dirA.Cross(dirB).Length() < 1e-9 * dirA.Length() * dirB.Length()
+                            && dirA.Dot(dirB) > 0 && !isImageOfSourceVertex(shared)) {
+                            // keep the direction of the first piece
+                            if (k / 2 == 0) {
+                                first->setPoints(farB, farA);
+                            }
+                            else {
+                                first->setPoints(farA, farB);
+                            }
+                            merged = true;
+                        }
+                    }
+                }
+                auto* firstArc = dynamic_cast<Part::GeomArcOfCircle*>(geometries[i]);
+                auto* secondArc = dynamic_cast<Part::GeomArcOfCircle*>(geometries[j]);
+                if (firstArc && secondArc
+                    && (firstArc->getCenter() - secondArc->getCenter()).Length()
+                        < Precision::Confusion()
+                    && fabs(firstArc->getRadius() - secondArc->getRadius()) < Precision::Confusion()) {
+                    double u1, v1, u2, v2;
+                    firstArc->getRange(u1, v1, true);
+                    secondArc->getRange(u2, v2, true);
+                    const double sweep = (v1 - u1) + (v2 - u2);
+                    if (sweep < 2 * std::numbers::pi - Precision::Angular()) {
+                        if ((firstArc->getEndPoint(true) - secondArc->getStartPoint(true)).Length()
+                                < Precision::Confusion()
+                            && !isImageOfSourceVertex(firstArc->getEndPoint(true))) {
+                            firstArc->setRange(u1, u1 + sweep, true);
+                            merged = true;
+                        }
+                        else if (
+                            (secondArc->getEndPoint(true) - firstArc->getStartPoint(true)).Length()
+                                < Precision::Confusion()
+                            && !isImageOfSourceVertex(firstArc->getStartPoint(true))
+                        ) {
+                            firstArc->setRange(u2, u2 + sweep, true);
+                            merged = true;
+                        }
+                    }
+                }
+                if (merged) {
+                    delete geometries[j];
+                    geometries.erase(geometries.begin() + j);
+                    j = i + 1;
+                }
+                else {
+                    ++j;
+                }
+            }
+        }
     }
 
     void drawOffsetPreview()
@@ -432,6 +522,7 @@ private:
 
         // Create geos
         Obj->addGeometry(std::move(geometriesToAdd));
+        const int firstNewConstraint = Obj->Constraints.getSize();
 
         // Create coincident (& tangent) constraints
         jointOffsetCurves(listOfOffsetGeoIds);
@@ -441,6 +532,21 @@ private:
         }
         else if (offsetConstraint) {
             makeOffsetConstraint(listOfOffsetGeoIds);
+        }
+
+        // constraints of the offset that the solver finds redundant are left out
+        for (int pass = 0; pass < 3; ++pass) {
+            Obj->solve();
+            std::vector<int> redundant;
+            for (int index : Obj->getLastRedundant()) {
+                if (index - 1 >= firstNewConstraint) {
+                    redundant.push_back(index - 1);
+                }
+            }
+            if (redundant.empty()) {
+                break;
+            }
+            Obj->delConstraints(redundant);
         }
 
         commitCommand();
@@ -861,7 +967,7 @@ private:
             newLinesStream << "del conList2\n";
             Gui::Command::doCommand(Gui::Command::Doc, newLinesStream.str().c_str());
         }
-        else {
+        else if (geoIdCandidate1 != geoIdCandidate2) {  // unset when a radius already holds the offset
             // If there is a single construction line, then its not needed.
             const Part::Geometry* geo = Obj->getGeometry(geoIdCandidate1);
 

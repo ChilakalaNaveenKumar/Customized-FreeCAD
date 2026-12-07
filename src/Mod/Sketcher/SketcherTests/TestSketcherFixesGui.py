@@ -1250,6 +1250,96 @@ class TestSketcherFixesGui(SketcherGuiTestCase):
         self.assertAlmostEqual(self.sketch.Geometry[0].length(), 10.0, places=6)
         FreeCADGui.ActiveDocument.resetEdit()
 
+    # GH-22652, GH-13224
+    def test_offset_of_a_single_line_has_one_line_per_side(self):
+        V = FreeCAD.Vector
+        self.sketch.addGeometry(Part.LineSegment(V(0, 0, 0), V(30, 0, 0)), False)
+        self.edit_in_top_view()
+        FreeCADGui.Selection.addSelection(self.doc.Name, self.sketch.Name, "Edge1")
+        FreeCADGui.runCommand("Sketcher_Offset")
+        self.flush_gui(150)
+        self.click_world(V(15, -8, 0))
+        self.flush_gui(150)
+        self.key_click(self.viewport, QtCore.Qt.Key_Escape)
+        self.key_click(self.viewport, QtCore.Qt.Key_Escape)
+        new = self.sketch.Geometry[1:]
+        lines = [g for g in new if isinstance(g, Part.LineSegment)]
+        arcs = [g for g in new if isinstance(g, Part.ArcOfCircle)]
+        described = [(g.TypeId, g.StartPoint, g.EndPoint) for g in new]
+        self.assertEqual(len(lines), 2, described)
+        self.assertEqual(len(arcs), 2, described)
+        for line in lines:
+            self.assertAlmostEqual(line.length(), 30.0, places=5)
+        self.assertEqual(self.sketch.solve(), 0)
+
+    # GH-30300
+    def test_offset_of_a_single_arc_with_constraints_is_not_redundant(self):
+        import math
+
+        V = FreeCAD.Vector
+        circle = Part.Circle(V(0, 0, 0), V(0, 0, 1), 20)
+        self.sketch.addGeometry(
+            Part.ArcOfCircle(circle, math.radians(30), math.radians(120)), False
+        )
+        self.edit_in_top_view()
+        FreeCADGui.Selection.addSelection(self.doc.Name, self.sketch.Name, "Edge1")
+        FreeCADGui.runCommand("Sketcher_Offset")
+        self.flush_gui(150)
+        boxes = [
+            box
+            for box in FreeCADGui.getMainWindow().findChildren(QtGui.QCheckBox)
+            if box.isVisible() and "constraint" in box.text().lower()
+        ]
+        self.assertEqual(len(boxes), 1, [box.text() for box in boxes])
+        boxes[0].setChecked(True)
+        self.flush_gui(50)
+        self.click_world(V(0, 23, 0))
+        self.flush_gui(150)
+        self.key_click(self.viewport, QtCore.Qt.Key_Escape)
+        self.key_click(self.viewport, QtCore.Qt.Key_Escape)
+        arcs = [g for g in self.sketch.Geometry[1:] if isinstance(g, Part.ArcOfCircle)]
+        radii = sorted(round(g.Radius, 3) for g in arcs)
+        # two arcs concentric with the source and one cap at each end
+        self.assertEqual(len(arcs), 4, radii)
+        self.sketch.solve()
+        kinds = [c.Type for c in self.sketch.Constraints]
+        self.assertEqual(self.sketch.RedundantConstraints, [], kinds)
+        self.assertEqual(self.sketch.PartiallyRedundantConstraints, [], kinds)
+        self.assertEqual(self.sketch.ConflictingConstraints, [], kinds)
+        # the free source arc has 5; the redundant centre pin of one end cap is left out
+        self.assertLessEqual(self.sketch.DoF, 6)
+        self.assertNotIn("Distance", kinds, "a distance of the source arc to itself")
+
+    # GH-13224
+    def test_offset_of_a_constrained_line_with_constraints_is_fully_constrained(self):
+        V = FreeCAD.Vector
+        self.sketch.addGeometry(Part.LineSegment(V(0, 0, 0), V(30, 0, 0)), False)
+        self.sketch.addConstraint(Sketcher.Constraint("Coincident", 0, 1, -1, 1))
+        self.sketch.addConstraint(Sketcher.Constraint("Horizontal", 0))
+        self.sketch.addConstraint(Sketcher.Constraint("Distance", 0, 30.0))
+        self.edit_in_top_view()
+        self.assertEqual(self.sketch.DoF, 0)
+        FreeCADGui.Selection.addSelection(self.doc.Name, self.sketch.Name, "Edge1")
+        FreeCADGui.runCommand("Sketcher_Offset")
+        self.flush_gui(150)
+        boxes = [
+            box
+            for box in FreeCADGui.getMainWindow().findChildren(QtGui.QCheckBox)
+            if box.isVisible() and "constraint" in box.text().lower()
+        ]
+        boxes[0].setChecked(True)
+        self.flush_gui(50)
+        self.click_world(V(15, -8, 0))
+        self.flush_gui(150)
+        self.key_click(self.viewport, QtCore.Qt.Key_Escape)
+        self.key_click(self.viewport, QtCore.Qt.Key_Escape)
+        self.assertGreater(self.sketch.GeometryCount, 1)
+        kinds = [c.Type for c in self.sketch.Constraints]
+        self.assertEqual(self.sketch.solve(), 0, kinds)
+        self.assertEqual(self.sketch.RedundantConstraints, [], kinds)
+        self.assertEqual(self.sketch.ConflictingConstraints, [], kinds)
+        self.assertEqual(self.sketch.DoF, 0, kinds)
+
     # GH-27670
     def test_sketch_geometry_can_be_picked_while_the_sketch_is_transformed(self):
         V = FreeCAD.Vector
