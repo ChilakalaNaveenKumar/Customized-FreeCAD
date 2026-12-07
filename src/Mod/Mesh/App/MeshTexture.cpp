@@ -143,6 +143,10 @@ void MeshTexture::apply(
                         if (found.size() == 1) {
                             diffuseColor.push_back(textureColor[found.front()]);
                         }
+                        else if (addDefaultColor) {
+                            // no or no unique facet of the original mesh: do not lose the rest
+                            diffuseColor.push_back(defaultColor);
+                        }
                     }
                     else if (addDefaultColor) {
                         diffuseColor.push_back(defaultColor);
