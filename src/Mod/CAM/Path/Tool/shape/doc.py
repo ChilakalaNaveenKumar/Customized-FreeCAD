@@ -57,8 +57,10 @@ def find_shape_object(doc: "FreeCAD.Document") -> Optional["FreeCAD.DocumentObje
 
 
 def get_unset_value_for(attribute_type: str):
-    if attribute_type == "App::PropertyLength":
+    if attribute_type in ("App::PropertyLength", "App::PropertyDistance"):
         return FreeCAD.Units.Quantity(0)
+    elif attribute_type == "App::PropertyAngle":
+        return FreeCAD.Units.Quantity(0, "deg")
     elif attribute_type == "App::PropertyString":
         return ""
     elif attribute_type == "App::PropertyInteger":

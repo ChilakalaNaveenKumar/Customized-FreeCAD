@@ -10,6 +10,7 @@ import Path.Main.Job as PathJob
 import PathScripts.PathUtils as PathUtils
 import Path.Op.Custom as PathCustom
 import Path.Op.Probe as PathProbe
+from Path.Tool.shape.doc import get_unset_value_for
 from Path.Tool.toolbit.migration import ParameterAccessor, migrate_parameters
 from Path.Tool.toolbit.ui.util import natural_sort_key
 import CAMTests.PathTestUtils as PathTestUtils
@@ -113,3 +114,8 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
                 }
                 self.assertTrue(migrate_parameters(ParameterAccessor(attrs)))
                 self.assertEqual(attrs["parameter"]["CornerRadius"], expected)
+
+    def test60_unset_value_for_angle(self):
+        angle = get_unset_value_for("App::PropertyAngle")
+        self.assertEqual(angle.Unit, FreeCAD.Units.Angle)
+        self.assertEqual(angle.Value, 0)
