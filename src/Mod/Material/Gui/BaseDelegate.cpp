@@ -308,11 +308,6 @@ void BaseDelegate::setEditorData(QWidget* editor, const QModelIndex& index) cons
 
     auto item = getValue(index);
     auto type = getType(index);
-    if (type == Materials::MaterialValue::List) {
-        auto input = dynamic_cast<Gui::PrefLineEdit*>(editor);
-        item = input->text();
-        return;
-    }
     if (type == Materials::MaterialValue::FileList || type == Materials::MaterialValue::File) {
         auto chooser = dynamic_cast<Gui::FileChooser*>(editor);
         chooser->setFileName(item.toString());
@@ -403,10 +398,10 @@ BaseDelegate::createWidget(QWidget* parent, const QVariant& item, const QModelIn
 
     auto type = getType(index);
     if (type == Materials::MaterialValue::Integer) {
-        auto spinner = new Gui::UIntSpinBox(parent);
-        spinner->setMinimum(0);
-        spinner->setMaximum(std::numeric_limits<unsigned>::max());
-        spinner->setValue(item.toUInt());
+        auto spinner = new Gui::IntSpinBox(parent);
+        spinner->setMinimum(std::numeric_limits<int>::lowest());
+        spinner->setMaximum(std::numeric_limits<int>::max());
+        spinner->setValue(item.toInt());
         widget = spinner;
     }
     else if (type == Materials::MaterialValue::Float) {
@@ -419,7 +414,7 @@ BaseDelegate::createWidget(QWidget* parent, const QVariant& item, const QModelIn
         // for almost all Float parameters of materials a step of 1 would be too large
         spinner->setSingleStep(0.1);
 
-        spinner->setMinimum(std::numeric_limits<double>::min());
+        spinner->setMinimum(std::numeric_limits<double>::lowest());
         spinner->setMaximum(std::numeric_limits<double>::max());
         spinner->setValue(item.toDouble());
         widget = spinner;
@@ -434,7 +429,7 @@ BaseDelegate::createWidget(QWidget* parent, const QVariant& item, const QModelIn
     }
     else if (type == Materials::MaterialValue::Quantity) {
         auto input = new Gui::QuantitySpinBox(parent);
-        input->setMinimum(std::numeric_limits<double>::min());
+        input->setMinimum(std::numeric_limits<double>::lowest());
         input->setMaximum(std::numeric_limits<double>::max());
         input->setUnitText(getUnits(index));
         input->setValue(item.value<Base::Quantity>());
