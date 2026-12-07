@@ -1412,3 +1412,133 @@ class TestSketcherFixesGui(SketcherGuiTestCase):
         self.assertAlmostEqual(point.Y, 10 + point.X * 15 / 40, places=5)
         self.assertGreater(point.X, 5)
         self.assertLess(point.X, 35)
+
+    def offset_external_arc_slot(self, placement, radius_at_click, shift=0.0):
+        """Offset the four external arcs of an arc slot by clicking at a radius on its mid ray."""
+        import math
+
+        V = FreeCAD.Vector
+        a0, a1 = math.radians(20), math.radians(70)
+
+        def arc(centre, radius, first, last):
+            return Part.ArcOfCircle(Part.Circle(centre, V(0, 0, 1), radius), first, last).toShape()
+
+        def polar(radius, angle):
+            return V(radius * math.cos(angle), radius * math.sin(angle), 0)
+
+        slot = self.doc.addObject("Part::Feature", "Slot")
+        slot.Shape = Part.Wire(
+            [
+                arc(V(0, 0, 0), 30, a0, a1),
+                arc(polar(25, a1), 5, a1, a1 + math.pi),
+                arc(V(shift, -shift, 0), 20, a0, a1).reversed(),
+                arc(polar(25, a0), 5, a0 + math.pi, a0 + 2 * math.pi),
+            ]
+        )
+        slot.Placement = placement
+        self.sketch.Placement = placement
+        self.doc.recompute()
+        for i in range(4):
+            self.sketch.addExternal(slot.Name, "Edge%d" % (i + 1))
+        self.doc.recompute()
+        self.assertEqual(len(self.sketch.ExternalGeo), 6)
+        FreeCADGui.ActiveDocument.setEdit(self.sketch.Name)
+        self.flush_gui(150)
+        self.view = FreeCADGui.ActiveDocument.ActiveView
+        self.view.setCameraType("Orthographic")
+        self.view.setCameraOrientation(placement.Rotation)
+        self.view.fitAll()
+        self.flush_gui(100)
+        self.viewport = self.view.graphicsView().viewport()
+        for i in range(4):
+            FreeCADGui.Selection.addSelection(
+                self.doc.Name, self.sketch.Name, "ExternalEdge%d" % (i + 1)
+            )
+        FreeCADGui.runCommand("Sketcher_Offset")
+        self.flush_gui(150)
+        self.click_world(placement.multVec(polar(radius_at_click, math.radians(45))))
+        self.flush_gui(150)
+        self.key_click(self.viewport, QtCore.Qt.Key_Escape)
+        self.key_click(self.viewport, QtCore.Qt.Key_Escape)
+        new = self.sketch.Geometry
+        described = [(g.TypeId, getattr(g, "Radius", None)) for g in new]
+        self.assertTrue(all(isinstance(g, Part.ArcOfCircle) for g in new), described)
+        return sorted(round(g.Radius, 4) for g in new), new
+
+    # GH-23785, GH-24264
+    def test_offset_of_external_arc_slot_on_a_tilted_sketch_is_a_closed_slot(self):
+        tilted = FreeCAD.Placement(
+            FreeCAD.Vector(3, 4, 5), FreeCAD.Rotation(FreeCAD.Vector(1, 2, 3), 37)
+        )
+        for placement, at, shift, expected in (
+            (FreeCAD.Placement(), 28, 0.0, [3, 3, 22, 28]),
+            (tilted, 28, 0.0, [3, 3, 22, 28]),
+            (tilted, 32, 0.0, [7, 7, 18, 32]),
+            # arcs of a real solid: centres and ends agree only to some 1e-8
+            (FreeCAD.Placement(), 28, 3e-8, [3, 3, 22, 28]),
+            (tilted, 28, 3e-8, [3, 3, 22, 28]),
+            (tilted, 32, 3e-8, [7, 7, 18, 32]),
+        ):
+            with self.subTest(placement=placement, at=at, shift=shift):
+                radii, arcs = self.offset_external_arc_slot(placement, at, shift)
+                for radius, wanted in zip(radii, expected):
+                    self.assertAlmostEqual(radius, wanted, delta=0.1)
+                ends = [p for g in arcs for p in (g.StartPoint, g.EndPoint)]
+                for point in ends:
+                    near = [q for q in ends if (q - point).Length < 1e-6]
+                    self.assertEqual(len(near), 2, "the offset is not closed at %s" % point)
+            self.cleanup_gui_document(self.doc)
+            self.doc = FreeCAD.newDocument("SketcherFixesGui")
+            self.sketch = self.doc.addObject("Sketcher::SketchObject", "Sketch")
+
+    # GH-24325
+    def test_offset_of_an_arc_slot_with_constraints_is_not_partially_redundant(self):
+        import math
+
+        V = FreeCAD.Vector
+        a0, a1 = math.radians(20), math.radians(70)
+
+        def polar(radius, angle):
+            return V(radius * math.cos(angle), radius * math.sin(angle), 0)
+
+        def add_arc(centre, radius, first, last):
+            circle = Part.Circle(centre, V(0, 0, 1), radius)
+            return self.sketch.addGeometry(Part.ArcOfCircle(circle, first, last), False)
+
+        outer = add_arc(V(0, 0, 0), 30, a0, a1)
+        inner = add_arc(V(0, 0, 0), 20, a0, a1)
+        cap1 = add_arc(polar(25, a1), 5, a1, a1 + math.pi)
+        cap0 = add_arc(polar(25, a0), 5, a0 + math.pi, a0 + 2 * math.pi)
+        for first, pos1, second, pos2 in (
+            (outer, 2, cap1, 1),
+            (cap1, 2, inner, 2),
+            (inner, 1, cap0, 1),
+            (cap0, 2, outer, 1),
+        ):
+            self.sketch.addConstraint(Sketcher.Constraint("Tangent", first, pos1, second, pos2))
+        self.sketch.addConstraint(Sketcher.Constraint("Coincident", outer, 3, inner, 3))
+        self.assertEqual(self.sketch.solve(), 0)
+        self.edit_in_top_view()
+        for i in range(4):
+            FreeCADGui.Selection.addSelection(self.doc.Name, self.sketch.Name, "Edge%d" % (i + 1))
+        FreeCADGui.runCommand("Sketcher_Offset")
+        self.flush_gui(150)
+        boxes = [
+            box
+            for box in FreeCADGui.getMainWindow().findChildren(QtGui.QCheckBox)
+            if box.isVisible() and "constraint" in box.text().lower()
+        ]
+        self.assertEqual(len(boxes), 1, [box.text() for box in boxes])
+        boxes[0].setChecked(True)
+        self.flush_gui(50)
+        self.click_world(polar(28, math.radians(45)))
+        self.flush_gui(150)
+        self.key_click(self.viewport, QtCore.Qt.Key_Escape)
+        self.key_click(self.viewport, QtCore.Qt.Key_Escape)
+        radii = sorted(round(g.Radius, 1) for g in self.sketch.Geometry[4:])
+        self.assertEqual(radii, [3.0, 3.0, 22.0, 28.0])
+        self.sketch.solve()
+        kinds = [c.Type for c in self.sketch.Constraints]
+        self.assertEqual(self.sketch.RedundantConstraints, [], kinds)
+        self.assertEqual(self.sketch.PartiallyRedundantConstraints, [], kinds)
+        self.assertEqual(self.sketch.ConflictingConstraints, [], kinds)

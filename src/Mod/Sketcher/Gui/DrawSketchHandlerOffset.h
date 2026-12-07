@@ -1068,6 +1068,71 @@ private:
         return vcc;
     }
 
+    static bool endPointsOf(const Part::Geometry* geo, Base::Vector3d& start, Base::Vector3d& end)
+    {
+        if (auto* line = dynamic_cast<const Part::GeomLineSegment*>(geo)) {
+            start = line->getStartPoint();
+            end = line->getEndPoint();
+            return true;
+        }
+        if (auto* arc = dynamic_cast<const Part::GeomArcOfCircle*>(geo)) {
+            start = arc->getStartPoint(true);
+            end = arc->getEndPoint(true);
+            return true;
+        }
+        return false;
+    }
+
+    // Lines and arcs that meet within the tolerance are made to meet exactly: external geometry
+    // of a solid agrees only to some 1e-8, and the offset algorithm then fails
+    static void closeGapsBetween(std::vector<std::unique_ptr<Part::Geometry>>& curves)
+    {
+        for (size_t i = 0; i < curves.size(); ++i) {
+            for (size_t j = i + 1; j < curves.size(); ++j) {
+                std::array<Base::Vector3d, 2> a, b;
+                if (!endPointsOf(curves[i].get(), a[0], a[1])
+                    || !endPointsOf(curves[j].get(), b[0], b[1])) {
+                    continue;
+                }
+                bool moved = false;
+                for (const auto& fixed : a) {
+                    for (auto& free : b) {
+                        double gap = (fixed - free).Length();
+                        if (gap > 0.0 && gap < Precision::Confusion()) {
+                            free = fixed;
+                            moved = true;
+                        }
+                    }
+                }
+                if (!moved) {
+                    continue;
+                }
+                if (auto* line = dynamic_cast<Part::GeomLineSegment*>(curves[j].get())) {
+                    line->setPoints(b[0], b[1]);
+                }
+                else if (auto* arc = dynamic_cast<Part::GeomArcOfCircle*>(curves[j].get())) {
+                    // the centre closest to the old one that is at one distance from both ends
+                    Base::Vector3d mid = (b[0] + b[1]) / 2;
+                    Base::Vector3d chord = b[1] - b[0];
+                    Base::Vector3d normal(-chord.y, chord.x, 0.0);
+                    if (normal.Sqr() < Precision::SquareConfusion()) {
+                        continue;
+                    }
+                    Base::Vector3d centre = mid
+                        + normal * (((arc->getCenter() - mid) * normal) / normal.Sqr());
+                    double first = atan2(b[0].y - centre.y, b[0].x - centre.x);
+                    double last = atan2(b[1].y - centre.y, b[1].x - centre.x);
+                    if (last <= first) {
+                        last += 2 * std::numbers::pi;
+                    }
+                    arc->setCenter(centre);
+                    arc->setRadius((b[0] - centre).Length());
+                    arc->setRange(first, last, true);
+                }
+            }
+        }
+    }
+
     void generateSourceWires()
     {
         vCC = generatevCC(listOfGeoIds);
@@ -1076,12 +1141,13 @@ private:
 
         for (auto& CC : vCC) {
             BRepBuilderAPI_MakeWire mkWire;
+            std::vector<std::unique_ptr<Part::Geometry>> copies;
             for (auto& curveId : CC) {
-                const Part::Geometry* pGeo = Obj->getGeometry(curveId);
-                auto geoCopy = std::unique_ptr<Part::Geometry>(pGeo->copy());
-                Part::Geometry* geo = geoCopy.get();
-                geo->reverseIfReversed();  // make sure we don't have reversed conics
-
+                copies.emplace_back(Obj->getGeometry(curveId)->copy());
+                copies.back()->reverseIfReversed();  // make sure we don't have reversed conics
+            }
+            closeGapsBetween(copies);
+            for (auto& geo : copies) {
                 // Use the normalized copy to create the edge for the wire
                 mkWire.Add(TopoDS::Edge(geo->toShape()));
             }
