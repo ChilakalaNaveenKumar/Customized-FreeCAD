@@ -1739,8 +1739,21 @@ def makeIfcSpreadsheet(archobj=None):
     ifc_spreadsheet.set("E1", translate("Arch", "Unit"))
     ifc_container.addObject(ifc_spreadsheet)
     if archobj:
-        if hasattr(obj, "IfcProperties"):
-            archobj.IfcProperties = ifc_spreadsheet
+        if hasattr(archobj, "IfcProperties"):
+            if archobj.getTypeIdOfProperty("IfcProperties") == "App::PropertyMap":
+                # the properties are stored in the object: dump them in the spreadsheet
+                row = 2
+                for key, value in archobj.IfcProperties.items():
+                    name, _sep, pset = key.partition(";;")
+                    ptype, _sep, pvalue = value.partition(";;")
+                    ifc_spreadsheet.set("A" + str(row), pset)
+                    ifc_spreadsheet.set("B" + str(row), name)
+                    ifc_spreadsheet.set("C" + str(row), ptype)
+                    ifc_spreadsheet.set("D" + str(row), pvalue)
+                    row += 1
+                ifc_spreadsheet.recompute()
+            else:
+                archobj.IfcProperties = ifc_spreadsheet
             return ifc_spreadsheet
         else:
             FreeCAD.Console.PrintWarning(

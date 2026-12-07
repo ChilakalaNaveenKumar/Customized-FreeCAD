@@ -451,3 +451,16 @@ class TestArchRegressions(TestArchBase.TestArchBase):
             cached_shape, cached_colors = ifc_generator.generate_shape(ifcfile, [wall], cached=True)
         self.assertAlmostEqual(cached_shape.Volume, shape.Volume)
         self.assertEqual(len(cached_colors), len(colors))
+
+    def test_ifc_spreadsheet_of_an_object(self):
+        """The IFC spreadsheet is made for the given object, not for the last object."""
+        import ArchCommands
+
+        wall = Arch.makeWall(None, length=2000, width=200, height=2500)
+        wall.IfcProperties = {"Reference;;Pset_WallCommon": "IfcIdentifier;;W1"}
+        self.document.addObject("Part::Box", "Box")
+        sheet = ArchCommands.makeIfcSpreadsheet(wall)
+        self.assertIsNotNone(sheet)
+        self.assertEqual(sheet.get("B2"), "Reference")
+        self.assertEqual(sheet.get("A2"), "Pset_WallCommon")
+        self.assertEqual(sheet.get("D2"), "W1")
