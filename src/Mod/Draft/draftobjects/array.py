@@ -362,15 +362,6 @@ class Array(DraftLink):
         "Placement",
     )
 
-    def touch_hosts(self, obj):
-        """Mark the hosts of the base (the wall of an arrayed window) to recompute their openings."""
-        for host in getattr(getattr(obj, "Base", None), "Hosts", None) or []:
-            host.touch()
-
-    def unsetupObject(self, obj):
-        """Execute when the object is removed: the hosts of the base lose the copies' openings."""
-        self.touch_hosts(obj)
-
     def show_and_hide(self, obj, prop):
         """Show and hide the properties depending on the touched property."""
         if prop == "AxisReference":

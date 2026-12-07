@@ -431,9 +431,15 @@ class PathArray(DraftLink):
             obj.SpacingPattern,
         )
 
+        # a host of the base (the wall of a window) is computed before the array: do it again
+        self.touch_hosts_if_moved(obj, copy_placements)
         self.buildShape(obj, array_placement, copy_placements)
         self.props_changed_clear()
         return not self.use_link
+
+    def placements(self, obj):
+        """Return the placements of the copies as computed last (the hosts of the base use them)."""
+        return list(obj.PlacementList)
 
     def get_wires(self, path_object, subelements):
         """Get wires from the path object."""
@@ -461,6 +467,8 @@ class PathArray(DraftLink):
         """Execute when a property is changed."""
         super().onChanged(obj, prop)
         self.show_and_hide(obj, prop)
+        if prop == "Placement" and "Restore" not in obj.State:
+            self.touch_hosts(obj)
 
     def show_and_hide(self, obj, prop):
         """Show and hide the properties depending on the touched property.

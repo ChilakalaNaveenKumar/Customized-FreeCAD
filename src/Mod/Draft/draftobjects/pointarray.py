@@ -130,9 +130,21 @@ class PointArray(DraftLink):
         obj.Count = len(pt_list)
         pls = build_placements(obj.Base, pt_list, obj.ExtraPlacement)
 
+        # a host of the base (the wall of a window) is computed before the array: do it again
+        self.touch_hosts_if_moved(obj, pls)
         self.buildShape(obj, obj.Placement, pls)
         self.props_changed_clear()
         return not self.use_link
+
+    def placements(self, obj):
+        """Return the placements of the copies as computed last (the hosts of the base use them)."""
+        return list(obj.PlacementList)
+
+    def onChanged(self, obj, prop):
+        """Execute when a property is changed."""
+        super().onChanged(obj, prop)
+        if prop == "Placement" and "Restore" not in obj.State:
+            self.touch_hosts(obj)
 
     def onDocumentRestored(self, obj):
         super().onDocumentRestored(obj)

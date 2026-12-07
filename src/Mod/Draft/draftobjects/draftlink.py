@@ -258,6 +258,21 @@ class DraftLink(DraftObject):
         if self.use_link:
             return False  # return False to call LinkExtension::execute()
 
+    def touch_hosts(self, obj):
+        """Mark the hosts of the base (the wall of an arrayed window) to recompute their openings."""
+        for host in getattr(getattr(obj, "Base", None), "Hosts", None) or []:
+            host.touch()
+
+    def touch_hosts_if_moved(self, obj, pls):
+        """Touch the hosts of the base if the copies are not where they were computed last."""
+        old = obj.PlacementList
+        if len(old) != len(pls) or not all(a.isSame(b, 1e-7) for a, b in zip(old, pls)):
+            self.touch_hosts(obj)
+
+    def unsetupObject(self, obj):
+        """Execute when the object is removed: the hosts of the base lose the copies' openings."""
+        self.touch_hosts(obj)
+
     def onChanged(self, obj, prop):
         """Execute when a property changes."""
         self.props_changed_store(prop)

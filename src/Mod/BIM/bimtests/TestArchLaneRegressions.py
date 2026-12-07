@@ -300,6 +300,55 @@ class TestArchLaneRegressions(TestArchBase.TestArchBase):
             self.document.recompute()
             self.assertAlmostEqual(full - wall.Shape.Volume, hole, delta=hole / 100)
 
+    def test_path_and_point_arrays_of_a_hosted_window_cut_their_host(self):  # GH-20979
+        V = App.Vector
+        wall = Arch.makeWall(Draft.make_line(V(0, 0, 0), V(10000, 0, 0)), width=200, height=3000)
+        self.document.recompute()
+        full = wall.Shape.Volume
+        placement = App.Placement(V(500, 0, 1500), V(1, 0, 0), -90)
+        window = Arch.makeWindowPreset(
+            "Fixed", 1000.0, 1000.0, 50.0, 50.0, 50.0, 100.0, 50.0, 0.0, 50.0, placement=placement
+        )
+        window.Hosts = [wall]
+        self.document.recompute()
+        hole = full - wall.Shape.Volume
+        self.assertGreater(hole, 1000 * 1000 * 150)
+
+        def holes():
+            return (full - wall.Shape.Volume) / hole
+
+        def solid_at(x):
+            return wall.Shape.isInside(V(x, 0, 2500), 1e-6, True)
+
+        for use_link in (True, False):
+            path = Draft.make_line(V(3000, 0, 1500), V(8000, 0, 1500))
+            array = Draft.make_path_array(window, path, count=3, align=False, use_link=use_link)
+            self.document.recompute()
+            self.assertNotIn("Invalid", array.State)
+            self.assertFalse(wall.MustExecute)
+            self.assertAlmostEqual(holes(), 4, delta=0.01, msg="path array, link %s" % use_link)
+            self.assertFalse(solid_at(6500))  # the copies sit 500 right of and above the path
+            path.End = V(7000, 0, 1500)  # the middle copy moves 500 to the left
+            self.document.recompute()
+            self.assertFalse(wall.MustExecute)
+            self.assertAlmostEqual(holes(), 4, delta=0.01)
+            self.assertTrue(solid_at(6800))
+            self.assertFalse(solid_at(5700))
+            self.document.removeObject(array.Name)
+            self.document.recompute()
+            self.assertAlmostEqual(holes(), 1, delta=0.01)
+
+            points = Draft.make_wire([V(2500, 0, 1500), V(5000, 0, 1500), V(7500, 0, 1500)])
+            array = Draft.make_point_array(window, points, use_link=use_link)
+            self.document.recompute()
+            self.assertNotIn("Invalid", array.State)
+            self.assertFalse(wall.MustExecute)
+            self.assertAlmostEqual(holes(), 4, delta=0.01, msg="point array, link %s" % use_link)
+            self.assertFalse(solid_at(6000))
+            self.document.removeObject(array.Name)
+            self.document.recompute()
+            self.assertAlmostEqual(holes(), 1, delta=0.01)
+
     def test_arch_add_and_remove_place_a_whole_object_in_a_space(self):  # GH-31886
         from types import SimpleNamespace
 
