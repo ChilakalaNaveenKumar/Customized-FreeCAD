@@ -64,7 +64,8 @@ class IndicatorButton(QtGui.QPushButton):
 
 
 def RePopulateIcons():
-    curStyleSheet = pMWin.GetString("StyleSheet")
+    # themes are chosen by the Theme parameter; older settings only have StyleSheet
+    curStyleSheet = pMWin.GetString("Theme") or pMWin.GetString("StyleSheet")
     if "dark" in curStyleSheet.lower():
         StyleSheetType = "light"
     else:

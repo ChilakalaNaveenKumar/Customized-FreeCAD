@@ -1,0 +1,73 @@
+# Window checks for Gui fixes (wave 4b); run: RESULT=out.txt TESTS=t_34401 lane_tools/fcgui.sh gui_wave4b_check.py
+import os, traceback, tempfile
+import FreeCAD as App, FreeCADGui as Gui
+from PySide import QtCore, QtGui, QtWidgets
+
+OUT = os.environ.get("RESULT", os.path.join(tempfile.gettempdir(), "gui_wave4b_results.txt"))
+out = open(OUT, "w")
+
+
+def log(*a):
+    out.write(" ".join(str(x) for x in a) + "\n")
+    out.flush()
+
+
+def pump(ms=400):
+    loop = QtCore.QEventLoop()
+    QtCore.QTimer.singleShot(ms, loop.quit)
+    loop.exec_()
+
+
+def _watchdog():
+    # close any modal dialog nobody expects; never keep the window up longer than 120 s
+    w = QtWidgets.QApplication.activeModalWidget()
+    if w is not None and not getattr(w, "_expected", False):
+        log("WATCHDOG closed", type(w).__name__, w.windowTitle())
+        w.reject()
+
+
+_wd = QtCore.QTimer()
+_wd.timeout.connect(_watchdog)
+_wd.start(3000)
+QtCore.QTimer.singleShot(120000, lambda: (log("WATCHDOG timeout"), out.close(), os._exit(1)))
+
+
+def same_icon(a, b):
+    return a.pixmap(32, 32).toImage() == b.pixmap(32, 32).toImage()
+
+
+def t_34401():
+    # compact navigation indicator picks icons from the Theme parameter (GH-34401)
+    import NavigationIndicatorGui as nav
+
+    p = App.ParamGet("User parameter:BaseApp/Preferences/MainWindow")
+    old = (p.GetString("Theme"), p.GetString("StyleSheet"))
+    p.SetString("Theme", "FreeCAD Dark")
+    p.SetString("StyleSheet", "FreeCAD.qss")
+    nav.RePopulateIcons()
+    light = same_icon(nav.a1.icon(), QtGui.QIcon(":/icons/NavigationBlender_light.svg"))
+    p.SetString("Theme", "FreeCAD Light")
+    nav.RePopulateIcons()
+    dark = same_icon(nav.a1.icon(), QtGui.QIcon(":/icons/NavigationBlender_dark.svg"))
+    p.SetString("Theme", old[0])
+    p.SetString("StyleSheet", old[1])
+    log(
+        "GH-34401 dark theme->light icons:",
+        light,
+        "light theme->dark icons:",
+        dark,
+        "PASS" if light and dark else "FAIL",
+    )
+
+
+Gui.getMainWindow().showMinimized()
+names = os.environ.get("TESTS", "").split()
+for t in [
+    f for n, f in sorted(globals().items()) if n.startswith("t_") and (not names or n in names)
+]:
+    try:
+        t()
+    except Exception:
+        log(t.__name__, "ERROR", traceback.format_exc().replace("\n", " | "))
+out.close()
+os._exit(0)
