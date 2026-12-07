@@ -24,12 +24,43 @@
 import unittest
 
 import FreeCAD
+import Part
 import TestSketcherApp
 
 
 class TestPolarPattern(unittest.TestCase):
     def setUp(self):
         self.Doc = FreeCAD.newDocument("PartDesignTestPolarPattern")
+
+    def testPolarPatternOfDatumPlanePocket(self):
+        # GH-12099: six overlapping slice cuts used to give an invalid empty shape
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.AttachmentSupport = (self.Doc.XY_Plane, [""])
+        sketch.MapMode = "FlatFace"
+        sketch.addGeometry(Part.Circle(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(0, 0, 1), 20), False)
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile = sketch
+        pad.Length = 10
+        plane = body.newObject("PartDesign::Plane", "DatumPlane")
+        plane.AttachmentSupport = [(self.Doc.XY_Plane, "")]
+        plane.MapMode = "FlatFace"
+        plane.AttachmentOffset = FreeCAD.Placement(
+            FreeCAD.Vector(0, 0, 5), FreeCAD.Rotation(0, 0, 30)
+        )
+        pocket = body.newObject("PartDesign::Pocket", "Pocket")
+        pocket.Profile = plane
+        pocket.Length = 2
+        self.Doc.recompute()
+        pattern = body.newObject("PartDesign::PolarPattern", "PolarPattern")
+        pattern.Originals = [pocket]
+        pattern.Axis = (self.Doc.Z_Axis, [""])
+        pattern.Angle = 360
+        pattern.Occurrences = 6
+        self.Doc.recompute()
+        self.assertTrue(pattern.Shape.isValid())
+        self.assertGreater(pattern.Shape.Volume, 1000)
+        self.assertLess(pattern.Shape.Volume, pocket.Shape.Volume)
 
     def testXAxisPolarPattern(self):
         self.Body = self.Doc.addObject("PartDesign::Body", "Body")

@@ -591,7 +591,16 @@ App::DocumentObjectExecReturn* Transformed::execute()
                         return new App::DocumentObjectExecReturn("User aborted");
                     }
                     if (shapes.size() > 1) {
+                        const Part::TopoShape beforeCut(resultShape);
                         resultShape.makeElementCut(shapes);
+                        if (!resultShape.isNull() && !resultShape.isValid()) {
+                            // overlapping or degenerate tools can break one multi tool cut,
+                            // cutting them one after another still works
+                            resultShape = beforeCut;
+                            for (size_t i = 1; i < shapes.size(); ++i) {
+                                resultShape.makeElementCut({resultShape, shapes[i]});
+                            }
+                        }
                     }
                 }
             }
