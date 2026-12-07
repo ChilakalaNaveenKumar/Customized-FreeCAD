@@ -491,6 +491,32 @@ class TechDrawGuiFixesTest(unittest.TestCase):
         self.assertIn("data:image/png;base64,", html)
         FreeCADGui.Control.closeDialog()
 
+    def testSectionHideDrawsEveryFace(self):
+        """PIT-P0767: CutSurfaceDisplay Hide still draws every section face outline"""
+        import Part
+        import TechDrawGui
+
+        two = self.doc.addObject("Part::Feature", "TwoBoxes")
+        two.Shape = Part.makeCompound(
+            [Part.makeBox(10, 10, 10), Part.makeBox(10, 10, 10, FreeCAD.Vector(20, 0, 0))]
+        )
+        self.view.Source = [two]
+        section = self.doc.addObject("TechDraw::DrawViewSection", "Section")
+        self.page.addView(section)
+        section.Source = [two]
+        section.BaseView = self.view
+        section.Direction = (0.0, 1.0, 0.0)
+        section.SectionNormal = (0.0, 1.0, 0.0)
+        section.SectionOrigin = (5.0, 5.0, 5.0)
+        section.CutSurfaceDisplay = "Hide"
+        self.doc.recompute()
+        self.waitForViews()
+        wait(1000)
+        scene = TechDrawGui.getSceneForPage(self.page)
+        item = [i for i in scene.items() if i.data(0) == "QGIV" and i.data(1) == section.Name][0]
+        faces = [c for c in item.childItems() if c.type() == 65536 + 20 and c.zValue() == 40]
+        self.assertEqual(len(faces), 2)
+
 
 if __name__ == "__main__":
     unittest.main()
