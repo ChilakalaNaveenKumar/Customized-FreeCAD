@@ -289,6 +289,12 @@ SET(ImportersSample_Files
     importers/samples/Sample.sh3d
 )
 
+# dev scripts whose parsers bimtests/TestArchLaneRegressions.py checks
+SET(BIM_utils
+    utils/buildPsets.py
+    utils/getIfcElements.py
+)
+
 # TODO:
 # - ImportersSample_Files should probably be merged into bimtests_FIXTURES
 # - BIM_templates should probably be merged into Arch_presets
@@ -349,6 +355,7 @@ ADD_CUSTOM_TARGET(BIM ALL
             ${bimcommands_SRCS}
             ${bimtests_SRCS}
             ${bimtests_FIXTURES}
+            ${BIM_utils}
             ${nativeifc_SRCS}
             ${BIMGuiIcon_SVG}
             ${BIM_templates}
@@ -363,6 +370,7 @@ fc_copy_sources(BIM "${CMAKE_BINARY_DIR}/Mod/BIM" ${importers_SRCS})
 fc_copy_sources(BIM "${CMAKE_BINARY_DIR}/Mod/BIM" ${bimcommands_SRCS})
 fc_copy_sources(BIM "${CMAKE_BINARY_DIR}/Mod/BIM" ${bimtests_SRCS})
 fc_copy_sources(BIM "${CMAKE_BINARY_DIR}/Mod/BIM" ${bimtests_FIXTURES})
+fc_copy_sources(BIM "${CMAKE_BINARY_DIR}/Mod/BIM" ${BIM_utils})
 fc_copy_sources(BIM "${CMAKE_BINARY_DIR}/Mod/BIM" ${ImportersSample_Files})
 fc_copy_sources(BIM "${CMAKE_BINARY_DIR}/Mod/BIM" ${nativeifc_SRCS})
 
@@ -423,6 +431,12 @@ INSTALL(
     FILES
         ${bimtests_FIXTURES}
     DESTINATION Mod/BIM/bimtests/fixtures
+)
+
+INSTALL(
+    FILES
+        ${BIM_utils}
+    DESTINATION Mod/BIM/utils
 )
 
 INSTALL(
