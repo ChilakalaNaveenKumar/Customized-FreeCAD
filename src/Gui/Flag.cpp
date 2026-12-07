@@ -21,6 +21,7 @@
  ***************************************************************************/
 
 
+#include <utility>
 #include <QMenu>
 #include <QMouseEvent>
 #include <Inventor/nodes/SoCamera.h>
@@ -163,9 +164,29 @@ void Flag::contextMenuEvent(QContextMenuEvent* e)
     botright->setCheckable(true);
     menu.addSeparator();
     QAction* remove = menu.addAction(tr("Remove"));
+
+    // the corner entries move the flag within its viewer's layout (PIT-P0207)
+    auto layout = parentWidget() ? qobject_cast<FlagLayout*>(parentWidget()->layout()) : nullptr;
+    const std::pair<QAction*, FlagLayout::Position> corners[] = {
+        {topleft, FlagLayout::TopLeft},
+        {botleft, FlagLayout::BottomLeft},
+        {topright, FlagLayout::TopRight},
+        {botright, FlagLayout::BottomRight},
+    };
+    for (const auto& [action, position] : corners) {
+        action->setEnabled(layout != nullptr);
+        action->setChecked(layout && layout->position(this) == position);
+    }
+
     QAction* select = menu.exec(e->globalPos());
     if (remove == select) {
         this->deleteLater();
+        return;
+    }
+    for (const auto& [action, position] : corners) {
+        if (layout && action == select) {
+            layout->setPosition(this, position);
+        }
     }
 }
 
@@ -322,6 +343,27 @@ QLayoutItem* FlagLayout::takeAt(int index)
 void FlagLayout::add(QLayoutItem* item, Position position)
 {
     list.append(new ItemWrapper(item, position));
+}
+
+FlagLayout::Position FlagLayout::position(const QWidget* widget) const
+{
+    for (const ItemWrapper* wrapper : list) {
+        if (wrapper->item->widget() == widget) {
+            return wrapper->position;
+        }
+    }
+    return TopLeft;
+}
+
+void FlagLayout::setPosition(const QWidget* widget, Position position)
+{
+    for (ItemWrapper* wrapper : list) {
+        if (wrapper->item->widget() == widget) {
+            wrapper->position = position;
+            invalidate();
+            return;
+        }
+    }
 }
 
 QSize FlagLayout::calculateSize(SizeType sizeType) const

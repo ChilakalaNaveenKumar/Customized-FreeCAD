@@ -69,7 +69,7 @@ private:
 };
 
 
-class FlagLayout: public QLayout
+class GuiExport FlagLayout: public QLayout
 {
     Q_OBJECT
 
@@ -98,6 +98,9 @@ public:
     QLayoutItem* takeAt(int index) override;
 
     void add(QLayoutItem* item, Position position);
+    /// The corner of \a widget, TopLeft if it is not in this layout
+    Position position(const QWidget* widget) const;
+    void setPosition(const QWidget* widget, Position position);
 
 private:
     struct ItemWrapper
