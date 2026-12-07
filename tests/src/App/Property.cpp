@@ -1009,3 +1009,28 @@ TEST(OriginPlacement, cannotBeSetFromPython)
     Base::PyGILStateLocker lock;
     EXPECT_TRUE(Base::Interpreter().runStringObject("_oresult").isTrue());
 }
+
+// PIT-P0112: a (file object, name) tuple is accepted by PropertyFileIncluded
+TEST(PropertyFileIncludedPython, tupleWithFileObject)
+{
+    tests::initApplication();
+    Base::Interpreter().runString(
+        "import FreeCAD, os, tempfile\n"
+        "_fd = FreeCAD.newDocument('FileTuple')\n"
+        "_fo = _fd.addObject('App::FeaturePython', 'F')\n"
+        "_fo.addProperty('App::PropertyFileIncluded', 'File')\n"
+        "_fh, _fp = tempfile.mkstemp(suffix='.txt')\n"
+        "os.write(_fh, b'data')\n"
+        "os.close(_fh)\n"
+        "try:\n"
+        "    with open(_fp) as _ff:\n"
+        "        _fo.File = (_ff, 'renamed.txt')\n"
+        "    _fresult = os.path.basename(_fo.File) == 'renamed.txt'\n"
+        "except TypeError:\n"
+        "    _fresult = False\n"
+        "os.remove(_fp)\n"
+        "FreeCAD.closeDocument(_fd.Name)\n"
+    );
+    Base::PyGILStateLocker lock;
+    EXPECT_TRUE(Base::Interpreter().runStringObject("_fresult").isTrue());
+}
