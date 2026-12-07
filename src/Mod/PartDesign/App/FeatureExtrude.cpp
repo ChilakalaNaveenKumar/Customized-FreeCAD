@@ -33,6 +33,7 @@
 #include <BRepAlgoAPI_Splitter.hxx>
 #include <BRepBndLib.hxx>
 #include <BRepBuilderAPI_MakeFace.hxx>
+#include <BRepCheck_Wire.hxx>
 #include <BRepExtrema_DistShapeShape.hxx>
 #include <BRepTools.hxx>
 #include <BRep_Tool.hxx>
@@ -60,6 +61,7 @@
 
 #include <App/Document.h>
 #include <App/ObjectIdentifier.h>
+#include <Base/Console.h>
 #include <Base/Converter.h>
 #include <Base/ProgramVersion.h>
 #include <Base/Tools.h>
@@ -76,6 +78,31 @@ using namespace PartDesign;
 
 namespace
 {
+// True when a closed outline of a sketch-like profile crosses itself (checked before the face maker)
+bool profileCrossesItself(const TopoDS_Shape& profile)
+{
+    if (TopExp_Explorer(profile, TopAbs_FACE).More()) {
+        return false;
+    }
+    for (TopExp_Explorer wire(profile, TopAbs_WIRE); wire.More(); wire.Next()) {
+        try {
+            BRepBuilderAPI_MakeFace face(TopoDS::Wire(wire.Current()), Standard_True);
+            if (!face.IsDone()) {
+                continue;
+            }
+            TopoDS_Edge first;
+            TopoDS_Edge second;
+            BRepCheck_Wire check(TopoDS::Wire(wire.Current()));
+            if (check.SelfIntersect(face.Face(), first, second) == BRepCheck_SelfIntersectingWire) {
+                return true;
+            }
+        }
+        catch (const Standard_Failure&) {
+        }
+    }
+    return false;
+}
+
 // Used when OCC's until-prism returns nothing (extruded surfaces as target): extrude far
 // enough, split the prism by the face and keep the part between the profile and the face.
 TopoShape prismBySplitting(
@@ -594,6 +621,14 @@ App::DocumentObjectExecReturn* FeatureExtrude::buildExtrusion(ExtrudeOptions opt
         obj = getVerifiedObject();
         if (makeface) {
             sketchshape = getTopoShapeVerifiedFace();
+            if (profileCrossesItself(obj->Shape.getValue())) {
+                Base::Console().warning(
+                    "{}: the profile {} crosses itself, so the result may not be the intended "
+                    "one\n",
+                    getFullLabel(),
+                    obj->Label.getValue()
+                );
+            }
         }
         else {
             std::vector<TopoShape> shapes;

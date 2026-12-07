@@ -137,6 +137,47 @@ class TestPartDesignReproGuiB(unittest.TestCase):
         self.assertTrue(pipe.isValid(), pipe.getStatusString())
         self.assertNotIn("is not turned at the corners", report.toPlainText()[before:])
 
+    # GH-10494
+    def test_self_crossing_profile_warns_once(self):
+        """A Pocket whose sketch crosses itself keeps its partial shape and says so once"""
+        body = self.doc.addObject("PartDesign::Body", "Body")
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
+        box.Length, box.Width, box.Height = 20, 20, 20
+        sketch = body.newObject("Sketcher::SketchObject", "BowTie")
+        sketch.AttachmentSupport = (self.doc.XY_Plane, [""])
+        sketch.MapMode = "FlatFace"
+        points = [(4, 4), (16, 16), (16, 4), (4, 16)]
+        for i, start in enumerate(points):
+            end = points[(i + 1) % 4]
+            sketch.addGeometry(Part.LineSegment(FreeCAD.Vector(*start), FreeCAD.Vector(*end)))
+        pocket = body.newObject("PartDesign::Pocket", "Pocket")
+        pocket.Profile = sketch
+        pocket.Length = 5
+        pocket.Reversed = True
+        report = FreeCADGui.getMainWindow().findChild(QtGui.QTextEdit, "Report view")
+        before = len(report.toPlainText())
+        self.doc.recompute()
+        self.flush(200)
+        self.assertTrue(pocket.isValid(), pocket.getStatusString())
+        self.assertTrue(pocket.Shape.isValid())
+        volume = pocket.Shape.Volume
+        self.assertLess(volume, 8000 - 1)
+        text = report.toPlainText()[before:]
+        self.assertEqual(text.count("crosses itself"), 1, text)
+        self.assertIn("BowTie", text)
+        # a profile that does not cross itself has nothing to warn about
+        sketch.delGeometries(list(range(sketch.GeometryCount)))
+        points = [(4, 4), (16, 4), (16, 16), (4, 16)]
+        for i, start in enumerate(points):
+            end = points[(i + 1) % 4]
+            sketch.addGeometry(Part.LineSegment(FreeCAD.Vector(*start), FreeCAD.Vector(*end)))
+        before = len(report.toPlainText())
+        self.doc.recompute()
+        self.flush(200)
+        self.assertTrue(pocket.isValid(), pocket.getStatusString())
+        self.assertAlmostEqual(pocket.Shape.Volume, 8000 - 12 * 12 * 5, 6)
+        self.assertNotIn("crosses itself", report.toPlainText()[before:])
+
     # GH-23505
     def test_new_pad_is_never_shown_finished_before_its_preview(self):
         """The finished pad is not on screen between its creation and the transparent preview"""
