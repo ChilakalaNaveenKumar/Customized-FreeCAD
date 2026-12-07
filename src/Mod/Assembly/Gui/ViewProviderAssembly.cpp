@@ -353,6 +353,7 @@ void ViewProviderAssembly::unsetEdit(int mode)
         detachSelection();
         connectSolverUpdate.disconnect();
         connectActivatedVP.disconnect();
+        QObject::disconnect(workbenchConnection);
 
         // Check if the view is still active before trying to deactivate the assembly.
         auto activeView = getDocument()->getActiveView();

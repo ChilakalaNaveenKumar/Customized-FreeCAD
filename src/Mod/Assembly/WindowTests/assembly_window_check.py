@@ -463,6 +463,62 @@ def test_pressing_a_delta_label_does_not_drag_the_part_behind():  # GH-34646 GH-
     App.closeDocument(doc.Name)
 
 
+def solver_panels():
+    settle(100)
+    QtCore.QCoreApplication.sendPostedEvents(
+        None, QtCore.QEvent.DeferredDelete
+    )  # panels use deleteLater
+    return [
+        w
+        for w in Gui.getMainWindow().findChildren(QtGui.QWidget)
+        if w.metaObject().className().endswith("TaskAssemblyMessages") and w.isVisible()
+    ]
+
+
+def test_solver_messages_only_for_the_active_assembly():  # GH-34492
+    doc = App.newDocument("ASolverPanels")
+    top = doc.addObject("Assembly::AssemblyObject", "Top")
+    subs = [top.newObject("Assembly::AssemblyObject", "Sub%d" % i) for i in (1, 2)]
+    doc.recompute()
+    App.setActiveDocument(doc.Name)
+    Gui.ActiveDocument = Gui.getDocument(doc.Name)
+    Gui.activateWorkbench("AssemblyWorkbench")
+    settle(300)
+    baseline = len(solver_panels())
+    for asm in subs + [top]:
+        Gui.ActiveDocument.setEdit(asm)
+        settle(200)
+        for _ in range(5):  # leaving a sub-assembly returns to its parent
+            Gui.ActiveDocument.resetEdit()
+            settle(200)
+            if Gui.ActiveDocument.getInEdit() is None:
+                break
+        out.write(
+            "panels after leaving %s: %d (in edit: %s)\n"
+            % (asm.Name, len(solver_panels()), Gui.ActiveDocument.getInEdit())
+        )
+    Gui.activateWorkbench("PartWorkbench")
+    settle(300)
+    out.write("panels in the Part workbench: %d\n" % len(solver_panels()))
+    Gui.activateWorkbench("AssemblyWorkbench")
+    settle(500)
+    after = len(solver_panels())
+    check(
+        after <= baseline + 1,
+        "only the assembly still in edit shows a solver messages panel (%d, was %d)"
+        % (after, baseline),
+    )
+    Gui.ActiveDocument.setEdit(top)
+    settle(300)
+    editing = len(solver_panels())
+    check(
+        editing <= baseline + 1,
+        "one solver messages panel for the assembly in edit (%d, was %d)" % (editing, baseline),
+    )
+    Gui.ActiveDocument.resetEdit()
+    App.closeDocument(doc.Name)
+
+
 _modal_timer.start(200)
 Gui.getMainWindow().showMinimized()
 for t in [v for k, v in sorted(globals().items()) if k.startswith("test_")]:
