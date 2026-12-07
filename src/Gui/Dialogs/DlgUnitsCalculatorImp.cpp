@@ -219,7 +219,7 @@ void DlgUnitsCalculator::onUnitsBoxActivated(int index)
 void DlgUnitsCalculator::onComboBoxSchemeActivated(int index)
 {
     int item = ui->comboBoxScheme->itemData(index).toInt();
-    if (item > 0) {
+    if (item >= 0) {
         ui->quantitySpinBox->setSchema(item);
     }
     else {
