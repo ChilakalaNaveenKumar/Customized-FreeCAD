@@ -58,9 +58,9 @@ void SubSystem::initialize(VEC_pD& params, MAP_pD_pD& reductionmap)
 
     // tmpplist will contain the subset of parameters from params that are
     // relevant for the constraints listed in clist
+    // keep the order of params: ordering by pointer address is not reproducible between runs
     VEC_pD tmpplist;
     {
-        SET_pD s1(params.begin(), params.end());
         SET_pD s2;
         for (std::vector<Constraint*>::iterator constr = clist.begin(); constr != clist.end();
              ++constr) {
@@ -68,7 +68,12 @@ void SubSystem::initialize(VEC_pD& params, MAP_pD_pD& reductionmap)
             VEC_pD constr_params = (*constr)->params();
             s2.insert(constr_params.begin(), constr_params.end());
         }
-        std::set_intersection(s1.begin(), s1.end(), s2.begin(), s2.end(), std::back_inserter(tmpplist));
+        SET_pD added;
+        for (double* p : params) {
+            if (s2.count(p) && added.insert(p).second) {
+                tmpplist.push_back(p);
+            }
+        }
     }
 
     plist.clear();
@@ -117,15 +122,16 @@ void SubSystem::initialize(VEC_pD& params, MAP_pD_pD& reductionmap)
     for (std::vector<Constraint*>::iterator constr = clist.begin(); constr != clist.end(); ++constr) {
         (*constr)->revertParams();  // ensure that the constraint points to the original parameters
         VEC_pD constr_params_orig = (*constr)->params();
-        SET_pD constr_params;
+        SET_pD seen;
+        VEC_pD constr_params;
         for (VEC_pD::const_iterator p = constr_params_orig.begin(); p != constr_params_orig.end();
              ++p) {
             MAP_pD_pD::const_iterator pmapfind = pmap.find(*p);
-            if (pmapfind != pmap.end()) {
-                constr_params.insert(pmapfind->second);
+            if (pmapfind != pmap.end() && seen.insert(pmapfind->second).second) {
+                constr_params.push_back(pmapfind->second);
             }
         }
-        for (SET_pD::const_iterator p = constr_params.begin(); p != constr_params.end(); ++p) {
+        for (VEC_pD::const_iterator p = constr_params.begin(); p != constr_params.end(); ++p) {
             //            jacobi.set(*constr, *p, 0.);
             c2p[*constr].push_back(*p);
             p2c[*p].push_back(*constr);

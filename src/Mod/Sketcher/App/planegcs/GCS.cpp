@@ -4540,12 +4540,14 @@ SolveStatus System::solve(SubSystem* subsysA, SubSystem* subsysB, bool isRedunda
         subsysA->getParamList(plistA);
         subsysB->getParamList(plistB);
 
-        std::sort(plistA.begin(), plistA.end());
-        std::sort(plistB.begin(), plistB.end());
-
-        VEC_pD::const_iterator it;
-        it = std::set_union(plistA.begin(), plistA.end(), plistB.begin(), plistB.end(), plistAB.begin());
-        plistAB.resize(it - plistAB.begin());
+        // union in subsystem order, not in pointer address order
+        plistAB = plistA;
+        SET_pD inA(plistA.begin(), plistA.end());
+        for (double* p : plistB) {
+            if (!inA.count(p)) {
+                plistAB.push_back(p);
+            }
+        }
     }
     int xsize = plistAB.size();
 

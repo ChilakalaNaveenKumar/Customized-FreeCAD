@@ -2,7 +2,9 @@
 
 #include <gtest/gtest.h>
 
+#include "Mod/Sketcher/App/planegcs/Constraints.h"
 #include "Mod/Sketcher/App/planegcs/GCS.h"
+#include "Mod/Sketcher/App/planegcs/SubSystem.h"
 
 class SystemTest: public GCS::System
 {
@@ -79,4 +81,19 @@ TEST_F(GCSTest, proportionalConstraintSolvesWithRatio)  // NOLINT
 
     EXPECT_NEAR(radius, 5.0, 1e-6);
     EXPECT_NEAR(diameter, 10.0, 1e-6);
+}
+
+TEST_F(GCSTest, subSystemKeepsParameterOrder)  // NOLINT
+{
+    double values[3] = {1.0, 2.0, 3.0};
+    GCS::ConstraintEqual first(&values[0], &values[1]);
+    GCS::ConstraintEqual second(&values[1], &values[2]);
+    std::vector<GCS::Constraint*> constraints {&first, &second};
+    GCS::VEC_pD params {&values[2], &values[0], &values[1]};
+
+    GCS::SubSystem subsystem(constraints, params);
+
+    GCS::VEC_pD result;
+    subsystem.getParamList(result);
+    EXPECT_EQ(result, params);
 }
