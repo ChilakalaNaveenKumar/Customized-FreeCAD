@@ -319,11 +319,7 @@ App::DocumentObjectExecReturn* Mirroring::execute()
             Base::Placement placement = propPlacement->getValue();
 
             if (!placement.isIdentity()) {
-                gp_Trsf trsf;
-                TopoShape::convertTogpTrsf(placement.toMatrix(), trsf);
-
-                BRepBuilderAPI_Transform mkTrf(shape.getShape(), trsf, Standard_True);
-                shape = TopoShape(mkTrf.Shape());
+                shape.transformShape(placement.toMatrix(), true);
             }
         }
 

@@ -178,6 +178,9 @@ App::DocumentObjectExecReturn* Boolean::execute()
     catch (const Base::Exception& e) {
         return new App::DocumentObjectExecReturn(e.what());
     }
+    catch (const Standard_Failure& e) {
+        return new App::DocumentObjectExecReturn(e.GetMessageString());
+    }
     catch (...) {
         return new App::DocumentObjectExecReturn(
             "A fatal error occurred when running boolean operation"

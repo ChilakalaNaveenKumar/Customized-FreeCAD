@@ -41,6 +41,7 @@
 
 #include <Base/BoundBox.h>
 #include <Base/Converter.h>
+#include <Base/Exception.h>
 #include <Mod/Part/App/Tools.h>
 
 
@@ -133,7 +134,9 @@ std::pair<TopoDS_Face, TopoDS_Face> getAdjacentFacesFromEdge(
     TopExp::MapShapesAndAncestors(baseShape.getShape(), TopAbs_EDGE, TopAbs_FACE, edgeToFaceMap);
     const TopTools_ListOfShape& faces = edgeToFaceMap.FindFromKey(edge.getShape());
 
-    assert(faces.Extent() >= 2 && "This is probably a bug so please report it to the issue tracker");
+    if (faces.Extent() < 2) {
+        throw Base::RuntimeError("The edge is not shared by two faces");
+    }
 
     TopoDS_Face face1 = TopoDS::Face(faces.First());
     TopoDS_Face face2 = TopoDS::Face(*(++faces.begin()));

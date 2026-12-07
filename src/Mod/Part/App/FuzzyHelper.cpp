@@ -45,6 +45,12 @@ void FuzzyHelper::withBooleanFuzzy(double base, std::function<void()> func)
 {
     double oldValue = getBooleanFuzzy();
     setBooleanFuzzy(base);
-    func();
+    try {
+        func();
+    }
+    catch (...) {
+        setBooleanFuzzy(oldValue);
+        throw;
+    }
     setBooleanFuzzy(oldValue);
 }

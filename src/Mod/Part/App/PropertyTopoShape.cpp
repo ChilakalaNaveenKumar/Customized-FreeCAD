@@ -200,9 +200,6 @@ void PropertyPartShape::setPyObject(PyObject* value)
             }
             else {
                 shape.Tag = owner->getID();
-                if (shape.Hasher) {  // TODO: This null guard added during TNP transition
-                    shape.Hasher->clear();
-                }
             }
         }
         setValue(shape);
@@ -478,9 +475,7 @@ void PropertyPartShape::Restore(Base::XMLReader& reader)
         }
     }
     else if (reader.hasAttribute(("binary")) && reader.getAttribute<long>("binary")) {
-        TopoShape shape;
         shape.importBinary(reader.beginCharStream());
-        shape = shape.getShape();
     }
     else if (reader.hasAttribute("brep") && reader.getAttribute<long>("brep")) {
         shape.importBrep(reader.beginCharStream(Base::CharStreamFormat::Raw));
@@ -561,11 +556,6 @@ void PropertyPartShape::afterRestore()
         // PropertyLinkBase::updateElementReferences() with reverse = true, in
         // order to try to regenerate the element map
         _Ver = "?";
-    }
-    else if (_Shape.getElementMapSize() == 0) {
-        if (_Shape.Hasher) {
-            _Shape.Hasher->clear();
-        }
     }
     PropertyComplexGeoData::afterRestore();
 }

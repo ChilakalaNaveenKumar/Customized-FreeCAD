@@ -136,6 +136,10 @@ App::DocumentObjectExecReturn* MultiCommon::execute()
         shapes.push_back(sh);
     }
 
+    if (shapes.empty()) {
+        return new App::DocumentObjectExecReturn("No shapes given");
+    }
+
     TopoShape res;
 
     if (Behavior.getValue() == CommonOfAllShapes) {
