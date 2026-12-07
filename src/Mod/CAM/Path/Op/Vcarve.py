@@ -375,10 +375,64 @@ def _getPartEdge(edge, geom):
     return edge.toShape(zBegin, zEnd)
 
 
+def _getCurvedPartEdges(edge, geom, samples=17):
+    """Return the 3D edges of a parabolic voronoi edge, None if it is not a parabola.
+
+    Along a parabola the distance to the outline is the distance to its focus, which does not
+    change linearly from one end to the other: the carved curve is a parabola in a tilted plane."""
+
+    flat = edge.toShape()
+    if flat is None or not isinstance(flat.Curve, Part.Parabola):
+        return None
+    flatCurve = flat.Curve
+    points = flat.discretize(Number=samples)
+    begin = edge.Vertices[0].toPoint()
+    reverse = points[0].distanceToPoint(begin) > points[-1].distanceToPoint(begin)
+    if reverse:
+        points.reverse()
+    dist = edge.getDistances()
+    mics = [point.distanceToPoint(flatCurve.Focus) for point in points]
+    depths = [_calculate_depth(mic, geom) for mic in mics]
+    depths[0] = _calculate_depth(dist[0], geom)
+    depths[-1] = _calculate_depth(dist[1], geom)
+    if max(depths) - min(depths) < 1e-6:
+        return None  # level arc, e.g. limited by the depth of the pass
+    points = [FreeCAD.Vector(p.x, p.y, z) for p, z in zip(points, depths)]
+    if any(geom.start - mic * geom.scale < geom.maximumDepth for mic in mics):
+        # partly limited by the depth of the pass: keep the kink
+        return [Part.LineSegment(a, b).toShape() for a, b in zip(points, points[1:])]
+
+    # depth = start - scale * distance, and the distance grows along the axis of the flat parabola
+    slope = math.sqrt(1 + geom.scale * geom.scale)
+    yAxis = flatCurve.Axis.cross(flatCurve.XAxis)
+    xAxis = (flatCurve.XAxis - FreeCAD.Vector(0, 0, geom.scale)) / slope
+    curve = Part.Parabola()
+    curve.Focal = flatCurve.Focal / slope
+    vertex = flatCurve.Location
+    vertexDepth = geom.start - flatCurve.Focal * geom.scale + geom.offset
+    curve.Location = FreeCAD.Vector(vertex.x, vertex.y, vertexDepth)
+    curve.Axis = xAxis.cross(yAxis)
+    curve.XAxis = xAxis
+    tilted = Part.Edge(curve, flat.FirstParameter, flat.LastParameter)
+    if reverse:
+        tilted = getReversedEdge(tilted)
+    ends = (tilted.valueAt(tilted.FirstParameter), tilted.valueAt(tilted.LastParameter))
+    if ends[0].distanceToPoint(points[0]) > 0.01 or ends[1].distanceToPoint(points[-1]) > 0.01:
+        # should not happen: fall back to a curve through the sampled points
+        curve = Part.BSplineCurve()
+        curve.interpolate(points)
+        tilted = curve.toShape()
+    return [tilted]
+
+
 def _getPartEdges(obj, vWire, geom):
     edges = []
     for e in vWire:
-        edges.append(_getPartEdge(e, geom))
+        curved = _getCurvedPartEdges(e, geom) if e.isCurved() else None
+        if curved:
+            edges.extend(curved)
+        else:
+            edges.append(_getPartEdge(e, geom))
     return edges
 
 

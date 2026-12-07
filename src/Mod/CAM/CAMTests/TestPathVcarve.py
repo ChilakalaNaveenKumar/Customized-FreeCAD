@@ -94,6 +94,45 @@ class TestPathVcarve(PathTestWithAssets):
 
         self.assertRoughly(min_z_with_finish - min_z_no_finish, finishing_offset, 0.01)
 
+    def testCornerTransitionDepth(self):
+        """The cutter never carves wider than the outline next to a mitred corner (GH-31474)"""
+        self.doc = FreeCAD.newDocument()
+
+        def rectangle(x0, y0, x1, y1):
+            points = [(x0, y0, 10), (x1, y0, 10), (x1, y1, 10), (x0, y1, 10), (x0, y0, 10)]
+            return Part.Face(Part.makePolygon(points))
+
+        part = self.doc.addObject("Part::Feature", "Stock")
+        part.Shape = Part.makeBox(100, 100, 10, FreeCAD.Vector(-20, -20, 0))
+        frame = self.doc.addObject("Part::Feature", "Frame")
+        frame.Shape = rectangle(0, 0, 60, 40).cut(rectangle(6, 6, 54, 34))
+        job = PathJob.Create("Job", [part, frame])
+        toolbit = self.assets.get("toolbit://90degree_Vbit")
+        job.Tools.Group[0].Tool = toolbit.attach_to_doc(doc=job.Document)
+        op = PathVcarve.Create("TestVCarve")
+        op.BaseShapes = job.Model.Group[1]
+        op.Proxy.execute(op)
+
+        tip = float(job.Tools.Group[0].Tool.TipDiameter) / 2
+        outline = Part.makeCompound(frame.Shape.Edges)
+        x = y = z = None
+        tooWide = tooNarrow = 0.0
+        deepest = 10.0
+        for command in op.Path.Commands:
+            x = command.Parameters.get("X", x)
+            y = command.Parameters.get("Y", y)
+            z = command.Parameters.get("Z", z)
+            if command.Name == "G1" and z < 10:
+                radius = tip + (10 - z)  # 90 degree cone
+                distance = outline.distToShape(Part.Vertex(FreeCAD.Vector(x, y, 10)))[0]
+                tooWide = max(tooWide, radius - distance)
+                tooNarrow = max(tooNarrow, distance - radius)
+                deepest = min(deepest, z)
+        # the deepest point is where the mitre meets the middle line: 6 - 6 / sqrt(2) wide
+        self.assertRoughly(10 - deepest + tip, 6 * (2 - math.sqrt(2)), 0.01)
+        self.assertLess(tooWide, 0.01)
+        self.assertLess(tooNarrow, 0.01)
+
     def test00(self):
         """Verify 90 deg depth calculation"""
         tool = VbitTool(10, 90, 0)
