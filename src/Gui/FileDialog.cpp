@@ -48,6 +48,7 @@
 #include <QRegularExpression>
 #include <QRegularExpressionMatch>
 #include <QResizeEvent>
+#include <QShortcut>
 #include <QStandardPaths>
 #include <QStyle>
 #include <QUrl>
@@ -202,6 +203,18 @@ FileDialog::FileDialog(QWidget* parent)
     : QFileDialog(parent)
 {
     connect(this, &QFileDialog::filterSelected, this, &FileDialog::onSelectedFilter);
+
+    // Ctrl+H (Cmd+Shift+. on macOS) shows hidden files, as in desktop file dialogs (GH-21077)
+#ifdef FC_OS_MACOSX
+    const QKeySequence hiddenKey(Qt::CTRL | Qt::SHIFT | Qt::Key_Period);
+#else
+    const QKeySequence hiddenKey(Qt::CTRL | Qt::Key_H);
+#endif
+    auto toggleHidden = new QShortcut(hiddenKey, this);
+    toggleHidden->setObjectName(QStringLiteral("toggleHiddenFiles"));
+    connect(toggleHidden, &QShortcut::activated, this, [this]() {
+        setFilter(filter() ^ QDir::Hidden);
+    });
 }
 
 FileDialog::~FileDialog() = default;

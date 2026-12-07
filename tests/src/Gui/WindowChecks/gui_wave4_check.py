@@ -1578,6 +1578,42 @@ def t_29672():
     )
 
 
+def t_21077():
+    # The non-native file dialog toggles hidden files with Ctrl+H (GH-21077)
+    grp = App.ParamGet("User parameter:BaseApp/Preferences/Dialog")
+    old = grp.GetBool("DontUseNativeDialog", False)
+    grp.SetBool("DontUseNativeDialog", True)
+    res = {}
+
+    def drive():
+        w = QtWidgets.QApplication.activeModalWidget()
+        if not isinstance(w, QtWidgets.QFileDialog):
+            QtCore.QTimer.singleShot(300, guarded(drive))
+            return
+        sc = w.findChild(QtGui.QShortcut, "toggleHiddenFiles")
+        res["shortcut"] = sc.key().toString() if sc else None
+        before = bool(w.filter() & QtCore.QDir.Hidden)
+        if sc:
+            sc.activated.emit()
+        res["toggled"] = (before, bool(w.filter() & QtCore.QDir.Hidden))
+        w.reject()
+
+    QtCore.QTimer.singleShot(500, guarded(drive))
+    Gui.runCommand("Std_Open", 0)
+    pump(500)
+    grp.SetBool("DontUseNativeDialog", old)
+    t = res.get("toggled")
+    log(
+        "GH-21077",
+        res,
+        (
+            "PASS"
+            if res.get("shortcut") in ("Ctrl+H", "Ctrl+Shift+.") and t and t[0] != t[1]
+            else "FAIL"
+        ),
+    )
+
+
 Gui.getMainWindow().showMinimized()
 names = os.environ.get("TESTS", "").split()
 for t in [
