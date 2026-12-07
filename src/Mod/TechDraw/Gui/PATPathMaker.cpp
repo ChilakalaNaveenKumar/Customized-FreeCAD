@@ -197,7 +197,8 @@ std::vector<double> PATPathMaker::offsetDash(const std::vector<double> dashPatte
     for (auto& d: dashPattern) {
         length += fabs(d);
     }
-    if (offset > length) {
+    if (offset >= length) {
+        // a whole number of cells (or more): nothing to cut off, and no cell contains offset
         result = dashPattern;
         return result;
     }
