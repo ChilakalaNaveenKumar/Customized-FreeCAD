@@ -244,7 +244,7 @@ void TaskDraftParameters::getLine(App::DocumentObject*& obj, std::vector<std::st
 void TaskDraftParameters::onAngleChanged(double angle)
 {
     if (auto draft = getObject<PartDesign::Draft>()) {
-        setButtons(none);
+        setSelectionMode(none);
         setupTransaction();
         draft->Angle.setValue(angle);
         draft->recomputeFeature();
@@ -261,7 +261,7 @@ double TaskDraftParameters::getAngle() const
 void TaskDraftParameters::onReversedChanged(const bool reversed)
 {
     if (auto draft = getObject<PartDesign::Draft>()) {
-        setButtons(none);
+        setSelectionMode(none);
         setupTransaction();
         draft->Reversed.setValue(reversed);
         draft->recomputeFeature();

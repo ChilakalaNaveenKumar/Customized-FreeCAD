@@ -170,7 +170,7 @@ void TaskThicknessParameters::onRefDeleted()
 
 PartDesign::Thickness* TaskThicknessParameters::onBeforeChange()
 {
-    setButtons(none);
+    setSelectionMode(none);
     setupTransaction();
     return getObject<PartDesign::Thickness>();
 }
