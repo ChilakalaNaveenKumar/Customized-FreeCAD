@@ -765,17 +765,16 @@ Py::Object ParameterGrpPy::detach(const Py::Tuple& args)
         throw Py::Exception();
     }
 
+    // match by identity only, so observers added with AttachManager (no onChange) can be detached
     Py::Object o(obj);
-    if (!o.hasAttr(std::string("onChange"))) {
-        throw Py::TypeError("Object has no onChange attribute");
-    }
-
     for (auto it = _observers.begin(); it != _observers.end(); ++it) {
         if ((*it)->isEqual(o)) {
             ParameterGrpObserver* obs = *it;
             _observers.erase(it);
-            _cParamGrp->Detach(obs);
-            delete obs;
+            if (!obs->_target) {
+                _cParamGrp->Detach(obs);
+            }
+            delete obs;  // also disconnects a manager observer
             break;
         }
     }
