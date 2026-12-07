@@ -192,6 +192,21 @@ TEST_F(TestMaterialProperties, Test2DArrayAssignment)
     check2DArray(prop);
 }
 
+TEST_F(TestMaterialProperties, Test2DArrayAssignmentReplacesRows)
+{
+    Materials::Array2D saved;
+    saved.setColumns(2);
+    saved.addRow(std::make_shared<QList<QVariant>>(QList<QVariant> {1, 2}));
+
+    Materials::Array2D edited(saved);
+    edited.addRow(std::make_shared<QList<QVariant>>(QList<QVariant> {3, 4}));
+    EXPECT_EQ(edited.rows(), 2);
+
+    // assigning the saved copy back must restore it, not append to the edited rows
+    edited = saved;
+    EXPECT_EQ(edited.rows(), 1);
+}
+
 void check3DArray(Materials::MaterialProperty& prop)
 {
     EXPECT_EQ(prop.getType(), Materials::MaterialValue::Array3D);

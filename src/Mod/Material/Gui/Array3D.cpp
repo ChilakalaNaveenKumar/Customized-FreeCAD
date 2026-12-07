@@ -60,6 +60,9 @@ Array3D::Array3D(const QString& propertyName,
     if (_property) {
         _value =
             std::static_pointer_cast<Materials::Array3D>(_property->getMaterialValue());
+        if (_value) {
+            _saved = std::make_shared<Materials::Array3D>(*_value);
+        }
     }
     else {
         _value = nullptr;
@@ -377,6 +380,15 @@ void Array3D::onCancel(bool checked)
 {
     Q_UNUSED(checked)
 
+    reject();
+}
+
+void Array3D::reject()
+{
+    // the dialog edits the material's own array, so cancelling puts the old contents back
+    if (_value && _saved) {
+        *_value = *_saved;
+    }
     QDialog::reject();
 }
 

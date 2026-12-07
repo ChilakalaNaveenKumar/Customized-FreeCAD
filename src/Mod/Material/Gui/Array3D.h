@@ -63,12 +63,14 @@ public:
 
     void onOk(bool checked);
     void onCancel(bool checked);
+    void reject() override;
 
 private:
     std::unique_ptr<Ui_Array3D> ui;
     std::shared_ptr<Materials::Material> _material;
     std::shared_ptr<Materials::MaterialProperty> _property;
     std::shared_ptr<Materials::Array3D> _value;
+    std::shared_ptr<Materials::Array3D> _saved;  // restored on cancel
 
     QAction _deleteDepthAction;
     QAction _delete2DAction;

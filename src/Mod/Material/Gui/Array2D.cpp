@@ -66,6 +66,9 @@ Array2D::Array2D(const QString& propertyName,
         _value =
             std::static_pointer_cast<Materials::Array2D>(_property->getMaterialValue());
         setWindowTitle(_property->getDisplayName());
+        if (_value) {
+            _saved = std::make_shared<Materials::Array2D>(*_value);
+        }
     }
     else {
         _value = nullptr;
@@ -203,6 +206,10 @@ void Array2D::accept()
 
 void Array2D::reject()
 {
+    // the dialog edits the material's own array, so cancelling puts the old contents back
+    if (_value && _saved) {
+        *_value = *_saved;
+    }
     QDialog::reject();
 }
 

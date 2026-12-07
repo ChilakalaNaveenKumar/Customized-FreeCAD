@@ -91,6 +91,8 @@ private:
 
     QPixmap _pixmap;
     QString _svg;
+    bool _hadImage {false};      // the property held an image when the dialog opened
+    bool _imageChosen {false};   // an image file was picked in the dialog
 
     void showPixmap();
     void showSVG();

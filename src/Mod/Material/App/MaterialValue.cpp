@@ -369,6 +369,7 @@ Array2D& Array2D::operator=(const Array2D& other)
 void Array2D::deepCopy(const Array2D& other)
 {
     // Deep copy
+    _rows.clear();
     for (auto& row : other._rows) {
         QList<QVariant> vv;
         for (auto& col : *row) {

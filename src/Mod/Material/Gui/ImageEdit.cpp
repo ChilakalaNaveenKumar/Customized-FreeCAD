@@ -133,6 +133,7 @@ ImageEdit::ImageEdit(const QString& propertyName,
         else {
             QString value = _property->getString();
             if (!value.isEmpty()) {
+                _hadImage = true;
                 QByteArray by = QByteArray::fromBase64(value.toUtf8());
                 QImage img = QImage::fromData(by);
                 _pixmap = QPixmap::fromImage(img);
@@ -212,6 +213,7 @@ void ImageEdit::onFileSelectImage()
         fn = QDir::fromNativeSeparators(fn);
 
         _pixmap = QPixmap(fn);
+        _imageChosen = true;
         _svg.clear();
         showPixmap();
     }
@@ -247,7 +249,8 @@ void ImageEdit::accept()
         if (_property->getType() == Materials::MaterialValue::SVG) {
             _property->setValue(_svg);
         }
-        else {
+        else if (_hadImage || _imageChosen) {
+            // an empty property is left empty rather than storing the placeholder image
             QBuffer buffer;
             buffer.open(QIODevice::WriteOnly);
             _pixmap.save(&buffer, "PNG");
