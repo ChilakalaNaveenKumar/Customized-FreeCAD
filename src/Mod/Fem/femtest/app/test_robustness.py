@@ -104,6 +104,32 @@ class TestWriters(unittest.TestCase):
         for name in list(FreeCAD.listDocuments()):
             FreeCAD.closeDocument(name)
 
+    def test_ccx_tie_surface_with_faces_and_edges_in_one_list(self):
+        from femsolver.calculix import write_constraint_tie
+
+        tie = types.SimpleNamespace(
+            Name="Tie", ReversedSlave=[False, False], ReversedMaster=[False]
+        )
+        femobj = {
+            "TieSlaveFaces": [(None, [3, 4], False), (None, [(7, 2), (8, 3)], True)],
+            "TieMasterFaces": [(None, [(1, 1)], True)],
+        }
+        out = io.StringIO()
+        write_constraint_tie.write_meshdata_constraint(out, femobj, tie, None)
+        self.assertEqual(
+            out.getvalue().split("\n"),
+            [
+                "*SURFACE, NAME=TIE_DEPTie",
+                "3,S2",
+                "4,S2",
+                "7,S2",
+                "8,S3",
+                "*SURFACE, NAME=TIE_INDTie",
+                "1,S1",
+                "",
+            ],
+        )
+
     def test_ccx_fluid_network_with_excluded_bending_stiffness(self):
         from femsolver.calculix import write_mesh
 

@@ -76,12 +76,12 @@ class _TaskPanel(base_femtaskpanel._BaseTaskPanel):
         references = [(feat, (sub,)) for feat, sub_list in obj.References for sub in sub_list]
         # geometry selection widget
         self.sel_master = selection_widgets.GeometryElementsSelection(
-            references[-1:], ["Edge", "Face"], False, False
+            references[-1:], ["Edge", "Face"], True, False
         )
         self.sel_master.setWindowTitle(self.sel_master.tr("Master Geometry Reference Selector"))
         self.sel_master.setMaximumHeight(200)
         self.sel_slave = selection_widgets.GeometryElementsSelection(
-            references[:-1], ["Edge", "Face"], False, False
+            references[:-1], ["Edge", "Face"], True, False
         )
         self.sel_slave.setWindowTitle(self.sel_slave.tr("Slave Geometry Reference Selector"))
         self.sel_slave.setMaximumHeight(200)
