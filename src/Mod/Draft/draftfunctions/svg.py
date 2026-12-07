@@ -385,6 +385,32 @@ def _svg_dimension(
     return svg
 
 
+def _get_hidden_solid_faces(shape, plane):
+    """Return the hash codes of the faces of solids that cannot be seen in the projection.
+
+    Seen along the view direction, a face of a solid that looks away everywhere is covered by
+    the faces in front of it, and one seen edge-on is only a line that its neighbours draw too."""
+    axis = plane.axis if plane else App.Vector(0, 0, 1)
+    hidden = set()
+    for solid in shape.Solids:
+        for face in solid.Faces:
+            u0, u1, v0, v1 = face.ParameterRange
+            steps = (
+                (0.5,) if face.Surface.TypeId == "Part::GeomPlane" else (0.1, 0.3, 0.5, 0.7, 0.9)
+            )
+            try:
+                seen = any(
+                    face.normalAt(u0 + a * (u1 - u0), v0 + b * (v1 - v0)).dot(axis) > 1e-7
+                    for a in steps
+                    for b in steps
+                )
+            except Part.OCCError:
+                seen = True
+            if not seen:
+                hidden.add(face.hashCode())
+    return hidden
+
+
 def get_svg(
     obj,
     scale=1,
@@ -1088,7 +1114,11 @@ def get_svg(
         if len(obj.Shape.Vertexes) > 1:
             wiredEdges = []
             if obj.Shape.Faces:
+                hidden = _get_hidden_solid_faces(obj.Shape, plane)
                 for i, f in enumerate(obj.Shape.Faces):
+                    if f.hashCode() in hidden:
+                        wiredEdges.extend(f.Edges)
+                        continue
                     # place outer wire first
                     wires = [f.OuterWire]
                     wires.extend([w for w in f.Wires if w.hashCode() != f.OuterWire.hashCode()])

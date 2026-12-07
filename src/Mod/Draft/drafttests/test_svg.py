@@ -198,6 +198,27 @@ class DraftSVGExportRegression(test_base.DraftTestCaseDoc):
                     svg = Draft.get_svg(obj, direction=App.Vector(0, 0, 1), techdraw=True)
                     self._assert_island_svg(svg)
 
+    def test_flattened_svg_of_a_solid_has_only_the_faces_seen_from_above(self):  # GH-14587
+        points = [(0, 0), (40, 0), (40, 10), (10, 10), (10, 30), (0, 30), (0, 0)]
+        outline = Part.Face(Part.makePolygon([App.Vector(x, y, 0) for x, y in points]))
+        hole = Part.Face(Part.Wire(Part.makeCircle(2, App.Vector(5, 5, 0))))
+        bracket = self.doc.addObject("Part::Feature", "Bracket")
+        bracket.Shape = outline.cut(hole).extrude(App.Vector(0, 0, 6))
+        self.doc.recompute()
+        svg = Draft.get_svg(bracket, override=False)
+        # one path: the top face with its hole; no bottom face, no walls seen edge-on
+        self.assertEqual(svg.count("<path"), 1)
+        self.assertEqual(svg.count("M "), 2)
+        # a lone face seen edge-on is still exported
+        wall = self.doc.addObject("Part::Feature", "Wall")
+        wall.Shape = Part.Face(
+            Part.makePolygon(
+                [App.Vector(*p) for p in ((0, 0, 0), (9, 0, 0), (9, 0, 5), (0, 0, 5), (0, 0, 0))]
+            )
+        )
+        self.doc.recompute()
+        self.assertEqual(Draft.get_svg(wall, override=False).count("<path"), 1)
+
     def test_export_svg_from_face_with_circular_island(self):
         with self._force_circle_fallback():
             for name, shape_factory in self._iter_island_cases():
