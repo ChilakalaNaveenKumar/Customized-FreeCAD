@@ -728,8 +728,14 @@ bool Metadata::supportsCurrentFreeCAD() const
     if (_freecadmin != Meta::Version() && _freecadmin > fcVersion) {
         return false;
     }
-    if (_freecadmax != Meta::Version() && _freecadmax < fcVersion) {
-        return false;
+    // a maximum without a revision covers every revision of that release
+    if (_freecadmax != Meta::Version()) {
+        const auto running = _freecadmax.suffix.empty()
+            ? Meta::Version(fcVersion.major, fcVersion.minor, fcVersion.patch)
+            : fcVersion;
+        if (_freecadmax < running) {
+            return false;
+        }
     }
     return true;
 }

@@ -25,6 +25,9 @@
 // NOLINTNEXTLINE
 #include <gtest/gtest.h>
 
+#include <string>
+
+#include "App/Application.h"
 #include "App/Metadata.h"
 #include <xercesc/util/PlatformUtils.hpp>
 
@@ -256,6 +259,29 @@ TEST_F(MetadataTest, satisfiesVersionBounds)
     EXPECT_FALSE(check(&Dep::version_gte, "1.6.0"));
     EXPECT_TRUE(check(&Dep::version_lt, "1.6.0"));
     EXPECT_FALSE(check(&Dep::version_lt, "1.5.0"));
+}
+
+// PIT-P0096: freecadmax equal to the running version (which carries a revision) is supported
+TEST_F(MetadataTest, freecadMaxEqualToRunningVersion)
+{
+    // supportsCurrentFreeCAD() caches the running version, so use the configured one if any
+    auto& config = App::Application::Config();
+    if (config["BuildVersionMajor"].empty()) {
+        config["BuildVersionMajor"] = "1";
+        config["BuildVersionMinor"] = "1";
+        config["BuildVersionPoint"] = "0";
+    }
+    if (config["BuildRevision"].empty()) {
+        config["BuildRevision"] = "12345";
+    }
+    const int major = std::stoi(config["BuildVersionMajor"]);
+    const int minor = std::stoi(config["BuildVersionMinor"]);
+    const int point = std::stoi(config["BuildVersionPoint"]);
+    App::Metadata meta;
+    meta.setFreeCADMax(App::Meta::Version(major, minor, point));
+    EXPECT_TRUE(meta.supportsCurrentFreeCAD());
+    meta.setFreeCADMax(App::Meta::Version(major - 1, minor, point));
+    EXPECT_FALSE(meta.supportsCurrentFreeCAD());
 }
 
 // NOLINTEND(readability-named-parameter)
