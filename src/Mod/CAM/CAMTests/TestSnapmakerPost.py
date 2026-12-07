@@ -18,7 +18,6 @@
 # *  permissions and limitations under the Licence.                         *
 # ***************************************************************************
 
-import argparse
 import re
 from typing import List
 
@@ -71,6 +70,12 @@ class TestSnapmakerPost(PathTestUtils.PathTestBase):
         self.profile_op.Path = Path.Path(ops)
         self.job.PostProcessorArgs = "--no-show-editor --no-gui --no-thumbnail " + arguments
         return self.post.export()[0][1]
+
+    def assert_arguments_rejected(self, command, arguments):
+        """An incompatible machine and kit combination is an argument error: export returns None."""
+        self.profile_op.Path = Path.Path([command])
+        self.job.PostProcessorArgs = "--no-show-editor --no-gui --no-thumbnail " + arguments
+        self.assertIsNone(self.post.export())
 
     def test_general(self):
         """Test Output Generation"""
@@ -326,33 +331,12 @@ M5
         # https://forum.snapmaker.com/t/cnc-work-area-size/5178
         self.assertEqual(self.post.values["BOUNDARIES"], dict(X=125, Y=125, Z=50))
 
-        gcode = self.get_gcode(
-            [command],
-            "--machine=Original --quick-swap --no-header",
-        )
-        # I don't understand why export returns the arguments
-        # if snapmaker_process_arguments fails.
-        self.assertTrue(isinstance(gcode, argparse.Namespace))
-        self.assertFalse(isinstance(gcode, str))
+        self.assert_arguments_rejected(command, "--machine=Original --quick-swap --no-header")
 
-        gcode = self.get_gcode(
-            [command],
-            "--machine=Original --bracing-kit --no-header",
-        )
-        # I don't understand why export returns the arguments
-        # if snapmaker_process_arguments fails.
-        self.assertTrue(isinstance(gcode, argparse.Namespace))
-        self.assertFalse(isinstance(gcode, str))
+        self.assert_arguments_rejected(command, "--machine=Original --bracing-kit --no-header")
 
         # This is incompatible according to [2]
-        gcode = self.get_gcode(
-            [command],
-            "--machine=A150 --quick-swap --no-header",
-        )
-        # I don't understand why export returns the arguments
-        # if snapmaker_process_arguments fails.
-        self.assertTrue(isinstance(gcode, argparse.Namespace))
-        self.assertFalse(isinstance(gcode, str))
+        self.assert_arguments_rejected(command, "--machine=A150 --quick-swap --no-header")
 
         gcode = self.get_gcode(
             [command],
@@ -363,23 +347,9 @@ M5
         self.assertEqual(self.post.values["MOD_KITS_INSTALLED"], [])
         self.assertEqual(self.post.values["BOUNDARIES"], dict(X=400, Y=400, Z=400))
 
-        gcode = self.get_gcode(
-            [command],
-            "--machine=Artisan --quick-swap --no-header",
-        )
-        # I don't understand why export returns the arguments
-        # if snapmaker_process_arguments fails.
-        self.assertTrue(isinstance(gcode, argparse.Namespace))
-        self.assertFalse(isinstance(gcode, str))
+        self.assert_arguments_rejected(command, "--machine=Artisan --quick-swap --no-header")
 
-        gcode = self.get_gcode(
-            [command],
-            "--machine=Artisan --bracing-kit --no-header",
-        )
-        # I don't understand why export returns the arguments
-        # if snapmaker_process_arguments fails.
-        self.assertTrue(isinstance(gcode, argparse.Namespace))
-        self.assertFalse(isinstance(gcode, str))
+        self.assert_arguments_rejected(command, "--machine=Artisan --bracing-kit --no-header")
 
         # This test case is covered in reference [1]
         gcode = self.get_gcode(
@@ -506,17 +476,9 @@ M5
         self.assertEqual(result, expected)
         self.assertEqual(self.post.values["TOOLHEAD_NAME"], "Original CNC module")
 
-        gcode = self.get_gcode(
-            [command],
-            "--machine=A350 --no-header",
-        )
-        self.assertFalse(isinstance(gcode, str))
+        self.assert_arguments_rejected(command, "--machine=A350 --no-header")
 
-        gcode = self.get_gcode(
-            [command],
-            "--machine=A350T --no-header",
-        )
-        self.assertFalse(isinstance(gcode, str))
+        self.assert_arguments_rejected(command, "--machine=A350T --no-header")
 
         # check succeed with artisan (which base is bigger)
         gcode = self.get_gcode(

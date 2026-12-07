@@ -498,8 +498,7 @@ class Snapmaker(Path.Post.Processor.PostProcessor):
                         f"Selected --toolhead={args.toolhead} is not compatible with machine {machine['name']}."
                         + f" Choose from [{compatible_toolheads}]\n"
                     )
-                    flag = False
-                    return (flag, args)
+                    return (False, None)  # an error, not arguments to print
                 toolhead = self.values["TOOLHEADS"][args.toolhead]
             elif len(compatible_toolheads) == 1:
                 toolhead_key = next(iter(compatible_toolheads))
@@ -510,8 +509,7 @@ class Snapmaker(Path.Post.Processor.PostProcessor):
                     f"{compatible_toolheads}\n"
                     "Please add --toolhead argument.\n"
                 )
-                flag = False
-                return (flag, args)
+                return (False, None)  # an error, not arguments to print
             self.values["TOOLHEAD_KEY"] = toolhead["key"]
             self.values["TOOLHEAD_NAME"] = toolhead["name"]
 
@@ -528,8 +526,7 @@ class Snapmaker(Path.Post.Processor.PostProcessor):
                         f"Requested spindle speed in percent, but toolhead {toolhead['name']}"
                         + " does not support speed as percent.\n"
                     )
-                    flag = False
-                    return (flag, args)
+                    return (False, None)  # an error, not arguments to print
             else:
                 # Prefer speed S over percent P
                 self.values["SPINDLE_PERCENT"] = (
@@ -567,8 +564,7 @@ class Snapmaker(Path.Post.Processor.PostProcessor):
                         + f" is not compatible with modkit {configured_modkits if configured_modkits else None}.\n"
                         + f" Choose from {compatible_modkit_combos}."
                     )
-                    flag = False
-                    return (flag, args)
+                    return (False, None)  # an error, not arguments to print
 
                 # Update machine dimensions based on installed toolhead and mod kits
                 boundaries_table_entry_l = [
