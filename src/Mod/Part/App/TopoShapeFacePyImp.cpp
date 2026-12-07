@@ -29,17 +29,21 @@
 #include <BRepTools.hxx>
 #include <BRepBuilderAPI_FindPlane.hxx>
 #include <BRepBuilderAPI_MakeFace.hxx>
+#include <BRepBuilderAPI_NurbsConvert.hxx>
 #include <BRepGProp.hxx>
 #include <BRepLProp_SLProps.hxx>
 #include <BRepOffsetAPI_MakeOffset.hxx>
 #include <BRepPrimAPI_MakeHalfSpace.hxx>
 #include <BRepTopAdaptor_FClass2d.hxx>
 #include <Geom_ConicalSurface.hxx>
+#include <Geom_Curve.hxx>
 #include <Geom_CylindricalSurface.hxx>
+#include <Geom_OffsetCurve.hxx>
 #include <Geom_Plane.hxx>
 #include <Geom_RectangularTrimmedSurface.hxx>
 #include <Geom_SphericalSurface.hxx>
 #include <Geom_Surface.hxx>
+#include <Geom_TrimmedCurve.hxx>
 #include <Geom_ToroidalSurface.hxx>
 #include <Geom2d_Curve.hxx>
 #include <gp_Cylinder.hxx>
@@ -127,6 +131,26 @@ PyObject* TopoShapeFacePy::PyMake(struct _typeobject*, PyObject*, PyObject*)  //
     return new TopoShapeFacePy(new TopoShape);
 }
 
+namespace
+{
+bool hasOffsetCurve(const TopoDS_Shape& shape)
+{
+    for (TopExp_Explorer xp(shape, TopAbs_EDGE); xp.More(); xp.Next()) {
+        double first {};
+        double last {};
+        Handle(Geom_Curve) curve = BRep_Tool::Curve(TopoDS::Edge(xp.Current()), first, last);
+        while (!curve.IsNull()) {
+            if (curve->IsKind(STANDARD_TYPE(Geom_OffsetCurve))) {
+                return true;
+            }
+            Handle(Geom_TrimmedCurve) trimmed = Handle(Geom_TrimmedCurve)::DownCast(curve);
+            curve = trimmed.IsNull() ? Handle(Geom_Curve)() : trimmed->BasisCurve();
+        }
+    }
+    return false;
+}
+}  // namespace
+
 // constructor method
 int TopoShapeFacePy::PyInit(PyObject* args, PyObject* /*kwd*/)
 {
@@ -151,6 +175,15 @@ int TopoShapeFacePy::PyInit(PyObject* args, PyObject* /*kwd*/)
                 if (!mkFace.IsDone()) {
                     PyErr_SetString(PartExceptionOCCError, "Failed to create face from wire");
                     return -1;
+                }
+                if (hasOffsetCurve(sh.getShape()) && !BRepCheck_Analyzer(mkFace.Face()).IsValid()) {
+                    // a face on offset curves can be invalid, B-splines are not
+                    BRepBuilderAPI_NurbsConvert mkNurbs(sh.getShape(), Standard_True);
+                    BRepBuilderAPI_MakeFace mkNurbsFace(TopoDS::Wire(mkNurbs.Shape()));
+                    if (mkNurbsFace.IsDone()) {
+                        getTopoShapePtr()->setShape(mkNurbsFace.Face());
+                        return 0;
+                    }
                 }
                 getTopoShapePtr()->setShape(mkFace.Face());
                 getTopoShapePtr()->mapSubElement(sh);
