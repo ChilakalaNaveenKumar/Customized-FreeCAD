@@ -79,6 +79,22 @@ class TestSketchExpression(unittest.TestCase):
             context.exception
         )
 
+    def testRenameConstraintReadByExpression(self):
+        # GH-22663: a constraint whose Name is read by an expression can still be renamed
+        sketch = self.Doc.addObject("Sketcher::SketchObject", "Sketch")
+        sketch.addGeometry(Part.LineSegment(App.Vector(0, 0, 0), App.Vector(5, 0, 0)))
+        index = sketch.addConstraint(Sketcher.Constraint("DistanceX", 0, 1, 0, 2, 5))
+        sketch.renameConstraint(index, "First")
+        sheet = self.Doc.addObject("Spreadsheet::Sheet", "Spreadsheet")
+        sheet.set("A1", "=Sketch.Constraints[0].Name")
+        self.Doc.recompute()
+        self.assertEqual(sheet.get("A1"), "First")
+
+        sketch.renameConstraint(index, "Second")
+        self.Doc.recompute()
+        self.assertEqual(sketch.Constraints[index].Name, "Second")
+        self.assertEqual(sheet.get("A1"), "Second")
+
     def tearDown(self):
         # comment out to omit closing document for debugging
         FreeCAD.closeDocument(self.Doc.Name)

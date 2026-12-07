@@ -612,7 +612,7 @@ const boost::any PropertyConstraintList::getPathValue(const ObjectIdentifier& pa
 
 ObjectIdentifier PropertyConstraintList::canonicalPath(const ObjectIdentifier& p) const
 {
-    if (p.numSubComponents() != 2 || p.getPropertyComponent(0).getName() != getName()) {
+    if (p.numSubComponents() < 2 || p.getPropertyComponent(0).getName() != getName()) {
         FC_THROWM(Base::ValueError, "Invalid constraint path " << p.toString());
     }
 
@@ -621,8 +621,13 @@ ObjectIdentifier PropertyConstraintList::canonicalPath(const ObjectIdentifier& p
     if (c1.isArray()) {
         size_t idx = c1.getIndex();
         if (idx < _lValueList.size() && !_lValueList[idx]->Name.empty()) {
-            return ObjectIdentifier(*this)
+            ObjectIdentifier res = ObjectIdentifier(*this)
                 << ObjectIdentifier::SimpleComponent(_lValueList[idx]->Name);
+            // keep what follows the constraint, e.g. the Name in Constraints[0].Name
+            for (int i = 2; i < p.numSubComponents(); ++i) {
+                res << p.getPropertyComponent(i);
+            }
+            return res;
         }
         return p;
     }
