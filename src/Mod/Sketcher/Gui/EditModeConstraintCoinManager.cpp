@@ -140,6 +140,7 @@ void EditModeConstraintCoinManager::processConstraints(const GeoListFacade& geol
     int intGeoCount = geolistfacade.getInternalCount();
 
     // reset point if the constraint type has changed
+    bool restarted = false;
 Restart:
     // check if a new constraint arrived
     if (constrlist.size() != vConstrType.size()) {
@@ -182,10 +183,13 @@ Restart:
     for (auto it = constrlist.begin(); it != constrlist.end(); ++it, i++) {
         // check if the type has changed
         if ((*it)->Type != vConstrType[i]) {
+            if (restarted) {
+                // the rebuild did not bring the types in sync, give up instead of looping forever
+                return;
+            }
+            restarted = true;
             // clearing the type vector will force a rebuild of the visual nodes
             vConstrType.clear();
-            // TODO: The 'goto' here is unsafe as it can happen that we cause an endless loop (see
-            // bug #0001956).
             goto Restart;
         }
         try {  // because calculateNormalAtPoint, used in there, can throw
