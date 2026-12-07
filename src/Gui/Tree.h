@@ -300,6 +300,9 @@ private:
 
     bool expandIndicatorPressed = false;
     bool visibilityIconPressed = false;
+    // Std_TreeDrag without a pressed mouse button: the next click on a row is the drop
+    bool clickToDrop = false;
+    void endClickToDrop();
 
     static std::unique_ptr<QPixmap> documentPixmap;
     static std::unique_ptr<QPixmap> documentPartialPixmap;

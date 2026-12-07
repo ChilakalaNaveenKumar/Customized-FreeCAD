@@ -1762,7 +1762,73 @@ def t_16983():
     log("GH-16983 (editable, marked, tooltip) of Angle and Axis:", res, "PASS" if ok else "FAIL")
 
 
+def t_32444():
+    # Std_TreeDrag (T, D) then a click on a tree row drops the selection there (GH-32444, GH-33332)
+    doc = App.newDocument("T32444")
+    group = doc.addObject("App::DocumentObjectGroup", "Group")
+    box = doc.addObject("Part::Box", "Box")
+    cone = doc.addObject("Part::Cone", "Cone")
+    doc.recompute()
+    pump(800)
+    tree = tree_widget()
+    tree.expandAll()
+    pump(300)
+
+    def click(label, button=QtCore.Qt.LeftButton):
+        pos = QtCore.QPointF(tree.visualItemRect(tree_item(tree, label)).center())
+        for t in (QtCore.QEvent.MouseButtonPress, QtCore.QEvent.MouseButtonRelease):
+            ev = QtGui.QMouseEvent(
+                t, pos, tree.viewport().mapToGlobal(pos), button, button, QtCore.Qt.NoModifier
+            )
+            QtWidgets.QApplication.sendEvent(tree.viewport(), ev)
+        pump(500)
+
+    def start(obj):
+        Gui.Selection.clearSelection()
+        Gui.Selection.addSelection(doc.Name, obj.Name)
+        pump(500)
+        Gui.runCommand("Std_TreeDrag")
+        pump(500)
+
+    start(box)
+    cursor = tree.viewport().cursor().shape() == QtCore.Qt.DragMoveCursor
+    undo_before = doc.UndoCount
+    click("Group")
+    res = {
+        "drag cursor": cursor,
+        "box in group": [o.Name for o in group.Group],
+        "undo steps": doc.UndoCount - undo_before,
+        "cursor reset": tree.viewport().cursor().shape() != QtCore.Qt.DragMoveCursor,
+    }
+    start(cone)
+    QtWidgets.QApplication.sendEvent(
+        tree, QtGui.QKeyEvent(QtCore.QEvent.KeyPress, QtCore.Qt.Key_Escape, QtCore.Qt.NoModifier)
+    )
+    pump(300)
+    click("Group")
+    res["after Esc + click"] = [o.Name for o in group.Group]
+    start(cone)
+    click("Group", QtCore.Qt.RightButton)
+    w = QtWidgets.QApplication.activePopupWidget()
+    if w:
+        w.close()
+    pump(300)
+    click("Group")
+    res["after right click + click"] = [o.Name for o in group.Group]
+    App.closeDocument(doc.Name)
+    ok = (
+        res["drag cursor"]
+        and res["box in group"] == ["Box"]
+        and res["undo steps"] == 1
+        and res["cursor reset"]
+        and res["after Esc + click"] == ["Box"]
+        and res["after right click + click"] == ["Box"]
+    )
+    log("GH-32444/GH-33332 click-to-drop:", res, "PASS" if ok else "FAIL")
+
+
 NEEDS_WINDOW = {
+    "t_32444",
     "t_16983",
     "t_16233",
     "t_9806",

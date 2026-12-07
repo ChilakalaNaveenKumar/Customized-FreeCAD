@@ -33,6 +33,7 @@
 #include <QHeaderView>
 #include <QMenu>
 #include <QMessageBox>
+#include <QMimeData>
 #include <QPainter>
 #include <QPixmap>
 #include <QProcess>
@@ -1939,8 +1940,20 @@ bool TreeWidget::event(QEvent* e)
     return QTreeWidget::event(e);
 }
 
-bool TreeWidget::eventFilter(QObject*, QEvent* ev)
+bool TreeWidget::eventFilter(QObject* watched, QEvent* ev)
 {
+    if (clickToDrop) {
+        // Esc or a click outside the tree rows cancels the pending drop
+        if (ev->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(ev)->key() == Qt::Key_Escape) {
+            endClickToDrop();
+            return true;
+        }
+        if (ev->type() == QEvent::MouseButtonPress && watched->isWidgetType()
+            && watched != viewport()) {
+            endClickToDrop();
+        }
+        return false;
+    }
     switch (ev->type()) {
         case QEvent::KeyPress:
         case QEvent::KeyRelease: {
@@ -2053,6 +2066,22 @@ void TreeWidget::mousePressEvent(QMouseEvent* event)
 {
     expandIndicatorPressed = false;
     visibilityIconPressed = false;
+    if (clickToDrop) {
+        endClickToDrop();
+        if (event->button() == Qt::LeftButton && itemAt(event->pos())) {
+            QMimeData mime;
+            QDropEvent drop(
+                event->position(),
+                model()->supportedDragActions(),
+                &mime,
+                Qt::LeftButton,
+                event->modifiers()
+            );
+            dropEvent(&drop);
+        }
+        event->accept();
+        return;
+    }
     if (isVisibilityIconEnabled()) {
         QTreeWidgetItem* item = itemAt(event->pos());
         if (item && item->type() == TreeWidget::ObjectType && event->button() == Qt::LeftButton) {
@@ -2229,10 +2258,28 @@ void TreeWidget::startDragging()
         return;
     }
 
+#if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
+    // QDrag ends at once here when no mouse button is pressed: drop with the next click instead
+    clickToDrop = true;
+    viewport()->setCursor(Qt::DragMoveCursor);
+    qApp->installEventFilter(this);
+    getMainWindow()->showMessage(tr("Click the tree item to drop the selection on, Esc cancels"));
+#else
     setState(DraggingState);
     startDrag(model()->supportedDragActions());
     setState(NoState);
     stopAutoScroll();
+#endif
+}
+
+void TreeWidget::endClickToDrop()
+{
+    clickToDrop = false;
+    viewport()->unsetCursor();
+    if (!_DragEventFilter) {
+        qApp->removeEventFilter(this);
+    }
+    getMainWindow()->showMessage(QString());
 }
 
 void TreeWidget::startDrag(Qt::DropActions supportedActions)
