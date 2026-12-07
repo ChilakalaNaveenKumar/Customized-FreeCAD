@@ -158,7 +158,7 @@ def get_beside_dir(obj):
     base = get_beside_base(obj)
     specific_path = os.path.join(base, obj.Label)
     if not os.path.isdir(specific_path):
-        make_dir(specific_path)
+        specific_path = make_dir(specific_path)
     return specific_path
 
 
@@ -166,7 +166,7 @@ def get_custom_dir(obj):
     base = get_custom_base(obj)
     specific_path = os.path.join(base, obj.Document.Name, obj.Label)
     if not os.path.isdir(specific_path):
-        make_dir(specific_path)
+        specific_path = make_dir(specific_path)
     return specific_path
 
 

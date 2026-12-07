@@ -631,3 +631,37 @@ class TestMeshTools(unittest.TestCase):
             for key in keys:
                 general.SetBool(key, saved[key])
             FreeCAD.closeDocument(doc.Name)
+
+
+class TestConstants(unittest.TestCase):
+    def test_natural_constants_in_si_units(self):
+        from femtools import constants
+
+        quantity = FreeCAD.Units.Quantity
+        self.assertAlmostEqual(quantity(constants.gravity()).getValueAs("m/s^2").Value, 9.80665)
+        self.assertAlmostEqual(
+            quantity(constants.gravity()).getValueAs("mm/s^2").Value, 9806.65, places=3
+        )
+        self.assertAlmostEqual(
+            quantity(constants.stefan_boltzmann()).getValueAs("W/(m^2*K^4)").Value, 5.67037e-8
+        )
+        self.assertAlmostEqual(
+            quantity(constants.vacuum_permeability()).getValueAs("N/A^2").Value, 1.256637e-6
+        )
+        self.assertAlmostEqual(
+            quantity(constants.vacuum_permittivity()).getValueAs("F/m").Value, 8.85419e-12
+        )
+        self.assertAlmostEqual(
+            quantity(constants.boltzmann_constant()).getValueAs("J/K").Value, 1.38065e-23
+        )
+
+    def test_beside_dir_falls_back_to_a_temporary_dir(self):
+        import os
+        from unittest import mock
+
+        from femtools import femutils
+
+        obj = types.SimpleNamespace(Label="Solver")
+        with mock.patch.object(femutils, "get_beside_base", return_value="/dev/null/missing"):
+            path = femutils.get_beside_dir(obj)
+        self.assertTrue(os.path.isdir(path))
