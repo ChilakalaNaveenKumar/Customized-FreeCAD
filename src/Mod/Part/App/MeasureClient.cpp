@@ -26,6 +26,7 @@
 
 #include <Mod/Part/PartGlobal.h>
 
+#include <algorithm>
 #include <string>
 
 #include <TopoDS.hxx>
@@ -39,6 +40,9 @@
 #include <GCPnts_AbscissaPoint.hxx>
 #include <Geom_BezierCurve.hxx>
 #include <Geom_BSplineCurve.hxx>
+#include <Geom_Circle.hxx>
+#include <GeomConvert_CurveToAnaCurve.hxx>
+#include <Precision.hxx>
 #include <TopExp.hxx>
 #include <TopExp_Explorer.hxx>
 #include <GProp_GProps.hxx>
@@ -148,6 +152,39 @@ TopoDS_Shape getLocatedShape(const App::SubObjectT& subject)
 }
 
 
+namespace
+{
+// A B-spline or Bezier edge that is a circle within the edge tolerance (booleans leave
+// such edges) counts as a circle
+bool getEdgeCircle(const TopoDS_Edge& edge, gp_Circ& circ)
+{
+    BRepAdaptor_Curve adapt(edge);
+    if (adapt.GetType() == GeomAbs_Circle) {
+        circ = adapt.Circle();
+        return true;
+    }
+    if (adapt.GetType() != GeomAbs_BSplineCurve && adapt.GetType() != GeomAbs_BezierCurve) {
+        return false;
+    }
+    TopLoc_Location loc;
+    double first {}, last {};
+    Handle(Geom_Curve) curve = BRep_Tool::Curve(edge, loc, first, last);
+    if (curve.IsNull()) {
+        return false;
+    }
+    double cf {}, cl {}, deviation {};
+    double tolerance = std::max(Precision::Confusion(), BRep_Tool::Tolerance(edge));
+    Handle(Geom_Circle) circle = Handle(Geom_Circle)::DownCast(
+        GeomConvert_CurveToAnaCurve::ComputeCircle(curve, tolerance, first, last, cf, cl, deviation)
+    );
+    if (circle.IsNull()) {
+        return false;
+    }
+    circ = circle->Circ().Transformed(loc.Transformation());
+    return true;
+}
+}  // namespace
+
 App::MeasureElementType PartMeasureTypeCb(App::DocumentObject* ob, const char* subName)
 {
     auto isStraightBezierCurve = [](Handle(Geom_BezierCurve) curve) {
@@ -194,11 +231,19 @@ App::MeasureElementType PartMeasureTypeCb(App::DocumentObject* ob, const char* s
                     return App::MeasureElementType::CIRCLE;
                 }
                 case GeomAbs_BezierCurve: {
+                    gp_Circ circ;
+                    if (getEdgeCircle(edge, circ)) {
+                        return App::MeasureElementType::CIRCLE;
+                    }
                     return isStraightBezierCurve(curve.Bezier())
                         ? App::MeasureElementType::LINESEGMENT
                         : App::MeasureElementType::CURVE;
                 }
                 case GeomAbs_BSplineCurve: {
+                    gp_Circ circ;
+                    if (getEdgeCircle(edge, circ)) {
+                        return App::MeasureElementType::CIRCLE;
+                    }
                     return isStraightBSplineCurve(curve.BSpline())
                         ? App::MeasureElementType::LINESEGMENT
                         : App::MeasureElementType::CURVE;
@@ -241,8 +286,8 @@ App::MeasureElementType PartMeasureTypeCb(App::DocumentObject* ob, const char* s
                         return App::MeasureElementType::PLANESEGMENT;
                     }
 
-                    BRepAdaptor_Curve adapt(edge);
-                    if (adapt.GetType() != GeomAbs_Circle) {
+                    gp_Circ circ;
+                    if (!getEdgeCircle(edge, circ)) {
                         return App::MeasureElementType::PLANESEGMENT;
                     }
 
@@ -343,9 +388,8 @@ MeasureRadiusInfoPtr MeasureRadiusHandler(const App::SubObjectT& subject)
     if (sType == TopAbs_EDGE) {
         BRepGProp::LinearProperties(shape, gprops);
         edge = TopoDS::Edge(shape);
-        BRepAdaptor_Curve adapt(edge);
-        if (adapt.GetType() == GeomAbs_Circle) {
-            gp_Circ circ = adapt.Circle();
+        gp_Circ circ;
+        if (getEdgeCircle(edge, circ)) {
             pointOnCurve = circ.Location();
             radius = circ.Radius();
         }
@@ -392,12 +436,11 @@ MeasureRadiusInfoPtr MeasureRadiusHandler(const App::SubObjectT& subject)
                 return invalidRes;
             }
 
-            BRepAdaptor_Curve adapt(edge);
-            if (adapt.GetType() != GeomAbs_Circle) {
+            gp_Circ circle;
+            if (!getEdgeCircle(edge, circle)) {
                 return invalidRes;
             }
 
-            gp_Circ circle = adapt.Circle();
             pointOnCurve = circle.Location();
             radius = circle.Radius();
         }

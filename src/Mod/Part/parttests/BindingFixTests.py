@@ -418,3 +418,22 @@ class PartEmptyShapeRestoreTests(unittest.TestCase):
             printed = out.read().decode(errors="replace")
         self.assertTrue(target.Shape.isNull())
         self.assertNotIn("BinTools_ShapeSet::Read", printed)
+
+
+class PartMeasureSplineCircleTests(unittest.TestCase):
+    # GH-30690
+    def test_spline_edge_that_is_a_circle_measures_its_radius(self):
+        import Measure  # noqa: F401  registers the measure types
+
+        doc = FreeCAD.newDocument("MeasureSplineCircle")
+        self.addCleanup(FreeCAD.closeDocument, doc.Name)
+        spline = Part.Circle(Base.Vector(1, 2, 0), Base.Vector(0, 0, 1), 5).toBSpline()
+        pole = spline.getPole(2)
+        spline.setPole(2, pole + Base.Vector(1e-9, 0, 0))  # a boolean's tiny inaccuracy
+        feature = doc.addObject("Part::Feature", "Ring")
+        feature.Shape = spline.toShape()
+        self.assertNotEqual(feature.Shape.Edges[0].Curve.TypeId, "Part::GeomCircle")
+        measure = doc.addObject("Measure::MeasureRadius", "Radius")
+        measure.Element = (feature, ["Edge1"])
+        doc.recompute()
+        self.assertAlmostEqual(measure.Radius.Value, 5.0, places=6)
