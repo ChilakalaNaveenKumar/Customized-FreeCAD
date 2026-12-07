@@ -126,6 +126,24 @@ class TestSubShapeBinder(unittest.TestCase):
         self.Doc.recompute()
         self.assertEqual(len(binder.Shape.Faces), 3)
 
+    def testBinderOfASketchKeepsItsPoints(self):
+        # GH-15671: a binder of a whole sketch dropped the points next to its lines
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.AttachmentSupport = [(body.Origin.OriginFeatures[3], "")]
+        sketch.MapMode = "FlatFace"
+        sketch.addGeometry(Part.Point(FreeCAD.Vector(1, 2, 0)))
+        sketch.addGeometry(Part.Point(FreeCAD.Vector(5, 6, 0)))
+        sketch.addGeometry(Part.LineSegment(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(3, 0, 0)))
+        self.Doc.recompute()
+        for makeFace in (False, True):
+            binder = self.Doc.addObject("PartDesign::SubShapeBinder", "Binder")
+            binder.Support = [(sketch, ("",))]
+            binder.MakeFace = makeFace
+            self.Doc.recompute()
+            self.assertEqual(len(binder.Shape.Vertexes), 4)
+            self.assertEqual(len(binder.Shape.Edges), 1)
+
     def testFailedOffsetIsAnError(self):
         """A binder whose 2D offset fails is invalid instead of showing the unoffset shape (GH-21702)."""
         sketch = self.Doc.addObject("Sketcher::SketchObject", "Sketch")

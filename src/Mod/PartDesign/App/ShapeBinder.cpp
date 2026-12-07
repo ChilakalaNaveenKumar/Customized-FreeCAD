@@ -910,7 +910,7 @@ void SubShapeBinder::update(SubShapeBinder::UpdateOption options)
                 auto shape = Part::Feature::getTopoShape(
                     obj,
                     Part::ShapeOption::NeedSubElement | Part::ShapeOption::ResolveLink
-                        | Part::ShapeOption::Transform,
+                        | Part::ShapeOption::Transform | Part::ShapeOption::DontSimplifyCompound,
                     sub.c_str()
                 );
                 if (!shape.isNull()) {
@@ -1038,8 +1038,11 @@ void SubShapeBinder::update(SubShapeBinder::UpdateOption options)
             }
         }
 
+        // wires and faces are built from edges only, keep the loose points of a sketch
+        std::vector<Part::TopoShape> loosePoints;
         if (!fused && (MakeFace.getValue() || Offset.getValue() != 0.0)
             && !result.hasSubShape(TopAbs_FACE) && result.hasSubShape(TopAbs_EDGE)) {
+            loosePoints = result.getSubTopoShapes(TopAbs_VERTEX, TopAbs_EDGE);
             result = result.makeElementWires();
             if (MakeFace.getValue()) {
                 try {
@@ -1084,6 +1087,10 @@ void SubShapeBinder::update(SubShapeBinder::UpdateOption options)
             }
         }
 
+        if (!loosePoints.empty()) {
+            loosePoints.insert(loosePoints.begin(), result);
+            result.makeElementCompound(loosePoints);
+        }
         if (Refine.getValue()) {
             result = result.makeElementRefine();
         }
