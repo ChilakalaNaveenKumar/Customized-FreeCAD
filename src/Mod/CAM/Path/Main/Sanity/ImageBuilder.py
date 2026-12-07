@@ -144,7 +144,9 @@ class GuiImageBuilder(ImageBuilder):
         return num_windows
 
     def record_visibility(self):
-        self.visible = [o for o in self.doc.Document.Objects if o.Visibility]
+        if not hasattr(self, "visible"):
+            # Keep the user's original state; later calls would only see the hidden one.
+            self.visible = [o for o in self.doc.Document.Objects if o.Visibility]
         for o in self.doc.Document.Objects:
             o.Visibility = False
 
