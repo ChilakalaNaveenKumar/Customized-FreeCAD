@@ -61,16 +61,16 @@ Base::Placement* PathSim::ApplyCommand(Base::Placement* pos, Command* cmd)
     Point3D fromPos(*pos);
     Point3D toPos(*pos);
     toPos.UpdateCmd(*cmd);
-    if (m_tool) {
-        if (cmd->Name == "G0" || cmd->Name == "G1") {
+    if (m_tool && m_stock) {
+        if (cmd->Name == "G0" || cmd->Name == "G00" || cmd->Name == "G1" || cmd->Name == "G01") {
             m_stock->ApplyLinearTool(fromPos, toPos, *m_tool);
         }
-        else if (cmd->Name == "G2") {
+        else if (cmd->Name == "G2" || cmd->Name == "G02") {
             Vector3d vcent = cmd->getCenter();
             Point3D cent(vcent);
             m_stock->ApplyCircularTool(fromPos, toPos, cent, *m_tool, false);
         }
-        else if (cmd->Name == "G3") {
+        else if (cmd->Name == "G3" || cmd->Name == "G03") {
             Vector3d vcent = cmd->getCenter();
             Point3D cent(vcent);
             m_stock->ApplyCircularTool(fromPos, toPos, cent, *m_tool, true);

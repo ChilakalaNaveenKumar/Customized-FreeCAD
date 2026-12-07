@@ -231,8 +231,10 @@ class ObjectDeburr(PathEngraveBase.ObjectOp):
         self.basewires = []
         self.adjusted_basewires = []
         wires = []
+        baseOffset = offset
 
         for base, subs in self.baseShapes(obj):
+            offset = baseOffset  # angled-face tweaks below must not leak into the next base
             Path.Log.debug(f"Processing base {base.Label} with {len(subs)} subs")
             # Debug: check if this is a proxy and what the shape looks like
             if hasattr(base, "_real_obj"):
