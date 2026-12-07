@@ -824,6 +824,7 @@ protected:
             // for a zero-length line type to trigger by-layer line type. An experiment in R13
             // reveals that it is not possible to make a line type BYLAYER so the former is what we
             // do.
+            m_Layer = nullptr;
             m_Color = ColorBylayer;
             m_LineType = LineTypeByLayer;
             m_paperSpace = false;

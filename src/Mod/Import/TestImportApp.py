@@ -190,6 +190,23 @@ class DxfArcTest(unittest.TestCase):
         self.assertTrue(shapes[0].Shape.isClosed())
         self.assertAlmostEqual(shapes[0].Shape.BoundBox.XMin, -10.0, 3)
 
+    def testUnknownCodePageFallsBackInsteadOfAbortingTheImport(self):
+        header = [
+            "0", "SECTION", "2", "HEADER",
+            "9", "$ACADVER", "1", "AC1015",
+            "9", "$DWGCODEPAGE", "3", "no_such_codepage",
+            "0", "ENDSEC",
+        ]  # fmt: skip
+        path = os.path.join(self.tmp, "codepage.dxf")
+        entities = self._arc(1.0)
+        lines = header + ["0", "SECTION", "2", "ENTITIES"] + entities + ["0", "ENDSEC", "0", "EOF"]
+        with open(path, "w") as f:
+            f.write("\n".join(lines) + "\n")
+        doc = App.newDocument("DxfCodePage")
+        Import.readDXF(path, doc.Name)
+        shapes = [o for o in doc.Objects if hasattr(o, "Shape") and not o.Shape.isNull()]
+        self.assertEqual(len(shapes), 1)
+
     def testPolylineWithReversedExtrusionIsMirrored(self):
         polyline = [
             "0", "LWPOLYLINE", "8", "0", "90", "3", "70", "0",

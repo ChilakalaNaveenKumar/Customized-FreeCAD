@@ -2707,10 +2707,17 @@ bool CDxfRead::ResolveEncoding()
         PyObject* pyDecoder = PyCodec_Decoder(m_encoding.c_str());
         if (pyDecoder == nullptr) {
             // PyCodec_Decoder failed, which means Python could not find the encoding.
-            // This sets a Python LookupError. We clear this low-level error because
-            // our caller will throw a more informative, high-level exception.
+            // This sets a Python LookupError, which is cleared. The file is read as cp1252 so
+            // a code page this Python does not know does not abort the whole import.
             PyErr_Clear();
-            return false;
+            Base::Console().warning(
+                "DXF code page '{}' is not known, reading the file as cp1252\n",
+                m_CodePage
+            );
+            m_encoding = "cp1252";
+            stringToUTF8 = &CDxfRead::GeneralToUTF8;
+            m_stats.dxfEncoding = m_encoding;
+            return true;
         }
         PyObject* pyUTF8Decoder = PyCodec_Decoder("utf_8");
         assert(pyUTF8Decoder != nullptr);
