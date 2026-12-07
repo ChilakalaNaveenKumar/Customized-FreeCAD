@@ -126,7 +126,7 @@ DlgSettingsGeneral::DlgSettingsGeneral(QWidget* parent)
 
     // If there are any saved config file backs, show the revert button, otherwise hide it:
     const auto& backups = Application::Instance->prefPackManager()->configBackups();
-    ui->RevertToSavedConfig->setEnabled(backups.empty());
+    ui->RevertToSavedConfig->setEnabled(!backups.empty());
     connect(ui->RevertToSavedConfig, &QPushButton::clicked, this, &DlgSettingsGeneral::revertToSavedConfig);
 
     connect(
