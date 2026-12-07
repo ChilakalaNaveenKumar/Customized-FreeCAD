@@ -361,6 +361,17 @@ class SolverCalculiX(base_fempythonobject.BaseFemPythonObject):
 
         return prop
 
+    @staticmethod
+    def _migrate_old_property(obj, old, new, convert):
+        try:
+            value = obj.getPropertyByName(old)
+        except Base.PropertyError:
+            return
+        if new is not None:
+            setattr(obj, new, convert(value) if convert else value)
+        obj.setPropertyStatus(old, "-LockDynamic")
+        obj.removeProperty(old)
+
     def onDocumentRestored(self, obj):
         # update old project with new properties
         for prop in self._get_properties():
@@ -390,54 +401,20 @@ class SolverCalculiX(base_fempythonobject.BaseFemPythonObject):
             if obj.getGroupOfProperty(prop.name) != prop.group:
                 obj.setGroupOfProperty(prop.name, prop.group)
 
-        # remove old properties
-        try:
-            obj.AutomaticIncrementation = not obj.getPropertyByName(
-                "IterationsUserDefinedIncrementations"
-            )
-            obj.setPropertyStatus("IterationsUserDefinedIncrementations", "-LockDynamic")
-            obj.removeProperty("IterationsUserDefinedIncrementations")
-            obj.setPropertyStatus("IterationsUserDefinedTimeStepLength", "-LockDynamic")
-            obj.removeProperty("IterationsUserDefinedTimeStepLength")
-
-            obj.TimeInitialIncrement = obj.getPropertyByName("TimeInitialStep")
-            obj.setPropertyStatus("TimeInitialStep", "-LockDynamic")
-            obj.removeProperty("TimeInitialStep")
-
-            obj.TimePeriod = obj.getPropertyByName("TimeEnd")
-            obj.setPropertyStatus("TimeEnd", "-LockDynamic")
-            obj.removeProperty("TimeEnd")
-
-            obj.TimeMaximumIncrement = obj.getPropertyByName("TimeMaximumStep")
-            obj.setPropertyStatus("TimeMaximumStep", "-LockDynamic")
-            obj.removeProperty("TimeMaximumStep")
-
-            obj.TimeMinimumIncrement = obj.getPropertyByName("TimeMinimumStep")
-            obj.setPropertyStatus("TimeMinimumStep", "-LockDynamic")
-            obj.removeProperty("TimeMinimumStep")
-
-            obj.IncrementsMaximum = obj.getPropertyByName("IterationsMaximum")
-            obj.setPropertyStatus("IterationsMaximum", "-LockDynamic")
-            obj.removeProperty("IterationsMaximum")
-
-        except Base.PropertyError:
-            # do nothing
-            pass
-
-        # rename BeamShellResultOutput3D
-        try:
-            obj.Output3d = obj.getPropertyByName("BeamShellResultOutput3D")
-            obj.setPropertyStatus("BeamShellResultOutput3D", "-LockDynamic")
-            obj.removeProperty("BeamShellResultOutput3D")
-
-        except Base.PropertyError:
-            pass
-
-        # rename BeamReducedIntegration
-        try:
-            obj.ReducedIntegration = obj.getPropertyByName("BeamReducedIntegration")
-            obj.setPropertyStatus("BeamReducedIntegration", "-LockDynamic")
-            obj.removeProperty("BeamReducedIntegration")
-
-        except Base.PropertyError:
-            pass
+        # rename or remove old properties, each one on its own
+        for old, new, convert in (
+            (
+                "IterationsUserDefinedIncrementations",
+                "AutomaticIncrementation",
+                lambda value: not value,
+            ),
+            ("IterationsUserDefinedTimeStepLength", None, None),
+            ("TimeInitialStep", "TimeInitialIncrement", None),
+            ("TimeEnd", "TimePeriod", None),
+            ("TimeMaximumStep", "TimeMaximumIncrement", None),
+            ("TimeMinimumStep", "TimeMinimumIncrement", None),
+            ("IterationsMaximum", "IncrementsMaximum", None),
+            ("BeamShellResultOutput3D", "Output3d", None),
+            ("BeamReducedIntegration", "ReducedIntegration", None),
+        ):
+            self._migrate_old_property(obj, old, new, convert)

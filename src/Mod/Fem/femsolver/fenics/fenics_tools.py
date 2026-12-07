@@ -149,10 +149,8 @@ class CellExpressionFromXDMF:
             for (key, func) in self.group_value_dict.items()
             if self.check_marked(self.markers[key][cell.index])
         ]
-        return_value = self.overlap(values_list)
-
         if values_list:
-            self.assign_values(values, return_value)
+            self.assign_values(values, self.overlap(values_list))
         else:
             self.assign_values(values, self.default(x))
 

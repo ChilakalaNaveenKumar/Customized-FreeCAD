@@ -137,3 +137,54 @@ class TestWriters(unittest.TestCase):
         f = io.StringIO()
         result = add_femelement_geometry.add_femelement_geometry(f, model, writer)
         self.assertIs(result, model)
+
+
+class TestResultTools(unittest.TestCase):
+    def tearDown(self):
+        for name in list(FreeCAD.listDocuments()):
+            FreeCAD.closeDocument(name)
+
+    def test_critical_strain_ratio_with_renamed_material(self):
+        import ObjectsFem
+        from femresult import resulttools
+
+        doc = FreeCAD.newDocument("CsrRename")
+        solid = ObjectsFem.makeMaterialSolid(doc, "Solid")
+        nonlinear = ObjectsFem.makeMaterialMechanicalNonlinear(doc, solid, "Plasticity")
+        nonlinear.YieldPoints = ["200.0, 0.0", "250.0, 0.1"]
+        res = ObjectsFem.makeResultMechanical(doc, "Result")
+        res.NodeStressXX = [1.0, 2.0]
+        res.NodeStressYY = [0.0, 0.0]
+        res.NodeStressZZ = [0.0, 0.0]
+        res.NodeStressXY = [0.0, 0.0]
+        res.NodeStressXZ = [0.0, 0.0]
+        res.NodeStressYZ = [0.0, 0.0]
+        res.Peeq = [0.01, 0.02]
+        # another document is the active one
+        FreeCAD.newDocument("Other")
+        FreeCAD.setActiveDocument("Other")
+        resulttools.add_principal_stress_std(res)
+        self.assertEqual(len(res.CriticalStrainRatio), 2)
+
+
+class TestMigration(unittest.TestCase):
+    def tearDown(self):
+        for name in list(FreeCAD.listDocuments()):
+            FreeCAD.closeDocument(name)
+
+    def test_calculix_solver_partial_old_properties(self):
+        import ObjectsFem
+
+        doc = FreeCAD.newDocument("OldSolver")
+        solver = ObjectsFem.makeSolverCalculiX(doc, "SolverCalculiX")
+        # only some of the old properties are present
+        solver.addProperty("App::PropertyBool", "BeamReducedIntegration", "Old")
+        solver.BeamReducedIntegration = True
+        solver.ReducedIntegration = False
+        solver.addProperty("App::PropertyFloat", "TimeEnd", "Old")
+        solver.TimeEnd = 5.0
+        solver.Proxy.onDocumentRestored(solver)
+        self.assertNotIn("BeamReducedIntegration", solver.PropertiesList)
+        self.assertNotIn("TimeEnd", solver.PropertiesList)
+        self.assertTrue(solver.ReducedIntegration)
+        self.assertEqual(float(solver.TimePeriod), 5.0)

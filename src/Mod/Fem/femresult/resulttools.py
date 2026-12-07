@@ -474,7 +474,11 @@ def add_principal_stress_std(res_obj):
     #           T = pressure / von Mises stress (stress triaxiality)
     #
 
-    MatMechNon = FreeCAD.ActiveDocument.getObject("MaterialMechanicalNonlinear")
+    MatMechNon = None
+    for obj in res_obj.Document.Objects:
+        if is_of_type(obj, "Fem::MaterialMechanicalNonlinear"):
+            MatMechNon = obj
+            break
     if MatMechNon:
         stress_strain = MatMechNon.YieldPoints
         if stress_strain:

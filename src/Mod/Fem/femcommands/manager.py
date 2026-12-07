@@ -133,6 +133,8 @@ class CommandManager:
                 and self.active_analysis_in_active_doc()
                 and not self.analysis_has_solver()
             )
+        else:
+            active = False
         return active
 
     def Activated(self):

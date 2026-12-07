@@ -180,7 +180,7 @@ def get_default_solver():
         4: "Z88",
     }
     param_group = FreeCAD.ParamGet(_GENERAL_PARAM)
-    return solver_map[param_group.GetInt("DefaultSolver", 0)]
+    return solver_map.get(param_group.GetInt("DefaultSolver", 0))
 
 
 class _SolverDlg:

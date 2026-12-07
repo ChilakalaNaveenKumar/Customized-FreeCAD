@@ -205,7 +205,7 @@ def liquid_section_def(obj, section_type):
         for i in range(len(obj.PumpFlowRate)):
             flow_rate = obj.PumpFlowRate[i]
             top = obj.PumpHeadLoss[i]
-            section_geo = f"{section_geo + flow_rate:.13G},{top:.13G},\n"
+            section_geo = f"{section_geo}{flow_rate:.13G},{top:.13G},\n"
         section_geo = f"{section_geo}\n"
         return section_geo
     else:
