@@ -205,6 +205,10 @@ class LibraryEditor(QWidget):
 
             # Get the current library from the browser
             current_library = self.browser.get_current_library()
+            if current_library and current_library.get_id() == target_library_id:
+                # Dropping onto the shown library: moving would remove the bits again.
+                event.ignore()
+                return True
 
             for uri in uris:
                 try:
