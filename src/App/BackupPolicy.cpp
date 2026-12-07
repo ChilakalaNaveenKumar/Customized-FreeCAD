@@ -23,7 +23,9 @@
 
 #include <boost/algorithm/string/replace.hpp>
 #include <boost/regex.hpp>
+#include <filesystem>
 #include <string>
+#include <system_error>
 
 #include <Base/TimeInfo.h>
 #include <Base/Console.h>
@@ -34,6 +36,35 @@
 #include <Base/Writer.h>
 
 #include "BackupPolicy.h"
+
+namespace
+{
+// Keep the project file in place while the new one replaces it: a hard link as the backup,
+// a rename where links are not supported (GH-33493)
+bool backupProjectFile(Base::FileInfo& fi, const std::string& backupName)
+{
+    std::error_code ec;
+    std::filesystem::create_hard_link(
+        Base::FileInfo::stringToPath(fi.filePath()),
+        Base::FileInfo::stringToPath(backupName),
+        ec
+    );
+    return !ec || fi.renameFile(backupName.c_str());
+}
+
+// Move the saved file onto the project file, replacing it in one step where possible
+bool replaceProjectFile(const std::string& sourcename, const std::string& targetname)
+{
+    if (Base::FileInfo tmp(sourcename); tmp.renameFile(targetname.c_str())) {
+        return true;
+    }
+    Base::FileInfo target(targetname);
+    if (Base::FileInfo(sourcename).exists() && target.exists() && target.deleteFile()) {
+        return Base::FileInfo(sourcename).renameFile(targetname.c_str());
+    }
+    return false;
+}
+}  // namespace
 
 using namespace App;
 
@@ -110,16 +141,13 @@ void BackupPolicy::applyStandard(const std::string& sourcename, const std::strin
                 fn = str.str();
             }
 
-            if (!fi.renameFile(fn.c_str())) {
+            if (!backupProjectFile(fi, fn)) {
                 Base::Console().warning("Cannot rename project file to backup file\n");
             }
         }
-        else {
-            fi.deleteFile();
-        }
     }
 
-    if (Base::FileInfo tmp(sourcename); !tmp.renameFile(targetname.c_str())) {
+    if (!replaceProjectFile(sourcename, targetname)) {
         throw Base::FileException("Cannot rename tmp save file to project file",
                                   Base::FileInfo(targetname));
     }
@@ -307,23 +335,12 @@ void BackupPolicy::applyTimeStamp(const std::string& sourcename, const std::stri
                 }
             }
         }
-        else {
-            try {
-                fi.deleteFile();
-            }
-            catch (...) {
-                Base::Console().warning("Cannot remove backup file: {}\n",
-                                        fi.fileName());
-                backupManagementError = true;
-            }
-        }
     }
 
-    Base::FileInfo tmp(sourcename);
-    if (!tmp.renameFile(targetname.c_str())) {
+    if (!replaceProjectFile(sourcename, targetname)) {
         throw Base::FileException(
             "Save interrupted: Cannot rename temporary file to project file",
-            tmp);
+            Base::FileInfo(sourcename));
     }
 
     if (backupManagementError) {
@@ -370,7 +387,7 @@ bool BackupPolicy::renameFileNoErase(Base::FileInfo fi, const std::string& newNa
     // linux just replaces the file if it exists, so the existence is to be tested before rename
     const Base::FileInfo nf(newName);
     if (!nf.exists()) {
-        return fi.renameFile(newName.c_str());
+        return backupProjectFile(fi, newName);
     }
     return false;
 }

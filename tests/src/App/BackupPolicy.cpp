@@ -560,3 +560,47 @@ TEST_F(BackupPolicyTest, TimestampNoFreeBackupNameKeepsOriginalAndTemp)
     std::string content((std::istreambuf_iterator<char>(original)), std::istreambuf_iterator<char>());
     EXPECT_EQ(content, "Test data");
 }
+
+// GH-33493: the project file stays in place until the saved file replaces it
+TEST_F(BackupPolicyTest, StandardKeepsProjectFileUntilReplaced)
+{
+    setPolicyTerms(App::BackupPolicy::Policy::Standard, 1, false, "%Y-%m-%d_%H-%M-%S");
+    auto target = createTempFile("target.fcstd");
+    auto missing = getTempPath() / "missing.fcstd";
+
+    EXPECT_THROW(apply(missing.string(), target.string()), Base::FileException);
+    EXPECT_TRUE(std::filesystem::exists(target));
+    EXPECT_TRUE(std::filesystem::exists(target.string() + "1"));
+
+    auto source = createTempFile("source.fcstd");
+    apply(source.string(), target.string());
+    EXPECT_TRUE(std::filesystem::exists(target));
+    EXPECT_FALSE(std::filesystem::exists(source));
+}
+
+TEST_F(BackupPolicyTest, TimestampKeepsProjectFileUntilReplaced)
+{
+    setPolicyTerms(App::BackupPolicy::Policy::TimeStamp, 1, true, "%Y-%m-%d_%H-%M-%S");
+    auto target = createTempFile("target.fcstd");
+    auto missing = getTempPath() / "missing.fcstd";
+
+    EXPECT_THROW(apply(missing.string(), target.string()), Base::FileException);
+    EXPECT_TRUE(std::filesystem::exists(target));
+}
+
+TEST_F(BackupPolicyTest, ZeroBackupsReplacesProjectFile)
+{
+    setPolicyTerms(App::BackupPolicy::Policy::TimeStamp, 0, true, "%Y-%m-%d_%H-%M-%S");
+    auto target = createTempFile("target.fcstd");
+    auto missing = getTempPath() / "missing.fcstd";
+    EXPECT_THROW(apply(missing.string(), target.string()), Base::FileException);
+    EXPECT_TRUE(std::filesystem::exists(target));
+
+    auto source = getTempPath() / "source.fcstd";
+    std::ofstream(source.string()) << "new";
+    apply(source.string(), target.string());
+    std::ifstream in(target.string());
+    std::string content;
+    in >> content;
+    EXPECT_EQ(content, "new");
+}
