@@ -156,6 +156,103 @@ class StepNestedAssemblyBudgetTest(unittest.TestCase):
         self.assertEqual(self._insert(3), 8)
 
 
+class GltfNodeScaleTest(unittest.TestCase):
+    """GH-24930: the scale of glTF nodes was dropped, a Placement cannot hold it."""
+
+    def setUp(self):
+        self.fileName = os.path.join(tempfile.gettempdir(), "ImportGltfNodeScale.gltf")
+        self.doc = App.newDocument()
+
+    def tearDown(self):
+        App.closeDocument(self.doc.Name)
+        if os.path.exists(self.fileName):
+            os.remove(self.fileName)
+
+    def _insert(self, nodes, **options):
+        import base64
+        import json
+        import struct
+
+        # one triangle (0,0,0) (1,0,0) (0,1,0), in metres
+        data = struct.pack("<9f", 0, 0, 0, 1, 0, 0, 0, 1, 0) + struct.pack("<3H", 0, 1, 2) + b"\0\0"
+        uri = "data:application/octet-stream;base64," + base64.b64encode(data).decode()
+        gltf = {
+            "asset": {"version": "2.0"},
+            "scene": 0,
+            "scenes": [{"nodes": [0]}],
+            "nodes": nodes,
+            "meshes": [
+                {"name": "Tri", "primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]}
+            ],
+            "buffers": [{"byteLength": len(data), "uri": uri}],
+            "bufferViews": [
+                {"buffer": 0, "byteOffset": 0, "byteLength": 36},
+                {"buffer": 0, "byteOffset": 36, "byteLength": 6},
+            ],
+            "accessors": [
+                {
+                    "bufferView": 0,
+                    "componentType": 5126,
+                    "count": 3,
+                    "type": "VEC3",
+                    "min": [0, 0, 0],
+                    "max": [1, 1, 0],
+                },
+                {"bufferView": 1, "componentType": 5123, "count": 3, "type": "SCALAR"},
+            ],
+        }
+        with open(self.fileName, "w", encoding="ascii") as stream:
+            json.dump(gltf, stream)
+        Import.insert(self.fileName, self.doc.Name, **options)
+        self.doc.recompute()
+
+    def _xRanges(self, typeId="Part::Feature"):
+        boxes = [o.Shape.BoundBox for o in self.doc.Objects if o.TypeId == typeId]
+        return sorted((round(b.XMin), round(b.XMax)) for b in boxes)
+
+    def testScaleOfParentAndLeafNodesIsApplied(self):
+        nodes = [
+            {"name": "Root", "scale": [2, 2, 2], "children": [1]},
+            {"name": "Child", "translation": [10, 0, 0], "children": [2]},
+            {"name": "Leaf", "mesh": 0, "scale": [3, 3, 3]},
+        ]
+        self._insert(nodes, merge=False)
+        # the triangle is 2 * 3 m wide and the offset of its parent is doubled
+        self.assertEqual(self._xRanges("App::Part"), [(20000, 26000), (20000, 26000)])
+        self.assertEqual(len(self.doc.findObjects("Part::Feature")), 1)
+
+    def testMeshUsedAtDifferentScalesGetsOneShapePerScale(self):
+        nodes = [
+            {"name": "Root", "children": [1, 2, 3]},
+            {"name": "A", "mesh": 0, "scale": [2, 2, 2]},
+            {"name": "B", "mesh": 0, "scale": [2, 2, 2], "translation": [10, 0, 0]},
+            {"name": "C", "mesh": 0, "scale": [5, 5, 5], "translation": [20, 0, 0]},
+        ]
+        self._insert(nodes, merge=False)
+        self.assertEqual(self._xRanges(), [(0, 2000), (10000, 12000), (20000, 25000)])
+
+    def testEqualScalesKeepTheSharedInstance(self):
+        nodes = [
+            {"name": "Root", "children": [1, 2, 3]},
+            {"name": "A", "mesh": 0, "scale": [2, 2, 2]},
+            {"name": "B", "mesh": 0, "scale": [2, 2, 2], "translation": [10, 0, 0]},
+            {"name": "C", "mesh": 0, "scale": [5, 5, 5], "translation": [20, 0, 0]},
+        ]
+        self._insert(nodes, merge=False, useLinkGroup=True)
+        # A and B link to one 2 m triangle, C has its own 5 m one
+        self.assertEqual(self._xRanges(), [(0, 2000), (20000, 25000)])
+        self.assertEqual(self._xRanges("App::Link"), [(10000, 12000)])
+
+    def testUnscaledSceneIsUnchanged(self):
+        nodes = [
+            {"name": "Root", "children": [1, 2]},
+            {"name": "A", "mesh": 0},
+            {"name": "B", "mesh": 0, "translation": [10, 0, 0]},
+        ]
+        self._insert(nodes, merge=False)
+        self.assertEqual(self._xRanges(), [(0, 1000), (10000, 11000)])
+
+
 class ExportEdgeWithoutCurveTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
