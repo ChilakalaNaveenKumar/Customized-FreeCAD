@@ -203,6 +203,8 @@ MRichTextEdit::MRichTextEdit(QWidget *parent, QString textIn) : QFrame(parent) {
     for(int size: sizes) {
         f_fontsize->addItem(QString::number(size));
     }
+    // the list was empty when the default size was set above
+    setDefFontSize(m_defFontSize);
 
     connect(f_fontsize, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int index) {
         textSize(f_fontsize->itemText(index));
@@ -716,6 +718,10 @@ void MRichTextEdit::updateFontSizeDisplay()
         QTextCursor cursor = f_textedit->textCursor();
         QTextCharFormat fmt = cursor.charFormat();
         double currSize = fmt.fontPointSize();
+        if (currSize <= 0.0) {
+            // the text has no size of its own and is drawn at the editor's font size
+            currSize = f_textedit->currentFont().pointSizeF();
+        }
         f_fontsize->setEditText(QString::number(currSize, 'g', 4));
     }
 }
