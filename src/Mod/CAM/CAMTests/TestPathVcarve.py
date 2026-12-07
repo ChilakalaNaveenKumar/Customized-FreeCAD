@@ -79,15 +79,20 @@ class TestPathVcarve(PathTestWithAssets):
 
         op.FinishingPass = False
         op.Proxy.execute(op)
-        min_z_no_finish = op.Path.BoundBox.ZMin
+        # the path bounding box also holds the origin, so read Z from the cutting moves
+        min_z_no_finish = min(
+            c.Parameters["Z"] for c in op.Path.Commands if c.Name == "G1" and "Z" in c.Parameters
+        )
 
         finishing_offset = -0.1
         op.FinishingPass = True
         op.FinishingPassZOffset = finishing_offset
         op.Proxy.execute(op)
-        min_z_with_finish = op.Path.BoundBox.ZMin
+        min_z_with_finish = min(
+            c.Parameters["Z"] for c in op.Path.Commands if c.Name == "G1" and "Z" in c.Parameters
+        )
 
-        self.assertRoughly(min_z_with_finish - min_z_no_finish, finishing_offset, 1.0)
+        self.assertRoughly(min_z_with_finish - min_z_no_finish, finishing_offset, 0.01)
 
     def test00(self):
         """Verify 90 deg depth calculation"""
