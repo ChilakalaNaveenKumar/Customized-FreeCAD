@@ -166,6 +166,69 @@ def t_33704():
     )
 
 
+def t_17904():
+    # an active Body reached through a collapsed link to another document shows in the tree (GH-17904)
+    d = tempfile.mkdtemp()
+    pdoc = App.newDocument("TreeLinkPart17904")
+    part = pdoc.addObject("App::Part", "Part")
+    body = pdoc.addObject("PartDesign::Body", "Body")
+    part.addObject(body)
+    pdoc.recompute()
+    pdoc.saveAs(os.path.join(d, "TreeLinkPart17904.FCStd"))
+    adoc = App.newDocument("TreeLinkAsm17904")
+    adoc.saveAs(os.path.join(d, "TreeLinkAsm17904.FCStd"))
+    link = adoc.addObject("App::Link", "Link")
+    link.setLink(part)
+    adoc.recompute()
+    Gui.setActiveDocument(adoc.Name)
+    pump(300)
+    trees = [
+        t
+        for t in Gui.getMainWindow().findChildren(QtWidgets.QTreeWidget)
+        if t.inherits("Gui::TreeWidget")
+    ]
+
+    def body_items():
+        # (bold or coloured) of every Body item below the assembly document, read while walking
+        found = []
+        for tree in trees:
+            for i in range(tree.topLevelItemCount()):
+                top = tree.topLevelItem(i)
+                if top.text(0) != adoc.Label:
+                    continue
+                stack = [top]
+                while stack:
+                    item = stack.pop()
+                    for j in range(item.childCount()):
+                        c = item.child(j)
+                        if c.text(0) == body.Label:
+                            found.append(
+                                c.font(0).bold() or c.background(0).style() != QtCore.Qt.NoBrush
+                            )
+                        stack.append(c)
+        return found
+
+    before = len(body_items())
+    view = Gui.getDocument(adoc.Name).ActiveView
+    view.setActiveObject("pdbody", body)
+    pump(300)
+    items = body_items()
+    shown = any(items)
+    view.setActiveObject("pdbody", None)
+    pump(200)
+    App.closeDocument(adoc.Name)
+    App.closeDocument(pdoc.Name)
+    log(
+        "GH-17904 items before:",
+        before,
+        "after:",
+        len(items),
+        "highlighted:",
+        shown,
+        "PASS" if before == 0 and shown else "FAIL",
+    )
+
+
 def property_editors():
     return [
         w
