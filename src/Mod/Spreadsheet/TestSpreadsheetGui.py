@@ -45,6 +45,9 @@ class SpreadsheetGuiCases(unittest.TestCase):
 
     def tearDown(self):
         FreeCAD.closeDocument(self.doc.Name)
+        # the closed sheet's view is only deleted later: do it now, or the next test finds it
+        QtWidgets.QApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+        QtWidgets.QApplication.processEvents()
 
     def injectSimpleData(self):
         """A utility function to initialize a blank sheet with some known data"""
