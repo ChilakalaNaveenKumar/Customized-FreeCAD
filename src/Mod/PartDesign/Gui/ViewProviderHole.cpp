@@ -358,7 +358,13 @@ std::vector<gp_Pnt> ViewProviderHole::getHoleLocations(const PartDesign::Hole* p
     if (!pcHole) {
         return {};
     }
-    return pcHole->getHoleLocations();
+    // the hole computes its locations in its own coordinates, the shapes here are in the body's
+    std::vector<gp_Pnt> locations = pcHole->getHoleLocations();
+    const gp_Trsf placement = pcHole->getLocation().Transformation();
+    for (auto& location : locations) {
+        location.Transform(placement);
+    }
+    return locations;
 }
 
 std::vector<TopoDS_Face> ViewProviderHole::collectBoreFaces(const PartDesign::Hole* pcHole) const

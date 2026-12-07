@@ -462,3 +462,49 @@ class TestPartDesignReproGui(unittest.TestCase):
         self.assertTrue(inside and beyond)
         self.assertTrue(all(visible(p) for p in inside))
         self.assertFalse(any(visible(p) for p in beyond))
+
+    def thread_texture_points(self, body):
+        from pivy import coin
+
+        search = coin.SoSearchAction()
+        search.setType(coin.SoTexture2.getClassTypeId())
+        search.setInterest(coin.SoSearchAction.ALL)
+        search.apply(body.ViewObject.RootNode)
+        if not search.getPaths().getLength():
+            return []
+        separator = search.getPaths()[0].getNodeFromTail(1)
+        for i in range(separator.getNumChildren()):
+            child = separator.getChild(i)
+            if child.isOfType(coin.SoCoordinate3.getClassTypeId()):
+                return [child.point[k].getValue() for k in range(child.point.getNum())]
+        return []
+
+    # GH-30353
+    def test_cosmetic_thread_of_moved_box_and_its_xy_mirror(self):
+        body = self.doc.addObject("PartDesign::Body", "Body")
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
+        box.Length = box.Width = box.Height = 40
+        box.Placement.Base = FreeCAD.Vector(-20, -20, -20)
+        self.doc.recompute()
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.AttachmentSupport = [(box, "Face6")]
+        sketch.MapMode = "FlatFace"
+        sketch.addGeometry(Part.Circle(FreeCAD.Vector(10, 10, 0), FreeCAD.Vector(0, 0, 1), 1))
+        hole = body.newObject("PartDesign::Hole", "Hole")
+        hole.Profile = sketch
+        hole.ThreadType = "ISOMetricProfile"
+        hole.ThreadSize = "M6x1.0"
+        hole.Threaded = True
+        hole.CosmeticThread = True
+        hole.Depth = 8
+        self.doc.recompute()
+        self.flush(100)
+        # the hole's placement is the box's: its locations must be moved into the body
+        self.assertTrue(self.thread_texture_points(body))
+        mirrored = body.newObject("PartDesign::Mirrored", "Mirrored")
+        mirrored.Originals = [hole]
+        mirrored.MirrorPlane = (body.Origin.OriginFeatures[3], [""])
+        self.doc.recompute()
+        self.flush(100)
+        points = self.thread_texture_points(body)
+        self.assertTrue(any(p[2] > 0 for p in points) and any(p[2] < 0 for p in points))
