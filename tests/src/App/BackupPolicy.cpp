@@ -28,10 +28,12 @@
 #include <src/TempDirectory.h>
 
 #include <App/BackupPolicy.h>
+#include <Base/Exception.h>
 
 #include <filesystem>
 #include <array>
 #include <fstream>
+#include <iterator>
 #include <regex>
 #include <string>
 
@@ -535,4 +537,26 @@ TEST_F(BackupPolicyTest, TimestampFormatFileAlreadyExistsMultipleTimes)
             getTempPath() / ("target." + filenameFromDateFormatString("%Y-%m-%d") + "-4.FCBak")
         )
     );
+}
+
+// PIT-P0075: when no backup name is free the original must not be replaced without a backup
+TEST_F(BackupPolicyTest, TimestampNoFreeBackupNameKeepsOriginalAndTemp)
+{
+    // Arrange (directories named like every numbered backup make each rename fail)
+    setPolicyTerms(App::BackupPolicy::Policy::TimeStamp, 1, false, "%Y-%m-%d");
+    auto source = createTempFile("source.fcstd");
+    auto target = createTempFile("target.fcstd");
+    {
+        std::ofstream(source.string()) << "New data";
+    }
+    for (int i = 1; i < 1 + 10; ++i) {
+        std::filesystem::create_directory(getTempPath() / ("target.fcstd" + std::to_string(i)));
+    }
+
+    // Act & Assert
+    EXPECT_THROW(apply(source.string(), target.string()), Base::FileException);
+    EXPECT_TRUE(std::filesystem::exists(source));
+    std::ifstream original(target.string());
+    std::string content((std::istreambuf_iterator<char>(original)), std::istreambuf_iterator<char>());
+    EXPECT_EQ(content, "Test data");
 }

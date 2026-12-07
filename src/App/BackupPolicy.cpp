@@ -298,10 +298,12 @@ void BackupPolicy::applyTimeStamp(const std::string& sourcename, const std::stri
                 }
 
                 if (ext2 >= numberOfFiles + 10) {
-                    Base::Console().error(
-                        "File not saved: Cannot rename project file to backup file\n");
-                    // throw Base::FileException("File not saved: Cannot rename project file to
-                    // backup file", fi);
+                    // Never replace the original without a backup: keep both files (PIT-P0075)
+                    Base::FileInfo tmp(sourcename);
+                    throw Base::FileException(
+                        "File not saved: cannot rename project file to backup file, the new "
+                        "content is kept in",
+                        tmp);
                 }
             }
         }
@@ -325,9 +327,8 @@ void BackupPolicy::applyTimeStamp(const std::string& sourcename, const std::stri
     }
 
     if (backupManagementError) {
-        throw Base::FileException(
-            "Warning: Save complete, but error while managing backup history.",
-            fi);
+        Base::Console().warning("Save complete, but error while managing backup history of {}\n",
+                                fi.filePath());
     }
 }
 
