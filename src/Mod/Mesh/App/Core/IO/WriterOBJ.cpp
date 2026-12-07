@@ -166,8 +166,16 @@ bool WriterOBJ::Save(std::ostream& out)
 
     while (clIter < clEnd) {
         pclFacet = &(*clIter);
-        out << "vn " << pclFacet->GetNormal().x << " " << pclFacet->GetNormal().y << " "
-            << pclFacet->GetNormal().z << '\n';
+        MeshGeomFacet facet = *pclFacet;
+        if (this->apply_transform) {
+            // the normal must follow the transformed vertices
+            for (auto& point : facet._aclPoints) {
+                point = this->_transform * point;
+            }
+            facet.CalcNormal();
+        }
+        out << "vn " << facet.GetNormal().x << " " << facet.GetNormal().y << " "
+            << facet.GetNormal().z << '\n';
         ++clIter;
         seq.next(true);  // allow one to cancel
     }

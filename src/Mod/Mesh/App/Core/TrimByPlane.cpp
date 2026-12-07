@@ -23,6 +23,7 @@
  ***************************************************************************/
 
 #include <algorithm>
+#include <array>
 
 
 #include "Grid.h"
@@ -180,6 +181,25 @@ void MeshTrimByPlane::TrimFacets(
         }
         else if (dist1 < 0.0F && dist2 > 0.0F && dist3 < 0.0F) {
             CreateTwoFacet(base, normal, 2, facet, trimmedFacets);
+        }
+        // a corner or an edge lies exactly on the plane: clip against the half-space
+        else if (dist1 < 0.0F || dist2 < 0.0F || dist3 < 0.0F) {
+            const std::array<float, 3> dist {dist1, dist2, dist3};
+            std::vector<Base::Vector3f> polygon;
+            for (std::size_t i = 0; i < 3; i++) {
+                std::size_t j = (i + 1) % 3;
+                const Base::Vector3f& pi = facet._aclPoints[i];
+                const Base::Vector3f& pj = facet._aclPoints[j];
+                if (dist[i] <= 0.0F) {
+                    polygon.push_back(pi);
+                }
+                if ((dist[i] < 0.0F && dist[j] > 0.0F) || (dist[i] > 0.0F && dist[j] < 0.0F)) {
+                    polygon.push_back(pi + (pj - pi) * (dist[i] / (dist[i] - dist[j])));
+                }
+            }
+            for (std::size_t i = 2; i < polygon.size(); i++) {
+                trimmedFacets.emplace_back(polygon[0], polygon[i - 1], polygon[i]);
+            }
         }
     }
 }

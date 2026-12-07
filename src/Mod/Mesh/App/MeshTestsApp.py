@@ -9,7 +9,7 @@ import io
 import FreeCAD, unittest, Mesh
 import MeshEnums
 from FreeCAD import Base
-import time, tempfile, math
+import time, tempfile, math, shutil
 
 # http://python-kurs.eu/threads.php
 try:
@@ -687,3 +687,133 @@ class MeshProperty(unittest.TestCase):
         self.assertEqual(len(material2["emissiveColor"]), len1 + len2)
         self.assertEqual(len(material2["shininess"]), len1 + len2)
         self.assertEqual(len(material2["transparency"]), len1 + len2)
+
+
+class MeshRobustnessCases(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _write(self, name, text):
+        path = join(self.tmp, name)
+        with open(path, "w") as f:
+            f.write(text)
+        return path
+
+    def _box(self):
+        v = [Base.Vector(x, y, z) for x in (0, 1) for y in (0, 1) for z in (0, 1)]
+        f = [
+            (0, 2, 1), (1, 2, 3), (4, 5, 6), (5, 7, 6), (0, 1, 4), (1, 5, 4),
+            (2, 6, 3), (3, 6, 7), (0, 4, 2), (2, 4, 6), (1, 3, 5), (3, 7, 5),
+        ]  # fmt: skip
+        return Mesh.Mesh((v, [f_[::-1] for f_ in f]))
+
+    def _outward(self, mesh):
+        c = mesh.BoundBox.Center
+        return sum((fc.Normal.dot(Base.Vector(*fc.Points[0]) - c) for fc in mesh.Facets))
+
+    def testNastranSparseNodeIds(self):
+        path = self._write(
+            "sparse.nas",
+            "GRID    1               2.0     3.0     4.0\n"
+            "GRID    5               7.0     3.0     4.0\n"
+            "GRID    10              2.0     9.0     4.0\n"
+            "CTRIA3  1       1       1       5       10\n",
+        )
+        mesh = Mesh.read(path)
+        self.assertEqual(mesh.CountFacets, 1)
+        self.assertAlmostEqual(mesh.Area, 15.0, 4)
+        self.assertEqual(mesh.BoundBox.XMax, 7.0)
+        self.assertEqual(mesh.BoundBox.YMax, 9.0)
+
+    def testOffWithoutCountLine(self):
+        path = self._write("broken.off", "OFF\nnot a count line\n")
+        with self.assertRaises(Exception):
+            Mesh.read(path)
+
+    def testReadFailureRaises(self):
+        path = self._write("broken2.off", "OFF\n0 0 0\n")
+        with self.assertRaises(Exception):
+            Mesh.read(path)
+        with self.assertRaises(Exception):
+            Mesh.Mesh(path)
+
+    def testFixDegeneratedFirstFacet(self):
+        pts = [
+            (0, 0, 0),
+            (0, 0, 0),
+            (1, 0, 0),
+            (0, 1, 0),
+            (2, 0, 0),
+            (2, 1, 0),
+            (3, 0, 0),
+            (3, 0, 0),
+        ]
+        v = [Base.Vector(*p) for p in pts]
+        f = [(0, 1, 2), (2, 3, 0), (2, 4, 5), (4, 6, 7), (2, 5, 3)]
+        mesh = Mesh.Mesh((v, f))
+        mesh.fixDegenerations(0.001)
+        for facet in mesh.Facets:
+            self.assertFalse(facet.isDegenerated(0.001))
+
+    def testNonManifoldEdgeSortedLast(self):
+        v = [Base.Vector(*p) for p in [(0, 0, 0), (0, 1, 0), (0, 0, 1), (1, 0, 0), (2, 0, 0)]]
+        f = [(3, 4, 0), (3, 4, 1), (3, 4, 2)]
+        mesh = Mesh.Mesh()
+        mesh.addFacets((v, f), False)
+        self.assertEqual(mesh.CountFacets, 3)
+        self.assertTrue(mesh.hasNonManifolds())
+
+    def testMirrorKeepsOutwardNormals(self):
+        mesh = self._box()
+        self.assertGreater(self._outward(mesh), 0)
+        m = Base.Matrix()
+        m.A11 = -1
+        mesh.transformGeometry(m)
+        self.assertGreater(self._outward(mesh), 0)
+
+    def testTrimByPlaneVertexOnPlane(self):
+        mesh = Mesh.Mesh([(0.0, 0.0, -1.0), (1.0, 0.0, 0.0), (0.0, 1.0, 1.0)])
+        mesh.trimByPlane(Base.Vector(0, 0, 0), Base.Vector(0, 0, 1))
+        self.assertEqual(mesh.CountFacets, 1)
+        self.assertLessEqual(mesh.BoundBox.ZMax, 1e-6)
+
+    def testTrimByPlaneEdgeOnPlane(self):
+        mesh = Mesh.Mesh([(0.0, 0.0, -1.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)])
+        mesh.trimByPlane(Base.Vector(0, 0, 0), Base.Vector(0, 0, 1))
+        self.assertEqual(mesh.CountFacets, 1)
+
+    def testObjNormalsFollowPlacement(self):
+        mesh = Mesh.Mesh([(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)])
+        mesh.Placement = FreeCAD.Placement(Base.Vector(), Base.Rotation(Base.Vector(1, 0, 0), 90))
+        path = join(self.tmp, "n.obj")
+        mesh.write(path)
+        with open(path) as f:
+            normals = [l.split() for l in f if l.startswith("vn ")]
+        self.assertEqual(len(normals), 1)
+        y = float(normals[0][2])
+        self.assertAlmostEqual(abs(y), 1.0, 3)
+        self.assertAlmostEqual(float(normals[0][3]), 0.0, 3)
+
+    def testExportRaisesOnFailure(self):
+        doc = FreeCAD.newDocument("MeshExportFail")
+        obj = doc.addObject("Mesh::Feature", "M")
+        obj.Mesh = self._box()
+        with self.assertRaises(Exception):
+            Mesh.export([obj], join(self.tmp, "no_such_dir", "x.stl"))
+        FreeCAD.closeDocument(doc.Name)
+
+    def testAddFacetsBadTripleCount(self):
+        mesh = Mesh.Mesh()
+        with self.assertRaises(ValueError):
+            mesh.addFacets([(0.0, 0.0, 0.0), (1.0, 0.0, 0.0)])
+
+    def testRemoveFacetsOutOfRange(self):
+        mesh = self._box()
+        with self.assertRaises(IndexError):
+            mesh.removeFacets([1000])
+        with self.assertRaises(IndexError):
+            mesh.meshFromSegment([-1])
+        self.assertEqual(mesh.CountFacets, 12)

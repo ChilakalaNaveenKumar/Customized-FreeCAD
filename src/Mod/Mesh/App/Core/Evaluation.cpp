@@ -391,6 +391,12 @@ bool MeshEvalTopology::Evaluate()
         }
     }
 
+    // the last edge group is not closed by a following different edge
+    if (count > 2) {
+        nonManifoldList.emplace_back(p0, p1);
+        nonManifoldFacets.push_back(facets);
+    }
+
     return nonManifoldList.empty();
 }
 

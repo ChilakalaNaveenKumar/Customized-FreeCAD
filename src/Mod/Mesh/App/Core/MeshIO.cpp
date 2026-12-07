@@ -522,7 +522,9 @@ bool MeshInput::LoadOFF(std::istream& input)
     int numPoints = 0, numFaces = 0;
 
     while (true) {
-        std::getline(input, line);
+        if (!std::getline(input, line)) {
+            return false;  // no count line
+        }
         boost::algorithm::to_lower(line);
         if (boost::regex_match(line.c_str(), what, rx_n)) {
             numPoints = std::atoi(what[1].first);
@@ -1246,18 +1248,20 @@ bool MeshInput::LoadNastran(std::istream& input)
         index += 2;
     }
 
-    // Applying the nodes
+    // Applying the nodes; node ids may be sparse, so map them to array positions
+    std::map<int, PointIndex> nodePos;
     vVertices.reserve(mNode.size());
     for (const auto& MI : mNode) {
+        nodePos[MI.first] = vVertices.size();
         vVertices.push_back(Base::Vector3f(MI.second.x, MI.second.y, MI.second.z));
     }
 
     // Converting data to Mesh. Negative conversion for right orientation of normal-vectors.
     vTriangle.reserve(mTria.size());
     for (const auto& MI : mTria) {
-        clMeshFacet._aulPoints[0] = MI.second.iV[1];
-        clMeshFacet._aulPoints[1] = MI.second.iV[0];
-        clMeshFacet._aulPoints[2] = MI.second.iV[2];
+        clMeshFacet._aulPoints[0] = nodePos[MI.second.iV[1]];
+        clMeshFacet._aulPoints[1] = nodePos[MI.second.iV[0]];
+        clMeshFacet._aulPoints[2] = nodePos[MI.second.iV[2]];
         vTriangle.push_back(clMeshFacet);
     }
 

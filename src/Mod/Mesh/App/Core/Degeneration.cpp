@@ -517,16 +517,13 @@ bool MeshFixDegeneratedFacets::Fixup()
 {
     MeshTopoAlgorithm cTopAlg(_rclMesh);
 
-    MeshFacetIterator it(_rclMesh);
-    for (it.Init(); it.More(); it.Next()) {
-        if (it->IsDegenerated(fEpsilon)) {
-            FacetIndex uId = it.Position();
-            bool removed = cTopAlg.RemoveDegeneratedFacet(uId);
-            if (removed) {
-                // due to a modification of the array the iterator became invalid
-                it.Set(uId - 1);
-            }
+    // a removal modifies the facet array, so look at the same position again
+    FacetIndex uId = 0;
+    while (uId < _rclMesh.CountFacets()) {
+        if (_rclMesh.GetFacet(uId).IsDegenerated(fEpsilon) && cTopAlg.RemoveDegeneratedFacet(uId)) {
+            continue;
         }
+        ++uId;
     }
 
     return true;

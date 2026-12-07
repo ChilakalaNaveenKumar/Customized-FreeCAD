@@ -1134,6 +1134,13 @@ void MeshKernel::Transform(const Base::Matrix4D& rclMat)
         _clBoundBox.Add(*clPIter);
         clPIter++;
     }
+
+    // a mirroring matrix would turn the facets inside-out
+    if (rclMat.determinant3() < 0.0) {
+        for (auto& facet : _aclFacetArray) {
+            facet.FlipNormal();
+        }
+    }
 }
 
 void MeshKernel::Smooth(int iterations, float stepsize)
