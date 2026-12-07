@@ -196,8 +196,12 @@ TaskDlgFeatureParameters::~TaskDlgFeatureParameters() = default;
 bool TaskDlgFeatureParameters::accept()
 {
     App::DocumentObject* feature = getObject();
+    // the feature can be gone (deleted or undone while the panel was open): just close
+    if (!feature || !feature->isAttachedToDocument()) {
+        return true;
+    }
     // events are processed during a long recompute: OK must not close the dialog under it
-    if (feature && feature->getDocument()->testStatus(App::Document::Recomputing)) {
+    if (feature->getDocument()->testStatus(App::Document::Recomputing)) {
         return false;
     }
     bool isUpdateBlocked = false;
@@ -213,6 +217,11 @@ bool TaskDlgFeatureParameters::accept()
             param->apply();
             isUpdateBlocked |= param->isUpdateBlocked();
         }
+        // applying can recompute and process events: the feature may not have survived that
+        feature = getObject();
+        if (!feature || !feature->isAttachedToDocument()) {
+            return true;
+        }
         // Make sure the feature is what we are expecting
         // Should be fine but you never know...
         if (!feature->isDerivedFrom<PartDesign::Feature>()) {
@@ -227,7 +236,7 @@ bool TaskDlgFeatureParameters::accept()
             Gui::cmdAppDocument(feature, "purgeTouched()");
 
             if (!feature->isValid()) {
-                throw Base::RuntimeError(getObject()->getStatusString());
+                throw Base::RuntimeError(feature->getStatusString());
             }
 
             // ...but touch parents to signal the change...
@@ -239,7 +248,7 @@ bool TaskDlgFeatureParameters::accept()
         }
 
         if (!feature->isValid()) {
-            throw Base::RuntimeError(getObject()->getStatusString());
+            throw Base::RuntimeError(feature->getStatusString());
         }
 
         App::DocumentObject* previous = static_cast<PartDesign::Feature*>(feature)->getBaseObject(
@@ -262,7 +271,8 @@ bool TaskDlgFeatureParameters::accept()
     }
     catch (const Base::Exception& e) {
         QString errorText = QString::fromUtf8(e.what());
-        QString statusText = QString::fromUtf8(getObject()->getStatusString());
+        App::DocumentObject* failed = getObject();
+        QString statusText = failed ? QString::fromUtf8(failed->getStatusString()) : QString();
 
         // generic, fallback error message
         if (errorText == QStringLiteral("Error") || errorText.isEmpty()) {
@@ -286,6 +296,9 @@ bool TaskDlgFeatureParameters::accept()
 bool TaskDlgFeatureParameters::reject()
 {
     auto feature = getObject<PartDesign::Feature>();
+    if (!feature || !feature->isAttachedToDocument()) {
+        return true;
+    }
     App::DocumentObjectWeakPtrT weakptr(feature);
     App::Document* document = feature->getDocument();
 
