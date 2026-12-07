@@ -408,9 +408,10 @@ class TaskPanel:
 
 def Create(name="SetupSheet"):
     """Create(name='SetupSheet') ... creates a new setup sheet"""
-    FreeCAD.ActiveDocument.openTransaction("Create Job")
+    FreeCAD.ActiveDocument.openTransaction("Create SetupSheet")
     ssheet = PathSetupSheet.Create(name)
-    PathIconViewProvider.Attach(ssheet, name)
+    PathIconViewProvider.Attach(ssheet.ViewObject, name)
+    FreeCAD.ActiveDocument.commitTransaction()
     return ssheet
 
 
