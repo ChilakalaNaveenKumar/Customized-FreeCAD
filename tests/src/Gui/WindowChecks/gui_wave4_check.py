@@ -298,6 +298,12 @@ def pref_texts(group, index, names):
         res["dialog"] = w.metaObject().className()
         for n in names:
             c = w.findChild(QtWidgets.QWidget, n)
+            if n == "textLabel1" and w.findChild(QtWidgets.QWidget, "prefCompression"):
+                c = (
+                    w.findChild(QtWidgets.QWidget, "prefCompression")
+                    .parentWidget()
+                    .findChild(QtWidgets.QLabel, "textLabel1")
+                )
             res[n] = (c.text() if hasattr(c, "text") else "") + " | " + c.toolTip() if c else None
         while w is not None:
             w.reject()
@@ -844,12 +850,17 @@ def t_22289():
             pump(500)
             after = p.pos() - search.mapToGlobal(QtCore.QPoint(0, 0))
             res["offsets"] = ((before.x(), before.y()), (after.x(), after.y()))
+            res["below_box"] = (0, search.height())
         w.reject()
 
     QtCore.QTimer.singleShot(800, guarded(drive))
     Gui.showPreferences("General", 0)
     o = res.get("offsets")
-    log("GH-22289", res, "PASS" if o and o[0] == o[1] else "FAIL")
+    log(
+        "GH-22289",
+        res,
+        "PASS" if o and abs(o[1][0]) <= 2 and abs(o[1][1] - res["below_box"][1]) <= 4 else "FAIL",
+    )
 
 
 def t_34728():
@@ -1025,11 +1036,13 @@ def t_33717():
     body = doc.addObject("PartDesign::Body", "Body")
     doc.recompute()
     plane = body.Origin.OriginFeatures[3]
+    body.Origin.ViewObject.Visibility = True
     plane.ViewObject.Visibility = True
     pump(500)
     view = Gui.getDocument(doc.Name).activeView()
     root = view.getViewer().getSoRenderManager().getSceneGraph()
-    Gui.Selection.setPreselection(plane)
+    # the tree preselects with the Body as root object, like hovering the plane's tree item
+    Gui.Selection.setPreselection(body, "Origin.%s." % plane.Name, tp=1)
     pump(500)
     sa = coin.SoSearchAction()
     sa.setName("GroupOnTopPreSelNoOverride")
@@ -1080,6 +1093,32 @@ def t_22346():
     # AT-SPI warnings are filtered like the other noisy Qt categories (GH-22346)
     on = QtCore.QLoggingCategory("qt.accessibility.atspi").isWarningEnabled()
     log("GH-22346 qt.accessibility.atspi warnings enabled:", on, "PASS" if not on else "FAIL")
+
+
+def t_log02():
+    # A view provider proxy replaced by restoreContent is attached too (OUR-LOG-02)
+    import Draft
+
+    doc = App.newDocument("TLOG02")
+    t = Draft.make_text(["hello"], App.Vector(0, 0, 0))
+    doc.recompute()
+    vo = t.ViewObject
+    vo.restoreContent(vo.dumpContent())
+    attached = hasattr(vo.Proxy, "font")
+    err = None
+    try:
+        vo.FontSize = 500
+        doc.recompute()
+    except Exception as e:
+        err = repr(e)
+    App.closeDocument(doc.Name)
+    log(
+        "OUR-LOG-02 new proxy attached:",
+        attached,
+        "error:",
+        err,
+        "PASS" if attached and not err else "FAIL",
+    )
 
 
 Gui.getMainWindow().showMinimized()
