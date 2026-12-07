@@ -177,6 +177,7 @@ void ViewProviderShapeBinder::highlightReferences(bool on)
             std::vector<Base::Color> lcolors = originalLineColors;
             lcolors.resize(eMap.Extent(), svp->LineColor.getValue());
 
+            eMap.Clear();
             TopExp::MapShapes(static_cast<Part::Feature*>(obj)->Shape.getValue(), TopAbs_FACE, eMap);
             originalFaceAppearance = svp->ShapeAppearance.getValues();
             std::vector<App::Material> fcolors = originalFaceAppearance;

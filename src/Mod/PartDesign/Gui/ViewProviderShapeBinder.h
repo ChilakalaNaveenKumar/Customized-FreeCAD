@@ -55,7 +55,7 @@ private:
 
 class PartDesignGuiExport ViewProviderSubShapeBinder: public PartGui::ViewProviderPart
 {
-    PROPERTY_HEADER_WITH_OVERRIDE(PartDesignGui::ViewProviderShapeBinder);
+    PROPERTY_HEADER_WITH_OVERRIDE(PartDesignGui::ViewProviderSubShapeBinder);
 
 public:
     App::PropertyBool UseBinderStyle;

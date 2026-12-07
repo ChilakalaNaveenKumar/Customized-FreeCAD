@@ -206,17 +206,18 @@ SoDetail* ViewProviderDatum::getDetail(const char* subelement) const
 {
     QString subelem = QString::fromUtf8(subelement);
 
-    if (subelem == QObject::tr("Line")) {
+    // getElement() returns the untranslated datum type
+    if (subelem == QStringLiteral("Line")) {
         SoLineDetail* detail = new SoLineDetail();
         detail->setPartIndex(0);
         return detail;
     }
-    else if (subelem == QObject::tr("Plane")) {
+    else if (subelem == QStringLiteral("Plane")) {
         SoFaceDetail* detail = new SoFaceDetail();
         detail->setPartIndex(0);
         return detail;
     }
-    else if (subelem == QObject::tr("Point")) {
+    else if (subelem == QStringLiteral("Point")) {
         SoPointDetail* detail = new SoPointDetail();
         detail->setCoordinateIndex(0);
         return detail;

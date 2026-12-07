@@ -140,16 +140,20 @@ void ViewProviderLoft::highlightReferences(
     std::vector<Base::Color>& edgeColors = originalLineColors[base->getID()];
 
     if (on) {
-        edgeColors = svp->LineColorArray.getValues();
-        std::vector<Base::Color> colors = edgeColors;
+        if (edgeColors.empty()) {
+            edgeColors = svp->LineColorArray.getValues();
+            std::vector<Base::Color> colors = edgeColors;
 
-        PartGui::ReferenceHighlighter highlighter(base->Shape.getValue(), svp->LineColor.getValue());
-        highlighter.getEdgeColors(elements, colors);
-        svp->LineColorArray.setValues(colors);
+            PartGui::ReferenceHighlighter highlighter(base->Shape.getValue(), svp->LineColor.getValue());
+            highlighter.getEdgeColors(elements, colors);
+            svp->LineColorArray.setValues(colors);
+        }
     }
     else {
-        svp->LineColorArray.setValues({svp->LineColor.getValue()});
-        edgeColors.clear();
+        if (!edgeColors.empty()) {
+            svp->LineColorArray.setValues(edgeColors);
+            edgeColors.clear();
+        }
     }
 }
 

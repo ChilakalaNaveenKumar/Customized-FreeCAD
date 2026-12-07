@@ -112,11 +112,11 @@ void ViewProviderTransformed::updatePreview()
             auto originals = feature->getOriginals();
             auto transforms = feature->getTransformations(originals);
 
+            Gui::coinRemoveAllChildren(pcPreviewRoot);
+
             if (transforms.empty()) {
                 return;
             }
-
-            Gui::coinRemoveAllChildren(pcPreviewRoot);
 
             int index = 0;
             for (const auto& transform : transforms) {

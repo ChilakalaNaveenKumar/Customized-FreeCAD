@@ -531,12 +531,12 @@ void ViewProviderBoolean::updatePreview()
     try {
         const auto& tools = boolean->Group.getValues();
 
+        Gui::coinRemoveAllChildren(pcToolsPreview);
+        Gui::coinRemoveAllChildren(pcBasePreviewToggle);
+
         if (tools.empty()) {
             return;
         }
-
-        Gui::coinRemoveAllChildren(pcToolsPreview);
-        Gui::coinRemoveAllChildren(pcBasePreviewToggle);
 
         addBaseShapePreview();
         std::ranges::for_each(tools, addToolPreview);
