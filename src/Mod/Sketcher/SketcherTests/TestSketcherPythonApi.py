@@ -143,3 +143,13 @@ class TestSketcherPythonApi(unittest.TestCase):
         parallel = [c for c in sketch.Constraints if c.Type == "Parallel"]
         self.assertEqual(len(parallel), 1)
         self.assertTrue(parallel[0].InVirtualSpace)
+
+    def testDrivenArcAngleKeepsArcSpan(self):
+        sketch = self.doc.addObject("Sketcher::SketchObject", "Sketch")
+        arc = sketch.addGeometry(
+            Part.ArcOfCircle(Part.Circle(App.Vector(), App.Vector(0, 0, 1), 10), 0.3, 4.5)
+        )
+        index = sketch.addConstraint(Sketcher.Constraint("Angle", arc, 4.2))
+        sketch.setDriving(index, False)
+        sketch.solve()
+        self.assertAlmostEqual(sketch.Constraints[index].Value, 4.2, places=6)

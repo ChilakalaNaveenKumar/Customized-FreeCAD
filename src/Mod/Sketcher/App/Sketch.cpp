@@ -4959,7 +4959,13 @@ bool Sketch::updateNonDrivingConstraints()
         }
         else if (constrDef.constr->Type == Angle) {
 
-            constrDef.constr->setValue(std::fmod(*(constrDef.value), 2.0 * std::numbers::pi));
+            double angle = std::fmod(*(constrDef.value), 2.0 * std::numbers::pi);
+            const int firstGeoId = constrDef.constr->First;
+            if (angle < 0.0 && constrDef.constr->Second == GeoEnum::GeoUndef && firstGeoId >= 0
+                && firstGeoId < static_cast<int>(Geoms.size()) && Geoms[firstGeoId].type == Arc) {
+                angle += 2.0 * std::numbers::pi;  // the span of an arc is never negative
+            }
+            constrDef.constr->setValue(angle);
         }
         else {
             constrDef.constr->setValue(*(constrDef.value));
