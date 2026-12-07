@@ -27,6 +27,7 @@
 #include <QMessageBox>
 
 #include <App/Document.h>
+#include <Base/Interpreter.h>
 
 #include "Dialogs/DlgProjectUtility.h"
 #include "ui_DlgProjectUtility.h"
@@ -95,8 +96,9 @@ void DlgProjectUtility::tryExtractArchive(const QString& source, const QString& 
     try {
         std::stringstream str;
         str << "from freecad import project_utility\n";
-        str << "project_utility.extractDocument(\"" << (const char*)source.toUtf8() << "\", \""
-            << (const char*)target.toUtf8() << "\")";
+        str << "project_utility.extractDocument(\""
+            << Base::InterpreterSingleton::strToPython(source.toUtf8().constData()) << "\", \""
+            << Base::InterpreterSingleton::strToPython(target.toUtf8().constData()) << "\")";
         Gui::Command::runCommand(Gui::Command::App, str.str().c_str());
     }
     catch (const Base::Exception& e) {
@@ -109,8 +111,9 @@ void DlgProjectUtility::tryCreateArchive(const QString& source, const QString& t
     try {
         std::stringstream str;
         str << "from freecad import project_utility\n";
-        str << "project_utility.createDocument(\"" << (const char*)source.toUtf8() << "\", \""
-            << (const char*)target.toUtf8() << "\")";
+        str << "project_utility.createDocument(\""
+            << Base::InterpreterSingleton::strToPython(source.toUtf8().constData()) << "\", \""
+            << Base::InterpreterSingleton::strToPython(target.toUtf8().constData()) << "\")";
         Gui::Command::runCommand(Gui::Command::App, str.str().c_str());
         if (openFile) {
             Application::Instance->open((const char*)target.toUtf8(), "FreeCAD");
