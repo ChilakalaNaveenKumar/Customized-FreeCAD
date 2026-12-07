@@ -37,6 +37,7 @@
 #include <Base/Writer.h>
 
 #include "Expression.h"
+#include "ExpressionParser.h"
 #include "Application.h"
 #include "ElementNamingUtils.h"
 #include "Document.h"
@@ -1076,6 +1077,7 @@ DocumentObject::onProposedLabelChange(std::string& newLabel)
     if (!_hPGrp) {
         _hPGrp = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/Document");
     }
+    const std::string proposedLabel = newLabel;
     if (doc && !newLabel.empty() && !_hPGrp->GetBool("DuplicateLabels") && !allowDuplicateLabel()
         && doc->containsLabel(newLabel)) {
         // The label already exists but settings are such that duplicate labels should not be assigned.
@@ -1101,6 +1103,10 @@ DocumentObject::onProposedLabelChange(std::string& newLabel)
 
     // Despite our efforts to make a unique label, onBeforeLabelChange can change it.
     onBeforeChangeLabel(newLabel);
+
+    if (doc->testStatus(App::Document::Importing) && newLabel != proposedLabel) {
+        ExpressionParser::ExpressionImporter::addLabel(proposedLabel, newLabel);
+    }
 
     if (oldLabel == newLabel || getDocument()->testStatus(App::Document::Restoring)) {
         // Don't update label reference if we are restoring or if the label is unchanged.

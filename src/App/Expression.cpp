@@ -3531,18 +3531,33 @@ void RangeExpression::_offsetCells(int rowOffset, int colOffset, ExpressionVisit
 ////////////////////////////////////////////////////////////////////////////////////
 
 static Base::XMLReader *_Reader = nullptr;
+static std::map<std::string, std::string> _ImportedLabels;
 ExpressionParser::ExpressionImporter::ExpressionImporter(Base::XMLReader &reader) {
     assert(!_Reader);
     _Reader = &reader;
+    _ImportedLabels.clear();
 }
 
 ExpressionParser::ExpressionImporter::~ExpressionImporter() {
     assert(_Reader);
     _Reader = nullptr;
+    _ImportedLabels.clear();
 }
 
 Base::XMLReader *ExpressionParser::ExpressionImporter::reader() {
     return _Reader;
+}
+
+void ExpressionParser::ExpressionImporter::addLabel(const std::string &oldLabel,
+                                                    const std::string &newLabel) {
+    if (_Reader) {
+        _ImportedLabels.emplace(oldLabel, newLabel);
+    }
+}
+
+const std::string *ExpressionParser::ExpressionImporter::importedLabel(const std::string &oldLabel) {
+    auto it = _ImportedLabels.find(oldLabel);
+    return it == _ImportedLabels.end() ? nullptr : &it->second;
 }
 
 namespace App {

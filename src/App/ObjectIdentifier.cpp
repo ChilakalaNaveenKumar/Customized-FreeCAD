@@ -1430,7 +1430,10 @@ void ObjectIdentifier::String::checkImport(const App::DocumentObject* owner,
             }
         }
         else if (str.back() != '@') {
-            str = reader->getName(str.c_str());
+            // <<label>> of an object relabelled on import follows the new label (GH-6284)
+            const std::string* label =
+                isRealString() ? ExpressionParser::ExpressionImporter::importedLabel(str) : nullptr;
+            str = label ? *label : reader->getName(str.c_str());
         }
         else {
             str.resize(str.size() - 1);

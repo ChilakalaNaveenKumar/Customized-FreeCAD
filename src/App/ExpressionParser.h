@@ -675,6 +675,10 @@ public:
     explicit ExpressionImporter(Base::XMLReader& reader);
     ~ExpressionImporter();
     static Base::XMLReader* reader();
+    /// An imported object restored with @a oldLabel was relabelled to @a newLabel
+    static void addLabel(const std::string& oldLabel, const std::string& newLabel);
+    /// The new label of an imported object, or nullptr when it kept its label
+    static const std::string* importedLabel(const std::string& oldLabel);
 };
 
 AppExport bool isModuleImported(PyObject*);

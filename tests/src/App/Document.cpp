@@ -12,8 +12,12 @@
 #include "App/MergeDocuments.h"
 #include "App/PropertyStandard.h"
 #include "App/DocumentObject.h"
+#include "App/Expression.h"
+#include "App/ObjectIdentifier.h"
 #include "App/StringHasher.h"
 #include "Base/Exception.h"
+#include "Base/FileInfo.h"
+#include "Base/Stream.h"
 #include "Base/Writer.h"
 #include <Base/Interpreter.h>
 #include <src/App/InitApplication.h>
@@ -278,5 +282,40 @@ TEST(DocumentSave, refusesFileChangedOnDisk)
     EXPECT_TRUE(doc->saveAs(path.c_str()));
     EXPECT_TRUE(doc->save());
     app.closeDocument(doc->getName());
+    std::remove(path.c_str());
+}
+
+// GH-6284: merging a project twice makes <<Cube>> follow the second copy's new label
+TEST_F(DocumentTest, mergedLabelReferencesFollowRelabel)
+{
+    auto& app = App::GetApplication();
+    const std::string name = app.getUniqueDocumentName("LabelSource");
+    App::Document* source = app.newDocument(name.c_str(), "testUser");
+    auto* box = source->addObject("App::VarSet", "Box");
+    box->Label.setValue("Cube");
+    box->addDynamicProperty("App::PropertyFloat", "Width");
+    auto* cyl = source->addObject("App::VarSet", "Cylinder");
+    cyl->addDynamicProperty("App::PropertyFloat", "Radius");
+    cyl->setExpression(
+        App::ObjectIdentifier::parse(cyl, "Radius"),
+        std::shared_ptr<App::Expression>(App::Expression::parse(cyl, "<<Cube>>.Width"))
+    );
+    const std::string path = App::Application::getTempFileName() + ".FCStd";
+    ASSERT_TRUE(source->saveAs(path.c_str()));
+    app.closeDocument(name.c_str());
+
+    for (int i = 0; i < 2; ++i) {
+        Base::ifstream str(Base::FileInfo(path), std::ios::in | std::ios::binary);
+        App::MergeDocuments merge(doc());
+        merge.importObjects(str);
+    }
+    auto* box2 = doc()->getObject("Box001");
+    auto* cyl2 = doc()->getObject("Cylinder001");
+    ASSERT_NE(box2, nullptr);
+    ASSERT_NE(cyl2, nullptr);
+    EXPECT_STREQ(box2->Label.getValue(), "Cube001");
+    auto expr = cyl2->getExpression(App::ObjectIdentifier::parse(cyl2, "Radius")).expression;
+    ASSERT_TRUE(expr);
+    EXPECT_EQ(expr->toString(), "<<Cube001>>.Width");
     std::remove(path.c_str());
 }
