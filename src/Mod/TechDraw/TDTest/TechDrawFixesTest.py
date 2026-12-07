@@ -9,7 +9,10 @@ import sys
 import tempfile
 from xml.etree import ElementTree
 
+import re
+
 import FreeCAD
+import Part
 import TechDraw
 import unittest
 from PySide import QtCore
@@ -180,6 +183,15 @@ class TechDrawFixesTest(unittest.TestCase):
         view.touch()
         self.doc.recompute()
         self.assertIn("<svg", view.Symbol)
+
+    def testSvgDashArraysAreWellFormed(self):
+        """PIT-P0726: stroke-dasharray values hold only numbers"""
+        box = Part.makeBox(10, 10, 10)
+        svg = TechDraw.projectToSVG(box, FreeCAD.Vector(1, 1, 1), type="ShowHiddenLines")
+        values = re.findall(r'stroke-dasharray="([^"]*)"', svg)
+        self.assertTrue(values)
+        for value in values:
+            self.assertRegex(value, r"^[0-9., ]+$")
 
     def testSpreadsheetViewEscapesText(self):
         """PIT-P0720: markup characters in the label and cells are escaped in the SVG"""
