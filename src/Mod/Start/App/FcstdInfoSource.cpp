@@ -39,6 +39,9 @@
 
 using namespace Start;
 
+// a recent-file thumbnail larger than this is not read (a corrupt entry can claim gigabytes)
+constexpr uint32_t maxThumbnailBytes = 16U * 1024U * 1024U;
+
 /// Load the thumbnail image data (if any) that is stored in an FCStd file.
 /// \returns The image bytes, or an empty QByteArray (if no thumbnail was stored)
 static QByteArray loadFCStdThumbnail(const App::ProjectFile& proj, const QString& filePath)
@@ -58,6 +61,9 @@ static QByteArray loadFCStdThumbnail(const App::ProjectFile& proj, const QString
 
                 // Read the thumbnail into a buffer
                 const auto dataSize = proj.sizeOfFile(pathToThumbnail);
+                if (dataSize == 0 || dataSize > maxThumbnailBytes) {
+                    return {};
+                }
                 QByteArray data(dataSize, Qt::Uninitialized);
 #ifdef __cpp_lib_spanstream
                 std::spanstream dataStream({data.data(), size_t(data.size())});
@@ -66,6 +72,10 @@ static QByteArray loadFCStdThumbnail(const App::ProjectFile& proj, const QString
                 std::ostream dataStream(&dataStreambuf);
 #endif
                 proj.readInputFileDirect(pathToThumbnail, dataStream);
+                if (!data.startsWith("\x89PNG\r\n\x1a\n")) {
+                    // not a PNG: the file card shows the plain document icon
+                    return {};
+                }
 
                 // Save that buffer to the thumbnail cache
                 const Base::FileInfo thumbnailFileInfo(pathToCachedThumbnail.toStdString());
@@ -78,7 +88,7 @@ static QByteArray loadFCStdThumbnail(const App::ProjectFile& proj, const QString
         }
     }
     catch (...) {
-        Base::Console().log("Failed to load thumbnail for {}", filePath.toStdString());
+        Base::Console().log("Failed to load thumbnail for {}\n", filePath.toStdString());
     }
     return {};
 }
@@ -102,9 +112,17 @@ FcstdInfoSource::FcstdInfoSource(QString filePath)
 
 void FcstdInfoSource::run()
 {
-    const std::string stdFilePath(_filePath.toStdString());
-    App::ProjectFile proj(stdFilePath);
-    auto fileStats = getProjectFileInfo(proj);
-    auto thumbnail = loadFCStdThumbnail(proj, _filePath);
+    FileStats fileStats;
+    QByteArray thumbnail;
+    try {
+        const std::string stdFilePath(_filePath.toStdString());
+        App::ProjectFile proj(stdFilePath);
+        fileStats = getProjectFileInfo(proj);
+        thumbnail = loadFCStdThumbnail(proj, _filePath);
+    }
+    catch (...) {
+        // an exception leaving a thread pool task ends FreeCAD: report the file without details
+        Base::Console().log("Failed to read recent file {}\n", _filePath.toStdString());
+    }
     Q_EMIT _signals.infoAvailable(_filePath, fileStats, thumbnail);
 }
