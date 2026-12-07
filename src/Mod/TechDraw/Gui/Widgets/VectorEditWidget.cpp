@@ -132,12 +132,20 @@ void VectorEditWidget::slotExpandButtonToggled(bool checked)
         vectorEditLayout->addLayout(VectorEditItemLayout);
         vectorEditLayout->addItem(verticalSpacer);
         m_size = QSize(m_minimumWidth, m_expandedHeight);
-
     } else {
         vectorEditLayout->removeItem(VectorEditItemLayout);
         vectorEditLayout->removeItem(verticalSpacer);
         m_size = QSize(m_minimumWidth, m_minimumHeight);
     }
+
+    // removing a layout does not hide its widgets, and they only have a parent once the
+    // layout has been added
+    for (QWidget* widget : {static_cast<QWidget*>(lX), static_cast<QWidget*>(dsbX),
+                            static_cast<QWidget*>(lY), static_cast<QWidget*>(dsbY),
+                            static_cast<QWidget*>(lZ), static_cast<QWidget*>(dsbZ)}) {
+        widget->setVisible(checked);
+    }
+    updateGeometry();
 }
 
 //slotXValueChanged can be triggered by the Ui or programmatically.  We only want
@@ -205,6 +213,7 @@ void VectorEditWidget::buildWidget()
 
     leVectorDisplay = new QLineEdit(this);
     leVectorDisplay->setObjectName(QStringLiteral("leVectorDisplay"));
+    leVectorDisplay->setReadOnly(true);  // a read-out, it is not connected to the value
     VectorEditButtonLayout->addWidget(leVectorDisplay);
 
     tbExpand = new QToolButton(this);
