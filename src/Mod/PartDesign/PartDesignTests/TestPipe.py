@@ -256,6 +256,45 @@ class TestPipe(unittest.TestCase):
         self.assertLess(fillet.Shape.Volume, volume)
         self.assertGreater(fillet.Shape.Volume, 0.99 * volume)
 
+    def testSubtractivePipeAlongSineWaveIsValidOrAnError(self):
+        # GH-34300: the cut along a closed sine wave left an invalid shape reported as valid
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        cylinder = body.newObject("PartDesign::AdditiveCylinder", "Cylinder")
+        cylinder.Radius = 20
+        cylinder.Height = 40
+        self.Doc.recompute()
+        count = 200
+        points = [
+            App.Vector(
+                20 * math.cos(2 * math.pi * i / count),
+                20 * math.sin(2 * math.pi * i / count),
+                20 + 5 * math.sin(8 * math.pi * i / count),
+            )
+            for i in range(count)
+        ]
+        curve = Part.BSplineCurve()
+        curve.interpolate(points, PeriodicFlag=True)
+        path = self.Doc.addObject("Part::Feature", "Path")
+        path.Shape = curve.toShape()
+        binder = body.newObject("PartDesign::SubShapeBinder", "PathBinder")
+        binder.Support = [(path, "")]
+        sketch = body.newObject("Sketcher::SketchObject", "ProfileSketch")
+        sketch.AttachmentSupport = [(self.Doc.getObject("XZ_Plane"), "")]
+        sketch.MapMode = "FlatFace"
+        sketch.addGeometry(Part.Circle(App.Vector(20, 20, 0), App.Vector(0, 0, 1), 3))
+        self.Doc.recompute()
+        pipe = body.newObject("PartDesign::SubtractivePipe", "SineCut")
+        pipe.Profile = sketch
+        pipe.Spine = (binder, ["Edge1"])
+        for mode in ("Standard", "Fixed", "Frenet"):
+            pipe.Mode = mode
+            self.Doc.recompute()
+            if pipe.isValid():
+                self.assertTrue(pipe.Shape.isValid(), mode)
+                self.assertLess(pipe.Shape.Volume, cylinder.Shape.Volume - 100, mode)
+            else:
+                self.assertIn("invalid shape", pipe.getStatusString(), mode)
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestPipe")

@@ -614,6 +614,12 @@ App::DocumentObjectExecReturn* Pipe::execute()
         if (solid.isNull()) {
             return booleanError(QT_TRANSLATE_NOOP("Exception", "Resulting shape is not a solid"));
         }
+        // a sweep along a wavy spine can make OCC return a broken boolean result (GH-34300)
+        if (!solid.isValid()) {
+            return booleanError(
+                QT_TRANSLATE_NOOP("Exception", "Pipe: the boolean operation produced an invalid shape")
+            );
+        }
 
         // store shape before refinement
         this->rawShape = solid;
