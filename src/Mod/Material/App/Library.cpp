@@ -162,7 +162,8 @@ QString Library::getLocalPath(const QString& path) const
 
     QString clean = QDir::cleanPath(path);
     QString prefix = QStringLiteral("/") + getName();
-    if (clean.startsWith(prefix)) {
+    // the name must be a whole path element: "/Users/..." is not inside the library "User"
+    if (clean == prefix || clean.startsWith(prefix + QStringLiteral("/"))) {
         // Remove the library name from the path
         filePath += clean.right(clean.length() - prefix.length());
     }
@@ -185,7 +186,7 @@ QString Library::getRelativePath(const QString& path) const
     QString filePath;
     QString clean = QDir::cleanPath(path);
     QString prefix = QStringLiteral("/") + getName();
-    if (clean.startsWith(prefix)) {
+    if (clean == prefix || clean.startsWith(prefix + QStringLiteral("/"))) {
         // Remove the library name from the path
         filePath = clean.right(clean.length() - prefix.length());
     }
