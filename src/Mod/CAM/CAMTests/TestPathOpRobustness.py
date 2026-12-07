@@ -547,3 +547,9 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
         module = importlib.import_module("Path.Post.scripts.opensbp_pre")
         lines = module.parse("MX,5\nMY,7\nMZ,-1\n")[0].splitlines()
         self.assertEqual(lines, ["G1 X5 F50", "G1 X5 Y7 F50", "G1 X5 Y7 Z-1 F50"])
+
+    def test127_path_sim_result_mesh_without_stock_says_so(self):
+        import PathSimulator
+
+        with self.assertRaisesRegex(RuntimeError, "no stock object"):
+            PathSimulator.PathSim().GetResultMesh()

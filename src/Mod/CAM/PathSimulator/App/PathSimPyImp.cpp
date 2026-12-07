@@ -102,7 +102,7 @@ PyObject* PathSimPy::GetResultMesh(PyObject* args)
     }
     cStock* stock = getPathSimPtr()->m_stock.get();
     if (!stock) {
-        PyErr_SetString(PyExc_RuntimeError, "Simulation has stock object");
+        PyErr_SetString(PyExc_RuntimeError, "Simulation has no stock object");
         return nullptr;
     }
 
