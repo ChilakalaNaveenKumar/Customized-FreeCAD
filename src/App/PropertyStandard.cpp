@@ -443,9 +443,11 @@ void PropertyEnumeration::Restore(Base::XMLReader& reader)
     if (val < 0) {
         // If the enum is empty at this stage do not print a warning
         if (_enum.hasEnums()) {
-            Base::Console().developerWarning(std::string("PropertyEnumeration"),
-                                             "Enumeration index {} is out of range, ignore it\n",
-                                             val);
+            Base::Console().developerWarning(
+                std::string("PropertyEnumeration"),
+                "Enumeration index {} is out of range, ignore it\n",
+                val
+            );
         }
         val = getValue();
     }
@@ -482,8 +484,10 @@ void PropertyEnumeration::setPyObject(PyObject* value)
             hasSetValue();
         }
         else {
-            FC_THROWM(Base::ValueError,
-                      "'" << str << "' is not part of the enumeration in " << getFullName());
+            FC_THROWM(
+                Base::ValueError,
+                "'" << str << "' is not part of the enumeration in " << getFullName()
+            );
         }
         return;
     }
@@ -523,10 +527,11 @@ void PropertyEnumeration::setPyObject(PyObject* value)
         }
     }
 
-    FC_THROWM(Base::TypeError,
-              "PropertyEnumeration "
-                  << getFullName()
-                  << " expects type to be int, string, or list(string), or list(list, int)");
+    FC_THROWM(
+        Base::TypeError,
+        "PropertyEnumeration "
+            << getFullName() << " expects type to be int, string, or list(string), or list(list, int)"
+    );
 }
 
 Property* PropertyEnumeration::Copy() const
@@ -711,37 +716,34 @@ void PropertyIntegerConstraint::setPyObject(PyObject* value)
         hasSetValue();
     }
     else {
-        long valConstr[] = {0,
-                            std::numeric_limits<int>::lowest(),
-                            std::numeric_limits<int>::max(),
-                            1};
+        long valConstr[] = {0, std::numeric_limits<int>::lowest(), std::numeric_limits<int>::max(), 1};
 
         if (PyDict_Check(value)) {
             Py::Tuple dummy;
-            static const std::array<const char*, 5> kw = {"value",
-                                                          "min",
-                                                          "max",
-                                                          "step",
-                                                          nullptr};
+            static const std::array<const char*, 5> kw = {"value", "min", "max", "step", nullptr};
 
-            if (!Base::Wrapped_ParseTupleAndKeywords(dummy.ptr(),
-                                                     value,
-                                                     "l|lll",
-                                                      kw,
-                                                     &(valConstr[0]),
-                                                     &(valConstr[1]),
-                                                     &(valConstr[2]),
-                                                     &(valConstr[3]))) {
+            if (!Base::Wrapped_ParseTupleAndKeywords(
+                    dummy.ptr(),
+                    value,
+                    "l|lll",
+                    kw,
+                    &(valConstr[0]),
+                    &(valConstr[1]),
+                    &(valConstr[2]),
+                    &(valConstr[3])
+                )) {
                 throw Py::Exception();
             }
         }
         else if (PyTuple_Check(value)) {
-            if (!PyArg_ParseTuple(value,
-                                  "llll",
-                                  &(valConstr[0]),
-                                  &(valConstr[1]),
-                                  &(valConstr[2]),
-                                  &(valConstr[3]))) {
+            if (!PyArg_ParseTuple(
+                    value,
+                    "llll",
+                    &(valConstr[0]),
+                    &(valConstr[1]),
+                    &(valConstr[2]),
+                    &(valConstr[3])
+                )) {
                 throw Py::Exception();
             }
         }
@@ -772,8 +774,7 @@ void PropertyIntegerConstraint::setPyObject(PyObject* value)
 
 void PropertyIntegerConstraint::Save(Base::Writer& writer) const
 {
-    writer.Stream() << writer.ind()
-                    << "<Integer value=\"" << _lValue << "\"";
+    writer.Stream() << writer.ind() << "<Integer value=\"" << _lValue << "\"";
     if (_ConstStruct && _ConstStruct->isDeletable()) {
         long minimum = _ConstStruct->LowerBound;
         long maximum = _ConstStruct->UpperBound;
@@ -1344,37 +1345,35 @@ void PropertyFloatConstraint::setPyObject(PyObject* value)
         hasSetValue();
     }
     else {
-        double valConstr[] = {0.0,
-                              std::numeric_limits<double>::lowest(),
-                              std::numeric_limits<double>::max(),
-                              1.0};
+        double valConstr[]
+            = {0.0, std::numeric_limits<double>::lowest(), std::numeric_limits<double>::max(), 1.0};
 
         if (PyDict_Check(value)) {
             Py::Tuple dummy;
-            static const std::array<const char*, 5> kw = {"value",
-                                                          "min",
-                                                          "max",
-                                                          "step",
-                                                           nullptr};
+            static const std::array<const char*, 5> kw = {"value", "min", "max", "step", nullptr};
 
-            if (!Base::Wrapped_ParseTupleAndKeywords(dummy.ptr(),
-                                                     value,
-                                                     "d|ddd",
-                                                     kw,
-                                                     &(valConstr[0]),
-                                                     &(valConstr[1]),
-                                                     &(valConstr[2]),
-                                                     &(valConstr[3]))) {
+            if (!Base::Wrapped_ParseTupleAndKeywords(
+                    dummy.ptr(),
+                    value,
+                    "d|ddd",
+                    kw,
+                    &(valConstr[0]),
+                    &(valConstr[1]),
+                    &(valConstr[2]),
+                    &(valConstr[3])
+                )) {
                 throw Py::Exception();
             }
         }
         else if (PyTuple_Check(value)) {
-            if (!PyArg_ParseTuple(value,
-                                  "dddd",
-                                  &(valConstr[0]),
-                                  &(valConstr[1]),
-                                  &(valConstr[2]),
-                                  &(valConstr[3]))) {
+            if (!PyArg_ParseTuple(
+                    value,
+                    "dddd",
+                    &(valConstr[0]),
+                    &(valConstr[1]),
+                    &(valConstr[2]),
+                    &(valConstr[3])
+                )) {
                 throw Py::Exception();
             }
         }
@@ -1411,8 +1410,7 @@ void PropertyFloatConstraint::setPyObject(PyObject* value)
 
 void PropertyFloatConstraint::Save(Base::Writer& writer) const
 {
-    writer.Stream() << writer.ind()
-                    << "<Float value=\"" << _dValue << "\"";
+    writer.Stream() << writer.ind() << "<Float value=\"" << _dValue << "\"";
     if (_ConstStruct && _ConstStruct->isDeletable()) {
         double minimum = _ConstStruct->LowerBound;
         double maximum = _ConstStruct->UpperBound;
@@ -1466,8 +1464,8 @@ TYPESYSTEM_SOURCE(App::PropertyPrecision, App::PropertyFloatConstraint)
 //**************************************************************************
 // Construction/Destruction
 //
-const PropertyFloatConstraint::Constraints PrecisionStandard = {
-    0.0, std::numeric_limits<double>::max(), 0.001};
+const PropertyFloatConstraint::Constraints PrecisionStandard
+    = {0.0, std::numeric_limits<double>::max(), 0.001};
 
 PropertyPrecision::PropertyPrecision()
 {
@@ -1529,8 +1527,7 @@ void PropertyFloatList::Save(Base::Writer& writer) const
     }
     else {
         writer.Stream() << writer.ind() << "<FloatList file=\""
-                        << (getSize() ? writer.addFile(getName(), this) : "") << "\"/>"
-                        << std::endl;
+                        << (getSize() ? writer.addFile(getName(), this) : "") << "\"/>" << std::endl;
     }
 }
 
@@ -1694,8 +1691,7 @@ void PropertyString::Save(Base::Writer& writer) const
     auto verifyXMLString = [this](std::string& input) {
         const std::string output = this->validateXMLString(input);
         if (output != input) {
-            Base::Console().warning("XML output: Validate invalid string:\n'{}'\n'{}'\n",
-                                    input, output);
+            Base::Console().warning("XML output: Validate invalid string:\n'{}'\n'{}'\n", input, output);
         }
         return output;
     };
@@ -1706,12 +1702,13 @@ void PropertyString::Save(Base::Writer& writer) const
     if (obj && obj->isAttachedToDocument() && obj->isExporting() && &obj->Label == this) {
         static ParameterGrp::handle documentPrefs;
         if (!documentPrefs) {
-            documentPrefs =
-                GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/Document");
+            documentPrefs = GetApplication().GetParameterGroupByPath(
+                "User parameter:BaseApp/Preferences/Document"
+            );
         }
 
-        const bool preserveDuplicateLabels =
-            obj->allowDuplicateLabel() || documentPrefs->GetBool("DuplicateLabels");
+        const bool preserveDuplicateLabels = obj->allowDuplicateLabel()
+            || documentPrefs->GetBool("DuplicateLabels");
         if (preserveDuplicateLabels) {
             writer.Stream() << "restore=\"1\" ";
         }
@@ -1777,7 +1774,7 @@ void PropertyString::setPathValue(const ObjectIdentifier& path, const boost::any
 {
     verifyPath(path);
     if (value.type() == typeid(std::string)) {
-        setValue(boost::any_cast<const std::string &>(value));
+        setValue(boost::any_cast<const std::string&>(value));
     }
     else {
         setValue(anyToString(value));
@@ -1933,12 +1930,10 @@ PyObject* PropertyStringList::getPyObject()
     PyObject* list = PyList_New(getSize());
 
     for (int i = 0; i < getSize(); i++) {
-        PyObject* item =
-            PyUnicode_DecodeUTF8(_lValueList[i].c_str(), _lValueList[i].size(), nullptr);
+        PyObject* item = PyUnicode_DecodeUTF8(_lValueList[i].c_str(), _lValueList[i].size(), nullptr);
         if (!item) {
             Py_DECREF(list);
-            throw Base::UnicodeError(
-                "UTF8 conversion failure at PropertyStringList::getPyObject()");
+            throw Base::UnicodeError("UTF8 conversion failure at PropertyStringList::getPyObject()");
         }
         PyList_SetItem(list, i, item);
     }
@@ -2047,7 +2042,7 @@ void PropertyMap::setValue()
     auto docObj = freecad_cast<DocumentObject*>(getContainer());
     if (docObj) {
         // Remove all expressions bound to keys in the map
-        for (const auto &kv : _lValueList) {
+        for (const auto& kv : _lValueList) {
             docObj->clearExpression(getItemPath(kv.first));
         }
     }
@@ -2063,7 +2058,7 @@ void PropertyMap::setValue(const std::map<std::string, std::string>& map)
     auto docObj = freecad_cast<DocumentObject*>(getContainer());
     if (docObj) {
         // Remove expressions bound to keys no longer present in the new map
-        for (const auto &kv : _lValueList) {
+        for (const auto& kv : _lValueList) {
             if (map.find(kv.first) == map.end()) {
                 docObj->clearExpression(getItemPath(kv.first));
             }
@@ -2081,7 +2076,7 @@ void PropertyMap::setValue(std::map<std::string, std::string>&& map)
     auto docObj = freecad_cast<DocumentObject*>(getContainer());
     if (docObj) {
         // Remove expressions bound to keys no longer present in the new map
-        for (const auto &kv : _lValueList) {
+        for (const auto& kv : _lValueList) {
             if (map.find(kv.first) == map.end()) {
                 docObj->clearExpression(getItemPath(kv.first));
             }
@@ -2161,7 +2156,7 @@ void PropertyMap::setPathValue(const ObjectIdentifier& path, const boost::any& v
         const App::ObjectIdentifier::Component& comp = path.getPropertyComponent(1);
         if (comp.isMap()) {
             if (value.type() == typeid(std::string)) {
-                setValue(comp.getName(), boost::any_cast<const std::string &>(value));
+                setValue(comp.getName(), boost::any_cast<const std::string&>(value));
             }
             else {
                 setValue(comp.getName(), anyToString(value));
@@ -2202,14 +2197,14 @@ void PropertyMap::setPyObject(PyObject* value)
     if (PyMapping_Check(value)) {
         std::map<std::string, std::string> values;
         // get key and item list
-        PyObject* keyList = PyMapping_Keys(value);
-        PyObject* itemList = PyMapping_Values(value);
-        Py_ssize_t nSize = PyList_Size(keyList);
+        Py::List keyList(PyMapping_Keys(value), true);
+        Py::List itemList(PyMapping_Values(value), true);
+        Py_ssize_t nSize = PyList_Size(keyList.ptr());
 
         for (Py_ssize_t i = 0; i < nSize; ++i) {
             // check on the key:
             std::string keyStr;
-            PyObject* key = PyList_GetItem(keyList, i);
+            PyObject* key = PyList_GetItem(keyList.ptr(), i);
             if (PyUnicode_Check(key)) {
                 keyStr = PyUnicode_AsUTF8(key);
             }
@@ -2220,7 +2215,7 @@ void PropertyMap::setPyObject(PyObject* value)
             }
 
             // check on the item:
-            PyObject* item = PyList_GetItem(itemList, i);
+            PyObject* item = PyList_GetItem(itemList.ptr(), i);
             if (PyUnicode_Check(item)) {
                 values[keyStr] = PyUnicode_AsUTF8(item);
             }
@@ -2230,9 +2225,6 @@ void PropertyMap::setPyObject(PyObject* value)
                 throw Base::TypeError(error);
             }
         }
-
-        Py_XDECREF(itemList);
-        Py_XDECREF(keyList);
 
         setValues(values);
     }
@@ -2524,7 +2516,7 @@ namespace
 {
 /// The definition of "alpha" was corrected in FreeCAD 1.1 -- returns true if the reader is working
 /// on a file that pre-dates that correction.
-bool readerRequiresAlphaConversion(const Base::XMLReader &reader)
+bool readerRequiresAlphaConversion(const Base::XMLReader& reader)
 {
     return Base::getVersion(reader.ProgramVersion) < Base::Version::v1_1;
 }
@@ -2537,7 +2529,7 @@ void convertAlphaInMaterial(App::Material& material)
     material.specularColor.a = 1.0F - material.specularColor.a;
     material.emissiveColor.a = 1.0F - material.emissiveColor.a;
 }
-}
+}  // namespace
 
 TYPESYSTEM_SOURCE(App::PropertyColor, App::Property)
 
@@ -2659,8 +2651,9 @@ void PropertyColor::setPyObject(PyObject* value)
         cCol.setPackedValue(PyLong_AsUnsignedLong(value));
     }
     else {
-        std::string error =
-            std::string("type must be integer or tuple of float or tuple integer, not ");
+        std::string error = std::string(
+            "type must be integer or tuple of float or tuple integer, not "
+        );
         error += value->ob_type->tp_name;
         throw Base::TypeError(error);
     }
@@ -2752,8 +2745,7 @@ void PropertyColorList::Save(Base::Writer& writer) const
 {
     if (!writer.isForceXML()) {
         writer.Stream() << writer.ind() << "<ColorList file=\""
-                        << (getSize() ? writer.addFile(getName(), this) : "") << "\"/>"
-                        << std::endl;
+                        << (getSize() ? writer.addFile(getName(), this) : "") << "\"/>" << std::endl;
     }
 }
 
@@ -3821,4 +3813,3 @@ void PropertyPersistentObject::setValue(const char* type)
     }
     hasSetValue();
 }
-
