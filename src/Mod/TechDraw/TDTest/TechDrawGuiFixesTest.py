@@ -264,6 +264,52 @@ class TechDrawGuiFixesTest(unittest.TestCase):
         self.assertEqual(edit.text(), "Box / Box, Box2 / Box2")
         FreeCADGui.Control.closeDialog()
 
+    def testExportPageOfInactiveDocument(self):
+        """PIT-P0734: DXF and SVG export write the page of its own document, quotes in the name"""
+        import os
+        import tempfile
+
+        import TechDrawGui
+
+        tmp = tempfile.mkdtemp()
+        other = FreeCAD.newDocument("TDOther")
+        FreeCAD.setActiveDocument(other.Name)
+        try:
+            for ext in ("dxf", "svg"):
+                target = os.path.join(tmp, "page 'a'." + ext)
+                TechDrawGui.export([self.page], target)
+                self.assertTrue(os.path.isfile(target), ext)
+                self.assertGreater(os.path.getsize(target), 0, ext)
+        finally:
+            FreeCAD.closeDocument(other.Name)
+
+    def testSectionPythonViewProvider(self):
+        """PIT-P0719: a Python section feature gets the section view provider"""
+        obj = self.doc.addObject("TechDraw::DrawViewSectionPython", "PySection")
+        self.assertEqual(obj.ViewObject.TypeId, "TechDrawGui::ViewProviderViewSection")
+
+    def testScreenModeAfterClosingAPageDocument(self):
+        """OUR-TD-CLOSED-PAGE-OBSERVER: SVG export after closing another document with an open page"""
+        import os
+        import tempfile
+
+        import TechDrawGui
+
+        other = FreeCAD.newDocument("TDClosed")
+        box = other.addObject("Part::Box", "Box")
+        page = createPageWithSVGTemplate(other)
+        view = other.addObject("TechDraw::DrawViewPart", "View")
+        page.addView(view)
+        view.Source = [box]
+        other.recompute()
+        page.ViewObject.show()
+        wait(1000)
+        FreeCAD.closeDocument(other.Name)
+        target = os.path.join(tempfile.mkdtemp(), "after_close.svg")
+        # the export toggles the screen mode preference, which every open page view observes
+        TechDrawGui.export([self.page], target)
+        self.assertTrue(os.path.isfile(target))
+
 
 if __name__ == "__main__":
     unittest.main()
