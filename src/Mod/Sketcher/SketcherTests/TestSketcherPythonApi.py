@@ -81,3 +81,18 @@ class TestSketcherPythonApi(unittest.TestCase):
         line = sketch.addGeometry(Part.LineSegment(App.Vector(2, 0, 0), App.Vector(3, 1, 0)), False)
         sketch.addSymmetric([line], axis, 1)
         self.assertFalse(any(c.Type == "Symmetric" for c in sketch.Constraints))
+
+    def testFaceIsRefusedWhenOneOfItsEdgesIsAlreadyExternal(self):
+        box = self.doc.addObject("Part::Box", "Box")
+        self.doc.recompute()
+        face = box.Shape.Face6
+        edgeName = "Edge%d" % (
+            1 + [i for i, e in enumerate(box.Shape.Edges) if e.isSame(face.Edges[0])][0]
+        )
+        sketch = self.doc.addObject("Sketcher::SketchObject", "Sketch")
+        sketch.addExternal("Box", edgeName)
+        count = len(sketch.ExternalGeo)
+        with self.assertRaises(ValueError):
+            sketch.addExternal("Box", "Face6")
+        self.assertEqual(len(sketch.ExternalGeo), count)
+        self.assertEqual(len(sketch.ExternalGeometry), 1)

@@ -824,6 +824,28 @@ int SketchObject::addExternal(App::DocumentObject* Obj, const char* SubName, boo
         return -1;
     }
 
+    // a face brings all its edges, so refuse it if one of them is already linked on its own
+    if (shape.shapeType(/*silent*/ true) == TopAbs_FACE) {
+        for (const auto& edge : shape.getSubShapes(TopAbs_EDGE)) {
+            int edgeIdx = wholeShape.findShape(edge);
+            if (edgeIdx == 0) {
+                continue;
+            }
+            const std::string edgeName = "Edge" + std::to_string(edgeIdx);
+            for (size_t i = 0; i < Objects.size(); ++i) {
+                if (Objects[i] == Obj && SubElements[i] == edgeName) {
+                    Base::Console().error(
+                        "{} of {} is already linked in this sketch. Delete that link and try "
+                        "again.\n",
+                        edgeName,
+                        SubName
+                    );
+                    return -1;
+                }
+            }
+        }
+    }
+
     bool add = true;
     for (size_t i = 0; i < Objects.size(); ++i) {
         if (!(Objects[i] == Obj && std::string(SubName) == SubElements[i])) {
