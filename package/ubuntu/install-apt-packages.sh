@@ -54,6 +54,7 @@ packages=(
   libcoin-dev
   libeigen3-dev
   libexpat1-dev
+  libfontconfig-dev
   libgtest-dev
   libgmock-dev
   libharfbuzz-dev
