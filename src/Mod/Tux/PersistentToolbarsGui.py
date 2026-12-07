@@ -37,6 +37,9 @@ def isConnected(i):
     if i not in conectedToolbars:
         conectedToolbars.append(i)
         i.topLevelChanged.connect(onSave)
+        # moving a toolbar to another side changes its orientation without leaving the window;
+        # the main window places it after the signal, so save from the event loop
+        i.orientationChanged.connect(lambda: QtCore.QTimer.singleShot(0, onSave))
     else:
         pass
 
@@ -240,6 +243,8 @@ def onStart():
 def onClose():
     """Remove system provided presets on FreeCAD close."""
 
+    # moves within a side emit no signal, so keep the final layout of the open workbench
+    onSave()
     p = App.ParamGet("User parameter:Tux/PersistentToolbars")
     p.RemGroup("System")
 
