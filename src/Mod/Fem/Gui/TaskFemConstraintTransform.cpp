@@ -424,14 +424,14 @@ void TaskFemConstraintTransform::addToSelection()
                         Objects.push_back(obj);
                         SubElements.push_back(subName);
                         ui->lw_Rect->addItem(makeRefText(obj, subName));
-                        connect(
-                            ui->lw_Rect,
-                            &QListWidget::currentItemChanged,
-                            this,
-                            &TaskFemConstraintTransform::setSelection
-                        );
                     }
                 }
+                connect(
+                    ui->lw_Rect,
+                    &QListWidget::currentItemChanged,
+                    this,
+                    &TaskFemConstraintTransform::setSelection
+                );
                 if (Objects.empty()) {
                     QMessageBox::warning(
                         this,
