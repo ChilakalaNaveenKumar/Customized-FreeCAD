@@ -11,6 +11,17 @@ else ()
     if (NOT HAVE_ONDSELSOLVER_H)
         message(FATAL_ERROR "FREECAD_USE_EXTERNAL_ONDSELSOLVER is set but the required system includes are not available")
     endif ()
+    # the archived Ondsel-Development solver lacks API FreeCAD uses (GH-27121)
+    include(CheckCXXSourceCompiles)
+    check_cxx_source_compiles("
+        #include <OndselSolver/Constraint.h>
+        int main() { auto f = &MbD::Constraint::constraintSpec; (void)f; return 0; }"
+        HAVE_ONDSELSOLVER_CONSTRAINTSPEC)
+    if (NOT HAVE_ONDSELSOLVER_CONSTRAINTSPEC)
+        message(FATAL_ERROR "FREECAD_USE_EXTERNAL_ONDSELSOLVER is set but the external OndselSolver is too old "
+            "(no MbD::Constraint::constraintSpec). Use FreeCAD's fork, https://github.com/FreeCAD/OndselSolver, "
+            "or the bundled src/3rdParty/OndselSolver")
+    endif ()
 endif ()
 
 add_subdirectory(App)
