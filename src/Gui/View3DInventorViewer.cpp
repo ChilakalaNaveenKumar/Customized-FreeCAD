@@ -763,6 +763,48 @@ OverlayAxisCrossState& overlayAxisCrossState()
     return state;
 }
 
+// Image with alpha from the same scene rendered on opaque black and on opaque white (exact for
+// source-over blending), laid over the requested, not opaque, background colour.
+QImage matteFromBlackAndWhite(const QImage& onBlack, const QImage& onWhite, const QColor& background)
+{
+    const QImage black = onBlack.convertToFormat(QImage::Format_RGB32);
+    const QImage white = onWhite.convertToFormat(QImage::Format_RGB32);
+    if (black.isNull() || black.size() != white.size()) {
+        return {};
+    }
+    constexpr int full = 255;
+    const int bgAlpha = background.alpha();
+    QImage out(black.size(), QImage::Format_ARGB32);
+    for (int y = 0; y < black.height(); ++y) {
+        const auto* b = reinterpret_cast<const QRgb*>(black.constScanLine(y));  // NOLINT
+        const auto* w = reinterpret_cast<const QRgb*>(white.constScanLine(y));  // NOLINT
+        auto* o = reinterpret_cast<QRgb*>(out.scanLine(y));                     // NOLINT
+        for (int x = 0; x < black.width(); ++x) {
+            const int diff = std::max(
+                {qRed(w[x]) - qRed(b[x]), qGreen(w[x]) - qGreen(b[x]), qBlue(w[x]) - qBlue(b[x])}
+            );
+            const int alpha = full - std::clamp(diff, 0, full);
+            // the black render is the colour premultiplied by alpha; add the background behind it
+            const int behind = (full - alpha) * bgAlpha / full;
+            const int outAlpha = alpha + behind;
+            if (outAlpha == 0) {
+                o[x] = qRgba(background.red(), background.green(), background.blue(), 0);
+                continue;
+            }
+            auto channel = [&](int scene, int bg) {
+                return std::min(full, (scene * full + bg * behind) / outAlpha);
+            };
+            o[x] = qRgba(
+                channel(qRed(b[x]), background.red()),
+                channel(qGreen(b[x]), background.green()),
+                channel(qBlue(b[x]), background.blue()),
+                outAlpha
+            );
+        }
+    }
+    return out;
+}
+
 }  // namespace
 
 /*!
@@ -2510,6 +2552,16 @@ void View3DInventorViewer::savePicture(
     }
 
     auto self = const_cast<View3DInventorViewer*>(this);  // NOLINT
+    constexpr int opaque = 255;
+    if (bg.isValid() && bg.alpha() < opaque && !useGrabFramebuffer) {
+        // the framebuffer alpha is wrong where transparent faces cover opaque ones (#16233)
+        QImage onBlack;
+        QImage onWhite;
+        savePicture(width, height, sample, Qt::black, onBlack, intent);
+        savePicture(width, height, sample, Qt::white, onWhite, intent);
+        img = matteFromBlackAndWhite(onBlack, onWhite, bg);
+        return;
+    }
     if (useFramebufferObject) {
         RenderImageOptions options;
         options.width = width;
@@ -3085,6 +3137,19 @@ QImage View3DInventorViewer::renderToImage(const RenderImageOptions& options)
         return {};
     }
 
+    constexpr const int maxAlpha = 255;
+    const bool perPixelAlpha = options.alphaMode == AlphaMode::PerPixel;
+    if (options.background.isValid() && options.background.alpha() < maxAlpha && !perPixelAlpha) {
+        // With enabled alpha a transparent background breaks semi-transparent models, and keying
+        // out one colour removes model pixels of that colour: derive alpha from two opaque renders
+        RenderImageOptions opaque = options;
+        opaque.background = Qt::black;
+        const QImage onBlack = renderToImage(opaque);
+        opaque.background = Qt::white;
+        const QImage onWhite = renderToImage(opaque);
+        return matteFromBlackAndWhite(onBlack, onWhite, options.background);
+    }
+
     const int samples = options.samples >= 0 ? options.samples : getNumSamples();
     QImage img;
     ScopedRenderIntent scopedIntent(*this, options.intent);
@@ -3101,12 +3166,6 @@ QImage View3DInventorViewer::renderToImage(const RenderImageOptions& options)
     QOpenGLFramebufferObjectFormat fboFormat;
     fboFormat.setSamples(samples);
     fboFormat.setAttachment(QOpenGLFramebufferObject::Depth);
-    // With enabled alpha a transparent background is supported but
-    // at the same time breaks semi-transparent models. A workaround
-    // is to use a certain background color using GL_RGB as texture
-    // format and in the output image search for the above color and
-    // replaces it with the color requested by the user.
-    const bool perPixelAlpha = options.alphaMode == AlphaMode::PerPixel;
     // The InternalTextureFormat preference cannot express "must carry alpha".
     fboFormat.setInternalTextureFormat(
         perPixelAlpha ? static_cast<GLenum>(GL_RGBA8) : getInternalTextureFormat()
@@ -3123,11 +3182,8 @@ QImage View3DInventorViewer::renderToImage(const RenderImageOptions& options)
         return {};
     }
 
-    constexpr const int maxAlpha = 255;
-    QColor opaqueBackground = options.background;
+    const QColor opaqueBackground = options.background;
     const bool overrideBackground = opaqueBackground.isValid();
-    const bool keyOutBackground = overrideBackground && opaqueBackground.alpha() < maxAlpha
-        && !perPixelAlpha;
     const QColor previousBackground = backgroundColor();
     const Background previousGradient = getGradientBackground();
     auto restoreBackground = qScopeGuard(
@@ -3140,10 +3196,6 @@ QImage View3DInventorViewer::renderToImage(const RenderImageOptions& options)
     );
 
     if (overrideBackground) {
-        if (keyOutBackground) {
-            // force an opaque background color for the keying pass to match against
-            opaqueBackground.setRgb(maxAlpha, maxAlpha, maxAlpha);
-        }
         setBackgroundColor(opaqueBackground);
         setGradientBackground(Background::NoGradient);
     }
@@ -3162,31 +3214,12 @@ QImage View3DInventorViewer::renderToImage(const RenderImageOptions& options)
         return img;
     }
 
-    if (keyOutBackground) {
-        QImage image(img.constBits(), img.width(), img.height(), QImage::Format_ARGB32);
-        img = image.copy();
-        QRgb rgba = options.background.rgba();
-        QRgb rgb = opaqueBackground.rgb();
-        QRgb* bits = (QRgb*)img.bits();
-        for (int yy = 0; yy < height; yy++) {
-            for (int xx = 0; xx < width; xx++) {
-                if (*bits == rgb) {
-                    *bits = rgba;
-                }
-                bits++;  // NOLINT
-            }
-        }
-    }
-    else {
-        QImage image(img.width(), img.height(), QImage::Format_RGB32);
-        QPainter painter(&image);
-        painter.fillRect(image.rect(), Qt::black);
-        painter.drawImage(0, 0, img);
-        painter.end();
-        img = image;
-    }
-
-    return img;
+    QImage image(img.width(), img.height(), QImage::Format_RGB32);
+    QPainter painter(&image);
+    painter.fillRect(image.rect(), Qt::black);
+    painter.drawImage(0, 0, img);
+    painter.end();
+    return image;
 }
 
 SoSeparator* View3DInventorViewer::buildCaptureRoot(const RenderImageOptions& options) const

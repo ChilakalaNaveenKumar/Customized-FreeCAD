@@ -1647,7 +1647,68 @@ def t_9806():
     log("GH-9806 world axis and angle of each drag:", res, "PASS" if ok else "FAIL")
 
 
+def t_16233():
+    # transparent-background Save Image: a translucent face over an opaque one stays opaque (GH-16233)
+    import hashlib
+
+    pv = App.ParamGet("User parameter:BaseApp/Preferences/View")
+    old = pv.GetString("SavePicture", "")
+    doc = App.newDocument("T16233")
+
+    def box(name, x, y, length, colour, transparency=0):
+        b = doc.addObject("Part::Box", name)
+        b.Length = length
+        b.Placement.Base = App.Vector(x, y, 0)
+        b.ViewObject.ShapeColor = colour
+        b.ViewObject.Transparency = transparency
+        b.ViewObject.DisplayMode = "Shaded"
+        return b
+
+    box("Opaque", 0, 0, 10, (1.0, 0.0, 0.0))
+    box("Glass", 5, -20, 20, (0.0, 0.0, 1.0), 50)
+    box("White", 30, 0, 10, (1.0, 1.0, 1.0))
+    doc.recompute()
+    view = Gui.ActiveDocument.ActiveView
+    view.setCameraType("Orthographic")
+    view.viewFront()
+    view.fitAll()
+    pump(1500)
+    w, h = view.getSize()
+    spots = {"opaque": 2.5, "glass over opaque": 7.5, "glass": 20, "empty": 27.5, "white": 35}
+    folder = tempfile.mkdtemp()
+    res = {}
+    for method in ("", "FramebufferObject"):
+        pv.SetString("SavePicture", method)
+        name = os.path.join(folder, "t" + method + ".png")
+        view.saveImage(name, w, h, "Transparent")
+        img = QtGui.QImage(name)
+        alphas = {}
+        for key, x in spots.items():
+            px, py = view.getPointOnViewport(App.Vector(x, 0, 5))
+            c = img.pixelColor(
+                int(px * img.width() / w), img.height() - 1 - int(py * img.height() / h)
+            )
+            alphas[key] = c.alpha()
+        name = os.path.join(folder, "w" + method + ".png")
+        view.saveImage(name, w, h, "White")
+        white = QtGui.QImage(name).convertToFormat(QtGui.QImage.Format_RGB32)
+        alphas["opaque-background image"] = hashlib.md5(bytes(white.constBits())).hexdigest()[:8]
+        res[method or "Default"] = alphas
+    pv.SetString("SavePicture", old)
+    App.closeDocument(doc.Name)
+    ok = all(
+        a["opaque"] == 255
+        and a["glass over opaque"] == 255
+        and 180 <= a["glass"] <= 200  # front and back face, 50% each: 1 - 0.5 * 0.5
+        and a["empty"] == 0
+        and a["white"] == 255
+        for a in res.values()
+    )
+    log("GH-16233 alpha at each spot per save method:", res, "PASS" if ok else "FAIL")
+
+
 NEEDS_WINDOW = {
+    "t_16233",
     "t_9806",
     "t_27588",
     "t_22847",
