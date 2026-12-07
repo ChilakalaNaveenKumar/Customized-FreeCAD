@@ -149,10 +149,12 @@ class _TaskPanel(base_femtaskpanel._BaseTaskPanel):
 
     # leave task panel ***************************************************************************
     def accept(self):
-        if self.selectionWidget.has_equal_references_shape_types():
-            self.obj.Material = self.material
-            self.obj.UUID = self.uuid
-            self.obj.References = self.selectionWidget.references
+        if not self.selectionWidget.has_equal_references_shape_types():
+            # the user has been told, keep the panel open instead of dropping the changes
+            return False
+        self.obj.Material = self.material
+        self.obj.UUID = self.uuid
+        self.obj.References = self.selectionWidget.references
 
         self.selectionWidget.finish_selection()
         return super().accept()
