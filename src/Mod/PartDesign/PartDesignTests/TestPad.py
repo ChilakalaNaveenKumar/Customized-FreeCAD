@@ -618,6 +618,72 @@ class TestPad(unittest.TestCase):
                     self.assertFalse(pad.isValid())
                     self.assertIn("wider than the selected face", pad.getStatusString())
 
+    def testTwoSidedUpToFacePadKeepsItsNamesWhenAWallMoves(self):
+        """Both sides come from one profile; side 2 must not get geometry dependent names
+        (GH-31651)"""
+        V = FreeCAD.Vector
+        body = self.Doc.addObject("PartDesign::Body", "Body")
+        plate = body.newObject("PartDesign::AdditiveBox", "Plate")
+        plate.Length, plate.Width, plate.Height = 60, 20, 10
+        plate.Placement.Base = V(0, -20, 0)
+        wall1 = body.newObject("PartDesign::AdditiveBox", "Wall1")
+        wall1.Length, wall1.Width, wall1.Height = 10, 20, 20
+        wall1.Placement.Base = V(0, -20, 10)
+        wall2 = body.newObject("PartDesign::AdditiveBox", "Wall2")
+        wall2.Length, wall2.Width, wall2.Height = 10, 20, 20
+        wall2.Placement.Base = V(50, -20, 10)
+        self.Doc.recompute()
+
+        def inner(x):
+            return [
+                "Face%d" % (i + 1)
+                for i, face in enumerate(wall2.Shape.Faces)
+                if abs(face.CenterOfMass.x - x) < 1e-6
+                and face.CenterOfMass.z > 10
+                and face.BoundBox.XLength < 1e-6
+            ]
+
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.AttachmentSupport = (self.Doc.getObject("YZ_Plane"), [""])
+        sketch.MapMode = "FlatFace"
+        sketch.AttachmentOffset = FreeCAD.Placement(V(0, 0, 25), FreeCAD.Rotation())
+        TestSketcherApp.CreateRectangleSketch(sketch, (5, 15), (10, 8))
+        pad = body.newObject("PartDesign::Pad", "Bridge")
+        pad.Profile = sketch
+        pad.Refine = False
+        pad.SideType = "Two sides"
+        pad.Type = "UpToFace"
+        pad.UpToFace = (wall2, inner(50))
+        pad.Type2 = "UpToFace"
+        pad.UpToFace2 = (wall2, inner(10))
+        self.Doc.recompute()
+        self.assertAlmostEqual(pad.Shape.Volume, 20000 + 40 * 80, 6)
+        lower = [
+            "Edge%d" % (i + 1)
+            for i, edge in enumerate(pad.Shape.Edges)
+            if abs(edge.BoundBox.ZMin - 15) < 1e-6
+            and abs(edge.BoundBox.ZMax - 15) < 1e-6
+            and edge.BoundBox.XLength > 5
+        ]
+        self.assertEqual(len(lower), 4)
+        fillet = body.newObject("PartDesign::Fillet", "Fillet")
+        fillet.Base = (pad, lower)
+        fillet.Radius = 1
+        self.Doc.recompute()
+        self.assertTrue(fillet.isValid(), fillet.getStatusString())
+        blend = pad.Shape.Volume - fillet.Shape.Volume
+        for length in (70, 55, 60):
+            plate.Length = length
+            wall2.Placement.Base = V(length - 10, -20, 10)
+            self.Doc.recompute()
+            self.assertTrue(fillet.isValid(), fillet.getStatusString())
+            self.assertFalse([name for name in fillet.Base[1] if name.startswith("?")])
+            bridge = (length - 20) * 80
+            self.assertAlmostEqual(pad.Shape.Volume, length * 200 + 2 * 4000 + bridge, 6)
+            self.assertAlmostEqual(
+                pad.Shape.Volume - fillet.Shape.Volume, blend * (length - 20) / 40, 6
+            )
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("PartDesignTestPad")

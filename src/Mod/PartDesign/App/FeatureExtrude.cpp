@@ -939,6 +939,9 @@ App::DocumentObjectExecReturn* FeatureExtrude::buildExtrusion(ExtrudeOptions opt
                     invObjLoc
                 );
                 if (!prism2.isNull() && !prism2.getShape().IsNull()) {
+                    // same profile as side 1: without its own postfix every name of side 2
+                    // collides and gets a duplicate index that changes with the geometry
+                    prism2.reTagElementMap(getID(), getDocument()->getStringHasher(), ";S2");
                     prisms.push_back(prism2);
                 }
             }
