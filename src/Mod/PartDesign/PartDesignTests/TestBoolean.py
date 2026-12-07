@@ -21,9 +21,11 @@
 # *                                                                         *
 # ***************************************************************************
 
+import math
 import unittest
 
 import FreeCAD
+import Part
 
 App = FreeCAD
 
@@ -408,6 +410,49 @@ class TestBoolean(unittest.TestCase):
         boolean.Group = [link]
         self.Doc.recompute()
         self.assertIn("Invalid", boolean.State)
+
+    def testExportedBooleanIsItsOwnShape(self):
+        # GH-26994: exporting the Boolean feature wrote only its tool (the binder)
+        import os
+        import tempfile
+        import Import
+        import Mesh
+
+        toolBody = self.Doc.addObject("PartDesign::Body", "ToolBody")
+        cylinder = self.Doc.addObject("PartDesign::AdditiveCylinder", "Cylinder")
+        cylinder.Radius = 3
+        cylinder.Height = 30
+        toolBody.addObject(cylinder)
+        toolBody.Placement.Base = App.Vector(5, 5, -5)
+        body = self.Doc.addObject("PartDesign::Body", "ProblemBody")
+        box = self.Doc.addObject("PartDesign::AdditiveBox", "ExportBox")
+        box.Length, box.Width, box.Height = 20, 10, 10
+        body.addObject(box)
+        self.Doc.recompute()
+        binder = body.newObject("PartDesign::SubShapeBinder", "Binder")
+        binder.Support = [(toolBody, "")]
+        self.Doc.recompute()
+        boolean = body.newObject("PartDesign::Boolean", "BooleanCut")
+        boolean.Type = "Cut"
+        boolean.addObjects([binder])
+        self.Doc.recompute()
+        self.assertTrue(boolean.isValid(), boolean.getStatusString())
+        expected = 20 * 10 * 10 - math.pi * 9 * 10
+        self.assertAlmostEqual(boolean.Shape.Volume, expected, 4)
+        self.assertEqual(boolean.getSubObjects(), ())
+        folder = tempfile.mkdtemp()
+        step = os.path.join(folder, "boolean.step")
+        stl = os.path.join(folder, "boolean.stl")
+        try:
+            Import.export([boolean], step)
+            self.assertAlmostEqual(Part.read(step).Volume, expected, 3)
+            Mesh.export([boolean], stl)
+            self.assertAlmostEqual(Mesh.Mesh(stl).Volume, expected, delta=expected * 0.01)
+        finally:
+            for name in (step, stl):
+                if os.path.exists(name):
+                    os.remove(name)
+            os.rmdir(folder)
 
     def testToolBodyLeavesItsGroup(self):
         """A tool body that is in a Std_Group is moved out of it (GH-26083)."""

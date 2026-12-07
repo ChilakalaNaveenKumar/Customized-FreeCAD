@@ -72,6 +72,8 @@ public:
         return "PartDesignGui::ViewProviderBoolean";
     }
     void onChanged(const App::Property* prop) override;
+    /// The tools are operands, not children: exporters must take the feature's own shape
+    std::vector<std::string> getSubObjects(int reason = 0) const override;
     //@}
 
 protected:

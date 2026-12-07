@@ -236,6 +236,14 @@ bool Boolean::hasObject(const App::DocumentObject* /*object*/, bool /*recursive*
     return false;
 }
 
+std::vector<std::string> Boolean::getSubObjects(int reason) const
+{
+    if (reason == GS_SELECT) {
+        return PartDesign::FeatureRefine::getSubObjects(reason);
+    }
+    return {};
+}
+
 App::DocumentObjectExecReturn* Boolean::execute()
 {
     // Get the operation type
