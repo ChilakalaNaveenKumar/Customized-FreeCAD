@@ -564,6 +564,12 @@ PyObject* QuantityPy::richCompare(PyObject* v, PyObject* w, int op)
         const Quantity* u1 = static_cast<QuantityPy*>(v)->getQuantityPtr();
         const Quantity* u2 = static_cast<QuantityPy*>(w)->getQuantityPtr();
 
+        // ordering different units throws in C++; report it as a Python error instead
+        if (op != Py_EQ && op != Py_NE && u1->getUnit() != u2->getUnit()) {
+            UnitsMismatchError("Quantities need to have the same unit to compare").setPyException();
+            return nullptr;
+        }
+
         PyObject* res = nullptr;
         switch (op) {
             case Py_NE:
