@@ -1041,6 +1041,18 @@ class ObjectTagDressup:
         # if this vertical goes up, it can't be the start of a tag intersection
         return not (Path.Geom.pointsCoincide(Path.Geom.xy(p1), Path.Geom.xy(p2)) and p1.z < p2.z)
 
+    @staticmethod
+    def baseFeeds(path):
+        """Maps the end point of each feed move of path to its F word, if it is unambiguous."""
+        feeds = {}
+        position = FreeCAD.Vector()
+        for cmd in path.Commands:
+            position = Path.Geom.commandEndPoint(cmd, position)
+            if cmd.Name in Constants.GCODE_MOVE_MILL and "F" in cmd.Parameters:
+                key = (round(position.x, 3), round(position.y, 3), round(position.z, 3))
+                feeds.setdefault(key, set()).add(cmd.Parameters["F"])
+        return {key: next(iter(fs)) for key, fs in feeds.items() if len(fs) == 1}
+
     def createPath(self, obj, pathData, tags):
         logger.track()
         commands = []
@@ -1058,6 +1070,7 @@ class ObjectTagDressup:
         vertFeed = tc.VertFeed.Value
         horizRapid = tc.HorizRapid.Value
         vertRapid = tc.VertRapid.Value
+        baseFeeds = self.baseFeeds(obj.Base.Path)
 
         while edge or lastEdge < len(pathData.edges):
             logger.debug("------- lastEdge = {}.{}/{}", lastEdge, t, len(tags))
@@ -1128,6 +1141,15 @@ class ObjectTagDressup:
                         if pathData.linking.isRapid(edge):
                             for cmd in edgeCommands:
                                 cmd.Annotations = Constants.ANNOT_LINKING
+                        for cmd in edgeCommands:
+                            # keep the feed the base path (ramps, lead in/out) gave this move
+                            end = cmd.Parameters
+                            if cmd.Name in Constants.GCODE_MOVE_MILL and all(
+                                axis in end for axis in "XYZ"
+                            ):
+                                key = tuple(round(end[axis], 3) for axis in "XYZ")
+                                if key in baseFeeds:
+                                    cmd.Parameters = {**end, "F": baseFeeds[key]}
                         commands.extend(edgeCommands)
                 edge = None
                 t = 0

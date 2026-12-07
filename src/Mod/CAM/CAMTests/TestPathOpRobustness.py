@@ -505,3 +505,32 @@ class TestPathOpRobustness(PathTestUtils.PathTestBase):
 
         arcs = [c for c in op.Path.Commands if c.Name in ("G2", "G3")]
         self.assertGreater(len(arcs), 4)
+
+    def test124_tags_keep_the_feed_of_the_moves_they_do_not_change(self):
+        op = PathCustom.Create("Op", parentJob=self.job)
+        op.ToolController.Tool.Diameter = 4.0
+        op.ToolController.HorizFeed = 2000
+        op.ToolController.VertFeed = 500
+        op.Gcode = [
+            "G0 X0 Y0 Z5",
+            "G1 X0 Y0 Z-9 F100",
+            "G1 X100 Y0 F1400",
+            "G1 X100 Y300 F2900",
+            "G1 X0 Y300 F2900",
+            "G1 X0 Y0 F2900",
+        ]
+        self.doc.recompute()
+        dressup = PathDressupTags.Create(op)
+        dressup.Height = 4.0
+        dressup.Width = 8.0
+        dressup.Proxy.minCount = dressup.Proxy.maxCount = 1
+        dressup.Proxy.generateTags(dressup)
+        self.doc.recompute()
+
+        feeds = {}
+        for cmd in dressup.Path.Commands:
+            p = cmd.Parameters
+            if cmd.Name == "G1" and p.get("Z") == -9 and "F" in p:
+                feeds[(round(p["X"]), round(p["Y"]))] = p["F"]
+        self.assertEqual(feeds[(100, 0)], 1400)
+        self.assertEqual(feeds[(0, 300)], 2900)
