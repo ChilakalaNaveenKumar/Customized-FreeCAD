@@ -145,6 +145,10 @@ SbBool CADNavigationStyle::processSoEvent(const SoEvent* const ev)
                 }
                 else {
                     processed = processClickEvent(event);
+                    // after a button combination the release is no click, in either release order
+                    if (!press && this->lockButton1) {
+                        processed = true;
+                    }
                 }
                 break;
             case SoMouseButtonEvent::BUTTON2:
