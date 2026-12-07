@@ -264,6 +264,9 @@ void SoFCOffscreenRenderer::writeToImageFile(
                 throw Base::FileException("Error writing image file", filename);
             }
         }
+        else {
+            throw Base::FileException("Unsupported image file type", filename);
+        }
     }
 }
 
@@ -301,7 +304,7 @@ QStringList SoFCOffscreenRenderer::getWriteImageFiletypeInfo()
     if (formats.indexOf(QLatin1String("EPS")) == -1) {
         formats << QLatin1String("EPS");
     }
-    else if (formats.indexOf(QLatin1String("SGI")) == -1) {
+    if (formats.indexOf(QLatin1String("SGI")) == -1) {
         formats << QLatin1String("SGI");
     }
 

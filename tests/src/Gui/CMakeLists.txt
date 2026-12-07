@@ -32,6 +32,7 @@ add_executable(Gui_tests_run
         QtCoinCompatibilityTest.cpp
         QuarterKeyboardTest.cpp
         SelectionTest.cpp
+        SoFCOffscreenRendererTest.cpp
         SoFCSelectionContextTest.cpp
         SoMouseWheelEventTest.cpp
 )
