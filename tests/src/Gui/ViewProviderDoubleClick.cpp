@@ -3,6 +3,10 @@
 #include <gtest/gtest.h>
 
 #include <Inventor/SoDB.h>
+#include <Inventor/actions/SoHandleEventAction.h>
+#include <Inventor/events/SoKeyboardEvent.h>
+#include <Inventor/nodes/SoEventCallback.h>
+#include <Inventor/nodes/SoSeparator.h>
 #include <App/Document.h>
 #include <App/DocumentObserver.h>
 #include <App/Extension.h>
@@ -20,6 +24,13 @@ namespace
 class LegacyProvider: public Gui::ViewProvider
 {
 public:
+    bool keyPressed(bool pressed, int key) override
+    {
+        keyEvents.emplace_back(pressed, key);
+        return false;
+    }
+
+    std::vector<std::pair<bool, int>> keyEvents;
     bool doubleClicked() override
     {
         ++legacyCalls;
@@ -207,5 +218,32 @@ TEST_F(ViewProviderDoubleClick, VRMLObjectHasTransformDragger)
             Gui::ViewProviderDragger::getClassTypeId()
         )
     );
+}
+// GH-23518: Esc that closed a dialog delivers only its release to the 3D view; that release must
+// not leave edit mode (no active document is needed because nothing may be scheduled)
+TEST_F(ViewProviderDoubleClick, EscapeReleaseWithoutPressIsIgnored)
+{
+    LegacyProvider provider;
+    auto root = new SoSeparator;
+    root->ref();
+    auto callback = new SoEventCallback;
+    callback->addEventCallback(
+        SoKeyboardEvent::getClassTypeId(),
+        Gui::ViewProvider::eventCallback,
+        &provider
+    );
+    root->addChild(callback);
+
+    SoKeyboardEvent release;
+    release.setKey(SoKeyboardEvent::ESCAPE);
+    release.setState(SoButtonEvent::UP);
+    SoHandleEventAction action(SbViewportRegion(100, 100));
+    action.setEvent(&release);
+    action.apply(root);
+
+    ASSERT_EQ(provider.keyEvents.size(), 1U);
+    EXPECT_FALSE(provider.keyEvents.front().first);
+    EXPECT_FALSE(action.isHandled());
+    root->unref();
 }
 }  // namespace

@@ -24,6 +24,7 @@
 #include <boost_graph_adjacency_list.hpp>
 #include <boost/graph/topological_sort.hpp>
 
+#include <utility>
 #include <QApplication>
 #include <QKeyEvent>
 #include <QTimer>
@@ -231,7 +232,11 @@ void ViewProvider::eventCallback(void* ud, SoEventCallback* node)
             auto ke = static_cast<const SoKeyboardEvent*>(ev);
             const SbBool press = ke->getState() == SoButtonEvent::DOWN ? true : false;
             switch (ke->getKey()) {
-                case SoKeyboardEvent::ESCAPE:
+                case SoKeyboardEvent::ESCAPE: {
+                    // a dialog closed by Esc hands only the key release to the view (GH-23518)
+                    static bool escapePressed = false;
+                    const bool pressSeen = press ? (escapePressed = true)
+                                                 : std::exchange(escapePressed, false);
                     if (self->keyPressed(press, ke->getKey())) {
                         node->setHandled();
                     }
@@ -241,7 +246,7 @@ void ViewProvider::eventCallback(void* ud, SoEventCallback* node)
                         // user hits ESC to cancel while still holding the mouse button while using
                         // some SoDragger. Therefore, we shall ignore ESC while any mouse button is
                         // pressed, until this Coin bug is fixed.
-                        if (!press) {
+                        if (!press && pressSeen) {
                             // react only on key release
                             // Let first selection mode terminate
                             Gui::Document* doc = Gui::Application::Instance->activeDocument();
@@ -270,6 +275,7 @@ void ViewProvider::eventCallback(void* ud, SoEventCallback* node)
                         FC_WARN("Release all mouse buttons before exiting editing");
                     }
                     break;
+                }
                 default:
                     // call the virtual method
                     if (self->keyPressed(press, ke->getKey())) {
