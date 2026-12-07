@@ -22,6 +22,7 @@
 
 
 #include <QApplication>
+#include <QSignalBlocker>
 #include <QDoubleSpinBox>
 #include <QGridLayout>
 #include <memory>
@@ -232,6 +233,8 @@ void DlgSettingsNavigation::loadSettings()
 
 void DlgSettingsNavigation::addOrientations()
 {
+    // refilled on every loadSettings(): no reaction (custom camera dialog) meanwhile (GH-23304)
+    const QSignalBlocker blocker(ui->comboNewDocView);
     ui->comboNewDocView->clear();
     ui->comboNewDocView->addItem(tr("Isometric"), QByteArray("Isometric"));
     ui->comboNewDocView->addItem(tr("Dimetric"), QByteArray("Dimetric"));
@@ -264,7 +267,8 @@ void DlgSettingsNavigation::addOrientations()
         ui->comboNewDocView,
         qOverload<int>(&QComboBox::currentIndexChanged),
         this,
-        &DlgSettingsNavigation::onNewDocViewChanged
+        &DlgSettingsNavigation::onNewDocViewChanged,
+        Qt::UniqueConnection
     );
 }
 
