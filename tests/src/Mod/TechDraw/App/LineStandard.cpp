@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
+#include <filesystem>
+#include <fstream>
+
 #include <gtest/gtest.h>
 
 #include <App/Application.h>
+#include <Base/Exception.h>
 #include <Base/Parameter.h>
 
 #include "Mod/TechDraw/App/LineGenerator.h"
@@ -57,4 +61,42 @@ TEST_F(TestLineStandard, outOfRangeStandardIsHandled)
     EXPECT_NO_THROW(TechDraw::Preferences::currentLineDefFile());
     EXPECT_NO_THROW(TechDraw::Preferences::currentElementDefFile());
     useStandard(1);
+}
+
+// rows of empty cells, or a lone carriage return, must not break loading a line standard
+TEST_F(TestLineStandard, malformedDefinitionRowsAreSkipped)
+{
+    namespace fs = std::filesystem;
+    fs::path dir = fs::temp_directory_path() / "td_linedef_test";
+    fs::create_directories(dir);
+    {
+        std::ofstream(dir / "ISO.128.20.1996.LineDef.csv")
+            << "1,Continuous,n/a\r\n\r\n,,,\r\n7\r\n2,Dashed,Gap,Dash\r\n";
+        std::ofstream(dir / "ISO.128.20.1996.ElementDef.csv")
+            << "Gap,2\r\n\r\njunk\r\nDash,8,x\r\nDot,1\r\n";
+    }
+    auto files = App::GetApplication()
+                     .GetUserParameter()
+                     .GetGroup("BaseApp/Preferences/Mod/TechDraw")
+                     ->GetGroup("Files");
+    const std::string location = dir.string() + "/";
+    files->SetASCII("LineDefLocation", location.c_str());
+    files->SetASCII("LineElementLocation", location.c_str());
+    useStandard(0);
+
+    try {
+        TechDraw::LineGenerator generator;
+        generator.getLinePen(2, 0.5);
+    }
+    catch (const Base::Exception& e) {
+        ADD_FAILURE() << e.what();
+    }
+    catch (const std::exception& e) {
+        ADD_FAILURE() << e.what();
+    }
+
+    files->RemoveASCII("LineDefLocation");
+    files->RemoveASCII("LineElementLocation");
+    useStandard(1);
+    fs::remove_all(dir);
 }

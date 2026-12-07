@@ -265,6 +265,10 @@ std::vector<std::vector<std::string>> LineGenerator::getLineDefinitions()
                 validTokens.emplace_back(token);
             }
         }
+        if (validTokens.size() < 2) {
+            // number and description are required.  this also skips rows of empty cells
+            continue;
+        }
         std::vector<std::string> lineDefRow;
         lineDefRow.insert(lineDefRow.end(), validTokens.begin() + 2, validTokens.end());
         lineDefs.push_back(lineDefRow);
@@ -327,6 +331,9 @@ std::vector<std::string> LineGenerator::getLineDescriptions()
             if (!token.empty()) {
                 validTokens.emplace_back(token);
             }
+        }
+        if (validTokens.size() < 2) {
+            continue;
         }
         lineDescs.push_back(validTokens.at(1));
     }
